@@ -1,0 +1,30 @@
+# Dados normativos de bolas confirmados
+
+Esta tabela contém limites de regras ou especificações oficiais consultadas em outubro de 2026. Eles descrevem conformidade regulamentar; não substituem medidas de uma amostra escolhida para simulação. Pressão, altura de quique e dimensões só são comparáveis quando a regra e o método são os mesmos.
+
+| Modalidade e variante | Massa | Dimensão | Pressão / quique / observação | Fonte primária consultada |
+|---|---:|---:|---|---|
+| Futebol de campo, regra IFAB 2026/27 | 410–450 g no início da partida | Circunferência 68–70 cm | Pressão 0,6–1,1 atm ao nível do mar | [IFAB, Laws of the Game 2026/27, Lei 2](https://downloads.theifab.com/downloads/laws-of-the-game-202627-single-pages?l=en) |
+| Futsal, regra 2025/26 | 400–440 g | Circunferência 62–64 cm | Pressão 0,6–0,9 atm ao nível do mar; primeiro rebote de 50–65 cm ao cair de 2 m | [FIFA Futsal Laws 2025/26, PDF hospedado pela AFC](https://assets.the-afc.com/downloads/referees/Futsal---Laws-of-the-Game-2025-2026---Sep-12-update.pdf) |
+| Futebol de praia, regra 2025/26 | 400–440 g | Circunferência 68–70 cm | Pressão 0,4–0,6 atm ao nível do mar | [FIFA Beach Soccer Laws 2025/26, PDF hospedado pela AIFF](https://www.the-aiff.com/media/uploads/2026/01/Beach-Soccer-Laws-of-the-Game-2025-2026_EN-5.pdf) |
+| Basquete FIBA, tamanho 7 | 580–620 g | Circunferência 75,0–77,0 cm | Quique: solta de aproximadamente 1,80 m; a base da bola deve voltar a 1,035–1,085 m. A regra usa esse ensaio para inflação, sem fixar aqui uma pressão numérica universal. | [FIBA Official Basketball Rules 2026 — Equipment](https://assets.fiba.basketball/image/upload/documents-corporate-fiba-official-rules-2026-equipment-v1-0.pdf) |
+| Basquete FIBA, tamanho 6 | 510–550 g | Circunferência 71,5–73,0 cm | Idem ao ensaio de quique FIBA | [FIBA Official Basketball Rules 2026 — Equipment](https://assets.fiba.basketball/image/upload/documents-corporate-fiba-official-rules-2026-equipment-v1-0.pdf) |
+| Basquete FIBA, tamanho 5 | 465–495 g | Circunferência 68,5–70,0 cm | Idem ao ensaio de quique FIBA | [FIBA Official Basketball Rules 2026 — Equipment](https://assets.fiba.basketball/image/upload/documents-corporate-fiba-official-rules-2026-equipment-v1-0.pdf) |
+| Basquete FIBA, tamanho 5 leve | 360–390 g | Circunferência 68,5–70,0 cm | Categoria leve separada; não misturar com o tamanho 5 padrão | [FIBA Official Basketball Rules 2026 — Equipment](https://assets.fiba.basketball/image/upload/documents-corporate-fiba-official-rules-2026-equipment-v1-0.pdf) |
+| Vôlei indoor FIVB, regra 2025–2028 | 260–280 g | Circunferência 65–67 cm | Pressão interna 0,30–0,325 kgf/cm² (aprox. 29,4–31,9 kPa) | [FIVB Volleyball Rules 2025–2028](https://www.fivb.com/wp-content/uploads/2025/01/FIVB-Volleyball_Rules2025_2028-EN.pdf) |
+| Vôlei de praia FIVB, regra 2025–2028 | 260–280 g | Circunferência 66–68 cm | Pressão interna 0,175–0,225 kgf/cm² (aprox. 17,2–22,1 kPa) | [FIVB Beach Volleyball Rules 2025–2028](https://www.fivb.com/wp-content/uploads/2025/02/FIVB-BeachVolleyball_Rules2025_2028-EN-v01.pdf) |
+| Tênis ITF, Tipos 1 e 2 | 56,0–59,4 g | Diâmetro 6,54–6,86 cm | Quique: Tipo 1, 138–151 cm; Tipo 2, 135–147 cm, após queda de 254 cm conforme método ITF | [ITF Technical Booklet 2025](https://www.itftennis.com/media/13753/2025-technical-booklet.pdf) |
+| Tênis ITF, Tipo 3 | 56,0–59,4 g | Diâmetro 7,00–7,30 cm | Quique 135–147 cm; deformação de avanço 0,56–0,74 cm e retorno 0,80–1,08 cm | [ITF Technical Booklet 2025](https://www.itftennis.com/media/13753/2025-technical-booklet.pdf) |
+| Tênis ITF, alta altitude | 56,0–59,4 g | Diâmetro 6,54–6,86 cm | Quique 122–135 cm. Não assumir os mesmos requisitos de quique dos Tipos 1–3. | [ITF Technical Booklet 2025](https://www.itftennis.com/media/13753/2025-technical-booklet.pdf) |
+| Tênis ITF, Tipos 1–3 | — | — | Deformação de avanço 0,56–0,74 cm; retorno: Tipo 1, 0,74–1,08 cm; Tipos 2 e 3, 0,80–1,08 cm. O ensaio usa pré-compressões e carga definidas no método; não é COR. | [ITF Technical Booklet 2025](https://www.itftennis.com/media/13753/2025-technical-booklet.pdf) |
+| Tênis de mesa ITTF | 2,7 g | Diâmetro 40 mm | Esférica, plástico, branca ou laranja fosca | [ITTF Statutes 2025, §2.3](https://db.ittf.com/sites/default/files/public/2025-02/2025_ITTF_Statutes_clean_version.pdf) |
+| Golfe, regra de equipamento USGA | Máximo 45,93 g; não há massa mínima na regra | Diâmetro mínimo 42,67 mm; não há máximo na regra | Limites de conformidade, não distribuição típica de bolas comerciais | [USGA Equipment Rules](https://www.usga.org/custom-search-pages/rules/equipment-rules/rule-14611.html) |
+| Beisebol, regra WBSC 2025–2026 | 141,7–148,8 g (5–5¼ oz) | Circunferência 22,86–23,50 cm (9–9¼ in) | Núcleo envolvido por fios e cobertura de duas peças de couro costuradas; não inferir daqui COR | [WBSC Baseball Rules 2025–2026](https://static.wbsc.org/uploads/federations/282/documents/c599012c-f57c-46a5-2959-362629506baf.pdf) |
+| Softbol WBSC, fast pitch, bola de 12 in | 178,0–198,4 g | Circunferência 30,2–30,8 cm | Pelo menos 88 pontos de costura na cobertura. COR ≤0,47 aplica-se a bolas/competições especificadas pela regra; não generalizar a outras categorias. | [WBSC Softball Rules 2026–2029](https://static.wbsc.org/uploads/federations/0/cms/documents/b5f6e3da-619d-2aa4-0d25-2ec00549b45d.pdf) |
+
+## O que esta tabela não estabelece
+
+- O regulamento dá faixas de aceitação, não média, desvio padrão ou valor nominal da bola que será simulada.
+- Um limite de quique não fornece sozinho COR: é preciso controlar velocidades, altura de medição, rotação, resistência do ar, superfície e estado da bola.
+- Requisitos de selo FIFA Quality e protocolos de homologação incluem ensaios adicionais. A FIFA lista um Testing Manual 2026, mas os limites de homologação desse PDF ainda não foram extraídos e conferidos; não reutilizar os números do relatório 1 até essa conferência.
+- Valores em unidades convertidas são aproximações; manter a unidade e a redação da regra como referência principal.
