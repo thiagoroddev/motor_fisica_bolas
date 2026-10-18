@@ -13,15 +13,30 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "sinteze-das-pesquisas/mecanicas_impacto_e_ambiente.md",
+                "file": "DOC MOTOR/Parte I - Princípios Fundamentais/Parte I — Princípios Fundamentais e Arquitetura Geral do Motor.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "mecanicas_impacto_e_ambiente"
+              "title": "Parte I — Princípios Fundamentais e Arquitetura Geral do Motor"
+            }
+          },
+          {
+            "id": "38293275b8ceaa1b",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "DOC MOTOR/Parte III - Síntese/Catálogo Geral de Fórmulas do Motor de Física.md",
+                "mode": "source",
+                "source": false
+              },
+              "icon": "lucide-file",
+              "title": "Catálogo Geral de Fórmulas do Motor de Física"
             }
           }
-        ]
+        ],
+        "currentTab": 1
       }
     ],
     "direction": "vertical"
@@ -83,7 +98,7 @@
       }
     ],
     "direction": "horizontal",
-    "width": 300
+    "width": 458.5
   },
   "right": {
     "id": "2db6026dd2a3c4a0",
@@ -188,35 +203,39 @@
       "bases:Create new base": false
     }
   },
-  "active": "97568156d8cdf0bf",
+  "active": "38293275b8ceaa1b",
   "lastOpenFiles": [
-    "sinteze-das-pesquisas/guia_referencias_algoritmos.md",
-    "sinteze-das-pesquisas/02_sintese_inicial/04_bibliotecas.md",
-    "raio-x-motor-de-fisica.md",
-    "catalogo-de-formulas-do-motor.md",
-    "sinteze-das-pesquisas/02_sintese_inicial/02_formulas.md",
-    "sinteze-das-pesquisas/02_sintese_inicial/00_leia_primeiro.md",
-    "sinteze-das-pesquisas/01_fisica_inicial/02_aerodinamica.md",
-    "sinteze-das-pesquisas/pesquisa-fisica-geral/Pesquisa 7. Aerodinâmica geral/resposta - Aerodinamica geral.md",
-    "sinteze-das-pesquisas/01_fisica_inicial/01_dinamica_corpo_rigido.md",
-    "sinteze-das-pesquisas/01_fisica_inicial/00_indice.md",
-    "sinteze-das-pesquisas/01_fisica_inicial/referencias.md",
-    "sinteze-das-pesquisas/01_fisica_inicial/prompts_pesquisa.md",
-    "sinteze-das-pesquisas/01_fisica_inicial/pendencias_pesquisa.md",
-    "sinteze-das-pesquisas/01_fisica_inicial/11_lancamento.md",
-    "sinteze-das-pesquisas/01_fisica_inicial/10_geometria_procedural.md",
-    "sinteze-das-pesquisas/01_fisica_inicial/09_validacao.md",
-    "sinteze-das-pesquisas/01_fisica_inicial/08_catalogo_bolas.md",
-    "sinteze-das-pesquisas/01_fisica_inicial/07_integracao_numerica.md",
-    "sinteze-das-pesquisas/01_fisica_inicial/06_bola_contra_bola.md",
-    "sinteze-das-pesquisas/01_fisica_inicial/05_atrito_spin_rolamento.md",
-    "sinteze-das-pesquisas/01_fisica_inicial/04_bolas_pressurizadas.md",
-    "sinteze-das-pesquisas/01_fisica_inicial/03_contato_normal.md",
-    "sinteze-das-pesquisas/01_fisica_inicial",
-    "sinteze-das-pesquisas/02_sintese_inicial/plano_notebooklm_revisado.md",
-    "sinteze-das-pesquisas/02_sintese_inicial/05_auditoria_validacao.md",
-    "sinteze-das-pesquisas/02_sintese_inicial/03_tabela_bolas.md",
-    "sinteze-das-pesquisas/02_sintese_inicial/01_constantes.md",
-    "sinteze-das-pesquisas/02_sintese_inicial"
+    "DOC MOTOR/Parte I - Princípios Fundamentais/Parte I — Princípios Fundamentais e Arquitetura Geral do Motor.md",
+    "DOC MOTOR/Parte III - Síntese/Catálogo Geral de Fórmulas do Motor de Física.md",
+    "Indice.md",
+    "DOC MOTOR/Parte IV — Motor de Física Unificado.md",
+    "DOC MOTOR/Parte I - Princípios Fundamentais/Indice.md",
+    "DOC MOTOR",
+    "Pesquisas.md",
+    "Pesquisas",
+    "DOC MOTOR/Parte III - Síntese/Parte III — Síntese Unificada do Motor em Código Rust.md",
+    "DOC MOTOR/Parte III - Síntese/Catálogo Canônico das 11 Bolas em Rust (`BALL_PROFILES`).md",
+    "DOC MOTOR/Parte II — Análise Detalhada por Modalidade/7 - Super Ball.md",
+    "DOC MOTOR/Parte II — Análise Detalhada por Modalidade/8 - Bola de Futsal.md",
+    "DOC MOTOR/Parte II — Análise Detalhada por Modalidade/9 - Bola de Vôlei Indoor.md",
+    "DOC MOTOR/Parte III - Síntese",
+    "DOC MOTOR/Parte II — Análise Detalhada por Modalidade/6 - Bola de Beisebol.md",
+    "DOC MOTOR/Parte II — Análise Detalhada por Modalidade/5 - Bola de Golfe.md",
+    "DOC MOTOR/Parte II — Análise Detalhada por Modalidade/1 - Bola de Futebol de Campo.md",
+    "DOC MOTOR/Parte II — Análise Detalhada por Modalidade/2 - Bola de Basquete.md",
+    "DOC MOTOR/Parte II — Análise Detalhada por Modalidade/3 - Bola de Tênis de Mesa - Ping-Pong.md",
+    "DOC MOTOR/Parte II — Análise Detalhada por Modalidade/4 - Bola de Tênis de Campo.md",
+    "DOC MOTOR/Parte I - Princípios Fundamentais",
+    "DOC MOTOR/Parte II — Análise Detalhada por Modalidade",
+    "Pesquisas/sinteze-das-pesquisas/mecanicas_impacto_e_ambiente.md",
+    "Pesquisas/sinteze-das-pesquisas/guia_referencias_algoritmos.md",
+    "Pesquisas/sinteze-das-pesquisas/02_sintese_inicial/04_bibliotecas.md",
+    "Pesquisas/sinteze-das-pesquisas/02_sintese_inicial/02_formulas.md",
+    "Pesquisas/sinteze-das-pesquisas/02_sintese_inicial/00_leia_primeiro.md",
+    "Pesquisas/sinteze-das-pesquisas/01_fisica_inicial/02_aerodinamica.md",
+    "Pesquisas/sinteze-das-pesquisas/pesquisa-fisica-geral/Pesquisa 7. Aerodinâmica geral/resposta - Aerodinamica geral.md",
+    "Pesquisas/sinteze-das-pesquisas/01_fisica_inicial/01_dinamica_corpo_rigido.md",
+    "Pesquisas/sinteze-das-pesquisas/01_fisica_inicial",
+    "Pesquisas/sinteze-das-pesquisas/02_sintese_inicial"
   ]
 }

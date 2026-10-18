@@ -1,0 +1,216 @@
+{
+  "_meta": {
+    "schema": "tarefa/1",
+    "leia_antes": "Esqueleto gerado por 'task nova'. Campos de _gerado nunca sao digitados nem conferidos pela IA. Campos null que o estado atual ja' exige sao o que 'task iniciar' e 'task finalizar' cobram.",
+    "_gerado": [
+      "id",
+      "revisao_incremental_requerida",
+      "criada_em",
+      "iniciada_em",
+      "commit_base",
+      "concluida_em",
+      "arquivo",
+      "gates.*.executado_em",
+      "gates.*.comando",
+      "gates.*.saida",
+      "ordem",
+      "fila",
+      "validado_em",
+      "revisao_de_task"
+    ]
+  },
+  "id": null,
+  "revisao_incremental_requerida": false,
+  "revisao_de_task": null,
+  "revisao_de_task_nota": "Gravado por 'task revisar <ID> --registrar <json>' (TASK-CHORE-051): { em, commit_base, digest_do_codigo, duracao_ms, linhas_adicionadas, arquivos, carregado, mecanica, escopo_examinado, achados[<=5] { nivel: bloqueante|recomendacao|observacao, arquivo, linha, problema, sugestao, destino: corrigir|divida|tarefa|descartar, motivo } }. O finalizar avisa (barra no perfil estrito) sem revisao ou com revisao vencida; bloqueante a corrigir com o codigo igual barra sempre.",
+  "tipo": null,
+  "tipos_possiveis": [
+    "RF",
+    "RN",
+    "RNF",
+    "BG",
+    "REF",
+    "DOC",
+    "CHORE",
+    "TEST",
+    "SPIKE"
+  ],
+  "titulo": null,
+  "fatia_de": null,
+  "estado": "aberta",
+  "estados_possiveis": [
+    "aberta",
+    "em-execucao",
+    "pausada",
+    "concluida",
+    "cancelada"
+  ],
+  "cerimonia": null,
+  "cerimonias_possiveis": [
+    "Light",
+    "Standard",
+    "Strict"
+  ],
+  "perfil": null,
+  "perfis_possiveis": [
+    "compacto",
+    "completo"
+  ],
+  "valor": null,
+  "valores_possiveis": [
+    "critico",
+    "importante",
+    "desejavel"
+  ],
+  "urgencia": null,
+  "urgencias_possiveis": [
+    "imediata",
+    "normal"
+  ],
+  "esforco": {
+    "humano": null,
+    "ia": null,
+    "escala": [
+      "P",
+      "M",
+      "G",
+      "XG"
+    ],
+    "nota": "XG e' sinal de divisao obrigatoria: quebrar antes de executar."
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "ordem": null,
+  "ordem_nota": "null = a fila calcula. Numero = posicao fixada a mao por 'task fila'. A IA nunca renumera todas: pede a posicao de uma.",
+  "plano_do_epico": null,
+  "fila": "reserva",
+  "fila_possiveis": [
+    "ciclo",
+    "reserva"
+  ],
+  "fila_nota": "Toda tarefa nasce em reserva. 'reserva' e' lembrete e nao entra no contexto; 'ciclo' e' compromisso do ciclo atual, com teto. Mover com 'task puxar' e 'task guardar'.",
+  "origem": null,
+  "origem_aceita": "IDs resolviveis (RF RN RNF ADR DT REV) ou o token literal 'titulo-autossuficiente'. Vazio e' proibido.",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": null,
+  "iniciada_em": null,
+  "commit_base": null,
+  "commit_base_nota": "HEAD do git no momento do 'task iniciar'. E a base do diff que a auditoria le. Nunca digitado.",
+  "concluida_em": null,
+  "plano_ref": null,
+  "plano_ref_nota": "Ponteiro para plano registrado: { arquivo, sha256, secao, manifesto: { [caminho]: sha256 } } com manifesto de documentos herdados.",
+  "plano": {
+    "muda": [],
+    "criterios_aceite": [
+      {
+        "texto": null,
+        "teste": null,
+        "evidencia": null
+      }
+    ],
+    "pedido_original": null,
+    "solucao_sugerida": null,
+    "alternativas_profissionais": [],
+    "sugestao_nota": "A solucao que o humano sugere e' hipotese, nao especificacao (problema XY). pedido_original guarda as palavras dele; solucao_sugerida, o que ele propos, ou null. Com sugestao, o finalizar exige pelo menos duas alternativas_profissionais completas: { pratica, pegaria_o_caso, custo }.",
+    "saida_do_laboratorio": null,
+    "saida_do_laboratorio_nota": "So' em SPIKE: { tipo: relatorio | importavel, artefato, teste_de_contrato }. Importavel exige teste de contrato que resolve e registrado em contexto.laboratorio.artefatos_importaveis.",
+    "problema_canonico": null,
+    "problema_canonico_nota": "Nome canonico na literatura (ex: TSP, VRP, CRDT) ou token 'sem nome canonico'. Obrigatorio.",
+    "discordancia": {
+      "o_que_faria_diferente": null,
+      "o_que_preocupa": null,
+      "o_que_existe_pronto_80_porcento": null
+    },
+    "discordancia_nota": "Obrigatorio em todo plano. 'Nada a objetar' e valido se explicitado. Forca a busca por alternativas.",
+    "estado_da_arte": null,
+    "custo_de_oportunidade": null,
+    "reguas_de_medicao": null,
+    "impacto": null,
+    "riscos": [],
+    "dependencias_novas": [],
+    "proporcionalidade": null,
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": null,
+    "composicao": null,
+    "versao": null,
+    "versao_nota": "Versao do contrato de plano (ex: 2 para contratos estruturados com decisoes_aplicaveis, reuso, habilidades e avaliacao).",
+    "decisoes_aplicaveis": null,
+    "decisoes_aplicaveis_nota": "Diretrizes e ADRs vigentes aplicaveis: [ { adr, aplicacao, excecoes } ] ou { motivo_ausencia, itens }.",
+    "reuso": null,
+    "reuso_nota": "Catalogo de reuso: { existentes: [...], novos: [ { artefato, local, motivo } ], motivo_sem_reuso }.",
+    "habilidades": null,
+    "habilidades_nota": "Habilidades necessarias: { planejamento: [ { nome, motivo, origem } ], execucao: [ { nome, motivo, origem } ] }.",
+    "avaliacao": null,
+    "avaliacao_nota": "Avaliacao multidimensional de complexidade, dimensao_dominante, justificativa, perfil_modelo e effort para planejamento e execucao.",
+    "documentos_herdados": [],
+    "documentos_herdados_nota": "Lista de documentos normativos herdados pelo plano/fatia. Gera o manifesto seletivo em plano_ref.manifesto sem invalidar o épico por fatias não correlatas.",
+    "criterios_aceite_nota": "Todo criterio nomeia um teste. Saida honesta: 'nao se aplica: <motivo>'. Criterio que nao vira asercao nao era criterio, era intencao. Evidencia contem { comando, codigo_saida, saida (resumo conciso), executado_em, log_ref (ponteiro para log bruto em docs/.evidencias/logs), resumo }."
+  },
+  "gates": {
+    "_forma": {
+      "rotulo": null,
+      "rotulos_possiveis": [
+        "APROVADO",
+        "APROVADO com ressalva",
+        "FALHOU",
+        "NAO EXECUTADO",
+        "BLOQUEADO",
+        "INVALIDO como gate",
+        "nao se aplica"
+      ],
+      "comando": null,
+      "saida": null,
+      "executado_em": null,
+      "vermelho_em": null,
+      "vermelho_nota": "Quando o gate foi visto falhando antes de passar. Com metodo tdd ou bdd, o fechamento exige. Grave com: task gate <id> testes --esperando-vermelho",
+      "vermelho_dispensado": null,
+      "vermelho_dispensado_nota": "Quando o vermelho foi dispensado com prova por mutacao ({ dispensado_em, motivo }). Gravado com: task gate <id> testes --vermelho-dispensado --motivo \"...\"",
+      "evidencia_url": null,
+      "log_ref": null,
+      "commit_execucao": null,
+      "arvore_hash": null,
+      "motivo": null
+    }
+  },
+  "validacao": "nao_requer",
+  "validacao_possiveis": [
+    "nao_requer",
+    "pendente",
+    "aprovado",
+    "dispensado"
+  ],
+  "validacao_nota": "Vira 'pendente' no fechamento quando o projeto declara validacao manual. E' o 'smoke pendente' virando dado em vez de frase solta.",
+  "validado_em": null,
+  "validacao_motivo": null,
+  "achados": [],
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "narrativa": {
+    "arquivo": null,
+    "teto_caracteres": 2400,
+    "secoes": [
+      "Decisoes tomadas",
+      "O que nao foi feito e por que",
+      "Aprendizados"
+    ]
+  },
+  "achados_forma": {
+    "classe": "1 seguranca | 2 dado pessoal exposto | 3 performance com impacto | 4 requisito contradito | 5 gate que nao checa nada. A lista e' fechada: fora dela nao e' achado.",
+    "descricao": null,
+    "destino": "tarefa | divida_tecnica | risco_aceito | descartado",
+    "ref": "o ID criado, ou o motivo do descarte. Nunca vazio."
+  },
+  "achados_nota": "Achado nao sobrevive ao fechamento: 'task finalizar' recusa achado sem destino. Nao existe achado pendente.",
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "pausada_em": null,
+  "pausa_motivo": null,
+  "bloqueada_por": [],
+  "pausas": [],
+  "memoria_operacional": null,
+  "memoria_operacional_nota": "Memoria operacional extraida literalmente do bloco mentor:memoria da narrativa no encerramento: { resultado, aprendizados: [...], limites_conhecidos: [...] }.",
+  "tipos_nota": "SPIKE e' exploracao declarada: responde uma pergunta, e' descartavel, e nao exige criterio com teste. Existe para a exploracao nao se disfarcar de tarefa normal."
+}
