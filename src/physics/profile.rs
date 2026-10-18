@@ -193,8 +193,8 @@ pub struct BallProfile {
 /// - Chute violento de 30 m/s -> COR = 0.710
 pub const FOOTBALL_COR_LUT: &[(f64, f64)] = &[
     (0.0, 0.865),
-    (3.0, 0.850),
-    (6.26, 0.832),
+    (3.0, 0.855),
+    (6.26, 0.845),
     (12.0, 0.800),
     (20.0, 0.760),
     (30.0, 0.710),
@@ -242,7 +242,7 @@ pub const CANONICAL_FOOTBALL: BallProfile = BallProfile {
         temp_cor_slope: 0.0018,          // +0.0018 de COR por °C
     },
     deformation: DeformationModel::PneumaticMembrane {
-        k_membrane: 42_000.0,
+        k_membrane: 195_000.0,
         alpha_p: 0.85,
         exponent: 1.38,
         damping_c: 32.0,

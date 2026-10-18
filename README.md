@@ -80,6 +80,11 @@ Quando uma bola cai de uma altura grande ($10\text{ m}$ a $50\text{ m}$) e o imp
 | **`TAB`** | Alternar **Modo de Interação** (*Soltar*, *Lançar Direto*, *Peito do Pé*, *Chapa*, *Trivela*, *Raquete*, *Taco*) |
 | **`M`** | Alternar agente entre **Adulto (75 kg)** e **Criança (32 kg)** |
 | **`G`** | Alternar piso entre **Concreto Rígido** e **Grama Natural FIFA** |
+| **`X`** ou **`F10`** | **Ocultar / Exibir HUD** (Limpa todo o texto da tela para ver o 3D sem distrações) |
+| **`F11`** | **Executar Calibração por IA** (Gera relatório e salva em `telemetry/ai_calibration_report.json`) |
+| **`F12`** | **Exportar Telemetria da Sessão** (Salva `latest_run.json`, `impacts_latest.csv` e `session_history.jsonl`) |
+| **`Y`** | Alternar **Modo de Contato:** Contínuo Viscoelástico (~9.5ms) vs Impulso Instantâneo |
+| **`F7` / `F8`** | Diminuir / Aumentar **`squash_boost`** (Ganho de aceleração e impulso na volta por amassamento) |
 | **`F1` / `F2`** | Diminuir / Aumentar **`cor_scale`** (Impulso / Elasticidade geral do rebote) |
 | **`F3` / `F4`** | Diminuir / Aumentar **`high_speed_cor_loss`** (Perda de impulso específica em quedas altas / chutes fortes) |
 | **`F5` / `F6`** | Diminuir / Aumentar **`drag_scale`** (Arrasto do ar / Velocidade terminal na queda) |
@@ -96,3 +101,36 @@ Depois de encontrar no teclado (`F1..F6`) o comportamento idêntico aos vídeos:
 - **[`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs):** Contém `FOOTBALL_COR_LUT` (curva de restituição vs velocidade de impacto), `FOOTBALL_CD_LUT` (curva de arrasto vs velocidade) e a constante `CANONICAL_FOOTBALL`.
 - **[`src/physics/solver.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/solver.rs):** Contém todas as equações de aerodinâmica (`evaluate_aerodynamics`), colisão oblíqua e impulso (`resolve_oblique_impact`) e rolamento (`step_ground_rolling_and_sleep`).
 - **[`src/physics/interactor.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/interactor.rs):** Contém as propriedades de interação de Adulto/Criança, partes do pé, raquete e taco.
+
+---
+
+## 6. Telemetria, Logs e Calibração por IA (Headless & Runtime)
+
+Para que agentes de Inteligência Artificial ou scripts externos possam obter dados experimentais precisos, testar hipóteses e calibrar variáveis físicas sem intervenção humana:
+
+### A) Execução Headless Instantânea (Sem Janela Gráfica)
+Ideal para IAs rodando no terminal ou em pipelines de CI:
+
+```bash
+# Executa a suíte de 8 benchmarks físicos em ~30 ms e grava o relatório estruturado:
+cargo run -- --benchmark
+# ou: cargo run -- --calibrate / --headless / --ai-eval
+```
+- **Saída no Terminal:** Tabela resumida com todos os 8 critérios (Status, Medido, Alvo, Tolerância, Erro % e Sugestões de Calibração).
+- **Arquivo JSON Gerado:** [`telemetry/ai_calibration_report.json`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/telemetry/ai_calibration_report.json) pronto para consumo de LLMs ou algoritmos de otimização (Nelder-Mead, Algoritmos Genéticos, Gradiente).
+
+### B) Logs Estruturados no Terminal (`stdout`)
+Durante a simulação interativa (`cargo run`), o motor emite eventos telemetricos em tempo real com prefixos padronizados para fácil captura via script:
+- `[AI_TELEMETRY:LAUNCH]` — Posição, velocidade, rotação (RPM) e ferramenta do lançamento.
+- `[AI_TELEMETRY:IMPACT]` — Número do quique, velocidade de chegada e retorno, COR real medido, tempo de contato contínuo em ms, amassamento máximo ($\delta_{max}$) e pico de aceleração em Gs.
+- `[AI_TELEMETRY:APEX]` — Altura máxima alcançada no rebote e distância percorrida.
+- `[AI_TELEMETRY:SLEEP]` — Distância final e tempo até parada total na grama ou concreto.
+
+### C) Exportação em Tempo Real no Jogo (Teclas de Atalho)
+- **`[F11]`**: Executa a suíte de calibração completa e atualiza o relatório JSON em disco.
+- **`[F12]`**: Exporta toda a telemetria gravada na sessão atual para a pasta `telemetry/`:
+  - `telemetry/latest_run.json` — Objeto estruturado com todos os parâmetros do último lançamento.
+  - `telemetry/impacts_latest.csv` — Tabela CSV pronta para plotagem no Python/Pandas com colunas: `bounce_index, t_contact_sec, v_in_ms, v_out_ms, effective_cor, contact_time_ms, max_compression_cm, peak_accel_g, is_continuous`.
+  - `telemetry/session_history.jsonl` — Histórico cumulativo em formato JSON Lines (`.jsonl`).
+- **`[X]` ou `[F10]`**: Oculta ou exibe o HUD para gravações de tela ou visualização limpa do 3D.
+

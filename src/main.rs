@@ -6,14 +6,16 @@ use std::f64::consts::PI;
 use bevy::{color::palettes::css::*, prelude::*};
 
 use physics::{
+    ai_calibration::run_ai_calibration_suite,
     interactor::{AgentAgeGroup, BallLaunchConfig, InteractorTool},
     math::DVec3,
     profile::{BallProfile, CANONICAL_FOOTBALL},
     solver::{
+        compute_effective_cor, evaluate_aerodynamics, interpolate_render_transform, step_single_ball,
         BallCondition, BallGpuDeformation, BallKinematics, CollisionPlane, FluidEnvironment,
-        SURFACE_NATURAL_TURF, SURFACE_RIGID_CONCRETE, compute_effective_cor,
-        evaluate_aerodynamics, interpolate_render_transform, step_single_ball,
+        SURFACE_NATURAL_TURF, SURFACE_RIGID_CONCRETE,
     },
+    telemetry::{ApexTelemetry, ImpactTelemetry, RunTelemetrySession},
 };
 
 // ============================================================================
@@ -29,6 +31,13 @@ pub struct RoomSimulationState {
     pub use_turf_floor: bool,
     /// Se `true`, a câmera acompanha verticalmente e horizontalmente a bola durante quedas altas
     pub camera_follow_ball: bool,
+    /// Se `true`, ativa a simulação de contato contínuo viscoelástico com duração real (~9.5 ms)
+    /// com mola progressiva e ganho de retorno por amassamento. Se `false`, usa impulso instantâneo.
+    pub use_continuous_contact: bool,
+    /// Se `true`, exibe todo o texto de telemetria e controles (HUD). Se `false`, limpa a tela.
+    pub show_hud: bool,
+    /// Duração do último contato no solo em milissegundos
+    pub last_contact_duration_ms: f64,
     pub env: FluidEnvironment,
     pub paused: bool,
     pub time_scale: f64,
@@ -39,6 +48,7 @@ pub struct RoomSimulationState {
     pub last_rebound_speed_m_s: f64,
     pub last_effective_cor: f64,
     pub last_normal_impulse_ns: f64,
+    pub last_peak_accel_g: f64,
     pub first_rebound_height_m: f64,
     pub current_bounce_peak_m: f64,
     pub bounce_count: u32,
@@ -47,24 +57,40 @@ pub struct RoomSimulationState {
     pub max_compression_cm: f64,
     pub flight_time_s: f64,
     pub trail: VecDeque<Vec3>,
+    /// Sessão estruturada de telemetria e exportação para Agentes de IA
+    pub session_telemetry: RunTelemetrySession,
+    /// Último score da bateria de calibração automática
+    pub last_calibration_score: Option<f64>,
 }
 
 impl Default for RoomSimulationState {
     fn default() -> Self {
+        let default_launch = BallLaunchConfig::default();
+        let default_cond = BallCondition::from_profile(&CANONICAL_FOOTBALL, 1);
+        let session = RunTelemetrySession::new(
+            CANONICAL_FOOTBALL.name,
+            &default_launch,
+            &default_cond,
+            true,
+        );
         Self {
             room_size: DVec3::new(6.0, 4.0, 8.0),
             open_sky_mode: false,
             use_turf_floor: false,
             camera_follow_ball: false,
+            use_continuous_contact: true, // ATIVADO POR PADRÃO!
+            show_hud: true,
+            last_contact_duration_ms: 9.5,
             env: FluidEnvironment::default(),
             paused: true,
             time_scale: 1.0,
-            launch: BallLaunchConfig::default(),
+            launch: default_launch,
             peak_height_m: 0.0,
             last_impact_speed_m_s: 0.0,
             last_rebound_speed_m_s: 0.0,
             last_effective_cor: 0.0,
             last_normal_impulse_ns: 0.0,
+            last_peak_accel_g: 0.0,
             first_rebound_height_m: 0.0,
             current_bounce_peak_m: 0.0,
             bounce_count: 0,
@@ -73,6 +99,8 @@ impl Default for RoomSimulationState {
             max_compression_cm: 0.0,
             flight_time_s: 0.0,
             trail: VecDeque::with_capacity(600),
+            session_telemetry: session,
+            last_calibration_score: None,
         }
     }
 }
@@ -106,12 +134,19 @@ impl RoomSimulationState {
         }
     }
 
-    pub fn reset_telemetry(&mut self, start_y: f64, radius: f64) {
+    pub fn reset_telemetry(
+        &mut self,
+        start_y: f64,
+        radius: f64,
+        ball_name: &str,
+        cond: &BallCondition,
+    ) {
         self.peak_height_m = (start_y - radius).max(0.0);
         self.last_impact_speed_m_s = 0.0;
         self.last_rebound_speed_m_s = 0.0;
         self.last_effective_cor = 0.0;
         self.last_normal_impulse_ns = 0.0;
+        self.last_peak_accel_g = 0.0;
         self.first_rebound_height_m = 0.0;
         self.current_bounce_peak_m = 0.0;
         self.bounce_count = 0;
@@ -120,6 +155,13 @@ impl RoomSimulationState {
         self.max_compression_cm = 0.0;
         self.flight_time_s = 0.0;
         self.trail.clear();
+        self.session_telemetry = RunTelemetrySession::new(
+            ball_name,
+            &self.launch,
+            cond,
+            self.use_continuous_contact,
+        );
+        self.session_telemetry.print_launch_log();
     }
 }
 
@@ -154,10 +196,43 @@ impl Default for OrbitCamera {
 }
 
 // ============================================================================
-// 2. ENTRYPOINT BEVY
+// 2. ENTRYPOINT BEVY COM SUPORTE CLI HEADLESS PARA AGENTES DE IA
 // ============================================================================
 
 fn main() {
+    let args: Vec<String> = std::env::args().collect();
+
+    // Modo Headless / Bateria de Testes para Agentes de IA (sem abrir janela gráfica)
+    if args.iter().any(|a| a == "--benchmark" || a == "--calibrate" || a == "--headless" || a == "--ai-eval") {
+        let profile = &CANONICAL_FOOTBALL;
+        let report = run_ai_calibration_suite(profile);
+        report.print_ai_summary();
+        let path = "telemetry/ai_calibration_report.json";
+        if let Err(e) = report.save_report(path) {
+            eprintln!("[ERROR] Falha ao salvar relatorio de calibracao em {}: {}", path, e);
+        } else {
+            println!(
+                "[AI_TELEMETRY:REPORT_SAVED] path=\"{}\" score={:.1}% passed={}/{}",
+                path, report.overall_score_pct, report.passed_tests, report.total_tests
+            );
+        }
+        return;
+    }
+
+    if args.iter().any(|a| a == "--help" || a == "-h") {
+        println!("=== SALA DE BOLAS 3D — AJUDA / CLI PARA AGENTES DE IA ===");
+        println!("Opcoes de linha de comando:");
+        println!("  --benchmark, --calibrate, --headless, --ai-eval");
+        println!("      Executa a bateria de calibracao automatizada em alta velocidade (100% headless, sem janela 3D)");
+        println!("      Gera o relatorio completo em stdout e salva em telemetry/ai_calibration_report.json.");
+        println!("  Sem argumentos: Inicia a interface grafica interativa 3D Bevy.");
+        println!("Atalhos interativos no teclado para IA e Usuarios:");
+        println!("  [F11] Dispara a bateria de calibracao de IA e salva o relatorio.");
+        println!("  [F12] Exporta os dados completos do ultimo voo em JSON e CSV.");
+        println!("  [X] ou [F10] Oculta ou exibe o HUD.");
+        return;
+    }
+
     App::new()
         .add_plugins(DefaultPlugins.set(WindowPlugin {
             primary_window: Some(Window {
@@ -225,7 +300,7 @@ fn setup_scene(
     let mut gpu_deform = BallGpuDeformation::default();
     sim.launch
         .execute_on_ball(profile, &mut kin, &mut cond, &mut gpu_deform);
-    sim.reset_telemetry(kin.pos.y, profile.radius);
+    sim.reset_telemetry(kin.pos.y, profile.radius, profile.name, &cond);
 
     let white_mat = materials.add(StandardMaterial {
         base_color: Color::srgb(0.96, 0.96, 0.94),
@@ -365,7 +440,7 @@ fn handle_calibration_inputs(
                 ..
             } = &mut *ball;
             launch.execute_on_ball(profile, kin, cond, gpu_deform);
-            sim.reset_telemetry(ball.kin.pos.y, ball.profile.radius);
+            sim.reset_telemetry(ball.kin.pos.y, ball.profile.radius, profile.name, &ball.cond);
             sim.paused = false;
         }
     }
@@ -379,20 +454,29 @@ fn handle_calibration_inputs(
             ..
         } = &mut *ball;
         launch.execute_on_ball(profile, kin, cond, gpu_deform);
-        sim.reset_telemetry(ball.kin.pos.y, ball.profile.radius);
+        sim.reset_telemetry(ball.kin.pos.y, ball.profile.radius, profile.name, &ball.cond);
         sim.paused = true;
     }
     if keys.just_pressed(KeyCode::KeyP) {
         sim.paused = !sim.paused;
     }
 
-    // 2. Alternar Teto/Paredes (T = Céu Aberto Sem Limite de Altura vs Sala Fechada) e Câmera Seguir Bola (C)
+    // 2. Alternar Teto/Paredes (T = Céu Aberto Sem Limite de Altura vs Sala Fechada), Câmera Seguir Bola (C), Contato Contínuo (Y) e Ocultar/Exibir HUD (X, F10, F9)
     if keys.just_pressed(KeyCode::KeyT) {
         sim.open_sky_mode = !sim.open_sky_mode;
         config_changed = true;
     }
     if keys.just_pressed(KeyCode::KeyC) {
         sim.camera_follow_ball = !sim.camera_follow_ball;
+    }
+    if keys.just_pressed(KeyCode::KeyY) {
+        sim.use_continuous_contact = !sim.use_continuous_contact;
+    }
+    if keys.just_pressed(KeyCode::KeyX)
+        || keys.just_pressed(KeyCode::F10)
+        || keys.just_pressed(KeyCode::F9)
+    {
+        sim.show_hud = !sim.show_hud;
     }
 
     // 3. Alternar Ferramenta (TAB), Adulto/Criança (M), Piso Concreto/Grama (G), Tamanho Sala (B)
@@ -645,6 +729,7 @@ fn handle_calibration_inputs(
     // - F1 / F2: Escala do COR Base (`cor_scale`: controla a elasticidade/impulso geral do quique)
     // - F3 / F4: Perda de COR em Alta Velocidade (`high_speed_cor_loss_scale`: controla o quanto a bola "amortece" ou "explode" ao cair de muito alto!)
     // - F5 / F6: Escala de Arrasto do Ar (`drag_scale`: controla a velocidade terminal da queda)
+    // - F7 / F8: Ganho de Impulso/Aceleração por Amassamento (`squash_impulse_boost`: quanto mais amassa, mais impulso ganha na volta!)
     // - [ / ]: Pressão Interna da bola (bar)
     if keys.pressed(KeyCode::F1) {
         ball.cond.cor_scale = (ball.cond.cor_scale - 0.15 * dt).clamp(0.50, 1.35);
@@ -666,6 +751,14 @@ fn handle_calibration_inputs(
     if keys.pressed(KeyCode::F6) {
         ball.cond.drag_scale = (ball.cond.drag_scale + 0.40 * dt).clamp(0.0, 3.0);
     }
+    if keys.pressed(KeyCode::F7) {
+        ball.cond.squash_impulse_boost =
+            (ball.cond.squash_impulse_boost - 0.40 * dt).clamp(0.0, 2.50);
+    }
+    if keys.pressed(KeyCode::F8) {
+        ball.cond.squash_impulse_boost =
+            (ball.cond.squash_impulse_boost + 0.40 * dt).clamp(0.0, 2.50);
+    }
     if keys.pressed(KeyCode::BracketLeft) {
         ball.cond.gauge_pressure_bar = (ball.cond.gauge_pressure_bar - 0.3 * dt).clamp(0.20, 1.50);
     }
@@ -679,6 +772,30 @@ fn handle_calibration_inputs(
         sim.time_scale = (sim.time_scale * 2.0).min(2.0);
     }
 
+    // 9. FERRAMENTAS PARA AGENTES DE IA & EXPORTACAO DE TELEMETRIA
+    // - F11: Dispara a Bateria de Calibracao Completa para IA (Gera score e salva telemetry/ai_calibration_report.json)
+    // - F12: Exporta todos os dados do voo/quiques atuais em JSON, CSV e JSONL (telemetry/)
+    if keys.just_pressed(KeyCode::F11) {
+        let report = run_ai_calibration_suite(ball.profile);
+        report.print_ai_summary();
+        let path = "telemetry/ai_calibration_report.json";
+        if let Err(e) = report.save_report(path) {
+            eprintln!("[ERROR] Falha ao salvar relatorio: {}", e);
+        } else {
+            println!(
+                "[AI_TELEMETRY:REPORT_SAVED] Salvo em \"{}\" | Score: {:.1}%",
+                path, report.overall_score_pct
+            );
+        }
+        sim.last_calibration_score = Some(report.overall_score_pct);
+    }
+    if keys.just_pressed(KeyCode::F12) {
+        sim.session_telemetry.total_flight_time_s = sim.flight_time_s;
+        sim.session_telemetry.max_height_m = sim.peak_height_m;
+        sim.session_telemetry.max_speed_m_s = sim.max_speed_m_s;
+        let _ = sim.session_telemetry.save_all_formats("telemetry");
+    }
+
     if config_changed && sim.paused {
         let launch = sim.launch.clone();
         let profile = ball.profile;
@@ -689,7 +806,7 @@ fn handle_calibration_inputs(
             ..
         } = &mut *ball;
         launch.execute_on_ball(profile, kin, cond, gpu_deform);
-        sim.reset_telemetry(ball.kin.pos.y, ball.profile.radius);
+        sim.reset_telemetry(ball.kin.pos.y, ball.profile.radius, profile.name, &ball.cond);
     }
 }
 
@@ -718,10 +835,10 @@ fn step_physics_fixed(
     let sub_dt = total_dt / (substeps as f64);
 
     let profile = ball.profile;
-    let floor_mat = planes[0].material;
+    let use_continuous = sim.use_continuous_contact;
 
     for _ in 0..substeps {
-        let pre_vy = ball.kin.vel.y;
+        let prev_bounces = ball.cond.completed_bounce_count;
         {
             let ActiveBall {
                 kin,
@@ -729,26 +846,68 @@ fn step_physics_fixed(
                 gpu_deform,
                 ..
             } = &mut *ball;
-            step_single_ball(profile, kin, cond, gpu_deform, &planes, &env, sub_dt);
+            step_single_ball(
+                profile,
+                kin,
+                cond,
+                gpu_deform,
+                &planes,
+                &env,
+                sub_dt,
+                use_continuous,
+            );
         }
-        let post_vy = ball.kin.vel.y;
 
-        // Detecta o instante exato de um quique no piso (velocidade Y inverte de negativa para positiva)
-        if pre_vy < -0.25 && post_vy > 0.10 {
-            let v_imp = -pre_vy;
-            let e_eff = compute_effective_cor(profile, &ball.cond, &floor_mat, v_imp);
-            let j_n = profile.mass * (v_imp + post_vy);
+        // Quando um quique no piso termina (seja contínuo após os ~9.5ms de descompressão, seja instantâneo)
+        if ball.cond.completed_bounce_count > prev_bounces {
+            let v_imp = ball.cond.last_impact_speed;
+            let v_out = ball.cond.last_rebound_speed;
+            let j_n = profile.mass * (v_imp + v_out);
+            let floor_mat = planes[0].material;
+            let theo_cor = compute_effective_cor(profile, &ball.cond, &floor_mat, v_imp);
+            let err_pct = ((ball.cond.last_effective_cor - theo_cor).abs() / theo_cor.max(0.1)) * 100.0;
 
-            sim.bounce_count += 1;
+            sim.bounce_count = ball.cond.completed_bounce_count;
             sim.last_impact_speed_m_s = v_imp;
-            sim.last_rebound_speed_m_s = post_vy;
-            sim.last_effective_cor = e_eff;
+            sim.last_rebound_speed_m_s = v_out;
+            sim.last_effective_cor = ball.cond.last_effective_cor;
             sim.last_normal_impulse_ns = j_n;
+            sim.last_peak_accel_g = ball.cond.last_peak_accel_g;
+            sim.max_compression_cm = sim
+                .max_compression_cm
+                .max(ball.cond.last_max_compression * 100.0);
             sim.current_bounce_peak_m = 0.0;
             sim.ascending_after_bounce = true;
+
+            let impact_rec = ImpactTelemetry {
+                bounce_index: sim.bounce_count,
+                time_s: sim.flight_time_s,
+                v_impact_normal: v_imp,
+                v_rebound_normal: v_out,
+                v_impact_tangent: 0.0,
+                v_rebound_tangent: 0.0,
+                cor_measured: ball.cond.last_effective_cor,
+                cor_theoretical: theo_cor,
+                cor_error_pct: err_pct,
+                max_compression_cm: ball.cond.last_max_compression * 100.0,
+                peak_accel_g: ball.cond.last_peak_accel_g,
+                normal_impulse_ns: j_n,
+                contact_duration_ms: ball.cond.last_contact_duration * 1000.0,
+                surface_name: if sim.use_turf_floor {
+                    "NaturalTurf".into()
+                } else {
+                    "Concrete".into()
+                },
+                continuous_mode: sim.use_continuous_contact,
+                squash_boost: ball.cond.squash_impulse_boost,
+                pressure_bar: ball.cond.gauge_pressure_bar,
+            };
+            impact_rec.print_ai_log();
+            sim.session_telemetry.impacts.push(impact_rec);
         }
     }
 
+    sim.last_contact_duration_ms = ball.cond.last_contact_duration * 1000.0;
     sim.flight_time_s += total_dt;
     let base_h = (ball.kin.pos.y - profile.radius).max(0.0);
     sim.peak_height_m = sim.peak_height_m.max(base_h);
@@ -761,14 +920,46 @@ fn step_physics_fixed(
     }
 
     if sim.ascending_after_bounce {
-        if ball.kin.vel.y >= 0.0 {
+        if ball.kin.vel.y >= 0.0 || ball.cond.in_continuous_contact {
             sim.current_bounce_peak_m = sim.current_bounce_peak_m.max(base_h);
             if sim.bounce_count == 1 {
                 sim.first_rebound_height_m = sim.first_rebound_height_m.max(base_h);
             }
         } else {
+            // Atingiu o ápice do rebote! Registra dados para a IA
             sim.ascending_after_bounce = false;
+            let apex_h = sim.current_bounce_peak_m;
+            let drop_h = sim.peak_height_m;
+            let theo_h = drop_h * sim.last_effective_cor * sim.last_effective_cor;
+            let fifa_pass = if sim.bounce_count == 1 && drop_h >= 1.95 && drop_h <= 2.05 {
+                apex_h >= 1.35 && apex_h <= 1.55
+            } else {
+                true
+            };
+            let apex_rec = ApexTelemetry {
+                bounce_index: sim.bounce_count,
+                time_s: sim.flight_time_s,
+                apex_height_m: apex_h,
+                theoretical_apex_m: theo_h,
+                rebound_ratio: if drop_h > 0.01 { apex_h / drop_h } else { 0.0 },
+                fifa_target_min_m: 1.35,
+                fifa_target_max_m: 1.55,
+                fifa_pass,
+            };
+            apex_rec.print_ai_log();
+            sim.session_telemetry.apexes.push(apex_rec);
         }
+    }
+
+    // Auto-salva os dados quando a bola para e entra em repouso
+    if ball.kin.is_sleeping
+        && !sim.session_telemetry.impacts.is_empty()
+        && sim.session_telemetry.total_flight_time_s == 0.0
+    {
+        sim.session_telemetry.total_flight_time_s = sim.flight_time_s;
+        sim.session_telemetry.max_height_m = sim.peak_height_m;
+        sim.session_telemetry.max_speed_m_s = sim.max_speed_m_s;
+        let _ = sim.session_telemetry.save_all_formats("telemetry");
     }
 
     let curr_pos = Vec3::new(
@@ -973,6 +1164,7 @@ fn draw_room_and_trajectory_gizmos(
                 &planes,
                 &sim.env,
                 dt,
+                sim.use_continuous_contact,
             );
             let next_p = Vec3::new(
                 pred_kin.pos.x as f32,
@@ -1053,6 +1245,11 @@ fn update_hud_text(
         return;
     };
 
+    if !sim.show_hud {
+        **text = "[X ou F10] Exibir HUD | Espaco: Lancar/Pausar | R: Reset | F11: Benchmark IA | F12: Exportar JSON".to_string();
+        return;
+    }
+
     let mut cond_copy = ball.cond;
     let aero = evaluate_aerodynamics(ball.profile, &ball.kin, &mut cond_copy, &sim.env, 0.001);
     let speed = ball.kin.vel.length();
@@ -1060,17 +1257,17 @@ fn update_hud_text(
     let base_height = (ball.kin.pos.y - ball.profile.radius).max(0.0);
 
     let mode_ceiling = if sim.open_sky_mode {
-        "CÉU ABERTO (SEM TETO / SEM PAREDES - Altura Ilimitada!)"
+        "CEU ABERTO (SEM TETO / SEM PAREDES - Altura Ilimitada!)"
     } else {
         "SALA FECHADA (Com Teto e 4 Paredes)"
     };
     let floor_name = if sim.use_turf_floor {
         "Grama Natural FIFA (ret=0.80, C_rr=0.050)"
     } else {
-        "Concreto/Aço Rígido (ret=1.00)"
+        "Concreto/Aco Rigido (ret=1.00)"
     };
     let status = if sim.paused {
-        "PAUSADO NA MIRA (Pressione ESPAÇO para Lançar/Soltar)"
+        "PAUSADO NA MIRA (Pressione ESPACO para Lancar/Soltar)"
     } else if ball.kin.is_sleeping {
         "EM REPOUSO (SLEEPING)"
     } else if ball.kin.is_grounded {
@@ -1079,37 +1276,52 @@ fn update_hud_text(
         "EM VOO / QUICANDO"
     };
 
+    let contact_mode_str = if sim.use_continuous_contact {
+        "CONTINUO VISCOELASTICO (~9.5ms, Mola Progressiva + Catapulta) [ATIVO]"
+    } else {
+        "IMPULSO INSTANTANEO (1 frame / 0 ms)"
+    };
+
+    let ai_score_str = match sim.last_calibration_score {
+        Some(s) => format!(" | Score Calibracao IA: {:.1}%", s),
+        None => "".to_string(),
+    };
+
     **text = format!(
-        "=== CALIBRADOR FÍSICO 3D — {} ===\n\
-         Ambiente [T]: {} | Câmera Seguir Bola [C]: {}\n\
+        "=== CALIBRADOR FISICO 3D - Futebol de Campo Oficial [X/F10: Ocultar HUD]{} ===\n\
+         Ambiente [T]: {} | Camera Seguir Bola [C]: {}\n\
          Status: {} | Escala de Tempo [-/=]: {:.2}x | Piso [G]: {}\n\
+         Modo de Contato [Y]: {}\n\
          \n\
-         --- POSIÇÃO INICIAL (PODE INICIAR FORA DA SALA E SEM LIMITE DE ALTURA!) ---\n\
-         Posição Lateral [F/H = X, V/N = Z]: X = {:+.2} m | Z = {:+.2} m\n\
-         Altura de Soltura [E/Q]: Base Y = {:.2} m (Centro Y = {:.2} m) [Segure SHIFT p/ ir rápido]\n\
+         --- POSICAO INICIAL (PODE INICIAR FORA DA SALA E SEM LIMITE DE ALTURA!) ---\n\
+         Posicao Lateral [F/H = X, V/N = Z]: X = {:+.2} m | Z = {:+.2} m\n\
+         Altura de Soltura [E/Q]: Base Y = {:.2} m (Centro Y = {:.2} m) [Segure SHIFT p/ ir rapido]\n\
          Modo [TAB]: {} | Agente [M]: {}\n\
-         Direção Mira [Setas]: Yaw = {:+.1}° | Pitch = {:+.1}° | Velocidade [W/S]: {:.1} m/s ({:.1} km/h)\n\
-         Rotação [I/K, J/L, U/O, Z=Zero]: Topspin = {:+.0} RPM | Sidespin = {:+.0} RPM | Gyro = {:+.0} RPM\n\
+         Direcao Mira [Setas]: Yaw = {:+.1} deg | Pitch = {:+.1} deg | Velocidade [W/S]: {:.1} m/s ({:.1} km/h)\n\
+         Rotacao [I/K, J/L, U/O, Z=Zero]: Topspin = {:+.0} RPM | Sidespin = {:+.0} RPM | Gyro = {:+.0} RPM\n\
          \n\
-         --- VARIÁVEIS DE CALIBRAÇÃO DO IMPULSO / REBOTE / ARRASTO (TUNING AO VIVO) ---\n\
-         [F1/F2] Escala COR Base (cor_scale): {:.3}x   |   [[/]] Pressão Interna: {:.2} bar\n\
-         [F3/F4] Perda de COR em Alta Velocidade (high_speed_cor_loss): {:.2}x (0.0 = sem perda em quedas altas; 1.0 = padrão)\n\
+         --- VARIAVEIS DE CALIBRACAO DO IMPULSO / REBOTE / ARRASTO (TUNING AO VIVO) ---\n\
+         [F1/F2] Escala COR Base (cor_scale): {:.3}x   |   [[/]] Pressao Interna: {:.2} bar\n\
+         [F3/F4] Perda de COR em Alta Velocidade (high_speed_cor_loss): {:.2}x (0.0 = sem perda em quedas altas; 1.0 = padrao)\n\
          [F5/F6] Escala de Arrasto do Ar (drag_scale): {:.2}x (controla freio do ar/velocidade terminal em quedas altas)\n\
+         [F7/F8] Ganho Impulso por Amassamento (squash_boost): {:.2}x (quanto mais amassa, mais aceleracao ganha na volta!)\n\
          \n\
-         --- TELEMETRIA DO ÚLTIMO IMPACTO NO PISO & VOO ---\n\
-         Posição Atual: ({:+.2}, {:.2}, {:+.2}) m | Vel Atual: {:.2} m/s ({:.1} km/h) | Spin: {:.0} RPM\n\
-         Aerodinâmica: Re = {:.0} | C_D = {:.3} | C_L = {:.3} | |F_Drag| = {:.2} N | |F_Magnus| = {:.2} N\n\
-         Último Quique (#{}): v_impacto = {:.2} m/s -> v_saida = {:.2} m/s | COR Efetivo = {:.3} | Impulso |J_n| = {:.2} N·s\n\
-         Altura 1º Rebote: {:.2} m ({:.1} cm) | Pico Quique Atual: {:.2} m | Compressão Máx: {:.2} cm\n\
+         --- TELEMETRIA DO ULTIMO IMPACTO NO PISO & VOO (LOG IA SALVO EM telemetry/) ---\n\
+         Posicao Atual: ({:+.2}, {:.2}, {:+.2}) m | Vel Atual: {:.2} m/s ({:.1} km/h) | Spin: {:.0} RPM\n\
+         Aerodinamica: Re = {:.0} | C_D = {:.3} | C_L = {:.3} | |F_Drag| = {:.2} N | |F_Magnus| = {:.2} N\n\
+         Ultimo Quique (#{}): v_imp = {:.2} m/s -> v_sai = {:.2} m/s | COR Real = {:.3} | Duracao Contato = {:.2} ms\n\
+         Impulso Normal |J_n| = {:.2} N.s | Pico Acel. Volta = {:.0} G | Altura 1o Rebote: {:.2} m ({:.1} cm) | Compressao Max: {:.2} cm\n\
          \n\
-         --- PRESETS RÁPIDOS ---\n\
-         [1] Queda FIFA 2m  [2] Falta Curva  [3] Knuckleball  [4] Trivela  [5] Embaixadinha  [6] Queda Alta 15m (Fora)  [7] Queda 35m (Prédio)",
-        ball.profile.name,
+         --- PRESETS RAPIDOS & FERRAMENTAS PARA IA ---\n\
+         [1] Queda FIFA 2m  [2] Falta Curva  [3] Knuckleball  [4] Trivela  [5] Embaixadinha  [6] Queda 15m  [7] Queda 35m\n\
+         [F11] Benchmark IA  [F12] Exportar Log (JSON/CSV)  [Y] Contato  [X/F10] Ocultar HUD",
+        ai_score_str,
         mode_ceiling,
-        if sim.camera_follow_ball { "SIM" } else { "NÃO" },
+        if sim.camera_follow_ball { "SIM" } else { "NAO" },
         status,
         sim.time_scale,
         floor_name,
+        contact_mode_str,
         sim.launch.spawn_pos.x,
         sim.launch.spawn_pos.z,
         (sim.launch.spawn_pos.y - ball.profile.radius).max(0.0),
@@ -1127,6 +1339,7 @@ fn update_hud_text(
         ball.cond.gauge_pressure_bar,
         ball.cond.high_speed_cor_loss_scale,
         ball.cond.drag_scale,
+        ball.cond.squash_impulse_boost,
         ball.kin.pos.x,
         base_height,
         ball.kin.pos.z,
@@ -1142,10 +1355,11 @@ fn update_hud_text(
         sim.last_impact_speed_m_s,
         sim.last_rebound_speed_m_s,
         sim.last_effective_cor,
+        sim.last_contact_duration_ms,
         sim.last_normal_impulse_ns,
+        sim.last_peak_accel_g,
         sim.first_rebound_height_m,
         sim.first_rebound_height_m * 100.0,
-        sim.current_bounce_peak_m,
         sim.max_compression_cm,
     );
 }

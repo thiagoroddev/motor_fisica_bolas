@@ -23,7 +23,7 @@ impl AgentAgeGroup {
     pub fn name(self) -> &'static str {
         match self {
             Self::Adult => "Adulto (75 kg)",
-            Self::Child => "Criança (32 kg)",
+            Self::Child => "Crianca (32 kg)",
         }
     }
 
@@ -78,15 +78,15 @@ impl InteractorTool {
     pub fn name(self) -> &'static str {
         match self {
             Self::FreeDrop => "1. Soltar (Queda Livre v=0)",
-            Self::DirectLaunch => "2. Lançar Direto (Vetor + Spin Exato)",
-            Self::FootInstep => "3. Chute Peito do Pé (Potência)",
-            Self::FootInside => "4. Chapa do Pé / Embaixadinha",
-            Self::FootOutside => "5. Chute de Trivela (Excêntrico)",
+            Self::DirectLaunch => "2. Lancar Direto (Vetor + Spin Exato)",
+            Self::FootInstep => "3. Chute Peito do Pe (Potencia)",
+            Self::FootInside => "4. Chapa do Pe / Embaixadinha",
+            Self::FootOutside => "5. Chute de Trivela (Excentrico)",
             Self::FootToe => "6. Chute de Bico",
             Self::Shin => "7. Canelada (Baixo COR)",
-            Self::Thigh => "8. Domínio na Coxa (Amortecido)",
+            Self::Thigh => "8. Dominio na Coxa (Amortecido)",
             Self::Racket => "9. Raquete (Alto Grip Tangencial)",
-            Self::BatOrClub => "10. Taco / Bastão Rígido",
+            Self::BatOrClub => "10. Taco / Bastao Rigido",
         }
     }
 
@@ -201,6 +201,18 @@ impl BallLaunchConfig {
     ) {
         *kin = BallKinematics::new(self.spawn_pos, DVec3::ZERO, DVec3::ZERO);
         *gpu_deform = BallGpuDeformation::default();
+        cond.in_continuous_contact = false;
+        cond.contact_timer = 0.0;
+        cond.contact_approach_speed = 0.0;
+        cond.contact_max_delta = 0.0;
+        cond.contact_peak_accel_g = 0.0;
+        cond.last_contact_duration = profile.typical_contact_time;
+        cond.last_impact_speed = 0.0;
+        cond.last_rebound_speed = 0.0;
+        cond.last_effective_cor = 0.0;
+        cond.last_max_compression = 0.0;
+        cond.last_peak_accel_g = 0.0;
+        cond.completed_bounce_count = 0;
 
         match self.tool {
             InteractorTool::FreeDrop => {

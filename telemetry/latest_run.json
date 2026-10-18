@@ -1,0 +1,23 @@
+{
+"ball_name": "Futebol de Campo Oficial (FIFA Quality Pro Size 5)",
+"tool_mode": "2. Lancar Direto (Vetor + Spin Exato)",
+"spawn_pos_m": [0.000, 3.961, -1.800],
+"launch_speed_m_s": 0.00,
+"launch_spin_rpm": [0.0, 0.0, 0.0],
+"cor_scale": 1.000,
+"high_speed_cor_loss": 1.000,
+"drag_scale": 1.000,
+"squash_boost": 0.480,
+"pressure_bar": 0.900,
+"continuous_mode": true,
+"total_flight_time_s": 0.0000,
+"max_height_m": 3.8511,
+"max_speed_m_s": 0.000,
+"total_bounces": 0,
+"impacts": [
+
+],
+"apexes": [
+
+]
+}

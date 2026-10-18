@@ -1,10 +1,13 @@
+pub mod ai_calibration;
 pub mod interactor;
 pub mod math;
 pub mod profile;
 pub mod solver;
+pub mod telemetry;
 
 #[cfg(test)]
 mod tests {
+    use super::ai_calibration::*;
     use super::math::*;
     use super::profile::*;
     use super::solver::*;
@@ -44,6 +47,58 @@ mod tests {
             h_rebound_cold >= 1.25 && h_rebound_cold < h_rebound_nom,
             "Rebote FIFA a 5°C inválido: {:.4} m",
             h_rebound_cold
+        );
+
+        // C) Simulação dinâmica real com Contato Contínuo Viscoelástico (quique de 2.00m vs 10.00m)
+        let env = FluidEnvironment::default();
+        let planes = CollisionPlane::flat_ground(SURFACE_RIGID_CONCRETE);
+        let dt = 0.001;
+
+        let mut kin_2m = BallKinematics::new(DVec3::new(0.0, 2.00 + profile.radius, 0.0), DVec3::ZERO, DVec3::ZERO);
+        let mut cond_2m = BallCondition::from_profile(profile, 1);
+        let mut gpu_2m = BallGpuDeformation::default();
+        let mut peak_rebound_2m = 0.0_f64;
+
+        for _ in 0..1600 {
+            step_single_ball(profile, &mut kin_2m, &mut cond_2m, &mut gpu_2m, &planes, &env, dt, true);
+            if cond_2m.completed_bounce_count == 1 && !cond_2m.in_continuous_contact {
+                peak_rebound_2m = peak_rebound_2m.max(kin_2m.pos.y - profile.radius);
+            }
+        }
+        assert!(
+            peak_rebound_2m >= 1.32 && peak_rebound_2m <= 1.56,
+            "Rebote contínuo dinâmico FIFA 2m fora da norma (1.32..1.56m): {:.4} m (v_sai = {:.2} m/s, comp = {:.2} cm)",
+            peak_rebound_2m,
+            cond_2m.last_rebound_speed,
+            cond_2m.last_max_compression * 100.0
+        );
+
+        // Queda mais alta (10.0m): amassa mais -> ganha muito mais aceleração e impulso na volta!
+        let mut kin_10m = BallKinematics::new(DVec3::new(0.0, 10.00 + profile.radius, 0.0), DVec3::ZERO, DVec3::ZERO);
+        let mut cond_10m = BallCondition::from_profile(profile, 1);
+        let mut gpu_10m = BallGpuDeformation::default();
+        let mut peak_rebound_10m = 0.0_f64;
+
+        for _ in 0..3200 {
+            step_single_ball(profile, &mut kin_10m, &mut cond_10m, &mut gpu_10m, &planes, &env, dt, true);
+            if cond_10m.completed_bounce_count == 1 && !cond_10m.in_continuous_contact {
+                peak_rebound_10m = peak_rebound_10m.max(kin_10m.pos.y - profile.radius);
+            }
+        }
+        assert!(
+            cond_10m.last_max_compression > cond_2m.last_max_compression * 1.5,
+            "Queda de 10m deve amassar mais que 2m!"
+        );
+        assert!(
+            cond_10m.last_peak_accel_g > cond_2m.last_peak_accel_g * 2.0,
+            "Maior amassamento deve gerar maior pico de aceleração na volta ({:.1} G vs {:.1} G)",
+            cond_10m.last_peak_accel_g,
+            cond_2m.last_peak_accel_g
+        );
+        assert!(
+            peak_rebound_10m > 5.0,
+            "Rebote contínuo de 10m deve subir acima de 5.0m, obtido {:.2} m",
+            peak_rebound_10m
         );
     }
 
@@ -106,7 +161,7 @@ mod tests {
         // Simula até cruzar a linha do gol a Z = 22.0 metros
         let mut steps = 0;
         while kin_curve.pos.z < 22.0 && steps < 2500 {
-            step_single_ball(profile, &mut kin_curve, &mut cond_curve, &mut gpu_curve, &planes, &env, dt);
+            step_single_ball(profile, &mut kin_curve, &mut cond_curve, &mut gpu_curve, &planes, &env, dt, true);
             steps += 1;
         }
 
@@ -139,6 +194,7 @@ mod tests {
                 &planes,
                 &env,
                 dt,
+                true,
             );
         }
         assert!(
@@ -233,7 +289,7 @@ mod tests {
         let mut steps = 0;
 
         while !kin.is_sleeping && steps < 20_000 {
-            step_single_ball(profile, &mut kin, &mut cond, &mut gpu, &planes, &env, dt);
+            step_single_ball(profile, &mut kin, &mut cond, &mut gpu, &planes, &env, dt, true);
             steps += 1;
 
             let v_slip = (kin.vel.z - kin.omega.x * profile.radius).abs();
@@ -255,5 +311,26 @@ mod tests {
             "Distância total de parada na grama natural para passe de 10 m/s fora da faixa esperada: {:.2} m",
             kin.pos.z
         );
+    }
+
+    /// 6. TESTE DA SUÍTE DE CALIBRAÇÃO E TELEMETRIA PARA IA
+    #[test]
+    fn test_ai_calibration_headless_suite() {
+        let profile = &CANONICAL_FOOTBALL;
+        let report = run_ai_calibration_suite(profile);
+        report.print_ai_summary();
+        assert!(
+            report.overall_score_pct >= 88.0,
+            "Score geral de calibração para IA deve ser >= 88%, obtido {:.1}%",
+            report.overall_score_pct
+        );
+        assert!(
+            report.passed_tests >= 6,
+            "Pelo menos 6 métricas fundamentais devem passar, obtido {}/{}",
+            report.passed_tests,
+            report.total_tests
+        );
+        let json = report.to_json();
+        assert!(json.contains("fifa_2m_rebound"), "JSON deve conter métrica FIFA!");
     }
 }
