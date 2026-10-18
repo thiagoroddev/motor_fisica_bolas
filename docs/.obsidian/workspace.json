@@ -1,0 +1,222 @@
+{
+  "main": {
+    "id": "52694decc53fc96a",
+    "type": "split",
+    "children": [
+      {
+        "id": "e3786c63b8f3bcb3",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "97568156d8cdf0bf",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "sinteze-das-pesquisas/mecanicas_impacto_e_ambiente.md",
+                "mode": "source",
+                "source": false
+              },
+              "icon": "lucide-file",
+              "title": "mecanicas_impacto_e_ambiente"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "vertical"
+  },
+  "left": {
+    "id": "e56877ec4248f0a8",
+    "type": "split",
+    "children": [
+      {
+        "id": "189be3e6ff915dfb",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "d7c1594e7d540c89",
+            "type": "leaf",
+            "state": {
+              "type": "file-explorer",
+              "state": {
+                "sortOrder": "alphabetical",
+                "autoReveal": false,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-folder-closed",
+              "title": "Files"
+            }
+          },
+          {
+            "id": "7d2d7659958a3214",
+            "type": "leaf",
+            "state": {
+              "type": "search",
+              "state": {
+                "query": "",
+                "matchingCase": false,
+                "explainSearch": false,
+                "collapseAll": false,
+                "extraContext": false,
+                "sortOrder": "alphabetical"
+              },
+              "icon": "lucide-search",
+              "title": "Search"
+            }
+          },
+          {
+            "id": "8a833f050c2b468a",
+            "type": "leaf",
+            "state": {
+              "type": "bookmarks",
+              "state": {
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-bookmark",
+              "title": "Bookmarks"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "horizontal",
+    "width": 300
+  },
+  "right": {
+    "id": "2db6026dd2a3c4a0",
+    "type": "split",
+    "children": [
+      {
+        "id": "44faa42a71986b29",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "f4f9a5fbaa3cc900",
+            "type": "leaf",
+            "state": {
+              "type": "backlink",
+              "state": {
+                "file": "sinteze-das-pesquisas/mecanicas_impacto_e_ambiente.md",
+                "collapseAll": false,
+                "extraContext": false,
+                "sortOrder": "alphabetical",
+                "showSearch": false,
+                "searchQuery": "",
+                "backlinkCollapsed": false,
+                "unlinkedCollapsed": true
+              },
+              "icon": "links-coming-in",
+              "title": "Backlinks"
+            }
+          },
+          {
+            "id": "75c9c6560fad85e5",
+            "type": "leaf",
+            "state": {
+              "type": "outgoing-link",
+              "state": {
+                "file": "sinteze-das-pesquisas/mecanicas_impacto_e_ambiente.md",
+                "linksCollapsed": false,
+                "unlinkedCollapsed": true
+              },
+              "icon": "links-going-out",
+              "title": "Outgoing links"
+            }
+          },
+          {
+            "id": "13d62a0b8878692e",
+            "type": "leaf",
+            "state": {
+              "type": "tag",
+              "state": {
+                "sortOrder": "frequency",
+                "useHierarchy": true,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-tags",
+              "title": "Tags"
+            }
+          },
+          {
+            "id": "b830de403c8e23d5",
+            "type": "leaf",
+            "state": {
+              "type": "all-properties",
+              "state": {
+                "sortOrder": "frequency",
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-archive",
+              "title": "All properties"
+            }
+          },
+          {
+            "id": "3b42ce1e7371140e",
+            "type": "leaf",
+            "state": {
+              "type": "outline",
+              "state": {
+                "file": "sinteze-das-pesquisas/mecanicas_impacto_e_ambiente.md",
+                "followCursor": false,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-list",
+              "title": "Outline"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "horizontal",
+    "width": 300,
+    "collapsed": true
+  },
+  "left-ribbon": {
+    "hiddenItems": {
+      "switcher:Open quick switcher": false,
+      "graph:Open graph view": false,
+      "canvas:Create new canvas": false,
+      "daily-notes:Open today's daily note": false,
+      "templates:Insert template": false,
+      "command-palette:Open command palette": false,
+      "bases:Create new base": false
+    }
+  },
+  "active": "97568156d8cdf0bf",
+  "lastOpenFiles": [
+    "sinteze-das-pesquisas/guia_referencias_algoritmos.md",
+    "sinteze-das-pesquisas/02_sintese_inicial/04_bibliotecas.md",
+    "raio-x-motor-de-fisica.md",
+    "catalogo-de-formulas-do-motor.md",
+    "sinteze-das-pesquisas/02_sintese_inicial/02_formulas.md",
+    "sinteze-das-pesquisas/02_sintese_inicial/00_leia_primeiro.md",
+    "sinteze-das-pesquisas/01_fisica_inicial/02_aerodinamica.md",
+    "sinteze-das-pesquisas/pesquisa-fisica-geral/Pesquisa 7. Aerodinâmica geral/resposta - Aerodinamica geral.md",
+    "sinteze-das-pesquisas/01_fisica_inicial/01_dinamica_corpo_rigido.md",
+    "sinteze-das-pesquisas/01_fisica_inicial/00_indice.md",
+    "sinteze-das-pesquisas/01_fisica_inicial/referencias.md",
+    "sinteze-das-pesquisas/01_fisica_inicial/prompts_pesquisa.md",
+    "sinteze-das-pesquisas/01_fisica_inicial/pendencias_pesquisa.md",
+    "sinteze-das-pesquisas/01_fisica_inicial/11_lancamento.md",
+    "sinteze-das-pesquisas/01_fisica_inicial/10_geometria_procedural.md",
+    "sinteze-das-pesquisas/01_fisica_inicial/09_validacao.md",
+    "sinteze-das-pesquisas/01_fisica_inicial/08_catalogo_bolas.md",
+    "sinteze-das-pesquisas/01_fisica_inicial/07_integracao_numerica.md",
+    "sinteze-das-pesquisas/01_fisica_inicial/06_bola_contra_bola.md",
+    "sinteze-das-pesquisas/01_fisica_inicial/05_atrito_spin_rolamento.md",
+    "sinteze-das-pesquisas/01_fisica_inicial/04_bolas_pressurizadas.md",
+    "sinteze-das-pesquisas/01_fisica_inicial/03_contato_normal.md",
+    "sinteze-das-pesquisas/01_fisica_inicial",
+    "sinteze-das-pesquisas/02_sintese_inicial/plano_notebooklm_revisado.md",
+    "sinteze-das-pesquisas/02_sintese_inicial/05_auditoria_validacao.md",
+    "sinteze-das-pesquisas/02_sintese_inicial/03_tabela_bolas.md",
+    "sinteze-das-pesquisas/02_sintese_inicial/01_constantes.md",
+    "sinteze-das-pesquisas/02_sintese_inicial"
+  ]
+}
