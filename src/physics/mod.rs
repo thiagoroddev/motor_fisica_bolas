@@ -1,0 +1,259 @@
+pub mod interactor;
+pub mod math;
+pub mod profile;
+pub mod solver;
+
+#[cfg(test)]
+mod tests {
+    use super::math::*;
+    use super::profile::*;
+    use super::solver::*;
+
+    /// 1. TESTE FIFA QUALITY PRO: Queda livre de 2.00m a 0.90 bar e 20°C + Variação de Pressão e Temperatura (5°C)
+    #[test]
+    fn test_fifa_vertical_drop_and_thermo_pneumatics() {
+        let profile = &CANONICAL_FOOTBALL;
+        let drop_height: f64 = 2.00; // 2.00 m medidos da base da bola (centro em 2.00 + R)
+        let g: f64 = 9.80665;
+        let impact_speed = (2.0 * g * drop_height).sqrt(); // 6.263 m/s
+
+        // A) Condição Nominal FIFA (0.90 bar, 20°C): rebote deve ficar entre 1.35m e 1.55m
+        let cond_nom = BallCondition::from_profile(profile, 1);
+        let e_nom = compute_effective_cor(profile, &cond_nom, &SURFACE_RIGID_CONCRETE, impact_speed);
+        let h_rebound_nom = drop_height * e_nom * e_nom;
+        assert!(
+            h_rebound_nom >= 1.35 && h_rebound_nom <= 1.55,
+            "Rebote FIFA a 20°C / 0.9 bar fora da norma (1.35..1.55m): {:.4} m (e = {:.4})",
+            h_rebound_nom,
+            e_nom
+        );
+
+        // B) Câmara fria FIFA a 5°C (Lei de Gay-Lussac reduz pressão interna + endurece PU):
+        // Norma FIFA exige rebote >= 1.25m a 5°C
+        let mut cond_cold = BallCondition::from_profile(profile, 1);
+        cond_cold.set_temperature(profile, 5.0);
+        assert!(
+            cond_cold.gauge_pressure_bar < 0.90 && cond_cold.gauge_pressure_bar > 0.78,
+            "Pressão a 5°C incorreta: {:.4} bar",
+            cond_cold.gauge_pressure_bar
+        );
+        let e_cold =
+            compute_effective_cor(profile, &cond_cold, &SURFACE_RIGID_CONCRETE, impact_speed);
+        let h_rebound_cold = drop_height * e_cold * e_cold;
+        assert!(
+            h_rebound_cold >= 1.25 && h_rebound_cold < h_rebound_nom,
+            "Rebote FIFA a 5°C inválido: {:.4} m",
+            h_rebound_cold
+        );
+    }
+
+    /// 2. TESTE DE TÚNEL DE VENTO: Crise de Arrasto (Drag Crisis) e Efeito Magnus c/ Filtragem de Gyrospin
+    #[test]
+    fn test_football_drag_crisis_and_magnus_gyrospin_filter() {
+        let profile = &CANONICAL_FOOTBALL;
+        let env = FluidEnvironment::default();
+        let mut cond = BallCondition::from_profile(profile, 42);
+
+        // Velocidade baixa subcrítica (6 m/s) vs Crise de Arrasto (12.5 m/s) vs Chute Forte (28 m/s)
+        let kin_slow = BallKinematics::new(DVec3::new(0.0, 1.5, 0.0), DVec3::new(0.0, 0.0, 6.0), DVec3::ZERO);
+        let kin_crisis = BallKinematics::new(DVec3::new(0.0, 1.5, 0.0), DVec3::new(0.0, 0.0, 12.5), DVec3::ZERO);
+        let kin_fast = BallKinematics::new(DVec3::new(0.0, 1.5, 0.0), DVec3::new(0.0, 0.0, 28.0), DVec3::ZERO);
+
+        let aero_slow = evaluate_aerodynamics(profile, &kin_slow, &mut cond, &env, 0.001);
+        let aero_crisis = evaluate_aerodynamics(profile, &kin_crisis, &mut cond, &env, 0.001);
+        let aero_fast = evaluate_aerodynamics(profile, &kin_fast, &mut cond, &env, 0.001);
+
+        assert!(aero_slow.cd > 0.44, "Cd subcrítico esperado > 0.44, obtido {:.3}", aero_slow.cd);
+        assert!(aero_crisis.cd < 0.18, "Cd na crise de arrasto esperado < 0.18, obtido {:.3}", aero_crisis.cd);
+        assert!(
+            aero_fast.cd >= 0.20 && aero_fast.cd <= 0.23,
+            "Cd supercrítico esperado ~0.21, obtido {:.3}",
+            aero_fast.cd
+        );
+
+        // Verifica que Gyrospin puro (omega paralelo a v) gera ZERO força Magnus!
+        let kin_gyro = BallKinematics::new(
+            DVec3::new(0.0, 1.5, 0.0),
+            DVec3::new(0.0, 0.0, 25.0),
+            DVec3::new(0.0, 0.0, 80.0), // Giro 100% paralelo à velocidade!
+        );
+        let aero_gyro = evaluate_aerodynamics(profile, &kin_gyro, &mut cond, &env, 0.001);
+        assert!(
+            aero_gyro.magnus_force.length() < 1e-9,
+            "Gyrospin puro não deve gerar força Magnus!"
+        );
+    }
+
+    /// 3. TESTE DE VOO COMPLETO: Cobrança de Falta Curva (Sidespin 60 rad/s) vs. Knuckleball ("Folha Seca")
+    #[test]
+    fn test_free_kick_trajectory_and_knuckleball_wake() {
+        let profile = &CANONICAL_FOOTBALL;
+        let env = FluidEnvironment::default();
+        let planes = CollisionPlane::flat_ground(SURFACE_NATURAL_TURF);
+        let dt = 0.001; // 1 kHz
+
+        // A) Chute colocado com curva (v0 = 27 m/s, angulo vertical 14°, sidespin omega_y = 65 rad/s ~ 10.3 rev/s)
+        let angle = 14.0_f64.to_radians();
+        let v0 = 27.0;
+        let mut kin_curve = BallKinematics::new(
+            DVec3::new(0.0, 0.11, 0.0),
+            DVec3::new(0.0, v0 * angle.sin(), v0 * angle.cos()),
+            DVec3::new(-15.0, 65.0, 0.0), // Topspin leve + forte Sidespin
+        );
+        let mut cond_curve = BallCondition::from_profile(profile, 7);
+        let mut gpu_curve = BallGpuDeformation::default();
+
+        // Simula até cruzar a linha do gol a Z = 22.0 metros
+        let mut steps = 0;
+        while kin_curve.pos.z < 22.0 && steps < 2500 {
+            step_single_ball(profile, &mut kin_curve, &mut cond_curve, &mut gpu_curve, &planes, &env, dt);
+            steps += 1;
+        }
+
+        assert!(kin_curve.pos.z >= 22.0, "A bola não chegou a 22m!");
+        // Com omega_y positivo e v_z positivo, omega x v aponta na direção +X (desvio lateral expressivo > 1.8m!)
+        assert!(
+            kin_curve.pos.x > 1.8 && kin_curve.pos.x < 4.5,
+            "Desvio lateral Magnus a 22m fora do realista: {:.3} m",
+            kin_curve.pos.x
+        );
+
+        // B) Chute Knuckleball ("Folha Seca": v0 = 22 m/s, omega = 0.5 rad/s quase zero)
+        let mut kin_knuckle = BallKinematics::new(
+            DVec3::new(0.0, 0.11, 0.0),
+            DVec3::new(0.0, 22.0 * angle.sin(), 22.0 * angle.cos()),
+            DVec3::new(0.0, 0.5, 0.0),
+        );
+        let mut cond_knuckle = BallCondition::from_profile(profile, 12345);
+        let mut gpu_knuckle = BallGpuDeformation::default();
+
+        let mut max_wake_force = 0.0_f64;
+        for _ in 0..1000 {
+            let aero = evaluate_aerodynamics(profile, &kin_knuckle, &mut cond_knuckle, &env, dt);
+            max_wake_force = max_wake_force.max(aero.wake_force.length());
+            step_single_ball(
+                profile,
+                &mut kin_knuckle,
+                &mut cond_knuckle,
+                &mut gpu_knuckle,
+                &planes,
+                &env,
+                dt,
+            );
+        }
+        assert!(
+            max_wake_force > 0.35,
+            "Knuckleball deveria ativar força de esteira transversal (BandpassCoefficient), mas max = {:.4} N",
+            max_wake_force
+        );
+    }
+
+    /// 4. TESTE BIOMECÂNICO DE CHUTE EXCÊNTRICO (Trivela + Rigidez do Tornozelo + Deformação Vertex Shader)
+    #[test]
+    fn test_biomechanical_kick_and_gpu_deformation() {
+        let profile = &CANONICAL_FOOTBALL;
+
+        // Compara chute com tornozelo travado (joint_stiffness = 0.95) vs tornozelo frouxo (0.10)
+        let mut kin_locked = BallKinematics::new(DVec3::new(0.0, 0.11, 0.0), DVec3::ZERO, DVec3::ZERO);
+        let mut cond_locked = BallCondition::from_profile(profile, 1);
+        let mut gpu_locked = BallGpuDeformation::default();
+
+        let striker_locked = ArticulatedStriker {
+            contact_point_world: DVec3::new(0.045, 0.11, -0.100), // Batida excêntrica de trivela
+            striker_normal_world: DVec3::new(0.0, 0.18, 0.9836).normalize_or_zero(),
+            striker_velocity: DVec3::new(0.0, 3.5, 25.0),
+            effective_mass_kg: 2.5,
+            joint_stiffness: 0.95,
+            anatomical_cor_factor: 1.0,
+            surface_friction: 0.65,
+            tangential_restitution: 0.35,
+        };
+
+        let (_, _, delta_max) = apply_articulated_strike(
+            profile,
+            &mut kin_locked,
+            &mut cond_locked,
+            &mut gpu_locked,
+            &striker_locked,
+        );
+
+        let mut kin_loose = BallKinematics::new(DVec3::new(0.0, 0.11, 0.0), DVec3::ZERO, DVec3::ZERO);
+        let mut cond_loose = BallCondition::from_profile(profile, 1);
+        let mut gpu_loose = BallGpuDeformation::default();
+        let striker_loose = ArticulatedStriker {
+            joint_stiffness: 0.10,
+            ..striker_locked
+        };
+        apply_articulated_strike(
+            profile,
+            &mut kin_loose,
+            &mut cond_loose,
+            &mut gpu_loose,
+            &striker_loose,
+        );
+
+        assert!(
+            kin_locked.vel.length() > kin_loose.vel.length() * 1.15,
+            "Tornozelo travado ({:.2} m/s) deve chutar mais forte que tornozelo frouxo ({:.2} m/s)",
+            kin_locked.vel.length(),
+            kin_loose.vel.length()
+        );
+        assert!(
+            delta_max > 0.015 && delta_max <= profile.max_visual_compression,
+            "Deformação estrutural no chute deve ser entre 1.5cm e 3.8cm: {:.4} m",
+            delta_max
+        );
+        assert_eq!(gpu_locked.active_count, 1, "Plano de contato deve ser registrado para o Vertex Shader!");
+    }
+
+    /// 5. TESTE DE TRANSIÇÃO SLIP-TO-ROLL E PARADA NA GRAMA NATURAL FIFA
+    #[test]
+    fn test_slip_to_roll_and_turf_stopping_distance() {
+        let profile = &CANONICAL_FOOTBALL;
+        let env = FluidEnvironment::default();
+        let planes = CollisionPlane::flat_ground(SURFACE_NATURAL_TURF);
+        let dt = 0.001;
+
+        // Passe rasteiro lançado a 10 m/s sem giro inicial (100% deslizando no t=0)
+        let mut kin = BallKinematics::new(
+            DVec3::new(0.0, profile.radius, 0.0),
+            DVec3::new(0.0, 0.0, 10.0),
+            DVec3::ZERO,
+        );
+        kin.is_grounded = true;
+        kin.ground_normal = DVec3::Y;
+
+        let mut cond = BallCondition::from_profile(profile, 99);
+        let mut gpu = BallGpuDeformation::default();
+
+        // Para alpha = 0.615, a velocidade na transição para rolamento puro é v_roll = v0 / (1 + alpha)
+        // Com v0 = 10 m/s, v_roll teórico (desprezando C_rr durante os ~0.6s de slip) é ~6.19 m/s
+        let mut reached_pure_roll = false;
+        let mut v_at_roll_sync = 0.0;
+        let mut steps = 0;
+
+        while !kin.is_sleeping && steps < 20_000 {
+            step_single_ball(profile, &mut kin, &mut cond, &mut gpu, &planes, &env, dt);
+            steps += 1;
+
+            let v_slip = (kin.vel.z - kin.omega.x * profile.radius).abs();
+            if !reached_pure_roll && v_slip < 1e-3 && kin.vel.z > 0.5 {
+                reached_pure_roll = true;
+                v_at_roll_sync = kin.vel.z;
+            }
+        }
+
+        assert!(reached_pure_roll, "A bola nunca sincronizou em rolamento puro!");
+        assert!(
+            v_at_roll_sync > 5.5 && v_at_roll_sync < 6.4,
+            "Velocidade ao sincronizar Slip->Roll incorreta: {:.3} m/s",
+            v_at_roll_sync
+        );
+        assert!(kin.is_sleeping, "A bola deveria parar e entrar em sleep na grama!");
+        assert!(
+            kin.pos.z > 22.0 && kin.pos.z < 32.0,
+            "Distância total de parada na grama natural para passe de 10 m/s fora da faixa esperada: {:.2} m",
+            kin.pos.z
+        );
+    }
+}

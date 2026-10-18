@@ -1,0 +1,1151 @@
+pub mod physics;
+
+use std::collections::VecDeque;
+use std::f64::consts::PI;
+
+use bevy::{color::palettes::css::*, prelude::*};
+
+use physics::{
+    interactor::{AgentAgeGroup, BallLaunchConfig, InteractorTool},
+    math::DVec3,
+    profile::{BallProfile, CANONICAL_FOOTBALL},
+    solver::{
+        BallCondition, BallGpuDeformation, BallKinematics, CollisionPlane, FluidEnvironment,
+        SURFACE_NATURAL_TURF, SURFACE_RIGID_CONCRETE, compute_effective_cor,
+        evaluate_aerodynamics, interpolate_render_transform, step_single_ball,
+    },
+};
+
+// ============================================================================
+// 1. ESTADO GLOBAL DO SIMULADOR (SALA FECHADA vs. CÉU ABERTO SEM LIMITE DE ALTURA)
+// ============================================================================
+
+#[derive(Resource, Clone)]
+pub struct RoomSimulationState {
+    pub room_size: DVec3,
+    /// Se `true`, desativa o teto e as paredes (apenas o piso infinito y=0 permanece ativo),
+    /// permitindo soltar a bola de 10m, 30m, 100m+ de altura ou iniciar fora da sala!
+    pub open_sky_mode: bool,
+    pub use_turf_floor: bool,
+    /// Se `true`, a câmera acompanha verticalmente e horizontalmente a bola durante quedas altas
+    pub camera_follow_ball: bool,
+    pub env: FluidEnvironment,
+    pub paused: bool,
+    pub time_scale: f64,
+    pub launch: BallLaunchConfig,
+    /// Telemetria detalhada do impacto e dos quiques para comparar com vídeos reais
+    pub peak_height_m: f64,
+    pub last_impact_speed_m_s: f64,
+    pub last_rebound_speed_m_s: f64,
+    pub last_effective_cor: f64,
+    pub last_normal_impulse_ns: f64,
+    pub first_rebound_height_m: f64,
+    pub current_bounce_peak_m: f64,
+    pub bounce_count: u32,
+    pub ascending_after_bounce: bool,
+    pub max_speed_m_s: f64,
+    pub max_compression_cm: f64,
+    pub flight_time_s: f64,
+    pub trail: VecDeque<Vec3>,
+}
+
+impl Default for RoomSimulationState {
+    fn default() -> Self {
+        Self {
+            room_size: DVec3::new(6.0, 4.0, 8.0),
+            open_sky_mode: false,
+            use_turf_floor: false,
+            camera_follow_ball: false,
+            env: FluidEnvironment::default(),
+            paused: true,
+            time_scale: 1.0,
+            launch: BallLaunchConfig::default(),
+            peak_height_m: 0.0,
+            last_impact_speed_m_s: 0.0,
+            last_rebound_speed_m_s: 0.0,
+            last_effective_cor: 0.0,
+            last_normal_impulse_ns: 0.0,
+            first_rebound_height_m: 0.0,
+            current_bounce_peak_m: 0.0,
+            bounce_count: 0,
+            ascending_after_bounce: false,
+            max_speed_m_s: 0.0,
+            max_compression_cm: 0.0,
+            flight_time_s: 0.0,
+            trail: VecDeque::with_capacity(600),
+        }
+    }
+}
+
+impl RoomSimulationState {
+    /// Retorna os planos de colisão ativos:
+    /// - Em `open_sky_mode == true`: apenas 1 plano (piso infinito em y=0), sem teto e sem paredes!
+    /// - Em `open_sky_mode == false`: as 6 paredes da sala fechada.
+    pub fn build_planes(&self) -> Vec<CollisionPlane> {
+        let floor_mat = if self.use_turf_floor {
+            SURFACE_NATURAL_TURF
+        } else {
+            SURFACE_RIGID_CONCRETE
+        };
+        if self.open_sky_mode {
+            vec![CollisionPlane {
+                normal: DVec3::Y,
+                offset: 0.0,
+                material: floor_mat,
+            }]
+        } else {
+            let mut planes = CollisionPlane::room_box(
+                self.room_size.x,
+                self.room_size.y,
+                self.room_size.z,
+                SURFACE_RIGID_CONCRETE,
+            )
+            .to_vec();
+            planes[0].material = floor_mat;
+            planes
+        }
+    }
+
+    pub fn reset_telemetry(&mut self, start_y: f64, radius: f64) {
+        self.peak_height_m = (start_y - radius).max(0.0);
+        self.last_impact_speed_m_s = 0.0;
+        self.last_rebound_speed_m_s = 0.0;
+        self.last_effective_cor = 0.0;
+        self.last_normal_impulse_ns = 0.0;
+        self.first_rebound_height_m = 0.0;
+        self.current_bounce_peak_m = 0.0;
+        self.bounce_count = 0;
+        self.ascending_after_bounce = false;
+        self.max_speed_m_s = 0.0;
+        self.max_compression_cm = 0.0;
+        self.flight_time_s = 0.0;
+        self.trail.clear();
+    }
+}
+
+#[derive(Component)]
+pub struct ActiveBall {
+    pub profile: &'static BallProfile,
+    pub kin: BallKinematics,
+    pub cond: BallCondition,
+    pub gpu_deform: BallGpuDeformation,
+}
+
+#[derive(Component)]
+pub struct HudTelemetryText;
+
+#[derive(Component)]
+pub struct OrbitCamera {
+    pub yaw: f32,
+    pub pitch: f32,
+    pub distance: f32,
+    pub target: Vec3,
+}
+
+impl Default for OrbitCamera {
+    fn default() -> Self {
+        Self {
+            yaw: -0.55,
+            pitch: 0.22,
+            distance: 7.2,
+            target: Vec3::new(0.0, 1.4, 0.0),
+        }
+    }
+}
+
+// ============================================================================
+// 2. ENTRYPOINT BEVY
+// ============================================================================
+
+fn main() {
+    App::new()
+        .add_plugins(DefaultPlugins.set(WindowPlugin {
+            primary_window: Some(Window {
+                title: "Sala de Bolas 3D — Calibrador Físico & Queda de Grande Altura (Futebol FIFA)"
+                    .into(),
+                resolution: (1480, 920).into(),
+                ..default()
+            }),
+            ..default()
+        }))
+        .insert_resource(Time::<Fixed>::from_hz(240.0))
+        .init_resource::<RoomSimulationState>()
+        .add_systems(Startup, setup_scene)
+        .add_systems(FixedUpdate, step_physics_fixed)
+        .add_systems(
+            Update,
+            (
+                handle_calibration_inputs,
+                update_orbit_camera,
+                interpolate_ball_visuals,
+                draw_room_and_trajectory_gizmos,
+                update_hud_text,
+            ),
+        )
+        .run();
+}
+
+// ============================================================================
+// 3. SETUP DA CENA 3D (PISO AMPLO + SALA + BOLA COM GOMOS)
+// ============================================================================
+
+fn setup_scene(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut sim: ResMut<RoomSimulationState>,
+) {
+    let profile = &CANONICAL_FOOTBALL;
+    let r = profile.radius as f32;
+
+    // Piso externo amplo (60m x 60m) para quando a bola iniciar fora da sala ou em modo Céu Aberto
+    commands.spawn((
+        Mesh3d(meshes.add(Plane3d::default().mesh().size(60.0, 60.0))),
+        MeshMaterial3d(materials.add(StandardMaterial {
+            base_color: Color::srgb(0.13, 0.16, 0.19),
+            perceptual_roughness: 0.92,
+            ..default()
+        })),
+        Transform::from_xyz(0.0, -0.002, 0.0),
+    ));
+
+    // Piso central da sala (6m x 8m)
+    commands.spawn((
+        Mesh3d(meshes.add(Plane3d::default().mesh().size(6.0, 8.0))),
+        MeshMaterial3d(materials.add(StandardMaterial {
+            base_color: Color::srgb(0.20, 0.25, 0.29),
+            perceptual_roughness: 0.85,
+            ..default()
+        })),
+        Transform::from_xyz(0.0, 0.0, 0.0),
+    ));
+
+    let mut kin = BallKinematics::new(sim.launch.spawn_pos, DVec3::ZERO, DVec3::ZERO);
+    let mut cond = BallCondition::from_profile(profile, 42);
+    let mut gpu_deform = BallGpuDeformation::default();
+    sim.launch
+        .execute_on_ball(profile, &mut kin, &mut cond, &mut gpu_deform);
+    sim.reset_telemetry(kin.pos.y, profile.radius);
+
+    let white_mat = materials.add(StandardMaterial {
+        base_color: Color::srgb(0.96, 0.96, 0.94),
+        perceptual_roughness: 0.35,
+        reflectance: 0.5,
+        ..default()
+    });
+    let black_panel_mat = materials.add(StandardMaterial {
+        base_color: Color::srgb(0.08, 0.09, 0.11),
+        perceptual_roughness: 0.45,
+        ..default()
+    });
+    let seam_ring_mesh = meshes.add(Torus::new(r * 0.985, r * 0.018));
+    let pentagon_patch_mesh = meshes.add(Sphere::new(r * 0.34));
+
+    let ball_entity = commands
+        .spawn((
+            Mesh3d(meshes.add(Sphere::new(r).mesh().ico(5).unwrap())),
+            MeshMaterial3d(white_mat),
+            Transform::from_xyz(kin.pos.x as f32, kin.pos.y as f32, kin.pos.z as f32),
+            ActiveBall {
+                profile,
+                kin,
+                cond,
+                gpu_deform,
+            },
+        ))
+        .id();
+
+    let band_rotations = [
+        Quat::IDENTITY,
+        Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
+        Quat::from_rotation_z(std::f32::consts::FRAC_PI_2),
+    ];
+    for q in band_rotations {
+        let child = commands
+            .spawn((
+                Mesh3d(seam_ring_mesh.clone()),
+                MeshMaterial3d(black_panel_mat.clone()),
+                Transform::from_rotation(q),
+            ))
+            .id();
+        commands.entity(ball_entity).add_child(child);
+    }
+
+    let patch_offsets = [
+        Vec3::new(0.0, r * 0.72, 0.0),
+        Vec3::new(0.0, -r * 0.72, 0.0),
+        Vec3::new(r * 0.72, 0.0, 0.0),
+        Vec3::new(-r * 0.72, 0.0, 0.0),
+        Vec3::new(0.0, 0.0, r * 0.72),
+        Vec3::new(0.0, 0.0, -r * 0.72),
+    ];
+    for offset in patch_offsets {
+        let child = commands
+            .spawn((
+                Mesh3d(pentagon_patch_mesh.clone()),
+                MeshMaterial3d(black_panel_mat.clone()),
+                Transform::from_translation(offset),
+            ))
+            .id();
+        commands.entity(ball_entity).add_child(child);
+    }
+
+    // Luz direcional solar + luzes de preenchimento para enxergar bem tanto dentro da sala quanto a 50m de altura
+    commands.spawn((
+        DirectionalLight {
+            illuminance: 12_000.0,
+            shadow_maps_enabled: true,
+            ..default()
+        },
+        Transform::from_xyz(8.0, 25.0, -10.0).looking_at(Vec3::ZERO, Vec3::Y),
+    ));
+    commands.spawn((
+        PointLight {
+            intensity: 1_500_000.0,
+            range: 35.0,
+            shadow_maps_enabled: false,
+            ..default()
+        },
+        Transform::from_xyz(-3.0, 4.0, -3.0),
+    ));
+
+    let cam = OrbitCamera::default();
+    commands.spawn((
+        Camera3d::default(),
+        Transform::from_xyz(-3.5, 2.4, -5.5).looking_at(cam.target, Vec3::Y),
+        cam,
+    ));
+
+    commands.spawn((
+        Text::new("Carregando HUD de Calibração..."),
+        TextFont {
+            font_size: 13.8.into(),
+            ..default()
+        },
+        TextColor(Color::srgb(0.92, 0.96, 1.0)),
+        Node {
+            position_type: PositionType::Absolute,
+            top: Val::Px(10.0),
+            left: Val::Px(12.0),
+            ..default()
+        },
+        HudTelemetryText,
+    ));
+}
+
+// ============================================================================
+// 4. CONTROLES INTERATIVOS: POSIÇÃO LATERAL LIVRE, ALTURA ILIMITADA E TUNING DE COR/IMPULSO
+// ============================================================================
+
+fn handle_calibration_inputs(
+    keys: Res<ButtonInput<KeyCode>>,
+    time: Res<Time>,
+    mut sim: ResMut<RoomSimulationState>,
+    mut q_ball: Query<&mut ActiveBall>,
+) {
+    let Ok(mut ball) = q_ball.single_mut() else {
+        return;
+    };
+    let dt = time.delta_secs_f64();
+    let shift = keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight);
+    let rate = if shift { 4.5 } else { 1.0 };
+    let mut config_changed = false;
+
+    // 1. Disparo / Soltura (ESPAÇO), Reset na Mira (R) e Pausa (P)
+    if keys.just_pressed(KeyCode::Space) {
+        if sim.paused {
+            sim.paused = false;
+        } else {
+            let launch = sim.launch.clone();
+            let profile = ball.profile;
+            let ActiveBall {
+                kin,
+                cond,
+                gpu_deform,
+                ..
+            } = &mut *ball;
+            launch.execute_on_ball(profile, kin, cond, gpu_deform);
+            sim.reset_telemetry(ball.kin.pos.y, ball.profile.radius);
+            sim.paused = false;
+        }
+    }
+    if keys.just_pressed(KeyCode::KeyR) {
+        let launch = sim.launch.clone();
+        let profile = ball.profile;
+        let ActiveBall {
+            kin,
+            cond,
+            gpu_deform,
+            ..
+        } = &mut *ball;
+        launch.execute_on_ball(profile, kin, cond, gpu_deform);
+        sim.reset_telemetry(ball.kin.pos.y, ball.profile.radius);
+        sim.paused = true;
+    }
+    if keys.just_pressed(KeyCode::KeyP) {
+        sim.paused = !sim.paused;
+    }
+
+    // 2. Alternar Teto/Paredes (T = Céu Aberto Sem Limite de Altura vs Sala Fechada) e Câmera Seguir Bola (C)
+    if keys.just_pressed(KeyCode::KeyT) {
+        sim.open_sky_mode = !sim.open_sky_mode;
+        config_changed = true;
+    }
+    if keys.just_pressed(KeyCode::KeyC) {
+        sim.camera_follow_ball = !sim.camera_follow_ball;
+    }
+
+    // 3. Alternar Ferramenta (TAB), Adulto/Criança (M), Piso Concreto/Grama (G), Tamanho Sala (B)
+    if keys.just_pressed(KeyCode::Tab) {
+        let idx = InteractorTool::ALL
+            .iter()
+            .position(|&t| t == sim.launch.tool)
+            .unwrap_or(0);
+        sim.launch.tool = InteractorTool::ALL[(idx + 1) % InteractorTool::ALL.len()];
+        config_changed = true;
+    }
+    if keys.just_pressed(KeyCode::KeyM) {
+        sim.launch.agent_age = match sim.launch.agent_age {
+            AgentAgeGroup::Adult => AgentAgeGroup::Child,
+            AgentAgeGroup::Child => AgentAgeGroup::Adult,
+        };
+        config_changed = true;
+    }
+    if keys.just_pressed(KeyCode::KeyG) {
+        sim.use_turf_floor = !sim.use_turf_floor;
+        config_changed = true;
+    }
+    if keys.just_pressed(KeyCode::KeyB) {
+        if (sim.room_size.x - 3.0).abs() < 0.1 {
+            sim.room_size = DVec3::new(6.0, 4.0, 8.0);
+        } else {
+            sim.room_size = DVec3::new(3.0, 3.0, 3.0);
+        }
+        config_changed = true;
+    }
+
+    // 4. Presets Rápidos de Calibração (Teclas 1 a 7)
+    if keys.just_pressed(KeyCode::Digit1) {
+        // [1] Queda Livre FIFA 2.00m (Sala Fechada)
+        sim.open_sky_mode = false;
+        sim.camera_follow_ball = false;
+        sim.launch.tool = InteractorTool::FreeDrop;
+        sim.launch.spawn_pos = DVec3::new(0.0, 2.00 + ball.profile.radius, 0.0);
+        sim.launch.speed_m_s = 0.0;
+        sim.launch.topspin_rpm = 0.0;
+        sim.launch.sidespin_rpm = 0.0;
+        sim.launch.gyrospin_rpm = 0.0;
+        sim.use_turf_floor = false;
+        config_changed = true;
+    }
+    if keys.just_pressed(KeyCode::Digit2) {
+        // [2] Falta Curva Magnus
+        sim.open_sky_mode = false;
+        sim.camera_follow_ball = false;
+        sim.launch.tool = InteractorTool::DirectLaunch;
+        sim.launch.spawn_pos = DVec3::new(-0.8, 0.65, -3.2);
+        sim.launch.yaw_deg = 12.0;
+        sim.launch.pitch_deg = 14.0;
+        sim.launch.speed_m_s = 22.0;
+        sim.launch.topspin_rpm = 250.0;
+        sim.launch.sidespin_rpm = -650.0;
+        sim.launch.gyrospin_rpm = 0.0;
+        config_changed = true;
+    }
+    if keys.just_pressed(KeyCode::Digit3) {
+        // [3] Knuckleball ("Folha Seca")
+        sim.open_sky_mode = false;
+        sim.camera_follow_ball = false;
+        sim.launch.tool = InteractorTool::DirectLaunch;
+        sim.launch.spawn_pos = DVec3::new(0.0, 0.85, -3.2);
+        sim.launch.yaw_deg = 0.0;
+        sim.launch.pitch_deg = 11.0;
+        sim.launch.speed_m_s = 20.5;
+        sim.launch.topspin_rpm = 0.0;
+        sim.launch.sidespin_rpm = 2.0;
+        sim.launch.gyrospin_rpm = 0.0;
+        config_changed = true;
+    }
+    if keys.just_pressed(KeyCode::Digit4) {
+        // [4] Chute de Trivela Excêntrico
+        sim.open_sky_mode = false;
+        sim.camera_follow_ball = false;
+        sim.launch.tool = InteractorTool::FootOutside;
+        sim.launch.spawn_pos = DVec3::new(0.6, 0.25, -3.2);
+        sim.launch.yaw_deg = -10.0;
+        sim.launch.pitch_deg = 16.0;
+        sim.launch.speed_m_s = 24.0;
+        sim.launch.eccentric_horizontal_ratio = 0.42;
+        sim.launch.eccentric_vertical_ratio = -0.15;
+        sim.launch.topspin_rpm = 0.0;
+        sim.launch.sidespin_rpm = 0.0;
+        config_changed = true;
+    }
+    if keys.just_pressed(KeyCode::Digit5) {
+        // [5] Embaixadinha Vertical
+        sim.open_sky_mode = false;
+        sim.camera_follow_ball = false;
+        sim.launch.tool = InteractorTool::FootInside;
+        sim.launch.spawn_pos = DVec3::new(0.0, 0.45, 0.0);
+        sim.launch.yaw_deg = 0.0;
+        sim.launch.pitch_deg = 86.0;
+        sim.launch.speed_m_s = 5.2;
+        sim.launch.eccentric_horizontal_ratio = 0.05;
+        sim.launch.eccentric_vertical_ratio = 0.0;
+        sim.launch.topspin_rpm = -60.0;
+        sim.launch.sidespin_rpm = 0.0;
+        config_changed = true;
+    }
+    if keys.just_pressed(KeyCode::Digit6) {
+        // [6] Queda Livre Alta de 15.0m (Fora da sala em X = +4.5m, Sem Limite de Altura!)
+        sim.open_sky_mode = true;
+        sim.camera_follow_ball = true;
+        sim.launch.tool = InteractorTool::FreeDrop;
+        sim.launch.spawn_pos = DVec3::new(4.5, 15.00 + ball.profile.radius, 0.0);
+        sim.launch.speed_m_s = 0.0;
+        sim.launch.topspin_rpm = 0.0;
+        sim.launch.sidespin_rpm = 0.0;
+        sim.launch.gyrospin_rpm = 0.0;
+        config_changed = true;
+    }
+    if keys.just_pressed(KeyCode::Digit7) {
+        // [7] Queda Extrema de 35.0m (Prédio de ~11 andares, Fora da sala em X = +4.5m, Sem Limite de Altura!)
+        sim.open_sky_mode = true;
+        sim.camera_follow_ball = true;
+        sim.launch.tool = InteractorTool::FreeDrop;
+        sim.launch.spawn_pos = DVec3::new(4.5, 35.00 + ball.profile.radius, 0.0);
+        sim.launch.speed_m_s = 0.0;
+        sim.launch.topspin_rpm = 0.0;
+        sim.launch.sidespin_rpm = 0.0;
+        sim.launch.gyrospin_rpm = 0.0;
+        config_changed = true;
+    }
+
+    // 5. Posição Inicial Lateral X/Z (F/H = Esquerda/Direita X, T_alt -> V/B_alt -> usamos N/M ou Home/End/Delete/PageDown? Vamos usar H/F e T/G? Não: F/H para X e V/N para Z!)
+    // F = move X para a esquerda (-X), H = move X para a direita (+X) (permite tirar a bola de dentro da sala!)
+    if keys.pressed(KeyCode::KeyF) {
+        sim.launch.spawn_pos.x = (sim.launch.spawn_pos.x - 2.5 * rate * dt).clamp(-25.0, 25.0);
+        // Se tirou a bola para fora das paredes da sala, ativa automaticamente o modo sem teto/paredes!
+        if sim.launch.spawn_pos.x.abs() > sim.room_size.x * 0.5 - ball.profile.radius {
+            sim.open_sky_mode = true;
+        }
+        config_changed = true;
+    }
+    if keys.pressed(KeyCode::KeyH) {
+        sim.launch.spawn_pos.x = (sim.launch.spawn_pos.x + 2.5 * rate * dt).clamp(-25.0, 25.0);
+        if sim.launch.spawn_pos.x.abs() > sim.room_size.x * 0.5 - ball.profile.radius {
+            sim.open_sky_mode = true;
+        }
+        config_changed = true;
+    }
+    // V = move Z para trás (-Z), N = move Z para frente (+Z)
+    if keys.pressed(KeyCode::KeyV) {
+        sim.launch.spawn_pos.z = (sim.launch.spawn_pos.z - 2.5 * rate * dt).clamp(-25.0, 25.0);
+        if sim.launch.spawn_pos.z.abs() > sim.room_size.z * 0.5 - ball.profile.radius {
+            sim.open_sky_mode = true;
+        }
+        config_changed = true;
+    }
+    if keys.pressed(KeyCode::KeyN) {
+        sim.launch.spawn_pos.z = (sim.launch.spawn_pos.z + 2.5 * rate * dt).clamp(-25.0, 25.0);
+        if sim.launch.spawn_pos.z.abs() > sim.room_size.z * 0.5 - ball.profile.radius {
+            sim.open_sky_mode = true;
+        }
+        config_changed = true;
+    }
+
+    // 6. Altura Inicial Y (E = sobe, Q = desce — SEM LIMITE DE ALTURA quando em Céu Aberto ou se passar do teto!)
+    if keys.pressed(KeyCode::KeyE) {
+        let step_y = if sim.launch.spawn_pos.y > 5.0 {
+            6.0 * rate * dt
+        } else {
+            1.8 * rate * dt
+        };
+        sim.launch.spawn_pos.y = (sim.launch.spawn_pos.y + step_y).clamp(ball.profile.radius, 200.0);
+        if sim.launch.spawn_pos.y > sim.room_size.y - ball.profile.radius {
+            sim.open_sky_mode = true;
+        }
+        config_changed = true;
+    }
+    if keys.pressed(KeyCode::KeyQ) {
+        let step_y = if sim.launch.spawn_pos.y > 5.0 {
+            6.0 * rate * dt
+        } else {
+            1.8 * rate * dt
+        };
+        sim.launch.spawn_pos.y = (sim.launch.spawn_pos.y - step_y).clamp(ball.profile.radius, 200.0);
+        config_changed = true;
+    }
+
+    // 7. Direção Mira (Setas), Velocidade/Força (W/S) e Rotação 3D (I/K, J/L, U/O, Z)
+    if keys.pressed(KeyCode::ArrowLeft) {
+        sim.launch.yaw_deg -= 45.0 * rate * dt;
+        config_changed = true;
+    }
+    if keys.pressed(KeyCode::ArrowRight) {
+        sim.launch.yaw_deg += 45.0 * rate * dt;
+        config_changed = true;
+    }
+    if keys.pressed(KeyCode::ArrowUp) {
+        sim.launch.pitch_deg = (sim.launch.pitch_deg + 40.0 * rate * dt).clamp(-89.0, 89.0);
+        config_changed = true;
+    }
+    if keys.pressed(KeyCode::ArrowDown) {
+        sim.launch.pitch_deg = (sim.launch.pitch_deg - 40.0 * rate * dt).clamp(-89.0, 89.0);
+        config_changed = true;
+    }
+    if keys.pressed(KeyCode::KeyW) {
+        sim.launch.speed_m_s = (sim.launch.speed_m_s + 10.0 * rate * dt).clamp(0.0, 50.0);
+        config_changed = true;
+    }
+    if keys.pressed(KeyCode::KeyS) {
+        sim.launch.speed_m_s = (sim.launch.speed_m_s - 10.0 * rate * dt).clamp(0.0, 50.0);
+        config_changed = true;
+    }
+    if keys.pressed(KeyCode::KeyI) {
+        sim.launch.topspin_rpm =
+            (sim.launch.topspin_rpm + 240.0 * rate * dt).clamp(-1800.0, 1800.0);
+        config_changed = true;
+    }
+    if keys.pressed(KeyCode::KeyK) {
+        sim.launch.topspin_rpm =
+            (sim.launch.topspin_rpm - 240.0 * rate * dt).clamp(-1800.0, 1800.0);
+        config_changed = true;
+    }
+    if keys.pressed(KeyCode::KeyJ) {
+        sim.launch.sidespin_rpm =
+            (sim.launch.sidespin_rpm - 240.0 * rate * dt).clamp(-1800.0, 1800.0);
+        config_changed = true;
+    }
+    if keys.pressed(KeyCode::KeyL) {
+        sim.launch.sidespin_rpm =
+            (sim.launch.sidespin_rpm + 240.0 * rate * dt).clamp(-1800.0, 1800.0);
+        config_changed = true;
+    }
+    if keys.pressed(KeyCode::KeyU) {
+        sim.launch.gyrospin_rpm =
+            (sim.launch.gyrospin_rpm - 240.0 * rate * dt).clamp(-1800.0, 1800.0);
+        config_changed = true;
+    }
+    if keys.pressed(KeyCode::KeyO) {
+        sim.launch.gyrospin_rpm =
+            (sim.launch.gyrospin_rpm + 240.0 * rate * dt).clamp(-1800.0, 1800.0);
+        config_changed = true;
+    }
+    if keys.just_pressed(KeyCode::KeyZ) {
+        sim.launch.topspin_rpm = 0.0;
+        sim.launch.sidespin_rpm = 0.0;
+        sim.launch.gyrospin_rpm = 0.0;
+        sim.launch.eccentric_horizontal_ratio = 0.0;
+        sim.launch.eccentric_vertical_ratio = 0.0;
+        config_changed = true;
+    }
+
+    // 8. TUNING AO VIVO DAS VARIÁVEIS DE IMPULSO / REBOTE / ARRASTO:
+    // - F1 / F2: Escala do COR Base (`cor_scale`: controla a elasticidade/impulso geral do quique)
+    // - F3 / F4: Perda de COR em Alta Velocidade (`high_speed_cor_loss_scale`: controla o quanto a bola "amortece" ou "explode" ao cair de muito alto!)
+    // - F5 / F6: Escala de Arrasto do Ar (`drag_scale`: controla a velocidade terminal da queda)
+    // - [ / ]: Pressão Interna da bola (bar)
+    if keys.pressed(KeyCode::F1) {
+        ball.cond.cor_scale = (ball.cond.cor_scale - 0.15 * dt).clamp(0.50, 1.35);
+    }
+    if keys.pressed(KeyCode::F2) {
+        ball.cond.cor_scale = (ball.cond.cor_scale + 0.15 * dt).clamp(0.50, 1.35);
+    }
+    if keys.pressed(KeyCode::F3) {
+        ball.cond.high_speed_cor_loss_scale =
+            (ball.cond.high_speed_cor_loss_scale - 0.50 * dt).clamp(0.0, 3.0);
+    }
+    if keys.pressed(KeyCode::F4) {
+        ball.cond.high_speed_cor_loss_scale =
+            (ball.cond.high_speed_cor_loss_scale + 0.50 * dt).clamp(0.0, 3.0);
+    }
+    if keys.pressed(KeyCode::F5) {
+        ball.cond.drag_scale = (ball.cond.drag_scale - 0.40 * dt).clamp(0.0, 3.0);
+    }
+    if keys.pressed(KeyCode::F6) {
+        ball.cond.drag_scale = (ball.cond.drag_scale + 0.40 * dt).clamp(0.0, 3.0);
+    }
+    if keys.pressed(KeyCode::BracketLeft) {
+        ball.cond.gauge_pressure_bar = (ball.cond.gauge_pressure_bar - 0.3 * dt).clamp(0.20, 1.50);
+    }
+    if keys.pressed(KeyCode::BracketRight) {
+        ball.cond.gauge_pressure_bar = (ball.cond.gauge_pressure_bar + 0.3 * dt).clamp(0.20, 1.50);
+    }
+    if keys.just_pressed(KeyCode::Minus) {
+        sim.time_scale = (sim.time_scale * 0.5).max(0.0625);
+    }
+    if keys.just_pressed(KeyCode::Equal) {
+        sim.time_scale = (sim.time_scale * 2.0).min(2.0);
+    }
+
+    if config_changed && sim.paused {
+        let launch = sim.launch.clone();
+        let profile = ball.profile;
+        let ActiveBall {
+            kin,
+            cond,
+            gpu_deform,
+            ..
+        } = &mut *ball;
+        launch.execute_on_ball(profile, kin, cond, gpu_deform);
+        sim.reset_telemetry(ball.kin.pos.y, ball.profile.radius);
+    }
+}
+
+// ============================================================================
+// 5. STEP FÍSICO (FIXEDUPDATE) E TELEMETRIA DE IMPACTO NO QUICAR
+// ============================================================================
+
+fn step_physics_fixed(
+    time_fixed: Res<Time<Fixed>>,
+    mut sim: ResMut<RoomSimulationState>,
+    mut q_ball: Query<&mut ActiveBall>,
+) {
+    let Ok(mut ball) = q_ball.single_mut() else {
+        return;
+    };
+
+    ball.kin.save_previous_step();
+    if sim.paused {
+        return;
+    }
+
+    let planes = sim.build_planes();
+    let env = sim.env;
+    let total_dt = time_fixed.delta_secs_f64() * sim.time_scale;
+    let substeps = 4;
+    let sub_dt = total_dt / (substeps as f64);
+
+    let profile = ball.profile;
+    let floor_mat = planes[0].material;
+
+    for _ in 0..substeps {
+        let pre_vy = ball.kin.vel.y;
+        {
+            let ActiveBall {
+                kin,
+                cond,
+                gpu_deform,
+                ..
+            } = &mut *ball;
+            step_single_ball(profile, kin, cond, gpu_deform, &planes, &env, sub_dt);
+        }
+        let post_vy = ball.kin.vel.y;
+
+        // Detecta o instante exato de um quique no piso (velocidade Y inverte de negativa para positiva)
+        if pre_vy < -0.25 && post_vy > 0.10 {
+            let v_imp = -pre_vy;
+            let e_eff = compute_effective_cor(profile, &ball.cond, &floor_mat, v_imp);
+            let j_n = profile.mass * (v_imp + post_vy);
+
+            sim.bounce_count += 1;
+            sim.last_impact_speed_m_s = v_imp;
+            sim.last_rebound_speed_m_s = post_vy;
+            sim.last_effective_cor = e_eff;
+            sim.last_normal_impulse_ns = j_n;
+            sim.current_bounce_peak_m = 0.0;
+            sim.ascending_after_bounce = true;
+        }
+    }
+
+    sim.flight_time_s += total_dt;
+    let base_h = (ball.kin.pos.y - profile.radius).max(0.0);
+    sim.peak_height_m = sim.peak_height_m.max(base_h);
+    sim.max_speed_m_s = sim.max_speed_m_s.max(ball.kin.vel.length());
+
+    if ball.gpu_deform.active_count > 0 {
+        let h = ball.gpu_deform.contact_planes[0][3] as f64;
+        let delta_cm = ((profile.radius - h) * 100.0).max(0.0);
+        sim.max_compression_cm = sim.max_compression_cm.max(delta_cm);
+    }
+
+    if sim.ascending_after_bounce {
+        if ball.kin.vel.y >= 0.0 {
+            sim.current_bounce_peak_m = sim.current_bounce_peak_m.max(base_h);
+            if sim.bounce_count == 1 {
+                sim.first_rebound_height_m = sim.first_rebound_height_m.max(base_h);
+            }
+        } else {
+            sim.ascending_after_bounce = false;
+        }
+    }
+
+    let curr_pos = Vec3::new(
+        ball.kin.pos.x as f32,
+        ball.kin.pos.y as f32,
+        ball.kin.pos.z as f32,
+    );
+    if sim
+        .trail
+        .back()
+        .map_or(true, |last| last.distance(curr_pos) > 0.05)
+    {
+        if sim.trail.len() >= 600 {
+            sim.trail.pop_front();
+        }
+        sim.trail.push_back(curr_pos);
+    }
+}
+
+fn interpolate_ball_visuals(
+    time_fixed: Res<Time<Fixed>>,
+    mut q_ball: Query<(&ActiveBall, &mut Transform)>,
+) {
+    let alpha = time_fixed.overstep_fraction_f64();
+    for (ball, mut transform) in &mut q_ball {
+        let (p, q) = interpolate_render_transform(&ball.kin, alpha);
+        transform.translation = Vec3::from_array(p);
+        transform.rotation = Quat::from_xyzw(q[0], q[1], q[2], q[3]);
+
+        if ball.gpu_deform.active_count > 0 {
+            let h = ball.gpu_deform.contact_planes[0][3];
+            let r = ball.profile.radius as f32;
+            let ratio = (h / r).clamp(0.65, 1.0);
+            let bulge = 1.0 + (1.0 - ratio) * 0.48;
+            transform.scale = Vec3::new(bulge, ratio, bulge);
+        } else {
+            transform.scale = Vec3::ONE;
+        }
+    }
+}
+
+// ============================================================================
+// 6. GIZMOS 3D: SALA FECHADA, TORRE GRADUADA ATÉ 50m E PREVIEW
+// ============================================================================
+
+fn draw_room_and_trajectory_gizmos(
+    mut gizmos: Gizmos,
+    sim: Res<RoomSimulationState>,
+    q_ball: Query<&ActiveBall>,
+) {
+    let hw = (sim.room_size.x * 0.5) as f32;
+    let h = sim.room_size.y as f32;
+    let hd = (sim.room_size.z * 0.5) as f32;
+
+    // 1. Wireframe da Sala (Cinza tracejado/translúcido se estiver em modo Céu Aberto, Azul se Sala Fechada)
+    let room_color = if sim.open_sky_mode {
+        Color::srgba(0.4, 0.4, 0.4, 0.22)
+    } else {
+        Color::srgba(0.45, 0.65, 0.85, 0.60)
+    };
+    let corners = [
+        Vec3::new(-hw, 0.0, -hd),
+        Vec3::new(hw, 0.0, -hd),
+        Vec3::new(hw, 0.0, hd),
+        Vec3::new(-hw, 0.0, hd),
+        Vec3::new(-hw, h, -hd),
+        Vec3::new(hw, h, -hd),
+        Vec3::new(hw, h, hd),
+        Vec3::new(-hw, h, hd),
+    ];
+    for i in 0..4 {
+        gizmos.line(corners[i], corners[(i + 1) % 4], room_color);
+        gizmos.line(corners[i + 4], corners[((i + 1) % 4) + 4], room_color);
+        gizmos.line(corners[i], corners[i + 4], room_color);
+    }
+
+    // 2. Régua Vertical Ao Lado da Posição Inicial X/Z da Bola (vai até a altura da bola!)
+    let spawn_x = sim.launch.spawn_pos.x as f32;
+    let spawn_z = sim.launch.spawn_pos.z as f32;
+    let ruler_x = spawn_x - 0.45;
+    let max_ruler_h = (sim.launch.spawn_pos.y as f32 + 1.0).max(4.0);
+
+    gizmos.line(
+        Vec3::new(ruler_x, 0.0, spawn_z),
+        Vec3::new(ruler_x, max_ruler_h, spawn_z),
+        Color::srgb(0.65, 0.65, 0.65),
+    );
+    // Marcações de 1 em 1 metro até 10m, e de 5 em 5 metros acima de 10m
+    let mut m = 1.0_f32;
+    while m <= max_ruler_h {
+        let tick_w = if (m % 5.0).abs() < 0.01 { 0.28 } else { 0.12 };
+        let col = if (m - 2.0).abs() < 0.01 {
+            Color::from(GOLD)
+        } else if (m % 5.0).abs() < 0.01 {
+            Color::from(AQUA)
+        } else {
+            Color::srgb(0.55, 0.55, 0.55)
+        };
+        gizmos.line(
+            Vec3::new(ruler_x - tick_w, m, spawn_z),
+            Vec3::new(ruler_x + tick_w, m, spawn_z),
+            col,
+        );
+        m += if m >= 10.0 { 5.0 } else { 1.0 };
+    }
+    // Faixa verde FIFA (1.35m..1.55m)
+    gizmos.line(
+        Vec3::new(ruler_x - 0.18, 1.35, spawn_z),
+        Vec3::new(ruler_x + 0.18, 1.35, spawn_z),
+        LIME,
+    );
+    gizmos.line(
+        Vec3::new(ruler_x - 0.18, 1.55, spawn_z),
+        Vec3::new(ruler_x + 0.18, 1.55, spawn_z),
+        LIME,
+    );
+
+    // Marcador horizontal laranja no pico do 1º rebote e amarelo no pico do rebote atual
+    if sim.first_rebound_height_m > 0.05 {
+        let ry = sim.first_rebound_height_m as f32;
+        gizmos.line(
+            Vec3::new(spawn_x - 0.5, ry, spawn_z),
+            Vec3::new(spawn_x + 0.5, ry, spawn_z),
+            ORANGE_RED,
+        );
+    }
+    if sim.current_bounce_peak_m > 0.05 {
+        let cy = sim.current_bounce_peak_m as f32;
+        gizmos.line(
+            Vec3::new(spawn_x - 0.35, cy, spawn_z),
+            Vec3::new(spawn_x + 0.35, cy, spawn_z),
+            YELLOW,
+        );
+    }
+
+    // 3. Sombra/Alvo no piso exatamente abaixo da bola (para enxergar onde ela vai cair de grandes alturas!)
+    let Ok(ball) = q_ball.single() else {
+        return;
+    };
+    let ball_pos = Vec3::new(
+        ball.kin.pos.x as f32,
+        ball.kin.pos.y as f32,
+        ball.kin.pos.z as f32,
+    );
+    gizmos.circle(
+        Isometry3d::new(
+            Vec3::new(ball_pos.x, 0.005, ball_pos.z),
+            Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
+        ),
+        ball.profile.radius as f32,
+        Color::srgba(0.1, 0.9, 1.0, 0.55),
+    );
+
+    // 4. Trilha percorrida
+    for pair in sim.trail.iter().zip(sim.trail.iter().skip(1)) {
+        gizmos.line(*pair.0, *pair.1, Color::srgb(1.0, 0.65, 0.15));
+    }
+
+    // 5. Vetor de Velocidade e Spin
+    let v_vec = Vec3::new(
+        ball.kin.vel.x as f32,
+        ball.kin.vel.y as f32,
+        ball.kin.vel.z as f32,
+    );
+    if v_vec.length() > 0.15 {
+        gizmos.arrow(ball_pos, ball_pos + v_vec * 0.08, SPRING_GREEN);
+    }
+    let w_vec = Vec3::new(
+        ball.kin.omega.x as f32,
+        ball.kin.omega.y as f32,
+        ball.kin.omega.z as f32,
+    );
+    if w_vec.length() > 0.5 {
+        gizmos.arrow(
+            ball_pos,
+            ball_pos + w_vec.normalize_or_zero() * 0.42,
+            MAGENTA,
+        );
+    }
+
+    // 6. Preview Preditivo quando pausado
+    if sim.paused {
+        let mut pred_kin = BallKinematics::new(sim.launch.spawn_pos, DVec3::ZERO, DVec3::ZERO);
+        let mut pred_cond = ball.cond;
+        let mut pred_gpu = BallGpuDeformation::default();
+        sim.launch
+            .execute_on_ball(ball.profile, &mut pred_kin, &mut pred_cond, &mut pred_gpu);
+
+        let planes = sim.build_planes();
+        let dt = 0.006;
+        let mut prev_p = Vec3::new(
+            pred_kin.pos.x as f32,
+            pred_kin.pos.y as f32,
+            pred_kin.pos.z as f32,
+        );
+        for step in 0..320 {
+            step_single_ball(
+                ball.profile,
+                &mut pred_kin,
+                &mut pred_cond,
+                &mut pred_gpu,
+                &planes,
+                &sim.env,
+                dt,
+            );
+            let next_p = Vec3::new(
+                pred_kin.pos.x as f32,
+                pred_kin.pos.y as f32,
+                pred_kin.pos.z as f32,
+            );
+            if step % 2 == 0 {
+                gizmos.line(prev_p, next_p, Color::srgba(0.2, 0.9, 1.0, 0.75));
+            }
+            prev_p = next_p;
+        }
+    }
+}
+
+// ============================================================================
+// 7. CÂMERA ORBITAL 3D (COM OPÇÃO DE SEGUIR A BOLA EM QUEDAS ALTAS) E HUD
+// ============================================================================
+
+fn update_orbit_camera(
+    keys: Res<ButtonInput<KeyCode>>,
+    time: Res<Time>,
+    sim: Res<RoomSimulationState>,
+    q_ball: Query<&ActiveBall>,
+    mut q_cam: Query<(&mut OrbitCamera, &mut Transform)>,
+) {
+    let Ok((mut orbit, mut transform)) = q_cam.single_mut() else {
+        return;
+    };
+    let dt = time.delta_secs();
+
+    if keys.pressed(KeyCode::KeyA) {
+        orbit.yaw -= 1.4 * dt;
+    }
+    if keys.pressed(KeyCode::KeyD) {
+        orbit.yaw += 1.4 * dt;
+    }
+    if keys.pressed(KeyCode::PageUp) {
+        orbit.distance = (orbit.distance - 5.0 * dt).clamp(1.5, 45.0);
+    }
+    if keys.pressed(KeyCode::PageDown) {
+        orbit.distance = (orbit.distance + 5.0 * dt).clamp(1.5, 45.0);
+    }
+
+    if let Ok(ball) = q_ball.single() {
+        let ball_pos = Vec3::new(
+            ball.kin.pos.x as f32,
+            ball.kin.pos.y as f32,
+            ball.kin.pos.z as f32,
+        );
+        if sim.camera_follow_ball || sim.paused {
+            let desired_target = Vec3::new(ball_pos.x, ball_pos.y.max(1.0), ball_pos.z);
+            orbit.target = orbit.target.lerp(desired_target, (dt * 6.0).min(1.0));
+        } else {
+            let ground_focus = Vec3::new(ball_pos.x, 1.3, ball_pos.z);
+            orbit.target = orbit.target.lerp(ground_focus, (dt * 3.0).min(1.0));
+        }
+    }
+
+    let offset = Vec3::new(
+        orbit.yaw.sin() * orbit.pitch.cos(),
+        orbit.pitch.sin(),
+        orbit.yaw.cos() * orbit.pitch.cos(),
+    ) * orbit.distance;
+
+    transform.translation = orbit.target + offset;
+    transform.look_at(orbit.target, Vec3::Y);
+}
+
+fn update_hud_text(
+    sim: Res<RoomSimulationState>,
+    q_ball: Query<&ActiveBall>,
+    mut q_text: Query<&mut Text, With<HudTelemetryText>>,
+) {
+    let Ok(ball) = q_ball.single() else {
+        return;
+    };
+    let Ok(mut text) = q_text.single_mut() else {
+        return;
+    };
+
+    let mut cond_copy = ball.cond;
+    let aero = evaluate_aerodynamics(ball.profile, &ball.kin, &mut cond_copy, &sim.env, 0.001);
+    let speed = ball.kin.vel.length();
+    let rpm_curr = ball.kin.omega.length() * 60.0 / (2.0 * PI);
+    let base_height = (ball.kin.pos.y - ball.profile.radius).max(0.0);
+
+    let mode_ceiling = if sim.open_sky_mode {
+        "CÉU ABERTO (SEM TETO / SEM PAREDES - Altura Ilimitada!)"
+    } else {
+        "SALA FECHADA (Com Teto e 4 Paredes)"
+    };
+    let floor_name = if sim.use_turf_floor {
+        "Grama Natural FIFA (ret=0.80, C_rr=0.050)"
+    } else {
+        "Concreto/Aço Rígido (ret=1.00)"
+    };
+    let status = if sim.paused {
+        "PAUSADO NA MIRA (Pressione ESPAÇO para Lançar/Soltar)"
+    } else if ball.kin.is_sleeping {
+        "EM REPOUSO (SLEEPING)"
+    } else if ball.kin.is_grounded {
+        "ROLANDO NO SOLO"
+    } else {
+        "EM VOO / QUICANDO"
+    };
+
+    **text = format!(
+        "=== CALIBRADOR FÍSICO 3D — {} ===\n\
+         Ambiente [T]: {} | Câmera Seguir Bola [C]: {}\n\
+         Status: {} | Escala de Tempo [-/=]: {:.2}x | Piso [G]: {}\n\
+         \n\
+         --- POSIÇÃO INICIAL (PODE INICIAR FORA DA SALA E SEM LIMITE DE ALTURA!) ---\n\
+         Posição Lateral [F/H = X, V/N = Z]: X = {:+.2} m | Z = {:+.2} m\n\
+         Altura de Soltura [E/Q]: Base Y = {:.2} m (Centro Y = {:.2} m) [Segure SHIFT p/ ir rápido]\n\
+         Modo [TAB]: {} | Agente [M]: {}\n\
+         Direção Mira [Setas]: Yaw = {:+.1}° | Pitch = {:+.1}° | Velocidade [W/S]: {:.1} m/s ({:.1} km/h)\n\
+         Rotação [I/K, J/L, U/O, Z=Zero]: Topspin = {:+.0} RPM | Sidespin = {:+.0} RPM | Gyro = {:+.0} RPM\n\
+         \n\
+         --- VARIÁVEIS DE CALIBRAÇÃO DO IMPULSO / REBOTE / ARRASTO (TUNING AO VIVO) ---\n\
+         [F1/F2] Escala COR Base (cor_scale): {:.3}x   |   [[/]] Pressão Interna: {:.2} bar\n\
+         [F3/F4] Perda de COR em Alta Velocidade (high_speed_cor_loss): {:.2}x (0.0 = sem perda em quedas altas; 1.0 = padrão)\n\
+         [F5/F6] Escala de Arrasto do Ar (drag_scale): {:.2}x (controla freio do ar/velocidade terminal em quedas altas)\n\
+         \n\
+         --- TELEMETRIA DO ÚLTIMO IMPACTO NO PISO & VOO ---\n\
+         Posição Atual: ({:+.2}, {:.2}, {:+.2}) m | Vel Atual: {:.2} m/s ({:.1} km/h) | Spin: {:.0} RPM\n\
+         Aerodinâmica: Re = {:.0} | C_D = {:.3} | C_L = {:.3} | |F_Drag| = {:.2} N | |F_Magnus| = {:.2} N\n\
+         Último Quique (#{}): v_impacto = {:.2} m/s -> v_saida = {:.2} m/s | COR Efetivo = {:.3} | Impulso |J_n| = {:.2} N·s\n\
+         Altura 1º Rebote: {:.2} m ({:.1} cm) | Pico Quique Atual: {:.2} m | Compressão Máx: {:.2} cm\n\
+         \n\
+         --- PRESETS RÁPIDOS ---\n\
+         [1] Queda FIFA 2m  [2] Falta Curva  [3] Knuckleball  [4] Trivela  [5] Embaixadinha  [6] Queda Alta 15m (Fora)  [7] Queda 35m (Prédio)",
+        ball.profile.name,
+        mode_ceiling,
+        if sim.camera_follow_ball { "SIM" } else { "NÃO" },
+        status,
+        sim.time_scale,
+        floor_name,
+        sim.launch.spawn_pos.x,
+        sim.launch.spawn_pos.z,
+        (sim.launch.spawn_pos.y - ball.profile.radius).max(0.0),
+        sim.launch.spawn_pos.y,
+        sim.launch.tool.name(),
+        sim.launch.agent_age.name(),
+        sim.launch.yaw_deg,
+        sim.launch.pitch_deg,
+        sim.launch.speed_m_s,
+        sim.launch.speed_m_s * 3.6,
+        sim.launch.topspin_rpm,
+        sim.launch.sidespin_rpm,
+        sim.launch.gyrospin_rpm,
+        ball.cond.cor_scale,
+        ball.cond.gauge_pressure_bar,
+        ball.cond.high_speed_cor_loss_scale,
+        ball.cond.drag_scale,
+        ball.kin.pos.x,
+        base_height,
+        ball.kin.pos.z,
+        speed,
+        speed * 3.6,
+        rpm_curr,
+        aero.reynolds,
+        aero.cd,
+        aero.cl,
+        aero.drag_force.length(),
+        aero.magnus_force.length(),
+        sim.bounce_count,
+        sim.last_impact_speed_m_s,
+        sim.last_rebound_speed_m_s,
+        sim.last_effective_cor,
+        sim.last_normal_impulse_ns,
+        sim.first_rebound_height_m,
+        sim.first_rebound_height_m * 100.0,
+        sim.current_bounce_peak_m,
+        sim.max_compression_cm,
+    );
+}

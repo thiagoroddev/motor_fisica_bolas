@@ -1,0 +1,1342 @@
+use std::f64::consts::PI;
+
+use super::math::{DQuat, DVec3};
+use super::profile::*;
+
+// ============================================================================
+// 1. COMPONENTES BEVY ECS: SEPARAÇÃO HOT vs. COLD + BUFFER GPU DE DEFORMAÇÃO
+// ============================================================================
+
+/// HOT COMPONENT (`f64`): Acessado a cada sub-passo da física (`FixedUpdate`).
+/// Alinhado e enxuto para caber na cache L1/L2 durante `par_iter_mut()`.
+#[derive(Debug, Clone, Copy)]
+pub struct BallKinematics {
+    pub pos: DVec3,
+    pub vel: DVec3,
+    pub rot: DQuat,
+    pub omega: DVec3,
+    /// Estado no início do `FixedUpdate` para interpolação visual suave no `Update`
+    pub prev_pos: DVec3,
+    pub prev_rot: DQuat,
+    /// Eixo de simetria/costura principal no espaço local da bola (padrão: +Y)
+    pub local_seam_axis: DVec3,
+    pub is_sleeping: bool,
+    pub is_grounded: bool,
+    pub ground_normal: DVec3,
+}
+
+impl BallKinematics {
+    pub fn new(pos: DVec3, vel: DVec3, omega: DVec3) -> Self {
+        Self {
+            pos,
+            vel,
+            rot: DQuat::IDENTITY,
+            omega,
+            prev_pos: pos,
+            prev_rot: DQuat::IDENTITY,
+            local_seam_axis: DVec3::Y,
+            is_sleeping: false,
+            is_grounded: false,
+            ground_normal: DVec3::Y,
+        }
+    }
+
+    #[inline]
+    pub fn save_previous_step(&mut self) {
+        self.prev_pos = self.pos;
+        self.prev_rot = self.rot;
+    }
+
+    #[inline]
+    pub fn world_seam_axis(&self) -> DVec3 {
+        self.rot.mul_vec3(self.local_seam_axis).normalize_or_zero()
+    }
+}
+
+/// COLD COMPONENT: Estado físico de variação lenta, termodinâmica, ruído de esteira e multiplicadores de calibração ao vivo.
+#[derive(Debug, Clone, Copy)]
+pub struct BallCondition {
+    /// Pressão manométrica atual (bar)
+    pub gauge_pressure_bar: f64,
+    /// Temperatura interna/material (°C)
+    pub temperature_c: f64,
+    /// Umidade absorvida na capa (0.0 = seca, 1.0 = encharcada)
+    pub moisture_ratio: f64,
+    /// Estado de amassado plástico (para cascas finas)
+    pub is_dented: bool,
+    /// Estado vetorial do processo Ornstein-Uhlenbeck para knuckleball ("folha seca")
+    pub ou_wake_state: DVec3,
+    /// Semente pseudo-aleatória determinística por bola (Xorshift64*)
+    pub rng_state: u64,
+    /// Multiplicador ao vivo sobre o COR base (1.00 = nominal)
+    pub cor_scale: f64,
+    /// Multiplicador ao vivo sobre a perda de COR em alta velocidade (1.00 = curva nominal; >1.0 amortece mais quedas altas; <1.0 quica mais em quedas altas)
+    pub high_speed_cor_loss_scale: f64,
+    /// Multiplicador ao vivo sobre o Arrasto Aerodinâmico Cd (1.00 = nominal)
+    pub drag_scale: f64,
+}
+
+impl BallCondition {
+    pub fn from_profile(profile: &BallProfile, seed: u64) -> Self {
+        let gauge_pressure_bar = match profile.pneumatic {
+            PneumaticModel::Pressurized { p_nominal_bar, .. } => p_nominal_bar,
+            PneumaticModel::NonPressurized => 0.0,
+        };
+        Self {
+            gauge_pressure_bar,
+            temperature_c: 20.0,
+            moisture_ratio: 0.0,
+            is_dented: false,
+            ou_wake_state: DVec3::ZERO,
+            rng_state: seed.max(1),
+            cor_scale: 1.0,
+            high_speed_cor_loss_scale: 1.0,
+            drag_scale: 1.0,
+        }
+    }
+
+    /// Atualiza a pressão interna em função da mudança de temperatura (Lei de Gay-Lussac)
+    pub fn set_temperature(&mut self, profile: &BallProfile, new_temp_c: f64) {
+        if let PneumaticModel::Pressurized {
+            p_nominal_bar,
+            temp_pressure_coeff,
+            ..
+        } = profile.pneumatic
+        {
+            // P_abs(T) = P_abs(20°C) * (1 + beta * (T - 20))
+            let p_atm = 1.01325;
+            let p_abs_20 = p_nominal_bar + p_atm;
+            let p_abs_new = p_abs_20 * (1.0 + temp_pressure_coeff * (new_temp_c - 20.0));
+            self.gauge_pressure_bar = (p_abs_new - p_atm).max(0.0);
+        }
+        self.temperature_c = new_temp_c;
+    }
+
+    /// Gerador Gaussiano determinístico rápido (Box-Muller via Xorshift64*) sem alocação
+    #[inline]
+    pub fn next_gaussian(&mut self) -> f64 {
+        fn next_u64(state: &mut u64) -> u64 {
+            let mut x = *state;
+            x ^= x >> 12;
+            x ^= x << 25;
+            x ^= x >> 27;
+            *state = x;
+            x.wrapping_mul(0x2545F4914F6CDD1D)
+        }
+        let u1 =
+            ((next_u64(&mut self.rng_state) >> 11) as f64 + 0.5) * (1.0 / 9007199254740992.0);
+        let u2 =
+            ((next_u64(&mut self.rng_state) >> 11) as f64 + 0.5) * (1.0 / 9007199254740992.0);
+        (-2.0 * u1.ln()).sqrt() * (2.0 * PI * u2).cos()
+    }
+}
+
+/// GPU COMPONENT (`f32`): Enviado ao Vertex Shader via Uniform/Storage Buffer para amassamento visual.
+/// Suporta até 4 planos simultâneos `[nx, ny, nz, h = R - delta]`.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct BallGpuDeformation {
+    pub contact_planes: [[f32; 4]; 4],
+    pub active_count: usize,
+    pub visual_hold_timer: [f32; 4],
+}
+
+impl BallGpuDeformation {
+    pub fn register_contact(&mut self, normal_world: DVec3, radius: f64, delta: f64) {
+        if delta <= 1e-5 {
+            return;
+        }
+        let h = (radius - delta).max(radius * 0.55) as f32;
+        let plane = [
+            normal_world.x as f32,
+            normal_world.y as f32,
+            normal_world.z as f32,
+            h,
+        ];
+        let idx = if self.active_count < 4 {
+            let i = self.active_count;
+            self.active_count += 1;
+            i
+        } else {
+            0
+        };
+        self.contact_planes[idx] = plane;
+        self.visual_hold_timer[idx] = 0.012;
+    }
+
+    pub fn decay(&mut self, radius: f32, dt: f32) {
+        let mut write = 0;
+        for i in 0..self.active_count {
+            self.visual_hold_timer[i] -= dt;
+            if self.visual_hold_timer[i] > 0.0 {
+                let h = self.contact_planes[i][3];
+                self.contact_planes[i][3] = h + (radius - h) * (dt * 120.0).min(1.0);
+                self.contact_planes[write] = self.contact_planes[i];
+                self.visual_hold_timer[write] = self.visual_hold_timer[i];
+                write += 1;
+            }
+        }
+        for i in write..4 {
+            self.contact_planes[i] = [0.0, 1.0, 0.0, radius];
+            self.visual_hold_timer[i] = 0.0;
+        }
+        self.active_count = write;
+    }
+}
+
+// ============================================================================
+// 2. AMBIENTE ATMOSFÉRICO, VENTO E CATÁLOGO DE SUPERFÍCIES
+// ============================================================================
+
+#[derive(Debug, Clone, Copy)]
+pub struct FluidEnvironment {
+    pub air_density: f64,
+    pub dynamic_viscosity: f64,
+    pub gravity: DVec3,
+    pub wind_top_velocity: DVec3,
+    pub wind_ref_height: f64,
+    pub wind_gradient_exponent: f64,
+}
+
+impl Default for FluidEnvironment {
+    fn default() -> Self {
+        Self {
+            air_density: 1.204,
+            dynamic_viscosity: 1.81e-5,
+            gravity: DVec3::new(0.0, -9.80665, 0.0),
+            wind_top_velocity: DVec3::ZERO,
+            wind_ref_height: 10.0,
+            wind_gradient_exponent: 0.20,
+        }
+    }
+}
+
+impl FluidEnvironment {
+    #[inline]
+    pub fn wind_at_height(&self, y: f64) -> DVec3 {
+        if self.wind_top_velocity.length_squared() < 1e-12 || self.wind_ref_height <= 1e-6 {
+            return self.wind_top_velocity;
+        }
+        let ratio = (y / self.wind_ref_height).clamp(0.05, 1.0);
+        self.wind_top_velocity * ratio.powf(self.wind_gradient_exponent)
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct SurfaceMaterial {
+    pub name: &'static str,
+    pub cor_retention: f64,
+    pub mu_static: f64,
+    pub mu_kinetic: f64,
+    pub tangential_retention: f64,
+    pub rolling_resistance_mult: f64,
+}
+
+pub const SURFACE_RIGID_CONCRETE: SurfaceMaterial = SurfaceMaterial {
+    name: "Concreto Polido / Aço Rígido (Teste FIFA / Sala 3x3x3m)",
+    cor_retention: 1.00,
+    mu_static: 0.75,
+    mu_kinetic: 0.58,
+    tangential_retention: 1.00,
+    rolling_resistance_mult: 1.00,
+};
+
+pub const SURFACE_NATURAL_TURF: SurfaceMaterial = SurfaceMaterial {
+    name: "Gramado Natural Oficial FIFA (Grama 25mm)",
+    cor_retention: 0.80,            // Reduz o quique em relação ao concreto
+    mu_static: 0.68,
+    mu_kinetic: 0.52,
+    tangential_retention: 0.65,
+    rolling_resistance_mult: 6.25,  // 6.25 * 0.008 = C_rr 0.050 na grama natural
+};
+
+#[derive(Debug, Clone, Copy)]
+pub struct CollisionPlane {
+    pub normal: DVec3,
+    pub offset: f64,
+    pub material: SurfaceMaterial,
+}
+
+impl CollisionPlane {
+    pub fn flat_ground(material: SurfaceMaterial) -> [Self; 1] {
+        [Self {
+            normal: DVec3::Y,
+            offset: 0.0,
+            material,
+        }]
+    }
+
+    pub fn room_box(width: f64, height: f64, depth: f64, material: SurfaceMaterial) -> [Self; 6] {
+        let hw = width * 0.5;
+        let hd = depth * 0.5;
+        [
+            Self {
+                normal: DVec3::new(0.0, 1.0, 0.0),
+                offset: 0.0,
+                material,
+            },
+            Self {
+                normal: DVec3::new(0.0, -1.0, 0.0),
+                offset: -height,
+                material,
+            },
+            Self {
+                normal: DVec3::new(1.0, 0.0, 0.0),
+                offset: -hw,
+                material,
+            },
+            Self {
+                normal: DVec3::new(-1.0, 0.0, 0.0),
+                offset: -hw,
+                material,
+            },
+            Self {
+                normal: DVec3::new(0.0, 0.0, 1.0),
+                offset: -hd,
+                material,
+            },
+            Self {
+                normal: DVec3::new(0.0, 0.0, -1.0),
+                offset: -hd,
+                material,
+            },
+        ]
+    }
+}
+
+// ============================================================================
+// 3. INTERPOLAÇÃO LINEAR POR PARTES (LUT SOLVER)
+// ============================================================================
+
+#[inline]
+pub fn sample_lut(lut: &[(f64, f64)], x: f64) -> f64 {
+    if lut.is_empty() {
+        return 0.0;
+    }
+    if x <= lut[0].0 {
+        return lut[0].1;
+    }
+    let last = lut.len() - 1;
+    if x >= lut[last].0 {
+        return lut[last].1;
+    }
+    for window in lut.windows(2) {
+        let (x0, y0) = window[0];
+        let (x1, y1) = window[1];
+        if x >= x0 && x <= x1 {
+            let t = if (x1 - x0).abs() > 1e-12 {
+                (x - x0) / (x1 - x0)
+            } else {
+                0.0
+            };
+            return y0 + t * (y1 - y0);
+        }
+    }
+    lut[last].1
+}
+
+// ============================================================================
+// 4. SOLVER AERODINÂMICO UNIFICADO (DRAG, MAGNUS, WAKE/KNUCKLE & SPIN DECAY)
+// ============================================================================
+
+#[derive(Debug, Clone, Copy)]
+pub struct AeroForces {
+    pub drag_force: DVec3,
+    pub magnus_force: DVec3,
+    pub wake_force: DVec3,
+    pub spin_decay_torque: DVec3,
+    pub reynolds: f64,
+    pub spin_ratio: f64,
+    pub cd: f64,
+    pub cl: f64,
+}
+
+pub fn compute_drag_coefficient(
+    profile: &BallProfile,
+    condition: &BallCondition,
+    v_rel_mag: f64,
+    reynolds: f64,
+    spin_ratio: f64,
+    v_rel_dir: DVec3,
+    seam_axis_world: DVec3,
+) -> f64 {
+    let base_cd = match profile.drag {
+        DragModel::SpeedLUT {
+            lut,
+            spin_drag_slope,
+        } => sample_lut(lut, v_rel_mag) + spin_drag_slope * spin_ratio,
+        DragModel::ReynoldsLUT {
+            lut,
+            spin_drag_slope,
+            seam_anisotropy_delta_cd,
+        } => {
+            let cd_re = sample_lut(lut, reynolds);
+            let cos_seam = v_rel_dir.dot(seam_axis_world).abs();
+            let seam_mod = seam_anisotropy_delta_cd * (0.5 - cos_seam * cos_seam);
+            cd_re + spin_drag_slope * spin_ratio + seam_mod
+        }
+    };
+
+    let dent_mult = if condition.is_dented { 1.28 } else { 1.0 };
+    let moisture_mult = 1.0 + 0.04 * condition.moisture_ratio;
+
+    (base_cd * dent_mult * moisture_mult * condition.drag_scale).max(0.02)
+}
+
+pub fn compute_magnus_coefficient(
+    profile: &BallProfile,
+    reynolds: f64,
+    spin_ratio_perp: f64,
+) -> f64 {
+    if spin_ratio_perp <= 1e-8 {
+        return 0.0;
+    }
+    match profile.magnus {
+        MagnusModel::LinearClamped { slope, cl_max } => (slope * spin_ratio_perp).min(cl_max),
+        MagnusModel::ExponentialSaturation { cl_max, s_char } => {
+            cl_max * (1.0 - (-spin_ratio_perp / s_char.max(1e-6)).exp())
+        }
+        MagnusModel::PowerLaw {
+            coeff,
+            exponent,
+            cl_max,
+        } => (coeff * spin_ratio_perp.powf(exponent)).min(cl_max),
+        MagnusModel::RationalSaturation { gain_a, damping_b } => {
+            (gain_a * spin_ratio_perp) / (1.0 + damping_b * spin_ratio_perp)
+        }
+        MagnusModel::BiLinear {
+            s_split,
+            cl_at_split,
+            slope_high,
+            cl_max,
+        } => {
+            if spin_ratio_perp <= s_split {
+                (cl_at_split / s_split.max(1e-6)) * spin_ratio_perp
+            } else {
+                (cl_at_split + slope_high * (spin_ratio_perp - s_split)).min(cl_max)
+            }
+        }
+        MagnusModel::ReverseAndMain {
+            re_reverse_min,
+            re_reverse_max,
+            s_reverse_max,
+            cl_reverse_peak,
+            slope,
+            cl_max,
+        } => {
+            if reynolds >= re_reverse_min
+                && reynolds <= re_reverse_max
+                && spin_ratio_perp < s_reverse_max
+            {
+                let phase = PI * (spin_ratio_perp / s_reverse_max);
+                return cl_reverse_peak * phase.sin();
+            }
+            (slope * spin_ratio_perp).min(cl_max)
+        }
+    }
+}
+
+pub fn compute_low_spin_wake_force(
+    profile: &BallProfile,
+    kin: &BallKinematics,
+    condition: &mut BallCondition,
+    env: &FluidEnvironment,
+    v_rel: DVec3,
+    v_rel_mag: f64,
+    reynolds: f64,
+    spin_ratio: f64,
+    dt: f64,
+) -> DVec3 {
+    if v_rel_mag < 2.0 {
+        return DVec3::ZERO;
+    }
+
+    let v_hat = v_rel * (1.0 / v_rel_mag);
+    let up_ref = if v_hat.y.abs() < 0.9 {
+        DVec3::Y
+    } else {
+        DVec3::X
+    };
+    let u1 = v_hat.cross(up_ref).normalize_or_zero();
+    let u2 = v_hat.cross(u1).normalize_or_zero();
+
+    let q_dyn_area = 0.5 * env.air_density * v_rel_mag * v_rel_mag * profile.area;
+
+    match profile.low_spin_wake {
+        LowSpinWakeModel::None => DVec3::ZERO,
+
+        LowSpinWakeModel::BandpassCoefficient {
+            cf_max,
+            v_min,
+            v_max,
+            s_cutoff,
+            strouhal,
+        } => {
+            if v_rel_mag < v_min || v_rel_mag > v_max || spin_ratio > s_cutoff {
+                return DVec3::ZERO;
+            }
+            let v_mid = 0.5 * (v_min + v_max);
+            let v_half = 0.5 * (v_max - v_min);
+            let v_window = (1.0 - ((v_rel_mag - v_mid) / v_half).powi(2)).max(0.0);
+            let s_window = (1.0 - (spin_ratio / s_cutoff).powi(2)).max(0.0);
+            let cf = cf_max * v_window * s_window;
+
+            let freq = strouhal * v_rel_mag / (2.0 * profile.radius);
+            let tau = (1.0 / freq.max(0.5)).max(0.05);
+            let decay = (-dt / tau).exp();
+            let sigma = (1.0 - decay * decay).sqrt();
+            condition.ou_wake_state.x =
+                condition.ou_wake_state.x * decay + sigma * condition.next_gaussian();
+            condition.ou_wake_state.y =
+                condition.ou_wake_state.y * decay + sigma * condition.next_gaussian();
+
+            let f_mag = q_dyn_area * cf;
+            u1 * (f_mag * condition.ou_wake_state.x) + u2 * (f_mag * condition.ou_wake_state.y)
+        }
+
+        LowSpinWakeModel::OrnsteinUhlenbeckForceRMS {
+            f_rms_newtons,
+            tau_corr_sec,
+            v_min,
+            v_max,
+            omega_cutoff_rad_s,
+        } => {
+            let omega_mag = kin.omega.length();
+            if v_rel_mag < v_min || v_rel_mag > v_max || omega_mag > omega_cutoff_rad_s {
+                return DVec3::ZERO;
+            }
+            let spin_suppression = (1.0 - (omega_mag / omega_cutoff_rad_s).powi(2)).max(0.0);
+            let decay = (-dt / tau_corr_sec.max(0.01)).exp();
+            let sigma = (1.0 - decay * decay).sqrt();
+            condition.ou_wake_state.x =
+                condition.ou_wake_state.x * decay + sigma * condition.next_gaussian();
+            condition.ou_wake_state.y =
+                condition.ou_wake_state.y * decay + sigma * condition.next_gaussian();
+
+            let f_amp = f_rms_newtons * spin_suppression;
+            u1 * (f_amp * condition.ou_wake_state.x) + u2 * (f_amp * condition.ou_wake_state.y)
+        }
+
+        LowSpinWakeModel::GaussianReynoldsFloat {
+            cf_peak,
+            re_center,
+            re_width,
+            s_char,
+            strouhal,
+        } => {
+            let re_factor = (-((reynolds - re_center) / re_width.max(1.0)).powi(2)).exp();
+            let spin_factor = (-(spin_ratio / s_char.max(1e-4)).powi(2)).exp();
+            let cf = cf_peak * re_factor * spin_factor;
+            if cf < 1e-4 {
+                return DVec3::ZERO;
+            }
+            let freq = strouhal * v_rel_mag / (2.0 * profile.radius);
+            let tau = (1.0 / freq.max(0.5)).max(0.05);
+            let decay = (-dt / tau).exp();
+            let sigma = (1.0 - decay * decay).sqrt();
+            condition.ou_wake_state.x =
+                condition.ou_wake_state.x * decay + sigma * condition.next_gaussian();
+            condition.ou_wake_state.y =
+                condition.ou_wake_state.y * decay + sigma * condition.next_gaussian();
+
+            let f_mag = q_dyn_area * cf;
+            u1 * (f_mag * condition.ou_wake_state.x) + u2 * (f_mag * condition.ou_wake_state.y)
+        }
+
+        LowSpinWakeModel::DeterministicSeamWake {
+            cl_seam_amp,
+            lobe_order,
+            omega_cutoff_rad_s,
+        } => {
+            let omega_mag = kin.omega.length();
+            if omega_mag > omega_cutoff_rad_s {
+                return DVec3::ZERO;
+            }
+            let spin_suppression = (1.0 - (omega_mag / omega_cutoff_rad_s).powi(2)).max(0.0);
+            let seam_world = kin.world_seam_axis();
+            let angle_1 = seam_world.dot(u1).atan2(seam_world.dot(v_hat));
+            let angle_2 = seam_world.dot(u2).atan2(seam_world.dot(v_hat));
+            let n = lobe_order as f64;
+            let cl_y = cl_seam_amp * spin_suppression * (n * angle_1).sin();
+            let cl_z = cl_seam_amp * spin_suppression * (n * angle_2).cos();
+            u1 * (q_dyn_area * cl_y) + u2 * (q_dyn_area * cl_z)
+        }
+    }
+}
+
+pub fn compute_air_spin_decay_rate(
+    profile: &BallProfile,
+    env: &FluidEnvironment,
+    v_rel_mag: f64,
+    omega: DVec3,
+) -> DVec3 {
+    let omega_mag = omega.length();
+    if omega_mag < 1e-8 {
+        return DVec3::ZERO;
+    }
+    match profile.spin_decay_air {
+        SpinDecayModel::ExponentialTimeConstant { tau_sec } => omega * (-1.0 / tau_sec.max(0.1)),
+        SpinDecayModel::QuadraticDrag { c_omega } => omega * (-c_omega * omega_mag),
+        SpinDecayModel::VelocityCoupled { c_spin } => {
+            let coeff = (c_spin * env.air_density * profile.area * profile.radius * profile.radius)
+                / profile.inertia.max(1e-12);
+            omega * (-coeff * v_rel_mag)
+        }
+        SpinDecayModel::LinearPlusQuadratic {
+            alpha_lin,
+            beta_quad,
+        } => omega * (-(alpha_lin + beta_quad * omega_mag)),
+    }
+}
+
+pub fn evaluate_aerodynamics(
+    profile: &BallProfile,
+    kin: &BallKinematics,
+    condition: &mut BallCondition,
+    env: &FluidEnvironment,
+    dt: f64,
+) -> AeroForces {
+    let wind = env.wind_at_height(kin.pos.y);
+    let v_rel = kin.vel - wind;
+    let v_rel_mag = v_rel.length();
+
+    if v_rel_mag < 1e-5 {
+        return AeroForces {
+            drag_force: DVec3::ZERO,
+            magnus_force: DVec3::ZERO,
+            wake_force: DVec3::ZERO,
+            spin_decay_torque: compute_air_spin_decay_rate(profile, env, 0.0, kin.omega)
+                * profile.inertia,
+            reynolds: 0.0,
+            spin_ratio: 0.0,
+            cd: 0.0,
+            cl: 0.0,
+        };
+    }
+
+    let v_rel_dir = v_rel * (1.0 / v_rel_mag);
+    let diameter = 2.0 * profile.radius;
+    let reynolds = (env.air_density * v_rel_mag * diameter) / env.dynamic_viscosity;
+
+    // Decomposição crucial do spin:
+    // omega_parallel = (omega . v_hat) * v_hat (Gyrospin -> NÃO gera Magnus)
+    // omega_perp = omega - omega_parallel      (Sidespin / Topspin / Backspin -> GERA Magnus)
+    let omega_parallel = v_rel_dir * kin.omega.dot(v_rel_dir);
+    let omega_perp = kin.omega - omega_parallel;
+
+    let omega_mag = kin.omega.length();
+    let omega_perp_mag = omega_perp.length();
+
+    let spin_ratio_total = (omega_mag * profile.radius) / v_rel_mag;
+    let spin_ratio_perp = (omega_perp_mag * profile.radius) / v_rel_mag;
+
+    let seam_world = kin.world_seam_axis();
+
+    // 1. Arrasto (Drag)
+    let cd = compute_drag_coefficient(
+        profile,
+        condition,
+        v_rel_mag,
+        reynolds,
+        spin_ratio_total,
+        v_rel_dir,
+        seam_world,
+    );
+    let q_dyn_area = 0.5 * env.air_density * v_rel_mag * v_rel_mag * profile.area;
+    let drag_force = -v_rel_dir * (q_dyn_area * cd);
+
+    // 2. Sustentação Magnus (F_M na direção de omega_perp x v_rel)
+    let cl = compute_magnus_coefficient(profile, reynolds, spin_ratio_perp);
+    let magnus_dir = omega_perp.cross(v_rel).normalize_or_zero();
+    let magnus_force = magnus_dir * (q_dyn_area * cl);
+
+    // 3. Esteira Instável de Baixo Giro (Knuckleball / Folha Seca)
+    let wake_force = compute_low_spin_wake_force(
+        profile,
+        kin,
+        condition,
+        env,
+        v_rel,
+        v_rel_mag,
+        reynolds,
+        spin_ratio_total,
+        dt,
+    );
+
+    // 4. Decaimento de Spin no Ar
+    let d_omega_dt = compute_air_spin_decay_rate(profile, env, v_rel_mag, kin.omega);
+    let spin_decay_torque = d_omega_dt * profile.inertia;
+
+    AeroForces {
+        drag_force,
+        magnus_force,
+        wake_force,
+        spin_decay_torque,
+        reynolds,
+        spin_ratio: spin_ratio_total,
+        cd,
+        cl,
+    }
+}
+
+// ============================================================================
+// 5. MODELO ESTRUTURAL DE COMPRESSÃO MÁXIMA E COR EFETIVO (TERMO-PNEUMÁTICO)
+// ============================================================================
+
+pub fn compute_effective_cor(
+    profile: &BallProfile,
+    condition: &BallCondition,
+    surface: &SurfaceMaterial,
+    v_n_impact: f64,
+) -> f64 {
+    if condition.is_dented {
+        return 0.18;
+    }
+
+    let cor_low_speed = profile
+        .cor_vs_speed
+        .first()
+        .map(|p| p.1)
+        .unwrap_or(0.85);
+    let lut_cor = sample_lut(profile.cor_vs_speed, v_n_impact);
+    // Permite calibrar ao vivo o quanto o COR cai em impactos de alta velocidade (quedas muito altas!)
+    let speed_loss = (cor_low_speed - lut_cor).max(0.0) * condition.high_speed_cor_loss_scale;
+    let base_cor = (cor_low_speed - speed_loss) * condition.cor_scale;
+
+    let (pressure_delta, temp_delta) = match profile.pneumatic {
+        PneumaticModel::Pressurized {
+            p_nominal_bar,
+            cor_pressure_slope,
+            temp_cor_slope,
+            ..
+        } => {
+            let dp = (condition.gauge_pressure_bar - p_nominal_bar) * cor_pressure_slope;
+            let dt = (condition.temperature_c - 20.0) * temp_cor_slope;
+            (dp, dt)
+        }
+        PneumaticModel::NonPressurized => (0.0, 0.0),
+    };
+
+    let moisture_penalty = -0.03 * condition.moisture_ratio;
+    let ball_cor = (base_cor + pressure_delta + temp_delta + moisture_penalty).clamp(0.10, 0.96);
+
+    (ball_cor * surface.cor_retention).clamp(0.05, 0.96)
+}
+
+pub fn evaluate_structural_deformation(
+    profile: &BallProfile,
+    condition: &mut BallCondition,
+    m_eff_normal: f64,
+    v_n_impact: f64,
+) -> (f64, f64) {
+    let e_kin = 0.5 * m_eff_normal * v_n_impact * v_n_impact;
+    if e_kin <= 1e-9 {
+        return (0.0, 0.0);
+    }
+
+    match profile.deformation {
+        DeformationModel::PneumaticMembrane {
+            k_membrane,
+            alpha_p,
+            exponent,
+            ..
+        } => {
+            let p_ratio = match profile.pneumatic {
+                PneumaticModel::Pressurized { p_nominal_bar, .. } if p_nominal_bar > 1e-4 => {
+                    (condition.gauge_pressure_bar / p_nominal_bar).max(0.2)
+                }
+                _ => 1.0,
+            };
+            let k_eff = k_membrane * (1.0 + alpha_p * (p_ratio - 1.0)).max(0.3);
+            let n_plus_1 = exponent + 1.0;
+            let delta = ((n_plus_1 * e_kin) / k_eff).powf(1.0 / n_plus_1);
+            let f_peak = k_eff * delta.powf(exponent);
+            (delta.min(profile.max_visual_compression), f_peak)
+        }
+
+        DeformationModel::SolidViscoelasticCore {
+            k_hertz, exponent, ..
+        } => {
+            let n_plus_1 = exponent + 1.0;
+            let delta = ((n_plus_1 * e_kin) / k_hertz).powf(1.0 / n_plus_1);
+            let f_peak = k_hertz * delta.powf(exponent);
+            (delta.min(profile.max_visual_compression), f_peak)
+        }
+
+        DeformationModel::ThinShellBuckling {
+            k_linear,
+            k_cubic,
+            buckling_threshold_m,
+            ..
+        } => {
+            let delta_lin = (2.0 * e_kin / k_linear).sqrt();
+            let f_peak = k_linear * delta_lin + k_cubic * delta_lin.powi(3);
+            if delta_lin > buckling_threshold_m {
+                condition.is_dented = true;
+            }
+            (delta_lin.min(profile.max_visual_compression), f_peak)
+        }
+
+        DeformationModel::ElastomerPowerLaw {
+            k_ref,
+            delta_ref,
+            exponent,
+            hard_limit_m,
+            ..
+        } => {
+            let k_power = k_ref / delta_ref.powf(exponent - 1.0);
+            let n_plus_1 = exponent + 1.0;
+            let delta = ((n_plus_1 * e_kin) / k_power)
+                .powf(1.0 / n_plus_1)
+                .min(hard_limit_m);
+            let f_peak = k_power * delta.powf(exponent);
+            (delta.min(profile.max_visual_compression), f_peak)
+        }
+    }
+}
+
+// ============================================================================
+// 6. SOLVER UNIFICADO DE IMPACTO OBLÍQUO, BIOMECÂNICA DE CHUTE E TORQUE EXCÊNTRICO
+// ============================================================================
+
+#[derive(Debug, Clone, Copy)]
+pub struct ArticulatedStriker {
+    pub contact_point_world: DVec3,
+    pub striker_normal_world: DVec3,
+    pub striker_velocity: DVec3,
+    pub effective_mass_kg: f64,
+    pub joint_stiffness: f64,
+    pub anatomical_cor_factor: f64,
+    pub surface_friction: f64,
+    pub tangential_restitution: f64,
+}
+
+pub fn resolve_oblique_impact(
+    profile: &BallProfile,
+    kin: &mut BallKinematics,
+    condition: &mut BallCondition,
+    gpu_deform: &mut BallGpuDeformation,
+    contact_normal: DVec3,
+    lever_arm_b: DVec3,
+    collider_point_vel: DVec3,
+    other_inv_mass: f64,
+    effective_cor_n: f64,
+    mu_s: f64,
+    mu_k: f64,
+    e_tangential: f64,
+) -> (DVec3, DVec3, f64) {
+    let n = contact_normal.normalize_or_zero();
+
+    let v_ball_contact = kin.vel + kin.omega.cross(lever_arm_b);
+    let v_rel = v_ball_contact - collider_point_vel;
+
+    let v_rel_n = v_rel.dot(n);
+    if v_rel_n >= -1e-6 {
+        return (DVec3::ZERO, DVec3::ZERO, 0.0);
+    }
+    let v_n_approach = -v_rel_n;
+
+    let inv_m_ball = 1.0 / profile.mass;
+    let inv_i_ball = 1.0 / profile.inertia;
+
+    // Acoplamento rotacional normal para impacto excêntrico: |(b x n)|^2 / I
+    let b_cross_n = lever_arm_b.cross(n);
+    let rot_coupling_n = b_cross_n.length_squared() * inv_i_ball;
+    let inv_m_eff_n = inv_m_ball + other_inv_mass + rot_coupling_n;
+    let m_eff_n = 1.0 / inv_m_eff_n;
+
+    // 1. Impulso Normal (J_n)
+    let j_n_mag = (1.0 + effective_cor_n) * v_n_approach * m_eff_n;
+    let j_n_vec = n * j_n_mag;
+
+    // 2. Deformação estrutural e registro no buffer do Vertex Shader
+    let (delta_max, _f_peak) =
+        evaluate_structural_deformation(profile, condition, m_eff_n, v_n_approach);
+    let radial_dir = (-lever_arm_b).normalize_or_zero();
+    let deform_normal = if radial_dir.length_squared() > 0.5 {
+        radial_dir
+    } else {
+        n
+    };
+    gpu_deform.register_contact(deform_normal, profile.radius, delta_max);
+
+    // 3. Impulso Tangencial (Stick/Grip vs. Slip Coulomb)
+    let v_rel_t = v_rel - n * v_rel_n;
+    let v_t_mag = v_rel_t.length();
+
+    let j_t_vec = if v_t_mag > 1e-7 {
+        let t_hat = v_rel_t * (1.0 / v_t_mag);
+
+        let b_cross_t = lever_arm_b.cross(t_hat);
+        let inv_m_eff_t = inv_m_ball + other_inv_mass + b_cross_t.length_squared() * inv_i_ball;
+        let m_eff_t = 1.0 / inv_m_eff_t;
+
+        let j_t_stick = (1.0 + e_tangential) * v_t_mag * m_eff_t;
+        let j_t_coulomb_max = mu_s * j_n_mag;
+
+        let j_t_mag = if j_t_stick <= j_t_coulomb_max {
+            j_t_stick
+        } else {
+            (mu_k * j_n_mag).min(j_t_stick)
+        };
+
+        -t_hat * j_t_mag
+    } else {
+        DVec3::ZERO
+    };
+
+    // 4. Atualização Linear e Angular (incluindo Torque Normal Excêntrico b x J_n!)
+    let total_impulse = j_n_vec + j_t_vec;
+    kin.vel += total_impulse * inv_m_ball;
+
+    let angular_impulse = lever_arm_b.cross(total_impulse);
+    kin.omega += angular_impulse * inv_i_ball;
+
+    kin.is_sleeping = false;
+    (j_n_vec, j_t_vec, delta_max)
+}
+
+pub fn apply_articulated_strike(
+    profile: &BallProfile,
+    kin: &mut BallKinematics,
+    condition: &mut BallCondition,
+    gpu_deform: &mut BallGpuDeformation,
+    striker: &ArticulatedStriker,
+) -> (DVec3, DVec3, f64) {
+    let lever_arm_b = striker.contact_point_world - kin.pos;
+    let n = striker.striker_normal_world.normalize_or_zero();
+    let v_ball_contact = kin.vel + kin.omega.cross(lever_arm_b);
+    let v_n_impact = -(v_ball_contact - striker.striker_velocity).dot(n);
+    if v_n_impact <= 0.0 {
+        return (DVec3::ZERO, DVec3::ZERO, 0.0);
+    }
+
+    let stiffness_retention = 0.35 + 0.61 * striker.joint_stiffness.clamp(0.0, 1.0);
+    let temp_surface = SurfaceMaterial {
+        name: "ArticulatedStriker",
+        cor_retention: stiffness_retention * striker.anatomical_cor_factor,
+        mu_static: striker.surface_friction,
+        mu_kinetic: striker.surface_friction * 0.82,
+        tangential_retention: 1.0,
+        rolling_resistance_mult: 1.0,
+    };
+
+    let e_n = compute_effective_cor(profile, condition, &temp_surface, v_n_impact);
+    let mu_s = 0.5 * (profile.static_friction_base + striker.surface_friction);
+    let mu_k = 0.5 * (profile.kinetic_friction_base + striker.surface_friction * 0.82);
+    let e_t = 0.5 * (profile.tangential_restitution + striker.tangential_restitution);
+    let other_inv_mass = if striker.effective_mass_kg > 1e-4 {
+        1.0 / striker.effective_mass_kg
+    } else {
+        0.0
+    };
+
+    resolve_oblique_impact(
+        profile,
+        kin,
+        condition,
+        gpu_deform,
+        n,
+        lever_arm_b,
+        striker.striker_velocity,
+        other_inv_mass,
+        e_n,
+        mu_s,
+        mu_k,
+        e_t,
+    )
+}
+
+// ============================================================================
+// 7. CCD ANALÍTICO (TIME OF IMPACT EXATO) E SPATIAL HASH GRID O(1)
+// ============================================================================
+
+#[inline]
+pub fn analytical_toi_sphere_plane(
+    pos: DVec3,
+    vel: DVec3,
+    radius: f64,
+    plane: &CollisionPlane,
+    dt: f64,
+) -> Option<f64> {
+    let v_n = plane.normal.dot(vel);
+    if v_n >= -1e-9 {
+        return None;
+    }
+    let dist_center = plane.normal.dot(pos) - plane.offset;
+    let gap = dist_center - radius;
+
+    if gap <= 0.0 {
+        return Some(0.0);
+    }
+
+    let t_star = -gap / v_n;
+    if t_star >= 0.0 && t_star <= dt {
+        Some(t_star)
+    } else {
+        None
+    }
+}
+
+#[inline]
+pub fn analytical_toi_sphere_sphere(
+    p1: DVec3,
+    v1: DVec3,
+    r1: f64,
+    p2: DVec3,
+    v2: DVec3,
+    r2: f64,
+    dt: f64,
+) -> Option<f64> {
+    let dp = p1 - p2;
+    let dv = v1 - v2;
+    let r_sum = r1 + r2;
+
+    let b = dp.dot(dv);
+    if b >= -1e-9 {
+        return None;
+    }
+
+    let c = dp.length_squared() - r_sum * r_sum;
+    if c <= 0.0 {
+        return Some(0.0);
+    }
+
+    let a = dv.length_squared();
+    if a < 1e-12 {
+        return None;
+    }
+
+    let disc = b * b - a * c;
+    if disc < 0.0 {
+        return None;
+    }
+
+    let t_star = (-b - disc.sqrt()) / a;
+    if t_star >= 0.0 && t_star <= dt {
+        Some(t_star)
+    } else {
+        None
+    }
+}
+
+pub struct SpatialHashGrid {
+    pub inv_cell_size: f64,
+    pub buckets: Vec<Vec<usize>>,
+    pub num_buckets: usize,
+}
+
+impl SpatialHashGrid {
+    pub fn new(cell_size: f64, num_buckets: usize) -> Self {
+        let mut buckets = Vec::with_capacity(num_buckets);
+        for _ in 0..num_buckets {
+            buckets.push(Vec::with_capacity(8));
+        }
+        Self {
+            inv_cell_size: 1.0 / cell_size.max(0.05),
+            buckets,
+            num_buckets,
+        }
+    }
+
+    #[inline]
+    fn hash_coords(&self, ix: i32, iy: i32, iz: i32) -> usize {
+        let h = (ix as usize).wrapping_mul(73856093)
+            ^ (iy as usize).wrapping_mul(19349663)
+            ^ (iz as usize).wrapping_mul(83492791);
+        h % self.num_buckets
+    }
+
+    #[inline]
+    pub fn clear(&mut self) {
+        for b in &mut self.buckets {
+            b.clear();
+        }
+    }
+
+    #[inline]
+    pub fn insert(&mut self, index: usize, pos: DVec3) {
+        let ix = (pos.x * self.inv_cell_size).floor() as i32;
+        let iy = (pos.y * self.inv_cell_size).floor() as i32;
+        let iz = (pos.z * self.inv_cell_size).floor() as i32;
+        let bucket = self.hash_coords(ix, iy, iz);
+        self.buckets[bucket].push(index);
+    }
+
+    pub fn query_neighbors(&self, pos: DVec3, out_candidates: &mut Vec<usize>) {
+        out_candidates.clear();
+        let cx = (pos.x * self.inv_cell_size).floor() as i32;
+        let cy = (pos.y * self.inv_cell_size).floor() as i32;
+        let cz = (pos.z * self.inv_cell_size).floor() as i32;
+
+        for dx in -1..=1 {
+            for dy in -1..=1 {
+                for dz in -1..=1 {
+                    let bucket = self.hash_coords(cx + dx, cy + dy, cz + dz);
+                    for &cand in &self.buckets[bucket] {
+                        if !out_candidates.contains(&cand) {
+                            out_candidates.push(cand);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ============================================================================
+// 8. TRANSIÇÃO SLIP-TO-ROLL, ROLAMENTO CONTÍNUO E SLEEPING
+// ============================================================================
+
+pub fn step_ground_rolling_and_sleep(
+    profile: &BallProfile,
+    kin: &mut BallKinematics,
+    condition: &BallCondition,
+    surface: &SurfaceMaterial,
+    env: &FluidEnvironment,
+    dt: f64,
+) {
+    if !kin.is_grounded {
+        return;
+    }
+
+    let n = kin.ground_normal;
+    let v_n = kin.vel.dot(n);
+    if v_n < 0.0 {
+        kin.vel -= n * v_n;
+    }
+
+    let v_tangent = kin.vel - n * kin.vel.dot(n);
+    let r_vec = -n * profile.radius;
+    let v_slip = v_tangent + kin.omega.cross(r_vec);
+    let v_slip_mag = v_slip.length();
+
+    let g_normal = (-env.gravity.dot(n)).max(0.0);
+    let normal_load = profile.mass * g_normal;
+
+    let mut in_pure_roll = v_slip_mag <= 1e-5;
+
+    // 1. Sincronização de Escorregamento para Rolamento Puro (Slip -> Roll)
+    if v_slip_mag > 1e-5 {
+        let slip_dir = v_slip * (1.0 / v_slip_mag);
+        let mu_k = 0.5 * (profile.kinetic_friction_base + surface.mu_kinetic);
+        let slip_decel = (1.0 + 1.0 / profile.inertia_factor) * mu_k * g_normal;
+        let max_dv_slip = slip_decel * dt;
+
+        if v_slip_mag <= max_dv_slip {
+            // Fração exata de perda translacional na transição Slip -> Roll: 1 / (1 + 1/alpha) = alpha / (1 + alpha)
+            // Pois delta_v = J/m e R * delta_omega = J*R^2 / (alpha*m*R^2) = delta_v / alpha,
+            // logo delta_v * (1 + 1/alpha) = v_slip => delta_v = v_slip / (1 + 1/alpha)!
+            let linear_correction = v_slip * (1.0 / (1.0 + 1.0 / profile.inertia_factor));
+            kin.vel -= linear_correction;
+            let v_t_new = kin.vel - n * kin.vel.dot(n);
+            let omega_axial = n * kin.omega.dot(n);
+            let omega_roll = n.cross(v_t_new) * (1.0 / profile.radius);
+            kin.omega = omega_roll + omega_axial;
+            in_pure_roll = true;
+        } else {
+            let f_friction = -slip_dir * (mu_k * normal_load);
+            kin.vel += f_friction * (dt / profile.mass);
+            let torque = r_vec.cross(f_friction);
+            kin.omega += torque * (dt / profile.inertia);
+        }
+    }
+
+    // 2. Resistência ao Rolamento Contínua + Arrasto Aerodinâmico no Solo
+    let v_t_curr = kin.vel - n * kin.vel.dot(n);
+    let speed_t = v_t_curr.length();
+    if speed_t > 1e-6 {
+        let pressure_rr_mult = match profile.pneumatic {
+            PneumaticModel::Pressurized { p_nominal_bar, .. } if p_nominal_bar > 1e-4 => {
+                (p_nominal_bar / condition.gauge_pressure_bar.max(0.15)).powf(0.35)
+            }
+            _ => 1.0,
+        };
+        let c_rr =
+            profile.rolling_resistance_base * surface.rolling_resistance_mult * pressure_rr_mult;
+        let decel_rr = c_rr * g_normal;
+
+        // Inclui arrasto aerodinâmico residual durante o rolamento em alta velocidade
+        let aero_drag_decel =
+            (0.5 * env.air_density * speed_t * speed_t * profile.area * 0.35) / profile.mass;
+
+        let new_speed = (speed_t - (decel_rr + aero_drag_decel) * dt).max(0.0);
+        kin.vel = v_t_curr * (new_speed / speed_t);
+
+        if in_pure_roll {
+            let omega_axial = n * kin.omega.dot(n);
+            let omega_roll = n.cross(kin.vel) * (1.0 / profile.radius);
+            kin.omega = omega_roll + omega_axial;
+        }
+    }
+
+    // 3. Decaimento de Spin Axial ("Pião" no solo: omega_z)
+    let omega_axial_val = kin.omega.dot(n);
+    if omega_axial_val.abs() > 1e-5 {
+        let sign = omega_axial_val.signum();
+        let decayed = (omega_axial_val.abs()
+            - profile.axial_spin_decay_ground * surface.mu_kinetic * dt)
+            .max(0.0);
+        let omega_perp = kin.omega - n * omega_axial_val;
+        kin.omega = omega_perp + n * (sign * decayed);
+    }
+
+    // 4. Integra posição e rotação no plano de rolamento
+    kin.pos += kin.vel * dt;
+    kin.rot = kin.rot.integrate_angular_velocity(kin.omega, dt);
+
+    // 5. Critério de Repouso (Sleep Threshold)
+    let v_sq = kin.vel.length_squared();
+    let w_tangential_sq = (kin.omega.length() * profile.radius).powi(2);
+    let thresh_sq = profile.sleep_velocity_threshold * profile.sleep_velocity_threshold * 0.04;
+    if v_sq < thresh_sq && w_tangential_sq < thresh_sq {
+        kin.vel = DVec3::ZERO;
+        kin.omega = DVec3::ZERO;
+        kin.is_sleeping = true;
+    }
+}
+
+// ============================================================================
+// 9. LOOP PRINCIPAL DO MOTOR (FIXEDUPDATE + CCD + INTERPOLAÇÃO UPDATE)
+// ============================================================================
+
+pub fn step_single_ball(
+    profile: &BallProfile,
+    kin: &mut BallKinematics,
+    condition: &mut BallCondition,
+    gpu_deform: &mut BallGpuDeformation,
+    planes: &[CollisionPlane],
+    env: &FluidEnvironment,
+    dt: f64,
+) {
+    gpu_deform.decay(profile.radius as f32, dt as f32);
+
+    if kin.is_sleeping {
+        return;
+    }
+
+    if kin.is_grounded {
+        let floor_mat = planes
+            .first()
+            .map(|p| &p.material)
+            .unwrap_or(&SURFACE_RIGID_CONCRETE);
+        step_ground_rolling_and_sleep(profile, kin, condition, floor_mat, env, dt);
+        return;
+    }
+
+    let mut remaining_dt = dt;
+    let mut sub_iterations = 0;
+
+    while remaining_dt > 1e-7 && sub_iterations < 6 {
+        sub_iterations += 1;
+
+        let aero = evaluate_aerodynamics(profile, kin, condition, env, remaining_dt);
+        let total_force = env.gravity * profile.mass
+            + aero.drag_force
+            + aero.magnus_force
+            + aero.wake_force;
+        let accel = total_force * (1.0 / profile.mass);
+        let alpha = aero.spin_decay_torque * (1.0 / profile.inertia);
+
+        let vel_pred = kin.vel + accel * remaining_dt;
+
+        let mut earliest_toi = remaining_dt;
+        let mut hit_plane_idx: Option<usize> = None;
+
+        for (idx, plane) in planes.iter().enumerate() {
+            if let Some(toi) = analytical_toi_sphere_plane(
+                kin.pos,
+                vel_pred,
+                profile.radius,
+                plane,
+                remaining_dt,
+            ) {
+                if toi < earliest_toi {
+                    earliest_toi = toi;
+                    hit_plane_idx = Some(idx);
+                }
+            }
+        }
+
+        kin.vel += accel * earliest_toi;
+        kin.omega += alpha * earliest_toi;
+        kin.pos += kin.vel * earliest_toi;
+        kin.rot = kin.rot.integrate_angular_velocity(kin.omega, earliest_toi);
+
+        if let Some(p_idx) = hit_plane_idx {
+            let plane = &planes[p_idx];
+            let n = plane.normal;
+
+            let dist = n.dot(kin.pos) - plane.offset;
+            if dist < profile.radius {
+                kin.pos += n * (profile.radius - dist + 1e-6);
+            }
+
+            let v_n_approach = (-kin.vel.dot(n)).max(0.0);
+
+            if v_n_approach <= profile.sleep_velocity_threshold && n.y > 0.5 {
+                kin.vel -= n * kin.vel.dot(n);
+                kin.is_grounded = true;
+                kin.ground_normal = n;
+                step_ground_rolling_and_sleep(
+                    profile,
+                    kin,
+                    condition,
+                    &plane.material,
+                    env,
+                    remaining_dt - earliest_toi,
+                );
+                break;
+            } else {
+                kin.is_grounded = false;
+                let e_n =
+                    compute_effective_cor(profile, condition, &plane.material, v_n_approach);
+                let mu_s = 0.5 * (profile.static_friction_base + plane.material.mu_static);
+                let mu_k = 0.5 * (profile.kinetic_friction_base + plane.material.mu_kinetic);
+                let e_t = profile.tangential_restitution * plane.material.tangential_retention;
+                let lever_arm_b = -n * profile.radius;
+
+                resolve_oblique_impact(
+                    profile,
+                    kin,
+                    condition,
+                    gpu_deform,
+                    n,
+                    lever_arm_b,
+                    DVec3::ZERO,
+                    0.0,
+                    e_n,
+                    mu_s,
+                    mu_k,
+                    e_t,
+                );
+            }
+        }
+
+        remaining_dt -= earliest_toi;
+    }
+}
+
+#[inline]
+pub fn interpolate_render_transform(
+    kin: &BallKinematics,
+    overstep_alpha: f64,
+) -> ([f32; 3], [f32; 4]) {
+    let p = kin.prev_pos.lerp(kin.pos, overstep_alpha);
+    let dot = kin.prev_rot.x * kin.rot.x
+        + kin.prev_rot.y * kin.rot.y
+        + kin.prev_rot.z * kin.rot.z
+        + kin.prev_rot.w * kin.rot.w;
+    let sign = if dot < 0.0 { -1.0 } else { 1.0 };
+    let q = DQuat {
+        x: kin.prev_rot.x + (kin.rot.x * sign - kin.prev_rot.x) * overstep_alpha,
+        y: kin.prev_rot.y + (kin.rot.y * sign - kin.prev_rot.y) * overstep_alpha,
+        z: kin.prev_rot.z + (kin.rot.z * sign - kin.prev_rot.z) * overstep_alpha,
+        w: kin.prev_rot.w + (kin.rot.w * sign - kin.prev_rot.w) * overstep_alpha,
+    }
+    .normalize();
+
+    (
+        [p.x as f32, p.y as f32, p.z as f32],
+        [q.x as f32, q.y as f32, q.z as f32, q.w as f32],
+    )
+}

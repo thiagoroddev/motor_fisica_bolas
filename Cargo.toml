@@ -1,0 +1,10 @@
+[workspace]
+
+[package]
+name = "sala_bolas"
+version = "0.1.0"
+edition = "2024"
+description = "Motor de Física de Bolas Unificado (Arquitetura Bevy ECS / f64 + Sala Fechada 3D)"
+
+[dependencies]
+bevy = { path = "../bevy" }
