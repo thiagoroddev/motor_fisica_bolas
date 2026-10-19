@@ -9,7 +9,10 @@ use physics::{
     ai_calibration::run_ai_calibration_suite,
     interactor::{AgentAgeGroup, BallLaunchConfig, InteractorTool},
     math::DVec3,
-    profile::{BallCategory, BallProfile, ALL_BALL_PROFILES, CANONICAL_FOOTBALL, CANONICAL_FUTSAL},
+    profile::{
+        BallCategory, BallProfile, ALL_BALL_PROFILES, CANONICAL_BASKETBALL, CANONICAL_FOOTBALL,
+        CANONICAL_FUTSAL,
+    },
     solver::{
         compute_effective_cor, evaluate_aerodynamics, interpolate_render_transform, step_single_ball,
         BallCondition, BallGpuDeformation, BallKinematics, CollisionPlane, FluidEnvironment,
@@ -209,10 +212,13 @@ fn main() {
     if args.iter().any(|a| a == "--benchmark" || a == "--calibrate" || a == "--headless" || a == "--ai-eval") {
         let is_futsal = args.iter().any(|a| a == "--futsal");
         let is_field = args.iter().any(|a| a == "--football" || a == "--campo");
+        let is_basketball = args.iter().any(|a| a == "--basketball" || a == "--basquete");
         let profiles_to_run: Vec<&BallProfile> = if is_futsal {
             vec![&CANONICAL_FUTSAL]
         } else if is_field {
             vec![&CANONICAL_FOOTBALL]
+        } else if is_basketball {
+            vec![&CANONICAL_BASKETBALL]
         } else {
             ALL_BALL_PROFILES.to_vec()
         };
@@ -223,6 +229,7 @@ fn main() {
             let safe_slug = match p.category {
                 BallCategory::FootballField => "football",
                 BallCategory::Futsal => "futsal",
+                BallCategory::Basketball => "basketball",
             };
             let path = format!("telemetry/ai_calibration_report_{}.json", safe_slug);
             let _ = report.save_report(&path);
@@ -292,6 +299,8 @@ pub struct BallVisualMaterials {
     pub football_seams: Handle<StandardMaterial>,
     pub futsal_body: Handle<StandardMaterial>,
     pub futsal_seams: Handle<StandardMaterial>,
+    pub basketball_body: Handle<StandardMaterial>,
+    pub basketball_seams: Handle<StandardMaterial>,
 }
 
 fn setup_scene(
@@ -354,11 +363,24 @@ fn setup_scene(
         perceptual_roughness: 0.40,
         ..default()
     });
+    let basketball_body = materials.add(StandardMaterial {
+        base_color: Color::srgb(0.85, 0.38, 0.12), // Laranja/terracota granulado oficial
+        perceptual_roughness: 0.65,
+        reflectance: 0.30,
+        ..default()
+    });
+    let basketball_seams = materials.add(StandardMaterial {
+        base_color: Color::srgb(0.08, 0.08, 0.08), // Canais pretos profundos
+        perceptual_roughness: 0.50,
+        ..default()
+    });
     commands.insert_resource(BallVisualMaterials {
         football_body: football_body.clone(),
         football_seams: football_seams.clone(),
         futsal_body,
         futsal_seams,
+        basketball_body,
+        basketball_seams,
     });
 
     let seam_ring_mesh = meshes.add(Torus::new(r * 0.985, r * 0.018));
@@ -494,6 +516,7 @@ fn handle_calibration_inputs(
             let (body_mat, seam_mat) = match new_profile.category {
                 BallCategory::FootballField => (&mats.football_body, &mats.football_seams),
                 BallCategory::Futsal => (&mats.futsal_body, &mats.futsal_seams),
+                BallCategory::Basketball => (&mats.basketball_body, &mats.basketball_seams),
             };
             for mut m in &mut q_body_mat {
                 m.0 = body_mat.clone();
@@ -1024,6 +1047,7 @@ fn step_physics_fixed(
             let (target_min, target_max) = match ball.profile.category {
                 BallCategory::FootballField => (1.35, 1.55),
                 BallCategory::Futsal => (0.55, 0.65),
+                BallCategory::Basketball => (1.05, 1.25),
             };
             let fifa_pass = if sim.bounce_count == 1 && drop_h >= 1.95 && drop_h <= 2.05 {
                 apex_h >= target_min && apex_h <= target_max
@@ -1169,10 +1193,11 @@ fn draw_room_and_trajectory_gizmos(
         );
         m += if m >= 10.0 { 5.0 } else { 1.0 };
     }
-    // Faixa verde FIFA adaptativa (Campo: 1.35m..1.55m; Futsal: 0.55m..0.65m)
+    // Faixa verde regulamentar adaptativa (Campo: 1.35m..1.55m; Futsal: 0.55m..0.65m; Basquete: 1.05m..1.25m)
     let (target_min, target_max) = match ball.profile.category {
         BallCategory::FootballField => (1.35, 1.55),
         BallCategory::Futsal => (0.55, 0.65),
+        BallCategory::Basketball => (1.05, 1.25),
     };
     gizmos.line(
         Vec3::new(ruler_x - 0.18, target_min, spawn_z),

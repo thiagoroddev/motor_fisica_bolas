@@ -8,6 +8,7 @@ use std::f64::consts::PI;
 pub enum BallCategory {
     FootballField, // Futebol de Campo (FIFA Quality Pro Size 5)
     Futsal,        // Futsal Oficial (FIFA Quality Pro Size 4 / CBFS)
+    Basketball,    // Basquete Oficial (FIBA Size 7 / NBA 29.5")
 }
 
 /// Modelo Termo-Pneumático
@@ -357,8 +358,93 @@ pub const CANONICAL_FUTSAL: BallProfile = BallProfile {
     low_spin_wake: LowSpinWakeModel::None, // Bola com enchimento e peso não sofre knuckleball errático
 };
 
+// ============================================================================
+// 5. BOLA CANÔNICA #3: BASQUETE OFICIAL (FIBA SIZE 7 / NBA 29.5" / NCAA)
+//    Síntese: Wilson NBA Official / Molten BG5000 / Spalding TF-1000 Legacy
+// ============================================================================
+
+/// Curva de COR vs Velocidade Normal de Impacto (m/s) para Basquete contra piso rígido a 0.55 bar (8.0 psi) e 20°C:
+/// - Queda oficial FIBA de 1.80m (v = 5.94 m/s) -> COR ≈ 0.767 -> Altura de rebote = 1.80 * 0.767^2 ≈ 1.06m (janela FIBA 1.035..1.085m)
+/// - Queda padronizada de 2.00m (v = 6.26 m/s) -> COR ≈ 0.760 -> Altura de rebote = 2.00 * 0.760^2 ≈ 1.16m
+/// - Drible suave (v ~ 2.0 m/s) -> COR ≈ 0.88
+/// - Passe de peito / chão (v ~ 4.0 m/s) -> COR ≈ 0.80
+/// - Pancada forte na tabela (v ~ 10.0 m/s) -> COR ≈ 0.72
+/// - Arremesso violento (v ~ 20.0 m/s) -> COR ≈ 0.65
+pub const BASKETBALL_COR_LUT: &[(f64, f64)] = &[
+    (0.0, 0.880),
+    (2.0, 0.880),
+    (3.0, 0.820),
+    (4.0, 0.800),
+    (5.94, 0.767), // Queda regulamentar FIBA 1.80m (rebote 1.035..1.085m)
+    (6.26, 0.760), // Queda padronizada 2.00m
+    (10.0, 0.720),
+    (20.0, 0.650),
+    (30.0, 0.580),
+];
+
+/// Curva de Coeficiente de Arrasto (C_D) vs Velocidade do Ar (m/s) para Basquete (Túnel de vento Zhang et al. 2026):
+/// - Subcrítico (< 4.0 m/s): C_D ≈ 0.52
+/// - Transição crítica antecipada por micro-rugosidade (pebbles) e canais profundos (4.0 a 7.0 m/s): cai para C_D ≈ 0.36
+/// - Pós-crítico de arremesso e passe (7.0 a 20.0 m/s): C_D = 0.36..0.32
+pub const BASKETBALL_CD_LUT: &[(f64, f64)] = &[
+    (0.0, 0.52),
+    (4.0, 0.52),
+    (5.5, 0.42),
+    (7.0, 0.36),
+    (12.0, 0.34),
+    (20.0, 0.32),
+    (30.0, 0.30),
+];
+
+pub const CANONICAL_BASKETBALL: BallProfile = BallProfile {
+    category: BallCategory::Basketball,
+    name: "Basquete Oficial (FIBA Size 7 / NBA 29.5\")",
+    mass: 0.600,                         // 600 g (centro da norma FIBA 580..620 g / NBA 22 oz)
+    radius: 0.120,                       // R = 12.0 cm (Circunferência nominal 75.4 cm)
+    area: PI * 0.120 * 0.120,            // 0.045239 m^2
+    inertia_factor: 0.6297,              // Reflete carcaça espumada, enrolamento e bladder (Patente Wilson US20160107046A1)
+    inertia: 0.6297 * 0.600 * 0.120 * 0.120, // 0.005441 kg.m^2
+    cor_vs_speed: BASKETBALL_COR_LUT,
+    sleep_velocity_threshold: 0.14,
+    typical_contact_time: 0.0115,        // ~11.5 ms medido por Okubo & Hubbard
+    max_visual_compression: 0.025,       // Até 2.5 cm de deformação em impacto violento
+    static_friction_base: 0.85,          // Atrito em parquet seco / madeira envernizada
+    kinetic_friction_base: 0.65,
+    tangential_restitution: 0.32,        // Cobertura de couro granulado com boa resposta tangencial
+    rolling_resistance_base: 0.025,      // Parquet de madeira polido
+    axial_spin_decay_ground: 1.5,        // rad/s^2 no piso esportivo
+    pneumatic: PneumaticModel::Pressurized {
+        p_nominal_bar: 0.55,             // 55 kPa / ~8.0 psi (faixa regulamentar NBA 7.5..8.5 psi / FIBA 0.5..0.6 bar)
+        p_min_bar: 0.35,
+        p_max_bar: 0.70,
+        cor_pressure_slope: 0.060,       // Sensibilidade de COR à pressão interna
+        temp_pressure_coeff: 0.0034,
+        temp_cor_slope: 0.0015,
+    },
+    deformation: DeformationModel::PneumaticMembrane {
+        k_membrane: 185_000.0,           // Rigidez não-linear calibrada para tc ~ 11.5 ms e delta ~ 1.6 cm
+        alpha_p: 0.75,
+        exponent: 1.30,
+        damping_c: 20.0,
+    },
+    drag: DragModel::SpeedLUT {
+        lut: BASKETBALL_CD_LUT,
+        spin_drag_slope: 0.15,
+    },
+    magnus: MagnusModel::ExponentialSaturation {
+        cl_max: 0.25,                    // Sustentação dorsal de arremesso saturada em 0.25
+        s_char: 0.20,
+    },
+    spin_decay_air: SpinDecayModel::ExponentialTimeConstant {
+        tau_sec: 33.3,                   // Perde ~3% de rotação por segundo de voo
+    },
+    low_spin_wake: LowSpinWakeModel::None, // Bola pesada de basquete não sofre desvio knuckleball errático
+};
+
 /// Catálogo Canônico com todas as bolas integradas no motor
 pub const ALL_BALL_PROFILES: &[&BallProfile] = &[
     &CANONICAL_FOOTBALL,
     &CANONICAL_FUTSAL,
+    &CANONICAL_BASKETBALL,
 ];
+

@@ -352,4 +352,26 @@ mod tests {
             m_rebound.measured_value
         );
     }
+
+    /// 8. TESTE NORMATIVO FIBA / NBA BASQUETE (Rebote 1.05..1.25m de 2.0m, R=12.0cm, M=600g, tc ~ 11.5ms)
+    #[test]
+    fn test_basketball_normative_drop_and_ai_suite() {
+        let profile = &CANONICAL_BASKETBALL;
+        let report = run_ai_calibration_suite(profile);
+        report.print_ai_summary();
+        assert!(
+            report.overall_score_pct >= 85.0,
+            "Score geral de calibração para Basquete deve ser >= 85%, obtido {:.1}%",
+            report.overall_score_pct
+        );
+        let m_rebound = report.metrics.iter().find(|m| m.id == "fifa_2m_rebound").unwrap();
+        assert!(
+            m_rebound.measured_value >= 1.05 && m_rebound.measured_value <= 1.25,
+            "Rebote da bola de Basquete deve ficar entre 1.05m e 1.25m em queda de 2.0m: {:.4} m",
+            m_rebound.measured_value
+        );
+        assert_eq!(profile.mass, 0.600);
+        assert_eq!(profile.radius, 0.120);
+    }
 }
+

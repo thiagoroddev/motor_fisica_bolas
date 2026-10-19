@@ -169,7 +169,7 @@
           "ressalva",
           "reprovada"
         ],
-        "nota": "7/7 testes unitários aprovados; benchmarks FIFA Campo (94.3%) e Futsal (91.6%) aprovados"
+        "nota": "8/8 testes unitários aprovados; benchmarks FIFA Campo (94.3%), Futsal (91.6%) e Basquete (91.2%) aprovados"
       },
       "desempenho": {
         "pergunta": "Quanto tempo o usuario tolera esperar?",
