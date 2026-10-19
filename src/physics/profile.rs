@@ -13,6 +13,7 @@ pub enum BallCategory {
     Golf,          // Bola de Golfe Oficial (USGA / The R&A)
     Tennis,        // Bola de Tênis de Campo Oficial (ITF Type 2 Pressurizada)
     Volleyball,    // Bola de Vôlei Indoor Oficial (FIVB Size 5)
+    Baseball,      // Beisebol Oficial (MLB / NCAA / WBSC)
 }
 
 /// Modelo Termo-Pneumático
@@ -764,6 +765,72 @@ pub const CANONICAL_VOLLEYBALL: BallProfile = BallProfile {
     },
 };
 
+// ============================================================================
+// 9. CONSTANTES CANÔNICAS DA BOLA DE BEISEBOL (MLB / NCAA / WBSC)
+// ============================================================================
+
+/// Curva de Restituição Normal Base COR(v_n) para Beisebol (Hendee et al. 1998, Takashima et al. 2015)
+pub const BASEBALL_COR_LUT: &[(f64, f64)] = &[
+    (0.0,  0.600), // Limite quase-estático
+    (5.0,  0.600), // Toques curtos / bunts suaves
+    (6.26, 0.595), // Drop test de 2.00m (v = sqrt(2*g*2)) -> h_rebote ~ 0.71m
+    (10.0, 0.585), // Queda intermediária / arremesso suave
+    (20.0, 0.570), // Impacto rápido em solo rígido
+    (27.0, 0.560), // Hendee et al. @ 60 mph (26.8 m/s): 0.546 a 0.577
+    (40.0, 0.500), // Hendee et al. @ 90 mph (40.2 m/s): ~0.50 (F_max ~ 27 kN)
+    (60.0, 0.450), // Rebatida violenta de linha
+    (75.0, 0.415), // Takashima et al. NPB target @ 75 m/s: 0.4134
+];
+
+/// Curva de Arrasto Aerodinâmico CD(v) para Beisebol com Costuras Planas MLB (Nathan 2008, Kensrud 2015)
+pub const BASEBALL_CD_LUT: &[(f64, f64)] = &[
+    (0.0,  0.50), // Subcrítico
+    (15.0, 0.50), // Camada limite laminar
+    (20.0, 0.47), // Início de desprendimento turbulento nas costuras
+    (25.0, 0.41), // Transição aerodinâmica (Nathan 2008)
+    (30.0, 0.36), // Velocidade de arremesso médio (~67 mph)
+    (40.0, 0.34), // Fastball profissional MLB (~90 mph)
+    (50.0, 0.33), // Alta velocidade de saída de rebatida (>110 mph)
+];
+
+/// Perfil Físico Canônico do Beisebol Oficial (MLB / NCAA / WBSC)
+pub const CANONICAL_BASEBALL: BallProfile = BallProfile {
+    category: BallCategory::Baseball,
+    name: "Beisebol Oficial (MLB / NCAA / WBSC)",
+    mass: 0.145,                        // 145.0 g (Centro exato da norma MLB/WBSC: 141.75..148.83 g)
+    radius: 0.0364,                     // R = 36.4 mm (D = 72.8 mm, Circunferência 22.87 cm / 9.0 in)
+    area: PI * 0.0364 * 0.0364,         // 0.0041624 m^2
+    inertia_factor: 0.400,              // Esfera sólida densa (2/5 m R^2, núcleo cortiça/borracha + 4 enrolamentos de lã)
+    inertia: 0.400 * 0.145 * 0.0364 * 0.0364, // 7.684e-5 kg.m^2
+    cor_vs_speed: BASEBALL_COR_LUT,
+    sleep_velocity_threshold: 0.05,
+    typical_contact_time: 0.0011,       // 1.1 ms (Takashima 2015 / Cross 2011)
+    max_visual_compression: 0.0140,     // Até 1.4 cm em impacto de 90 mph (Cross 2011)
+    static_friction_base: 0.50,         // Couro bovino com rubbing mud
+    kinetic_friction_base: 0.35,
+    tangential_restitution: 0.20,
+    rolling_resistance_base: 0.026,     // Rolamento em piso rígido
+    axial_spin_decay_ground: 3.0,       // rad/s^2
+    pneumatic: PneumaticModel::NonPressurized, // Núcleo sólido enrolado em fios (cushioned cork + yarn)
+    deformation: DeformationModel::SolidViscoelasticCore {
+        k_hertz: 1_200_000.0,           // Rigidez dinâmica secante (Hendee 1998 / Cross 2011)
+        exponent: 1.0,                  // Resposta dinâmica elástica quase-linear
+        hysteresis_beta: 0.25,
+    },
+    drag: DragModel::SpeedLUT {
+        lut: BASEBALL_CD_LUT,
+        spin_drag_slope: 0.12,          // Aumento de arrasto com spin
+    },
+    magnus: MagnusModel::ExponentialSaturation {
+        cl_max: 0.35,                   // Saturação de Nathan (2008) e Cross (2011)
+        s_char: 0.22,
+    },
+    spin_decay_air: SpinDecayModel::ExponentialTimeConstant {
+        tau_sec: 25.0,                  // Decaimento lento de rotação (Nathan 2008)
+    },
+    low_spin_wake: LowSpinWakeModel::None,
+};
+
 /// Catálogo Canônico com todas as bolas integradas no motor
 pub const ALL_BALL_PROFILES: &[&BallProfile] = &[
     &CANONICAL_FOOTBALL,
@@ -773,6 +840,7 @@ pub const ALL_BALL_PROFILES: &[&BallProfile] = &[
     &CANONICAL_GOLF,
     &CANONICAL_TENNIS,
     &CANONICAL_VOLLEYBALL,
+    &CANONICAL_BASEBALL,
 ];
 
 

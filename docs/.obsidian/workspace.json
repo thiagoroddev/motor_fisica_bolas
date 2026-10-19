@@ -20,23 +20,8 @@
               "icon": "lucide-file",
               "title": "Parte I — Principios Fundamentais e Arquitetura Geral do Motor"
             }
-          },
-          {
-            "id": "38293275b8ceaa1b",
-            "type": "leaf",
-            "state": {
-              "type": "markdown",
-              "state": {
-                "file": "DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura/dicas_codigo.md",
-                "mode": "source",
-                "source": false
-              },
-              "icon": "lucide-file",
-              "title": "dicas_codigo"
-            }
           }
-        ],
-        "currentTab": 1
+        ]
       }
     ],
     "direction": "vertical"
@@ -203,43 +188,43 @@
       "bases:Create new base": false
     }
   },
-  "active": "38293275b8ceaa1b",
+  "active": "d7c1594e7d540c89",
   "lastOpenFiles": [
-    "DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura/dicas_codigo-parecer.md",
-    "DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura/dicas_codigo.md",
-    "DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura/Parte I — Principios Fundamentais e Arquitetura Geral do Motor.md",
-    "DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura/otimizacao_texturas.md",
-    "DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura/mecanicas_impacto_e_ambiente.md",
-    "DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura/guia_referencias_algoritmos.md",
-    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/1- Bola de Futebol de Campo/Alteraçoes feitas.md",
-    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/0_Indice.md",
-    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/7 - Super Ball.md",
-    "DOC IMPLEMENTADO - SINTEZE/4 - Sinteze motor e formulas/Catálogo Geral de Fórmulas do Motor de Física.md",
-    "DOC IMPLEMENTADO - SINTEZE/3 - Catalogos gerais/Catálogo Canônico das 11 Bolas em Rust (`BALL_PROFILES`).md",
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/6 - Bola de Beisebol/Alteraçoes feitas.md",
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/6 - Bola de Beisebol/Ficha técnica e auditoria no código - Beisebol.md",
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/6 - Bola de Beisebol/6 - Bola de Beisebol.md",
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/6 - Bola de Beisebol",
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/9 - Bola de Volei Indoor/9 - Bola de Volei Indoor.md",
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/9 - Bola de Volei Indoor/Ficha técnica e auditoria no código - Volei.md",
     "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/1- Bola de Futebol de Campo/Ficha técnica e auditoria no código - Futebol de campo.md",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-bolas/boliche/4 - sinteze variaveis e funcoes - bolich.md",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-bolas/boliche/3 - Sinteze caracteristicas.md",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-bolas/boliche/1 - levantamento - boliche.md",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-bolas/boliche/2 - caracteristicas de fisica - boliche.md",
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/4 - Bola de Tenis de Campo/Ficha técnica e auditoria no código - Tenis.md",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-bolas/boliche",
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/9 - Bola de Volei Indoor/Alteraçoes feitas.md",
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/9 - Bola de Volei Indoor",
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/2 - Bola de Basquete/Ficha técnica e auditoria no código - Basquete.md",
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/3 - Bola de Tenis de Mesa - Ping-Pong/Ficha técnica e auditoria no código - Ping-Pong.md",
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/3 - Bola de Tenis de Mesa - Ping-Pong/3 - Bola de Tenis de Mesa - Ping-Pong.md",
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/2 - Bola de Basquete/2 - Bola de Basquete.md",
     "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/1- Bola de Futebol de Campo/1 - Bola de Futebol de Campo.md",
-    "DOC IMPLEMENTADO - SINTEZE/3 - Catalogos gerais/Parte III — Síntese Unificada do Motor em Código Rust.md",
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/3 - Bola de Tenis de Mesa - Ping-Pong/Alteraçoes feitas.md",
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/4 - Bola de Tenis de Campo/Alteraçoes feitas.md",
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/4 - Bola de Tenis de Campo/4 - Bola de Tenis de Campo.md",
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/0_Indice.md",
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/4 - Bola de Tenis de Campo",
+    "DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura/dicas_codigo.md",
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/5 - Bola de Golfe/Alteraçoes feitas.md",
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/5 - Bola de Golfe/Ficha técnica e auditoria no código - Golfe.md",
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/5 - Bola de Golfe/5 - Bola de Golfe.md",
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/5 - Bola de Golfe",
+    "DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura/dicas_codigo-parecer.md",
     "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/1- Bola de Futebol de Campo",
-    "DOC IMPLEMENTADO - SINTEZE/4 - Sinteze motor e formulas/Parte 4 — Motor de Física Unificado.md",
-    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/9 - Bola de Volei Indoor.md",
-    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/8 - Bola de Futsal.md",
-    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/6 - Bola de Beisebol.md",
-    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/5 - Bola de Golfe.md",
-    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/4 - Bola de Tenis de Campo.md",
-    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/3 - Bola de Tenis de Mesa - Ping-Pong.md",
-    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/2 - Bola de Basquete.md",
     "DOC IMPLEMENTADO - SINTEZE/4 - Sinteze motor e formulas",
-    "Pesquisas/pesquisas-estruturadas/pesquisa-bolas/Futebol de campo/Processo de pesquisa - futebol de campo - Futebol de campo.md",
     "Guias",
-    "Indice.md",
     "DOC IMPLEMENTADO - SINTEZE",
-    "Pesquisas.md",
-    "Pesquisas",
-    "DOC IMPLEMENTADO - SINTEZE/3 - Catalogos gerais",
-    "DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura",
-    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade",
-    "Pesquisas/pesquisas-estruturadas/02_sintese_inicial/04_bibliotecas.md",
-    "Pesquisas/pesquisas-estruturadas/01_fisica_inicial",
-    "Pesquisas/pesquisas-estruturadas/02_sintese_inicial"
+    "Pesquisas"
   ]
 }

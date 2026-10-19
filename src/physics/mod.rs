@@ -457,5 +457,27 @@ mod tests {
         assert_eq!(profile.mass, 0.270);
         assert_eq!(profile.radius, 0.1050);
     }
+
+    /// 13. TESTE NORMATIVO BEISEBOL MLB/NCAA/WBSC (Rebote 0.62..0.80m de 2.0m, R=3.64cm, M=145g, tc ~ 1.1ms)
+    #[test]
+    fn test_baseball_normative_drop_and_ai_suite() {
+        let profile = &CANONICAL_BASEBALL;
+        let report = run_ai_calibration_suite(profile);
+        report.print_ai_summary();
+        assert!(
+            report.overall_score_pct >= 85.0,
+            "Score geral de calibração para Beisebol deve ser >= 85%, obtido {:.1}%",
+            report.overall_score_pct
+        );
+        let m_rebound = report.metrics.iter().find(|m| m.id == "fifa_2m_rebound").unwrap();
+        assert!(
+            m_rebound.measured_value >= 0.62 && m_rebound.measured_value <= 0.80,
+            "Rebote da bola de Beisebol em queda de 2.0m deve ficar entre 0.62m e 0.80m: {:.4} m",
+            m_rebound.measured_value
+        );
+        assert_eq!(profile.mass, 0.145);
+        assert_eq!(profile.radius, 0.0364);
+    }
 }
+
 

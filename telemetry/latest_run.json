@@ -1,7 +1,7 @@
 {
 "ball_name": "Futsal Oficial (FIFA Quality Pro Size 4)",
 "tool_mode": "2. Lancar Direto (Vetor + Spin Exato)",
-"spawn_pos_m": [0.000, 2.110, -1.454],
+"spawn_pos_m": [0.000, 2.110, -1.800],
 "launch_speed_m_s": 0.00,
 "launch_spin_rpm": [0.0, 0.0, 0.0],
 "cor_scale": 1.000,
