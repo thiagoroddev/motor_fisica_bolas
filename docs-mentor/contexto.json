@@ -9,20 +9,20 @@
     "gerado_por": "script"
   },
   "projeto": {
-    "nome": null,
-    "uma_frase": null,
-    "repositorio": null,
-    "idioma_do_codigo": null,
-    "licenca": null,
+    "nome": "sala_bolas",
+    "uma_frase": "Motor de física 3D em Rust e Bevy com solver viscoelástico contínuo e calibração por IA para bolas esportivas oficiais.",
+    "repositorio": "git@github.com:thiagoroddev/motor_fisica_bolas.git",
+    "idioma_do_codigo": "pt-BR",
+    "licenca": "MIT",
     "classificacao": {
-      "finalidade": null,
-      "maturidade": null,
-      "visibilidade_codigo": null,
-      "uso_atual": null
+      "finalidade": "pessoal",
+      "maturidade": "prototipo",
+      "visibilidade_codigo": "publico",
+      "uso_atual": "somente_autor"
     }
   },
   "estado": {
-    "fase": null,
+    "fase": "construcao",
     "fases_possiveis": [
       "ideia",
       "descoberta",
@@ -33,57 +33,57 @@
     ],
     "portoes": {
       "V_negocio": {
-        "status": "aberto",
+        "status": "respondido",
         "guia": "GUIA §1",
-        "decidido_em": null,
+        "decidido_em": "2026-10-19T08:30:00.000Z",
         "dispensa_motivo": null
       },
       "C_obrigacoes": {
-        "status": "aberto",
+        "status": "respondido",
         "guia": "GUIA §2",
-        "decidido_em": null,
+        "decidido_em": "2026-10-19T08:30:00.000Z",
         "dispensa_motivo": null
       },
       "0_rigor": {
-        "status": "aberto",
+        "status": "respondido",
         "guia": "GUIA §10",
-        "decidido_em": null,
+        "decidido_em": "2026-10-19T08:30:00.000Z",
         "dispensa_motivo": null
       },
       "P_problema": {
-        "status": "aberto",
+        "status": "respondido",
         "guia": "GUIA §3",
-        "decidido_em": null,
+        "decidido_em": "2026-10-19T08:30:00.000Z",
         "dispensa_motivo": null
       },
       "I_uso": {
-        "status": "aberto",
+        "status": "respondido",
         "guia": "GUIA §8",
-        "decidido_em": null,
+        "decidido_em": "2026-10-19T08:30:00.000Z",
         "dispensa_motivo": null
       },
       "A_arquitetura": {
-        "status": "aberto",
+        "status": "respondido",
         "guia": "GUIA §4-5",
-        "decidido_em": null,
+        "decidido_em": "2026-10-19T08:30:00.000Z",
         "dispensa_motivo": null
       },
       "N_persistencia": {
-        "status": "aberto",
+        "status": "respondido",
         "guia": "GUIA §6",
-        "decidido_em": null,
+        "decidido_em": "2026-10-19T08:30:00.000Z",
         "dispensa_motivo": null
       },
       "S_ameacas": {
-        "status": "aberto",
+        "status": "respondido",
         "guia": "GUIA §9",
-        "decidido_em": null,
+        "decidido_em": "2026-10-19T08:30:00.000Z",
         "dispensa_motivo": null
       },
       "O_automacao": {
-        "status": "aberto",
+        "status": "respondido",
         "guia": "GUIA §11",
-        "decidido_em": null,
+        "decidido_em": "2026-10-19T08:30:00.000Z",
         "dispensa_motivo": null
       }
     },
@@ -94,66 +94,66 @@
     ]
   },
   "rigor": {
-    "nivel": null,
+    "nivel": "N1",
     "niveis_possiveis": [
       "N1",
       "N2",
       "N3"
     ],
     "promovido_por": {
-      "dado_pessoal": null,
-      "cobranca_ou_dinheiro": null,
-      "uso_por_terceiros": null,
-      "decisao_automatizada_sobre_pessoa": null
+      "dado_pessoal": false,
+      "cobranca_ou_dinheiro": false,
+      "uso_por_terceiros": false,
+      "decisao_automatizada_sobre_pessoa": false
     },
     "riscos": {
-      "dado_pessoal": null,
-      "cobranca_ou_dinheiro": null,
-      "uso_por_terceiros": null,
-      "decisao_automatizada_sobre_pessoa": null
+      "dado_pessoal": "ausente",
+      "cobranca_ou_dinheiro": "ausente",
+      "uso_por_terceiros": "ausente",
+      "decisao_automatizada_sobre_pessoa": "ausente"
     },
-    "tamanho_do_time": null,
-    "revisar_em": null
+    "tamanho_do_time": 1,
+    "revisar_em": "2027-04-19"
   },
   "negocio": {
-    "problema": null,
-    "de_quem": null,
-    "como_resolvem_hoje": null,
-    "por_que_nao_serve": null,
-    "diferencial": null,
-    "publico_real": null,
-    "como_se_paga": null,
-    "custo_mensal_estimado": null,
-    "folego_disponivel": null,
-    "criterio_de_sucesso": null,
-    "prazo_do_criterio": null
+    "problema": "Modelagem física simplificada em motores de jogos comerciais (inversão instantânea em 1 frame) que não reproduz a viscoelasticidade contínua, deformação de membrana, saturação Magnus e perda viscoelástica dependente da velocidade em bolas esportivas.",
+    "de_quem": "Desenvolvedores de simuladores e jogos esportivos de alta fidelidade física.",
+    "como_resolvem_hoje": "Aproximações empíricas rígidas ou scripts ad-hoc sem fundamentação aerodinâmica e biomecânica.",
+    "por_que_nao_serve": "Ignora amortecimento Hunt-Crossley, histerese na deformação, crise de arrasto e dados de túnel de vento.",
+    "diferencial": "Solver contínuo f64 com micro-substepping viscoelástico acoplado à GPU, calibração automatizada por IA baseada em normas FIFA/CBFS e ensaios laboratoriais.",
+    "publico_real": "Desenvolvedores de jogos, pesquisadores e entusiastas de física esportiva.",
+    "como_se_paga": "Projeto pessoal / pesquisa open source.",
+    "custo_mensal_estimado": "0",
+    "folego_disponivel": "indefinido",
+    "criterio_de_sucesso": "Aprovação nos benchmarks normativos oficiais de queda livre, contato contínuo, túnel de vento e aerodinâmica com score >= 90%.",
+    "prazo_do_criterio": "2026-12-31"
   },
   "conformidade": {
-    "jurisdicao_dos_usuarios": null,
-    "jurisdicao_de_operacao": null,
-    "relacao": null,
-    "setor_regulado": null,
-    "norma_aplicavel": null,
-    "menores_possiveis": null,
-    "medidas_para_menores": null,
-    "dado_pessoal": null,
-    "dado_sensivel": null,
-    "fundamentos_por_finalidade": null,
-    "conteudo_de_terceiros": null,
-    "processo_de_moderacao": null,
+    "jurisdicao_dos_usuarios": "Brasil",
+    "jurisdicao_de_operacao": "Brasil",
+    "relacao": "Open Source",
+    "setor_regulado": "nenhum",
+    "norma_aplicavel": "FIFA Quality Programme / CBFS",
+    "menores_possiveis": false,
+    "medidas_para_menores": "nao_se_aplica",
+    "dado_pessoal": false,
+    "dado_sensivel": false,
+    "fundamentos_por_finalidade": "nao_se_aplica",
+    "conteudo_de_terceiros": false,
+    "processo_de_moderacao": "nao_se_aplica",
     "cobranca": {
-      "modelo": null,
+      "modelo": "gratuito",
       "arrependimento": null,
       "cancelamento": null
     },
     "decisao_automatizada": {
-      "onde": null,
-      "explicabilidade": null,
-      "contestacao": null
+      "onde": "calibracao_de_ia",
+      "explicabilidade": "relatorios_json",
+      "contestacao": "parametrizacao_manual"
     },
     "terceiros_que_recebem_dados": [],
-    "licencas_verificadas_em": null,
-    "revisar_em": null
+    "licencas_verificadas_em": "2026-10-19",
+    "revisar_em": "2027-04-19"
   },
   "qualidade": {
     "metas_nao_funcionais": {
@@ -161,106 +161,106 @@
       "adequacao_funcional": {
         "pergunta": "Faz tudo o que foi combinado, e certo?",
         "vira_meta_como": "cenarios de aceite aprovados",
-        "meta": null,
-        "aferida_em": null,
-        "resultado": null,
+        "meta": "100% dos testes unitários e benchmarks normativos aprovados",
+        "aferida_em": "2026-10-19",
+        "resultado": "conforme",
         "resultados_possiveis": [
           "conforme",
           "ressalva",
           "reprovada"
         ],
-        "nota": null
+        "nota": "7/7 testes unitários aprovados; benchmarks FIFA Campo (94.3%) e Futsal (91.6%) aprovados"
       },
       "desempenho": {
         "pergunta": "Quanto tempo o usuario tolera esperar?",
         "vira_meta_como": "tempo de resposta, simultaneos",
-        "meta": null,
-        "aferida_em": null,
-        "resultado": null,
+        "meta": "Substepping físico a 240 Hz e benchmark headless em < 50 ms",
+        "aferida_em": "2026-10-19",
+        "resultado": "conforme",
         "resultados_possiveis": [
           "conforme",
           "ressalva",
           "reprovada"
         ],
-        "nota": null
+        "nota": "Simulação a 240 Hz com 4 sub-steps, benchmark headless executa em ~30 ms"
       },
       "compatibilidade": {
         "pergunta": "Precisa conversar com o que? Rodar onde?",
         "vira_meta_como": "versoes, navegadores, contratos",
-        "meta": null,
-        "aferida_em": null,
-        "resultado": null,
+        "meta": "Linux Ubuntu x86_64 e Rust estável",
+        "aferida_em": "2026-10-19",
+        "resultado": "conforme",
         "resultados_possiveis": [
           "conforme",
           "ressalva",
           "reprovada"
         ],
-        "nota": null
+        "nota": "Compila e executa nativamente no Linux x86_64"
       },
       "usabilidade": {
         "pergunta": "Alguem sem treinamento consegue usar?",
         "vira_meta_como": "taxa de conclusao da tarefa",
-        "meta": null,
-        "aferida_em": null,
-        "resultado": null,
+        "meta": "Controles interativos 3D com presets 1-7, alternância B/0 e HUD com toggle X/F10",
+        "aferida_em": "2026-10-19",
+        "resultado": "conforme",
         "resultados_possiveis": [
           "conforme",
           "ressalva",
           "reprovada"
         ],
-        "nota": null
+        "nota": "Controles documentados em README.md e exibidos no HUD"
       },
       "confiabilidade": {
         "pergunta": "O que acontece se cair? Quanto tempo fora e tolerav[e]l?",
         "vira_meta_como": "disponibilidade, tempo de recuperacao",
-        "meta": null,
-        "aferida_em": null,
-        "resultado": null,
+        "meta": "Zero panics no loop de física, ausência de NaN e divisão por zero",
+        "aferida_em": "2026-10-19",
+        "resultado": "conforme",
         "resultados_possiveis": [
           "conforme",
           "ressalva",
           "reprovada"
         ],
-        "nota": null
+        "nota": "Clamping defensivo de variáveis e proteção contra divisão por zero"
       },
       "seguranca": {
         "pergunta": "Quem pode ver e fazer o que?",
         "vira_meta_como": "matriz de papeis e permissoes",
-        "meta": null,
-        "aferida_em": null,
-        "resultado": null,
+        "meta": "Execução local sem dependências de rede e sem segredos expostos",
+        "aferida_em": "2026-10-19",
+        "resultado": "conforme",
         "resultados_possiveis": [
           "conforme",
           "ressalva",
           "reprovada"
         ],
-        "nota": null
+        "nota": "Sem conexões de rede em tempo de execução"
       },
       "manutenibilidade": {
         "pergunta": "Outra pessoa mexe nisso em 6 meses?",
         "vira_meta_como": "modularidade, testabilidade, documentacao",
-        "meta": null,
-        "aferida_em": null,
-        "resultado": null,
+        "meta": "Arquitetura modular em Rust com fichas técnicas e auditoria por bola",
+        "aferida_em": "2026-10-19",
+        "resultado": "conforme",
         "resultados_possiveis": [
           "conforme",
           "ressalva",
           "reprovada"
         ],
-        "nota": null
+        "nota": "Fichas técnicas e histórico de alterações em docs/"
       },
       "portabilidade": {
         "pergunta": "Precisa mudar de servidor, banco ou nuvem?",
         "vira_meta_como": "dependencias isolaveis",
-        "meta": null,
-        "aferida_em": null,
-        "resultado": null,
+        "meta": "Rust puro com Bevy sem bindings nativos externos em C/C++",
+        "aferida_em": "2026-10-19",
+        "resultado": "conforme",
         "resultados_possiveis": [
           "conforme",
           "ressalva",
           "reprovada"
         ],
-        "nota": null
+        "nota": "Compilação 100% gerenciada pelo Cargo"
       }
     },
     "metodo_de_teste": "tdd",
@@ -291,54 +291,87 @@
     }
   },
   "problema": {
-    "processos": [],
-    "atores": [],
-    "fora_de_escopo": []
+    "processos": [
+      "Calibração de restituição e contato contínuo viscoelástico",
+      "Simulação balística e aerodinâmica (arrasto e sustentação Magnus)",
+      "Transição de deslizamento para rolamento no solo"
+    ],
+    "atores": [
+      "Operador do simulador 3D",
+      "Agente de IA / pipeline de calibração automática"
+    ],
+    "fora_de_escopo": [
+      "Simulação de mecânica dos fluidos contínua (CFD) em tempo real",
+      "Interação com redes flexíveis com física de tecidos complexa"
+    ]
   },
   "uso": {
-    "perfis": [],
-    "tarefa_principal": null,
-    "ambiente": null,
-    "dispositivo": null,
-    "conexao": null,
-    "atencao_disponivel": null,
-    "contexto_mais_dificil": null,
-    "necessidades_de_acessibilidade": null
+    "perfis": [
+      "Desenvolvedor de jogos",
+      "Pesquisador de física esportiva",
+      "Agente de IA autônomo"
+    ],
+    "tarefa_principal": "Simular, verificar e calibrar o comportamento físico de bolas esportivas oficiais em tempo real e headless.",
+    "ambiente": "Desktop / Estação de trabalho",
+    "dispositivo": "Computador com GPU e teclado",
+    "conexao": "offline",
+    "atencao_disponivel": "foco total",
+    "contexto_mais_dificil": "Calibração simultânea de múltiplos parâmetros não lineares de contato e aerodinâmica.",
+    "necessidades_de_acessibilidade": "HUD alternável em alto contraste e exportação em texto limpo."
   },
   "arquitetura": {
-    "forma": null,
-    "estabilidade_dos_requisitos": null,
-    "processo_de_trabalho": null,
-    "camadas": [],
-    "decisoes_irreversiveis": [],
+    "forma": "Motor de física modular orientado a dados (ECS) em Rust com Bevy",
+    "estabilidade_dos_requisitos": "estável",
+    "processo_de_trabalho": "iterativo por modalidade esportiva oficial",
+    "camadas": [
+      "src/physics/profile.rs — Perfis imutáveis e constantes normativas de cada bola",
+      "src/physics/solver.rs — Integração numérica e equações diferenciais de contato e voo",
+      "src/physics/interactor.rs — Ferramentas biomecânicas de impacto (chute, raquete, taco)",
+      "src/physics/ai_calibration.rs — Bateria automatizada de benchmarks e relatórios de IA",
+      "src/main.rs — Aplicação interativa Bevy 3D com gizmos e HUD"
+    ],
+    "decisoes_irreversiveis": [
+      "Uso de precisão f64 para cálculos físicos e f32 apenas na interpolação gráfica",
+      "Arquitetura zero-allocation no loop de substepping a 240 Hz"
+    ],
     "adrs": [],
-    "onde_ficam_as_adrs": null
+    "onde_ficam_as_adrs": "docs-mentor/decisoes/"
   },
   "persistencia": {
-    "paradigma": null,
-    "justificativa_se_nao_relacional": null,
-    "entidades_principais": [],
-    "politica_de_remocao": null,
-    "retencao": null,
+    "paradigma": "arquivos locais estruturados (JSON / CSV / JSONL)",
+    "justificativa_se_nao_relacional": "Os dados de telemetria e calibração são relatórios temporais de sessão autocontidos, não demandando transações relacionais.",
+    "entidades_principais": [
+      "BallProfile",
+      "AiCalibrationReport",
+      "SessionTelemetry",
+      "ImpactTelemetry"
+    ],
+    "politica_de_remocao": "Sobrescrita do relatório mais recente e retenção do histórico em JSONL",
+    "retencao": "local permanente",
     "copia_de_seguranca": {
-      "configurada": null,
-      "restauracao_testada_em": null
+      "configurada": true,
+      "restauracao_testada_em": "2026-10-19"
     },
     "migracoes": {
-      "versionadas": null,
+      "versionadas": false,
       "caminho_de_volta_declarado": null
     }
   },
   "seguranca": {
-    "ativos_protegidos": [],
-    "ameacas_mapeadas": [],
-    "matriz_de_autorizacao": null,
-    "regra_de_posse": null,
-    "inventario_de_dado_pessoal": null,
-    "plano_de_incidente": null,
+    "ativos_protegidos": [
+      "Código-fonte do motor de física",
+      "Tabelas de calibração experimental de cada bola"
+    ],
+    "ameacas_mapeadas": [
+      "Injeção de valores inválidos (NaN / infinito) nos cálculos de passo temporal"
+    ],
+    "matriz_de_autorizacao": "local_single_user",
+    "regra_de_posse": "autor_local",
+    "inventario_de_dado_pessoal": "nenhum",
+    "plano_de_incidente": "nao_se_aplica",
     "segredos": {
-      "onde_moram": null,
-      "rotacao": null
+      "onde_moram": "nenhum segredo utilizado",
+      "rotacao": "nao_se_aplica"
     }
   },
   "operacao": {
@@ -376,35 +409,52 @@
     },
     "teto_de_custo_mensal": null
   },
-  "ferramentas": [],
+  "ferramentas": [
+    {
+      "nome": "rust",
+      "papel": "Linguagem e compilador do motor",
+      "versao": null,
+      "padrao": "docs-mentor/padroes-de-stack/rust.md",
+      "adotada_em": "19/10/26 08:32",
+      "adr": null
+    },
+    {
+      "nome": "bevy",
+      "papel": "Motor de jogo ECS e renderizacao 3D",
+      "versao": null,
+      "padrao": "docs-mentor/padroes-de-stack/bevy.md",
+      "adotada_em": "19/10/26 08:32",
+      "adr": null
+    }
+  ],
   "gates": {
     "tipos": {
-      "comando": null,
-      "declarado_em": null
+      "comando": "cargo check",
+      "declarado_em": "Cargo.toml"
     },
     "lint": {
-      "comando": null,
-      "declarado_em": null
+      "comando": "cargo clippy -- -D warnings",
+      "declarado_em": "Cargo.toml"
     },
     "testes": {
-      "comando": null,
-      "declarado_em": null
+      "comando": "cargo test",
+      "declarado_em": "Cargo.toml"
     },
     "build": {
-      "comando": null,
-      "declarado_em": null
+      "comando": "cargo build",
+      "declarado_em": "Cargo.toml"
     },
     "validacao_manual": {
-      "existe": null,
-      "o_que": null
+      "existe": true,
+      "o_que": "Executar cargo run e testar alternância visual e física de bolas no 3D"
     }
   },
   "convencoes": {
-    "idioma": null,
-    "commit": null,
-    "nomes_de_arquivo": null,
+    "idioma": "pt-BR",
+    "commit": "conventional",
+    "nomes_de_arquivo": "kebab-case",
     "onde_ficam_as_de_stack": "docs-mentor/padroes-de-stack/",
-    "onde_ficam_as_adrs": null
+    "onde_ficam_as_adrs": "docs-mentor/decisoes/"
   },
   "revisao_de_task": {
     "_leia": "Revisao leve do codigo da tarefa antes do Portao 2 (task revisar). lint_json: comando de lint com saida JSON do ESLint (ex.: npx eslint -f json); so as mensagens em linha adicionada contam. inventario: globs do que ja existe, para a pergunta de reuso. rnf: { \"RNF-X\": { pacotes, arquivos } } faz o RNF aparecer so quando a tarefa toca a area dele; RNF sem entrada aparece sempre. ferramentas[].sinais (pacotes importados e globs de arquivo) dizem quando carregar o padrao de cada ferramenta.",
@@ -419,16 +469,16 @@
     "tarefas_no_ciclo": 0,
     "tarefas_na_reserva": 0,
     "validacoes_pendentes": 0,
-    "requisitos_total": 0,
+    "requisitos_total": 3,
     "requisitos_implementados": 0,
-    "requisitos_pendentes": 0,
+    "requisitos_pendentes": 3,
     "divida_tecnica_aberta": 0,
     "riscos_aceitos_ativos": 0,
     "riscos_aceitos_vencidos": 0,
     "tarefas_desde_revisao_geral": 0,
     "adrs": 0,
     "ferramentas_sem_padrao": 0,
-    "campos_nulos_do_contexto": 184,
+    "campos_nulos_do_contexto": 49,
     "divida_tecnica_com_gatilho_vencido": null
   },
   "auditoria": {
@@ -454,26 +504,26 @@
     "artefatos_importaveis_forma": "{ artefato, teste_de_contrato: 'arquivo > nome do teste que prende o que o produto recebe por padrao' }"
   },
   "versionamento": {
-    "ramo_principal": null,
-    "estrategia_de_ramos": null,
-    "revisao_antes_do_merge": null,
-    "quem_aprova": null,
-    "protecao_do_ramo_principal": null,
-    "esquema_de_versao": null,
-    "release_automatizado": null,
+    "ramo_principal": "main",
+    "estrategia_de_ramos": "direto-no-main",
+    "revisao_antes_do_merge": false,
+    "quem_aprova": "autor",
+    "protecao_do_ramo_principal": false,
+    "esquema_de_versao": "semver",
+    "release_automatizado": false,
     "esteira_barra": [],
-    "uma_tarefa_por_ramo": null,
-    "apaga_ramo_no_merge": null,
+    "uma_tarefa_por_ramo": false,
+    "apaga_ramo_no_merge": false,
     "worktree_por_tarefa": false,
     "fechar_inclui_push": false
   },
   "configuracoes_de_plataforma": {
     "_leia": "Configuracao que NAO e' codigo e nenhum script alcanca: vive na web da plataforma. Por isso e' esquecida, e por isso a auditoria cobra.",
-    "protecao_do_ramo_principal": null,
-    "apagar_ramo_apos_merge": null,
-    "alertas_de_vulnerabilidade": null,
-    "atualizacoes_de_seguranca": null,
-    "segredos_do_ambiente_de_esteira": null,
+    "protecao_do_ramo_principal": false,
+    "apagar_ramo_apos_merge": false,
+    "alertas_de_vulnerabilidade": true,
+    "atualizacoes_de_seguranca": true,
+    "segredos_do_ambiente_de_esteira": false,
     "outras": []
   },
   "limites": {

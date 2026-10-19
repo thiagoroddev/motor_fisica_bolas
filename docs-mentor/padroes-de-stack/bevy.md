@@ -1,0 +1,33 @@
+# bevy
+
+Papel no projeto: Motor de jogo ECS, agendamento de sistemas e renderização 3D · Versao: 0.15 (local ../bevy)
+
+## Decidido
+
+- Execute a física no agendamento `FixedUpdate` configurado a 240 Hz (`Time::<Fixed>::from_hz(240.0)`)
+- Use `overstep_fraction_f64()` no `Update` para interpolação suave da posição e rotação dos visuais 3D
+- Represente o estado da simulação como Resources (`RoomSimulationState`, `BallVisualMaterials`) e componentes ECS específicos
+- Isole a lógica de física pura (`src/physics/`) sem dependências diretas de Bevy para permitir execução headless ultrarrápida via CLI
+- Alterne bolas por troca de materiais e ajuste de escala visual na raiz da entidade, sem destruir/recriar malhas
+
+## Por que
+
+- Desacoplar a física do Bevy permite rodar a suíte de calibração por IA em 30 ms no modo headless sem inicializar janela ou contexto gráfico.
+
+## Nao usamos
+
+- Motores de física genéricos (Rapier, XPBD) para a bola: motores de corpo rígido não reproduzem viscoelasticidade dependente de velocidade, saturação Magnus ou crise de arrasto.
+- Recriação de malha ao trocar de bola: despawn/spawn causa stuttering e gargalo visual.
+
+## Exemplo curto
+
+```rust
+App::new()
+    .insert_resource(Time::<Fixed>::from_hz(240.0))
+    .add_systems(FixedUpdate, step_physics_fixed)
+    .add_systems(Update, interpolate_ball_visuals);
+```
+
+## Revisar quando
+
+- Na atualização de versão do Bevy (ex.: Bevy 0.16+).

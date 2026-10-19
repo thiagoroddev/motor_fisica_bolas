@@ -1,1 +1,56 @@
-[]
+[
+  {
+    "id": "RF-1",
+    "tipo": "RF",
+    "enunciado": "Simulacao de colisao e contato continuo viscoelastico para bolas esportivas",
+    "historia": null,
+    "prioridade": "essencial",
+    "status": "pendente",
+    "criterios_aceite": [
+      "Integrar Hunt-Crossley com amortecimento dependente de penetracao",
+      "Tempo de contato entre 8ms e 14ms",
+      "Deformacao visual na GPU"
+    ],
+    "tarefas": [],
+    "adr": null,
+    "criado_em": "19/10/26 08:33",
+    "implementado_em": null,
+    "pendente_de_validacao": false
+  },
+  {
+    "id": "RF-2",
+    "tipo": "RF",
+    "enunciado": "Alternancia dinamica e suporte a multiplas modalidades de bolas esportivas oficiais",
+    "historia": null,
+    "prioridade": "essencial",
+    "status": "pendente",
+    "criterios_aceite": [
+      "Chaveamento entre perfis fisicos em tempo real",
+      "Atualizacao de dimensoes e materiais visuais",
+      "Calibracao normativa individual"
+    ],
+    "tarefas": [],
+    "adr": null,
+    "criado_em": "19/10/26 08:33",
+    "implementado_em": null,
+    "pendente_de_validacao": false
+  },
+  {
+    "id": "RNF-1",
+    "tipo": "RNF",
+    "enunciado": "Desempenho da simulacao fisica em 240 Hz e execucao headless de calibracao em menos de 100 ms",
+    "historia": null,
+    "prioridade": "essencial",
+    "status": "pendente",
+    "criterios_aceite": [
+      "Zero alocacoes no loop de fisica",
+      "Suite headless executavel sem janela grafica",
+      "Substepping sem jitter"
+    ],
+    "tarefas": [],
+    "adr": null,
+    "criado_em": "19/10/26 08:33",
+    "implementado_em": null,
+    "pendente_de_validacao": false
+  }
+]
