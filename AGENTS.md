@@ -186,3 +186,33 @@ o desenho original de uma regressão.
 O bloco acima vem de `.mentor/nucleo.md` e vale em toda ferramenta que le este arquivo: Codex,
 Antigravity e, pelo `@AGENTS.md` do `CLAUDE.md`, o Claude Code. Daqui para baixo, so' o que e'
 deste projeto.
+
+## Padrões de Stack e Habilidades de Domínio
+
+Este projeto possui padrões de stack formais em `docs-mentor/padroes-de-stack/` e habilidades canônicas em `docs-mentor/skills/` (espelhadas em `.agents/skills/` e `.claude/skills/`). Ao trabalhar em arquivos do projeto, consulte e aplique obrigatoriamente as diretrizes correspondentes:
+
+1. **Aerodinâmica e Colisão de Bolas (`bevy-ball-physics`):**
+   - Padrão: `docs-mentor/padroes-de-stack/bevy-ball-physics.md`
+   - Skill: `bevy-ball-physics`
+   - Gatilho: ao modificar ou estender `src/physics/solver.rs`, `src/physics/profile.rs` ou `src/physics/mod.rs`.
+
+2. **Mecânica Articular e Impactos Excêntricos (`bevy-articulated-mechanics`):**
+   - Padrão: `docs-mentor/padroes-de-stack/bevy-articulated-mechanics.md`
+   - Skill: `bevy-articulated-mechanics`
+   - Gatilho: ao trabalhar em `src/physics/interactor.rs` ou `src/physics/kinematics.rs`.
+
+3. **Shaders Procedurais WGSL (`bevy-procedural-shaders`):**
+   - Padrão: `docs-mentor/padroes-de-stack/bevy-procedural-shaders.md`
+   - Skill: `bevy-procedural-shaders`
+   - Gatilho: ao criar ou editar `assets/shaders/**/*.wgsl`, `src/**/*.wgsl` ou `ExtendedMaterial` em `src/main.rs`.
+
+4. **Validação e Benchmarks de Física (`physics-test-validator`):**
+   - Padrão: `docs-mentor/padroes-de-stack/physics-test-validator.md`
+   - Skill: `physics-test-validator`
+   - Gatilho: ao validar conservação de energia, adicionar testes em `tests/` ou calibrar parâmetros em `src/physics/ai_calibration.rs`.
+
+5. **Arquitetura Data-Oriented Bevy ECS (`port-oop-to-bevy-ecs`):**
+   - Padrão: `docs-mentor/padroes-de-stack/port-oop-to-bevy-ecs.md`
+   - Skill: `port-oop-to-bevy-ecs`
+   - Gatilho: ao desenhar novos componentes, sistemas, queries e evitar arquitetura OOP hierárquica.
+

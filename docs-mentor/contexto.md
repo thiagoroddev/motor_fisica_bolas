@@ -3,7 +3,7 @@
 <!-- Gerado por `node mentor.mjs gerar`. Nao edite a mao: a proxima geracao sobrescreve. -->
 
 **Fase:** construcao · **Rigor:** N1
-**Respondido por voce:** 135 · **Padrao do pacote:** 33 · **Em aberto:** 49
+**Respondido por voce:** 142 · **Padrao do pacote:** 33 · **Em aberto:** 49
 
 Todos os portoes foram respondidos ou dispensados com motivo.
 
@@ -115,7 +115,7 @@ Todos os portoes foram respondidos ou dispensados com motivo.
 - `seguranca.plano_de_incidente`: nao_se_aplica
 - `seguranca.segredos.onde_moram`: nenhum segredo utilizado
 - `seguranca.segredos.rotacao`: nao_se_aplica
-- `ferramentas`: 2 item(s)
+- `ferramentas`: 7 item(s)
 - `gates.tipos.comando`: cargo check
 - `gates.tipos.declarado_em`: Cargo.toml
 - `gates.lint.comando`: cargo clippy -- -D warnings
@@ -130,6 +130,13 @@ Todos os portoes foram respondidos ou dispensados com motivo.
 - `convencoes.commit`: conventional
 - `convencoes.nomes_de_arquivo`: kebab-case
 - `convencoes.onde_ficam_as_adrs`: docs-mentor/decisoes/
+- `revisao_de_task.inventario`: 2 item(s)
+- `revisao_de_task.rnf.RNF-1.arquivos`: 1 item(s)
+- `revisao_de_task.habilidades.bevy-ball-physics.arquivos`: 3 item(s)
+- `revisao_de_task.habilidades.bevy-articulated-mechanics.arquivos`: 2 item(s)
+- `revisao_de_task.habilidades.bevy-procedural-shaders.arquivos`: 3 item(s)
+- `revisao_de_task.habilidades.physics-test-validator.arquivos`: 2 item(s)
+- `revisao_de_task.habilidades.port-oop-to-bevy-ecs.arquivos`: 1 item(s)
 - `versionamento.ramo_principal`: main
 - `versionamento.estrategia_de_ramos`: direto-no-main
 - `versionamento.revisao_antes_do_merge`: false

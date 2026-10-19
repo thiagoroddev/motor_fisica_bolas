@@ -1,6 +1,18 @@
 {
   "_leia": "Gerado pelo mentor-agent. As pastas listadas aqui sao copias das skills do pacote (.mentor/skills) e do projeto (docs-mentor/skills), com o hash de cada uma. Pasta fora desta lista nao e do mentor e nunca e tocada. Edite a fonte, nao a copia, e rode `node mentor.mjs gerar`.",
   "copias": {
+    "bevy-articulated-mechanics": {
+      "fonte": "docs-mentor/skills/bevy-articulated-mechanics",
+      "hash": "504614ebde4b09b692fb3b6d7b931a8c1cd0a24e6f34267bf607f1eaa240d8da"
+    },
+    "bevy-ball-physics": {
+      "fonte": "docs-mentor/skills/bevy-ball-physics",
+      "hash": "58d7f22479a9a1518c4656f33a8f55533a2b8264b1728d01891288a828d57634"
+    },
+    "bevy-procedural-shaders": {
+      "fonte": "docs-mentor/skills/bevy-procedural-shaders",
+      "hash": "577644f1825ed981315169d710a8e086cd6ee256af4ddbddd29459f1e54f8c8e"
+    },
     "contratos-de-api": {
       "fonte": ".mentor/skills/contratos-de-api",
       "hash": "64249edbb5e00b393bd7b97c785617cb6ba8520cc1e964e265030f836b8b1e56"
@@ -21,9 +33,17 @@
       "fonte": ".mentor/skills/observabilidade-logs",
       "hash": "dd01a9860d9dc80aefd34ae49182687c282caca03ccfb1fbebec60197e5a335e"
     },
+    "physics-test-validator": {
+      "fonte": "docs-mentor/skills/physics-test-validator",
+      "hash": "f9c3967d8327f3b742812e881935fbe7d1c99109c0f9e6ec222fde7ca5aacece"
+    },
     "planejamento": {
       "fonte": ".mentor/skills/planejamento",
       "hash": "e9c84065b89aa58bbd13e3c0bc8cdff7d81e5a1dde7c9176f5629702f8cd4dea"
+    },
+    "port-oop-to-bevy-ecs": {
+      "fonte": "docs-mentor/skills/port-oop-to-bevy-ecs",
+      "hash": "3f924a600d26f00ae5bfcfeac6c3ae754749c6ca9d67372cb9552d13afa0c931"
     },
     "revisao": {
       "fonte": ".mentor/skills/revisao",

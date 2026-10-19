@@ -413,18 +413,108 @@
     {
       "nome": "rust",
       "papel": "Linguagem e compilador do motor",
-      "versao": null,
+      "versao": "1.85",
       "padrao": "docs-mentor/padroes-de-stack/rust.md",
       "adotada_em": "19/10/26 08:32",
-      "adr": null
+      "adr": null,
+      "sinais": {
+        "pacotes": [],
+        "arquivos": [
+          "src/**/*.rs",
+          "Cargo.toml"
+        ]
+      }
     },
     {
       "nome": "bevy",
       "papel": "Motor de jogo ECS e renderizacao 3D",
-      "versao": null,
+      "versao": "0.15",
       "padrao": "docs-mentor/padroes-de-stack/bevy.md",
       "adotada_em": "19/10/26 08:32",
-      "adr": null
+      "adr": null,
+      "sinais": {
+        "pacotes": [
+          "bevy"
+        ],
+        "arquivos": [
+          "src/main.rs"
+        ]
+      }
+    },
+    {
+      "nome": "bevy-ball-physics",
+      "papel": "Solver físico contínuo de bola, aerodinâmica e contato viscoelástico",
+      "versao": "1.0",
+      "padrao": "docs-mentor/padroes-de-stack/bevy-ball-physics.md",
+      "adotada_em": "19/10/26 08:42",
+      "adr": null,
+      "sinais": {
+        "pacotes": [],
+        "arquivos": [
+          "src/physics/solver.rs",
+          "src/physics/profile.rs",
+          "src/physics/mod.rs"
+        ]
+      }
+    },
+    {
+      "nome": "bevy-articulated-mechanics",
+      "papel": "Mecânica articular e impactos excêntricos de chutes e implementos",
+      "versao": "1.0",
+      "padrao": "docs-mentor/padroes-de-stack/bevy-articulated-mechanics.md",
+      "adotada_em": "19/10/26 08:42",
+      "adr": null,
+      "sinais": {
+        "pacotes": [],
+        "arquivos": [
+          "src/physics/interactor.rs",
+          "src/physics/kinematics.rs"
+        ]
+      }
+    },
+    {
+      "nome": "bevy-procedural-shaders",
+      "papel": "Shaders procedurais em WGSL, ExtendedMaterial e deformação de vértice",
+      "versao": "1.0",
+      "padrao": "docs-mentor/padroes-de-stack/bevy-procedural-shaders.md",
+      "adotada_em": "19/10/26 08:42",
+      "adr": null,
+      "sinais": {
+        "pacotes": [],
+        "arquivos": [
+          "src/**/*.wgsl",
+          "assets/shaders/**/*.wgsl"
+        ]
+      }
+    },
+    {
+      "nome": "physics-test-validator",
+      "papel": "Validação de conservação de energia, benchmarks de calibração e anti-tunelamento",
+      "versao": "1.0",
+      "padrao": "docs-mentor/padroes-de-stack/physics-test-validator.md",
+      "adotada_em": "19/10/26 08:42",
+      "adr": null,
+      "sinais": {
+        "pacotes": [],
+        "arquivos": [
+          "src/physics/ai_calibration.rs",
+          "tests/**/*.rs"
+        ]
+      }
+    },
+    {
+      "nome": "port-oop-to-bevy-ecs",
+      "papel": "Padrões de portabilidade de OOP (Unity/Godot) para ECS data-oriented em Rust",
+      "versao": "1.0",
+      "padrao": "docs-mentor/padroes-de-stack/port-oop-to-bevy-ecs.md",
+      "adotada_em": "19/10/26 08:42",
+      "adr": null,
+      "sinais": {
+        "pacotes": [],
+        "arquivos": [
+          "src/**/*.rs"
+        ]
+      }
     }
   ],
   "gates": {
@@ -459,8 +549,51 @@
   "revisao_de_task": {
     "_leia": "Revisao leve do codigo da tarefa antes do Portao 2 (task revisar). lint_json: comando de lint com saida JSON do ESLint (ex.: npx eslint -f json); so as mensagens em linha adicionada contam. inventario: globs do que ja existe, para a pergunta de reuso. rnf: { \"RNF-X\": { pacotes, arquivos } } faz o RNF aparecer so quando a tarefa toca a area dele; RNF sem entrada aparece sempre. ferramentas[].sinais (pacotes importados e globs de arquivo) dizem quando carregar o padrao de cada ferramenta.",
     "lint_json": null,
-    "inventario": [],
-    "rnf": {}
+    "inventario": [
+      "src/**/*.rs",
+      "docs/**/*.md"
+    ],
+    "rnf": {
+      "RNF-1": {
+        "pacotes": [],
+        "arquivos": [
+          "src/physics/**/*.rs"
+        ]
+      }
+    },
+    "habilidades": {
+      "bevy-ball-physics": {
+        "arquivos": [
+          "src/physics/solver.rs",
+          "src/physics/profile.rs",
+          "src/physics/mod.rs"
+        ]
+      },
+      "bevy-articulated-mechanics": {
+        "arquivos": [
+          "src/physics/interactor.rs",
+          "src/physics/kinematics.rs"
+        ]
+      },
+      "bevy-procedural-shaders": {
+        "arquivos": [
+          "src/**/*.wgsl",
+          "assets/shaders/**/*.wgsl",
+          "src/main.rs"
+        ]
+      },
+      "physics-test-validator": {
+        "arquivos": [
+          "src/physics/ai_calibration.rs",
+          "tests/**/*.rs"
+        ]
+      },
+      "port-oop-to-bevy-ecs": {
+        "arquivos": [
+          "src/**/*.rs"
+        ]
+      }
+    }
   },
   "contagens": {
     "_gerado_por_script": true,
