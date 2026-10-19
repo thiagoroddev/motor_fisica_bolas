@@ -216,3 +216,8 @@ Este projeto possui padrões de stack formais em `docs-mentor/padroes-de-stack/`
    - Skill: `port-oop-to-bevy-ecs`
    - Gatilho: ao desenhar novos componentes, sistemas, queries e evitar arquitetura OOP hierárquica.
 
+6. **Ciclo de Vida e Criação de Bolas (`ball-lifecycle-engineer`):**
+   - Skill: `ball-lifecycle-engineer`
+   - Gatilho: ao criar uma nova modalidade de bola, editar parâmetros ou estruturar documentação canônica em `docs/DOC IMPLEMENTADO - SINTEZE/`.
+
+

@@ -1,6 +1,10 @@
 {
   "_leia": "Gerado pelo mentor-agent. As pastas listadas aqui sao copias das skills do pacote (.mentor/skills) e do projeto (docs-mentor/skills), com o hash de cada uma. Pasta fora desta lista nao e do mentor e nunca e tocada. Edite a fonte, nao a copia, e rode `node mentor.mjs gerar`.",
   "copias": {
+    "ball-lifecycle-engineer": {
+      "fonte": "docs-mentor/skills/ball-lifecycle-engineer",
+      "hash": "eeed664a7fe6d1fafef1191daa5c94c6d2909509bd02b9996b15b1a795e51885"
+    },
     "bevy-articulated-mechanics": {
       "fonte": "docs-mentor/skills/bevy-articulated-mechanics",
       "hash": "504614ebde4b09b692fb3b6d7b931a8c1cd0a24e6f34267bf607f1eaa240d8da"

@@ -592,6 +592,13 @@
         "arquivos": [
           "src/**/*.rs"
         ]
+      },
+      "ball-lifecycle-engineer": {
+        "arquivos": [
+          "src/physics/profile.rs",
+          "src/physics/ai_calibration.rs",
+          "docs/DOC IMPLEMENTADO - SINTEZE/**/*"
+        ]
       }
     }
   },
