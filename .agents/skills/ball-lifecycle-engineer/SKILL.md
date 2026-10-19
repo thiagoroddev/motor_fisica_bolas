@@ -11,7 +11,41 @@ Qualquer alteração ou adição de bola deve manter a integridade física em du
 
 ---
 
-## 1. Inventário Exaustivo de Onde Mexer
+## 1. Fluxo de Trabalho Cronológico Obrigatório (O Ciclo da Bola)
+
+Toda vez que uma nova modalidade de bola for solicitada ou editada, o trabalho segue **estritamente esta ordem cronológica de 3 passos**:
+
+```
+[1. LER DOCS DA BOLA] ➔ [2. APLICAR NO CÓDIGO & CALIBRAR] ➔ [3. CRIAR FICHA TÉCNICA (POR ÚLTIMO)]
+```
+
+### Passo 1 — Consultar os Documentos da Bola (Pesquisa e Metrologia)
+Antes de escrever qualquer linha de código, consulte quantos documentos forem necessários sobre a bola alvo, seguindo a **hierarquia de fontes**:
+1. **Nível 1 (Sínteses Canônicas Concluídas):** `docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/` (para ver como as bolas anteriores foram modeladas).
+2. **Nível 2 (Motor e Arquitetura do Projeto):** `docs/DOC IMPLEMENTADO - SINTEZE/` (`1 - Principios...` e `4 - Sinteze motor e formulas/`).
+3. **Nível 3 (Fontes Primárias e Pesquisas Estruturadas):**
+   - `docs/Pesquisas/pesquisas-estruturadas/pesquisa-bolas/` (**cada bola possui 4 arquivos exaustivos de ensaios e normas**).
+   - `docs/Pesquisas/pesquisas-estruturadas/01_fisica_inicial/`
+   - `docs/Pesquisas/pesquisas-estruturadas/02_sintese_inicial/`
+*Objetivo deste passo:* Coletar massa ($m$), raio ($R$), pressão ($P_0$), momento de inércia ($I$ ou $\alpha$), duração do impacto ($t_c$), rigidez, pontos de COR para a LUT, pontos de $C_D$ no túnel de vento e atritos com pisos.
+
+### Passo 2 — Aplicar no Código Rust, Testar e Calibrar
+Implemente e refine a física diretamente no motor:
+1. Declarar a bola em `src/physics/profile.rs` (`CANONICAL_*`, LUTs e enum).
+2. Estender a suíte headless em `src/physics/ai_calibration.rs`.
+3. Adicionar teste unitário de norma em `src/physics/mod.rs`.
+4. Registrar visuais, materiais e telemetria em `src/main.rs`.
+5. Executar `cargo test` e `cargo run -- --benchmark --<nome>` até atingir score $\ge 90\%$ e status `CALIBRATED_FIFA_PASS`.
+
+### Passo 3 — Criar a Ficha Técnica e Documentação (Por Último!)
+> [!IMPORTANT]
+> **A ficha técnica deve ser criada por último!** A função dela não é planejar nem especular: é **auditar e espelhar fielmente o que foi aplicado e validado no código**. 
+> Ela documenta com exatidão as 9 a 10 fórmulas (todas as comuns e as peculiares da bola), valores numéricos reais extraídos do código e o guia rápido de ajuste.
+
+---
+
+## 2. Inventário Exaustivo de Onde Mexer
+
 
 Toda adição ou edição de bola envolve **obrigatoriamente** este conjunto fechado de arquivos:
 
@@ -84,6 +118,23 @@ A tabela mapeia velocidade de impacto $v_n$ para Coeficiente de Restituição ($
 
 ## 3. Estrutura Tripartite Obrigatória de Documentação
 
+> [!IMPORTANT]
+> **Regra de Ouro do Fluxo da Bola: Código Primeiro, Ficha por Último.**
+> A documentação e especialmente a `Ficha técnica e auditoria no código - <Nome>.md` **devem ser preenchidas por último**. Primeiro implementa-se no código (`src/physics/profile.rs`, `src/physics/solver.rs`, shaders, materiais e testes), calibra-se e valida-se no motor; em seguida, a ficha técnica é gerada para **espelhar fielmente o que foi efetivamente aplicado no código**. Essa é a função primordial da ficha técnica: auditar o código real.
+
+### Hierarquia de Fontes de Dados e Pesquisa (Em caso de dúvida)
+Quando houver qualquer dúvida métrica, física ou regulamentar sobre uma modalidade de bola, consulte as fontes na seguinte ordem de precedência:
+1. **Nível 1 (Sínteses Canônicas Concluídas):**
+   `docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/` (fichas e estudos das modalidades já validadas).
+2. **Nível 2 (Documentos Vizinhos do Motor e Arquitetura):**
+   `docs/DOC IMPLEMENTADO - SINTEZE/` (especialmente `1 - Principios Fundamentais e Arquitetura/` e `4 - Sinteze motor e formulas/`).
+3. **Nível 3 (Fontes Primárias e Pesquisas Estruturadas Originais):**
+   - `docs/Pesquisas/pesquisas-estruturadas/pesquisa-bolas/` (cada bola possui 4 arquivos exaustivos de pesquisa científica e laboratorial).
+   - `docs/Pesquisas/pesquisas-estruturadas/01_fisica_inicial/`
+   - `docs/Pesquisas/pesquisas-estruturadas/02_sintese_inicial/`
+
+---
+
 Ao criar a pasta `docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/<N> - Bola de <Nome>/`, produza impreterivelmente estes 3 documentos:
 
 ### 1. `<N> - Bola de <Nome>.md` (Síntese Canônica de Pesquisa)
@@ -93,14 +144,30 @@ Ao criar a pasta `docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Mo
 - Matriz de materiais de contato (coeficientes de atrito $\mu_s, \mu_k$, resistência ao rolamento $C_{rr}$ em diferentes pisos).
 
 ### 2. `Ficha técnica e auditoria no código - <Nome>.md` (Auditoria e Fórmulas no Rust)
-- Tabela com os valores exatos de todos os campos injetados em `CANONICAL_*` no Rust.
-- Tabelas detalhadas das LUTs de COR e $C_D$ com seus contextos práticos.
-- Seção de equações físicas resolvidas no código, demonstrando o cálculo numérico para:
-  1. Força gravitacional ($\vec{F}_g = m \vec{g}$)
-  2. Força de arrasto com aumento por rotação ($\vec{F}_{\text{drag}}$)
-  3. Força de sustentação Magnus com saturação ($\vec{F}_{\text{Magnus}}$)
-  4. Contato viscoelástico normal contínuo e tempo de choque
-  5. Decaimento rotacional no ar e frenagem no piso
+Este documento deve espelhar com exatidão matemática o código Rust implementado, contendo:
+- **Seção 1:** Tabela com os valores exatos de todos os campos injetados em `CANONICAL_*` no Rust.
+- **Seção 2:** Tabelas detalhadas das LUTs de COR e $C_D$ com seus contextos práticos.
+- **Seção 3:** Demonstração exaustiva de **todas as fórmulas que incidem sobre a bola**, divididas em comuns e peculiares:
+  
+  **A. Fórmulas Comuns (Presentes em Todas as Bolas):**
+  1. *Força Gravitacional:* $\vec{F}_g = m \vec{g}$ e relação área/massa ($A/m$).
+  2. *Força de Arrasto com Aumento por Giro (Spin Drag):* $C_D = \text{LUT} + \text{spin\_drag\_slope} \cdot S_p$ e $\vec{F}_{\text{drag}}$.
+  3. *Força de Sustentação Magnus:* $\vec{F}_{\text{Magnus}}$ com o modelo de saturação específico (`ExponentialSaturation`, etc.).
+  4. *Decaimento de Giro no Ar e Frenagem no Solo:* $\frac{d\vec{\omega}}{dt}$ aéreo ($\tau_{\text{sec}}$, arrasto quadrático ou acoplado à velocidade) e frenagem de pião axial no piso (`axial_spin_decay_ground`).
+  5. *Contato Normal, Rigidez e Deformação Estrutural:* Lei de força normal ($F_n$), tempo analítico de choque ($t_c \approx \pi\sqrt{m/k}$) e comparação com medições experimentais.
+  6. *Deformação Visual Máxima e Squash na GPU:* Limite de compressão $\delta_{\max}$ transmitido aos shaders.
+  7. *Impacto Oblíquo e Atrito com Superfícies:* Decomposição em impulso normal ($\vec{J}_n$), tangencial ($\vec{J}_t$) com atrito de Coulomb e transferência de torque angular ($\Delta\vec{\omega} = \vec{b} \times \vec{J} / I$).
+  8. *Transição Deslizamento-para-Rolamento (Slip-to-Roll) e Rolamento:* $\Delta v_{\text{slip-to-roll}} = \frac{v_{\text{slip}}}{1 + 1/\alpha}$, desaceleração $a = C_{rr} g$ e distância de parada.
+  9. *Detecção Contínua de Colisão (CCD Analítico):* Fórmula do avanço de sub-passo ($t^*$) para prevenir tunelamento numérico.
+
+  **B. Fórmulas Peculiares / Específicas da Categoria (Conforme a Construção da Bola):**
+  - *Modelo Termo-Pneumático e Modulação do COR (Gay-Lussac):* Para bolas pressurizadas (futebol, basquete, vôlei, tênis, futsal), demonstrar $\Delta P(T)$ e a sensibilidade do COR à pressão e temperatura.
+  - *Instabilidade de Esteira / Flutuação Estocástica (Float Serve / Knuckleball):* Processo de Ornstein-Uhlenbeck em bolas suscetíveis a desprendimento assimétrico de vórtices em baixo giro (vôlei, futebol).
+  - *Transição e Crise de Arrasto Específica:* Efeito de rugosidade superficial granular (*pebbles* no basquete), covinhas (*dimples* no golfe) ou feltro fibroso Melton (tênis).
+  - *Flambagem de Casca Fina Oca (`ThinShellBuckling`):* Para bolas ocas não-pressurizadas (tênis de mesa), registrar o limiar de colapso/fratura permanente.
+  - *Impacto Hertziano de Alta Rigidez de Núcleo Sólido (`SolidViscoelasticCore`):* Para esferas sólidas multicamada (golfe), registrar a compressão hertziana sub-milissegundo.
+
+- **Seção 4:** **Guia Rápido de Auditoria** ("O que Mudar para Ajustar o Comportamento?"), contendo tabela prática relacionando sintomas de simulação às variáveis e arquivos exatos para ajuste fino.
 
 ### 3. `Alteraçoes feitas.md` (Registro Executivo da Entrega)
 - Resumo executivo das alterações arquiteturais.
@@ -143,3 +210,4 @@ Ao ajustar parâmetros de uma bola já existente (ex.: endurecer quique, alterar
 3. Atualize a `Ficha técnica e auditoria no código - <Nome>.md` com os novos valores.
 4. Documente a razão do tuning na seção `Alteraçoes feitas.md`.
 5. Valide que nenhuma outra bola sofreu regressão.
+
