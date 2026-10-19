@@ -6,7 +6,8 @@ use std::f64::consts::PI;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum BallCategory {
-    FootballField, // Futebol de Campo (FIFA Quality Pro) - FOCO INICIAL
+    FootballField, // Futebol de Campo (FIFA Quality Pro Size 5)
+    Futsal,        // Futsal Oficial (FIFA Quality Pro Size 4 / CBFS)
 }
 
 /// Modelo Termo-Pneumático
@@ -182,6 +183,18 @@ pub struct BallProfile {
     pub low_spin_wake: LowSpinWakeModel,
 }
 
+impl BallProfile {
+    #[inline]
+    pub fn circumference_m(&self) -> f64 {
+        2.0 * PI * self.radius
+    }
+
+    #[inline]
+    pub fn circumference_cm(&self) -> f64 {
+        2.0 * PI * self.radius * 100.0
+    }
+}
+
 // ============================================================================
 // 3. BOLA CANÔNICA #1: FUTEBOL DE CAMPO (FIFA QUALITY PRO SIZE 5)
 //    Síntese: Adidas Brazuca / Telstar 18 / Al Rihla (Termocolada Texturizada)
@@ -266,3 +279,86 @@ pub const CANONICAL_FOOTBALL: BallProfile = BallProfile {
         strouhal: 0.20,
     },
 };
+
+// ============================================================================
+// 4. BOLA CANÔNICA #2: FUTSAL OFICIAL (FIFA QUALITY PRO SIZE 4 / CBFS ADULTO)
+//    Síntese: Penalty Max 1000 / Joma Top 5 / Adidas Conext15 Futsal
+// ============================================================================
+
+/// Curva de COR vs Velocidade Normal de Impacto (m/s) para Futsal contra concreto a 0.70 bar e 20°C:
+/// - Queda de 2.0m (v = 6.26 m/s) -> COR = 0.555 -> Altura de rebote = 2.0 * 0.555^2 - arrasto ≈ 0.60m (~60 cm, centro exato da janela FIFA 55-65cm)
+/// - Toques leves / rolamento: COR ≈ 0.60
+/// - Chute moderado de 10 m/s: COR ≈ 0.52
+/// - Chute forte de 20 m/s: COR ≈ 0.48
+/// - Chute violento de 30 m/s: COR ≈ 0.45
+pub const FUTSAL_COR_LUT: &[(f64, f64)] = &[
+    (0.0, 0.580),
+    (2.0, 0.560),
+    (4.0, 0.540),
+    (6.26, 0.520), // Queda regulamentar FIFA 2.00m (rebote 55..65 cm, centro ~60 cm)
+    (10.0, 0.490),
+    (20.0, 0.460),
+    (30.0, 0.430),
+    (40.0, 0.400),
+];
+
+/// Curva de Coeficiente de Arrasto (C_D) vs Velocidade do Ar (m/s) para Futsal (ambiente interno / quadra fechada):
+pub const FUTSAL_CD_LUT: &[(f64, f64)] = &[
+    (0.0, 0.42),
+    (5.0, 0.40),
+    (10.0, 0.34),
+    (15.0, 0.30),
+    (25.0, 0.26),
+    (35.0, 0.25),
+];
+
+pub const CANONICAL_FUTSAL: BallProfile = BallProfile {
+    category: BallCategory::Futsal,
+    name: "Futsal Oficial (FIFA Quality Pro Size 4)",
+    mass: 0.420,                         // 420 g (centro da norma FIFA 410..430 g)
+    radius: 0.1003,                      // R = 10.03 cm (Circunferência nominal 63.0 cm)
+    area: PI * 0.1003 * 0.1003,          // 0.031604 m^2
+    inertia_factor: 0.627,               // Câmara pesada de butil + forro com enchimento absorvente
+    inertia: 0.627 * 0.420 * 0.1003 * 0.1003, // 0.002648 kg.m^2
+    cor_vs_speed: FUTSAL_COR_LUT,
+    sleep_velocity_threshold: 0.15,
+    typical_contact_time: 0.0106,        // ~10.6 ms medido por Peacock et al. 2017
+    max_visual_compression: 0.052,       // Até 5.2 cm de achatamento em impacto violento (Peacock et al.)
+    static_friction_base: 0.60,          // Atrito em piso de PU esportivo / madeira
+    kinetic_friction_base: 0.45,
+    tangential_restitution: 0.28,        // Cobertura acolchoada com amortecimento tangencial
+    rolling_resistance_base: 0.032,      // Em piso de quadra esportiva (PU / verniz)
+    axial_spin_decay_ground: 2.2,        // rad/s^2 no piso liso
+    pneumatic: PneumaticModel::Pressurized {
+        p_nominal_bar: 0.70,             // 70 kPa (centro da faixa FIFA 0.60..0.90 bar)
+        p_min_bar: 0.50,
+        p_max_bar: 0.95,
+        cor_pressure_slope: 0.080,       // Maior sensibilidade de COR à pressão interna
+        temp_pressure_coeff: 0.0034,
+        temp_cor_slope: 0.0016,
+    },
+    deformation: DeformationModel::PneumaticMembrane {
+        k_membrane: 245_000.0,           // Rigidez com amortecimento de espuma e tempo de contato ~11 ms
+        alpha_p: 0.65,
+        exponent: 1.34,
+        damping_c: 36.0,
+    },
+    drag: DragModel::SpeedLUT {
+        lut: FUTSAL_CD_LUT,
+        spin_drag_slope: 0.20,
+    },
+    magnus: MagnusModel::ExponentialSaturation {
+        cl_max: 0.25,                    // Menor que campo devido a menores velocidades e textura compacta
+        s_char: 0.22,
+    },
+    spin_decay_air: SpinDecayModel::ExponentialTimeConstant {
+        tau_sec: 10.0,                   // Perde ~10% do spin por segundo
+    },
+    low_spin_wake: LowSpinWakeModel::None, // Bola com enchimento e peso não sofre knuckleball errático
+};
+
+/// Catálogo Canônico com todas as bolas integradas no motor
+pub const ALL_BALL_PROFILES: &[&BallProfile] = &[
+    &CANONICAL_FOOTBALL,
+    &CANONICAL_FUTSAL,
+];

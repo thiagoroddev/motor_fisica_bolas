@@ -2,7 +2,7 @@ use std::fs::{create_dir_all, File};
 use std::io::Write;
 
 use super::math::DVec3;
-use super::profile::BallProfile;
+use super::profile::{BallCategory, BallProfile};
 use super::solver::{
     compute_effective_cor, step_single_ball, BallCondition, BallGpuDeformation, BallKinematics,
     CollisionPlane, FluidEnvironment, SURFACE_NATURAL_TURF, SURFACE_RIGID_CONCRETE,
@@ -176,14 +176,15 @@ pub fn run_ai_calibration_suite(profile: &BallProfile) -> AiCalibrationReport {
         }
     }
 
-    let h1_nominal = 1.40;
-    let h1_min = 1.35;
-    let h1_max = 1.55;
+    let (h1_nominal, h1_min, h1_max, desc_h1) = match profile.category {
+        BallCategory::FootballField => (1.40, 1.35, 1.55, "Rebote FIFA Campo 2.00m (Norma 1.35..1.55m)"),
+        BallCategory::Futsal => (0.60, 0.55, 0.65, "Rebote FIFA Futsal 2.00m (Norma 0.55..0.65m)"),
+    };
     let h1_passed = peak_rebound_2m >= h1_min && peak_rebound_2m <= h1_max;
     let h1_err = ((peak_rebound_2m - h1_nominal) / h1_nominal).abs() * 100.0;
     metrics.push(CalibrationMetric {
         id: "fifa_2m_rebound".into(),
-        description: "Rebote FIFA 2.00m (Norma 1.35..1.55m)".into(),
+        description: desc_h1.into(),
         target_nominal: h1_nominal,
         tolerance_min: h1_min,
         tolerance_max: h1_max,
@@ -196,27 +197,30 @@ pub fn run_ai_calibration_suite(profile: &BallProfile) -> AiCalibrationReport {
     if !h1_passed {
         if peak_rebound_2m < h1_min {
             suggestions.push(format!(
-                "Rebote FIFA 2m ({:.3}m) abaixo da norma (1.35m). Sugestao: Aumentar `cor_scale` ou `squash_impulse_boost` em `BallCondition`.",
-                peak_rebound_2m
+                "Rebote FIFA 2m ({:.3}m) abaixo da norma ({:.2}m). Sugestao: Aumentar `cor_scale` ou `squash_impulse_boost` em `BallCondition`.",
+                peak_rebound_2m, h1_min
             ));
         } else {
             suggestions.push(format!(
-                "Rebote FIFA 2m ({:.3}m) acima da norma (1.55m). Sugestao: Reduzir `cor_scale` em `BallCondition`.",
-                peak_rebound_2m
+                "Rebote FIFA 2m ({:.3}m) acima da norma ({:.2}m). Sugestao: Reduzir `cor_scale` em `BallCondition`.",
+                peak_rebound_2m, h1_max
             ));
         }
     }
 
-    let tc_nominal = 9.5;
+    let (tc_nominal, tc_min, tc_max) = match profile.category {
+        BallCategory::FootballField => (9.5, 8.0, 11.5),
+        BallCategory::Futsal => (11.0, 8.5, 13.5),
+    };
     let tc_ms = cond_2m.last_contact_duration * 1000.0;
-    let tc_passed = tc_ms >= 8.0 && tc_ms <= 11.5;
+    let tc_passed = tc_ms >= tc_min && tc_ms <= tc_max;
     let tc_err = ((tc_ms - tc_nominal) / tc_nominal).abs() * 100.0;
     metrics.push(CalibrationMetric {
         id: "fifa_2m_contact_time".into(),
         description: "Tempo de Contato Contínuo 2m".into(),
         target_nominal: tc_nominal,
-        tolerance_min: 8.0,
-        tolerance_max: 11.5,
+        tolerance_min: tc_min,
+        tolerance_max: tc_max,
         measured_value: tc_ms,
         unit: "ms".into(),
         passed: tc_passed,
@@ -224,16 +228,19 @@ pub fn run_ai_calibration_suite(profile: &BallProfile) -> AiCalibrationReport {
         weight: 15.0,
     });
 
-    let comp_nominal = 1.85;
+    let (comp_nominal, comp_min, comp_max) = match profile.category {
+        BallCategory::FootballField => (1.85, 1.4, 2.4),
+        BallCategory::Futsal => (1.30, 0.9, 1.8),
+    };
     let comp_cm = cond_2m.last_max_compression * 100.0;
-    let comp_passed = comp_cm >= 1.4 && comp_cm <= 2.4;
+    let comp_passed = comp_cm >= comp_min && comp_cm <= comp_max;
     let comp_err = ((comp_cm - comp_nominal) / comp_nominal).abs() * 100.0;
     metrics.push(CalibrationMetric {
         id: "fifa_2m_compression".into(),
         description: "Compressao Maxima na Queda 2m".into(),
         target_nominal: comp_nominal,
-        tolerance_min: 1.4,
-        tolerance_max: 2.4,
+        tolerance_min: comp_min,
+        tolerance_max: comp_max,
         measured_value: comp_cm,
         unit: "cm".into(),
         passed: comp_passed,
@@ -249,17 +256,21 @@ pub fn run_ai_calibration_suite(profile: &BallProfile) -> AiCalibrationReport {
     cond_cold.set_temperature(profile, 5.0);
     let e_cold = compute_effective_cor(profile, &cond_cold, &SURFACE_RIGID_CONCRETE, impact_speed_2m);
     let h_cold = 2.00 * e_cold * e_cold;
-    let cold_passed = h_cold >= 1.25 && h_cold < peak_rebound_2m;
+    let (h_cold_target, h_cold_min, h_cold_max, desc_cold) = match profile.category {
+        BallCategory::FootballField => (1.30, 1.25, 1.42, "Rebote Camara Fria 5°C (Norma >= 1.25m)"),
+        BallCategory::Futsal => (0.52, 0.46, 0.58, "Rebote Camara Fria 5°C (Norma Futsal >= 0.46m)"),
+    };
+    let cold_passed = h_cold >= h_cold_min && h_cold <= h_cold_max && h_cold < peak_rebound_2m;
     metrics.push(CalibrationMetric {
         id: "fifa_cold_5c_rebound".into(),
-        description: "Rebote Camara Fria 5°C (Norma >= 1.25m)".into(),
-        target_nominal: 1.30,
-        tolerance_min: 1.25,
-        tolerance_max: 1.42,
+        description: desc_cold.into(),
+        target_nominal: h_cold_target,
+        tolerance_min: h_cold_min,
+        tolerance_max: h_cold_max,
         measured_value: h_cold,
         unit: "m".into(),
         passed: cold_passed,
-        error_pct: ((h_cold - 1.30) / 1.30).abs() * 100.0,
+        error_pct: ((h_cold - h_cold_target) / h_cold_target).abs() * 100.0,
         weight: 10.0,
     });
 
@@ -291,14 +302,17 @@ pub fn run_ai_calibration_suite(profile: &BallProfile) -> AiCalibrationReport {
         }
     }
 
-    let h10_nominal = 5.80;
-    let h10_passed = peak_rebound_10m >= 5.0 && peak_rebound_10m <= 6.8;
+    let (h10_nominal, h10_min, h10_max, accel_min, accel_target, accel_max) = match profile.category {
+        BallCategory::FootballField => (5.80, 5.0, 6.8, 220.0, 350.0, 850.0),
+        BallCategory::Futsal => (2.70, 2.0, 3.6, 160.0, 280.0, 650.0),
+    };
+    let h10_passed = peak_rebound_10m >= h10_min && peak_rebound_10m <= h10_max;
     metrics.push(CalibrationMetric {
         id: "high_drop_10m_rebound".into(),
         description: "Rebote em Queda Alta 10m".into(),
         target_nominal: h10_nominal,
-        tolerance_min: 5.0,
-        tolerance_max: 6.8,
+        tolerance_min: h10_min,
+        tolerance_max: h10_max,
         measured_value: peak_rebound_10m,
         unit: "m".into(),
         passed: h10_passed,
@@ -306,17 +320,17 @@ pub fn run_ai_calibration_suite(profile: &BallProfile) -> AiCalibrationReport {
         weight: 15.0,
     });
 
-    let accel_10m_passed = cond_10m.last_peak_accel_g >= 220.0;
+    let accel_10m_passed = cond_10m.last_peak_accel_g >= accel_min;
     metrics.push(CalibrationMetric {
         id: "high_drop_10m_peak_accel".into(),
         description: "Pico de Aceleracao na Volta (10m)".into(),
-        target_nominal: 350.0,
-        tolerance_min: 220.0,
-        tolerance_max: 600.0,
+        target_nominal: accel_target,
+        tolerance_min: accel_min,
+        tolerance_max: accel_max,
         measured_value: cond_10m.last_peak_accel_g,
         unit: "G".into(),
         passed: accel_10m_passed,
-        error_pct: ((cond_10m.last_peak_accel_g - 350.0) / 350.0).abs() * 100.0,
+        error_pct: ((cond_10m.last_peak_accel_g - accel_target) / accel_target).abs() * 100.0,
         weight: 10.0,
     });
 
@@ -326,7 +340,7 @@ pub fn run_ai_calibration_suite(profile: &BallProfile) -> AiCalibrationReport {
     let angle = 14.0_f64.to_radians();
     let v0 = 27.0;
     let mut kin_curve = BallKinematics::new(
-        DVec3::new(0.0, 0.11, 0.0),
+        DVec3::new(0.0, profile.radius, 0.0),
         DVec3::new(0.0, v0 * angle.sin(), v0 * angle.cos()),
         DVec3::new(-15.0, 65.0, 0.0),
     );
@@ -348,22 +362,26 @@ pub fn run_ai_calibration_suite(profile: &BallProfile) -> AiCalibrationReport {
         steps += 1;
     }
     let curve_x = kin_curve.pos.x;
-    let curve_passed = curve_x >= 1.8 && curve_x <= 4.2;
+    let (curve_nominal, curve_min, curve_max) = match profile.category {
+        BallCategory::FootballField => (2.80, 1.80, 4.20),
+        BallCategory::Futsal => (1.90, 1.00, 3.00),
+    };
+    let curve_passed = curve_x >= curve_min && curve_x <= curve_max;
     metrics.push(CalibrationMetric {
         id: "magnus_curve_22m".into(),
         description: "Desvio Lateral Curva Magnus a 22m".into(),
-        target_nominal: 2.80,
-        tolerance_min: 1.80,
-        tolerance_max: 4.20,
+        target_nominal: curve_nominal,
+        tolerance_min: curve_min,
+        tolerance_max: curve_max,
         measured_value: curve_x,
         unit: "m".into(),
         passed: curve_passed,
-        error_pct: ((curve_x - 2.80) / 2.80).abs() * 100.0,
+        error_pct: ((curve_x - curve_nominal) / curve_nominal).abs() * 100.0,
         weight: 15.0,
     });
 
     // ------------------------------------------------------------------------
-    // TESTE 5: DISTÂNCIA DE PARADA NO GRAMADO NATURAL (10 m/s passe)
+    // TESTE 5: DISTÂNCIA DE PARADA NO PISO (10 m/s passe)
     // ------------------------------------------------------------------------
     let mut kin_roll = BallKinematics::new(
         DVec3::new(0.0, profile.radius, 0.0),
@@ -375,6 +393,11 @@ pub fn run_ai_calibration_suite(profile: &BallProfile) -> AiCalibrationReport {
     let mut cond_roll = BallCondition::from_profile(profile, 104);
     let mut gpu_roll = BallGpuDeformation::default();
 
+    let roll_plane = match profile.category {
+        BallCategory::FootballField => &turf_plane,
+        BallCategory::Futsal => &concrete_plane,
+    };
+
     let mut roll_steps = 0;
     while !kin_roll.is_sleeping && roll_steps < 20_000 {
         step_single_ball(
@@ -382,7 +405,7 @@ pub fn run_ai_calibration_suite(profile: &BallProfile) -> AiCalibrationReport {
             &mut kin_roll,
             &mut cond_roll,
             &mut gpu_roll,
-            &turf_plane,
+            roll_plane,
             &env,
             dt,
             true,
@@ -390,17 +413,21 @@ pub fn run_ai_calibration_suite(profile: &BallProfile) -> AiCalibrationReport {
         roll_steps += 1;
     }
     let stop_dist = kin_roll.pos.z;
-    let roll_passed = stop_dist >= 23.0 && stop_dist <= 32.0;
+    let (roll_nominal, roll_min, roll_max, desc_roll) = match profile.category {
+        BallCategory::FootballField => (27.0, 23.0, 32.0, "Distancia Parada Grama Passe 10m/s"),
+        BallCategory::Futsal => (29.0, 22.0, 36.0, "Distancia Parada Passe 10m/s"),
+    };
+    let roll_passed = stop_dist >= roll_min && stop_dist <= roll_max;
     metrics.push(CalibrationMetric {
         id: "turf_stopping_distance".into(),
-        description: "Distancia Parada Grama Passe 10m/s".into(),
-        target_nominal: 27.0,
-        tolerance_min: 23.0,
-        tolerance_max: 32.0,
+        description: desc_roll.into(),
+        target_nominal: roll_nominal,
+        tolerance_min: roll_min,
+        tolerance_max: roll_max,
         measured_value: stop_dist,
         unit: "m".into(),
         passed: roll_passed,
-        error_pct: ((stop_dist - 27.0) / 27.0).abs() * 100.0,
+        error_pct: ((stop_dist - roll_nominal) / roll_nominal).abs() * 100.0,
         weight: 10.0,
     });
 

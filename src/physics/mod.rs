@@ -333,4 +333,23 @@ mod tests {
         let json = report.to_json();
         assert!(json.contains("fifa_2m_rebound"), "JSON deve conter métrica FIFA!");
     }
+
+    /// 7. TESTE NORMATIVO FIFA QUALITY PRO FUTSAL (Rebote 55..65cm de 2.0m, R=10.03cm, M=420g)
+    #[test]
+    fn test_futsal_normative_drop_and_ai_suite() {
+        let profile = &CANONICAL_FUTSAL;
+        let report = run_ai_calibration_suite(profile);
+        report.print_ai_summary();
+        assert!(
+            report.overall_score_pct >= 85.0,
+            "Score geral de calibração para Futsal deve ser >= 85%, obtido {:.1}%",
+            report.overall_score_pct
+        );
+        let m_rebound = report.metrics.iter().find(|m| m.id == "fifa_2m_rebound").unwrap();
+        assert!(
+            m_rebound.measured_value >= 0.55 && m_rebound.measured_value <= 0.65,
+            "Rebote da bola de Futsal deve ficar entre 0.55m e 0.65m de 2.0m: {:.4} m",
+            m_rebound.measured_value
+        );
+    }
 }

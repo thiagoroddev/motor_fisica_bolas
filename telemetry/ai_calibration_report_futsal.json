@@ -1,0 +1,108 @@
+{
+"ball_name": "Futsal Oficial (FIFA Quality Pro Size 4)",
+"status": "CALIBRATED_FIFA_PASS",
+"overall_score_pct": 91.57,
+"total_tests": 8,
+"passed_tests": 8,
+"metrics": [
+{
+"id": "fifa_2m_rebound",
+"description": "Rebote FIFA Futsal 2.00m (Norma 0.55..0.65m)",
+"target_nominal": 0.6000,
+"tolerance_min": 0.5500,
+"tolerance_max": 0.6500,
+"measured": 0.5634,
+"unit": "m",
+"passed": true,
+"error_pct": 6.10,
+"weight": 25.0
+},
+{
+"id": "fifa_2m_contact_time",
+"description": "Tempo de Contato Contínuo 2m",
+"target_nominal": 11.0000,
+"tolerance_min": 8.5000,
+"tolerance_max": 13.5000,
+"measured": 12.1358,
+"unit": "ms",
+"passed": true,
+"error_pct": 10.33,
+"weight": 15.0
+},
+{
+"id": "fifa_2m_compression",
+"description": "Compressao Maxima na Queda 2m",
+"target_nominal": 1.3000,
+"tolerance_min": 0.9000,
+"tolerance_max": 1.8000,
+"measured": 0.9676,
+"unit": "cm",
+"passed": true,
+"error_pct": 25.57,
+"weight": 10.0
+},
+{
+"id": "fifa_cold_5c_rebound",
+"description": "Rebote Camara Fria 5°C (Norma Futsal >= 0.46m)",
+"target_nominal": 0.5200,
+"tolerance_min": 0.4600,
+"tolerance_max": 0.5800,
+"measured": 0.4782,
+"unit": "m",
+"passed": true,
+"error_pct": 8.04,
+"weight": 10.0
+},
+{
+"id": "high_drop_10m_rebound",
+"description": "Rebote em Queda Alta 10m",
+"target_nominal": 2.7000,
+"tolerance_min": 2.0000,
+"tolerance_max": 3.6000,
+"measured": 2.7212,
+"unit": "m",
+"passed": true,
+"error_pct": 0.78,
+"weight": 15.0
+},
+{
+"id": "high_drop_10m_peak_accel",
+"description": "Pico de Aceleracao na Volta (10m)",
+"target_nominal": 280.0000,
+"tolerance_min": 160.0000,
+"tolerance_max": 650.0000,
+"measured": 381.8159,
+"unit": "G",
+"passed": true,
+"error_pct": 36.36,
+"weight": 10.0
+},
+{
+"id": "magnus_curve_22m",
+"description": "Desvio Lateral Curva Magnus a 22m",
+"target_nominal": 1.9000,
+"tolerance_min": 1.0000,
+"tolerance_max": 3.0000,
+"measured": 1.9536,
+"unit": "m",
+"passed": true,
+"error_pct": 2.82,
+"weight": 15.0
+},
+{
+"id": "turf_stopping_distance",
+"description": "Distancia Parada Passe 10m/s",
+"target_nominal": 29.0000,
+"tolerance_min": 22.0000,
+"tolerance_max": 36.0000,
+"measured": 35.2834,
+"unit": "m",
+"passed": true,
+"error_pct": 21.67,
+"weight": 10.0
+}
+],
+"suggestions_for_ai": [
+
+]
+}

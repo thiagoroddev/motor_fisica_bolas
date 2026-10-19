@@ -9,7 +9,7 @@ use physics::{
     ai_calibration::run_ai_calibration_suite,
     interactor::{AgentAgeGroup, BallLaunchConfig, InteractorTool},
     math::DVec3,
-    profile::{BallProfile, CANONICAL_FOOTBALL},
+    profile::{BallCategory, BallProfile, ALL_BALL_PROFILES, CANONICAL_FOOTBALL, CANONICAL_FUTSAL},
     solver::{
         compute_effective_cor, evaluate_aerodynamics, interpolate_render_transform, step_single_ball,
         BallCondition, BallGpuDeformation, BallKinematics, CollisionPlane, FluidEnvironment,
@@ -59,6 +59,8 @@ pub struct RoomSimulationState {
     pub trail: VecDeque<Vec3>,
     /// Sessão estruturada de telemetria e exportação para Agentes de IA
     pub session_telemetry: RunTelemetrySession,
+    /// Índice da bola ativa no catálogo `ALL_BALL_PROFILES`
+    pub active_ball_index: usize,
     /// Último score da bateria de calibração automática
     pub last_calibration_score: Option<f64>,
 }
@@ -100,6 +102,7 @@ impl Default for RoomSimulationState {
             flight_time_s: 0.0,
             trail: VecDeque::with_capacity(600),
             session_telemetry: session,
+            active_ball_index: 0,
             last_calibration_score: None,
         }
     }
@@ -204,16 +207,29 @@ fn main() {
 
     // Modo Headless / Bateria de Testes para Agentes de IA (sem abrir janela gráfica)
     if args.iter().any(|a| a == "--benchmark" || a == "--calibrate" || a == "--headless" || a == "--ai-eval") {
-        let profile = &CANONICAL_FOOTBALL;
-        let report = run_ai_calibration_suite(profile);
-        report.print_ai_summary();
-        let path = "telemetry/ai_calibration_report.json";
-        if let Err(e) = report.save_report(path) {
-            eprintln!("[ERROR] Falha ao salvar relatorio de calibracao em {}: {}", path, e);
+        let is_futsal = args.iter().any(|a| a == "--futsal");
+        let is_field = args.iter().any(|a| a == "--football" || a == "--campo");
+        let profiles_to_run: Vec<&BallProfile> = if is_futsal {
+            vec![&CANONICAL_FUTSAL]
+        } else if is_field {
+            vec![&CANONICAL_FOOTBALL]
         } else {
+            ALL_BALL_PROFILES.to_vec()
+        };
+
+        for p in profiles_to_run {
+            let report = run_ai_calibration_suite(p);
+            report.print_ai_summary();
+            let safe_slug = match p.category {
+                BallCategory::FootballField => "football",
+                BallCategory::Futsal => "futsal",
+            };
+            let path = format!("telemetry/ai_calibration_report_{}.json", safe_slug);
+            let _ = report.save_report(&path);
+            let _ = report.save_report("telemetry/ai_calibration_report.json");
             println!(
-                "[AI_TELEMETRY:REPORT_SAVED] path=\"{}\" score={:.1}% passed={}/{}",
-                path, report.overall_score_pct, report.passed_tests, report.total_tests
+                "[AI_TELEMETRY:REPORT_SAVED] ball=\"{}\" path=\"{}\" score={:.1}% passed={}/{}",
+                p.name, path, report.overall_score_pct, report.passed_tests, report.total_tests
             );
         }
         return;
@@ -264,6 +280,20 @@ fn main() {
 // 3. SETUP DA CENA 3D (PISO AMPLO + SALA + BOLA COM GOMOS)
 // ============================================================================
 
+#[derive(Component)]
+pub struct BallVisualBody;
+
+#[derive(Component)]
+pub struct BallVisualSeams;
+
+#[derive(Resource)]
+pub struct BallVisualMaterials {
+    pub football_body: Handle<StandardMaterial>,
+    pub football_seams: Handle<StandardMaterial>,
+    pub futsal_body: Handle<StandardMaterial>,
+    pub futsal_seams: Handle<StandardMaterial>,
+}
+
 fn setup_scene(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -302,24 +332,42 @@ fn setup_scene(
         .execute_on_ball(profile, &mut kin, &mut cond, &mut gpu_deform);
     sim.reset_telemetry(kin.pos.y, profile.radius, profile.name, &cond);
 
-    let white_mat = materials.add(StandardMaterial {
+    let football_body = materials.add(StandardMaterial {
         base_color: Color::srgb(0.96, 0.96, 0.94),
         perceptual_roughness: 0.35,
         reflectance: 0.5,
         ..default()
     });
-    let black_panel_mat = materials.add(StandardMaterial {
+    let football_seams = materials.add(StandardMaterial {
         base_color: Color::srgb(0.08, 0.09, 0.11),
         perceptual_roughness: 0.45,
         ..default()
     });
+    let futsal_body = materials.add(StandardMaterial {
+        base_color: Color::srgb(0.98, 0.88, 0.15), // Amarelo vibrante oficial de futsal
+        perceptual_roughness: 0.38,
+        reflectance: 0.45,
+        ..default()
+    });
+    let futsal_seams = materials.add(StandardMaterial {
+        base_color: Color::srgb(0.06, 0.28, 0.68), // Azul marinho oficial
+        perceptual_roughness: 0.40,
+        ..default()
+    });
+    commands.insert_resource(BallVisualMaterials {
+        football_body: football_body.clone(),
+        football_seams: football_seams.clone(),
+        futsal_body,
+        futsal_seams,
+    });
+
     let seam_ring_mesh = meshes.add(Torus::new(r * 0.985, r * 0.018));
     let pentagon_patch_mesh = meshes.add(Sphere::new(r * 0.34));
 
     let ball_entity = commands
         .spawn((
             Mesh3d(meshes.add(Sphere::new(r).mesh().ico(5).unwrap())),
-            MeshMaterial3d(white_mat),
+            MeshMaterial3d(football_body),
             Transform::from_xyz(kin.pos.x as f32, kin.pos.y as f32, kin.pos.z as f32),
             ActiveBall {
                 profile,
@@ -327,6 +375,7 @@ fn setup_scene(
                 cond,
                 gpu_deform,
             },
+            BallVisualBody,
         ))
         .id();
 
@@ -339,8 +388,9 @@ fn setup_scene(
         let child = commands
             .spawn((
                 Mesh3d(seam_ring_mesh.clone()),
-                MeshMaterial3d(black_panel_mat.clone()),
+                MeshMaterial3d(football_seams.clone()),
                 Transform::from_rotation(q),
+                BallVisualSeams,
             ))
             .id();
         commands.entity(ball_entity).add_child(child);
@@ -358,8 +408,9 @@ fn setup_scene(
         let child = commands
             .spawn((
                 Mesh3d(pentagon_patch_mesh.clone()),
-                MeshMaterial3d(black_panel_mat.clone()),
+                MeshMaterial3d(football_seams.clone()),
                 Transform::from_translation(offset),
+                BallVisualSeams,
             ))
             .id();
         commands.entity(ball_entity).add_child(child);
@@ -417,6 +468,12 @@ fn handle_calibration_inputs(
     time: Res<Time>,
     mut sim: ResMut<RoomSimulationState>,
     mut q_ball: Query<&mut ActiveBall>,
+    visual_mats: Option<Res<BallVisualMaterials>>,
+    mut q_body_mat: Query<&mut MeshMaterial3d<StandardMaterial>, With<BallVisualBody>>,
+    mut q_seam_mat: Query<
+        &mut MeshMaterial3d<StandardMaterial>,
+        (With<BallVisualSeams>, Without<BallVisualBody>),
+    >,
 ) {
     let Ok(mut ball) = q_ball.single_mut() else {
         return;
@@ -425,6 +482,39 @@ fn handle_calibration_inputs(
     let shift = keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight);
     let rate = if shift { 4.5 } else { 1.0 };
     let mut config_changed = false;
+
+    // 0. ALTERNÂNCIA DINÂMICA DE BOLA (B ou 0)
+    if keys.just_pressed(KeyCode::KeyB) || keys.just_pressed(KeyCode::Digit0) {
+        sim.active_ball_index = (sim.active_ball_index + 1) % ALL_BALL_PROFILES.len();
+        let new_profile = ALL_BALL_PROFILES[sim.active_ball_index];
+        ball.profile = new_profile;
+        ball.cond = BallCondition::from_profile(new_profile, 42);
+
+        if let Some(mats) = &visual_mats {
+            let (body_mat, seam_mat) = match new_profile.category {
+                BallCategory::FootballField => (&mats.football_body, &mats.football_seams),
+                BallCategory::Futsal => (&mats.futsal_body, &mats.futsal_seams),
+            };
+            for mut m in &mut q_body_mat {
+                m.0 = body_mat.clone();
+            }
+            for mut m in &mut q_seam_mat {
+                m.0 = seam_mat.clone();
+            }
+        }
+
+        let launch = sim.launch.clone();
+        let profile = ball.profile;
+        let ActiveBall {
+            kin,
+            cond,
+            gpu_deform,
+            ..
+        } = &mut *ball;
+        launch.execute_on_ball(profile, kin, cond, gpu_deform);
+        sim.reset_telemetry(ball.kin.pos.y, ball.profile.radius, profile.name, &ball.cond);
+        config_changed = true;
+    }
 
     // 1. Disparo / Soltura (ESPAÇO), Reset na Mira (R) e Pausa (P)
     if keys.just_pressed(KeyCode::Space) {
@@ -479,7 +569,7 @@ fn handle_calibration_inputs(
         sim.show_hud = !sim.show_hud;
     }
 
-    // 3. Alternar Ferramenta (TAB), Adulto/Criança (M), Piso Concreto/Grama (G), Tamanho Sala (B)
+    // 3. Alternar Ferramenta (TAB), Adulto/Criança (M), Piso Concreto/Grama (G), Tamanho Sala (9)
     if keys.just_pressed(KeyCode::Tab) {
         let idx = InteractorTool::ALL
             .iter()
@@ -499,7 +589,7 @@ fn handle_calibration_inputs(
         sim.use_turf_floor = !sim.use_turf_floor;
         config_changed = true;
     }
-    if keys.just_pressed(KeyCode::KeyB) {
+    if keys.just_pressed(KeyCode::Digit9) {
         if (sim.room_size.x - 3.0).abs() < 0.1 {
             sim.room_size = DVec3::new(6.0, 4.0, 8.0);
         } else {
@@ -931,8 +1021,12 @@ fn step_physics_fixed(
             let apex_h = sim.current_bounce_peak_m;
             let drop_h = sim.peak_height_m;
             let theo_h = drop_h * sim.last_effective_cor * sim.last_effective_cor;
+            let (target_min, target_max) = match ball.profile.category {
+                BallCategory::FootballField => (1.35, 1.55),
+                BallCategory::Futsal => (0.55, 0.65),
+            };
             let fifa_pass = if sim.bounce_count == 1 && drop_h >= 1.95 && drop_h <= 2.05 {
-                apex_h >= 1.35 && apex_h <= 1.55
+                apex_h >= target_min && apex_h <= target_max
             } else {
                 true
             };
@@ -942,8 +1036,8 @@ fn step_physics_fixed(
                 apex_height_m: apex_h,
                 theoretical_apex_m: theo_h,
                 rebound_ratio: if drop_h > 0.01 { apex_h / drop_h } else { 0.0 },
-                fifa_target_min_m: 1.35,
-                fifa_target_max_m: 1.55,
+                fifa_target_min_m: target_min,
+                fifa_target_max_m: target_max,
                 fifa_pass,
             };
             apex_rec.print_ai_log();
@@ -989,14 +1083,20 @@ fn interpolate_ball_visuals(
         transform.translation = Vec3::from_array(p);
         transform.rotation = Quat::from_xyzw(q[0], q[1], q[2], q[3]);
 
+        let radius_scale = (ball.profile.radius as f32) / (CANONICAL_FOOTBALL.radius as f32);
+
         if ball.gpu_deform.active_count > 0 {
             let h = ball.gpu_deform.contact_planes[0][3];
             let r = ball.profile.radius as f32;
             let ratio = (h / r).clamp(0.65, 1.0);
             let bulge = 1.0 + (1.0 - ratio) * 0.48;
-            transform.scale = Vec3::new(bulge, ratio, bulge);
+            transform.scale = Vec3::new(
+                bulge * radius_scale,
+                ratio * radius_scale,
+                bulge * radius_scale,
+            );
         } else {
-            transform.scale = Vec3::ONE;
+            transform.scale = Vec3::splat(radius_scale);
         }
     }
 }
@@ -1010,6 +1110,10 @@ fn draw_room_and_trajectory_gizmos(
     sim: Res<RoomSimulationState>,
     q_ball: Query<&ActiveBall>,
 ) {
+    let Ok(ball) = q_ball.single() else {
+        return;
+    };
+
     let hw = (sim.room_size.x * 0.5) as f32;
     let h = sim.room_size.y as f32;
     let hd = (sim.room_size.z * 0.5) as f32;
@@ -1065,15 +1169,19 @@ fn draw_room_and_trajectory_gizmos(
         );
         m += if m >= 10.0 { 5.0 } else { 1.0 };
     }
-    // Faixa verde FIFA (1.35m..1.55m)
+    // Faixa verde FIFA adaptativa (Campo: 1.35m..1.55m; Futsal: 0.55m..0.65m)
+    let (target_min, target_max) = match ball.profile.category {
+        BallCategory::FootballField => (1.35, 1.55),
+        BallCategory::Futsal => (0.55, 0.65),
+    };
     gizmos.line(
-        Vec3::new(ruler_x - 0.18, 1.35, spawn_z),
-        Vec3::new(ruler_x + 0.18, 1.35, spawn_z),
+        Vec3::new(ruler_x - 0.18, target_min, spawn_z),
+        Vec3::new(ruler_x + 0.18, target_min, spawn_z),
         LIME,
     );
     gizmos.line(
-        Vec3::new(ruler_x - 0.18, 1.55, spawn_z),
-        Vec3::new(ruler_x + 0.18, 1.55, spawn_z),
+        Vec3::new(ruler_x - 0.18, target_max, spawn_z),
+        Vec3::new(ruler_x + 0.18, target_max, spawn_z),
         LIME,
     );
 
@@ -1096,9 +1204,6 @@ fn draw_room_and_trajectory_gizmos(
     }
 
     // 3. Sombra/Alvo no piso exatamente abaixo da bola (para enxergar onde ela vai cair de grandes alturas!)
-    let Ok(ball) = q_ball.single() else {
-        return;
-    };
     let ball_pos = Vec3::new(
         ball.kin.pos.x as f32,
         ball.kin.pos.y as f32,
@@ -1288,7 +1393,8 @@ fn update_hud_text(
     };
 
     **text = format!(
-        "=== CALIBRADOR FISICO 3D - Futebol de Campo Oficial [X/F10: Ocultar HUD]{} ===\n\
+        "=== CALIBRADOR FISICO 3D - {} [B/0: Alternar Bola | X/F10: Ocultar HUD]{} ===\n\
+         Bola: {} | Massa: {:.1} g | Raio: {:.1} cm (Circunf: {:.1} cm)\n\
          Ambiente [T]: {} | Camera Seguir Bola [C]: {}\n\
          Status: {} | Escala de Tempo [-/=]: {:.2}x | Piso [G]: {}\n\
          Modo de Contato [Y]: {}\n\
@@ -1313,9 +1419,14 @@ fn update_hud_text(
          Impulso Normal |J_n| = {:.2} N.s | Pico Acel. Volta = {:.0} G | Altura 1o Rebote: {:.2} m ({:.1} cm) | Compressao Max: {:.2} cm\n\
          \n\
          --- PRESETS RAPIDOS & FERRAMENTAS PARA IA ---\n\
-         [1] Queda FIFA 2m  [2] Falta Curva  [3] Knuckleball  [4] Trivela  [5] Embaixadinha  [6] Queda 15m  [7] Queda 35m\n\
-         [F11] Benchmark IA  [F12] Exportar Log (JSON/CSV)  [Y] Contato  [X/F10] Ocultar HUD",
+         [B ou 0] ALTERNAR BOLA  [9] Tam Sala  [1] Queda 2m  [2] Curva  [3] Folha Seca  [4] Trivela  [5] Embaixadinha\n\
+         [6] Queda 15m  [7] Queda 35m  [F11] Benchmark IA  [F12] Exportar Log (JSON/CSV)  [Y] Contato  [X/F10] Ocultar HUD",
+        ball.profile.name,
         ai_score_str,
+        ball.profile.name,
+        ball.profile.mass * 1000.0,
+        ball.profile.radius * 100.0,
+        ball.profile.circumference_cm(),
         mode_ceiling,
         if sim.camera_follow_ball { "SIM" } else { "NAO" },
         status,

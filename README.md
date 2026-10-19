@@ -2,7 +2,9 @@
 
 Ambiente interativo em **Rust + Bevy Engine (0.20)** com solver interno de dupla precisão (`f64` / `DVec3` / `DQuat`) e interpolação visual (`f32`) para calibração física e biomecânica das bolas esportivas.
 
-Atualmente focado na **Bola #1: Futebol de Campo Oficial (`CANONICAL_FOOTBALL` — FIFA Quality Pro Size 5)**.
+Atualmente suporta duas modalidades canônicas oficiais completas com alternância dinâmica em tempo real:
+- **Bola #1: Futebol de Campo Oficial** (`CANONICAL_FOOTBALL` — FIFA Quality Pro Size 5, $430\text{ g}$, $R=11,0\text{ cm}$)
+- **Bola #8: Futsal Oficial** (`CANONICAL_FUTSAL` — FIFA Quality Pro Size 4 / CBFS Adulto, $420\text{ g}$, $R=10,03\text{ cm}$)
 
 ---
 
@@ -63,6 +65,8 @@ Quando uma bola cai de uma altura grande ($10\text{ m}$ a $50\text{ m}$) e o imp
 
 | Tecla | Ação |
 | :--- | :--- |
+| **`B`** ou **`0`** | **Alternar Bola (Campo vs Futsal):** Troca física, massa, raio ($11\text{cm} \to 10\text{cm}$), cores e materiais visuais dinamicamente |
+| **`9`** | Alternar **Tamanho da Sala** ($3\times 3\text{ m}$ vs $6\times 8\text{ m}$) |
 | **`ESPAÇO`** | **Soltar / Lançar** a bola (ou relançar imediatamente) |
 | **`R`** | **Resetar** a bola na posição de mira (pausa e exibe a linha tracejada ciano de previsão) |
 | **`P`** | **Pausar / Continuar** a física no instante atual |
@@ -95,16 +99,31 @@ Quando uma bola cai de uma altura grande ($10\text{ m}$ a $50\text{ m}$) e o imp
 
 ---
 
-## 5. Onde Editar os Valores Definitivos no Código
+## 5. Comparativo Físico Canônico: Futebol de Campo vs Futsal Oficial
+
+| Propriedade Física | Futebol de Campo Oficial (Size 5) | Futsal Oficial (Size 4 / CBFS) | Efeito Observável no Simulador |
+| :--- | :---: | :---: | :--- |
+| **Massa ($m$)** | $430\text{ g}$ ($0,430\text{ kg}$) | $420\text{ g}$ ($0,420\text{ kg}$) | Massa quase idêntica em volumes muito distintos |
+| **Raio ($R$) e Circunferência** | $11,0\text{ cm}$ ($C = 69,1\text{ cm}$) | $10,03\text{ cm}$ ($C = 63,0\text{ cm}$) | Esfera de Futsal é visualmente $9,1\%$ menor |
+| **Rebote FIFA 2m ($h_{\text{rebote}}$)** | **$1,35\text{--}1,55\text{ m}$** ($e \approx 0,832$) | **$0,55\text{--}0,65\text{ m}$** ($e \approx 0,520$) | Futsal amortece drasticamente o quique vertical |
+| **Duração do Choque ($t_c$)** | $\approx 9,5\text{ ms}$ | $\approx 10,6\text{--}12,1\text{ ms}$ | Contato mais demorado com dissipação por espuma interna |
+| **Rigidez de Membrana ($k$)** | $42.000\text{ N/m}^{1,38}$ | $245.000\text{ N/m}^{1,34}$ | Deformação mais rígida e contida no impacto |
+| **Pressão Nominal ($P$)** | $0,90\text{ bar}$ | $0,70\text{ bar}$ | Faixa operacional normatizada |
+| **Coeficiente de Rolamento ($C_{rr}$)** | $0,008$ (liso) / $0,050$ (grama) | $0,032$ (quadra indoor) | Bola de futsal freia em $\approx 35\text{ m}$ em passe de $10\text{ m/s}$ |
+| **Cores e Visual 3D** | Branco c/ gomos pretos | Amarelo vibrante c/ gomos azul marinho | Identificação imediata na janela |
+
+---
+
+## 6. Onde Editar os Valores Definitivos no Código
 
 Depois de encontrar no teclado (`F1..F6`) o comportamento idêntico aos vídeos:
-- **[`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs):** Contém `FOOTBALL_COR_LUT` (curva de restituição vs velocidade de impacto), `FOOTBALL_CD_LUT` (curva de arrasto vs velocidade) e a constante `CANONICAL_FOOTBALL`.
-- **[`src/physics/solver.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/solver.rs):** Contém todas as equações de aerodinâmica (`evaluate_aerodynamics`), colisão oblíqua e impulso (`resolve_oblique_impact`) e rolamento (`step_ground_rolling_and_sleep`).
+- **[`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs):** Contém as constantes e tabelas `CANONICAL_FOOTBALL`, `CANONICAL_FUTSAL`, `FOOTBALL_COR_LUT`, `FUTSAL_COR_LUT`, `FOOTBALL_CD_LUT` e `FUTSAL_CD_LUT`.
+- **[`src/physics/solver.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/solver.rs):** Contém todas as equações de aerodinâmica (`evaluate_aerodynamics`), colisão oblíqua e impulso (`resolve_oblique_impact`), contato contínuo viscoelástico (`resolve_continuous_contact`) e rolamento (`step_ground_rolling_and_sleep`).
 - **[`src/physics/interactor.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/interactor.rs):** Contém as propriedades de interação de Adulto/Criança, partes do pé, raquete e taco.
 
 ---
 
-## 6. Telemetria, Logs e Calibração por IA (Headless & Runtime)
+## 7. Telemetria, Logs e Calibração por IA (Headless & Runtime)
 
 Para que agentes de Inteligência Artificial ou scripts externos possam obter dados experimentais precisos, testar hipóteses e calibrar variáveis físicas sem intervenção humana:
 
