@@ -2,10 +2,11 @@
 
 Ambiente interativo em **Rust + Bevy Engine (0.20)** com solver interno de dupla precisão (`f64` / `DVec3` / `DQuat`) e interpolação visual (`f32`) para calibração física e biomecânica das bolas esportivas.
 
-Atualmente suporta cinco modalidades canônicas oficiais completas com alternância dinâmica em tempo real:
+Atualmente suporta seis modalidades canônicas oficiais completas com alternância dinâmica em tempo real:
 - **Bola #1: Futebol de Campo Oficial** (`CANONICAL_FOOTBALL` — FIFA Quality Pro Size 5, $430\text{ g}$, $R=11,0\text{ cm}$)
 - **Bola #2: Basquete Oficial** (`CANONICAL_BASKETBALL` — FIBA Size 7 / NBA 29.5", $600\text{ g}$, $R=12,0\text{ cm}$)
 - **Bola #3: Tênis de Mesa / Ping-Pong Oficial** (`CANONICAL_TABLE_TENNIS` — ITTF 40+ Três Estrelas, $2,70\text{ g}$, $R=2,00\text{ cm}$)
+- **Bola #4: Tênis de Campo Oficial** (`CANONICAL_TENNIS` — ITF Type 2 Pressurizada, $57,7\text{ g}$, $R=3,35\text{ cm}$)
 - **Bola #5: Golfe Oficial Competitivo** (`CANONICAL_GOLF` — USGA / R&A Multi-layer Solid, $45,6\text{ g}$, $R=2,135\text{ cm}$)
 - **Bola #8: Futsal Oficial** (`CANONICAL_FUTSAL` — FIFA Quality Pro Size 4 / CBFS Adulto, $420\text{ g}$, $R=10,03\text{ cm}`)
 
@@ -24,6 +25,7 @@ cargo test
 
 # Executar a bateria headless de calibração para todas as bolas ou individualmente:
 cargo run -- --benchmark
+cargo run -- --benchmark --tennis
 cargo run -- --benchmark --golf
 cargo run -- --benchmark --ping-pong
 cargo run -- --benchmark --basquete
@@ -74,7 +76,7 @@ Quando uma bola cai de uma altura grande ($10\text{ m}$ a $50\text{ m}$) e o imp
 
 | Tecla | Ação |
 | :--- | :--- |
-| **`B`** ou **`0`** | **Alternar Bola (Campo $\to$ Futsal $\to$ Basquete $\to$ Ping-Pong $\to$ Golfe):** Troca física, massa, raio ($11\text{cm} \to 10\text{cm} \to 12\text{cm} \to 2\text{cm} \to 2,135\text{cm}$), cores e materiais visuais dinamicamente |
+| **`B`** ou **`0`** | **Alternar Bola (Campo $\to$ Futsal $\to$ Basquete $\to$ Ping-Pong $\to$ Golfe $\to$ Tênis):** Troca física, massa, raio ($11\text{cm} \to 10\text{cm} \to 12\text{cm} \to 2\text{cm} \to 2,135\text{cm} \to 3,35\text{cm}$), cores e materiais visuais dinamicamente |
 | **`9`** | Alternar **Tamanho da Sala** ($3\times 3\text{ m}$ vs $6\times 8\text{ m}$) |
 | **`ESPAÇO`** | **Soltar / Lançar** a bola (ou relançar imediatamente) |
 | **`R`** | **Resetar** a bola na posição de mira (pausa e exibe a linha tracejada ciano de previsão) |
@@ -108,25 +110,25 @@ Quando uma bola cai de uma altura grande ($10\text{ m}$ a $50\text{ m}$) e o imp
 
 ---
 
-## 5. Comparativo Físico Canônico: Campo vs Futsal vs Basquete vs Ping-Pong vs Golfe
+## 5. Comparativo Físico Canônico: Campo vs Futsal vs Basquete vs Ping-Pong vs Golfe vs Tênis
 
-| Propriedade Física | Futebol de Campo (Size 5) | Futsal Oficial (Size 4) | Basquete Oficial (Size 7) | Tênis de Mesa / Ping-Pong (ITTF 40+) | Golfe Oficial (USGA / R&A) |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **Massa ($m$)** | $430\text{ g}$ ($0,430\text{ kg}$) | $420\text{ g}$ ($0,420\text{ kg}$) | $600\text{ g}$ ($0,600\text{ kg}$) | $2,70\text{ g}$ ($0,0027\text{ kg}$) | $45,6\text{ g}$ ($0,0456\text{ kg}$) |
-| **Raio ($R$) e Circunferência** | $11,0\text{ cm}$ ($C = 69,1\text{ cm}$) | $10,03\text{ cm}$ ($C = 63,0\text{ cm}$) | $12,0\text{ cm}$ ($C = 75,4\text{ cm}$) | $2,00\text{ cm}$ ($C = 12,57\text{ cm}$) | $2,135\text{ cm}$ ($C = 13,41\text{ cm}$) |
-| **Rebote Queda 2m (c/ Ar)** | **$1,35\text{--}1,55\text{ m}$** | **$0,55\text{--}0,65\text{ m}$** | **$1,05\text{--}1,25\text{ m}$** | **$0,95\text{--}1,20\text{ m}$** ($1,04\text{ m}$, ITTF $30,5\text{cm} \to 25\text{cm}$) | **$1,30\text{--}1,45\text{ m}$** ($1,37\text{ m}$, USGA $e \approx 0,838$) |
-| **Duração do Choque ($t_c$)** | $\approx 9,5\text{ ms}$ | $\approx 10,6\text{--}12,1\text{ ms}$ | $\approx 10,5\text{--}11,5\text{ ms}$ | $\approx 0,67\text{--}0,70\text{ ms}$ | $\approx 0,45\text{--}0,55\text{ ms}$ ($0,50\text{ ms}$) |
-| **Rigidez / Deformação ($k$)** | $195.000\text{ N/m}^{1,38}$ | $245.000\text{ N/m}^{1,34}$ | $185.000\text{ N/m}^{1,30}$ | $60.000\text{ N/m}$ (Flambagem de casca oca) | $1.850.000\text{ N/m}$ (Núcleo viscoelástico sólido) |
-| **Pressão Nominal ($P$)** | $0,90\text{ bar}$ ($13,1\text{ psi}$) | $0,70\text{ bar}$ ($10,1\text{ psi}$) | $0,55\text{ bar}$ ($8,0\text{ psi}$) | Não pressurizada (`NonPressurized`) | Não pressurizada (`NonPressurized`) |
-| **Coeficiente de Rolamento ($C_{rr}$)** | $0,008$ (liso) / $0,050$ (grama) | $0,032$ (quadra indoor) | $0,025$ (parquet de madeira) | $0,005$ (mesa de jogo ITTF) | $0,005$ (piso liso) / $0,120$ (putting green) |
-| **Cores e Visual 3D** | Branco c/ gomos pretos | Amarelo vibrante c/ azul | Laranja/terracota c/ canais pretos | Branco opaco fosco ITTF 3 estrelas | Branco pérola brilhante PBR c/ covinhas |
+| Propriedade Física | Futebol de Campo (Size 5) | Futsal Oficial (Size 4) | Basquete Oficial (Size 7) | Tênis de Mesa / Ping-Pong (ITTF 40+) | Golfe Oficial (USGA / R&A) | Tênis de Campo (ITF Type 2) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Massa ($m$)** | $430\text{ g}$ ($0,430\text{ kg}$) | $420\text{ g}$ ($0,420\text{ kg}$) | $600\text{ g}$ ($0,600\text{ kg}$) | $2,70\text{ g}$ ($0,0027\text{ kg}$) | $45,6\text{ g}$ ($0,0456\text{ kg}$) | $57,7\text{ g}$ ($0,0577\text{ kg}$) |
+| **Raio ($R$) e Circunferência** | $11,0\text{ cm}$ ($C = 69,1\text{ cm}$) | $10,03\text{ cm}$ ($C = 63,0\text{ cm}$) | $12,0\text{ cm}$ ($C = 75,4\text{ cm}$) | $2,00\text{ cm}$ ($C = 12,57\text{ cm}$) | $2,135\text{ cm}$ ($C = 13,41\text{ cm}$) | $3,35\text{ cm}$ ($C = 21,05\text{ cm}$) |
+| **Rebote Queda 2m (c/ Ar)** | **$1,35\text{--}1,55\text{ m}$** | **$0,55\text{--}0,65\text{ m}$** | **$1,05\text{--}1,25\text{ m}$** | **$0,95\text{--}1,20\text{ m}$** ($1,04\text{ m}$, ITTF $30,5\text{cm} \to 25\text{cm}$) | **$1,30\text{--}1,45\text{ m}$** ($1,37\text{ m}$, USGA $e \approx 0,838$) | **$1,00\text{--}1,20\text{ m}$** ($1,15\text{ m}$, ITF $2,54\text{m} \to 1,41\text{m}$) |
+| **Duração do Choque ($t_c$)** | $\approx 9,5\text{ ms}$ | $\approx 10,6\text{--}12,1\text{ ms}$ | $\approx 10,5\text{--}11,5\text{ ms}$ | $\approx 0,67\text{--}0,70\text{ ms}$ | $\approx 0,45\text{--}0,55\text{ ms}$ ($0,50\text{ ms}$) | $\approx 5,0\text{--}6,0\text{ ms}$ ($5,39\text{ ms}$) |
+| **Rigidez / Deformação ($k$)** | $195.000\text{ N/m}^{1,38}$ | $245.000\text{ N/m}^{1,34}$ | $185.000\text{ N/m}^{1,30}$ | $60.000\text{ N/m}$ (Flambagem de casca oca) | $1.850.000\text{ N/m}$ (Núcleo viscoelástico sólido) | $62.000\text{ N/m}^{1,30}$ (Membrana elastomérica) |
+| **Pressão Nominal ($P$)** | $0,90\text{ bar}$ ($13,1\text{ psi}$) | $0,70\text{ bar}$ ($10,1\text{ psi}$) | $0,55\text{ bar}$ ($8,0\text{ psi}$) | Não pressurizada (`NonPressurized`) | Não pressurizada (`NonPressurized`) | $0,83\text{ bar}$ ($12,0\text{ psi}$) |
+| **Coeficiente de Rolamento ($C_{rr}$)** | $0,008$ (liso) / $0,050$ (grama) | $0,032$ (quadra indoor) | $0,025$ (parquet de madeira) | $0,005$ (mesa de jogo ITTF) | $0,005$ (piso liso) / $0,120$ (putting green) | $0,028$ (hard court) / $0,055$ (saibro) |
+| **Cores e Visual 3D** | Branco c/ gomos pretos | Amarelo vibrante c/ azul | Laranja/terracota c/ canais pretos | Branco opaco fosco ITTF 3 estrelas | Branco pérola brilhante PBR c/ covinhas | Amarelo fluorescente c/ costura branca |
 
 ---
 
 ## 6. Onde Editar os Valores Definitivos no Código
 
 Depois de encontrar no teclado (`F1..F6`) o comportamento idêntico aos vídeos:
-- **[`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs):** Contém as constantes e tabelas `CANONICAL_FOOTBALL`, `CANONICAL_FUTSAL`, `CANONICAL_BASKETBALL`, `CANONICAL_TABLE_TENNIS`, `CANONICAL_GOLF`, e as respectivas LUTs de COR e arrasto.
+- **[`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs):** Contém as constantes e tabelas `CANONICAL_FOOTBALL`, `CANONICAL_FUTSAL`, `CANONICAL_BASKETBALL`, `CANONICAL_TABLE_TENNIS`, `CANONICAL_GOLF`, `CANONICAL_TENNIS`, e as respectivas LUTs de COR e arrasto.
 - **[`src/physics/solver.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/solver.rs):** Contém todas as equações de aerodinâmica (`evaluate_aerodynamics`), colisão oblíqua e impulso (`resolve_oblique_impact`), contato contínuo viscoelástico (`resolve_continuous_contact`) e rolamento (`step_ground_rolling_and_sleep`).
 - **[`src/physics/interactor.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/interactor.rs):** Contém as propriedades de interação de Adulto/Criança, partes do pé, raquete e taco.
 

@@ -415,5 +415,26 @@ mod tests {
         assert_eq!(profile.mass, 0.04560);
         assert_eq!(profile.radius, 0.02135);
     }
+
+    /// 11. TESTE NORMATIVO ITF TÊNIS DE CAMPO (Rebote 0.98..1.18m de 2.0m, R=3.35cm, M=57.7g, tc ~ 5.5ms)
+    #[test]
+    fn test_tennis_normative_drop_and_ai_suite() {
+        let profile = &CANONICAL_TENNIS;
+        let report = run_ai_calibration_suite(profile);
+        report.print_ai_summary();
+        assert!(
+            report.overall_score_pct >= 85.0,
+            "Score geral de calibração para Tênis deve ser >= 85%, obtido {:.1}%",
+            report.overall_score_pct
+        );
+        let m_rebound = report.metrics.iter().find(|m| m.id == "fifa_2m_rebound").unwrap();
+        assert!(
+            m_rebound.measured_value >= 0.98 && m_rebound.measured_value <= 1.18,
+            "Rebote da bola de Tênis em queda de 2.0m deve ficar entre 0.98m e 1.18m: {:.4} m",
+            m_rebound.measured_value
+        );
+        assert_eq!(profile.mass, 0.05770);
+        assert_eq!(profile.radius, 0.03350);
+    }
 }
 

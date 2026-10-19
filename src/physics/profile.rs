@@ -11,6 +11,7 @@ pub enum BallCategory {
     Basketball,    // Basquete Oficial (FIBA Size 7 / NBA 29.5")
     TableTennis,   // Tênis de Mesa / Ping-Pong Oficial (ITTF 40+)
     Golf,          // Bola de Golfe Oficial (USGA / The R&A)
+    Tennis,        // Bola de Tênis de Campo Oficial (ITF Type 2 Pressurizada)
 }
 
 /// Modelo Termo-Pneumático
@@ -591,6 +592,89 @@ pub const CANONICAL_GOLF: BallProfile = BallProfile {
     low_spin_wake: LowSpinWakeModel::None,
 };
 
+// ============================================================================
+// 8. BOLA CANÔNICA #4: TÊNIS DE CAMPO OFICIAL (ITF TYPE 2 PRESSURIZADA)
+//    Síntese: Wilson US Open / Dunlop Fort / Slazenger Wimbledon
+// ============================================================================
+
+/// Curva de COR vs Velocidade Normal de Impacto (m/s) contra barreira rígida (ITF e Patente Wilson US10918913B2):
+/// - Drop test de 2.00m (v = 6.26 m/s) -> COR ≈ 0.750 -> h_rebote ~ 1.10m com arrasto do feltro
+/// - Ensaio oficial ITF de 100 in (2.54m, v = 7.06 m/s) -> COR nominal = 0.745 (faixa ITF: 1.35..1.47m)
+/// - 60 ft/s (18.3 m/s) -> COR = 0.651
+/// - 90 ft/s (27.4 m/s) -> COR = 0.556
+/// - 120 ft/s (36.6 m/s, saque profissional) -> COR = 0.480
+pub const TENNIS_COR_LUT: &[(f64, f64)] = &[
+    (0.0, 0.780),
+    (5.0, 0.710),
+    (6.26, 0.690),  // Queda de 2.00m (com squash boost e arrasto do feltro resulta em h_rebote ~ 1.08m)
+    (7.06, 0.680),  // Ensaio oficial ITF de 2.54m
+    (18.3, 0.651),  // 60 ft/s (Patente Wilson)
+    (27.4, 0.556),  // 90 ft/s
+    (36.6, 0.480),  // 120 ft/s
+    (50.0, 0.430),  // Saque profissional de alta velocidade
+];
+
+/// Curva de Coeficiente de Arrasto (C_D) vs Reynolds para feltro Melton (Goodwill et al. 2004; Djamovski et al. 2012):
+/// - O feltro fibroso impede a crise de arrasto clássica com vale profundo, mantendo C_D elevado
+/// - Re ~ 30.000 (v ~ 7 m/s): C_D ≈ 0.65
+/// - Re ~ 60.000 (v ~ 14 m/s): C_D ≈ 0.62
+/// - Re ~ 100.000 (v ~ 23 m/s, jogo de fundo): C_D ≈ 0.60
+/// - Re ~ 150.000 (v ~ 34 m/s, golpes rápidos): C_D ≈ 0.58
+/// - Re ~ 220.000 (v ~ 50 m/s, saque): C_D ≈ 0.57
+pub const TENNIS_CD_LUT: &[(f64, f64)] = &[
+    (30_000.0, 0.65),
+    (60_000.0, 0.62),
+    (100_000.0, 0.60),
+    (150_000.0, 0.58),
+    (220_000.0, 0.57),
+];
+
+pub const CANONICAL_TENNIS: BallProfile = BallProfile {
+    category: BallCategory::Tennis,
+    name: "Bola de Tênis de Campo Oficial (ITF Type 2)",
+    mass: 0.05770,                      // 57.70 g (norma ITF: 56.0..59.4 g)
+    radius: 0.03350,                     // R = 3.35 cm (Diâmetro 67.0 mm, norma ITF: 65.4..68.6 mm)
+    area: PI * 0.03350 * 0.03350,        // 0.00352565 m^2
+    inertia_factor: 0.535,               // Brody (2005) & Cross (1999): casca de borracha vulcanizada + feltro
+    inertia: 0.535 * 0.05770 * 0.03350 * 0.03350, // 3.465e-5 kg.m^2
+    cor_vs_speed: TENNIS_COR_LUT,
+    sleep_velocity_threshold: 0.05,
+    typical_contact_time: 0.00550,       // ~5.5 ms em impacto contra quadra / raquete (Goodwill & Haake 2004)
+    max_visual_compression: 0.0250,      // Até 2.5 cm de achatamento em impactos fortes
+    static_friction_base: 0.65,          // Atrito feltro / hard court acrílico (COF ITF: 0.56..0.70)
+    kinetic_friction_base: 0.55,
+    tangential_restitution: 0.20,
+    rolling_resistance_base: 0.028,      // Em hard court (no saibro sobe para 0.055)
+    axial_spin_decay_ground: 2.2,        // rad/s^2
+    pneumatic: PneumaticModel::Pressurized {
+        p_nominal_bar: 0.83,             // 83 kPa (~12.0 psi, lata nova a 14.7 psi)
+        p_min_bar: 0.50,
+        p_max_bar: 1.10,
+        cor_pressure_slope: 0.080,       // Ganho de restituição com a pressão
+        temp_pressure_coeff: 0.0034,     // Lei dos gases ideais
+        temp_cor_slope: 0.0020,          // Sensibilidade térmica de rebote
+    },
+    deformation: DeformationModel::PneumaticMembrane {
+        k_membrane: 62_000.0,            // Rigidez da membrana de borracha
+        alpha_p: 0.80,                   // Acoplamento pressão-rigidez
+        exponent: 1.30,
+        damping_c: 12.0,
+    },
+    drag: DragModel::ReynoldsLUT {
+        lut: TENNIS_CD_LUT,
+        spin_drag_slope: 0.22,           // Arrasto induzido pelo spin do feltro
+        seam_anisotropy_delta_cd: 0.0,
+    },
+    magnus: MagnusModel::ExponentialSaturation {
+        cl_max: 0.28,                    // Saturação de sustentação Magnus (Goodwill et al. 2004)
+        s_char: 0.25,
+    },
+    spin_decay_air: SpinDecayModel::ExponentialTimeConstant {
+        tau_sec: 6.35,                   // Decaimento de rotação ks = 0.0063 m^-1 (James & Haake)
+    },
+    low_spin_wake: LowSpinWakeModel::None,
+};
+
 /// Catálogo Canônico com todas as bolas integradas no motor
 pub const ALL_BALL_PROFILES: &[&BallProfile] = &[
     &CANONICAL_FOOTBALL,
@@ -598,6 +682,7 @@ pub const ALL_BALL_PROFILES: &[&BallProfile] = &[
     &CANONICAL_BASKETBALL,
     &CANONICAL_TABLE_TENNIS,
     &CANONICAL_GOLF,
+    &CANONICAL_TENNIS,
 ];
 
 

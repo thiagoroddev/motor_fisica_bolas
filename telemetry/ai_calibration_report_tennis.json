@@ -1,0 +1,108 @@
+{
+"ball_name": "Bola de Tênis de Campo Oficial (ITF Type 2)",
+"status": "CALIBRATED_FIFA_PASS",
+"overall_score_pct": 97.94,
+"total_tests": 8,
+"passed_tests": 8,
+"metrics": [
+{
+"id": "fifa_2m_rebound",
+"description": "Rebote ITF Tênis 2.00m (Norma 0.98..1.20m)",
+"target_nominal": 1.1200,
+"tolerance_min": 0.9800,
+"tolerance_max": 1.2000,
+"measured": 1.1519,
+"unit": "m",
+"passed": true,
+"error_pct": 2.85,
+"weight": 25.0
+},
+{
+"id": "fifa_2m_contact_time",
+"description": "Tempo de Contato Contínuo 2m",
+"target_nominal": 5.5000,
+"tolerance_min": 4.0000,
+"tolerance_max": 7.0000,
+"measured": 5.3936,
+"unit": "ms",
+"passed": true,
+"error_pct": 1.93,
+"weight": 15.0
+},
+{
+"id": "fifa_2m_compression",
+"description": "Compressao Maxima na Queda 2m",
+"target_nominal": 1.0500,
+"tolerance_min": 0.8000,
+"tolerance_max": 1.6000,
+"measured": 1.0102,
+"unit": "cm",
+"passed": true,
+"error_pct": 3.79,
+"weight": 10.0
+},
+{
+"id": "fifa_cold_5c_rebound",
+"description": "Rebote Camara Fria 5°C (ITF Pressurizada)",
+"target_nominal": 0.8600,
+"tolerance_min": 0.7800,
+"tolerance_max": 0.9400,
+"measured": 0.8514,
+"unit": "m",
+"passed": true,
+"error_pct": 1.00,
+"weight": 10.0
+},
+{
+"id": "high_drop_10m_rebound",
+"description": "Rebote em Queda Alta 10m",
+"target_nominal": 5.3000,
+"tolerance_min": 4.0000,
+"tolerance_max": 6.0000,
+"measured": 5.2764,
+"unit": "m",
+"passed": true,
+"error_pct": 0.45,
+"weight": 15.0
+},
+{
+"id": "high_drop_10m_peak_accel",
+"description": "Pico de Aceleracao na Volta (10m)",
+"target_nominal": 1600.0000,
+"tolerance_min": 800.0000,
+"tolerance_max": 2500.0000,
+"measured": 1507.7484,
+"unit": "G",
+"passed": true,
+"error_pct": 5.77,
+"weight": 10.0
+},
+{
+"id": "magnus_curve_22m",
+"description": "Desvio Lateral Curva Magnus a 22m",
+"target_nominal": 0.7500,
+"tolerance_min": 0.4500,
+"tolerance_max": 1.1500,
+"measured": 0.7830,
+"unit": "m",
+"passed": true,
+"error_pct": 4.40,
+"weight": 15.0
+},
+{
+"id": "turf_stopping_distance",
+"description": "Distancia Parada Hard Court Passe 10m/s (c/ Feltro)",
+"target_nominal": 44.0000,
+"tolerance_min": 32.0000,
+"tolerance_max": 56.0000,
+"measured": 43.8070,
+"unit": "m",
+"passed": true,
+"error_pct": 0.44,
+"weight": 10.0
+}
+],
+"suggestions_for_ai": [
+
+]
+}
