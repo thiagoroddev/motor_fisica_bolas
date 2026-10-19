@@ -57,61 +57,130 @@ pub const GOLF_CD_LUT: &[(f64, f64)] = &[
 
 ---
 
-## 3. Demonstração Numérica das Equações Físicas no Código
+## 3. Fórmulas que Incidem no Golfe e Valores Aplicados
 
-### 1. Força Gravitacional
-$$\vec{F}_g = m \vec{g} = 0,04560\text{ kg} \times (-9,80665\text{ m/s}^2)\hat{j} = -0,4472\text{ N}\hat{j}$$
-
-### 2. Força de Arrasto Aerodinâmico e Crise das Covinhas
-Para uma velocidade de $v = 40\text{ m/s}$ ao nível do mar ($\rho = 1,204\text{ kg/m}^3$):
-$$Re = \frac{1,204 \times 40 \times 0,04270}{1,81 \times 10^{-5}} \approx 113\,850$$
-Na tabela `GOLF_CD_LUT`, em $Re \approx 114\,000$, $C_D \approx 0,225$:
-$$q_{\text{dyn}} = \frac{1}{2} \rho v^2 A = 0,5 \times 1,204 \times 1600 \times 0,001432 \approx 1,3793\text{ N}$$
-$$F_{\text{drag}} = q_{\text{dyn}} \cdot C_D = 1,3793 \times 0,225 \approx 0,310\text{ N}$$
-Desaceleração decorrente:
-$$a_{\text{drag}} = \frac{F_{\text{drag}}}{m} = \frac{0,310}{0,0456} \approx 6,80\text{ m/s}^2 \approx 0,69\text{ G}$$
-*(Sem covinhas, uma esfera lisa teria $C_D \approx 0,50$, sofrendo $F_{\text{drag}} \approx 0,69\text{ N} \to 1,54\text{ G}$, perdendo até 50% de distância).*
-
-### 3. Força de Sustentação Magnus com Saturação
-Em lançamento com *driver* ($v = 65\text{ m/s}$, *backspin* $\omega = 280\text{ rad/s} \approx 2674\text{ rpm}$):
-$$S = \frac{\omega R}{v} = \frac{280 \times 0,02135}{65} \approx 0,09197$$
-No modelo `ExponentialSaturation` com $C_{L,\max} = 0,30$ e $s_{\text{char}} = 0,18$:
-$$C_L = 0,30 \times \left(1 - e^{-0,09197 / 0,18}\right) = 0,30 \times (1 - e^{-0,511}) = 0,30 \times 0,400 \approx 0,120$$
-$$q_{\text{dyn}} = 0,5 \times 1,204 \times 65^2 \times 0,001432 \approx 3,642\text{ N}$$
-$$F_{\text{Magnus}} = q_{\text{dyn}} \cdot C_L = 3,642 \times 0,120 \approx 0,437\text{ N}$$
-Aceleração vertical de sustentação:
-$$a_{\text{lift}} = \frac{0,437}{0,0456} \approx 9,58\text{ m/s}^2 \approx 0,98\text{ G}$$
-*(A força de sustentação anula quase $100\%$ do peso da bola durante a fase inicial do voo, gerando a trajetória ascendente planada típica do golfe).*
-
-### 4. Contato Viscoelástico Normal Contínuo (`SolidViscoelasticCore`)
-Em queda de 2,00m ($v_n \approx 6,26\text{ m/s}$):
-$$E_{\text{kin}} = \frac{1}{2} m v_n^2 = 0,5 \times 0,0456 \times 39,22 \approx 0,894\text{ J}$$
-Com rigidez de contato secante linear $k_{\text{secant}} = 1\,850\,000\text{ N/m}$ e expoente $n = 1,0$ (Allen et al. 2012):
-$$\delta_{\max} = \sqrt{\frac{m v_n^2}{k}} = \sqrt{\frac{2 \times 0,894}{1\,850\,000}} \approx 0,00098\text{ m} \approx 0,98\text{ mm} \approx 0,10\text{ cm}$$
-Força elástica máxima de pico:
-$$F_{\text{peak}} = k \cdot \delta_{\max} \approx 1\,850\,000 \times 0,00098 \approx 1813\text{ N}$$
-Duração analítica do contato:
-$$t_c = \pi \sqrt{\frac{m}{k}} = \pi \sqrt{\frac{0,0456}{1\,850\,000}} \approx 0,493\text{ ms} \approx 500\text{ \mu s}$$
-*(O valor medido na simulação contínua a 240 Hz com 4 sub-steps resultou em $t_c = 0,535\text{ ms}$, perfeitamente dentro da faixa experimental de $450\text{--}550\text{ \mu s}$).*
-
-### 5. Decaimento de Rotação no Ar
-Equação governante em voo livre com constante de tempo $\tau = 22,2\text{ s}$ ($\lambda = 0,045\text{ s}^{-1}$):
-$$\omega(t) = \omega_0 \cdot e^{-0,045\,t}$$
-- Em $t = 1\text{ s}$: retém $95,6\%$ do spin inicial.
-- Em $t = 5\text{ s}$ (final de um voo longo de driver): retém $79,8\%$ do spin inicial.
-
-### 6. Rolamento no *Green*
-Com $C_{rr} = 0,120$ sobre grama de green aparada (Penner):
-$$a_{\text{roll}} = -\frac{5}{7} \rho_{\text{roll}} g = -\frac{5}{7} \times 0,120 \times 9,80665 \approx -0,84\text{ m/s}^2$$
-Para uma tacada de putt a $v_0 = 3,0\text{ m/s}$:
-$$d_{\text{stop}} = \frac{v_0^2}{2 |a_{\text{roll}}|} = \frac{9,0}{2 \times 0,84} \approx 5,35\text{ m}$$
+Abaixo está o detalhamento matemático das equações avaliadas pelo solver físico para a bola de golfe oficial competitiva:
 
 ---
 
-## 4. Auditoria de Conformidade com o Motor
+### 1. Força Gravitacional
+* **Fórmula:** $\vec{F}_g = m \vec{g}$
+* **Valores Aplicados:**
+  $$\vec{F}_g = 0,04560 \cdot (0,\, -9,80665,\, 0) = (0,\, \mathbf{-0,44718},\, 0)\text{ N}$$
+* *Nota:* A massa de $45,6\text{ g}$ combinada com o pequeno raio de $21,35\text{ mm}$ confere à bola alta densidade seccional ($m/A \approx 31,84\text{ kg/m}^2$), garantindo alta penetração e excelente conservação de quantidade de movimento no ar.
 
-- [x] Raio $R = 0,02135\text{ m}$ e diâmetro $D = 42,70\text{ mm}$ atendem $\ge 42,67\text{ mm}$ da USGA.
-- [x] Massa $m = 0,04560\text{ kg}$ atende $\le 45,93\text{ g}$ da USGA.
-- [x] COR nominal a $43,8\text{ m/s}$ ($0,762$) dentro da faixa das bolas de calibração USGA/R&A ($0,758\text{ a }0,792$).
-- [x] Tempo de contato sub-milissegundo ($\approx 0,50\text{ ms}$) validado pelo solver Velocity-Verlet.
-- [x] Crise de arrasto das covinhas reproduzida por `ReynoldsLUT`.
+---
+
+### 2. Força de Arrasto Aerodinâmico e Crise Induzida pelas Covinhas (*Dimples*)
+* **Fórmulas:**
+  $$Re = \frac{\rho_{\text{ar}} v_{\text{rel}} D}{\mu_{\text{ar}}}$$
+  $$C_D = \text{LUT}(Re) + \text{spin\_drag\_slope} \cdot S_p$$
+  $$\vec{F}_{\text{drag}} = - \frac{1}{2} \rho_{\text{ar}} A v_{\text{rel}}^2 C_D \hat{v}_{\text{rel}}$$
+* **Valores Aplicados:**
+  * $\rho_{\text{ar}} = 1,204\text{ kg/m}^3$, $\mu_{\text{ar}} = 1,81 \times 10^{-5}\text{ Pa}\cdot\text{s}$
+  * $A = 0,0014320\text{ m}^2$ (logo $\frac{1}{2}\rho A = \mathbf{0,00086206}\text{ kg/m}$)
+  * $\text{spin\_drag\_slope} = \mathbf{0,10}$
+* **Exemplo Numérico:**
+  * Em uma tacada de saída com driver a $v = 65,0\text{ m/s}$ ($234\text{ km/h}$) com backspin moderado de $\omega = 280\text{ rad/s}$ ($2674\text{ RPM}$):
+    * $Re = \frac{1,204 \cdot 65 \cdot 0,04270}{1,81 \times 10^{-5}} \approx 184\,890$
+    * Na tabela `GOLF_CD_LUT`, em regime supercrítico, $C_{D,\text{base}} \approx 0,252$ (Lyu et al. 2018)
+    * $S_p = \frac{\omega R}{v} = \frac{280 \cdot 0,02135}{65,0} = 0,09197$
+    * $C_D = 0,252 + (0,10 \cdot 0,09197) = \mathbf{0,2612}$
+    * $\|\vec{F}_{\text{drag}}\| = 0,00086206 \cdot (65,0)^2 \cdot 0,2612 = \mathbf{0,9513\text{ N}}$
+    * **Desaceleração resultante:** $a = \frac{0,9513}{0,0456} = \mathbf{20,86\text{ m/s}^2} \approx \mathbf{2,13\text{ G}}$.
+    * *(Sem o efeito das covinhas, uma esfera lisa teria $C_D \approx 0,50 \implies a_{\text{drag}} \approx 4,2\text{ G}$, perdendo mais de $100\text{ metros}$ de alcance total).*
+
+---
+
+### 3. Força de Sustentação Magnus com Saturação (Trajetória Planada de Driver)
+* **Fórmula:**
+  $$C_L = C_{L,\max} \left(1 - e^{-S_{p,\perp} / s_{\text{char}}}\right)$$
+  $$\vec{F}_{\text{Magnus}} = \frac{1}{2} \rho_{\text{ar}} A v_{\text{rel}}^2 C_L \frac{\vec{\omega}_{\perp} \times \vec{v}_{\text{rel}}}{\|\vec{\omega}_{\perp} \times \vec{v}_{\text{rel}}\|}$$
+* **Valores Aplicados:**
+  * $C_{L,\max} = \mathbf{0,30}$
+  * $s_{\text{char}} = \mathbf{0,18}$
+* **Exemplo Numérico:**
+  * Para a tacada de driver ($v = 65,0\text{ m/s}$, backspin $\omega = 280\text{ rad/s}$, $S_p = 0,09197$):
+    * $C_L = 0,30 \cdot (1 - e^{-0,09197 / 0,18}) = 0,30 \cdot (1 - e^{-0,5109}) = 0,30 \cdot (1 - 0,600) = \mathbf{0,1200}$
+    * $\|\vec{F}_{\text{Magnus}}\| = 0,00086206 \cdot (65,0)^2 \cdot 0,1200 = \mathbf{0,4371\text{ N}}$
+    * Como o vetor $\vec{\omega} \times \vec{v}$ aponta para cima, a aceleração de sustentação é:
+      $$a_{\text{lift}} = \frac{0,4371}{0,0456} \approx \mathbf{9,585\text{ m/s}^2} \approx \mathbf{0,98\text{ G}}$$
+    * **Efeito Físico:** A sustentação Magnus anula **$97,7\%$ do peso da bola**, permitindo a clássica trajetória planada ("hang time" prolongado de mais de $5\text{ a }6\text{ segundos}$ no ar).
+
+---
+
+### 4. Decaimento de Rotação no Ar
+* **Fórmula:**
+  $$\frac{d\vec{\omega}}{dt} = - \frac{\vec{\omega}}{\tau_{\text{sec}}} \quad (\tau_{\text{sec}} = \mathbf{22,2\text{ s}})$$
+* **Valores Aplicados:**
+  * Em $t = 1,0\text{ s}$: a bola retém $e^{-1/22,2} \approx \mathbf{95,6\%}$ do spin inicial.
+  * Em $t = 5,0\text{ s}$ (final da parábola descendente de um drive): retém $e^{-5/22,2} \approx \mathbf{79,8\%}$ da rotação inicial ($\sim 2135\text{ RPM}$ remanescentes para o quique e parada no fairway).
+
+---
+
+### 5. Contato Viscoelástico de Núcleo Sólido (`SolidViscoelasticCore`)
+* **Fórmulas:**
+  $$F_n(\delta, \dot{\delta}) = k_{\text{secant}} \cdot \delta + c \cdot \delta \cdot \dot{\delta}$$
+  $$t_c \approx \pi \sqrt{\frac{m}{k_{\text{secant}}}}$$
+* **Valores Aplicados:**
+  * $k_{\text{secant}} = \mathbf{1.850.000,0\text{ N/m}}$ (Allen et al. 2012)
+  * Duração calculada do choque:
+    $$t_c = \pi \sqrt{\frac{0,04560}{1\,850\,000}} \approx \mathbf{0,493\text{ ms}} = \mathbf{493\text{ \mu s}}$$
+  * Na integração numérica a $240\text{ Hz}$ com 4 sub-passos do Velocity-Verlet, o tempo de contato medido é de **$0,535\text{ ms}$**, reproduzindo perfeitamente os $430\text{ a }620\text{ \mu s}$ aferidos em transdutores de força da USGA e Bridgestone Calibration Ball.
+
+---
+
+### 6. Deformação Elástica Máxima e Squash na GPU
+* **Fórmulas:**
+  $$\delta_{\max} = \min\left(0,0090,\, \sqrt{\frac{m v_n^2}{k_{\text{secant}}}}\right)$$
+* **Valores Aplicados:**
+  * Limite elástico máximo: $\delta_{\max} = \mathbf{0,0090\text{ m}} = \mathbf{9,0\text{ mm}}$ ($\approx 21\%$ do diâmetro da bola).
+* **Exemplo Numérico:** Em queda padronizada de $2,00\text{ m}$ ($v_n \approx 6,26\text{ m/s} \implies E_k = 0,894\text{ J}$):
+  $$\delta = \sqrt{\frac{2 \cdot 0,894}{1850000}} \approx \mathbf{0,98\text{ mm}}$$
+  Força de pico no aço: $F_{\text{peak}} \approx 1850000 \cdot 0,00098 \approx \mathbf{1813\text{ N}}$ (quase $200\text{ kgf}$ de pressão instantânea).
+
+---
+
+### 7. Impacto Oblíquo, Loft do Taco e Atrito Tangencial
+* **Fórmulas:**
+  $$\vec{J}_n = (1 + e) v_{n,\text{aprox}} m_{\text{eff},n} \hat{n}$$
+  $$\vec{J}_t = - \min\left((1 + e_t) v_t m_{\text{eff},t},\, \mu_k \|\vec{J}_n\|\right) \hat{t}$$
+  $$\Delta \vec{\omega} = \frac{\vec{b} \times (\vec{J}_n + \vec{J}_t)}{I}$$
+* **Valores Aplicados:**
+  * Momento de inércia: $I = \mathbf{8,50 \times 10^{-6}\text{ kg}\cdot\text{m}^2}$ ($\alpha = 0,409$, esfera sólida)
+  * Face do Taco Metálico (Titanium / Aço Groovado): $\mu_s \approx \mathbf{0,40}$, $\mu_k \approx \mathbf{0,28}$, $e_t \approx \mathbf{0,15}$
+  * Concreto / Aço Liso: $\mu_s = 0,35$, $\mu_k = 0,25$, $e_t = 0,05$
+* **Efeito:** Em ferros curtos e wedges com loft de $45^\circ\text{ a }60^\circ$, a grande força tangencial de atrito nas ranhuras converte o impulso oblíquo em rotação dorsal colossal ($\Delta \omega > 800\text{ rad/s} \approx 8000\text{ RPM}$), permitindo o efeito *backspin bite* onde a bola quica e puxa para trás no green.
+
+---
+
+### 8. Transição Deslizamento-para-Rolamento (Slip-to-Roll) e Rolamento no Green
+* **Fórmulas:**
+  $$\Delta v_{\text{slip-to-roll}} = \frac{v_{\text{slip}}}{1 + \frac{1}{\alpha}} = \frac{v_{\text{slip}}}{1 + \frac{1}{0,409}} = \frac{v_{\text{slip}}}{3,445} = \mathbf{0,2903 \cdot v_{\text{slip}}}$$
+  $$a_{\text{frenagem, green}} = C_{rr} g = 0,120 \cdot 9,80665 = \mathbf{1,1768\text{ m/s}^2}$$
+  $$a_{\text{frenagem, concreto}} = C_{rr} g = 0,005 \cdot 9,80665 = \mathbf{0,0490\text{ m/s}^2}$$
+* **Valores Aplicados:**
+  * $C_{rr,\text{green}} = \mathbf{0,120}$ (grama fina aparada por Penner), $C_{rr,\text{piso}} = \mathbf{0,005}$.
+* **Cálculo da Tacada de Putt:**
+  * Uma tacada de putt a $v_0 = 3,0\text{ m/s}$ no green rola sofrendo desaceleração de $1,18\text{ m/s}^2$ e para suavemente em:
+    $$d_{\text{stop}} = \frac{v_0^2}{2 a} = \frac{9,0}{2 \cdot 1,1768} \approx \mathbf{3,82\text{ metros}}$$ (alinhado a greens médios com Stimpmeter 10–11).
+
+---
+
+### 9. Detecção Contínua de Colisão Esfera-Plano (CCD Analítico)
+* **Fórmula do Avanço Analítico:**
+  $$t^* = - \frac{(\hat{n} \cdot \vec{x}_0 - d) - R}{\hat{n} \cdot \vec{v}}$$
+* **Garantia:** Em saídas de driver a $70\text{ m/s}$ ($252\text{ km/h}$), a bola desloca-se $29,2\text{ cm}$ por frame a $240\text{ Hz}$ (quase 7 vezes seu próprio diâmetro). O CCD contínuo intercepta planos e obstáculos exatamente no milésimo de segundo correto.
+
+---
+
+## 4. Guia Rápido de Auditoria: O que Mudar para Ajustar o Golfe?
+
+| O que você quer alterar no Golfe? | Variável no Código | Arquivo e Linhas | Como testar ao vivo no 3D |
+| :--- | :--- | :--- | :--- |
+| **A bola quica fora da norma USGA (43,8m/s -> e = 0,762)** | Ajustar o ponto de $43,8\text{ m/s}$ no LUT | [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) (`GOLF_COR_LUT`) | Ajuste para `0.762` |
+| **O voo de driver tem pouca sustentação planada** | Aumentar $C_{L,\max}$ do Magnus | [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) (`cl_max`) | Aumentar de `0.30` para `0.34` |
+| **A tacada de saída freia muito rápido no ar** | Reduzir o vale da drag crisis no LUT | [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) (`GOLF_CD_LUT`) | Ajustar ponto de 100k Re para `0.20` |
+| **A bola corre longe demais no putt** | Aumentar o atrito de rolamento no green | [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) (`rolling_resistance_base`) | Aumentar para `0.140` |
+| **Alternar para o Golfe no simulador** | Alternar índice de bola ativa | Teclas interativas | Pressione **`[B]`** ou selecione Golfe |
+

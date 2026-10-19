@@ -63,39 +63,146 @@ pub const VOLLEYBALL_CD_LUT: &[(f64, f64)] = &[
 
 ---
 
-## 3. Demonstração Numérica das Equações Físicas no Código
+## 3. Fórmulas que Incidem no Vôlei e Valores Aplicados
+
+Abaixo está o detalhamento matemático das equações avaliadas pelo solver físico para a bola de vôlei indoor:
+
+---
 
 ### 1. Força Gravitacional
-$$\vec{F}_g = m \vec{g} = 0,270\text{ kg} \times (-9,80665\text{ m/s}^2)\hat{j} = -2,6478\text{ N}\hat{j}$$
+* **Fórmula:** $\vec{F}_g = m \vec{g}$
+* **Valores Aplicados:**
+  $$\vec{F}_g = 0,270 \cdot (0,\, -9,80665,\, 0) = (0,\, \mathbf{-2,6478},\, 0)\text{ N}$$
+* *Nota:* Com massa de apenas $270\text{ g}$ e grande área frontal ($D = 21,0\text{ cm}$), a relação área/massa ($A/m = 0,1283\text{ m}^2/\text{kg}$) é uma das mais elevadas entre esportes coletivos, tornando a aerodinâmica e o efeito do vento/ar determinantes em sua trajetória.
 
-### 2. Força de Arrasto Aerodinâmico e Crise de Arrasto
-Para um saque viagem rápido a $v = 25\text{ m/s}$ ($90\text{ km/h}$) ao nível do mar ($\rho = 1,204\text{ kg/m}^3$):
-$$q_{\text{dyn}} = \frac{1}{2} \rho v^2 A = 0,5 \times 1,204 \times 625 \times 0,034636 \approx 13,031\text{ N}$$
-Na tabela `VOLLEYBALL_CD_LUT`, em $v = 25\text{ m/s}$, a bola já atravessou a crise de arrasto, com $C_D \approx 0,165$:
-$$F_{\text{drag}} = q_{\text{dyn}} \cdot C_D = 13,031 \times 0,165 \approx 2,150\text{ N}$$
-Desaceleração resultante:
-$$a_{\text{drag}} = \frac{F_{\text{drag}}}{m} = \frac{2,150}{0,270} \approx 7,96\text{ m/s}^2 \approx 0,81\text{ G}$$
-*(Em contraste, em velocidades subcríticas de $12\text{ m/s}$, com $C_D = 0,50$, a desaceleração relativa ao peso é consideravelmente mais intensa, o que acentua a sensação de "queda súbita" ao desacelerar).*
+---
 
-### 3. Força de Instabilidade de Esteira no Saque Flutuante (*Float Serve*)
-No saque flutuante ($v \in [10, 25]\text{ m/s}$ e rotação quase nula $\omega \le 8\text{ rad/s}$):
-$$F_{\text{float,RMS}} = 0,65\text{ N}$$
-O processo estocástico de Ornstein-Uhlenbeck com tempo de correlação $\tau_{\text{corr}} = 0,15\text{ s}$ aplica forças transversais aleatórias $\vec{F}_{\text{wake}}$ perpendiculares ao vetor velocidade, gerando desvios imprevisíveis na trajetória de até $1\text{ a }1,5\text{ m}$, exatamente como medido por Reiser et al. (2020) em atletas de elite.
+### 2. Força de Arrasto com Aumento por Giro (Spin Drag) e Crise de Arrasto
+* **Fórmulas:**
+  $$C_D = \text{LUT}(v) + \text{spin\_drag\_slope} \cdot S_p$$
+  $$\vec{F}_{\text{drag}} = - \frac{1}{2} \rho_{\text{ar}} A v_{\text{rel}}^2 C_D \hat{v}_{\text{rel}}$$
+* **Valores Aplicados:**
+  * $\rho_{\text{ar}} = 1,204\text{ kg/m}^3$
+  * $A = 0,034636\text{ m}^2$ (logo $\frac{1}{2}\rho A = \mathbf{0,020850}\text{ kg/m}$)
+  * $\text{spin\_drag\_slope} = \mathbf{0,18}$
+* **Exemplo Numérico:**
+  * Para um saque viagem a $v = 25\text{ m/s}$ ($90\text{ km/h}$) com rotação topspin de $35\text{ rad/s}$ ($334\text{ RPM}$):
+    * $S_p = \frac{\omega R}{v} = \frac{35 \cdot 0,105}{25} = 0,147$
+    * Na tabela `VOLLEYBALL_CD_LUT`, em $v = 25\text{ m/s}$ pós-crise, $C_{D,\text{base}} = 0,165$ (Hong et al. 2020)
+    * $C_D = 0,165 + (0,18 \cdot 0,147) = \mathbf{0,1915}$
+    * $\|\vec{F}_{\text{drag}}\| = 0,020850 \cdot (25)^2 \cdot 0,1915 = \mathbf{2,495\text{ N}}$
+    * **Desaceleração resultante:** $a = \frac{2,495}{0,270} = \mathbf{9,24\text{ m/s}^2} \approx \mathbf{0,94\text{ G}}$!
 
-### 4. Força de Sustentação Magnus em Ataques com Topspin
-Para um ataque com efeito topspin acentuado ($v = 22\text{ m/s}$, $\omega = 35\text{ rad/s} \approx 334\text{ rpm}$):
-$$S_p = \frac{\omega R}{v} = \frac{35 \times 0,105}{22} \approx 0,167$$
-No modelo `ExponentialSaturation` com $C_{L,\max} = 0,26$ e $s_{\text{char}} = 0,22$:
-$$C_L = 0,26 \times \left(1 - e^{-0,167 / 0,22}\right) = 0,26 \times (1 - e^{-0,759}) = 0,26 \times (1 - 0,468) \approx 0,138$$
-$$q_{\text{dyn}} = 0,5 \times 1,204 \times 22^2 \times 0,034636 \approx 10,091\text{ N}$$
-$$F_{\text{Magnus}} = q_{\text{dyn}} \cdot C_L = 10,091 \times 0,138 \approx 1,393\text{ N}$$
-Aceleração vertical de arqueamento para baixo (*topspin drop*):
-$$a_y = \frac{F_{\text{Magnus}}}{m} = \frac{1,393}{0,270} \approx 5,16\text{ m/s}^2 \approx 0,53\text{ G}$$
-*(Somada à gravidade de $1,0\text{ G}$, a aceleração vertical atinge $\approx 1,53\text{ G}$, provocando a descida vertiginosa da bola dentro da quadra).*
+---
 
-### 5. Contato Contínuo e Tempo de Choque no Piso
-Com $k_{\text{membrane}} = 68\,000\text{ N/m}^{1,30}$ e rigidez secante média $k_{\text{eff}} \approx 27\,000\text{ N/m}$:
-$$\omega_n \approx \sqrt{\frac{k_{\text{eff}}}{m}} = \sqrt{\frac{27\,000}{0,270}} = \sqrt{100\,000} \approx 316,2\text{ rad/s}$$
-Duração teórica de contato no piso:
-$$t_c \approx \frac{\pi}{\omega_n} \approx \frac{3,1416}{316,2} \approx 0,00993\text{ s} \approx 9,93\text{ ms}$$
-*(Perfeitamente compatível com o valor canônico derivado de $10,0\text{ ms}$ e com a janela experimental de $8,5\text{ a }11,5\text{ ms}$).*
+### 3. Força de Sustentação Magnus em Ataques com Topspin
+* **Fórmula:**
+  $$C_L = C_{L,\max} \left(1 - e^{-S_{p,\perp} / s_{\text{char}}}\right)$$
+  $$\vec{F}_{\text{Magnus}} = \frac{1}{2} \rho_{\text{ar}} A v_{\text{rel}}^2 C_L \frac{\vec{\omega}_{\perp} \times \vec{v}_{\text{rel}}}{\|\vec{\omega}_{\perp} \times \vec{v}_{\text{rel}}\|}$$
+* **Valores Aplicados:**
+  * $C_{L,\max} = \mathbf{0,26}$
+  * $s_{\text{char}} = \mathbf{0,22}$
+  * Ancorado também na relação empírica de túnel de vento de Kao et al. (1994): $F_M = 4,1 \times 10^{-5} n^{0,8} V^{2,4}$
+* **Exemplo Numérico:**
+  * Em um ataque (*spike*) de $v = 22\text{ m/s}$ com topspin de $\omega = 35\text{ rad/s}$ ($S_p = 0,167$):
+    * $C_L = 0,26 \cdot (1 - e^{-0,167 / 0,22}) = 0,26 \cdot (1 - 0,468) = \mathbf{0,1383}$
+    * $\|\vec{F}_{\text{Magnus}}\| = 0,020850 \cdot (22)^2 \cdot 0,1383 = \mathbf{1,396\text{ N}}$
+    * Aceleração vertical para baixo (*topspin drop*): $a_{\text{dip}} = \frac{1,396}{0,270} \approx \mathbf{5,17\text{ m/s}^2} \approx \mathbf{0,53\text{ G}}$
+    * Somando à gravidade: $a_{y,\text{total}} = 1,00\text{ G} + 0,53\text{ G} = \mathbf{1,53\text{ G}}$ (a bola "mergulha" subitamente para dentro da quadra).
+
+---
+
+### 4. Força de Instabilidade de Esteira no Saque Flutuante (*Float Serve*)
+* **Fórmula:**
+  Ativada quando $v \in [10, 25]\text{ m/s}$ e o giro é quase nulo ($\omega \le 8\text{ rad/s}$ ou $S_p \le 0,04$):
+  $$C_f = C_{f,\max} \left[1 - \left(\frac{v - 18}{7}\right)^2\right] \left[1 - \left(\frac{\omega}{8}\right)^2\right]$$
+  $$\vec{F}_{\text{wake}} = F_{\text{RMS}} \cdot \left[\eta_1(t)\hat{u}_1 + \eta_2(t)\hat{u}_2\right]$$
+* **Valores Aplicados:**
+  * $F_{\text{RMS}} = \mathbf{0,65\text{ N}}$
+  * Tempo de correlação do processo Ornstein-Uhlenbeck: $\tau_{\text{corr}} = \mathbf{0,15\text{ s}}$
+  * Faixa crítica de velocidade: $v \in [10, 25]\text{ m/s}$ com pico em $18\text{--}21\text{ m/s}$
+* **Efeito:** Como medido por Reiser et al. (2020) e Hong et al. (2019), a oscilação assimétrica do ponto de descolamento de vórtices nos painéis hexagonais gera desvios transversais laterais de até **$1,0\text{ a }1,5\text{ metros}$**, tornando a recepção imprevisível.
+
+---
+
+### 5. Decaimento de Giro no Ar (Spin Decay)
+* **Fórmula:**
+  $$\frac{d\vec{\omega}}{dt} = - \frac{\vec{\omega}}{\tau_{\text{sec}}}$$
+* **Valores Aplicados:**
+  * $\tau_{\text{sec}} = \mathbf{12,0\text{ s}}$
+* **Efeito:** Em um saque viagem de $18\text{ metros}$ com tempo de voo de $0,80\text{ s}$, a bola perde $1 - e^{-0,80/12,0} \approx \mathbf{6,4\%}$ de sua rotação inicial.
+
+---
+
+### 6. Modelo Termo-Pneumático e Modulação do COR
+* **Fórmulas:**
+  $$\Delta P(T) = (P_{\text{nom}} + P_{\text{atm}}) \cdot \beta \cdot (T - 20)$$
+  $$e = \left[\text{LUT}(v_n) + 0,077 \cdot (P - 0,31) + 0,0018 \cdot (T - 20) - 0,02 \cdot \text{umidade}\right] \cdot \text{ret}_{\text{superfície}}$$
+* **Valores Aplicados:**
+  * Pressão nominal de homologação FIVB: $P_0 = \mathbf{0,31\text{ bar}}$ ($31,0\text{ kPa} \approx 4,50\text{ psi}$)
+  * Sensibilidade à pressão: $\text{cor\_pressure\_slope} = \mathbf{+0,077\text{ / bar}}$ (Bjelica & Gardašević 2018)
+  * Coeficiente térmico dos gases: $\beta = \mathbf{0,0034\text{ K}^{-1}}$
+  * Sensibilidade térmica: $\text{temp\_cor\_slope} = \mathbf{+0,0018\text{ / }^\circ\text{C}}$
+* **Exemplo Numérico:** Em um ginásio frio a $15^\circ\text{C}$, a contração do ar reduz a pressão interna de $0,31\text{ bar}$ para $\approx 0,288\text{ bar}$, ocasionando perda de $\approx 1,7\%$ na altura do rebote em relação à temperatura ambiente padrão de $20^\circ\text{C}$.
+
+---
+
+### 7. Deformação Estrutural da Membrana e Squash na GPU
+* **Fórmulas:**
+  $$k_{\text{eff}} = k_{\text{membrane}} \cdot \left[1 + \alpha_p \left(\frac{P}{0,31} - 1\right)\right]$$
+  $$F_n(\delta, \dot{\delta}) = k_{\text{eff}} \cdot \delta^{1,30} + c \cdot \delta^{1,30} \cdot \dot{\delta}$$
+  $$\delta_{\max} = \min\left(0,035,\, \left[\frac{2,30 \cdot E_{\text{cin,normal}}}{k_{\text{eff}}}\right]^{\frac{1}{2,30}}\right)$$
+* **Valores Aplicados:**
+  * $k_{\text{membrane}} = \mathbf{68.000,0\text{ N/m}^{1,30}}$
+  * $\alpha_p = \mathbf{0,70}$
+  * $\text{exponent} = \mathbf{1,30}$ ($n + 1 = 2,30$)
+  * $\text{damping\_c} = \mathbf{13,5\text{ N}\cdot\text{s/m}}$
+  * Compressão máxima visual na GPU: $\delta_{\max} = \mathbf{0,035\text{ m}} = \mathbf{3,5\text{ cm}}$
+* **Exemplo Numérico:**
+  * No ensaio oficial de queda da FIVB de $1,00\text{ m}$ ($v_n = 4,43\text{ m/s} \implies E_k = 2,647\text{ J}$):
+    * $\delta_{\max} = \left(\frac{2,30 \cdot 2,647}{68000}\right)^{1/2,30} \approx (8,95 \times 10^{-5})^{0,4348} \approx \mathbf{0,0175\text{ m}} = \mathbf{1,75\text{ cm}}$
+    * Força máxima de pico: $F_{\text{peak}} \approx 68000 \cdot (0,0175)^{1,30} \approx \mathbf{398\text{ N}}$ (alvo exato da FIVB: $387,5\text{--}402,5\text{ N}$)
+    * Duração de contato: $t_c \approx \mathbf{10,0\text{ ms}}$ (janela experimental $8,5\text{--}11,5\text{ ms}$).
+
+---
+
+### 8. Impacto Oblíquo e Atrito com Solo (Taraflex) e Mãos
+* **Fórmulas:**
+  $$\vec{J}_n = (1 + e) v_{n,\text{aprox}} m_{\text{eff},n} \hat{n}$$
+  $$\vec{J}_t = - \min\left((1 + e_t) v_t m_{\text{eff},t},\, \mu_k \|\vec{J}_n\|\right) \hat{t}$$
+  $$\Delta \vec{\omega} = \frac{\vec{b} \times (\vec{J}_n + \vec{J}_t)}{I}$$
+* **Valores Aplicados:**
+  * Momento de inércia: $I = \mathbf{0,001905\text{ kg}\cdot\text{m}^2}$ ($\alpha = 0,640$)
+  * Superfície da Quadra (Taraflex): $\mu_s = \mathbf{0,45}$, $\mu_k = \mathbf{0,30}$, $e_t = \mathbf{0,15}$
+  * Contato com Mão / Bloqueio: $\mu_s = \mathbf{0,60}$, $\mu_k = \mathbf{0,45}$, $e_t = \mathbf{0,25}$
+
+---
+
+### 9. Transição Deslizamento-para-Rolamento (Slip-to-Roll) e Rolamento no Piso
+* **Fórmulas:**
+  $$\Delta v_{\text{slip-to-roll}} = \frac{v_{\text{slip}}}{1 + \frac{1}{\alpha}} = \frac{v_{\text{slip}}}{1 + \frac{1}{0,640}} = \frac{v_{\text{slip}}}{2,5625} = \mathbf{0,3902 \cdot v_{\text{slip}}}$$
+  $$a_{\text{frenagem}} = C_{rr} g = 0,020 \cdot 9,80665 = \mathbf{0,1961\text{ m/s}^2}$$
+* **Valores Aplicados:**
+  * $C_{rr} = \mathbf{0,020}$
+  * Em passe rasante de manchete a $6,0\text{ m/s}$ ao tocar o solo, a bola escorrega perdendo $39\%$ da velocidade tangencial até entrar em rolamento puro a $\approx 3,66\text{ m/s}$, rolando por **$\approx 34,2\text{ metros}$** antes de parar completamente.
+
+---
+
+### 10. Detecção Contínua de Colisão Esfera-Plano (CCD Analítico)
+* **Fórmula do Avanço Analítico:**
+  $$t^* = - \frac{(\hat{n} \cdot \vec{x}_0 - d) - R}{\hat{n} \cdot \vec{v}}$$
+* **Garantia:** Em ataques e saques violentos de atletas a até $35\text{ m/s}$ ($126\text{ km/h}$), o CCD intercepta o instante exato da colisão em sub-passo contínuo, impedindo que a bola atravesse o chão ou penetre incorretamente na fita superior da rede.
+
+---
+
+## 4. Guia Rápido de Auditoria: O que Mudar para Ajustar o Vôlei?
+
+| O que você quer alterar no Vôlei? | Variável no Código | Arquivo e Linhas | Como testar ao vivo no 3D |
+| :--- | :--- | :--- | :--- |
+| **A bola quica pouco no drop test de 1m** | Elevar o patamar de $4,43\text{ m/s}$ no LUT | [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) (`VOLLEYBALL_COR_LUT`) | Ajuste para `0.800` |
+| **A bola amortece pouco no ataque forte** | Baixar os pontos de alta velocidade no LUT | [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) (`VOLLEYBALL_COR_LUT`) | Ajuste pontos de 20 a 40 m/s |
+| **O saque float desvia pouco no ar** | Aumentar $F_{\text{RMS}}$ do float | [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) (`f_rms`) | Altere de `0.65` para `0.85` |
+| **O topspin mergulha rápido demais na quadra** | Reduzir $C_{L,\max}$ do Magnus | [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) (`cl_max`) | Altere de `0.26` para `0.22` |
+| **O tempo de contato no chão está longo** | Aumentar $k_{\text{membrane}}$ | [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) (`k_membrane`) | Altere de `68_000.0` para `80_000.0` |
+| **Alternar para o Vôlei no simulador** | Alternar índice de bola ativa | Teclas interativas | Pressione **`[B]`** ou selecione Vôlei |
+

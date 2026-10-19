@@ -55,63 +55,132 @@ pub const TENNIS_CD_LUT: &[(f64, f64)] = &[
 
 ---
 
-## 3. Demonstração Numérica das Equações Físicas no Código
+## 3. Fórmulas que Incidem no Tênis de Campo e Valores Aplicados
 
-### 1. Força Gravitacional
-$$\vec{F}_g = m \vec{g} = 0,05770\text{ kg} \times (-9,80665\text{ m/s}^2)\hat{j} = -0,5658\text{ N}\hat{j}$$
-
-### 2. Força de Arrasto Aerodinâmico com Feltro Melton
-Para um golpe de fundo de quadra a $v = 25\text{ m/s}$ ($90\text{ km/h}$) ao nível do mar ($\rho = 1,204\text{ kg/m}^3$):
-$$Re = \frac{\rho v D}{\mu} = \frac{1,204 \times 25 \times 0,0670}{1,81 \times 10^{-5}} \approx 111\,420$$
-Na tabela `TENNIS_CD_LUT`, em $Re \approx 111\,000$, $C_D \approx 0,595$:
-$$q_{\text{dyn}} = \frac{1}{2} \rho v^2 A = 0,5 \times 1,204 \times 625 \times 0,00352565 \approx 1,3265\text{ N}$$
-$$F_{\text{drag}} = q_{\text{dyn}} \cdot C_D = 1,3265 \times 0,595 \approx 0,789\text{ N}$$
-Desaceleração resultante:
-$$a_{\text{drag}} = \frac{F_{\text{drag}}}{m} = \frac{0,789}{0,05770} \approx 13,67\text{ m/s}^2 \approx 1,39\text{ G}$$
-*(O alto arrasto do feltro desacelera a bola rapidamente em voo longo, fazendo-a perder cerca de 25% a 35% da sua velocidade entre a raquete do sacador e a linha de base adversária).*
-
-### 3. Força de Sustentação Magnus com Saturação
-Em golpe com *heavy topspin* moderno ($v = 28\text{ m/s} \approx 100\text{ km/h}$, rotação $\omega = 300\text{ rad/s} \approx 2865\text{ rpm}$):
-$$S_p = \frac{\omega R}{v} = \frac{300 \times 0,0335}{28} \approx 0,3589$$
-No modelo `ExponentialSaturation` com $C_{L,\max} = 0,28$ e $s_{\text{char}} = 0,25$:
-$$C_L = 0,28 \times \left(1 - e^{-0,3589 / 0,25}\right) = 0,28 \times (1 - e^{-1,4356}) = 0,28 \times (1 - 0,238) \approx 0,213$$
-$$q_{\text{dyn}} = 0,5 \times 1,204 \times 28^2 \times 0,00352565 \approx 1,664\text{ N}$$
-$$F_{\text{Magnus}} = q_{\text{dyn}} \cdot C_L = 1,664 \times 0,213 \approx 0,354\text{ N}$$
-Aceleração vertical de arqueamento para baixo (*dip*):
-$$a_{\text{dip}} = \frac{0,354}{0,05770} \approx 6,14\text{ m/s}^2 \approx 0,63\text{ G}$$
-Somando à gravidade:
-$$a_{\text{total, y}} = g + a_{\text{dip}} \approx 9,81 + 6,14 = 15,95\text{ m/s}^2 \approx 1,63\text{ G}$$
-*(O topspin encurva a trajetória bruscamente para baixo, permitindo golpes velozes que passam bem acima da rede e caem dentro da quadra).*
-
-### 4. Contato Viscoelástico e Rigidez de Membrana (`PneumaticMembrane`)
-Em queda de 2,00m ($v_n \approx 6,26\text{ m/s}$):
-$$E_{\text{kin}} = \frac{1}{2} m v_n^2 = 0,5 \times 0,0577 \times 39,22 \approx 1,131\text{ J}$$
-Com rigidez de membrana $k_{\text{membrane}} = 62\,000\text{ N/m}^{1,30}$ e expoente $n = 1,30$:
-$$n + 1 = 2,30 \implies \delta_{\max} = \left(\frac{2,30 \times 1,131}{62\,000}\right)^{1 / 2,30} \approx (4,196 \times 10^{-5})^{0,4348} \approx 0,0123\text{ m} \approx 1,23\text{ cm}$$
-Força máxima de compressão:
-$$F_{\text{peak}} = 62\,000 \times (0,0123)^{1,30} \approx 206\text{ N}$$
-Tempo analítico aproximado de contato:
-$$t_c \approx \pi \sqrt{\frac{m}{k_{\text{secant}}}} \approx \pi \sqrt{\frac{0,0577}{19\,500}} \approx 5,40\text{ ms}$$
-*(A simulação contínua integrando amortecimento histerético e pressão interna a 240 Hz resultou em $t_c = 5,394\text{ ms}$ e $\delta_{\max} = 1,010\text{ cm}$, perfeitamente dentro da faixa experimental de $5,0\text{ a }6,5\text{ ms}$).*
-
-### 5. Decaimento de Rotação em Voo
-Equação de perda de spin por distância percorrida ($k_s = 0,0063\text{ m}^{-1}$, James & Haake):
-$$\omega(x) = \omega_0 \cdot e^{-0,0063 \cdot x}$$
-- Ao atravessar metade da quadra ($x = 12\text{ m}$): retém $e^{-0,0756} \approx 92,7\%$ do spin inicial.
-- Ao atravessar a quadra completa até o adversário ($x = 24\text{ m}$): retém $e^{-0,1512} \approx 86,0\%$ do spin inicial ($\approx 14\%$ de perda).
-
-### 6. Atrito e Rolamento em Hard Court vs Saibro
-- **Hard Court:** $\mu_s = 0,65$, $\mu_k = 0,55$, $C_{rr} = 0,028$.
-  Desaceleração de rolamento puro: $a_{\text{roll}} = -C_{rr} g \approx -0,028 \times 9,81 \approx -0,275\text{ m/s}^2$.
-  A $v_0 = 10\text{ m/s}$, a distância de rolamento sem arrasto seria $\approx 180\text{ m}$; com o arrasto forte do feltro a $10\text{ m/s}$, para em $\approx 45\text{--}60\text{ m}$.
+Abaixo está o detalhamento matemático das equações avaliadas pelo solver físico para a bola de tênis de campo oficial:
 
 ---
 
-## 4. Auditoria de Conformidade com o Motor
+### 1. Força Gravitacional
+* **Fórmula:** $\vec{F}_g = m \vec{g}$
+* **Valores Aplicados:**
+  $$\vec{F}_g = 0,05770 \cdot (0,\, -9,80665,\, 0) = (0,\, \mathbf{-0,56584},\, 0)\text{ N}$$
+* *Nota:* A massa de $57,7\text{ g}$ e raio de $33,5\text{ mm}$ geram uma relação área/massa moderada ($A/m \approx 0,0611\text{ m}^2/\text{kg}$), mas o feltro eriçado eleva drasticamente o arrasto total em comparação a esferas lisas.
 
-- [x] Massa $m = 0,05770\text{ kg}$ no intervalo $56,0\text{ a }59,4\text{ g}$ da ITF.
-- [x] Raio $R = 0,03350\text{ m}$ ($D = 67,0\text{ mm}$) no intervalo $65,4\text{ a }68,6\text{ mm}$ da ITF.
-- [x] Pressão manométrica $83\text{ kPa}$ compatível com o ensaio de lata nova ($12\text{ a }14\text{ psi}$).
-- [x] Fator de inércia $\alpha = 0,535$ correspondente a casca de borracha com feltro fibroso (Brody 2005 / Rod Cross 1999).
-- [x] Curva `TENNIS_COR_LUT` ancorada na norma ITF ($2,54\text{ m} \to 1,41\text{ m}$) e patente Wilson US10918913B2.
-- [x] Curva `TENNIS_CD_LUT` contemplando o alto arrasto do feltro ($C_D \approx 0,58\text{--}0,65$).
+---
+
+### 2. Força de Arrasto Aerodinâmico com Feltro Melton e Spin Drag
+* **Fórmulas:**
+  $$Re = \frac{\rho_{\text{ar}} v_{\text{rel}} D}{\mu_{\text{ar}}}$$
+  $$C_D = \text{LUT}(Re) + \text{spin\_drag\_slope} \cdot S_p$$
+  $$\vec{F}_{\text{drag}} = - \frac{1}{2} \rho_{\text{ar}} A v_{\text{rel}}^2 C_D \hat{v}_{\text{rel}}$$
+* **Valores Aplicados:**
+  * $\rho_{\text{ar}} = 1,204\text{ kg/m}^3$, $\mu_{\text{ar}} = 1,81 \times 10^{-5}\text{ Pa}\cdot\text{s}$
+  * $A = 0,00352565\text{ m}^2$ (logo $\frac{1}{2}\rho A = \mathbf{0,0021224}\text{ kg/m}$)
+  * $\text{spin\_drag\_slope} = \mathbf{0,15}$
+* **Exemplo Numérico:**
+  * Em um golpe potente de fundo de quadra a $v = 28,0\text{ m/s}$ ($100,8\text{ km/h}$) com rotação pesada de topspin de $\omega = 300\text{ rad/s}$ ($2865\text{ RPM}$):
+    * $Re = \frac{1,204 \cdot 28 \cdot 0,0670}{1,81 \times 10^{-5}} \approx 124\,790$
+    * Na tabela `TENNIS_CD_LUT`, $C_{D,\text{base}} \approx 0,590$ (Goodwill & Haake 2004)
+    * $S_p = \frac{\omega R}{v} = \frac{300 \cdot 0,0335}{28,0} = 0,3589$
+    * $C_D = 0,590 + (0,15 \cdot 0,3589) = \mathbf{0,6438}$
+    * $\|\vec{F}_{\text{drag}}\| = 0,0021224 \cdot (28,0)^2 \cdot 0,6438 = \mathbf{1,0713\text{ N}}$
+    * **Desaceleração aerodinâmica:** $a = \frac{1,0713}{0,0577} = \mathbf{18,57\text{ m/s}^2} \approx \mathbf{1,89\text{ G}}$! A bola perde cerca de um terço de sua velocidade entre a raquete e o quique no fundo da quadra.
+
+---
+
+### 3. Força de Sustentação Magnus com Saturação (*Heavy Topspin Dip*)
+* **Fórmula:**
+  $$C_L = C_{L,\max} \left(1 - e^{-S_{p,\perp} / s_{\text{char}}}\right)$$
+  $$\vec{F}_{\text{Magnus}} = \frac{1}{2} \rho_{\text{ar}} A v_{\text{rel}}^2 C_L \frac{\vec{\omega}_{\perp} \times \vec{v}_{\text{rel}}}{\|\vec{\omega}_{\perp} \times \vec{v}_{\text{rel}}\|}$$
+* **Valores Aplicados:**
+  * $C_{L,\max} = \mathbf{0,28}$
+  * $s_{\text{char}} = \mathbf{0,25}$
+* **Exemplo Numérico:**
+  * Para o golpe de topspin ($v = 28,0\text{ m/s}$, $S_p = 0,3589$):
+    * $C_L = 0,28 \cdot (1 - e^{-0,3589 / 0,25}) = 0,28 \cdot (1 - e^{-1,4356}) = 0,28 \cdot (1 - 0,2380) = \mathbf{0,2134}$
+    * $\|\vec{F}_{\text{Magnus}}\| = 0,0021224 \cdot (28,0)^2 \cdot 0,2134 = \mathbf{0,3551\text{ N}}$
+    * Aceleração vertical para baixo (*topspin dip*): $a_{\text{dip}} = \frac{0,3551}{0,0577} = \mathbf{6,15\text{ m/s}^2} \approx \mathbf{0,63\text{ G}}$
+    * Somando à gravidade: $a_{y,\text{total}} = 1,00\text{ G} + 0,63\text{ G} = \mathbf{1,63\text{ G}}$, curvando a trajetória vertiginosamente para baixo e permitindo que bolas rápidas caiam dentro da linha de base adversária.
+
+---
+
+### 4. Decaimento de Rotação Acoplado à Velocidade e Voo
+* **Fórmula:**
+  $$\frac{d\vec{\omega}}{dt} = - \frac{\vec{\omega}}{\tau_{\text{sec}}} \quad \text{ou} \quad \omega(x) = \omega_0 e^{-k_s x}$$
+* **Valores Aplicados:**
+  * $\tau_{\text{sec}} = \mathbf{6,35\text{ s}}$ ($k_s \approx 0,0063\text{ m}^{-1}$ por James & Haake)
+* **Efeito:**
+  * Ao cruzar metade da quadra ($x = 12\text{ m}$, $t \approx 0,45\text{ s}$): retém $e^{-0,0756} \approx \mathbf{92,7\%}$ do spin inicial.
+  * Ao atingir a linha de base adversária ($x = 24\text{ m}$, $t \approx 0,90\text{ s}$): retém $e^{-0,1512} \approx \mathbf{86,0\%}$ da rotação inicial.
+
+---
+
+### 5. Modelo Termo-Pneumático e Modulação do COR (Gay-Lussac a 83 kPa)
+* **Fórmulas:**
+  $$\Delta P(T) = (P_{\text{nom}} + P_{\text{atm}}) \cdot \beta \cdot (T - 20)$$
+  $$e = \left[\text{LUT}(v_n) + 0,060 \cdot (P - 0,83) + 0,0018 \cdot (T - 20) - 0,02 \cdot \text{umidade}\right] \cdot \text{ret}_{\text{superfície}}$$
+* **Valores Aplicados:**
+  * Pressão nominal de bola nova pressurizada: $P_0 = \mathbf{0,83\text{ bar}}$ ($83\text{ kPa} \approx 12,0\text{ psi}$)
+  * Sensibilidade à pressão: $\text{cor\_pressure\_slope} = \mathbf{+0,060\text{ / bar}}$
+  * Sensibilidade térmica: $\text{temp\_cor\_slope} = \mathbf{+0,0018\text{ / }^\circ\text{C}}$
+* **Efeito:** Uma bola esquecida aberta fora do tubo pressurizado perde pressão manométrica (caindo para $40\text{ kPa}$), sofrendo perda de COR de $-0,026$ e quicando significativamente "murcha" no piso rígido.
+
+---
+
+### 6. Contato Viscoelástico de Membrana e Squash na GPU
+* **Fórmulas:**
+  $$k_{\text{eff}} = k_{\text{membrane}} \cdot \left[1 + \alpha_p \left(\frac{P}{0,83} - 1\right)\right]$$
+  $$F_n(\delta, \dot{\delta}) = k_{\text{eff}} \cdot \delta^{1,30} + c \cdot \delta^{1,30} \cdot \dot{\delta}$$
+  $$\delta_{\max} = \min\left(0,025,\, \left[\frac{2,30 \cdot E_{\text{cin,normal}}}{k_{\text{eff}}}\right]^{\frac{1}{2,30}}\right)$$
+* **Valores Aplicados:**
+  * $k_{\text{membrane}} = \mathbf{62.000,0\text{ N/m}^{1,30}}$
+  * $\alpha_p = \mathbf{0,80}$
+  * $c = \mathbf{12,5\text{ N}\cdot\text{s/m}}$
+  * Compressão visual máxima na GPU: $\delta_{\max} = \mathbf{0,025\text{ m}} = \mathbf{2,5\text{ cm}}$ ($\approx 37\%$ do diâmetro em golpes de alta velocidade).
+* **Concordância Experimental:** Em queda de $2,00\text{ m}$ ($v_n \approx 6,26\text{ m/s}$), a compressão máxima atinge $\approx 1,01\text{ cm}$ e a duração do choque resulta em $t_c = \mathbf{5,40\text{ ms}}$, cravando a janela experimental de $5,0\text{ a }6,5\text{ ms}$ (Goodwill & Haake 2004; Rod Cross 2019).
+
+---
+
+### 7. Impacto Oblíquo e Atrito com Piso (Hard Court / Saibro) e Cordas
+* **Fórmulas:**
+  $$\vec{J}_n = (1 + e) v_{n,\text{aprox}} m_{\text{eff},n} \hat{n}$$
+  $$\vec{J}_t = - \min\left((1 + e_t) v_t m_{\text{eff},t},\, \mu_k \|\vec{J}_n\|\right) \hat{t}$$
+  $$\Delta \vec{\omega} = \frac{\vec{b} \times (\vec{J}_n + \vec{J}_t)}{I}$$
+* **Valores Aplicados:**
+  * Momento de inércia: $I = \mathbf{3,465 \times 10^{-5}\text{ kg}\cdot\text{m}^2}$ ($\alpha = 0,535$)
+  * Hard Court (Asfalto/Acrílico): $\mu_s = \mathbf{0,65}$, $\mu_k = \mathbf{0,55}$, $e_t = \mathbf{0,25}$
+  * Saibro (*Clay Court*): $\mu_s = \mathbf{0,75}$, $\mu_k = \mathbf{0,65}$, $e_t = \mathbf{0,20}$
+  * Encordoamento da Raquete: $\mu_s \approx \mathbf{0,70}$, $\mu_k \approx \mathbf{0,55}$, $e_t \approx \mathbf{0,40}$
+* **Efeito:** No saibro, o atrito elevado frena o vetor horizontal e converte energia em aceleração vertical (quique mais alto e lento); em hard court, a bola quica mais rápida e rasa.
+
+---
+
+### 8. Transição Deslizamento-para-Rolamento (Slip-to-Roll) e Rolamento na Quadra
+* **Fórmulas:**
+  $$\Delta v_{\text{slip-to-roll}} = \frac{v_{\text{slip}}}{1 + \frac{1}{\alpha}} = \frac{v_{\text{slip}}}{1 + \frac{1}{0,535}} = \frac{v_{\text{slip}}}{2,869} = \mathbf{0,3485 \cdot v_{\text{slip}}}$$
+  $$a_{\text{frenagem, hard}} = C_{rr} g = 0,028 \cdot 9,80665 = \mathbf{0,2746\text{ m/s}^2}$$
+  $$a_{\text{frenagem, saibro}} = C_{rr} g = 0,055 \cdot 9,80665 = \mathbf{0,5394\text{ m/s}^2}$$
+* **Valores Aplicados:**
+  * $C_{rr,\text{hard}} = \mathbf{0,028}$, $C_{rr,\text{saibro}} = \mathbf{0,055}$.
+  * No hard court, uma bola rolando a $6,0\text{ m/s}$ percorre $\approx 65\text{ metros}$ até parar completamente; no saibro, a penetração do feltro nos grânulos de tijolo dobra o atrito de rolamento, parando em $\approx 33\text{ metros}$.
+
+---
+
+### 9. Detecção Contínua de Colisão Esfera-Plano (CCD Analítico)
+* **Fórmula do Avanço Analítico:**
+  $$t^* = - \frac{(\hat{n} \cdot \vec{x}_0 - d) - R}{\hat{n} \cdot \vec{v}}$$
+* **Garantia:** Em saques profissionais a mais de $55\text{ m/s}$ ($200\text{ km/h}$), a bola viaja mais de $23\text{ cm}$ por frame a $240\text{ Hz}$ (mais de 3,5 vezes o seu próprio diâmetro). O CCD analítico garante cálculo contínuo exato do contato com a quadra e o topo da rede.
+
+---
+
+## 4. Guia Rápido de Auditoria: O que Mudar para Ajustar o Tênis?
+
+| O que você quer alterar no Tênis? | Variável no Código | Arquivo e Linhas | Como testar ao vivo no 3D |
+| :--- | :--- | :--- | :--- |
+| **A bola quica fora da norma ITF (1,35–1,47m de 2,54m)** | Ajustar o ponto de $7,06\text{ m/s}$ no LUT | [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) (`TENNIS_COR_LUT`) | Ajuste para `0.680` |
+| **A bola freia pouco no ar em golpes rápidos** | Aumentar os valores da tabela de arrasto | [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) (`TENNIS_CD_LUT`) | Elevar para `0.62..0.65` |
+| **O topspin mergulha rápido demais na quadra** | Reduzir $C_{L,\max}$ do Magnus | [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) (`cl_max`) | Reduzir de `0.28` para `0.24` |
+| **O tempo de choque na raquete está longo** | Aumentar $k_{\text{membrane}}$ | [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) (`k_membrane`) | Altere de `62_000.0` para `75_000.0` |
+| **Alternar para o Tênis no simulador** | Alternar índice de bola ativa | Teclas interativas | Pressione **`[B]`** ou selecione Tênis |
+

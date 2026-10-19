@@ -157,6 +157,26 @@ Abaixo está o detalhamento matemático das equações avaliadas pelo solver fí
 
 ---
 
+### 8. Impacto Oblíquo e Atrito com Solo Indoor e Chuteira
+* **Fórmulas:**
+  $$\vec{J}_n = (1 + e) v_{n,\text{aprox}} m_{\text{eff},n} \hat{n}$$
+  $$\vec{J}_t = - \min\left((1 + e_t) v_t m_{\text{eff},t},\, \mu_k \|\vec{J}_n\|\right) \hat{t}$$
+  $$\Delta \vec{\omega} = \frac{\vec{b} \times (\vec{J}_n + \vec{J}_t)}{I}$$
+* **Valores Aplicados:**
+  * Momento de inércia: $I = \mathbf{0,002648\text{ kg}\cdot\text{m}^2}$ ($\alpha = 0,627$)
+  * Quadra Indoor (Piso PU / Resina / Madeira): $\mu_s = \mathbf{0,68}$, $\mu_k = \mathbf{0,52}$, $e_t = \mathbf{0,28}$
+  * Tênis de Futsal (Borracha Natural Lisa): $\mu_s = \mathbf{0,75}$, $\mu_k = \mathbf{0,58}$, $e_t = \mathbf{0,30}$
+* **Efeito no Jogo:** O elevado atrito estático com a sola do tênis permite a manobra de pisada (*sole roll*) e controle rápido da bola parada, marca registrada do futsal profissional.
+
+---
+
+### 9. Detecção Contínua de Colisão Esfera-Plano (CCD Analítico)
+* **Fórmula do Avanço Analítico:**
+  $$t^* = - \frac{(\hat{n} \cdot \vec{x}_0 - d) - R}{\hat{n} \cdot \vec{v}}$$
+* **Garantia:** Em chutes violentos de curta distância a até $30\text{ m/s}$ ($108\text{ km/h}$) contra as traves e o piso de jogo, o integrador analítico calcula a fração infinitesimal de sub-passo, impedindo atravessamento da quadra ou travessão.
+
+---
+
 ## 4. Guia Rápido de Auditoria: O que Mudar para Ajustar o Futsal?
 
 | O que você quer alterar no Futsal? | Variável no Código | Arquivo e Linhas | Como testar ao vivo no 3D |
@@ -166,3 +186,4 @@ Abaixo está o detalhamento matemático das equações avaliadas pelo solver fí
 | **O tempo de contato está longo demais** | Aumentar $k_{\text{membrane}}$ | [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) (`CANONICAL_FUTSAL.deformation`) | Alterar de `245_000.0` para `280_000.0` |
 | **A bola rola longe demais na quadra** | Aumentar $C_{rr}$ | [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) (`rolling_resistance_base`) | Alterar de `0.032` para `0.038` |
 | **Alternar entre Campo e Futsal no simulador** | Alternar índice de bola ativa | Teclas interativas | Pressione **`[B]`** ou **`[0]`** |
+
