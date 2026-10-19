@@ -436,5 +436,26 @@ mod tests {
         assert_eq!(profile.mass, 0.05770);
         assert_eq!(profile.radius, 0.03350);
     }
+
+    /// 12. TESTE NORMATIVO FIVB VÔLEI INDOOR (Rebote 1.00..1.25m de 2.0m, R=10.5cm, M=270g, tc ~ 10.0ms)
+    #[test]
+    fn test_volleyball_normative_drop_and_ai_suite() {
+        let profile = &CANONICAL_VOLLEYBALL;
+        let report = run_ai_calibration_suite(profile);
+        report.print_ai_summary();
+        assert!(
+            report.overall_score_pct >= 85.0,
+            "Score geral de calibração para Vôlei deve ser >= 85%, obtido {:.1}%",
+            report.overall_score_pct
+        );
+        let m_rebound = report.metrics.iter().find(|m| m.id == "fifa_2m_rebound").unwrap();
+        assert!(
+            m_rebound.measured_value >= 1.00 && m_rebound.measured_value <= 1.25,
+            "Rebote da bola de Vôlei em queda de 2.0m deve ficar entre 1.00m e 1.25m: {:.4} m",
+            m_rebound.measured_value
+        );
+        assert_eq!(profile.mass, 0.270);
+        assert_eq!(profile.radius, 0.1050);
+    }
 }
 

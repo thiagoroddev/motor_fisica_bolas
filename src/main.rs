@@ -12,6 +12,7 @@ use physics::{
     profile::{
         BallCategory, BallProfile, ALL_BALL_PROFILES, CANONICAL_BASKETBALL, CANONICAL_FOOTBALL,
         CANONICAL_FUTSAL, CANONICAL_GOLF, CANONICAL_TABLE_TENNIS, CANONICAL_TENNIS,
+        CANONICAL_VOLLEYBALL,
     },
     solver::{
         compute_effective_cor, evaluate_aerodynamics, interpolate_render_transform, step_single_ball,
@@ -216,6 +217,7 @@ fn main() {
         let is_table_tennis = args.iter().any(|a| a == "--table-tennis" || a == "--ping-pong" || a == "--tenis-de-mesa");
         let is_golf = args.iter().any(|a| a == "--golf" || a == "--golfe");
         let is_tennis = args.iter().any(|a| a == "--tennis" || a == "--tenis");
+        let is_volleyball = args.iter().any(|a| a == "--volleyball" || a == "--volei" || a == "--voley");
         let profiles_to_run: Vec<&BallProfile> = if is_futsal {
             vec![&CANONICAL_FUTSAL]
         } else if is_field {
@@ -228,6 +230,8 @@ fn main() {
             vec![&CANONICAL_GOLF]
         } else if is_tennis {
             vec![&CANONICAL_TENNIS]
+        } else if is_volleyball {
+            vec![&CANONICAL_VOLLEYBALL]
         } else {
             ALL_BALL_PROFILES.to_vec()
         };
@@ -242,6 +246,7 @@ fn main() {
                 BallCategory::TableTennis => "table_tennis",
                 BallCategory::Golf => "golf",
                 BallCategory::Tennis => "tennis",
+                BallCategory::Volleyball => "volleyball",
             };
             let path = format!("telemetry/ai_calibration_report_{}.json", safe_slug);
             let _ = report.save_report(&path);
@@ -319,6 +324,8 @@ pub struct BallVisualMaterials {
     pub golf_dimples: Handle<StandardMaterial>,
     pub tennis_body: Handle<StandardMaterial>,
     pub tennis_seams: Handle<StandardMaterial>,
+    pub volleyball_body: Handle<StandardMaterial>,
+    pub volleyball_panels: Handle<StandardMaterial>,
 }
 
 fn setup_scene(
@@ -427,6 +434,18 @@ fn setup_scene(
         reflectance: 0.35,
         ..default()
     });
+    let volleyball_body = materials.add(StandardMaterial {
+        base_color: Color::srgb(0.08, 0.22, 0.65), // Azul royal característico Mikasa V200W
+        perceptual_roughness: 0.45,                // Couro sintético microfibra semi-mate
+        reflectance: 0.35,
+        ..default()
+    });
+    let volleyball_panels = materials.add(StandardMaterial {
+        base_color: Color::srgb(0.96, 0.78, 0.12), // Amarelo canário / ouro Mikasa
+        perceptual_roughness: 0.45,
+        reflectance: 0.35,
+        ..default()
+    });
     commands.insert_resource(BallVisualMaterials {
         football_body: football_body.clone(),
         football_seams: football_seams.clone(),
@@ -440,6 +459,8 @@ fn setup_scene(
         golf_dimples,
         tennis_body,
         tennis_seams,
+        volleyball_body,
+        volleyball_panels,
     });
 
     let seam_ring_mesh = meshes.add(Torus::new(r * 0.985, r * 0.018));
@@ -579,6 +600,7 @@ fn handle_calibration_inputs(
                 BallCategory::TableTennis => (&mats.table_tennis_body, &mats.table_tennis_seams),
                 BallCategory::Golf => (&mats.golf_body, &mats.golf_dimples),
                 BallCategory::Tennis => (&mats.tennis_body, &mats.tennis_seams),
+                BallCategory::Volleyball => (&mats.volleyball_body, &mats.volleyball_panels),
             };
             for mut m in &mut q_body_mat {
                 m.0 = body_mat.clone();
@@ -1113,6 +1135,7 @@ fn step_physics_fixed(
                 BallCategory::TableTennis => (0.95, 1.20),
                 BallCategory::Golf => (1.30, 1.45),
                 BallCategory::Tennis => (1.00, 1.20),
+                BallCategory::Volleyball => (1.00, 1.25),
             };
             let fifa_pass = if sim.bounce_count == 1 && drop_h >= 1.95 && drop_h <= 2.05 {
                 apex_h >= target_min && apex_h <= target_max
@@ -1266,6 +1289,7 @@ fn draw_room_and_trajectory_gizmos(
         BallCategory::TableTennis => (0.95, 1.20),
         BallCategory::Golf => (1.30, 1.45),
         BallCategory::Tennis => (1.00, 1.20),
+        BallCategory::Volleyball => (1.00, 1.25),
     };
     gizmos.line(
         Vec3::new(ruler_x - 0.18, target_min, spawn_z),

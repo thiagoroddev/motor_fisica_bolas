@@ -1,0 +1,108 @@
+{
+"ball_name": "Bola de Vôlei Indoor Oficial (FIVB Size 5)",
+"status": "CALIBRATED_FIFA_PASS",
+"overall_score_pct": 92.21,
+"total_tests": 8,
+"passed_tests": 8,
+"metrics": [
+{
+"id": "fifa_2m_rebound",
+"description": "Rebote FIVB Vôlei 2.00m (Norma 1.00..1.25m)",
+"target_nominal": 1.1500,
+"tolerance_min": 1.0000,
+"tolerance_max": 1.2500,
+"measured": 1.1464,
+"unit": "m",
+"passed": true,
+"error_pct": 0.31,
+"weight": 25.0
+},
+{
+"id": "fifa_2m_contact_time",
+"description": "Tempo de Contato Contínuo 2m",
+"target_nominal": 10.0000,
+"tolerance_min": 8.5000,
+"tolerance_max": 12.0000,
+"measured": 10.9940,
+"unit": "ms",
+"passed": true,
+"error_pct": 9.94,
+"weight": 15.0
+},
+{
+"id": "fifa_2m_compression",
+"description": "Compressao Maxima na Queda 2m",
+"target_nominal": 1.5000,
+"tolerance_min": 1.1000,
+"tolerance_max": 2.2000,
+"measured": 2.0236,
+"unit": "cm",
+"passed": true,
+"error_pct": 34.91,
+"weight": 10.0
+},
+{
+"id": "fifa_cold_5c_rebound",
+"description": "Rebote Camara Fria 5°C (Vôlei Pressurizado)",
+"target_nominal": 1.0200,
+"tolerance_min": 0.9000,
+"tolerance_max": 1.1500,
+"measured": 1.0739,
+"unit": "m",
+"passed": true,
+"error_pct": 5.29,
+"weight": 10.0
+},
+{
+"id": "high_drop_10m_rebound",
+"description": "Rebote em Queda Alta 10m",
+"target_nominal": 4.6000,
+"tolerance_min": 3.6000,
+"tolerance_max": 5.6000,
+"measured": 4.0248,
+"unit": "m",
+"passed": true,
+"error_pct": 12.50,
+"weight": 15.0
+},
+{
+"id": "high_drop_10m_peak_accel",
+"description": "Pico de Aceleracao na Volta (10m)",
+"target_nominal": 420.0000,
+"tolerance_min": 220.0000,
+"tolerance_max": 750.0000,
+"measured": 596.7535,
+"unit": "G",
+"passed": true,
+"error_pct": 42.08,
+"weight": 10.0
+},
+{
+"id": "magnus_curve_22m",
+"description": "Desvio Lateral Curva Magnus a 22m",
+"target_nominal": 1.8500,
+"tolerance_min": 1.1000,
+"tolerance_max": 2.8000,
+"measured": 1.6744,
+"unit": "m",
+"passed": true,
+"error_pct": 9.49,
+"weight": 15.0
+},
+{
+"id": "turf_stopping_distance",
+"description": "Distancia Parada Taraflex Passe 10m/s",
+"target_nominal": 36.0000,
+"tolerance_min": 26.0000,
+"tolerance_max": 46.0000,
+"measured": 34.8926,
+"unit": "m",
+"passed": true,
+"error_pct": 3.08,
+"weight": 10.0
+}
+],
+"suggestions_for_ai": [
+
+]
+}

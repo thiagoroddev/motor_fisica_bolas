@@ -12,6 +12,7 @@ pub enum BallCategory {
     TableTennis,   // Tênis de Mesa / Ping-Pong Oficial (ITTF 40+)
     Golf,          // Bola de Golfe Oficial (USGA / The R&A)
     Tennis,        // Bola de Tênis de Campo Oficial (ITF Type 2 Pressurizada)
+    Volleyball,    // Bola de Vôlei Indoor Oficial (FIVB Size 5)
 }
 
 /// Modelo Termo-Pneumático
@@ -675,6 +676,94 @@ pub const CANONICAL_TENNIS: BallProfile = BallProfile {
     low_spin_wake: LowSpinWakeModel::None,
 };
 
+// ============================================================================
+// 9. BOLA CANÔNICA #7: BOLA DE VÔLEI INDOOR OFICIAL (FIVB SIZE 5)
+//    Síntese: Mikasa V200W (18 painéis Double Dimple) / Molten V5M5000 (FLISTATEC)
+// ============================================================================
+
+/// Curva de COR vs Velocidade Normal de Impacto (m/s) contra piso esportivo a 0.31 bar e 20°C:
+/// - Queda de 1.0m (v = 4.43 m/s) -> COR = 0.790 -> Altura de rebote = 1.0 * 0.79^2 = 0.624m (~62.4 cm, centro da norma FIVB 60-66cm)
+/// - Queda de 2.0m (v = 6.26 m/s) -> COR = 0.765 -> Altura de rebote ~ 1.15m
+/// - Ataque / Spike a 20 m/s -> COR = 0.670
+/// - Saque viagem potente a 30 m/s -> COR = 0.620
+pub const VOLLEYBALL_COR_LUT: &[(f64, f64)] = &[
+    (0.0, 0.860),
+    (1.0, 0.840),
+    (4.43, 0.790), // Ensaio oficial de homologação FIVB (1.0m -> 0.60..0.66m)
+    (6.26, 0.765), // Queda padrão 2.0m -> rebote ~ 1.15m
+    (10.0, 0.730),
+    (20.0, 0.670),
+    (30.0, 0.620),
+    (40.0, 0.580),
+];
+
+/// Curva de Coeficiente de Arrasto (C_D) vs Velocidade (m/s) (Túnel de vento Hong et al. 2020 / Asai et al. 2012):
+/// - Subcrítico (< 12 m/s): C_D ~ 0.50
+/// - Crise de arrasto em 17 a 22 m/s (induzida por dimples e relevo de painéis): cai para C_D = 0.15
+/// - Recuperação supercrítica pós-crise (25 a 40 m/s): C_D estabiliza em 0.165 - 0.20
+pub const VOLLEYBALL_CD_LUT: &[(f64, f64)] = &[
+    (0.0, 0.500),
+    (10.0, 0.500),
+    (15.0, 0.440),
+    (18.0, 0.320),
+    (20.0, 0.200),
+    (21.5, 0.150),
+    (25.0, 0.165),
+    (30.0, 0.185),
+    (40.0, 0.200),
+];
+
+pub const CANONICAL_VOLLEYBALL: BallProfile = BallProfile {
+    category: BallCategory::Volleyball,
+    name: "Bola de Vôlei Indoor Oficial (FIVB Size 5)",
+    mass: 0.270,                        // 270 g (norma FIVB: 260..280 g)
+    radius: 0.1050,                     // R = 10.50 cm (Circunferência 66.0 cm, norma FIVB: 65..67 cm)
+    area: PI * 0.1050 * 0.1050,         // 0.034636 m^2
+    inertia_factor: 0.640,              // Casca esférica fina com forro de nylon e bexiga de butil
+    inertia: 0.640 * 0.270 * 0.1050 * 0.1050, // 1.905e-3 kg.m^2
+    cor_vs_speed: VOLLEYBALL_COR_LUT,
+    sleep_velocity_threshold: 0.04,
+    typical_contact_time: 0.0100,       // ~10.0 ms no piso (Ho et al. 2015 / Schneider et al. 2019)
+    max_visual_compression: 0.0350,     // Até 3.5 cm de achatamento em impactos fortes
+    static_friction_base: 0.45,         // Atrito cobertura PU / piso esportivo (taraflex/madeira)
+    kinetic_friction_base: 0.30,
+    tangential_restitution: 0.15,
+    rolling_resistance_base: 0.020,     // Piso esportivo de ginásio
+    axial_spin_decay_ground: 1.6,       // rad/s^2
+    pneumatic: PneumaticModel::Pressurized {
+        p_nominal_bar: 0.31,            // 31.0 kPa (~4.50 psi, norma FIVB: 29.4..31.9 kPa / 0.300..0.325 kgf/cm^2)
+        p_min_bar: 0.29,
+        p_max_bar: 0.33,
+        cor_pressure_slope: 0.077,      // Ganho de restituição com a pressão (Bjelica & Gardašević 2018)
+        temp_pressure_coeff: 0.0034,    // Lei dos gases ideais
+        temp_cor_slope: 0.0018,         // Sensibilidade térmica de rebote
+    },
+    deformation: DeformationModel::PneumaticMembrane {
+        k_membrane: 68_000.0,           // Rigidez da membrana laminada
+        alpha_p: 0.70,                  // Acoplamento pressão-rigidez
+        exponent: 1.30,
+        damping_c: 13.5,
+    },
+    drag: DragModel::SpeedLUT {
+        lut: VOLLEYBALL_CD_LUT,
+        spin_drag_slope: 0.18,          // Aumento de arrasto com spin
+    },
+    magnus: MagnusModel::ExponentialSaturation {
+        cl_max: 0.13,                   // Sustentação Magnus calibrada conforme Kao et al. (1994)
+        s_char: 0.25,
+    },
+    spin_decay_air: SpinDecayModel::ExponentialTimeConstant {
+        tau_sec: 12.0,                  // Decaimento de rotação no ar (10..15 s)
+    },
+    low_spin_wake: LowSpinWakeModel::OrnsteinUhlenbeckForceRMS {
+        f_rms_newtons: 0.65,            // Força transversal de flutuação medida em túnel de vento (Hong et al. 2020)
+        tau_corr_sec: 0.15,             // Tempo de correlação estocástica do desprendimento de vórtices
+        v_min: 10.0,                    // Velocidade mínima para instabilidade (m/s)
+        v_max: 25.0,                    // Velocidade máxima para float (m/s)
+        omega_cutoff_rad_s: 8.0,        // Supressão quando o spin ultrapassa ~1.27 rps
+    },
+};
+
 /// Catálogo Canônico com todas as bolas integradas no motor
 pub const ALL_BALL_PROFILES: &[&BallProfile] = &[
     &CANONICAL_FOOTBALL,
@@ -683,6 +772,7 @@ pub const ALL_BALL_PROFILES: &[&BallProfile] = &[
     &CANONICAL_TABLE_TENNIS,
     &CANONICAL_GOLF,
     &CANONICAL_TENNIS,
+    &CANONICAL_VOLLEYBALL,
 ];
 
 
