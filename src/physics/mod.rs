@@ -394,5 +394,26 @@ mod tests {
         assert_eq!(profile.mass, 0.00270);
         assert_eq!(profile.radius, 0.0200);
     }
+
+    /// 10. TESTE NORMATIVO USGA / THE R&A GOLFE (Rebote 1.30..1.45m de 2.0m, R=2.135cm, M=45.6g, tc ~ 0.50ms)
+    #[test]
+    fn test_golf_normative_drop_and_ai_suite() {
+        let profile = &CANONICAL_GOLF;
+        let report = run_ai_calibration_suite(profile);
+        report.print_ai_summary();
+        assert!(
+            report.overall_score_pct >= 85.0,
+            "Score geral de calibração para Golfe deve ser >= 85%, obtido {:.1}%",
+            report.overall_score_pct
+        );
+        let m_rebound = report.metrics.iter().find(|m| m.id == "fifa_2m_rebound").unwrap();
+        assert!(
+            m_rebound.measured_value >= 1.30 && m_rebound.measured_value <= 1.45,
+            "Rebote da bola de Golfe em queda de 2.0m deve ficar entre 1.30m e 1.45m: {:.4} m",
+            m_rebound.measured_value
+        );
+        assert_eq!(profile.mass, 0.04560);
+        assert_eq!(profile.radius, 0.02135);
+    }
 }
 

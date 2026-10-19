@@ -10,6 +10,7 @@ pub enum BallCategory {
     Futsal,        // Futsal Oficial (FIFA Quality Pro Size 4 / CBFS)
     Basketball,    // Basquete Oficial (FIBA Size 7 / NBA 29.5")
     TableTennis,   // Tênis de Mesa / Ping-Pong Oficial (ITTF 40+)
+    Golf,          // Bola de Golfe Oficial (USGA / The R&A)
 }
 
 /// Modelo Termo-Pneumático
@@ -517,12 +518,86 @@ pub const CANONICAL_TABLE_TENNIS: BallProfile = BallProfile {
     low_spin_wake: LowSpinWakeModel::None,
 };
 
+// ============================================================================
+// 7. BOLA CANÔNICA #5: GOLFE OFICIAL (USGA / THE R&A MULTICAMADA COMPETITIVA)
+//    Síntese: Titleist Pro V1/V1x / Bridgestone USGA Calibration Ball / TP5
+// ============================================================================
+
+/// Curva de COR vs Velocidade Normal de Impacto (m/s) contra barreira rígida de aço a 22°C (Allen et al. 2012):
+/// - Drop test de 2.00m (v = 6.26 m/s) -> COR ≈ 0.838 -> Altura de rebote no vácuo = 2.0 * 0.838^2 ≈ 1.40m (~1.38m com arrasto do ar)
+/// - Ponto de calibração USGA (43.83 m/s = 143.8 ft/s) -> COR nominal = 0.762 (faixa USGA Calibration Ball: 0.758..0.792)
+/// - Tacada de driver profissional (60.0 m/s = 216 km/h) -> COR ≈ 0.720
+pub const GOLF_COR_LUT: &[(f64, f64)] = &[
+    (0.0, 0.840),
+    (5.0, 0.840),
+    (6.26, 0.838), // Queda de 2.00m
+    (15.0, 0.825),
+    (25.0, 0.800),
+    (35.0, 0.780),
+    (43.8, 0.762), // Ensaio oficial de velocidade inicial USGA/R&A
+    (60.0, 0.720), // Driver profissional
+];
+
+/// Curva de Coeficiente de Arrasto (C_D) vs Número de Reynolds (Re) com crise de arrasto das covinhas (Lyu et al. 2018):
+/// - Re < 50.000 (v < 17 m/s): Subcrítico, C_D ≈ 0.48..0.50
+/// - Re ~ 70.000 a 85.000: Transição brusca da camada limite para turbulenta induzida pelas 332-432 covinhas
+/// - Re ~ 100.000 (v ~ 35 m/s): Vale da crise de arrasto, C_D cai para 0.22
+/// - Re ~ 150.000 a 200.000 (v ~ 50 a 70 m/s): Regime supercrítico, C_D estabiliza em 0.24..0.26
+pub const GOLF_CD_LUT: &[(f64, f64)] = &[
+    (40_000.0, 0.50),
+    (50_000.0, 0.48), // Início da drag crisis
+    (70_000.0, 0.38),
+    (85_000.0, 0.28),
+    (100_000.0, 0.22), // Fundo do vale (~35 m/s)
+    (150_000.0, 0.24), // Regime supercrítico (~52 m/s)
+    (200_000.0, 0.26), // Alta velocidade de driver (~70 m/s)
+];
+
+pub const CANONICAL_GOLF: BallProfile = BallProfile {
+    category: BallCategory::Golf,
+    name: "Bola de Golfe Oficial (USGA / R&A)",
+    mass: 0.04560,                      // 45.60 g (norma USGA: <= 45.93 g / 1.620 oz)
+    radius: 0.02135,                     // R = 2.135 cm (Diâmetro 42.70 mm, norma USGA: >= 42.67 mm)
+    area: PI * 0.02135 * 0.02135,        // 0.0014320 m^2
+    inertia_factor: 0.409,               // Esfera sólida multicamada com capas ionoméricas densas
+    inertia: 0.409 * 0.04560 * 0.02135 * 0.02135, // 8.495e-6 kg.m^2
+    cor_vs_speed: GOLF_COR_LUT,
+    sleep_velocity_threshold: 0.04,      // Limiar de repouso no green/piso
+    typical_contact_time: 0.00050,       // ~0.50 ms (450..550 us em ensaios com robô e placa)
+    max_visual_compression: 0.0090,      // Até 9.0 mm de compressão em impactos de driver de alta velocidade
+    static_friction_base: 0.32,          // Atrito uretano / ionômero Surlyn com faces metálicas
+    kinetic_friction_base: 0.25,
+    tangential_restitution: 0.15,        // Recuperação elástica tangencial do manto ionomérico
+    rolling_resistance_base: 0.005,      // Em piso polido liso (no green sobe para 0.120)
+    axial_spin_decay_ground: 2.5,        // rad/s^2
+    pneumatic: PneumaticModel::NonPressurized, // Construção sólida multicamada sem câmara de ar
+    deformation: DeformationModel::SolidViscoelasticCore {
+        k_hertz: 1_850_000.0,            // Rigidez de contato secante de 1.85 MN/m (Allen et al. 2012)
+        exponent: 1.0,
+        hysteresis_beta: 0.08,
+    },
+    drag: DragModel::ReynoldsLUT {
+        lut: GOLF_CD_LUT,
+        spin_drag_slope: 0.20,           // Acréscimo de arrasto induzido pelo spin parameter S (+0.20 * S)
+        seam_anisotropy_delta_cd: 0.0,
+    },
+    magnus: MagnusModel::ExponentialSaturation {
+        cl_max: 0.30,                    // Sustentação máxima de 0.30 (Lyu et al. 2018)
+        s_char: 0.18,
+    },
+    spin_decay_air: SpinDecayModel::ExponentialTimeConstant {
+        tau_sec: 22.2,                   // Decaimento exponencial de spin com lambda = 0.045 s^-1
+    },
+    low_spin_wake: LowSpinWakeModel::None,
+};
+
 /// Catálogo Canônico com todas as bolas integradas no motor
 pub const ALL_BALL_PROFILES: &[&BallProfile] = &[
     &CANONICAL_FOOTBALL,
     &CANONICAL_FUTSAL,
     &CANONICAL_BASKETBALL,
     &CANONICAL_TABLE_TENNIS,
+    &CANONICAL_GOLF,
 ];
 
 
