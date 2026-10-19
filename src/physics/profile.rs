@@ -9,6 +9,7 @@ pub enum BallCategory {
     FootballField, // Futebol de Campo (FIFA Quality Pro Size 5)
     Futsal,        // Futsal Oficial (FIFA Quality Pro Size 4 / CBFS)
     Basketball,    // Basquete Oficial (FIBA Size 7 / NBA 29.5")
+    TableTennis,   // Tênis de Mesa / Ping-Pong Oficial (ITTF 40+)
 }
 
 /// Modelo Termo-Pneumático
@@ -441,10 +442,87 @@ pub const CANONICAL_BASKETBALL: BallProfile = BallProfile {
     low_spin_wake: LowSpinWakeModel::None, // Bola pesada de basquete não sofre desvio knuckleball errático
 };
 
+// ============================================================================
+// 6. BOLA CANÔNICA #4: TÊNIS DE MESA / PING-PONG OFICIAL (ITTF 40+)
+//    Síntese: Nittaku 3-Star Premium 40+ / DHS D40+ / Double Fish Volant
+// ============================================================================
+
+/// Curva de COR vs Velocidade Normal de Impacto (m/s) para Tênis de Mesa contra madeira/aço rígido a 20°C:
+/// - Ensaio oficial ITTF T3 de 305mm (v = 2.45 m/s) -> COR ≈ 0.900 -> Altura de rebote = 0.305 * 0.900^2 ≈ 0.247m (janela ITTF 240..265 mm)
+/// - Queda padronizada de 2.00m (v = 6.26 m/s) -> COR ≈ 0.855 -> Altura de rebote ≈ 1.46m
+/// - Troca de bola suave (v ~ 5.0 m/s) -> COR ≈ 0.880
+/// - Ataque de topspin (v ~ 15.0 m/s) -> COR ≈ 0.720
+/// - Smash violento (v ~ 20.0 m/s) -> COR ≈ 0.620
+/// - Limiar de fratura / dano (v > 25.0 m/s) -> COR ≈ 0.550..0.450
+pub const TABLE_TENNIS_COR_LUT: &[(f64, f64)] = &[
+    (0.0, 0.920),
+    (2.45, 0.900), // Ensaio ITTF T3 (queda 305 mm em bloco de aço -> rebote ~245-260 mm)
+    (5.0, 0.880),
+    (6.26, 0.855), // Queda padronizada 2.00m
+    (10.0, 0.800),
+    (15.0, 0.720),
+    (20.0, 0.620),
+    (25.0, 0.550),
+    (35.0, 0.450),
+];
+
+/// Curva de Coeficiente de Arrasto (C_D) vs Velocidade do Ar (m/s) para Tênis de Mesa (Túnel de vento J-STAGE / Eur. J. Phys. 2016):
+/// - Em baixa velocidade (5.0 m/s): C_D ≈ 0.45 (Re ~ 13.000)
+/// - Em velocidade de ataque (15.0 m/s): C_D ≈ 0.41 (Re ~ 40.000)
+/// - Em smash extremo (35.0 m/s): C_D ≈ 0.35 (Re ~ 90.000)
+pub const TABLE_TENNIS_CD_LUT: &[(f64, f64)] = &[
+    (0.0, 0.46),
+    (5.0, 0.45),
+    (10.0, 0.43),
+    (15.0, 0.41),
+    (25.0, 0.38),
+    (35.0, 0.35),
+];
+
+pub const CANONICAL_TABLE_TENNIS: BallProfile = BallProfile {
+    category: BallCategory::TableTennis,
+    name: "Tênis de Mesa Oficial (ITTF 40+)",
+    mass: 0.00270,                      // 2.70 g (centro da norma ITTF 2.67..2.77 g)
+    radius: 0.0200,                      // R = 2.0 cm (Diâmetro 40.0 mm, Circunf. 12.57 cm)
+    area: PI * 0.0200 * 0.0200,          // 0.0012566 m^2
+    inertia_factor: 0.657,               // Casca esférica oca fina de celuloide/ABS t = 0.40 mm
+    inertia: 0.657 * 0.00270 * 0.0200 * 0.0200, // 7.0956e-7 kg.m^2
+    cor_vs_speed: TABLE_TENNIS_COR_LUT,
+    sleep_velocity_threshold: 0.05,      // Limiar reduzido adaptado à massa ultraleve
+    typical_contact_time: 0.00067,       // ~0.67 ms medido por Ruan et al. 2006
+    max_visual_compression: 0.0020,      // Até 2.0 mm de deformação antes de flambagem permanente
+    static_friction_base: 0.30,          // Atrito com a mesa oficial de acabamento fosco
+    kinetic_friction_base: 0.25,
+    tangential_restitution: 0.00,        // Mesa rígida não devolve deformação tangencial
+    rolling_resistance_base: 0.005,      // Rolamento extremamente livre na mesa lisa
+    axial_spin_decay_ground: 5.0,        // rad/s^2 no piso emborrachado / mesa
+    pneumatic: PneumaticModel::NonPressurized, // Casca oca não pressurizada
+    deformation: DeformationModel::ThinShellBuckling {
+        k_linear: 60_000.0,              // Rigidez secante de 60 kN/m identificada experimentalmente
+        k_cubic: 1.2e10,
+        buckling_threshold_m: 0.0018,
+        damping_c: 0.95,
+    },
+    drag: DragModel::SpeedLUT {
+        lut: TABLE_TENNIS_CD_LUT,
+        spin_drag_slope: 0.08,
+    },
+    magnus: MagnusModel::ExponentialSaturation {
+        cl_max: 0.33,                    // Sustentação Magnus máxima medida em Nittaku 3-Star
+        s_char: 0.35,
+    },
+    spin_decay_air: SpinDecayModel::ExponentialTimeConstant {
+        tau_sec: 12.0,                   // Perde ~4% do spin em 0.5s de voo
+    },
+    low_spin_wake: LowSpinWakeModel::None,
+};
+
 /// Catálogo Canônico com todas as bolas integradas no motor
 pub const ALL_BALL_PROFILES: &[&BallProfile] = &[
     &CANONICAL_FOOTBALL,
     &CANONICAL_FUTSAL,
     &CANONICAL_BASKETBALL,
+    &CANONICAL_TABLE_TENNIS,
 ];
+
 

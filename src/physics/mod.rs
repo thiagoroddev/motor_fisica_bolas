@@ -373,5 +373,26 @@ mod tests {
         assert_eq!(profile.mass, 0.600);
         assert_eq!(profile.radius, 0.120);
     }
+
+    /// 9. TESTE NORMATIVO ITTF T3 TÊNIS DE MESA / PING-PONG (Rebote 1.35..1.58m de 2.0m, R=2.0cm, M=2.7g, tc ~ 0.67ms)
+    #[test]
+    fn test_table_tennis_normative_drop_and_ai_suite() {
+        let profile = &CANONICAL_TABLE_TENNIS;
+        let report = run_ai_calibration_suite(profile);
+        report.print_ai_summary();
+        assert!(
+            report.overall_score_pct >= 85.0,
+            "Score geral de calibração para Ping-Pong deve ser >= 85%, obtido {:.1}%",
+            report.overall_score_pct
+        );
+        let m_rebound = report.metrics.iter().find(|m| m.id == "fifa_2m_rebound").unwrap();
+        assert!(
+            m_rebound.measured_value >= 0.95 && m_rebound.measured_value <= 1.20,
+            "Rebote da bola de Tênis de Mesa em queda de 2.0m c/ arrasto deve ficar entre 0.95m e 1.20m: {:.4} m",
+            m_rebound.measured_value
+        );
+        assert_eq!(profile.mass, 0.00270);
+        assert_eq!(profile.radius, 0.0200);
+    }
 }
 

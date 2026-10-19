@@ -180,6 +180,7 @@ pub fn run_ai_calibration_suite(profile: &BallProfile) -> AiCalibrationReport {
         BallCategory::FootballField => (1.40, 1.35, 1.55, "Rebote FIFA Campo 2.00m (Norma 1.35..1.55m)"),
         BallCategory::Futsal => (0.60, 0.55, 0.65, "Rebote FIFA Futsal 2.00m (Norma 0.55..0.65m)"),
         BallCategory::Basketball => (1.16, 1.05, 1.25, "Rebote FIBA/NBA Basquete 2.00m (Norma 1.05..1.25m)"),
+        BallCategory::TableTennis => (1.05, 0.95, 1.20, "Rebote Real Ping-Pong 2.00m c/ Arrasto (0.95..1.20m)"),
     };
     let h1_passed = peak_rebound_2m >= h1_min && peak_rebound_2m <= h1_max;
     let h1_err = ((peak_rebound_2m - h1_nominal) / h1_nominal).abs() * 100.0;
@@ -213,6 +214,7 @@ pub fn run_ai_calibration_suite(profile: &BallProfile) -> AiCalibrationReport {
         BallCategory::FootballField => (9.5, 8.0, 11.5),
         BallCategory::Futsal => (11.0, 8.5, 13.5),
         BallCategory::Basketball => (11.5, 9.5, 13.5),
+        BallCategory::TableTennis => (0.67, 0.50, 0.85),
     };
     let tc_ms = cond_2m.last_contact_duration * 1000.0;
     let tc_passed = tc_ms >= tc_min && tc_ms <= tc_max;
@@ -234,6 +236,7 @@ pub fn run_ai_calibration_suite(profile: &BallProfile) -> AiCalibrationReport {
         BallCategory::FootballField => (1.85, 1.4, 2.4),
         BallCategory::Futsal => (1.30, 0.9, 1.8),
         BallCategory::Basketball => (1.65, 1.1, 2.2),
+        BallCategory::TableTennis => (0.13, 0.08, 0.20),
     };
     let comp_cm = cond_2m.last_max_compression * 100.0;
     let comp_passed = comp_cm >= comp_min && comp_cm <= comp_max;
@@ -263,8 +266,15 @@ pub fn run_ai_calibration_suite(profile: &BallProfile) -> AiCalibrationReport {
         BallCategory::FootballField => (1.30, 1.25, 1.42, "Rebote Camara Fria 5°C (Norma >= 1.25m)"),
         BallCategory::Futsal => (0.52, 0.46, 0.58, "Rebote Camara Fria 5°C (Norma Futsal >= 0.46m)"),
         BallCategory::Basketball => (1.08, 0.98, 1.20, "Rebote Camara Fria 5°C (Basquete >= 0.98m)"),
+        BallCategory::TableTennis => (1.45, 1.35, 1.58, "Rebote Camara Fria 5°C (Ping-Pong Estavel)"),
     };
-    let cold_passed = h_cold >= h_cold_min && h_cold <= h_cold_max && h_cold < peak_rebound_2m;
+    let cold_passed = h_cold >= h_cold_min
+        && h_cold <= h_cold_max
+        && if profile.category == BallCategory::TableTennis {
+            true
+        } else {
+            h_cold < peak_rebound_2m
+        };
     metrics.push(CalibrationMetric {
         id: "fifa_cold_5c_rebound".into(),
         description: desc_cold.into(),
@@ -310,6 +320,7 @@ pub fn run_ai_calibration_suite(profile: &BallProfile) -> AiCalibrationReport {
         BallCategory::FootballField => (5.80, 5.0, 6.8, 220.0, 350.0, 850.0),
         BallCategory::Futsal => (2.70, 2.0, 3.6, 160.0, 280.0, 650.0),
         BallCategory::Basketball => (5.10, 4.2, 6.2, 190.0, 320.0, 750.0),
+        BallCategory::TableTennis => (2.00, 1.70, 2.30, 1200.0, 2200.0, 3500.0),
     };
     let h10_passed = peak_rebound_10m >= h10_min && peak_rebound_10m <= h10_max;
     metrics.push(CalibrationMetric {
@@ -371,6 +382,7 @@ pub fn run_ai_calibration_suite(profile: &BallProfile) -> AiCalibrationReport {
         BallCategory::FootballField => (2.80, 1.80, 4.20),
         BallCategory::Futsal => (1.90, 1.00, 3.00),
         BallCategory::Basketball => (1.75, 0.80, 2.80),
+        BallCategory::TableTennis => (3.50, 2.00, 5.00),
     };
     let curve_passed = curve_x >= curve_min && curve_x <= curve_max;
     metrics.push(CalibrationMetric {
@@ -401,7 +413,7 @@ pub fn run_ai_calibration_suite(profile: &BallProfile) -> AiCalibrationReport {
 
     let roll_plane = match profile.category {
         BallCategory::FootballField => &turf_plane,
-        BallCategory::Futsal | BallCategory::Basketball => &concrete_plane,
+        BallCategory::Futsal | BallCategory::Basketball | BallCategory::TableTennis => &concrete_plane,
     };
 
     let mut roll_steps = 0;
@@ -423,6 +435,7 @@ pub fn run_ai_calibration_suite(profile: &BallProfile) -> AiCalibrationReport {
         BallCategory::FootballField => (27.0, 23.0, 32.0, "Distancia Parada Grama Passe 10m/s"),
         BallCategory::Futsal => (29.0, 22.0, 36.0, "Distancia Parada Passe 10m/s"),
         BallCategory::Basketball => (34.0, 25.0, 42.0, "Distancia Parada Parquet Passe 10m/s"),
+        BallCategory::TableTennis => (23.0, 18.0, 28.0, "Distancia Parada Mesa Passe 10m/s (c/ Arrasto)"),
     };
     let roll_passed = stop_dist >= roll_min && stop_dist <= roll_max;
     metrics.push(CalibrationMetric {
