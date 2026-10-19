@@ -1,4 +1,4 @@
-Seção 7: Super Ball (`superball` — Elastômero Maciço de Alta Resiliência / Polibutadieno, Síntese Canônica $47,0\text{ mm} / 49,5\text{ g}$ e Classes $20\text{ a }60\text{ mm}$)
+# Seção 7: Super Ball (`superball` — Elastômero Maciço de Alta Resiliência / Polibutadieno, Síntese Canônica $47,0\text{ mm} / 49,5\text{ g}$ e Classes $20\text{ a }60\text{ mm}$)
 
 > **Fontes Primárias Analisadas (100% Lidas — Novos Arquivos Padronizados Preferidos):**
 > - [`1. Levantamento de características estáticas.md`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/docs/segunda-pesquisa-bolas/pesquisa-bolas/superball/1.%20Levantamento%20de%20caracter%C3%ADsticas%20est%C3%A1ticas.md)

@@ -13,12 +13,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "DOC MOTOR/Parte I - Princípios Fundamentais/Parte I — Princípios Fundamentais e Arquitetura Geral do Motor.md",
+                "file": "DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura/Parte I — Principios Fundamentais e Arquitetura Geral do Motor.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "Parte I — Princípios Fundamentais e Arquitetura Geral do Motor"
+              "title": "Parte I — Principios Fundamentais e Arquitetura Geral do Motor"
             }
           },
           {
@@ -27,12 +27,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "DOC MOTOR/Parte III - Síntese/Catálogo Geral de Fórmulas do Motor de Física.md",
+                "file": "DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura/dicas_codigo.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "Catálogo Geral de Fórmulas do Motor de Física"
+              "title": "dicas_codigo"
             }
           }
         ],
@@ -205,37 +205,41 @@
   },
   "active": "38293275b8ceaa1b",
   "lastOpenFiles": [
-    "DOC MOTOR/Parte I - Princípios Fundamentais/Parte I — Princípios Fundamentais e Arquitetura Geral do Motor.md",
-    "DOC MOTOR/Parte III - Síntese/Catálogo Geral de Fórmulas do Motor de Física.md",
+    "DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura/dicas_codigo-parecer.md",
+    "DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura/dicas_codigo.md",
+    "DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura/Parte I — Principios Fundamentais e Arquitetura Geral do Motor.md",
+    "DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura/otimizacao_texturas.md",
+    "DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura/mecanicas_impacto_e_ambiente.md",
+    "DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura/guia_referencias_algoritmos.md",
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/1- Bola de Futebol de Campo/Alteraçoes feitas.md",
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/0_Indice.md",
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/7 - Super Ball.md",
+    "DOC IMPLEMENTADO - SINTEZE/4 - Sinteze motor e formulas/Catálogo Geral de Fórmulas do Motor de Física.md",
+    "DOC IMPLEMENTADO - SINTEZE/3 - Catalogos gerais/Catálogo Canônico das 11 Bolas em Rust (`BALL_PROFILES`).md",
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/1- Bola de Futebol de Campo/Ficha técnica e auditoria no código - Futebol de campo.md",
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/1- Bola de Futebol de Campo/1 - Bola de Futebol de Campo.md",
+    "DOC IMPLEMENTADO - SINTEZE/3 - Catalogos gerais/Parte III — Síntese Unificada do Motor em Código Rust.md",
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/1- Bola de Futebol de Campo",
+    "DOC IMPLEMENTADO - SINTEZE/4 - Sinteze motor e formulas/Parte 4 — Motor de Física Unificado.md",
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/9 - Bola de Volei Indoor.md",
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/8 - Bola de Futsal.md",
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/6 - Bola de Beisebol.md",
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/5 - Bola de Golfe.md",
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/4 - Bola de Tenis de Campo.md",
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/3 - Bola de Tenis de Mesa - Ping-Pong.md",
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/2 - Bola de Basquete.md",
+    "DOC IMPLEMENTADO - SINTEZE/4 - Sinteze motor e formulas",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-bolas/Futebol de campo/Processo de pesquisa - futebol de campo - Futebol de campo.md",
+    "Guias",
     "Indice.md",
-    "DOC MOTOR/Parte IV — Motor de Física Unificado.md",
-    "DOC MOTOR/Parte I - Princípios Fundamentais/Indice.md",
-    "DOC MOTOR",
+    "DOC IMPLEMENTADO - SINTEZE",
     "Pesquisas.md",
     "Pesquisas",
-    "DOC MOTOR/Parte III - Síntese/Parte III — Síntese Unificada do Motor em Código Rust.md",
-    "DOC MOTOR/Parte III - Síntese/Catálogo Canônico das 11 Bolas em Rust (`BALL_PROFILES`).md",
-    "DOC MOTOR/Parte II — Análise Detalhada por Modalidade/7 - Super Ball.md",
-    "DOC MOTOR/Parte II — Análise Detalhada por Modalidade/8 - Bola de Futsal.md",
-    "DOC MOTOR/Parte II — Análise Detalhada por Modalidade/9 - Bola de Vôlei Indoor.md",
-    "DOC MOTOR/Parte III - Síntese",
-    "DOC MOTOR/Parte II — Análise Detalhada por Modalidade/6 - Bola de Beisebol.md",
-    "DOC MOTOR/Parte II — Análise Detalhada por Modalidade/5 - Bola de Golfe.md",
-    "DOC MOTOR/Parte II — Análise Detalhada por Modalidade/1 - Bola de Futebol de Campo.md",
-    "DOC MOTOR/Parte II — Análise Detalhada por Modalidade/2 - Bola de Basquete.md",
-    "DOC MOTOR/Parte II — Análise Detalhada por Modalidade/3 - Bola de Tênis de Mesa - Ping-Pong.md",
-    "DOC MOTOR/Parte II — Análise Detalhada por Modalidade/4 - Bola de Tênis de Campo.md",
-    "DOC MOTOR/Parte I - Princípios Fundamentais",
-    "DOC MOTOR/Parte II — Análise Detalhada por Modalidade",
-    "Pesquisas/sinteze-das-pesquisas/mecanicas_impacto_e_ambiente.md",
-    "Pesquisas/sinteze-das-pesquisas/guia_referencias_algoritmos.md",
-    "Pesquisas/sinteze-das-pesquisas/02_sintese_inicial/04_bibliotecas.md",
-    "Pesquisas/sinteze-das-pesquisas/02_sintese_inicial/02_formulas.md",
-    "Pesquisas/sinteze-das-pesquisas/02_sintese_inicial/00_leia_primeiro.md",
-    "Pesquisas/sinteze-das-pesquisas/01_fisica_inicial/02_aerodinamica.md",
-    "Pesquisas/sinteze-das-pesquisas/pesquisa-fisica-geral/Pesquisa 7. Aerodinâmica geral/resposta - Aerodinamica geral.md",
-    "Pesquisas/sinteze-das-pesquisas/01_fisica_inicial/01_dinamica_corpo_rigido.md",
-    "Pesquisas/sinteze-das-pesquisas/01_fisica_inicial",
-    "Pesquisas/sinteze-das-pesquisas/02_sintese_inicial"
+    "DOC IMPLEMENTADO - SINTEZE/3 - Catalogos gerais",
+    "DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura",
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade",
+    "Pesquisas/pesquisas-estruturadas/02_sintese_inicial/04_bibliotecas.md",
+    "Pesquisas/pesquisas-estruturadas/01_fisica_inicial",
+    "Pesquisas/pesquisas-estruturadas/02_sintese_inicial"
   ]
 }
