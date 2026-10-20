@@ -12,7 +12,7 @@ use physics::{
     profile::{
         BallCategory, BallProfile, ALL_BALL_PROFILES, CANONICAL_BASKETBALL, CANONICAL_FOOTBALL,
         CANONICAL_FUTSAL, CANONICAL_GOLF, CANONICAL_TABLE_TENNIS, CANONICAL_TENNIS,
-        CANONICAL_VOLLEYBALL, CANONICAL_BASEBALL,
+        CANONICAL_VOLLEYBALL, CANONICAL_BASEBALL, CANONICAL_SUPERBALL,
     },
     solver::{
         compute_effective_cor, evaluate_aerodynamics, interpolate_render_transform, step_single_ball,
@@ -219,6 +219,7 @@ fn main() {
         let is_tennis = args.iter().any(|a| a == "--tennis" || a == "--tenis");
         let is_volleyball = args.iter().any(|a| a == "--volleyball" || a == "--volei" || a == "--voley");
         let is_baseball = args.iter().any(|a| a == "--baseball" || a == "--beisebol");
+        let is_superball = args.iter().any(|a| a == "--superball" || a == "--super-ball");
         let profiles_to_run: Vec<&BallProfile> = if is_futsal {
             vec![&CANONICAL_FUTSAL]
         } else if is_field {
@@ -235,6 +236,8 @@ fn main() {
             vec![&CANONICAL_VOLLEYBALL]
         } else if is_baseball {
             vec![&CANONICAL_BASEBALL]
+        } else if is_superball {
+            vec![&CANONICAL_SUPERBALL]
         } else {
             ALL_BALL_PROFILES.to_vec()
         };
@@ -251,6 +254,7 @@ fn main() {
                 BallCategory::Tennis => "tennis",
                 BallCategory::Volleyball => "volleyball",
                 BallCategory::Baseball => "baseball",
+                BallCategory::SuperBall => "superball",
             };
             let path = format!("telemetry/ai_calibration_report_{}.json", safe_slug);
             let _ = report.save_report(&path);
@@ -269,12 +273,33 @@ fn main() {
         println!("  --benchmark, --calibrate, --headless, --ai-eval");
         println!("      Executa a bateria de calibracao automatizada em alta velocidade (100% headless, sem janela 3D)");
         println!("      Gera o relatorio completo em stdout e salva em telemetry/ai_calibration_report.json.");
+        println!("  --campo, --futsal, --basquete, --ping-pong, --golfe, --tenis, --volei, --beisebol, --superball");
+        println!("      Inicia o simulador 3D diretamente com a bola especificada.");
         println!("  Sem argumentos: Inicia a interface grafica interativa 3D Bevy.");
         println!("Atalhos interativos no teclado para IA e Usuarios:");
         println!("  [F11] Dispara a bateria de calibracao de IA e salva o relatorio.");
         println!("  [F12] Exporta os dados completos do ultimo voo em JSON e CSV.");
         println!("  [X] ou [F10] Oculta ou exibe o HUD.");
         return;
+    }
+
+    let mut initial_sim = RoomSimulationState::default();
+    if args.iter().any(|a| a == "--futsal") {
+        initial_sim.active_ball_index = 1;
+    } else if args.iter().any(|a| a == "--basketball" || a == "--basquete") {
+        initial_sim.active_ball_index = 2;
+    } else if args.iter().any(|a| a == "--table-tennis" || a == "--ping-pong" || a == "--tenis-de-mesa") {
+        initial_sim.active_ball_index = 3;
+    } else if args.iter().any(|a| a == "--golf" || a == "--golfe") {
+        initial_sim.active_ball_index = 4;
+    } else if args.iter().any(|a| a == "--tennis" || a == "--tenis") {
+        initial_sim.active_ball_index = 5;
+    } else if args.iter().any(|a| a == "--volleyball" || a == "--volei" || a == "--voley") {
+        initial_sim.active_ball_index = 6;
+    } else if args.iter().any(|a| a == "--baseball" || a == "--beisebol") {
+        initial_sim.active_ball_index = 7;
+    } else if args.iter().any(|a| a == "--superball" || a == "--super-ball") {
+        initial_sim.active_ball_index = 8;
     }
 
     App::new()
@@ -288,7 +313,7 @@ fn main() {
             ..default()
         }))
         .insert_resource(Time::<Fixed>::from_hz(240.0))
-        .init_resource::<RoomSimulationState>()
+        .insert_resource(initial_sim)
         .add_systems(Startup, setup_scene)
         .add_systems(FixedUpdate, step_physics_fixed)
         .add_systems(
@@ -332,6 +357,8 @@ pub struct BallVisualMaterials {
     pub volleyball_panels: Handle<StandardMaterial>,
     pub baseball_body: Handle<StandardMaterial>,
     pub baseball_seams: Handle<StandardMaterial>,
+    pub superball_body: Handle<StandardMaterial>,
+    pub superball_accent: Handle<StandardMaterial>,
 }
 
 fn setup_scene(
@@ -340,7 +367,7 @@ fn setup_scene(
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut sim: ResMut<RoomSimulationState>,
 ) {
-    let profile = &CANONICAL_FOOTBALL;
+    let profile = ALL_BALL_PROFILES[sim.active_ball_index];
     let r = profile.radius as f32;
 
     // Piso externo amplo (60m x 60m) para quando a bola iniciar fora da sala ou em modo Céu Aberto
@@ -463,9 +490,22 @@ fn setup_scene(
         perceptual_roughness: 0.50,
         ..default()
     });
-    commands.insert_resource(BallVisualMaterials {
-        football_body: football_body.clone(),
-        football_seams: football_seams.clone(),
+    let superball_body = materials.add(StandardMaterial {
+        base_color: Color::srgb(0.92, 0.05, 0.42), // Magenta / rubi neon vibrante Wham-O
+        perceptual_roughness: 0.18,                // Alto brilho de elastômero polido (glossy)
+        metallic: 0.05,
+        reflectance: 0.60,
+        ..default()
+    });
+    let superball_accent = materials.add(StandardMaterial {
+        base_color: Color::srgb(0.55, 0.08, 0.85), // Violeta profundo / espiral de contraste
+        perceptual_roughness: 0.22,
+        reflectance: 0.50,
+        ..default()
+    });
+    let visual_mats_res = BallVisualMaterials {
+        football_body,
+        football_seams,
         futsal_body,
         futsal_seams,
         basketball_body,
@@ -480,7 +520,25 @@ fn setup_scene(
         volleyball_panels,
         baseball_body,
         baseball_seams,
-    });
+        superball_body,
+        superball_accent,
+    };
+
+    let (initial_body, initial_seams) = match profile.category {
+        BallCategory::FootballField => (&visual_mats_res.football_body, &visual_mats_res.football_seams),
+        BallCategory::Futsal => (&visual_mats_res.futsal_body, &visual_mats_res.futsal_seams),
+        BallCategory::Basketball => (&visual_mats_res.basketball_body, &visual_mats_res.basketball_seams),
+        BallCategory::TableTennis => (&visual_mats_res.table_tennis_body, &visual_mats_res.table_tennis_seams),
+        BallCategory::Golf => (&visual_mats_res.golf_body, &visual_mats_res.golf_dimples),
+        BallCategory::Tennis => (&visual_mats_res.tennis_body, &visual_mats_res.tennis_seams),
+        BallCategory::Volleyball => (&visual_mats_res.volleyball_body, &visual_mats_res.volleyball_panels),
+        BallCategory::Baseball => (&visual_mats_res.baseball_body, &visual_mats_res.baseball_seams),
+        BallCategory::SuperBall => (&visual_mats_res.superball_body, &visual_mats_res.superball_accent),
+    };
+    let initial_body = initial_body.clone();
+    let initial_seams = initial_seams.clone();
+
+    commands.insert_resource(visual_mats_res);
 
     let seam_ring_mesh = meshes.add(Torus::new(r * 0.985, r * 0.018));
     let pentagon_patch_mesh = meshes.add(Sphere::new(r * 0.34));
@@ -488,7 +546,7 @@ fn setup_scene(
     let ball_entity = commands
         .spawn((
             Mesh3d(meshes.add(Sphere::new(r).mesh().ico(5).unwrap())),
-            MeshMaterial3d(football_body),
+            MeshMaterial3d(initial_body),
             Transform::from_xyz(kin.pos.x as f32, kin.pos.y as f32, kin.pos.z as f32),
             ActiveBall {
                 profile,
@@ -509,7 +567,7 @@ fn setup_scene(
         let child = commands
             .spawn((
                 Mesh3d(seam_ring_mesh.clone()),
-                MeshMaterial3d(football_seams.clone()),
+                MeshMaterial3d(initial_seams.clone()),
                 Transform::from_rotation(q),
                 BallVisualSeams,
             ))
@@ -529,7 +587,7 @@ fn setup_scene(
         let child = commands
             .spawn((
                 Mesh3d(pentagon_patch_mesh.clone()),
-                MeshMaterial3d(football_seams.clone()),
+                MeshMaterial3d(initial_seams.clone()),
                 Transform::from_translation(offset),
                 BallVisualSeams,
             ))
@@ -621,6 +679,7 @@ fn handle_calibration_inputs(
                 BallCategory::Tennis => (&mats.tennis_body, &mats.tennis_seams),
                 BallCategory::Volleyball => (&mats.volleyball_body, &mats.volleyball_panels),
                 BallCategory::Baseball => (&mats.baseball_body, &mats.baseball_seams),
+                BallCategory::SuperBall => (&mats.superball_body, &mats.superball_accent),
             };
             for mut m in &mut q_body_mat {
                 m.0 = body_mat.clone();
@@ -1157,6 +1216,7 @@ fn step_physics_fixed(
                 BallCategory::Tennis => (1.00, 1.20),
                 BallCategory::Volleyball => (1.00, 1.25),
                 BallCategory::Baseball => (0.62, 0.80),
+                BallCategory::SuperBall => (1.40, 1.65),
             };
             let fifa_pass = if sim.bounce_count == 1 && drop_h >= 1.95 && drop_h <= 2.05 {
                 apex_h >= target_min && apex_h <= target_max
@@ -1312,6 +1372,7 @@ fn draw_room_and_trajectory_gizmos(
         BallCategory::Tennis => (1.00, 1.20),
         BallCategory::Volleyball => (1.00, 1.25),
         BallCategory::Baseball => (0.62, 0.80),
+        BallCategory::SuperBall => (1.40, 1.65),
     };
     gizmos.line(
         Vec3::new(ruler_x - 0.18, target_min, spawn_z),

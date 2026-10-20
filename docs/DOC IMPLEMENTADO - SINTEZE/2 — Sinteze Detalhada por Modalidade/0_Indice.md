@@ -8,7 +8,7 @@
 > - [x] **1. Bola de Futebol de Campo (`Futebol de campo`)** — *Análise completa dos 8 documentos (5 principais + 3 em `Outros/`) integrada.*
 > - [x] **2. Basquete (`Basquete`)** — *Análise completa dos 5 documentos integrada.*
 > - [x] **3. Tênis de Mesa / Ping-Pong (`ping-pong`)** — *Análise completa dos 8 documentos (5 principais + 3 em `outros/`) integrada.*
-> - [ ] [x] **4. Tênis de Campo (`tenis de campo`)** — *Análise completa dos 6 documentos (5 principais + `outros/`) integrada.*
+> - [x] **4. Tênis de Campo (`tenis de campo`)** — *Análise completa dos 6 documentos (5 principais + `outros/`) integrada.*
 > - [x] **5. Golfe (`golfe`)** — *Análise completa dos 7 documentos (5 principais + 2 em `outros/`) integrada.*
 > - [x] **6. Beisebol (`beisebol`)** — *Análise completa dos 8 documentos (5 principais + 3 em `Outros/`) integrada.*
 > - [x] **7. Superball (`superball`)** — *Análise completa dos 4 documentos padronizados integrada.*

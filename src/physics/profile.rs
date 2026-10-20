@@ -14,6 +14,7 @@ pub enum BallCategory {
     Tennis,        // Bola de Tênis de Campo Oficial (ITF Type 2 Pressurizada)
     Volleyball,    // Bola de Vôlei Indoor Oficial (FIVB Size 5)
     Baseball,      // Beisebol Oficial (MLB / NCAA / WBSC)
+    SuperBall,     // Super Ball Oficial (Elastômero Maciço Zectron / Polibutadieno)
 }
 
 /// Modelo Termo-Pneumático
@@ -831,6 +832,80 @@ pub const CANONICAL_BASEBALL: BallProfile = BallProfile {
     low_spin_wake: LowSpinWakeModel::None,
 };
 
+// ============================================================================
+// 10. CONSTANTES CANÔNICAS DA SUPER BALL (ZECTRON® / POLIBUTADIENO)
+//     Síntese Canônica: 47.0 mm / 49.5 g (Cross 2002/2014, Tamiya 2010)
+// ============================================================================
+
+/// Curva de Restituição Normal Base COR(v_n) para Super Ball (Cross 2002, 2007, 2014; Tamiya 2010):
+/// - Quase-estático / baixa velocidade: COR = 0.920 (retém >84% da energia)
+/// - Queda de 2.00m (v = 6.26 m/s) -> COR ~ 0.870 -> Altura de rebote ~ 1.51m
+/// - Impacto a 10 m/s -> COR ~ 0.830
+/// - Velocidade extrema (30 m/s) -> COR ~ 0.720
+pub const SUPERBALL_COR_LUT: &[(f64, f64)] = &[
+    (0.0,  0.920), // Quase-estático (Cross 2007: 0.90..0.92)
+    (1.0,  0.920), // Impacto suave
+    (2.0,  0.910), // Queda de 20 cm (Cross 2007)
+    (3.0,  0.895), // Queda de 46 cm
+    (5.0,  0.870), // Velocidade média de jogo (Cross 2002/2014)
+    (6.26, 0.845), // Drop test de 2.00m -> h_rebote ~ 1.51m
+    (8.0,  0.830), // Impacto rápido
+    (10.0, 0.805), // Queda alta de 10m (~14 m/s -> e ~ 0.80)
+    (13.0, 0.780), // Lançamento veloz
+    (20.0, 0.740), // Impacto violento contra parede rígida
+    (30.0, 0.700), // Velocidade extrema
+];
+
+/// Curva de Arrasto Aerodinâmico CD(v) para Super Ball (Esfera Lisa Subcrítica)
+pub const SUPERBALL_CD_LUT: &[(f64, f64)] = &[
+    (0.0,  0.470), // Subcrítico laminar padrão
+    (10.0, 0.470),
+    (20.0, 0.460),
+    (30.0, 0.450),
+    (50.0, 0.440),
+];
+
+/// Perfil Físico Canônico da Super Ball Oficial (Zectron® / Polibutadieno Vulcanizado)
+pub const CANONICAL_SUPERBALL: BallProfile = BallProfile {
+    category: BallCategory::SuperBall,
+    name: "Super Ball Oficial (Elastômero Maciço Zectron / Polibutadieno)",
+    mass: 0.0495,                       // 49.5 g (Síntese canônica central de 47.0 mm)
+    radius: 0.0235,                     // R = 23.5 mm (D = 47.0 mm, Cross 2002/2014 e Tamiya 2010)
+    area: PI * 0.0235 * 0.0235,         // 0.0017349 m^2
+    inertia_factor: 0.400,              // Esfera homogênea sólida (2/5 m R^2)
+    inertia: 0.400 * 0.0495 * 0.0235 * 0.0235, // 1.0934e-5 kg.m^2
+    cor_vs_speed: SUPERBALL_COR_LUT,
+    sleep_velocity_threshold: 0.03,     // Limiar de repouso no solo
+    typical_contact_time: 0.0033,       // 3.3 ms (Cross 2002/2007)
+    max_visual_compression: 0.0060,     // Até 6.0 mm de compressão elástica segura (limite rígido 7.5 mm)
+    static_friction_base: 0.60,         // Alto atrito do elastômero puro (tacky surface)
+    kinetic_friction_base: 0.45,        // Cross 2014: 0.45 +- 0.08 em granito polido
+    tangential_restitution: 0.55,       // Alta resiliência tangencial ao cisalhamento (Cross 2002/2014, overspin e reversão de Garwin)
+    rolling_resistance_base: 0.012,     // Rolamento em piso rígido
+    axial_spin_decay_ground: 2.0,       // rad/s^2
+    pneumatic: PneumaticModel::NonPressurized, // Esfera maciça vulcanizada sem câmara
+    deformation: DeformationModel::ElastomerPowerLaw {
+        k_ref: 45_000.0,                // Rigidez de 45 kN/m avaliada em 4 mm (Cross 1999 / 2007)
+        delta_ref: 0.004,               // 4.0 mm de deformação de referência
+        exponent: 1.32,                 // Lei de potência não linear F ~ delta^1.32 (Cross 1999)
+        soft_limit_m: 0.0060,           // 6.0 mm início do segundo estágio de endurecimento
+        hard_limit_m: 0.0075,           // 7.5 mm limite físico anti-penetração
+        damping_ratio_ref: 0.041,       // Amortecimento equivalente leve
+    },
+    drag: DragModel::SpeedLUT {
+        lut: SUPERBALL_CD_LUT,
+        spin_drag_slope: 0.10,
+    },
+    magnus: MagnusModel::ExponentialSaturation {
+        cl_max: 0.28,                   // Sustentação Magnus para esfera lisa rotativa
+        s_char: 0.20,
+    },
+    spin_decay_air: SpinDecayModel::ExponentialTimeConstant {
+        tau_sec: 20.0,                  // Decaimento exponencial de spin no ar
+    },
+    low_spin_wake: LowSpinWakeModel::None,
+};
+
 /// Catálogo Canônico com todas as bolas integradas no motor
 pub const ALL_BALL_PROFILES: &[&BallProfile] = &[
     &CANONICAL_FOOTBALL,
@@ -841,6 +916,7 @@ pub const ALL_BALL_PROFILES: &[&BallProfile] = &[
     &CANONICAL_TENNIS,
     &CANONICAL_VOLLEYBALL,
     &CANONICAL_BASEBALL,
+    &CANONICAL_SUPERBALL,
 ];
 
 

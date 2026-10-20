@@ -13,12 +13,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura/Parte I — Principios Fundamentais e Arquitetura Geral do Motor.md",
+                "file": "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/0_Indice.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "Parte I — Principios Fundamentais e Arquitetura Geral do Motor"
+              "title": "0_Indice"
             }
           }
         ]
@@ -188,10 +188,15 @@
       "bases:Create new base": false
     }
   },
-  "active": "d7c1594e7d540c89",
+  "active": "97568156d8cdf0bf",
   "lastOpenFiles": [
-    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/6 - Bola de Beisebol/Alteraçoes feitas.md",
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/7 - Super Ball/Alteraçoes feitas.md",
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/7 - Super Ball/Ficha técnica e auditoria no código - Super Ball.md",
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/7 - Super Ball/7 - Super Ball.md",
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/7 - Super Ball",
     "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/6 - Bola de Beisebol/Ficha técnica e auditoria no código - Beisebol.md",
+    "DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura/Parte I — Principios Fundamentais e Arquitetura Geral do Motor.md",
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/6 - Bola de Beisebol/Alteraçoes feitas.md",
     "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/6 - Bola de Beisebol/6 - Bola de Beisebol.md",
     "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/6 - Bola de Beisebol",
     "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/9 - Bola de Volei Indoor/9 - Bola de Volei Indoor.md",
@@ -216,15 +221,10 @@
     "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/0_Indice.md",
     "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/4 - Bola de Tenis de Campo",
     "DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura/dicas_codigo.md",
-    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/5 - Bola de Golfe/Alteraçoes feitas.md",
-    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/5 - Bola de Golfe/Ficha técnica e auditoria no código - Golfe.md",
-    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/5 - Bola de Golfe/5 - Bola de Golfe.md",
     "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/5 - Bola de Golfe",
-    "DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura/dicas_codigo-parecer.md",
     "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/1- Bola de Futebol de Campo",
     "DOC IMPLEMENTADO - SINTEZE/4 - Sinteze motor e formulas",
     "Guias",
-    "DOC IMPLEMENTADO - SINTEZE",
-    "Pesquisas"
+    "DOC IMPLEMENTADO - SINTEZE"
   ]
 }

@@ -478,6 +478,27 @@ mod tests {
         assert_eq!(profile.mass, 0.145);
         assert_eq!(profile.radius, 0.0364);
     }
+
+    /// 14. TESTE NORMATIVO SUPER BALL OFICIAL (Rebote 1.40..1.65m de 2.0m, R=2.35cm, M=49.5g, tc ~ 3.3ms)
+    #[test]
+    fn test_superball_normative_drop_and_ai_suite() {
+        let profile = &CANONICAL_SUPERBALL;
+        let report = run_ai_calibration_suite(profile);
+        report.print_ai_summary();
+        assert!(
+            report.overall_score_pct >= 85.0,
+            "Score geral de calibração para Super Ball deve ser >= 85%, obtido {:.1}%",
+            report.overall_score_pct
+        );
+        let m_rebound = report.metrics.iter().find(|m| m.id == "fifa_2m_rebound").unwrap();
+        assert!(
+            m_rebound.measured_value >= 1.40 && m_rebound.measured_value <= 1.65,
+            "Rebote da Super Ball em queda de 2.0m deve ficar entre 1.40m e 1.65m: {:.4} m",
+            m_rebound.measured_value
+        );
+        assert_eq!(profile.mass, 0.0495);
+        assert_eq!(profile.radius, 0.0235);
+    }
 }
 
 

@@ -1,0 +1,108 @@
+{
+"ball_name": "Super Ball Oficial (Elastômero Maciço Zectron / Polibutadieno)",
+"status": "CALIBRATED_FIFA_PASS",
+"overall_score_pct": 92.35,
+"total_tests": 8,
+"passed_tests": 8,
+"metrics": [
+{
+"id": "fifa_2m_rebound",
+"description": "Rebote Super Ball 2.00m (Norma 1.40..1.65m)",
+"target_nominal": 1.5100,
+"tolerance_min": 1.4000,
+"tolerance_max": 1.6500,
+"measured": 1.5703,
+"unit": "m",
+"passed": true,
+"error_pct": 3.99,
+"weight": 25.0
+},
+{
+"id": "fifa_2m_contact_time",
+"description": "Tempo de Contato Contínuo 2m",
+"target_nominal": 3.3000,
+"tolerance_min": 2.2000,
+"tolerance_max": 4.5000,
+"measured": 2.7533,
+"unit": "ms",
+"passed": true,
+"error_pct": 16.57,
+"weight": 15.0
+},
+{
+"id": "fifa_2m_compression",
+"description": "Compressao Maxima na Queda 2m",
+"target_nominal": 0.5200,
+"tolerance_min": 0.3000,
+"tolerance_max": 0.6500,
+"measured": 0.5599,
+"unit": "cm",
+"passed": true,
+"error_pct": 7.68,
+"weight": 10.0
+},
+{
+"id": "fifa_cold_5c_rebound",
+"description": "Rebote Camara Fria 5°C (Super Ball Solido Estavel)",
+"target_nominal": 1.5100,
+"tolerance_min": 1.3500,
+"tolerance_max": 1.6500,
+"measured": 1.4280,
+"unit": "m",
+"passed": true,
+"error_pct": 5.43,
+"weight": 10.0
+},
+{
+"id": "high_drop_10m_rebound",
+"description": "Rebote em Queda Alta 10m",
+"target_nominal": 6.8000,
+"tolerance_min": 5.5000,
+"tolerance_max": 7.8000,
+"measured": 7.1826,
+"unit": "m",
+"passed": true,
+"error_pct": 5.63,
+"weight": 15.0
+},
+{
+"id": "high_drop_10m_peak_accel",
+"description": "Pico de Aceleracao na Volta (10m)",
+"target_nominal": 1800.0000,
+"tolerance_min": 700.0000,
+"tolerance_max": 3500.0000,
+"measured": 2832.5945,
+"unit": "G",
+"passed": true,
+"error_pct": 57.37,
+"weight": 10.0
+},
+{
+"id": "magnus_curve_22m",
+"description": "Desvio Lateral Curva Magnus a 22m",
+"target_nominal": 0.4200,
+"tolerance_min": 0.2500,
+"tolerance_max": 0.7000,
+"measured": 0.3810,
+"unit": "m",
+"passed": true,
+"error_pct": 9.28,
+"weight": 15.0
+},
+{
+"id": "turf_stopping_distance",
+"description": "Distancia Parada Solo Rigido Passe 10m/s",
+"target_nominal": 75.0000,
+"tolerance_min": 50.0000,
+"tolerance_max": 110.0000,
+"measured": 82.4094,
+"unit": "m",
+"passed": true,
+"error_pct": 9.88,
+"weight": 10.0
+}
+],
+"suggestions_for_ai": [
+
+]
+}
