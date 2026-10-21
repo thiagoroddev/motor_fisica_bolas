@@ -4,7 +4,7 @@
   "tipo": "DOC",
   "titulo": "Pesquisar o modo de tênis: jogador, raquete, encordoamento e rede",
   "fatia_de": null,
-  "estado": "aberta",
+  "estado": "cancelada",
   "cerimonia": "Standard",
   "perfil": "completo",
   "valor": "importante",
@@ -23,7 +23,7 @@
   "criada_em": "21/10/26 11:07",
   "iniciada_em": null,
   "commit_base": null,
-  "concluida_em": null,
+  "concluida_em": "21/10/26 13:35",
   "plano": {
     "muda": [],
     "criterios_aceite": [],
@@ -41,7 +41,7 @@
   "adrs": [],
   "divida_tecnica": [],
   "riscos_aceitos": [],
-  "absorvida_por": null,
-  "cancelamento_motivo": null,
+  "absorvida_por": "TASK-DOC-003",
+  "cancelamento_motivo": "escopo absorvido por TASK-DOC-003",
   "narrativa": null
 }

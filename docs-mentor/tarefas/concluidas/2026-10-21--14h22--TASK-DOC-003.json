@@ -1,0 +1,277 @@
+{
+  "id": "TASK-DOC-003",
+  "revisao_incremental_requerida": false,
+  "tipo": "DOC",
+  "titulo": "Pesquisar as interações físicas de tênis de mesa, tênis de campo, beisebol e basquete",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": "completo",
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "G"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "21/10/26 12:21",
+  "iniciada_em": "21/10/26 12:23",
+  "commit_base": "a46d3266bd25f293af6bd65ceb56ff2f8dc1fcc6",
+  "concluida_em": "21/10/26 14:22",
+  "plano": {
+    "muda": [
+      "docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Tênis de mesa/01 - Interação física da raquete, braço e bola.md — ampliar o mapa de evidências de impacto, massa reduzida local, cinemática e modelos de contato, mantendo hipóteses em aberto.",
+      "docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Tênis de campo/01 - Interação física da raquete, braço e bola.md — ampliar evidência de impactos oblíquos, ponto da face, cordas, vibração, pegada e resposta do braço; separar medição de simulação.",
+      "docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Beisebol/01 - Interação física do taco, mãos e bola.md — ampliar evidência de colisões oblíquas, taco flexível, geração de velocidade, pegada bilateral e limites de bola estacionária versus bola em movimento.",
+      "docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Basquete/01 - Interação física da mão, braço e bola.md — ampliar evidência de drible, recepção, pressão no arremesso, soltura e bancada robótica, separando dados humanos de analogias.",
+      "docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/00 - Índice de interações físicas por modo.md — ampliar a comparação de ciclos, tipos de evidência, lacunas comuns e famílias de pesquisa sem fechar arquitetura.",
+      "docs-mentor/tarefas/abertas/TASK-DOC-003.json e TASK-DOC-003.md — atualizar o título e o plano vigente; preservar integralmente o plano original de futebol e o histórico já registrado.",
+      "docs-mentor/tarefas/abertas/TASK-DOC-002.json — removido da reserva pelo comando de absorção; docs-mentor/tarefas/concluidas/2026-10-21--13h35--TASK-DOC-002--ABSORVIDA.json — registro arquivado com absorvida_por=TASK-DOC-003.",
+      "docs-mentor/tarefas/backlog.md, docs-mentor/tarefas/reserva.md, docs-mentor/tarefas/concluidas/0-indice-2026-10.md, docs-mentor/tarefas/concluidas/0-indice.md e docs-mentor/contexto.json — vistas e contagens regeneradas pelo Mentor após a absorção."
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Os quatro dossiês apresentam uma pesquisa ampla por modo: objetivo físico, sequência da ação, contatos, mapa de evidências, código atual, famílias de modelo, perguntas em aberto e matriz de futuras bancadas. A pesquisa não escolhe ainda uma arquitetura nem reduz os estudos a uma síntese decisória.",
+        "teste": "Revisar cada dossiê contra o modelo de pesquisa por modo e conferir que alternativas, incertezas e evidências permanecem distinguíveis; executar node mentor.mjs verificar.",
+        "evidencia": {
+          "comando": "Revisão dos dossiês e do índice; node mentor.mjs verificar",
+          "codigo_saida": 0,
+          "saida": "Quatro dossiês ampliados com mapas de evidência, famílias de modelo, perguntas em aberto e matrizes para futuras bancadas; nenhum modelo foi declarado decisão final. node mentor.mjs verificar aprovou a integridade documental.",
+          "executado_em": "2026-10-21 17:04:59 UTC",
+          "log_ref": null,
+          "resumo": "Quatro dossiês ampliados com mapas de evidência, famílias de modelo, perguntas em aberto e matrizes para futuras bancadas; nenhum modelo foi declarado decisão final. node mentor.mjs verificar aprovou a integridade documental."
+        }
+      },
+      {
+        "texto": "As fontes incluem, quando disponíveis, medidas experimentais, cinemática, simulações e modelos; cada resultado informa condição/população/aparato que foi publicado e os limites de transferência para o jogo.",
+        "teste": "Conferir links e afirmações nas fontes primárias ou institucionais abertas; não converter dados de um aparato, atleta, equipamento ou robô em constantes universais.",
+        "evidencia": {
+          "comando": "Revisão dos dossiês e do índice; node mentor.mjs verificar",
+          "codigo_saida": 0,
+          "saida": "Conferidas fontes editoriais/institucionais para impacto de raquete, taco e mão, dados cinemáticos e estudos robóticos. Condições e limites de transferência foram explicitados; a evidência robótica foi identificada como analogia, e modelos/simulações separados de medidas humanas.",
+          "executado_em": "2026-10-21 17:04:59 UTC",
+          "log_ref": null,
+          "resumo": "Conferidas fontes editoriais/institucionais para impacto de raquete, taco e mão, dados cinemáticos e estudos robóticos. Condições e limites de transferência foram explicitados; a evidência robótica foi identificada como analogia, e modelos/simulações separados de medidas humanas."
+        }
+      },
+      {
+        "texto": "Os dossiês permanecem específicos por modo, referenciam sem duplicar as sínteses das bolas, não pesquisam regras esportivas e não propõem alteração de código ou adoção de dependência.",
+        "teste": "Inspecionar o índice, os quatro escopos, os vínculos das bolas e as seções de famílias de modelo; confirmar que nenhuma alternativa foi apresentada como decisão final.",
+        "evidencia": {
+          "comando": "Revisão dos dossiês e do índice; node mentor.mjs verificar",
+          "codigo_saida": 0,
+          "saida": "Os quatro dossiês referenciam as bases próprias das bolas, não incluem regras esportivas, código ou nova dependência. O índice deixa as alternativas em aberto. node mentor.mjs verificar aprovou os links e a integridade referencial.",
+          "executado_em": "2026-10-21 17:04:59 UTC",
+          "log_ref": null,
+          "resumo": "Os quatro dossiês referenciam as bases próprias das bolas, não incluem regras esportivas, código ou nova dependência. O índice deixa as alternativas em aberto. node mentor.mjs verificar aprovou os links e a integridade referencial."
+        }
+      },
+      {
+        "texto": "O registro do TASK-DOC-003 preserva o plano anterior de futebol, registra a revisão aprovada para os quatro modos e o TASK-DOC-002 consta como absorvido por TASK-DOC-003.",
+        "teste": "Inspecionar o JSON e a narrativa de TASK-DOC-003, o estado de TASK-DOC-002 e a saída de node mentor.mjs verificar.",
+        "evidencia": {
+          "comando": "Inspeção de TASK-DOC-003, registro arquivado de TASK-DOC-002 e node mentor.mjs verificar",
+          "codigo_saida": 0,
+          "saida": "Plano antigo de futebol permanece integral no histórico; revisão vigente está no JSON e na narrativa; TASK-DOC-002 consta arquivado com absorvida_por=TASK-DOC-003. Verificador aprovado.",
+          "executado_em": "2026-10-21 16:42:22 UTC",
+          "log_ref": null,
+          "resumo": "Plano antigo de futebol permanece integral no histórico; revisão vigente está no JSON e na narrativa; TASK-DOC-002 consta arquivado com absorvida_por=TASK-DOC-003. Verificador aprovado."
+        }
+      }
+    ],
+    "pedido_original": "O usuário pediu que a pesquisa siga o mesmo estilo da pesquisa anterior de futebol de campo, concentrada no objetivo do jogo e no que ainda falta, e esclareceu que não é necessário pesquisar regras esportivas porque a documentação do projeto já contém essa pesquisa. O usuário aprovou o plano de quatro dossiês separados (tênis de mesa, tênis de campo, beisebol e basquete), um índice curto, replanejamento do TASK-DOC-003 e absorção do TASK-DOC-002. Em seguida, o usuário esclareceu que a pesquisa precisa ser mais ampla, servir de base para decisões e só depois ser sintetizada em algo mais definido; por isso os mesmos quatro dossiês e o índice foram expandidos sem selecionar uma arquitetura.",
+    "solucao_sugerida": null,
+    "alternativas_profissionais": [
+      {
+        "pratica": "Manter o solver especializado da bola e representar cada interator como corpo rígido com massa, tensor de inércia e resposta bilateral.",
+        "pegaria_o_caso": "Preserva o modelo atual de deformação e spin da bola e permite calcular recuo da raquete, taco e mão a partir do contato; o código atual ainda não aplica a reação ao interator.",
+        "custo": "Exige explicitar corpos, juntas, pontos de contato, propriedades por modalidade e integração da resposta nos segmentos."
+      },
+      {
+        "pratica": "Rapier com plugin Bevy como infraestrutura de corpos, juntas, contatos e CCD; Rapier é Apache-2.0 e a lista oficial do Bevy identifica o plugin para Bevy 0.20 também sob Apache-2.0.",
+        "pegaria_o_caso": "Pode fornecer colisores e corpos articulados reutilizáveis para as bancadas dos quatro modos.",
+        "custo": "Não fornece parâmetros de borracha, cordas, taco ou mão e não substitui automaticamente o solver especializado da bola; compatibilidade com o fork local e integração ainda precisam de prova."
+      },
+      {
+        "pratica": "MuJoCo como simulador/referência offline de dinâmica articulada, contatos e atuadores; licença Apache-2.0.",
+        "pegaria_o_caso": "Pode servir para comparar uma bancada de braço, mão e implemento antes de escolher como integrar a física no Bevy.",
+        "custo": "É biblioteca C/C++ e não uma integração ECS pronta; importar um modelo de demonstração não fornece parâmetros anatômicos ou esportivos validados."
+      }
+    ],
+    "problema_canonico": "Dinâmica de impacto oblíquo e contato com atrito/complacência entre bola e interator móvel, acoplada à dinâmica articulada da mão, do braço ou do implemento. No basquete, também há contato multi-ponto e transições entre empurrar, absorver, guiar e liberar.",
+    "discordancia": {
+      "o_que_faria_diferente": "Manter quatro dossiês específicos conectados por um índice, mas só extrair uma arquitetura compartilhada depois de comparar as medições e os contratos de contato entre os modos.",
+      "o_que_preocupa": "O código usa presets escalares genéricos para raquete/taco e calcula a bola sem atualizar o interator. Fontes de populações, equipamentos e condições distintas podem induzir falsa precisão se forem tratadas como parâmetros finais; a pesquisa também não fecha controle, topologia de jogo ou rede ambiental.",
+      "o_que_existe_pronto_80_porcento": "Rapier com plugin Bevy oferece infraestrutura de corpos, juntas, contatos e CCD; MuJoCo oferece simulação multijunta, contato e atuadores. Ambos são referências consolidadas, mas não cobrem os contatos esportivos calibrados nem substituem automaticamente o solver da bola."
+    },
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "Solver especializado do projeto: Rust/Bevy, sem dependência adicional, com resposta de impacto da bola e spin; no código consultado, o interator é prescrito e não recebe a resposta do impulso.",
+        "Rapier e plugin Bevy: engine Rust aberta, Apache-2.0; documentação oficial cobre corpos rígidos, juntas e CCD, e o catálogo do Bevy lista integração para Bevy 0.20. Não oferece os modelos de contato esportivo específicos destes dossiês.",
+        "MuJoCo: simulador aberto sob Apache-2.0 para estruturas multijunta, contatos e atuadores; serve como referência offline, mas a integração com o ECS e o solver de bola precisa ser construída."
+      ],
+      "motivo_descarte": "Esta tarefa é documental e não adota um motor. O solver existente não entrega reação bilateral; Rapier introduziria outra autoridade de contato a integrar com a bola especializada; MuJoCo é uma biblioteca C/C++ externa ao Bevy/ECS e adequada aqui apenas como comparador. Nenhuma opção resolve, sem trabalho, borracha, cordas, massas/inércias esportivas e contatos da mão.",
+      "o_que_resta_construir": "Em qualquer opção será necessário obter parâmetros por equipamento e população, definir proxies e juntas, converter entrada em atuadores limitados, garantir resposta coerente nos dois lados, modelar os contatos complacentes próprios de cada par e derivar cenários reproduzíveis. A escolha de ferramenta e a integração de código não fazem parte desta tarefa."
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "Rapier/bevy_rapier e MuJoCo cobrem partes substanciais da infraestrutura de corpos rígidos/articulados; o solver do projeto mantém a dinâmica especializada da bola.",
+      "custo_estimado": "Sem custo de compra identificado nas opções abertas consultadas; esforço de integração, manutenção e eventual comparação não foi estimado nesta pesquisa documental.",
+      "dependencias_ou_infra": "Nenhuma dependência nova. A lista oficial do Bevy mostra bevy_rapier para 0.20, mas isso não comprova integração com o fork local 0.20.0-dev nem convivência com o solver atual.",
+      "tempo_substituido": "Não estimável sem uma bancada, contrato de integração e critérios de fidelidade escolhidos."
+    },
+    "impacto": "Atualização documental em cinco artefatos de pesquisa existentes e do registro ativo TASK-DOC-003. A rodada amplia a base de evidências e as alternativas por modo; não altera código, parâmetros de produção, dependências ou gates de produto. A síntese decisória permanece para uma etapa futura.",
+    "riscos": [
+      "Resultados de impacto e biomecânica são condicionados ao equipamento, velocidade, população, aparelho e ponto de contato publicados; copiá-los diretamente como constantes de jogo seria falsa precisão.",
+      "O golpeador atual usa valores escalares genéricos e não aplica a reação do impulso ao interator; tratá-lo como personagem/implemento articulado completo contrariaria o código.",
+      "Para mão–bola no basquete, as fontes consultadas descrevem coordenação, pressão ou cinemática, mas não entregam um modelo geral de força-tempo e fricção para todos os ciclos.",
+      "O estudo principal de taco citado começa com bola estacionária; rebatida contra bola lançada exige uma validação adicional.",
+      "docs-mentor/contexto.json ainda declara Bevy 0.15 e src/physics/kinematics.rs, enquanto Cargo.toml aponta para ../bevy, cuja versão local é 0.20.0-dev, e esse arquivo não existe em src/. A divergência é registrada, não corrigida nesta pesquisa.",
+      "A literatura é desigual entre os modos: evidência robótica, modelagem analítica e estudos de outras tarefas podem ajudar a formular alternativas, mas precisam permanecer identificados como transferências indiretas, não como medidas humanas ou parâmetros finais."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "O pedido agora é ampliar a pesquisa dos quatro modos para fundamentar decisões futuras. Proponho aprofundar os mesmos quatro dossiês e o índice com mais estudos, condições experimentais, limites, famílias de modelos e perguntas abertas. Aprofundar os cinco documentos existentes atende ao novo nível de pesquisa sem criar mais entregáveis nem antecipar uma síntese decisória.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "documental",
+      "meio": "passos",
+      "o_teste_cobre": "Estrutura e coerência dos cinco documentos, fidelidade das afirmações às fontes, separação entre experimento, cinemática, simulação, modelo e analogia robótica, registro de condições/limites, ausência de síntese decisória, reuso dos dossiês das bolas e ausência de pesquisa de regras.",
+      "por_que_nao_basta": "A checagem documental não valida a dinâmica de um jogo implementado. Nenhuma alteração de produto ou critério de simulação faz parte desta rodada.",
+      "porque_nao_automatizado": "O verificador cobre a estrutura e integridade documental; a classificação da evidência e a leitura crítica das condições experimentais ainda exigem revisão humana.",
+      "roteiro": "Executar node mentor.mjs verificar; revisar os quatro mapas de evidência e referências; conferir condições, populações, aparatos e limitações citados; conferir se alternativas seguem em aberto, se os dados de bolas são apenas referenciados, se não há regras e se os links internos conduzem aos documentos certos. Nenhum teste de produto será executado.",
+      "artefato": "docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/00 - Índice de interações físicas por modo.md",
+      "casos": null
+    },
+    "composicao": null,
+    "versao": 4,
+    "reguas_de_medicao": {
+      "piso": null,
+      "teto": null,
+      "padrao": null
+    },
+    "decisoes_aplicaveis": [
+      {
+        "adr": "docs-mentor/decisoes/2026-10-21--organizacao-das-pesquisas-por-modo-de-jogo.md",
+        "diretriz": "Manter dossiês por modo, reutilizar a base física da bola e só generalizar o motor após comparar vários modos.",
+        "aplicacao": "Criar quatro dossiês por modo e um índice, referenciar cada síntese canônica da bola e comparar os mecanismos compartilhados sem propor uma abstração de motor ou dependência nesta rodada.",
+        "excecoes": "Nenhuma."
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        "docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/00 - Roteiro geral de pesquisa por modo de jogo.md e 01 - Modelo de pesquisa por modo de jogo.md — método e estrutura de evidência.",
+        "docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/01 - Controle focado/5.2 - Movimento articulado dos personagens - técnicas, dados e roteiro de pesquisa.md — estilo de pesquisa e separação entre alvo, controle, dinâmica e apresentação.",
+        "docs/Pesquisas/pesquisas-estruturadas/pesquisa-bolas/ping-pong/3. Síntese em uma única bola de ping-pong.md; pesquisa-bolas/tenis de campo/3. Síntese em uma única bola de tênis.md; pesquisa-bolas/beisebol/3. Síntese em uma única bola de baseball - beisebol.md; pesquisa-bolas/Basquete/3-Síntese em uma única bola de basquete.md — fontes de dados das bolas, consultadas sem duplicação.",
+        "src/physics/interactor.rs e src/physics/solver.rs — estado real do interator e do cálculo de contato para registrar lacunas de forma verificável.",
+        "docs-mentor/skills/bevy-articulated-mechanics/SKILL.md, padrão de stack correspondente e ADR de pesquisa por modo — diretrizes de resposta bilateral, excentricidade, organização e generalização."
+      ],
+      "novos": [
+        {
+          "artefato": "Quatro dossiês de pesquisa por modo.",
+          "local": "docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/{Tênis de mesa,Tênis de campo,Beisebol,Basquete}/01 - Interação física ...md",
+          "motivo": "Cada interação tem evidência e dados faltantes próprios; um documento único misturaria contatos incompatíveis e diluiria o objetivo de cada modo."
+        },
+        {
+          "artefato": "Índice curto de pesquisas de interação.",
+          "local": "docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/00 - Índice de interações físicas por modo.md",
+          "motivo": "Tornar os quatro estudos navegáveis e registrar apenas mecanismos comuns já sustentados, sem criar tarefa ou arquitetura adicional."
+        }
+      ],
+      "motivo_sem_reuso": null
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "Obrigatória para o replanejamento aprovado, avaliação de alternativas, reuso, risco e validação.",
+          "origem": ".mentor/skills/planejamento/SKILL.md"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "bevy-articulated-mechanics",
+          "motivo": "Aplicada para avaliar o contato excêntrico, articulação, resposta bilateral e limites do interator atual.",
+          "origem": "docs-mentor/skills/bevy-articulated-mechanics/SKILL.md"
+        },
+        {
+          "nome": "consistencia-do-projeto",
+          "motivo": "Aplicada para respeitar a ADR de pesquisas por modo e evitar duplicação dos dados das bolas ou abstração prematura.",
+          "origem": "docs-mentor/skills/consistencia-do-projeto/SKILL.md"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "complexidade": "alta",
+        "dimensao_dominante": "incerteza",
+        "justificativa": "As quatro modalidades usam contatos e bases de evidência diferentes; é necessário separar medidas publicadas, hipóteses de modelo e parâmetros do protótipo.",
+        "perfil_modelo": "geral",
+        "effort": "alto"
+      },
+      "execucao": {
+        "complexidade": "alta",
+        "dimensao_dominante": "profundidade_raciocinio",
+        "justificativa": "A síntese documental exige comparar quatro ciclos de interação com o código real, checar fontes primárias e preservar o histórico da tarefa replanejada.",
+        "perfil_modelo": "geral",
+        "effort": "alto"
+      }
+    },
+    "documentos_herdados": [
+      ".mentor/nucleo.md",
+      ".mentor/processos/tarefa.md",
+      ".mentor/processos/planejamento.md",
+      ".mentor/processos/analise-de-impacto.md",
+      ".mentor/processos/teste.md",
+      ".mentor/skills/planejamento/SKILL.md",
+      "docs-mentor/skills/consistencia-do-projeto/SKILL.md",
+      "docs-mentor/skills/bevy-articulated-mechanics/SKILL.md",
+      "docs-mentor/padroes-de-stack/bevy-articulated-mechanics.md",
+      "docs-mentor/decisoes/2026-10-21--organizacao-das-pesquisas-por-modo-de-jogo.md",
+      "docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/00 - Roteiro geral de pesquisa por modo de jogo.md",
+      "docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/01 - Modelo de pesquisa por modo de jogo.md"
+    ]
+  },
+  "gates": {
+    "validacao_manual": {
+      "rotulo": "não se aplica",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": null,
+      "executado_em": "21/10/26 14:18",
+      "commit_execucao": "24c5f076210cc2c7a765d2781ecd6993b0364e4e",
+      "arvore_hash": null,
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": "Tarefa DOC: pesquisa e edição de Markdown, sem mudança executável de produto, interface, persistência, cálculo ou algoritmo. A verificação documental do Mentor cobre estrutura e links.",
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "dispensado",
+  "validado_em": "21/10/26 14:18",
+  "validacao_motivo": "Tarefa DOC: pesquisa e edição de Markdown, sem mudança executável de produto, interface, persistência, cálculo ou algoritmo. A verificação documental do Mentor cobre estrutura e links.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-10-21--14h22--TASK-DOC-003--estudo-humano.md",
+  "memoria_operacional": {
+    "resultado": "Quatro dossiês de pesquisa ampliada e um índice comparativo foram produzidos para tênis de mesa, tênis de campo, beisebol e basquete, mantendo alternativas e decisões em aberto.",
+    "aprendizados": [
+      "Evidências de bancada, atletas, modelos e robôs precisam permanecer separadas por aparato, população e limites de transferência.",
+      "A comparação entre modos revela perguntas comuns, mas não valida uma geometria, parâmetro ou controlador universal."
+    ],
+    "limites_conhecidos": [
+      "Os dossiês organizam evidência e lacunas; não demonstram fidelidade de uma implementação física.",
+      "A resposta dinâmica dos interatores e a divergência de versão/caminho no contexto do projeto permanecem pendentes fora desta tarefa."
+    ]
+  }
+}

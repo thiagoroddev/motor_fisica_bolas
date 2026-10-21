@@ -4,8 +4,10 @@
 
 Historico completo por mes: [2026-10](./0-indice-2026-10.md)
 
-As 1 mais recentes, da mais nova para a mais antiga.
+As 3 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
+| 21/10/26 14:22 | [`TASK-DOC-003`](./2026-10-21--14h22--TASK-DOC-003--estudo-humano.md) | DOC | Pesquisar as interações físicas de tênis de mesa, tênis de campo, beisebol e basquete | - | concluida | dispensado |
+| 21/10/26 13:35 | `TASK-DOC-002` | DOC | Pesquisar o modo de tênis: jogador, raquete, encordoamento e rede | - | absorvida por TASK-DOC-003 | nao_requer |
 | 21/10/26 11:04 | `TASK-DOC-001` | DOC | Organizar as pesquisas de física por modo de jogo | - | cancelada: Criada indevidamente para o trabalho de reorganização; a autorização aprovada prevê os documentos e a tarefa futura de tênis, sem tarefa formal adicional para esta execução. | nao_requer |
