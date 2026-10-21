@@ -13,12 +13,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "Pesquisas/pesquisas-estruturadas/pesquisa-modos/01 - Modelo de pesquisa por modo de jogo.md",
+                "file": "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/01 - Controle focado/5.2 - Movimento articulado dos personagens - técnicas, dados e roteiro de pesquisa.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "01 - Modelo de pesquisa por modo de jogo"
+              "title": "5.2 - Movimento articulado dos personagens - técnicas, dados e roteiro de pesquisa"
             }
           }
         ]
@@ -190,13 +190,14 @@
   },
   "active": "97568156d8cdf0bf",
   "lastOpenFiles": [
-    "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/01 - Controle focado/5.2 - Movimento articulado dos personagens - técnicas, dados e roteiro de pesquisa.md",
-    "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/00 - Base compartilhada/5.1 - Interações da bola com o corpo humano e a trave.md",
-    "Pesquisas/pesquisas-estruturadas/pesquisa-modos/01 - Modelo de pesquisa por modo de jogo.md",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/00 - Organização dos modos.md",
     "Pesquisas/pesquisas-estruturadas/pesquisa-modos/00 - Roteiro geral de pesquisa por modo de jogo.md",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/01 - Controle focado/5.2 - Movimento articulado dos personagens - técnicas, dados e roteiro de pesquisa.md",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-modos/01 - Modelo de pesquisa por modo de jogo.md",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/02 - Controle livre do corpo inteiro/01 - Pesquisa técnica do controle livre do corpo inteiro.md",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/00 - Base compartilhada/5.1 - Interações da bola com o corpo humano e a trave.md",
     "Pesquisas/pesquisas-estruturadas/pesquisa-bolas/Futebol de campo/5 - Interações físicas e animação dos personagens/5.1 - Interações da bola com o corpo humano e a trave.md",
     "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/02 - Controle livre do corpo inteiro/00 - Escopo inicial.md",
-    "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/00 - Organização dos modos.md",
     "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/02 - Controle livre do corpo inteiro",
     "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/01 - Controle focado",
     "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/00 - Base compartilhada",
@@ -224,7 +225,6 @@
     "Pesquisas/pesquisas-estruturadas/pesquisa-bolas/boliche/2 - caracteristicas de fisica - boliche.md",
     "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/4 - Bola de Tenis de Campo/Ficha técnica e auditoria no código - Tenis.md",
     "Pesquisas/pesquisas-estruturadas/pesquisa-bolas/boliche",
-    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/9 - Bola de Volei Indoor/Alteraçoes feitas.md",
     "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/9 - Bola de Volei Indoor"
   ]
 }

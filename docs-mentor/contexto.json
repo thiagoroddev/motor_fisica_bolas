@@ -605,10 +605,10 @@
   "contagens": {
     "_gerado_por_script": true,
     "tarefas_concluidas": 0,
-    "tarefas_abertas": 1,
-    "tarefas_no_ciclo": 0,
+    "tarefas_abertas": 2,
+    "tarefas_no_ciclo": 1,
     "tarefas_na_reserva": 1,
-    "validacoes_pendentes": 0,
+    "validacoes_pendentes": 1,
     "requisitos_total": 3,
     "requisitos_implementados": 0,
     "requisitos_pendentes": 3,

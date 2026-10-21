@@ -9,4 +9,4 @@
 
 | # | ID | Titulo | Fatia | Valor | Urgencia | Esforco H/IA | Bloqueada por | Origem |
 |--:|---|---|---|---|---|---|---|---|
-| | | Nenhuma tarefa na fila | | | | | | |
+| 1 | `TASK-DOC-003` | Pesquisar o modo futebol de campo com controle livre do corpo inteiro e interações multiplayer 🔍 | - | importante | normal | M/G | - | titulo-autossuficiente |

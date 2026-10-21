@@ -12,9 +12,9 @@ O estudo inicial de movimento articulado e chute está em [[01 - Controle focado
 
 ### Controle livre do corpo inteiro
 
-O jogador controla locomoção e orientação de um humanoide inteiro. Chutes de bico, trivela e colocado são ações com movimentos definidos que o jogador precisa acertar. Puxar, empurrar e dar socos são interações de diversão. O modo usa a bola de futebol no chão e precisa representar movimento, apoio, equilíbrio, colisões e recuperação do personagem.
+O jogador controla locomoção e orientação de um humanoide inteiro. Chutes de bico, trivela e colocado são ações direcionadas à bola. Na partida multiplayer, socos e chutes contra outros jogadores são permitidos; puxar e empurrar também permanecem no escopo inicial. Esses contatos entre jogadores são distintos do contato com a bola. O modo precisa representar movimento, apoio, equilíbrio, resposta bilateral às colisões e recuperação do personagem.
 
-O escopo inicial e as perguntas ainda abertas estão em [[02 - Controle livre do corpo inteiro/00 - Escopo inicial]]. Ainda não há pesquisa concluída para este modo.
+O [[02 - Controle livre do corpo inteiro/00 - Escopo inicial]] registra as ações e as decisões ainda abertas. As [[02 - Controle livre do corpo inteiro/01 - Pesquisa técnica do controle livre do corpo inteiro|evidências técnicas iniciais]] cobrem locomoção, equilíbrio, chute na bola e contatos entre jogadores; os parâmetros e as regras do modo continuam sem decisão final. A topologia multiplayer (local ou em rede) também está aberta.
 
 ## Base física compartilhada
 
