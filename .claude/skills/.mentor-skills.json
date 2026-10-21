@@ -41,6 +41,10 @@
       "fonte": ".mentor/skills/observabilidade-logs",
       "hash": "dd01a9860d9dc80aefd34ae49182687c282caca03ccfb1fbebec60197e5a335e"
     },
+    "pesquisa-tecnica-de-jogos": {
+      "fonte": "docs-mentor/skills/pesquisa-tecnica-de-jogos",
+      "hash": "7743e11dc96454a53de326431b92c9a3d5effab1126b50cca2a5df3096dec2c2"
+    },
     "physics-test-validator": {
       "fonte": "docs-mentor/skills/physics-test-validator",
       "hash": "f9c3967d8327f3b742812e881935fbe7d1c99109c0f9e6ec222fde7ca5aacece"

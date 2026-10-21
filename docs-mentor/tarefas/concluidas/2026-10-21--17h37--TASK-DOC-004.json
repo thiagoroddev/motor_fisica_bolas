@@ -1,0 +1,121 @@
+{
+  "id": "TASK-DOC-004",
+  "revisao_incremental_requerida": false,
+  "tipo": "DOC",
+  "titulo": "Criar habilidade para pesquisa técnica iterativa do jogo",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": "compacto",
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "P"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "21/10/26 17:15",
+  "iniciada_em": "21/10/26 17:16",
+  "commit_base": "f86fc7e0a85838ff2626da6ea764cc726f6b9e65",
+  "concluida_em": "21/10/26 17:37",
+  "plano": {
+    "muda": [
+      "docs-mentor/skills/pesquisa-tecnica-de-jogos/SKILL.md - nova habilidade para planejar, conduzir, sintetizar e avaliar pesquisas técnicas do jogo.",
+      ".agents/skills/pesquisa-tecnica-de-jogos/SKILL.md e .agents/skills/.mentor-skills.json - cópia e registro gerados pelo Mentor.",
+      ".claude/skills/pesquisa-tecnica-de-jogos/SKILL.md e .claude/skills/.mentor-skills.json - cópia e registro gerados pelo Mentor."
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "A habilidade documenta o fluxo iterativo solicitado: roteiro geral e inventário de perguntas salvos em arquivo versionado, cobrindo cada decisão importante; perguntas focadas, pesquisas separadas, acompanhamento de novas perguntas, registros rastreáveis, sínteses por categoria/modo, síntese geral e avaliação de lacunas/suficiência para orientar implementação Rust/Bevy.",
+        "teste": "Skill Creator quick_validate.py valida a estrutura; node mentor.mjs verificar confirma cópias e integridade do projeto."
+      },
+      {
+        "texto": "A habilidade reaproveita os roteiros existentes e delimita seu escopo em relação às habilidades de ciclo de vida de bolas e de SPIKE, sem editar pesquisas ou código.",
+        "teste": "Revisão do conteúdo da habilidade e diff da tarefa."
+      },
+      {
+        "texto": "A habilidade orienta a localização dos dados brutos, das sínteses por categoria/modo e da síntese geral para código conforme a organização e os nomes existentes, distinguindo pesquisa pré-implementação de documentação do código implementado.",
+        "teste": "Revisão da seção de organização e node mentor.mjs verificar."
+      }
+    ],
+    "pedido_original": "Criar uma habilidade para preparar, elaborar, conduzir e finalizar pesquisas técnicas que fundamentem o desenvolvimento do jogo, com trabalho por etapas e perguntas focadas, aproveitando a experiência das pesquisas de bolas.",
+    "solucao_sugerida": "Criar uma habilidade reutilizável de pesquisa técnica aplicada a física, técnicas de desenvolvimento de jogos e adaptação para Rust/Bevy.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Ampliar ball-lifecycle-engineer para conduzir toda pesquisa do jogo.",
+        "pegaria_o_caso": "Cobriria pesquisa de bolas, mas misturaria o ciclo específico de implementação e calibração de bolas com personagens, objetos e modos.",
+        "custo": "Menos uma habilidade, com gatilho amplo e instruções condicionais difíceis de manter."
+      },
+      {
+        "pratica": "Criar uma habilidade própria de pesquisa técnica aplicada a jogos, referenciando os roteiros existentes.",
+        "pegaria_o_caso": "Abrange pesquisa transversal por categoria e modo, preservando a especialização de ball-lifecycle-engineer e spike-e-investigacao.",
+        "custo": "Uma habilidade adicional para manter; mitigado com escopo específico e sem duplicar modelos e roteiros existentes."
+      }
+    ],
+    "problema_canonico": "pesquisa técnica iterativa orientada a evidências para engenharia de jogos; sem nome canônico único",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar à criação da habilidade própria; manteria a condução de cada linha de pesquisa estreita e sequencial.",
+      "o_que_preocupa": "A habilidade pode duplicar roteiros do projeto ou dar aparência de certeza a evidências incompletas; deve apontar para os documentos existentes e exigir estado explícito das lacunas.",
+      "o_que_existe_pronto_80_porcento": "O roteiro/modelo de pesquisa por modo, ball-lifecycle-engineer e spike-e-investigacao cobrem partes, mas nenhum cobre o fluxo completo transversal solicitado."
+    },
+    "impacto": "Mudança documental de processo para pesquisas futuras; sem alteração em código, física do produto, dependências ou arquitetura do motor.",
+    "riscos": [
+      "Escopo amplo pode duplicar documentos existentes; a habilidade deve reutilizá-los e explicitar quando acionar habilidades especializadas.",
+      "Síntese pode confundir dados publicados com inferências; exigir classificação de evidência, contexto de medição e fonte direta."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "O pedido é uma habilidade transversal reutilizável; proponho um único SKILL.md-fonte e as duas cópias geradas já exigidas pelo projeto. Não acrescento modelos, scripts ou dependências porque os roteiros de modo e os dossiês de bolas existentes servem de referência.",
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": null,
+      "roteiro": null,
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null
+  },
+  "gates": {
+    "validacao_manual": {
+      "rotulo": "não se aplica",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": null,
+      "executado_em": "21/10/26 17:37",
+      "commit_execucao": "f86fc7e0a85838ff2626da6ea764cc726f6b9e65",
+      "arvore_hash": "9cf09938c3c94727cf70cbbb672aaf939bcb48fb",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": "Entrega somente documental: cria uma habilidade e espelhos gerados, sem alteração de UI, persistência, cálculo ou comportamento executável do produto.",
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "dispensado",
+  "validado_em": "21/10/26 17:37",
+  "validacao_motivo": "Entrega somente documental: cria uma habilidade e espelhos gerados, sem alteração de UI, persistência, cálculo ou comportamento executável do produto.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-10-21--17h37--TASK-DOC-004--estudo-humano.md",
+  "memoria_operacional": {
+    "resultado": "Habilidade de pesquisa técnica criada com roteiro e inventário de perguntas persistentes, condução iterativa focada, rastreabilidade de evidências, síntese progressiva, orientação de organização do acervo e avaliação de suficiência para implementação em Rust/Bevy.",
+    "aprendizados": [
+      "Perguntas focadas e perguntas derivadas precisam permanecer em arquivos versionados para orientar pesquisas entre sessões.",
+      "Reutilizar a árvore existente mantém perguntas, dados, sínteses por categoria/modo e documentos do código implementado em seus papéis próprios."
+    ],
+    "limites_conhecidos": [
+      "A habilidade define o processo de pesquisa; não realizou pesquisa nova para um modo específico nem implementou código do produto.",
+      "A suficiência futura depende do objetivo concreto, da qualidade das fontes encontradas e das lacunas explicitadas em cada pesquisa."
+    ]
+  }
+}
