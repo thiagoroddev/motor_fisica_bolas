@@ -17,6 +17,10 @@
       "fonte": "docs-mentor/skills/bevy-procedural-shaders",
       "hash": "577644f1825ed981315169d710a8e086cd6ee256af4ddbddd29459f1e54f8c8e"
     },
+    "consistencia-do-projeto": {
+      "fonte": "docs-mentor/skills/consistencia-do-projeto",
+      "hash": "e25dd81e109abf5d230152f51e7fa2ff388e631dbc347ad39cb6eb01bb2c70d4"
+    },
     "contratos-de-api": {
       "fonte": ".mentor/skills/contratos-de-api",
       "hash": "64249edbb5e00b393bd7b97c785617cb6ba8520cc1e964e265030f836b8b1e56"

@@ -7,4 +7,4 @@
 
 | ID | Titulo | Fatia | Tipo | Valor | Esforco H/IA | Origem |
 |---|---|---|---|---|---|---|
-| | Nada guardado | | | | | |
+| `TASK-DOC-002` | Pesquisar o modo de tênis: jogador, raquete, encordoamento e rede | - | DOC | importante | M/G | titulo-autossuficiente |

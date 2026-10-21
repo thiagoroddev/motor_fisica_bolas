@@ -13,12 +13,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/0_Indice.md",
+                "file": "Pesquisas/pesquisas-estruturadas/pesquisa-modos/01 - Modelo de pesquisa por modo de jogo.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "0_Indice"
+              "title": "01 - Modelo de pesquisa por modo de jogo"
             }
           }
         ]
@@ -83,7 +83,7 @@
       }
     ],
     "direction": "horizontal",
-    "width": 458.5
+    "width": 664.71875
   },
   "right": {
     "id": "2db6026dd2a3c4a0",
@@ -190,6 +190,22 @@
   },
   "active": "97568156d8cdf0bf",
   "lastOpenFiles": [
+    "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/01 - Controle focado/5.2 - Movimento articulado dos personagens - técnicas, dados e roteiro de pesquisa.md",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/00 - Base compartilhada/5.1 - Interações da bola com o corpo humano e a trave.md",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-modos/01 - Modelo de pesquisa por modo de jogo.md",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-modos/00 - Roteiro geral de pesquisa por modo de jogo.md",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-bolas/Futebol de campo/5 - Interações físicas e animação dos personagens/5.1 - Interações da bola com o corpo humano e a trave.md",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/02 - Controle livre do corpo inteiro/00 - Escopo inicial.md",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/00 - Organização dos modos.md",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/02 - Controle livre do corpo inteiro",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/01 - Controle focado",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/00 - Base compartilhada",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-modos",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-bolas/Futebol de campo/5 - Interações físicas e animação dos personagens/5.2 - Movimento articulado dos personagens - técnicas, dados e roteiro de pesquisa.md",
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/0_Indice.md",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-bolas/Futebol de campo/5 - Interações físicas e animação dos personagens",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-bolas/Futebol de campo/5-interacoes-corpo-humano-e-trave.md",
     "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/7 - Super Ball/Alteraçoes feitas.md",
     "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/7 - Super Ball/Ficha técnica e auditoria no código - Super Ball.md",
     "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/7 - Super Ball/7 - Super Ball.md",
@@ -209,22 +225,6 @@
     "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/4 - Bola de Tenis de Campo/Ficha técnica e auditoria no código - Tenis.md",
     "Pesquisas/pesquisas-estruturadas/pesquisa-bolas/boliche",
     "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/9 - Bola de Volei Indoor/Alteraçoes feitas.md",
-    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/9 - Bola de Volei Indoor",
-    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/2 - Bola de Basquete/Ficha técnica e auditoria no código - Basquete.md",
-    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/3 - Bola de Tenis de Mesa - Ping-Pong/Ficha técnica e auditoria no código - Ping-Pong.md",
-    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/3 - Bola de Tenis de Mesa - Ping-Pong/3 - Bola de Tenis de Mesa - Ping-Pong.md",
-    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/2 - Bola de Basquete/2 - Bola de Basquete.md",
-    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/1- Bola de Futebol de Campo/1 - Bola de Futebol de Campo.md",
-    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/3 - Bola de Tenis de Mesa - Ping-Pong/Alteraçoes feitas.md",
-    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/4 - Bola de Tenis de Campo/Alteraçoes feitas.md",
-    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/4 - Bola de Tenis de Campo/4 - Bola de Tenis de Campo.md",
-    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/0_Indice.md",
-    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/4 - Bola de Tenis de Campo",
-    "DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura/dicas_codigo.md",
-    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/5 - Bola de Golfe",
-    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/1- Bola de Futebol de Campo",
-    "DOC IMPLEMENTADO - SINTEZE/4 - Sinteze motor e formulas",
-    "Guias",
-    "DOC IMPLEMENTADO - SINTEZE"
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/9 - Bola de Volei Indoor"
   ]
 }
