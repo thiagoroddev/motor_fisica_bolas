@@ -1,0 +1,226 @@
+{
+  "id": "TASK-DOC-005",
+  "revisao_incremental_requerida": false,
+  "tipo": "DOC",
+  "titulo": "Pesquisar em etapas o controle focado do futebol de campo",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": "completo",
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "M"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "21/10/26 17:45",
+  "iniciada_em": "21/10/26 17:49",
+  "commit_base": "1136eae33fd0dcb29fb7dcdf5f95397bb96cba1e",
+  "concluida_em": "21/10/26 18:16",
+  "plano": {
+    "versao": 2,
+    "muda": [
+      "[NOVO] **/*Controle*/6.0*Roteiro* — roteiro e inventário de perguntas.",
+      "[NOVO] **/*Controle*/6.1*controle* — pesquisa técnica focada e respostas às perguntas.",
+      "[NOVO] **/*Controle*/6.2*implementa* — síntese técnica, implementação candidata e lacunas.",
+      "[ALTERAR] **/*Controle*/00*Jogabilidade* — contagem de comandos revisável e ações derivadas dos movimentos disponíveis por estado."
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "O roteiro cobre as fases e decisões técnicas do controle focado, separa o que já está sustentado do que falta pesquisar e registra perguntas explícitas com objetivo, tipo de evidência, dependência, estado e destino. A quantidade e o mapeamento de comandos são tratados como variáveis derivadas dos movimentos disponíveis em cada fase, não como requisito fixo de quatro botões.",
+        "teste": "Revisão de cobertura do roteiro contra as fases e questões técnicas de 00 - Jogabilidade e fases.md.",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "Revisão do roteiro 6.0 contra as fases de 00 - Jogabilidade e fases: P1–P6 cobrem aproximação, cadeia do chute, ações variáveis, relógios, captura de entrada e contato; quantidade de ações deriva dos movimentos possíveis e quatro permanece revisável.",
+          "log_ref": null,
+          "executado_em": "21/10/26 18:14"
+        }
+      },
+      {
+        "texto": "A pesquisa conduz cada frente sequencialmente e registra fontes diretas, tipo de evidência, condições, unidades quando aplicáveis, limites e perguntas derivadas. Distingue medição, norma, documentação oficial, observação de jogo, derivação, inferência e desconhecido; reutiliza resultados de 5.1 e 5.2 sem duplicá-los nem atribuir técnicas internas a jogos sem fonte publicada.",
+        "teste": "Revisão das respostas e verificação das referências e links no documento de pesquisa.",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "Revisão da pesquisa 6.1: as frentes P1–P6 foram conduzidas em sequência; estudos e documentação oficial têm condições, classificação, limites e referências diretas; dados compartilhados de contato/articulação são referenciados em 5.1 e 5.2.",
+          "log_ref": null,
+          "executado_em": "21/10/26 18:14"
+        }
+      },
+      {
+        "texto": "A síntese liga evidências a opções de implementação em Rust/Bevy e cenários de validação, identifica decisões que dependem de escolha do mantenedor e classifica lacunas como bloqueadoras ou não bloqueadoras para o escopo de controle focado.",
+        "teste": "Revisão da matriz evidência, alternativa, consequência de implementação, validação e suficiência.",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "Revisão da matriz e da suficiência em 6.2: cada frente liga evidência, proposta Rust/Bevy, cenário de validação e lacuna; decisões de produto e bloqueios para implementação estão identificados sem afirmar calibração concluída.",
+          "log_ref": null,
+          "executado_em": "21/10/26 18:14"
+        }
+      },
+      {
+        "texto": "00 - Jogabilidade e fases.md preserva as decisões não relacionadas, classifica a contagem de comandos como hipótese revisável conforme a orientação do mantenedor e aponta para o roteiro e a síntese; não há alteração de código ou dependências.",
+        "teste": "Revisão do diff documental e execução de node mentor.mjs verificar.",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "Revisão de 00 - Jogabilidade e fases: regras e fases permanecem registradas, quatro comandos é hipótese revisável, ações variam com movimentos possíveis e o documento aponta para 6.0/6.2. node mentor.mjs verificar: APROVADO, exit 0.",
+          "log_ref": null,
+          "executado_em": "21/10/26 18:14"
+        }
+      }
+    ],
+    "pedido_original": "Cria uma tarefa para fazer uma pesquisa para podermos botar as ideias dos arquivos de docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/01 - Controle focado em uma pesquisa implementável, por etapas se necessário. O mantenedor esclareceu que quatro comandos é apenas uma ideia revisável: a quantidade depende dos movimentos possíveis em cada momento e fase da gameplay.",
+    "solucao_sugerida": "Registrar uma tarefa documental de pesquisa iterativa, inicialmente única e coesa, com roteiro, respostas por pergunta e síntese; reavaliar como épico apenas se a auditoria inicial provar que o escopo excede esta tarefa.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Pesquisar todas as perguntas em uma única consulta ampla e produzir uma resposta agregada.",
+        "pegaria_o_caso": "Reduz o custo inicial e pode formar um panorama, mas mistura evidências de corrida, controle articular, entrada, relógio e contato, dificultando rastrear qual decisão cada fonte sustenta.",
+        "custo": "Menos arquivos no início, com maior risco de lacunas ocultas, fontes indiretas e retrabalho de decomposição."
+      },
+      {
+        "pratica": "Prototipar imediatamente o controle usando as ideias atuais e ajustar por tentativa.",
+        "pegaria_o_caso": "Forneceria feedback visual cedo, mas codificaria premissas ainda abertas sobre os comandos e a transferência de energia antes de estabelecer evidência e cenários de validação.",
+        "custo": "Anteciparia mudanças em física e apresentação, acionando revisão e validação de produto antes de responder à pergunta do mantenedor."
+      },
+      {
+        "pratica": "Manter um roteiro versionado e conduzir perguntas focadas em sequência, com síntese após cada frente.",
+        "pegaria_o_caso": "Preserva dependências entre questões, permite derivar os comandos das ações disponíveis em cada fase e deixa a suficiência e as lacunas verificáveis.",
+        "custo": "Exige atualizar o roteiro durante a pesquisa, mas reutiliza o dossiê 5.2, a base 5.1 e a habilidade de pesquisa existente."
+      }
+    ],
+    "problema_canonico": "Pesquisa técnica iterativa de mecânicas de jogo e controle articulado; sem nome canônico único.",
+    "discordancia": {
+      "o_que_faria_diferente": "Manteria a pesquisa em uma tarefa coesa com etapas e perguntas rastreáveis, sem criar um épico antes de saber quantas frentes realmente permanecem abertas.",
+      "o_que_preocupa": "O documento de jogabilidade registra quatro botões como decisão; isso precisa passar a hipótese revisável indicada pelo mantenedor. Também é preciso evitar duplicar no controle focado os contatos compartilhados que já têm base em 5.1 e pesquisa parcial em 5.2.",
+      "o_que_existe_pronto_80_porcento": "O roteiro geral por modo, o modelo existente, a pesquisa 5.2, a base compartilhada 5.1 e a habilidade pesquisa-tecnica-de-jogos já cobrem a estrutura e parte da física. Faltam evidências e síntese específicas para as fases do controle focado."
+    },
+    "estado_da_arte": null,
+    "custo_de_oportunidade": null,
+    "impacto": "Documentação de pesquisa versionada que orientará uma decisão e eventual implementação futura. Não altera o comportamento do protótipo, código, arquitetura do motor ou dependências.",
+    "riscos": [
+      "Repetir resultados já existentes sobre a bola e contatos compartilhados; mitigar com inventário de cobertura e referências a 5.1 e 5.2.",
+      "Tratar a quantidade atual de botões ou qualquer mapeamento como regra fixa; mitigar derivando controles das ações possíveis em cada fase e separando evidência técnica de decisão de UX.",
+      "Não encontrar medidas biomecânicas compatíveis com o cenário; registrar desconhecido ou hipótese calibrável em vez de inventar parâmetro.",
+      "A pesquisa 5.2 contém temas compartilhados de corpo e trave dentro da pasta Controle focado; referenciar a base 5.1 e registrar a fronteira sem reorganizar documentos nesta tarefa."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "O pedido é uma pesquisa única para um modo específico, feita em etapas. Proponho três documentos novos — roteiro, pesquisa focada e síntese — e uma atualização pequena do documento de jogabilidade para registrar a contagem de comandos como hipótese e ligar os resultados. Quatro arquivos mantidos cabem em esforço M e bastam para rastrear as perguntas sem criar modelos, scripts, pastas ou dependências. Se o inventário mostrar frentes independentes além deste escopo, replanejar como épico antes de expandir.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "analise_documental",
+      "meio": "passos",
+      "o_teste_cobre": "Rastreabilidade das fontes, cobertura das perguntas por fase e coerência entre as opções de implementação e as evidências.",
+      "por_que_nao_basta": "Uma checagem automática de links não verifica se a fonte sustenta a afirmação ou se a recomendação respeita as fases de gameplay.",
+      "porque_nao_automatizado": "A adequação de evidência, a interpretação biomecânica e a relação entre ações do jogador e movimentos disponíveis exigem leitura contextual das fontes.",
+      "roteiro": "Conferir cada pergunta, abrir as fontes diretas, comparar condições e limites, verificar a classificação da evidência e percorrer a matriz final de implementação e validação. Executar node mentor.mjs verificar para a integridade documental.",
+      "artefato": "docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/01 - Controle focado/6.2 - Síntese técnica para implementação.md",
+      "casos": null
+    },
+    "composicao": null,
+    "decisoes_aplicaveis": [
+      {
+        "adr": "docs-mentor/decisoes/2026-10-21--organizacao-das-pesquisas-por-modo-de-jogo.md",
+        "diretriz": "Pesquisar por modo, manter dados próprios da bola na pesquisa-bolas e referenciar resultados compartilhados.",
+        "aplicacao": "Conservar o dossiê em Controle focado, referenciar a base física compartilhada e não duplicar parâmetros da bola nem generalizar o resultado para Controle livre do corpo inteiro.",
+        "excecoes": "Nenhuma reorganização de pastas ou extração de arquitetura geral nesta tarefa."
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        "docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/01 - Controle focado/00 - Jogabilidade e fases.md — sequência e comportamento atual do modo.",
+        "docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/01 - Controle focado/5.2 - Movimento articulado dos personagens - técnicas, dados e roteiro de pesquisa.md — evidência e perguntas já levantadas para articulação, chute e contato.",
+        "docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/00 - Base compartilhada/5.1 - Interações da bola com o corpo humano e a trave.md — fonte compartilhada para contatos.",
+        "docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/00 - Roteiro geral de pesquisa por modo de jogo.md e 01 - Modelo de pesquisa por modo de jogo.md.",
+        "docs-mentor/skills/pesquisa-tecnica-de-jogos/SKILL.md, docs-mentor/padroes-de-stack/bevy-articulated-mechanics.md e docs-mentor/padroes-de-stack/bevy-ball-physics.md."
+      ],
+      "novos": [
+        {
+          "artefato": "Roteiro e inventário de perguntas",
+          "local": "docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/01 - Controle focado/6.0 - Roteiro da pesquisa técnica.md",
+          "motivo": "Guardar fora da conversa as perguntas, sua ordem, cobertura e estado."
+        },
+        {
+          "artefato": "Pesquisa técnica focada",
+          "local": "docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/01 - Controle focado/6.1 - Pesquisa técnica do controle focado.md",
+          "motivo": "Manter respostas e evidências por pergunta sem alterar as decisões de gameplay durante a pesquisa."
+        },
+        {
+          "artefato": "Síntese técnica para implementação",
+          "local": "docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/01 - Controle focado/6.2 - Síntese técnica para implementação.md",
+          "motivo": "Conectar achados, opções de Rust/Bevy, validação, lacunas e suficiência para o escopo."
+        }
+      ]
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "Definir escopo, reuso, etapas, arquivos, critérios e proporcionalidade.",
+          "origem": ".mentor/skills/planejamento/SKILL.md"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "pesquisa-tecnica-de-jogos",
+          "motivo": "Conduzir perguntas focadas, registrar evidência rastreável e avaliar suficiência antes do código.",
+          "origem": "docs-mentor/skills/pesquisa-tecnica-de-jogos/SKILL.md"
+        },
+        {
+          "nome": "bevy-articulated-mechanics",
+          "motivo": "Consultar os contratos de articulação e impacto ao traduzir evidência para possibilidades em Rust/Bevy, sem implementar.",
+          "origem": "docs-mentor/skills/bevy-articulated-mechanics/SKILL.md e docs-mentor/padroes-de-stack/bevy-articulated-mechanics.md"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "complexidade": "media",
+        "dimensao_dominante": "incerteza",
+        "justificativa": "O escopo e os documentos já existem; o trabalho de planejamento é delimitar perguntas e reusar as pesquisas vigentes.",
+        "perfil_modelo": "geral",
+        "effort": "medio"
+      },
+      "execucao": {
+        "complexidade": "alta",
+        "dimensao_dominante": "incerteza",
+        "justificativa": "Há incerteza nas medidas biomecânicas e na coordenação entre controle articular, relógio de simulação e contato; o escopo documental permanece limitado a quatro arquivos.",
+        "perfil_modelo": "avancado",
+        "effort": "alto"
+      }
+    },
+    "documentos_herdados": []
+  },
+  "gates": {},
+  "achados": [],
+  "validacao": "nao_requer",
+  "validado_em": null,
+  "validacao_motivo": "Perfil enxuto: validação manual aconselhada, sem bloqueio para esta mudança.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-10-21--18h16--TASK-DOC-005--estudo-humano.md",
+  "memoria_operacional": {
+    "resultado": "Pesquisa técnica do controle focado registrada em roteiro, pesquisa focada e síntese de implementação; a contagem de comandos permaneceu revisável e derivada dos movimentos possíveis em cada estado.",
+    "aprendizados": [
+      "A quantidade de ações semânticas depende dos movimentos controláveis no estado e não equivale à quantidade de entradas físicas.",
+      "Estudos biomecânicos orientam relações e cenários de validação, mas não fornecem calibração universal para o avatar.",
+      "Entrada discreta precisa atravessar corretamente os limites entre quadros renderizados e passos fixos; a autoridade temporal precisa ser escolhida explicitamente."
+    ],
+    "limites_conhecidos": [
+      "A tarefa não implementou personagem articulado, contato persistente, mapa final de ações, valores de câmera lenta ou semântica do temporizador.",
+      "Permanecem fora do escopo a reconciliação da versão Bevy no contexto e da referência documental ao arquivo de cinemática ausente."
+    ]
+  }
+}
