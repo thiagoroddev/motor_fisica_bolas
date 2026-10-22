@@ -413,7 +413,7 @@
     {
       "nome": "rust",
       "papel": "Linguagem e compilador do motor",
-      "versao": "1.85",
+      "versao": "1.97.1",
       "padrao": "docs-mentor/padroes-de-stack/rust.md",
       "adotada_em": "19/10/26 08:32",
       "adr": null,
@@ -428,7 +428,7 @@
     {
       "nome": "bevy",
       "papel": "Motor de jogo ECS e renderizacao 3D",
-      "versao": "0.20.0-dev",
+      "versao": "0.20.0",
       "padrao": "docs-mentor/padroes-de-stack/bevy.md",
       "adotada_em": "19/10/26 08:32",
       "adr": null,
@@ -605,10 +605,10 @@
   "contagens": {
     "_gerado_por_script": true,
     "tarefas_concluidas": 3,
-    "tarefas_abertas": 3,
+    "tarefas_abertas": 4,
     "tarefas_no_ciclo": 2,
-    "tarefas_na_reserva": 1,
-    "validacoes_pendentes": 2,
+    "tarefas_na_reserva": 2,
+    "validacoes_pendentes": 1,
     "requisitos_total": 3,
     "requisitos_implementados": 0,
     "requisitos_pendentes": 3,
@@ -616,7 +616,7 @@
     "riscos_aceitos_ativos": 0,
     "riscos_aceitos_vencidos": 0,
     "tarefas_desde_revisao_geral": 3,
-    "adrs": 1,
+    "adrs": 2,
     "ferramentas_sem_padrao": 0,
     "campos_nulos_do_contexto": 47,
     "divida_tecnica_com_gatilho_vencido": null

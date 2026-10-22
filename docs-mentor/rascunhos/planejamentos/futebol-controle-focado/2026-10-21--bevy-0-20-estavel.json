@@ -17,12 +17,17 @@
       "pratica": "Manter o caminho local ../bevy na linha main 0.20.0-dev; clone oficial também sob MIT OR Apache-2.0.",
       "pegaria_o_caso": "Preservaria a situação que compila hoje, mas não atende à intenção explícita de usar a versão estável publicada.",
       "custo": "Mantém acoplamento a checkout externo e a uma linha divergente do tag estável; plugins podem resolver identidades Bevy incompatíveis."
+    },
+    {
+      "pratica": "Declarar rust-version = 1.97.1 no pacote, mínimo indicado pelo manifesto publicado do Bevy 0.20.0, e alinhar contexto/padrão Rust.",
+      "pegaria_o_caso": "Explicita o mínimo já exigido pela dependência e orienta a resolução do lockfile sob esse piso.",
+      "custo": "Usuários com Rust 1.85 precisam atualizar; a seleção de dependências transitivas pode mudar."
     }
   ],
   "problema_canonico": "Migração de fonte e versão de dependência Rust/Cargo entre uma linha de desenvolvimento divergente e um release estável, com risco de incompatibilidade de API e identidade de pacote.",
   "discordancia": {
     "o_que_faria_diferente": "Usaria o pacote estável publicado no registry em vez de apontar para um tag Git ou continuar consumindo main local; manteria uma única origem para Bevy e seus componentes.",
-    "o_que_preocupa": "O checkout main tem 174 commits que não estão no tag estável e o tag tem 45 commits exclusivos. Portanto a troca pode revelar diferenças reais de API e runtime, não apenas mudar o texto da versão.",
+    "o_que_preocupa": "O checkout main tem 174 commits que não estão no tag estável e o tag tem 45 commits exclusivos. O pacote estável também exige Rust 1.97.1, acima dos 1.85 registrados no contexto e padrão atuais.",
     "o_que_existe_pronto_80_por_cento": "O próprio Bevy 0.20.0 publicado fornece ECS, agendamento e renderização do produto; Cargo resolve e trava a árvore. Não é necessário construir ou substituir o motor."
   },
   "estado_da_arte": {
@@ -118,14 +123,14 @@
     "planejamento": {
       "complexidade": "alta",
       "dimensao_dominante": "incerteza",
-      "justificativa": "O release e o checkout local divergem em 219 commits exclusivos combinados; a extensão real da quebra de API e de runtime só aparece contra o pacote estável.",
+      "justificativa": "O release e o checkout local divergem em 219 commits exclusivos combinados, e o MSRV do pacote estável contradiz os 1.85 registrados; a extensão das diferenças só aparece com o pacote e o piso reais.",
       "perfil_modelo": "avancado",
       "effort": "alto"
     },
     "execucao": {
       "complexidade": "alta",
       "dimensao_dominante": "validacao_discriminatoria",
-      "justificativa": "O sucesso depende de gates automáticos e observação visual interativa; compilação isolada não confirma o comportamento da janela e dos controles.",
+      "justificativa": "O sucesso depende de gates automáticos e observação visual interativa; compilação isolada não confirma o comportamento da janela e dos controles. O gate de lint expôs seis avisos na base não alterada, exigindo decisão entre manter a unidade da migração e cumprir o gate nesta mesma tarefa.",
       "perfil_modelo": "avancado",
       "effort": "alto"
     }
@@ -138,14 +143,20 @@
     ".mentor/processos/teste.md"
   ],
   "muda": [
-    "Cargo.toml — trocar path local por dependência do registry Bevy 0.20.0.",
-    "Cargo.lock — regenerar resolução da dependência estável.",
-    "src/main.rs — somente incompatibilidades diretas demonstradas pela compilação; se o alcance exceder este arquivo ou alterar comportamento, replanejar.",
-    "docs-mentor/contexto.json — atualizar versão Bevy pelo comando Mentor.",
+    "Cargo.toml — trocar path local pelo Bevy 0.20.0 do registry e declarar rust-version = 1.97.1.",
+    "Cargo.lock — regenerar a resolução estável sob o piso Rust 1.97.1.",
+    "src/main.rs — corrigir somente incompatibilidades diretas comprovadas pelo Bevy estável; preservar controle e comportamento do jogo.",
+    "docs-mentor/contexto.json — alinhar as versões mínimas de Bevy e Rust.",
     "docs-mentor/contexto.md — regenerar vista pelo Mentor.",
     "docs-mentor/padroes-de-stack/bevy.md — atualizar origem/versão e gatilho de revisão, preservando invariantes existentes.",
-    "docs-mentor/decisoes/2026-10-21--bevy-0-20-estavel.md — nova ADR Strict.",
-    "docs-mentor/rascunhos/planejamentos/futebol-controle-focado/README.md — addendum de status e fronteira do SPIKE.",
+    "docs-mentor/padroes-de-stack/rust.md — elevar o mínimo compatível para Rust 1.97.1+ conforme o MSRV do Bevy.",
+    "docs-mentor/decisoes/2026-10-21--bevy-0-20-estavel.md — nova ADR Strict com origem e MSRV.",
+    "docs-mentor/rascunhos/planejamentos/futebol-controle-focado/README.md — addendum de status, MSRV e fronteira do SPIKE.",
+    "docs-mentor/skills/consistencia-do-projeto/SKILL.md — habilidade gerada das ADRs.",
+    ".agents/skills/consistencia-do-projeto/SKILL.md e .claude/skills/consistencia-do-projeto/SKILL.md — cópias geradas da habilidade.",
+    ".agents/skills/.mentor-skills.json e .claude/skills/.mentor-skills.json — manifestos gerados de hash das cópias.",
+    "docs-mentor/planos.json — registro gerado do plano e hash.",
+    "docs-mentor/rascunhos/planejamentos/futebol-controle-focado/2026-10-21--bevy-0-20-estavel.md e .json — plano e contrato atualizados para declarar artefatos gerados.",
     "docs-mentor/tarefas/abertas/TASK-CHORE-002.json e .md — plano aprovado, gates, relato e validação."
   ],
   "criterios_aceite": [
@@ -155,12 +166,17 @@
       "evidencia": null
     },
     {
+      "texto": "Cargo.toml declara Rust 1.97.1, coerente com o MSRV do Bevy 0.20.0; contexto/padrão Rust e resolução do lockfile refletem esse piso.",
+      "teste": "consultar rust-version do pacote Bevy 0.20.0; verificar cargo metadata --locked e os registros de Rust.",
+      "evidencia": null
+    },
+    {
       "texto": "Os gates automáticos de tipos, lint, testes e build declarados pelo projeto passam após a migração; falhas são corrigidas ou o plano volta ao Portão 1 se exigirem escopo novo.",
       "teste": "node mentor.mjs task gates TASK-CHORE-002",
       "evidencia": null
     },
     {
-      "texto": "O diff não altera solver, perfis, constantes físicas ou controles do gameplay e não inclui dependências de corpo articulado; o padrão e a ADR registram a versão e a origem escolhidas.",
+      "texto": "A migração não altera solver, perfis, constantes físicas ou controles do gameplay. Evidência: revisão do diff e node mentor.mjs verificar.",
       "teste": "node mentor.mjs verificar e revisão do diff da TASK-CHORE-002",
       "evidencia": null
     },
@@ -170,13 +186,16 @@
       "evidencia": null
     }
   ],
-  "impacto": "Mudança da fonte e resolução da dependência central Bevy, possível correção localizada da chamada direta em src/main.rs, lockfile e documentação técnica. O cache continua em ../bevy/target no SSD e a física customizada permanece sob sua autoridade atual.",
+  "impacto": "Mudança da fonte/resolução do Bevy e do MSRV declarado de 1.85 para 1.97.1, lockfile e documentação técnica. O ambiente local usa Rust 1.99.0. O cache continua em ../bevy/target no SSD e a física customizada permanece sob sua autoridade atual. A limpeza dos avisos Clippy preexistentes será executada em TASK-CHORE-003 e em commit separado.",
   "riscos": [
     "A API do release pode não conter as mudanças dos 174 commits exclusivos da linha local; correções fora de src/main.rs ou com impacto de comportamento exigem replanejamento.",
     "Diferenças de renderização ou entrada podem aparecer apenas em execução interativa.",
     "Uma dependência Bevy vinda do tag Git e outra do registry poderia criar identidades de crate duplicadas; a opção recomendada evita misturar fontes.",
-    "A primeira compilação pode aumentar o cache no SSD; no levantamento atual há 342 GiB livres no volume."
+    "A primeira compilação pode aumentar o cache no SSD; no levantamento atual há 342 GiB livres no volume.",
+    "Usuários com Rust 1.85 não compilarão com Bevy 0.20.0; o mínimo declarado passa a 1.97.1 e o lockfile deve ser resolvido sob esse piso.",
+    "O gate Clippy revelou seis avisos preexistentes em src/physics/solver.rs e src/main.rs; sua correção foi separada na TASK-CHORE-003 para permitir reversão independente. A TASK-CHORE-002 só será concluída após o gate Clippy verde no estado integrado.",
+    "O gate Clippy revelou seis avisos preexistentes em src/physics/solver.rs e src/main.rs; sua correção foi separada na TASK-CHORE-003 para permitir reversão independente. A TASK-CHORE-002 só será concluída após o gate Clippy verde no estado integrado."
   ],
   "dependencias_novas": [],
-  "proporcionalidade": "Foi pedido migrar para stable e corrigir o que quebrar. Proponho trocar apenas a fonte/versionamento do motor e reparar incompatibilidades comprovadas, atualizando lockfile, padrão, contexto e ADR por ser decisão estrutural. O escopo não altera solver ou gameplay, não adiciona dependências e preserva o cache no SSD."
+  "proporcionalidade": "Foi pedido migrar para stable e corrigir incompatibilidades comprovadas. O MSRV 1.97.1 do pacote Bevy contradiz os 1.85 registrados; declarar rust-version e alinhar contexto/padrão é necessário. A migração não altera solver ou gameplay e não adiciona dependências. Os avisos Clippy preexistentes ficam em tarefa e commit distintos, mantendo reversibilidade sem deixar o gate lint falhar no fechamento da migração."
 }

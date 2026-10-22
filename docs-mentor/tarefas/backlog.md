@@ -17,5 +17,5 @@
 
 | # | ID | Titulo | Fatia | Valor | Urgencia | Esforco H/IA | Bloqueada por | Origem |
 |--:|---|---|---|---|---|---|---|---|
-| 1 | `TASK-CHORE-002` | Migrar o projeto para Bevy 0.20.0 estável e reparar incompatibilidades 🔍 | 1/2 de TASK-CHORE-001 | importante | normal | M/G | - | titulo-autossuficiente |
+| 1 | `TASK-CHORE-002` | Migrar o projeto para Bevy 0.20.0 estável e reparar incompatibilidades | 1/2 de TASK-CHORE-001 | importante | normal | M/G | - | titulo-autossuficiente |
 | 2 | `TASK-SPIKE-001` | Validar acoplamento físico de corpo articulado e contato do pé com a bola 🔍 ⏸️ [PAUSADA] | 2/2 de TASK-CHORE-001 | importante | normal | M/G | - | titulo-autossuficiente |

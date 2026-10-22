@@ -1,12 +1,12 @@
 # TASK-CHORE-002 · Migrar o projeto para Bevy 0.20.0 estável e reparar incompatibilidades
 
 Plano de referencia: docs-mentor/rascunhos/planejamentos/futebol-controle-focado/2026-10-21--bevy-0-20-estavel.md
-<!-- mentor:plano:inicio sha256="fd6dae8c2016d9670d2b61fdc99ca41cef46b917b143dbac8205b92da39d4f53" -->
+<!-- mentor:plano:inicio sha256="2f19b3ce33026d495e8e4f82556ab904eca3d85543aa390c1cd4bb6cd483ed95" -->
 
 # Planejamento · Migrar o produto para Bevy 0.20.0 estável
 
 **Tarefa:** TASK-CHORE-002 · filha de TASK-CHORE-001
-**Estado:** Portão 1 aprovado pelo mantenedor; a execução está autorizada.
+**Estado:** Portão 1 original e replanejamento do MSRV aprovados; limpeza do lint separada na TASK-CHORE-003 por decisão do mantenedor. A TASK-CHORE-002 mantém o critério de lint verde e só fecha depois que a tarefa separada for integrada e os gates forem repetidos.
 **Cerimônia:** Strict · decisão de dependência e APIs do motor.
 
 ## 1. Pedido e problema
@@ -45,7 +45,12 @@ O Bevy oficial publica sob MIT OR Apache-2.0; a troca da origem não introduz ou
 6. docs-mentor/padroes-de-stack/bevy.md — registrar a origem estável do Bevy e substituir a instrução de revisão ligada ao fork por uma regra de atualização compatível com releases e plugins. Preservar as decisões atuais de FixedUpdate a 240 Hz, interpolação visual, ECS e autoridade do solver da bola.
 7. docs-mentor/decisoes/2026-10-21--bevy-0-20-estavel.md — registrar a decisão Strict: fonte crates.io, versões e lockfile, alternativas, consequências, plano de reversão e limites. O nome usa a data gerada pelo sistema.
 8. docs-mentor/rascunhos/planejamentos/futebol-controle-focado/README.md — adicionar uma revisão datada informando que a migração estável é uma fatia separada, que as medições existentes do SPIKE foram feitas contra o checkout local e que qualquer retomada da decisão de integração requer revisão própria do SPIKE.
-9. docs-mentor/tarefas/abertas/TASK-CHORE-002.json e .md — registrar o plano aprovado, execução, gates e roteiro humano por meio do Mentor. Os arquivos derivados de fila e contexto são atualizados pelos comandos do Mentor, não manualmente.
+9. docs-mentor/skills/consistencia-do-projeto/SKILL.md — regenerar a habilidade derivada de ADRs pelo Mentor.
+10. .agents/skills/consistencia-do-projeto/SKILL.md e .claude/skills/consistencia-do-projeto/SKILL.md — sincronizar as cópias geradas da habilidade.
+11. .agents/skills/.mentor-skills.json e .claude/skills/.mentor-skills.json — sincronizar os manifestos de hash gerados.
+12. docs-mentor/planos.json — manter o registro do plano e seu hash sincronizados pelo Mentor.
+13. docs-mentor/rascunhos/planejamentos/futebol-controle-focado/2026-10-21--bevy-0-20-estavel.md e .json — atualizar este plano e seu contrato quando o escopo de artefatos gerados for detalhado.
+14. docs-mentor/tarefas/abertas/TASK-CHORE-002.json e .md — registrar o plano aprovado, execução, gates e roteiro humano por meio do Mentor. Os arquivos derivados de fila e contexto são atualizados pelos comandos do Mentor, não manualmente.
 
 ## 5. Limites da tarefa
 
@@ -110,6 +115,39 @@ O Bevy oficial publica sob MIT OR Apache-2.0; a troca da origem não introduz ou
 2. Recomendo pausar TASK-SPIKE-001 enquanto esta migração ocupa a única vaga de execução. Os artefatos e o estado inacabado ficam preservados; o SPIKE só retoma após planejamento próprio sobre o novo alvo estável.
 3. Manter o cache de build em ../bevy/target no SSD e deixar o clone oficial local intacto.
 
-A aprovação deste plano autoriza somente a execução descrita. Não autoriza finalizar, commitar ou publicar esta tarefa.
+### Replanejamento — mínimo de Rust exigido pelo Bevy
+
+O manifesto publicado do [Bevy 0.20.0](https://docs.rs/crate/bevy/0.20.0/source/Cargo.toml) declara `rust-version = "1.97.1"`. O contexto e o padrão Rust do projeto registram `1.85`; o compilador instalado é `rustc 1.99.0`, que passou no gate de tipos. O build local, portanto, não comprova suporte ao mínimo declarado de 1.85.
+
+**Recomendação:** declarar `rust-version = "1.97.1"` no `Cargo.toml` do produto, alinhar `docs-mentor/contexto.json` e `docs-mentor/padroes-de-stack/rust.md` a esse piso, resolver o `Cargo.lock` sob o MSRV e registrar a consequência na ADR. Usuários com Rust 1.85 precisarão atualizar o toolchain.
+
+| Opção | Adequação | Custo e motivo |
+|---|---|---|
+| Declarar `rust-version = "1.97.1"` e alinhar contexto/padrão — recomendada | Explicita o mínimo já imposto pelo Bevy e orienta a resolução do lockfile sob esse piso. | Deixa de prometer suporte a Rust 1.85; dependências transitivas podem mudar ao resolver para o MSRV. |
+| Deixar o piso implícito pela dependência Bevy | O Cargo ainda rejeita toolchains abaixo do mínimo do Bevy. | Mantém incorretos os registros do pacote e não declara o MSRV do projeto para a resolução do lockfile. |
+
+**Escopo adicional por arquivo:** `Cargo.toml` declara o piso 1.97.1; `Cargo.lock` é resolvido novamente; `docs-mentor/contexto.json` e `docs-mentor/padroes-de-stack/rust.md` passam a indicar 1.97.1; `docs-mentor/decisoes/2026-10-21--bevy-0-20-estavel.md` registra o MSRV e a perda do suporte declarado a 1.85; o README do épico informa essa compatibilidade. As vistas e cópias de skills do Mentor são regeneradas conforme o plano original.
+
+**Critério adicional:** o mínimo Rust no manifesto, contexto e padrão é 1.97.1, alinhado ao manifesto do Bevy; `cargo metadata --locked` confirma a metadata e a compilação/gates rodam no Rust local 1.99.0. Não afirmaremos ter executado os gates no Rust 1.97.1.
+
+**Impacto e risco:** projetos que ainda usam Rust 1.85 não compilarão com Bevy 0.20.0. A atualização é reversível junto com a dependência do Bevy; o ambiente atual já usa Rust 1.99.0.
+
+**Decisão do novo Portão 1:** o mantenedor aprovou declarar Rust 1.97.1 como mínimo do produto e alinhar o contexto, o padrão Rust e a resolução do lockfile. A execução deste escopo adicional está autorizada; os gates ainda precisam ser executados e a validação visual continua pendente.
+
+O Portão 1 original aprovou a migração Bevy e a pausa do SPIKE. O replanejamento aprovado adiciona o MSRV 1.97.1. Nenhuma finalização, commit ou publicação desta tarefa está autorizada por este registro.
+
+### Replanejamento — limpeza de lint em tarefa separada
+
+A bateria `node mentor.mjs task gates TASK-CHORE-002` passou em tipos, testes e build, mas falhou em lint (`cargo clippy -- -D warnings`). As seis ocorrências estavam em `src/physics/solver.rs` (três `too_many_arguments` e um `collapsible_if`) e `src/main.rs` (`manual_range_contains` e `unnecessary_map_or`). Esses arquivos não integravam o diff de migração quando o gate foi executado; são avisos preexistentes observados com Rust/Clippy 1.99.0.
+
+O mantenedor decidiu manter a reversibilidade por tarefa: a limpeza será executada em `TASK-CHORE-003`, com plano, evidência e commit próprios. A mudança permitida é exclusivamente lint-only: três reescritas equivalentes e três expectativas Clippy estreitas para as assinaturas explícitas do solver. Nenhum algoritmo, fórmula, parâmetro, constante, controle ou saída da física deve mudar.
+
+A `TASK-CHORE-002` continua exigindo os gates declarados verdes. Depois de concluir a tarefa separada e integrar o commit, os gates desta migração serão repetidos no estado integrado antes de seu fechamento. Assim, a migração não absorve o diff do solver, e a limpeza não deixa um gate obrigatório vermelho.
+
+**Decisão do mantenedor:** aprovada a separação dos avisos em `TASK-CHORE-003`, com commit independente. A execução e o fechamento da tarefa atual ficam ordenados após esse trabalho e a repetição dos gates. Os demais limites, critérios e decisões do plano de migração permanecem válidos.
 
 <!-- mentor:plano:fim -->
+
+## Achado de execução — MSRV do Bevy 0.20.0
+
+O manifesto publicado do Bevy 0.20.0 declara `rust-version = "1.97.1"` ([Cargo.toml do pacote](https://docs.rs/crate/bevy/0.20.0/source/Cargo.toml)). O contexto e o padrão Rust deste projeto registravam 1.85. O compilador instalado é Rust 1.99.0 e o gate de tipos passou, mas isso não comprova suporte ao mínimo documentado. O achado foi tratado no replanejamento aprovado: o pacote declara 1.97.1 e o contexto e padrão serão alinhados.

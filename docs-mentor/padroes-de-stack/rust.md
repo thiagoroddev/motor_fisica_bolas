@@ -1,6 +1,6 @@
 # rust
 
-Papel no projeto: Linguagem e compilador de sistemas para o motor físico de alta precisão · Versao: 1.85+ (Edition 2024)
+Papel no projeto: Linguagem e compilador de sistemas para o motor físico de alta precisão · Versao: 1.97.1+ (Edition 2024)
 
 ## Decidido
 

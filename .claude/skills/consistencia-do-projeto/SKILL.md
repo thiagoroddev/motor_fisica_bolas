@@ -19,4 +19,5 @@ Nenhuma diretriz com estado "aceita" vigente no momento.
 
 ⚠️ Os seguintes arquivos de ADR não possuem bloco estruturado `mentor:diretrizes` (extração pendente) e dependem de consulta direta ao texto original:
 
+- `docs-mentor/decisoes/2026-10-21--bevy-0-20-estavel.md`
 - `docs-mentor/decisoes/2026-10-21--organizacao-das-pesquisas-por-modo-de-jogo.md`

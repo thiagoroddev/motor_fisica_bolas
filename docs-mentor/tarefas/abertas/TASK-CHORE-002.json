@@ -26,14 +26,20 @@
   "concluida_em": null,
   "plano": {
     "muda": [
-      "Cargo.toml — trocar path local por dependência do registry Bevy 0.20.0.",
-      "Cargo.lock — regenerar resolução da dependência estável.",
-      "src/main.rs — somente incompatibilidades diretas demonstradas pela compilação; se o alcance exceder este arquivo ou alterar comportamento, replanejar.",
-      "docs-mentor/contexto.json — atualizar versão Bevy pelo comando Mentor.",
+      "Cargo.toml — trocar path local pelo Bevy 0.20.0 do registry e declarar rust-version = 1.97.1.",
+      "Cargo.lock — regenerar a resolução estável sob o piso Rust 1.97.1.",
+      "src/main.rs — corrigir somente incompatibilidades diretas comprovadas pelo Bevy estável; preservar controle e comportamento do jogo.",
+      "docs-mentor/contexto.json — alinhar as versões mínimas de Bevy e Rust.",
       "docs-mentor/contexto.md — regenerar vista pelo Mentor.",
       "docs-mentor/padroes-de-stack/bevy.md — atualizar origem/versão e gatilho de revisão, preservando invariantes existentes.",
-      "docs-mentor/decisoes/2026-10-21--bevy-0-20-estavel.md — nova ADR Strict.",
-      "docs-mentor/rascunhos/planejamentos/futebol-controle-focado/README.md — addendum de status e fronteira do SPIKE.",
+      "docs-mentor/padroes-de-stack/rust.md — elevar o mínimo compatível para Rust 1.97.1+ conforme o MSRV do Bevy.",
+      "docs-mentor/decisoes/2026-10-21--bevy-0-20-estavel.md — nova ADR Strict com origem e MSRV.",
+      "docs-mentor/rascunhos/planejamentos/futebol-controle-focado/README.md — addendum de status, MSRV e fronteira do SPIKE.",
+      "docs-mentor/skills/consistencia-do-projeto/SKILL.md — habilidade gerada das ADRs.",
+      ".agents/skills/consistencia-do-projeto/SKILL.md e .claude/skills/consistencia-do-projeto/SKILL.md — cópias geradas da habilidade.",
+      ".agents/skills/.mentor-skills.json e .claude/skills/.mentor-skills.json — manifestos gerados de hash das cópias.",
+      "docs-mentor/planos.json — registro gerado do plano e hash.",
+      "docs-mentor/rascunhos/planejamentos/futebol-controle-focado/2026-10-21--bevy-0-20-estavel.md e .json — plano e contrato atualizados para declarar artefatos gerados.",
       "docs-mentor/tarefas/abertas/TASK-CHORE-002.json e .md — plano aprovado, gates, relato e validação."
     ],
     "criterios_aceite": [
@@ -43,12 +49,17 @@
         "evidencia": null
       },
       {
+        "texto": "Cargo.toml declara Rust 1.97.1, coerente com o MSRV do Bevy 0.20.0; contexto/padrão Rust e resolução do lockfile refletem esse piso.",
+        "teste": "consultar rust-version do pacote Bevy 0.20.0; verificar cargo metadata --locked e os registros de Rust.",
+        "evidencia": null
+      },
+      {
         "texto": "Os gates automáticos de tipos, lint, testes e build declarados pelo projeto passam após a migração; falhas são corrigidas ou o plano volta ao Portão 1 se exigirem escopo novo.",
         "teste": "node mentor.mjs task gates TASK-CHORE-002",
         "evidencia": null
       },
       {
-        "texto": "O diff não altera solver, perfis, constantes físicas ou controles do gameplay e não inclui dependências de corpo articulado; o padrão e a ADR registram a versão e a origem escolhidas.",
+        "texto": "A migração não altera solver, perfis, constantes físicas ou controles do gameplay. Evidência: revisão do diff e node mentor.mjs verificar.",
         "teste": "node mentor.mjs verificar e revisão do diff da TASK-CHORE-002",
         "evidencia": null
       },
@@ -58,15 +69,18 @@
         "evidencia": null
       }
     ],
-    "impacto": "Mudança da fonte e resolução da dependência central Bevy, possível correção localizada da chamada direta em src/main.rs, lockfile e documentação técnica. O cache continua em ../bevy/target no SSD e a física customizada permanece sob sua autoridade atual.",
+    "impacto": "Mudança da fonte/resolução do Bevy e do MSRV declarado de 1.85 para 1.97.1, lockfile e documentação técnica. O ambiente local usa Rust 1.99.0. O cache continua em ../bevy/target no SSD e a física customizada permanece sob sua autoridade atual. A limpeza dos avisos Clippy preexistentes será executada em TASK-CHORE-003 e em commit separado.",
     "riscos": [
       "A API do release pode não conter as mudanças dos 174 commits exclusivos da linha local; correções fora de src/main.rs ou com impacto de comportamento exigem replanejamento.",
       "Diferenças de renderização ou entrada podem aparecer apenas em execução interativa.",
       "Uma dependência Bevy vinda do tag Git e outra do registry poderia criar identidades de crate duplicadas; a opção recomendada evita misturar fontes.",
-      "A primeira compilação pode aumentar o cache no SSD; no levantamento atual há 342 GiB livres no volume."
+      "A primeira compilação pode aumentar o cache no SSD; no levantamento atual há 342 GiB livres no volume.",
+      "Usuários com Rust 1.85 não compilarão com Bevy 0.20.0; o mínimo declarado passa a 1.97.1 e o lockfile deve ser resolvido sob esse piso.",
+      "O gate Clippy revelou seis avisos preexistentes em src/physics/solver.rs e src/main.rs; sua correção foi separada na TASK-CHORE-003 para permitir reversão independente. A TASK-CHORE-002 só será concluída após o gate Clippy verde no estado integrado.",
+      "O gate Clippy revelou seis avisos preexistentes em src/physics/solver.rs e src/main.rs; sua correção foi separada na TASK-CHORE-003 para permitir reversão independente. A TASK-CHORE-002 só será concluída após o gate Clippy verde no estado integrado."
     ],
     "dependencias_novas": [],
-    "proporcionalidade": "Foi pedido migrar para stable e corrigir o que quebrar. Proponho trocar apenas a fonte/versionamento do motor e reparar incompatibilidades comprovadas, atualizando lockfile, padrão, contexto e ADR por ser decisão estrutural. O escopo não altera solver ou gameplay, não adiciona dependências e preserva o cache no SSD.",
+    "proporcionalidade": "Foi pedido migrar para stable e corrigir incompatibilidades comprovadas. O MSRV 1.97.1 do pacote Bevy contradiz os 1.85 registrados; declarar rust-version e alinhar contexto/padrão é necessário. A migração não altera solver ou gameplay e não adiciona dependências. Os avisos Clippy preexistentes ficam em tarefa e commit distintos, mantendo reversibilidade sem deixar o gate lint falhar no fechamento da migração.",
     "versao": 2,
     "decisoes_aplicaveis": {
       "motivo_ausencia": "A única ADR vigente trata organização de pesquisas e não decide a origem do Bevy. O padrão de stack Bevy aplica-se e será atualizado; esta tarefa criará a ADR específica após aprovação.",
@@ -115,14 +129,14 @@
       "planejamento": {
         "complexidade": "alta",
         "dimensao_dominante": "incerteza",
-        "justificativa": "O release e o checkout local divergem em 219 commits exclusivos combinados; a extensão real da quebra de API e de runtime só aparece contra o pacote estável.",
+        "justificativa": "O release e o checkout local divergem em 219 commits exclusivos combinados, e o MSRV do pacote estável contradiz os 1.85 registrados; a extensão das diferenças só aparece com o pacote e o piso reais.",
         "perfil_modelo": "avancado",
         "effort": "alto"
       },
       "execucao": {
         "complexidade": "alta",
         "dimensao_dominante": "validacao_discriminatoria",
-        "justificativa": "O sucesso depende de gates automáticos e observação visual interativa; compilação isolada não confirma o comportamento da janela e dos controles.",
+        "justificativa": "O sucesso depende de gates automáticos e observação visual interativa; compilação isolada não confirma o comportamento da janela e dos controles. O gate de lint expôs seis avisos na base não alterada, exigindo decisão entre manter a unidade da migração e cumprir o gate nesta mesma tarefa.",
         "perfil_modelo": "avancado",
         "effort": "alto"
       }
@@ -206,11 +220,105 @@
       "porque": "A migração estabiliza a base de engine do épico sem decidir se Avian, Rapier ou solver próprio será adotado para o personagem."
     }
   },
-  "gates": {},
-  "achados": [],
-  "validacao": "pendente",
-  "validado_em": null,
-  "validacao_motivo": null,
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.29s",
+      "executado_em": "22/10/26 08:06",
+      "commit_execucao": "46ed3e7cb725e0ecfc6223f7d2c8f7050fc79fc2",
+      "arvore_hash": "a68e12874cdcd2f45a79a96bff891b99ee41feb4",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-CHORE-002-tipos-1792667166586.log",
+      "chave_cache": "3aa38de6290ced6c2a031087c292adb123b93215cd9eb9696848b0ba5fd4d314",
+      "digest_insumos": "a68e12874cdcd2f45a79a96bff891b99ee41feb4",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "FALHOU",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 101,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas)\nerror: this function has too many arguments (9/7)\n   --> src/physics/solver.rs:490:1\n... [92 linhas omitidas] ...\n     |\n\nerror: could not compile `sala_bolas` (bin \"sala_bolas\") due to 6 previous errors",
+      "executado_em": "22/10/26 08:06",
+      "commit_execucao": "46ed3e7cb725e0ecfc6223f7d2c8f7050fc79fc2",
+      "arvore_hash": "a68e12874cdcd2f45a79a96bff891b99ee41feb4",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-CHORE-002-lint-1792667168599.log",
+      "chave_cache": null,
+      "digest_insumos": "a68e12874cdcd2f45a79a96bff891b99ee41feb4",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 14 tests\ntest physics::tests::test_biomechanical_kick_and_gpu_deformation ... ok\ntest physics::tests::test_football_drag_crisis_and_magnus_gyrospin_filter ... ok\n... [106 linhas omitidas] ...\n   Compiling sala_bolas v0.1.0 (/run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 2m 10s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-191c3b353f4d427b)",
+      "executado_em": "22/10/26 08:08",
+      "commit_execucao": "46ed3e7cb725e0ecfc6223f7d2c8f7050fc79fc2",
+      "arvore_hash": "a68e12874cdcd2f45a79a96bff891b99ee41feb4",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-CHORE-002-testes-1792667323742.log",
+      "chave_cache": "bce37359d2ba77f5d43515dd5e77db36d1455eb3dc800601db2be37fc4af301d",
+      "digest_insumos": "a68e12874cdcd2f45a79a96bff891b99ee41feb4",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Blocking waiting for file lock on build directory\n   Compiling sala_bolas v0.1.0 (/run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas)\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2m 03s",
+      "executado_em": "22/10/26 08:09",
+      "commit_execucao": "46ed3e7cb725e0ecfc6223f7d2c8f7050fc79fc2",
+      "arvore_hash": "a68e12874cdcd2f45a79a96bff891b99ee41feb4",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-CHORE-002-build-1792667348015.log",
+      "chave_cache": "e9ee734040eaa31db59502f6a34ed5ebbecdd5ff53da1167c5423d48888357c2",
+      "digest_insumos": "a68e12874cdcd2f45a79a96bff891b99ee41feb4",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "O usuário confirmou tudo funcionando após o roteiro interativo solicitado: sala/HUD, B ou 0, 1 e Espaço, contato da bola e reinício com R.",
+      "executado_em": "22/10/26 08:19",
+      "commit_execucao": "46ed3e7cb725e0ecfc6223f7d2c8f7050fc79fc2",
+      "arvore_hash": null,
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [
+    {
+      "classe": 4,
+      "descricao": "Bevy 0.20.0 declara rust-version 1.97.1; o contexto e o padrão Rust do projeto ainda dizem 1.85, embora o compilador local 1.99.0 passe no gate de tipos. A compatibilidade declarada fica incoerente com a dependência estável.",
+      "destino": "tarefa",
+      "ref": "TASK-CHORE-002"
+    }
+  ],
+  "validacao": "aprovado",
+  "validado_em": "22/10/26 08:19",
+  "validacao_motivo": "O usuário confirmou tudo funcionando após o roteiro interativo solicitado: sala/HUD, B ou 0, 1 e Espaço, contato da bola e reinício com R.",
   "tarefas_geradas": [],
   "adrs": [],
   "divida_tecnica": [],
@@ -220,11 +328,11 @@
   "narrativa": null,
   "plano_ref": {
     "arquivo": "docs-mentor/rascunhos/planejamentos/futebol-controle-focado/2026-10-21--bevy-0-20-estavel.md",
-    "sha256": "fd6dae8c2016d9670d2b61fdc99ca41cef46b917b143dbac8205b92da39d4f53",
+    "sha256": "2f19b3ce33026d495e8e4f82556ab904eca3d85543aa390c1cd4bb6cd483ed95",
     "secao": null,
     "manifesto": {
-      "docs-mentor/rascunhos/planejamentos/futebol-controle-focado/2026-10-21--bevy-0-20-estavel.md": "fd6dae8c2016d9670d2b61fdc99ca41cef46b917b143dbac8205b92da39d4f53",
-      "docs-mentor/rascunhos/planejamentos/futebol-controle-focado/2026-10-21--bevy-0-20-estavel.json": "64e1e2e98ded87333e14b4d6226203b1b8a827e02d10bb06a2497320b9ce786d",
+      "docs-mentor/rascunhos/planejamentos/futebol-controle-focado/2026-10-21--bevy-0-20-estavel.md": "2f19b3ce33026d495e8e4f82556ab904eca3d85543aa390c1cd4bb6cd483ed95",
+      "docs-mentor/rascunhos/planejamentos/futebol-controle-focado/2026-10-21--bevy-0-20-estavel.json": "fc3befa66da4c19d0ac163817b41191ed7a3755e8b4609f06f579f447e53246b",
       "README.md": "fa04e67b2855a2b28b4c273a067215b32277c8d3735d25b94f2e6b3d081e740c",
       ".cargo/config.toml": "18bb11b409eaa95b5670ce7942f2c9c9f943ed613c085b2b03690cca4252cb0e",
       ".mentor/processos/planejamento.md": "9815a81d6b5287be32c215911cb81cafc244d8ea7efb3d69a8682d8f652c618b",

@@ -1,6 +1,6 @@
 # bevy
 
-Papel no projeto: Motor de jogo ECS, agendamento de sistemas e renderização 3D · Versao: 0.20.0-dev (fork local em ../bevy)
+Papel no projeto: Motor de jogo ECS, agendamento de sistemas e renderização 3D · Versao: 0.20.0 estável (crates.io; Cargo.lock versionado)
 
 ## Decidido
 
@@ -10,6 +10,7 @@ Papel no projeto: Motor de jogo ECS, agendamento de sistemas e renderização 3D
 - Represente o estado da simulação como Resources (`RoomSimulationState`, `BallVisualMaterials`) e componentes ECS específicos
 - Isole a lógica de física pura (`src/physics/`) sem dependências diretas de Bevy para permitir execução headless ultrarrápida via CLI
 - Alterne bolas por troca de materiais e ajuste de escala visual na raiz da entidade, sem destruir/recriar malhas
+- Resolva o Bevy do produto pelo pacote estável oficial do crates.io e versione `Cargo.lock` para fixar a árvore validada; evite misturar crates Bevy vindas de path/Git e registry
 
 ## Por que
 
@@ -31,4 +32,4 @@ App::new()
 
 ## Revisar quando
 
-- O fork local do Bevy mudar de revisão ou sair da linha `0.20.0-dev`; conferir APIs e compatibilidade de plugins antes de atualizar este padrão.
+- Uma nova versão estável do Bevy ou um plugin mudar a origem/versão das crates; conferir o guia oficial, a árvore resolvida e os gates antes de atualizar `Cargo.toml` e `Cargo.lock`.

@@ -4,7 +4,8 @@
 name = "sala_bolas"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.97.1"
 description = "Motor de Física de Bolas Unificado (Arquitetura Bevy ECS / f64 + Sala Fechada 3D)"
 
 [dependencies]
-bevy = { path = "../bevy" }
+bevy = "0.20.0"

@@ -49,3 +49,9 @@ A primeira comparação foi baseada em páginas desatualizadas e concluiu incorr
 Essa evidência muda as alternativas que devem ser comparadas, não o objetivo do épico. O SPIKE aprovado agora verificará as duas crates contra o fork local `../bevy` (versão `0.20.0-dev`), comparará cada uma com uma linha de base própria e testará se um contato do pé pode transferir impulso à bola existente sem criar uma segunda autoridade persistente para ela. Dependências e código de prova ficam exclusivamente em `.mentor-saidas/spikes/futebol-controle-focado/`, ignorado pelo Git. Não há autorização para adicionar plugins ao `Cargo.toml` do produto.
 
 Fontes primárias consultadas em 21/10/2026: [Avian 0.8.0](https://docs.rs/crate/avian3d/0.8.0), [Rapier 0.37.0](https://docs.rs/crate/bevy_rapier3d/0.37.0), [repositório do Avian](https://github.com/avianphysics/avian), [PR de atualização do Avian para Bevy 0.20](https://github.com/avianphysics/avian/pull/1070) e [parâmetros de integração no plugin Bevy do Rapier](https://www.rapier.rs/docs/user_guides/bevy_plugin/integration_parameters/).
+
+### Atualização da base Bevy
+
+A fatia `TASK-CHORE-002` migra o produto para Bevy 0.20.0 estável pelo crates.io. O primeiro gate de tipos passou sem mudanças em `src/main.rs`. Os artefatos e logs do SPIKE continuam sendo resultados históricos contra o checkout local `../bevy` em `0.20.0-dev`; não comprovam compatibilidade dos candidatos com o release estável nem escolhem a física articulada do produto. `TASK-SPIKE-001` permanece pausada. Antes de retomar seus resultados para uma decisão de integração, replanejar o SPIKE para o Bevy estável e executar sua própria validação.
+
+O Bevy 0.20.0 exige Rust 1.97.1. A migração declara esse mínimo no pacote e nos padrões do projeto; ambientes Rust 1.85 deixam de ser compatíveis. O build verificado nesta tarefa usa Rust 1.99.0.
