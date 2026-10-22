@@ -28,7 +28,7 @@
   "discordancia": {
     "o_que_faria_diferente": "Usaria o pacote estável publicado no registry em vez de apontar para um tag Git ou continuar consumindo main local; manteria uma única origem para Bevy e seus componentes.",
     "o_que_preocupa": "O checkout main tem 174 commits que não estão no tag estável e o tag tem 45 commits exclusivos. O pacote estável também exige Rust 1.97.1, acima dos 1.85 registrados no contexto e padrão atuais.",
-    "o_que_existe_pronto_80_por_cento": "O próprio Bevy 0.20.0 publicado fornece ECS, agendamento e renderização do produto; Cargo resolve e trava a árvore. Não é necessário construir ou substituir o motor."
+    "o_que_existe_pronto_80_porcento": "O próprio Bevy 0.20.0 publicado fornece ECS, agendamento e renderização do produto; Cargo resolve e trava a árvore. Não é necessário construir ou substituir o motor."
   },
   "estado_da_arte": {
     "implementacoes_consolidadas": [
@@ -68,8 +68,8 @@
     "por_que_nao_basta": "Uma compilação verde não comprova que janela, materiais, controles e simulação continuam visíveis e interativos.",
     "porque_nao_automatizado": "O operador pediu validação interativa; movimento, renderização, alternância de bolas e quique precisam ser observados na janela, e resultados numéricos não bastam.",
     "roteiro": "Ver seção 7 de docs-mentor/rascunhos/planejamentos/futebol-controle-focado/2026-10-21--bevy-0-20-estavel.md.",
-    "artefato": "Relato humano registrado em TASK-CHORE-002 após a execução.",
-    "casos": "Inicialização da sala/HUD, alternância B ou 0, lançamento padrão com 1 e Espaço, observação da queda/contato/quique/rolamento e reinício com R."
+    "artefato": "docs-mentor/rascunhos/planejamentos/futebol-controle-focado/2026-10-21--bevy-0-20-estavel.md",
+    "casos": "docs-mentor/rascunhos/planejamentos/futebol-controle-focado/2026-10-21--bevy-0-20-estavel.md"
   },
   "composicao": {
     "o_que_esta_fatia_entrega": "Produto resolvendo Bevy 0.20.0 estável pela origem oficial, incompatibilidades localizadas reparadas e decisão de stack/documentação coerente.",
@@ -157,7 +157,10 @@
     ".agents/skills/.mentor-skills.json e .claude/skills/.mentor-skills.json — manifestos gerados de hash das cópias.",
     "docs-mentor/planos.json — registro gerado do plano e hash.",
     "docs-mentor/rascunhos/planejamentos/futebol-controle-focado/2026-10-21--bevy-0-20-estavel.md e .json — plano e contrato atualizados para declarar artefatos gerados.",
-    "docs-mentor/tarefas/abertas/TASK-CHORE-002.json e .md — plano aprovado, gates, relato e validação."
+    "docs-mentor/tarefas/abertas/TASK-CHORE-002.json e .md — plano aprovado, gates, relato e validação.",
+    "telemetry/impacts_latest.csv — saída da validação manual preservada em commit próprio a pedido do mantenedor.",
+    "telemetry/latest_run.json — saída da validação manual preservada em commit próprio; não substitui inspeção visual.",
+    "telemetry/session_history.jsonl — histórico da sessão manual preservado em commit próprio a pedido do mantenedor."
   ],
   "criterios_aceite": [
     {

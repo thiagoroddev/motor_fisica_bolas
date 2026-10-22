@@ -1,7 +1,7 @@
 # TASK-CHORE-002 · Migrar o projeto para Bevy 0.20.0 estável e reparar incompatibilidades
 
 Plano de referencia: docs-mentor/rascunhos/planejamentos/futebol-controle-focado/2026-10-21--bevy-0-20-estavel.md
-<!-- mentor:plano:inicio sha256="2f19b3ce33026d495e8e4f82556ab904eca3d85543aa390c1cd4bb6cd483ed95" -->
+<!-- mentor:plano:inicio sha256="92a8570f817524a1795e20d148340a0e19542099abbecfd260a5c9d6b6e6f0e5" -->
 
 # Planejamento · Migrar o produto para Bevy 0.20.0 estável
 
@@ -51,6 +51,7 @@ O Bevy oficial publica sob MIT OR Apache-2.0; a troca da origem não introduz ou
 12. docs-mentor/planos.json — manter o registro do plano e seu hash sincronizados pelo Mentor.
 13. docs-mentor/rascunhos/planejamentos/futebol-controle-focado/2026-10-21--bevy-0-20-estavel.md e .json — atualizar este plano e seu contrato quando o escopo de artefatos gerados for detalhado.
 14. docs-mentor/tarefas/abertas/TASK-CHORE-002.json e .md — registrar o plano aprovado, execução, gates e roteiro humano por meio do Mentor. Os arquivos derivados de fila e contexto são atualizados pelos comandos do Mentor, não manualmente.
+15. telemetry/impacts_latest.csv, telemetry/latest_run.json e telemetry/session_history.jsonl — preservar os registros produzidos pela sessão de validação manual em commit separado, conforme pedido explícito do mantenedor; são saídas auxiliares e não substituem a confirmação visual.
 
 ## 5. Limites da tarefa
 
@@ -151,3 +152,33 @@ A `TASK-CHORE-002` continua exigindo os gates declarados verdes. Depois de concl
 ## Achado de execução — MSRV do Bevy 0.20.0
 
 O manifesto publicado do Bevy 0.20.0 declara `rust-version = "1.97.1"` ([Cargo.toml do pacote](https://docs.rs/crate/bevy/0.20.0/source/Cargo.toml)). O contexto e o padrão Rust deste projeto registravam 1.85. O compilador instalado é Rust 1.99.0 e o gate de tipos passou, mas isso não comprova suporte ao mínimo documentado. O achado foi tratado no replanejamento aprovado: o pacote declara 1.97.1 e o contexto e padrão serão alinhados.
+
+
+## Desfecho
+
+- **Resultado:** o produto resolve Bevy 0.20.0 pelo registry oficial, sem dependência direta de `../bevy`. `Cargo.toml`, `Cargo.lock`, o contexto e os padrões declaram Rust 1.97.1; o metadata confirmou o piso do pacote Bevy e do produto. Os gates rodaram no Rust local 1.99.0; não foram executados no Rust mínimo 1.97.1.
+- **Código do produto:** a migração compilou sem exigir adaptações em `src/main.rs` ou no solver. O commit `4fe6bd8` das pequenas correções Clippy é da TASK-CHORE-003, revisada e commitada separadamente, preservando a unidade de reversão solicitada.
+- **Gates:** `cargo check`, `cargo clippy -- -D warnings`, `cargo test` (14 testes existentes) e `cargo build` passaram em 22/10/26 no HEAD `6bb153c`; saídas e comandos ficaram nos logs do Mentor sob `docs-mentor/.evidencias/logs/TASK-CHORE-002-*`.
+- **TDD e mutação:** como o produto já compilava antes da tarefa, a dispensa do vermelho foi comprovada temporariamente: trocar `App::new()` por `App::not_available_for_mutation()` fez `cargo test` falhar com E0599; restaurei `src/main.rs` byte a byte e o gate passou no código restaurado. O Mentor registrou a prova de mutação.
+- **Revisão e consistência:** a revisão da TASK-CHORE-002 foi registrada sem achados; `node mentor.mjs verificar` passou. A comparação separou o commit Clippy da migração e confirmou que solver, perfis, constantes físicas e controles não foram alterados pela migração.
+- **Validação interativa:** o operador confirmou que sala/HUD, alternância com B ou 0, lançamento com 1 + Espaço, observação do contato/queda e reinício com R funcionam no estado integrado. A confirmação visual é a evidência de funcionamento; a telemetria não substitui essa inspeção.
+- **Registros da execução:** `telemetry/impacts_latest.csv`, `telemetry/latest_run.json` e `telemetry/session_history.jsonl` foram guardados em commit próprio `6bb153c`, conforme pedido, como saída da sessão manual.
+- **Ambiente e limitações:** o cache de build permaneceu em `../bevy/target` no SSD. A árvore não duplica crates Bevy entre fontes/versões; `cargo tree -d` ainda lista duplicações de algumas dependências transitivas não-Bevy. A revisão informou que `contexto.revisao_de_task.lint_json` não está declarado, então não houve uma camada mecânica adicional linha-a-linha; o gate Clippy do crate passou.
+- **Varredura obrigatória:** não foram identificados riscos de segurança, dados pessoais expostos, problemas de desempenho com impacto de usuário, requisitos ausentes/contraditos ou gates declarados sem verificação.
+
+
+```json mentor:memoria
+{
+  "resultado": "Bevy 0.20.0 estável foi migrado para o registry oficial com MSRV 1.97.1; gates automáticos e validação interativa passaram no estado integrado.",
+  "aprendizados": [
+    "O manifesto do Bevy 0.20.0 exige Rust 1.97.1; o toolchain local 1.99.0 valida a execução, mas não substitui teste no MSRV mínimo.",
+    "O comando cargo test compila o binário e detecta chamadas de API inexistentes; a prova temporária App::not_available_for_mutation() falhou com E0599 e o arquivo foi restaurado sem diff.",
+    "A limpeza dos seis avisos Clippy ficou em TASK-CHORE-003 e em commits próprios; os artefatos de telemetria da validação também foram preservados separadamente."
+  ],
+  "limites_conhecidos": [
+    "Os gates foram executados em Rust 1.99.0, não no mínimo declarado 1.97.1.",
+    "A revisão mecânica por linha não está configurada em contexto.revisao_de_task.lint_json; o gate Clippy do projeto passou.",
+    "Os registros numéricos de telemetria não substituem a validação visual confirmada pelo operador."
+  ]
+}
+```

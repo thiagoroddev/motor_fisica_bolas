@@ -4,7 +4,7 @@
   "tipo": "CHORE",
   "titulo": "Migrar o projeto para Bevy 0.20.0 estável e reparar incompatibilidades",
   "fatia_de": "TASK-CHORE-001",
-  "estado": "em-execucao",
+  "estado": "concluida",
   "cerimonia": "Strict",
   "perfil": "completo",
   "valor": "importante",
@@ -23,7 +23,7 @@
   "criada_em": "21/10/26 21:20",
   "iniciada_em": "22/10/26 07:52",
   "commit_base": "9eb485af8cb2cafb246c07974a979553cf0e1b30",
-  "concluida_em": null,
+  "concluida_em": "22/10/26 08:41",
   "plano": {
     "muda": [
       "Cargo.toml — trocar path local pelo Bevy 0.20.0 do registry e declarar rust-version = 1.97.1.",
@@ -40,33 +40,66 @@
       ".agents/skills/.mentor-skills.json e .claude/skills/.mentor-skills.json — manifestos gerados de hash das cópias.",
       "docs-mentor/planos.json — registro gerado do plano e hash.",
       "docs-mentor/rascunhos/planejamentos/futebol-controle-focado/2026-10-21--bevy-0-20-estavel.md e .json — plano e contrato atualizados para declarar artefatos gerados.",
-      "docs-mentor/tarefas/abertas/TASK-CHORE-002.json e .md — plano aprovado, gates, relato e validação."
+      "docs-mentor/tarefas/abertas/TASK-CHORE-002.json e .md — plano aprovado, gates, relato e validação.",
+      "telemetry/impacts_latest.csv — saída da validação manual preservada em commit próprio a pedido do mantenedor.",
+      "telemetry/latest_run.json — saída da validação manual preservada em commit próprio; não substitui inspeção visual.",
+      "telemetry/session_history.jsonl — histórico da sessão manual preservado em commit próprio a pedido do mantenedor."
     ],
     "criterios_aceite": [
       {
         "texto": "O manifesto declara Bevy 0.20.0 estável e o lockfile resolve o pacote oficial do registry nessa versão, sem depender diretamente de ../bevy.",
         "teste": "cargo tree --locked -i bevy; cargo tree --locked -d; conferir origem e versão do pacote bevy em Cargo.lock.",
-        "evidencia": null
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "cargo tree --locked -i bevy aponta bevy v0.20.0 como dependência de sala_bolas; Cargo.lock declara registry+https://github.com/rust-lang/crates.io-index. cargo tree --locked -d terminou; filtro bevy* não encontrou crates Bevy duplicadas.",
+          "log_ref": null,
+          "executado_em": "22/10/26 08:40"
+        }
       },
       {
         "texto": "Cargo.toml declara Rust 1.97.1, coerente com o MSRV do Bevy 0.20.0; contexto/padrão Rust e resolução do lockfile refletem esse piso.",
         "teste": "consultar rust-version do pacote Bevy 0.20.0; verificar cargo metadata --locked e os registros de Rust.",
-        "evidencia": null
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "cargo metadata --locked confirmou bevy 0.20.0 (rust_version 1.97.1, registry) e sala_bolas (rust_version 1.97.1, path). Cargo.toml, contexto.json e padrão Rust declaram 1.97.1; comando terminou com código 0.",
+          "log_ref": null,
+          "executado_em": "22/10/26 08:40"
+        }
       },
       {
         "texto": "Os gates automáticos de tipos, lint, testes e build declarados pelo projeto passam após a migração; falhas são corrigidas ou o plano volta ao Portão 1 se exigirem escopo novo.",
         "teste": "node mentor.mjs task gates TASK-CHORE-002",
-        "evidencia": null
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "Gates APROVADOS: cargo check, cargo clippy -- -D warnings, cargo test (execução sem cache após o plano atualizado, log TASK-CHORE-002-testes-1792669301209.log) e cargo build. A dispensa do vermelho TDD está sustentada por mutação App::not_available_for_mutation() => E0599; código restaurado byte a byte.",
+          "log_ref": null,
+          "executado_em": "22/10/26 08:41"
+        }
       },
       {
         "texto": "A migração não altera solver, perfis, constantes físicas ou controles do gameplay. Evidência: revisão do diff e node mentor.mjs verificar.",
         "teste": "node mentor.mjs verificar e revisão do diff da TASK-CHORE-002",
-        "evidencia": null
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "node mentor.mjs verificar aprovado; revisão Mentor registrada em 22/10/26 com 0 achados. Diff da migração até e65026d não altera src/main.rs nem solver; commit separado 4fe6bd8 é TASK-CHORE-003. Telemetria revisada como saída auxiliar, sem PII.",
+          "log_ref": null,
+          "executado_em": "22/10/26 08:40"
+        }
       },
       {
         "texto": "A aplicação abre, mantém sala/HUD, alterna as bolas e permite observar visualmente a queda e o contato do lançamento padrão; a validação é confirmada pelo usuário após a inspeção interativa.",
         "teste": "cargo run — roteiro manual da seção 7 do plano.",
-        "evidencia": null
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "O operador confirmou a interação no estado integrado: sala/HUD, alternância com B ou 0, lançamento com 1 + Espaço, observação de contato/queda e reinício com R funcionam. Telemetria permanece apenas como registro, não evidência substituta.",
+          "log_ref": null,
+          "executado_em": "22/10/26 08:40"
+        }
       }
     ],
     "impacto": "Mudança da fonte/resolução do Bevy e do MSRV declarado de 1.85 para 1.97.1, lockfile e documentação técnica. O ambiente local usa Rust 1.99.0. O cache continua em ../bevy/target no SSD e a física customizada permanece sob sua autoridade atual. A limpeza dos avisos Clippy preexistentes será executada em TASK-CHORE-003 e em commit separado.",
@@ -171,7 +204,7 @@
     "discordancia": {
       "o_que_faria_diferente": "Usaria o pacote estável publicado no registry em vez de apontar para um tag Git ou continuar consumindo main local; manteria uma única origem para Bevy e seus componentes.",
       "o_que_preocupa": "O checkout main tem 174 commits que não estão no tag estável e o tag tem 45 commits exclusivos. Portanto a troca pode revelar diferenças reais de API e runtime, não apenas mudar o texto da versão.",
-      "o_que_existe_pronto_80_por_cento": "O próprio Bevy 0.20.0 publicado fornece ECS, agendamento e renderização do produto; Cargo resolve e trava a árvore. Não é necessário construir ou substituir o motor."
+      "o_que_existe_pronto_80_porcento": "O próprio Bevy 0.20.0 publicado fornece ECS, agendamento e renderização do produto; Cargo resolve e trava a árvore. Não é necessário construir ou substituir o motor."
     },
     "estado_da_arte": {
       "implementacoes_consolidadas": [
@@ -211,8 +244,8 @@
       "por_que_nao_basta": "Uma compilação verde não comprova que janela, materiais, controles e simulação continuam visíveis e interativos.",
       "porque_nao_automatizado": "O operador pediu validação interativa; movimento, renderização, alternância de bolas e quique precisam ser observados na janela, e resultados numéricos não bastam.",
       "roteiro": "Ver seção 7 de docs-mentor/rascunhos/planejamentos/futebol-controle-focado/2026-10-21--bevy-0-20-estavel.md.",
-      "artefato": "Relato humano registrado em TASK-CHORE-002 após a execução.",
-      "casos": "Inicialização da sala/HUD, alternância B ou 0, lançamento padrão com 1 e Espaço, observação da queda/contato/quique/rolamento e reinício com R."
+      "artefato": "docs-mentor/rascunhos/planejamentos/futebol-controle-focado/2026-10-21--bevy-0-20-estavel.md",
+      "casos": "docs-mentor/rascunhos/planejamentos/futebol-controle-focado/2026-10-21--bevy-0-20-estavel.md"
     },
     "composicao": {
       "o_que_esta_fatia_entrega": "Produto resolvendo Bevy 0.20.0 estável pela origem oficial, incompatibilidades localizadas reparadas e decisão de stack/documentação coerente.",
@@ -226,35 +259,35 @@
       "vermelho_em": null,
       "comando": "cargo check",
       "codigo_saida": 0,
-      "saida": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.29s",
-      "executado_em": "22/10/26 08:06",
-      "commit_execucao": "46ed3e7cb725e0ecfc6223f7d2c8f7050fc79fc2",
-      "arvore_hash": "a68e12874cdcd2f45a79a96bff891b99ee41feb4",
+      "saida": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.22s",
+      "executado_em": "22/10/26 08:35",
+      "commit_execucao": "6bb153c18c44fc4677dac7e1cecfe8515fac725f",
+      "arvore_hash": "459e8e2bcea20eb523c4ac84e4025a04b2a4d295",
       "arvore_sem_documentos": true,
       "evidencia_url": null,
       "motivo": null,
       "ressalva": null,
-      "log_ref": "docs-mentor/.evidencias/logs/TASK-CHORE-002-tipos-1792667166586.log",
-      "chave_cache": "3aa38de6290ced6c2a031087c292adb123b93215cd9eb9696848b0ba5fd4d314",
-      "digest_insumos": "a68e12874cdcd2f45a79a96bff891b99ee41feb4",
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-CHORE-002-tipos-1792668956107.log",
+      "chave_cache": "9fb4e44028d2ed6e049e25723147cd301fc38d621318db6965c58b7dede12939",
+      "digest_insumos": "459e8e2bcea20eb523c4ac84e4025a04b2a4d295",
       "vermelho_dispensado": null
     },
     "lint": {
-      "rotulo": "FALHOU",
+      "rotulo": "APROVADO",
       "vermelho_em": null,
       "comando": "cargo clippy -- -D warnings",
-      "codigo_saida": 101,
-      "saida": "Checking sala_bolas v0.1.0 (/run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas)\nerror: this function has too many arguments (9/7)\n   --> src/physics/solver.rs:490:1\n... [92 linhas omitidas] ...\n     |\n\nerror: could not compile `sala_bolas` (bin \"sala_bolas\") due to 6 previous errors",
-      "executado_em": "22/10/26 08:06",
-      "commit_execucao": "46ed3e7cb725e0ecfc6223f7d2c8f7050fc79fc2",
-      "arvore_hash": "a68e12874cdcd2f45a79a96bff891b99ee41feb4",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.25s",
+      "executado_em": "22/10/26 08:35",
+      "commit_execucao": "6bb153c18c44fc4677dac7e1cecfe8515fac725f",
+      "arvore_hash": "459e8e2bcea20eb523c4ac84e4025a04b2a4d295",
       "arvore_sem_documentos": true,
       "evidencia_url": null,
       "motivo": null,
       "ressalva": null,
-      "log_ref": "docs-mentor/.evidencias/logs/TASK-CHORE-002-lint-1792667168599.log",
-      "chave_cache": null,
-      "digest_insumos": "a68e12874cdcd2f45a79a96bff891b99ee41feb4",
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-CHORE-002-lint-1792668957023.log",
+      "chave_cache": "5e8a79390d39c75de292c7b9b29417255e3cc11dde82d094bdb14871cedd972c",
+      "digest_insumos": "459e8e2bcea20eb523c4ac84e4025a04b2a4d295",
       "vermelho_dispensado": null
     },
     "testes": {
@@ -262,44 +295,47 @@
       "vermelho_em": null,
       "comando": "cargo test",
       "codigo_saida": 0,
-      "saida": "running 14 tests\ntest physics::tests::test_biomechanical_kick_and_gpu_deformation ... ok\ntest physics::tests::test_football_drag_crisis_and_magnus_gyrospin_filter ... ok\n... [106 linhas omitidas] ...\n   Compiling sala_bolas v0.1.0 (/run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 2m 10s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-191c3b353f4d427b)",
-      "executado_em": "22/10/26 08:08",
-      "commit_execucao": "46ed3e7cb725e0ecfc6223f7d2c8f7050fc79fc2",
-      "arvore_hash": "a68e12874cdcd2f45a79a96bff891b99ee41feb4",
+      "saida": "running 14 tests\ntest physics::tests::test_biomechanical_kick_and_gpu_deformation ... ok\ntest physics::tests::test_football_drag_crisis_and_magnus_gyrospin_filter ... ok\n... [15 linhas omitidas] ...\n   Compiling sala_bolas v0.1.0 (/run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 8.28s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-191c3b353f4d427b)",
+      "executado_em": "22/10/26 08:41",
+      "commit_execucao": "6bb153c18c44fc4677dac7e1cecfe8515fac725f",
+      "arvore_hash": "615e8410e850e3a6112440c61bbd154fdefc015a",
       "arvore_sem_documentos": true,
       "evidencia_url": null,
       "motivo": null,
       "ressalva": null,
-      "log_ref": "docs-mentor/.evidencias/logs/TASK-CHORE-002-testes-1792667323742.log",
-      "chave_cache": "bce37359d2ba77f5d43515dd5e77db36d1455eb3dc800601db2be37fc4af301d",
-      "digest_insumos": "a68e12874cdcd2f45a79a96bff891b99ee41feb4",
-      "vermelho_dispensado": null
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-CHORE-002-testes-1792669301209.log",
+      "chave_cache": "44d42560e64de95d1e5fc5d95a8b2c9c5904611ac182981d2f5b26ec6bcf90cc",
+      "digest_insumos": "615e8410e850e3a6112440c61bbd154fdefc015a",
+      "vermelho_dispensado": {
+        "dispensado_em": "22/10/26 08:41",
+        "motivo": "Prova de mutação executada: App::not_available_for_mutation() no lugar de App::new() fez cargo test falhar com E0599; src/main.rs foi restaurado byte a byte. Executar sem cache após atualizar o plano registra a evidência verde na árvore atual."
+      }
     },
     "build": {
       "rotulo": "APROVADO",
       "vermelho_em": null,
       "comando": "cargo build",
       "codigo_saida": 0,
-      "saida": "Blocking waiting for file lock on build directory\n   Compiling sala_bolas v0.1.0 (/run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas)\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2m 03s",
-      "executado_em": "22/10/26 08:09",
-      "commit_execucao": "46ed3e7cb725e0ecfc6223f7d2c8f7050fc79fc2",
-      "arvore_hash": "a68e12874cdcd2f45a79a96bff891b99ee41feb4",
+      "saida": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.24s",
+      "executado_em": "22/10/26 08:35",
+      "commit_execucao": "6bb153c18c44fc4677dac7e1cecfe8515fac725f",
+      "arvore_hash": "459e8e2bcea20eb523c4ac84e4025a04b2a4d295",
       "arvore_sem_documentos": true,
       "evidencia_url": null,
       "motivo": null,
       "ressalva": null,
-      "log_ref": "docs-mentor/.evidencias/logs/TASK-CHORE-002-build-1792667348015.log",
-      "chave_cache": "e9ee734040eaa31db59502f6a34ed5ebbecdd5ff53da1167c5423d48888357c2",
-      "digest_insumos": "a68e12874cdcd2f45a79a96bff891b99ee41feb4",
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-CHORE-002-build-1792668958797.log",
+      "chave_cache": "a478173b5cf666297a9ad8fe23b5349e0d55fc525026d2515a69052d723ec731",
+      "digest_insumos": "459e8e2bcea20eb523c4ac84e4025a04b2a4d295",
       "vermelho_dispensado": null
     },
     "validacao_manual": {
       "rotulo": "APROVADO",
       "comando": null,
       "codigo_saida": null,
-      "saida": "O usuário confirmou tudo funcionando após o roteiro interativo solicitado: sala/HUD, B ou 0, 1 e Espaço, contato da bola e reinício com R.",
-      "executado_em": "22/10/26 08:19",
-      "commit_execucao": "46ed3e7cb725e0ecfc6223f7d2c8f7050fc79fc2",
+      "saida": "Confirmação humana do estado integrado: sala/HUD, B ou 0, 1 + Espaço, contato/queda da bola e R funcionam na janela; observação interativa aprovada.",
+      "executado_em": "22/10/26 08:40",
+      "commit_execucao": "6bb153c18c44fc4677dac7e1cecfe8515fac725f",
       "arvore_hash": null,
       "arvore_sem_documentos": true,
       "evidencia_url": null,
@@ -317,27 +353,89 @@
     }
   ],
   "validacao": "aprovado",
-  "validado_em": "22/10/26 08:19",
-  "validacao_motivo": "O usuário confirmou tudo funcionando após o roteiro interativo solicitado: sala/HUD, B ou 0, 1 e Espaço, contato da bola e reinício com R.",
+  "validado_em": "22/10/26 08:40",
+  "validacao_motivo": "Confirmação humana do estado integrado: sala/HUD, B ou 0, 1 + Espaço, contato/queda da bola e R funcionam na janela; observação interativa aprovada.",
   "tarefas_geradas": [],
   "adrs": [],
   "divida_tecnica": [],
   "riscos_aceitos": [],
   "absorvida_por": null,
   "cancelamento_motivo": null,
-  "narrativa": null,
+  "narrativa": "2026-10-22--08h41--TASK-CHORE-002--estudo-humano.md",
   "plano_ref": {
     "arquivo": "docs-mentor/rascunhos/planejamentos/futebol-controle-focado/2026-10-21--bevy-0-20-estavel.md",
-    "sha256": "2f19b3ce33026d495e8e4f82556ab904eca3d85543aa390c1cd4bb6cd483ed95",
+    "sha256": "92a8570f817524a1795e20d148340a0e19542099abbecfd260a5c9d6b6e6f0e5",
     "secao": null,
     "manifesto": {
-      "docs-mentor/rascunhos/planejamentos/futebol-controle-focado/2026-10-21--bevy-0-20-estavel.md": "2f19b3ce33026d495e8e4f82556ab904eca3d85543aa390c1cd4bb6cd483ed95",
-      "docs-mentor/rascunhos/planejamentos/futebol-controle-focado/2026-10-21--bevy-0-20-estavel.json": "fc3befa66da4c19d0ac163817b41191ed7a3755e8b4609f06f579f447e53246b",
+      "docs-mentor/rascunhos/planejamentos/futebol-controle-focado/2026-10-21--bevy-0-20-estavel.md": "92a8570f817524a1795e20d148340a0e19542099abbecfd260a5c9d6b6e6f0e5",
+      "docs-mentor/rascunhos/planejamentos/futebol-controle-focado/2026-10-21--bevy-0-20-estavel.json": "37307b365b992d442e69bb08b3365179818c51ac2c0521e955ce4a9edcb4a278",
       "README.md": "fa04e67b2855a2b28b4c273a067215b32277c8d3735d25b94f2e6b3d081e740c",
       ".cargo/config.toml": "18bb11b409eaa95b5670ce7942f2c9c9f943ed613c085b2b03690cca4252cb0e",
       ".mentor/processos/planejamento.md": "9815a81d6b5287be32c215911cb81cafc244d8ea7efb3d69a8682d8f652c618b",
       ".mentor/processos/analise-de-impacto.md": "916102ee6f91a658a1dd9142035958e265c6dd0ae3657f6f7df5b2666d4ddb18",
       ".mentor/processos/teste.md": "fdcfbb8ead8a40f376bedc7ed6c61d6b38f8ce96e05653acff66ad015c9a7b52"
     }
+  },
+  "pausas": [
+    {
+      "pausada_em": "22/10/26 08:25",
+      "retomada_em": "22/10/26 08:33",
+      "motivo": "Executar em unidade de reversão própria a limpeza dos seis avisos Clippy preexistentes na TASK-CHORE-003; preservar a migração estável já implementada e retomar após o commit separado para repetir os gates.",
+      "bloqueada_por": [],
+      "commit_pausa": "e65026dceb10103ecee4c6d2766e36503e7075a7",
+      "commit_retomada": "2bc6b4283c9a4e7f9e7d04226dd367176739471f"
+    }
+  ],
+  "pausada_em": "22/10/26 08:25",
+  "pausa_motivo": "Executar em unidade de reversão própria a limpeza dos seis avisos Clippy preexistentes na TASK-CHORE-003; preservar a migração estável já implementada e retomar após o commit separado para repetir os gates.",
+  "bloqueada_por": [],
+  "revisao_de_task": {
+    "em": "22/10/26 08:40",
+    "commit_base": "9eb485af8cb2cafb246c07974a979553cf0e1b30",
+    "digest_do_codigo": "c56cf24cc8b9df2f0ac495841ef2efc94dfcc0dbb068cb9bc62800c72a24543b",
+    "duracao_ms": 43,
+    "linhas_adicionadas": 747,
+    "arquivos": [
+      "Cargo.lock",
+      "Cargo.toml",
+      "src/main.rs",
+      "src/physics/solver.rs",
+      "telemetry/impacts_latest.csv",
+      "telemetry/latest_run.json",
+      "telemetry/session_history.jsonl"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:observabilidade-logs",
+      "habilidade:bevy-ball-physics",
+      "habilidade:bevy-procedural-shaders",
+      "habilidade:port-oop-to-bevy-ecs",
+      "habilidade:planejamento",
+      "padrao:rust",
+      "padrao:bevy",
+      "padrao:bevy-ball-physics",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Revisão do estado de código e artefatos da TASK-CHORE-002. O commit da migração (até e65026d) altera Cargo.toml/Cargo.lock e registros do motor; src/main.rs e src/physics/solver.rs aparecem no diff cumulativo apenas por causa do commit isolado 4fe6bd8 da TASK-CHORE-003. Conferi essa separação, os gates e os três arquivos de telemetria gerados pela validação. A telemetria não contém dados pessoais; a migração não alterou solver, perfis, constantes ou controles. A camada mecânica lint_json não está declarada; Clippy do crate passou.",
+    "achados": []
+  },
+  "memoria_operacional": {
+    "resultado": "Bevy 0.20.0 estável foi migrado para o registry oficial com MSRV 1.97.1; gates automáticos e validação interativa passaram no estado integrado.",
+    "aprendizados": [
+      "O manifesto do Bevy 0.20.0 exige Rust 1.97.1; o toolchain local 1.99.0 valida a execução, mas não substitui teste no MSRV mínimo.",
+      "O comando cargo test compila o binário e detecta chamadas de API inexistentes; a prova temporária App::not_available_for_mutation() falhou com E0599 e o arquivo foi restaurado sem diff.",
+      "A limpeza dos seis avisos Clippy ficou em TASK-CHORE-003 e em commits próprios; os artefatos de telemetria da validação também foram preservados separadamente."
+    ],
+    "limites_conhecidos": [
+      "Os gates foram executados em Rust 1.99.0, não no mínimo declarado 1.97.1.",
+      "A revisão mecânica por linha não está configurada em contexto.revisao_de_task.lint_json; o gate Clippy do projeto passou.",
+      "Os registros numéricos de telemetria não substituem a validação visual confirmada pelo operador."
+    ]
   }
 }
