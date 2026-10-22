@@ -4,7 +4,7 @@
   "tipo": "SPIKE",
   "titulo": "Validar acoplamento físico de corpo articulado e contato do pé com a bola",
   "fatia_de": "TASK-CHORE-001",
-  "estado": "pausada",
+  "estado": "em-execucao",
   "cerimonia": "Strict",
   "perfil": "completo",
   "valor": "importante",
@@ -25,47 +25,81 @@
   "commit_base": "079f81ab779df5ec1bce44380206cd3afa8cad55",
   "concluida_em": null,
   "plano": {
-    "versao": 2,
+    "versao": 4,
     "muda": [
-      "docs-mentor/rascunhos/planejamentos/futebol-controle-focado/README.md — registrar a revisão histórica e corrigir as alternativas atuais.",
-      "docs-mentor/tarefas/abertas/TASK-CHORE-001.json — corrigir a premissa refutada sem decidir antecipadamente o solver.",
-      "docs-mentor/tarefas/abertas/TASK-SPIKE-001.json e .md — preservar este plano e registrar evidências, resultados e validação humana.",
-      ".mentor-saidas/spikes/futebol-controle-focado/codigo/avian/** — PoC descartável com Avian 0.8.0 e Bevy local.",
-      ".mentor-saidas/spikes/futebol-controle-focado/codigo/rapier/** — PoC descartável com Rapier 0.37.0 e Bevy local.",
-      ".mentor-saidas/spikes/futebol-controle-focado/codigo/solver-proprio/** — linha de base com solver próprio.",
-      ".mentor-saidas/spikes/futebol-controle-focado/saida/relatorio.md — resultados, limites e recomendação; saída não importável."
+      ".mentor-saidas/spikes/futebol-controle-focado/codigo/controle_comum.rs — manter geometria, controles e contato compartilhados; registrar telemetria JSONL por segundo com FPS/tempo de quadro, passos físicos, tempo da física, entidades, estado da simulação, resolução e metadados do hardware/perfil.",
+      ".mentor-saidas/spikes/futebol-controle-focado/codigo/avian/src/main.rs — manter a pelve estática e apenas a perna direita dinâmica; corrigir dimensões/ancoragens, limites e agendamento; adaptar reinício e reação física do contato. Instrumentar a duração do bloco física+contato para comparação com o tempo total de quadro.",
+      ".mentor-saidas/spikes/futebol-controle-focado/codigo/rapier/src/main.rs — implementar a mesma geometria/fronteira física e controles com o adaptador Rapier. Instrumentar a duração do bloco física+contato para comparação com o tempo total de quadro.",
+      ".mentor-saidas/spikes/futebol-controle-focado/saida/roteiro-validacao-manual.md e casos-validacao.md — orientar os controles contínuos, alternância da câmera lenta e contato; preservar a reprovação histórica.",
+      ".mentor-saidas/spikes/futebol-controle-focado/saida/relatorio.md — registrar a divisão animação/física, evidências novas e limites, sem declarar aprovação visual. Acrescentar observações humanas sobre desempenho, equivalência percebida e a bola graybox; documentar que controles de rotação do tornozelo não foram pedidos nesta rodada.",
+      "docs-mentor/tarefas/abertas/TASK-SPIKE-001.json e .md — preservar integralmente planos anteriores, registrar a instrução atual, o plano detalhado e resultados.",
+      "docs-mentor/rascunhos/planejamentos/futebol-controle-focado/README.md — registrar a fronteira atual de responsabilidades e que os testes não têm temporizador.",
+      ".mentor-saidas/spikes/futebol-controle-focado/saida/telemetria-performance/ — criar um arquivo JSONL exclusivo por execução interativa dos candidatos, sem sobrescrever telemetry/ do protótipo nem logs anteriores."
     ],
     "criterios_aceite": [
       {
-        "texto": "A compilação e a resolução de dependências de Avian 0.8.0 e Rapier 0.37.0 são verificadas contra o fork real Bevy 0.20.0-dev; cada comando, saída e eventual duplicação/falha semver é registrada.",
-        "teste": "cargo check --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/avian/Cargo.toml e cargo check --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/rapier/Cargo.toml"
+        "texto": "Avian 0.8.0 e Rapier 0.37.0 resolvem e compilam contra Bevy 0.20.0 estável do crates.io, sem patch para o checkout ../bevy nem identidades duplicadas de bevy_app; registrar cada comando, saída e árvore resolvida.",
+        "teste": "cargo check --locked e cargo build --locked nos manifestos codigo/avian/Cargo.toml e codigo/rapier/Cargo.toml, com CARGO_TARGET_DIR no SSD; manifestos/lockfiles permanecem os já resolvidos.",
+        "evidencia": {
+          "comando": "env CARGO_TARGET_DIR=\"$PWD/.mentor-saidas/spikes/futebol-controle-focado/codigo/target-avian\" TMPDIR=\"$PWD/.mentor-saidas/spikes/futebol-controle-focado/codigo/target-avian/tmp\" cargo check --locked --offline --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/avian/Cargo.toml && env CARGO_TARGET_DIR=\"$PWD/.mentor-saidas/spikes/futebol-controle-focado/codigo/target-avian\" TMPDIR=\"$PWD/.mentor-saidas/spikes/futebol-controle-focado/codigo/target-avian/tmp\" cargo clippy --locked --offline --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/avian/Cargo.toml -- -D warnings && env CARGO_TARGET_DIR=\"$PWD/.mentor-saidas/spikes/futebol-controle-focado/codigo/target-avian\" TMPDIR=\"$PWD/.mentor-saidas/spikes/futebol-controle-focado/codigo/target-avian/tmp\" cargo build --locked --offline --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/avian/Cargo.toml && cargo tree --locked --offline --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/avian/Cargo.toml -i bevy_app && cargo tree --locked --offline --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/avian/Cargo.toml -d && env CARGO_TARGET_DIR=\"$PWD/.mentor-saidas/spikes/futebol-controle-focado/codigo/target-avian\" TMPDIR=\"$PWD/.mentor-saidas/spikes/futebol-controle-focado/codigo/target-avian/tmp\" cargo check --locked --offline --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/rapier/Cargo.toml && env CARGO_TARGET_DIR=\"$PWD/.mentor-saidas/spikes/futebol-controle-focado/codigo/target-avian\" TMPDIR=\"$PWD/.mentor-saidas/spikes/futebol-controle-focado/codigo/target-avian/tmp\" cargo clippy --locked --offline --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/rapier/Cargo.toml -- -D warnings && env CARGO_TARGET_DIR=\"$PWD/.mentor-saidas/spikes/futebol-controle-focado/codigo/target-avian\" TMPDIR=\"$PWD/.mentor-saidas/spikes/futebol-controle-focado/codigo/target-avian/tmp\" cargo build --locked --offline --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/rapier/Cargo.toml && cargo tree --locked --offline --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/rapier/Cargo.toml -i bevy_app && cargo tree --locked --offline --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/rapier/Cargo.toml -d",
+          "codigo_saida": 0,
+          "saida": "bevy_app v0.20.0\n├── bevy_a11y v0.20.0\n│   ├── bevy_internal v0.20.0\n... [2964 linhas omitidas] ...\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.27s\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.29s\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.29s",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-001-criterio-0-1792709570213.log",
+          "executado_em": "22/10/26 19:52"
+        }
       },
       {
-        "texto": "Uma cadeia articulada mínima compara ausência de entrada com extensão independente do quadril e flexão do joelho no mesmo passo de 240 Hz e escala temporal definida; o resultado informa se o movimento deriva do estado físico e não de animação fixa.",
-        "teste": "cargo run --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/<candidato>/Cargo.toml -- control"
+        "texto": "A pose de tronco/pelve/perna esquerda permanece fixa e somente a perna direita recebe dinâmica e controle por quadril, abertura lateral e joelho, com ancoragens coincidentes e limites; o pé recebe a reação do contato. Um diagnóstico usando o mesmo rig verifica movimento sob entrada e contato sem depender de janela.",
+        "teste": "cargo run --locked --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/<candidato>/Cargo.toml -- --diagnostico; avaliação visual complementar no roteiro.",
+        "evidencia": {
+          "comando": "env CARGO_TARGET_DIR=/run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/.mentor-saidas/spikes/futebol-controle-focado/codigo/target-avian TMPDIR=/run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/.mentor-saidas/spikes/futebol-controle-focado/codigo/target-avian/tmp cargo run --locked --offline --manifest-path /run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/.mentor-saidas/spikes/futebol-controle-focado/codigo/avian/Cargo.toml -- --diagnostico && env CARGO_TARGET_DIR=/run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/.mentor-saidas/spikes/futebol-controle-focado/codigo/target-avian TMPDIR=/run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/.mentor-saidas/spikes/futebol-controle-focado/codigo/target-avian/tmp cargo run --locked --offline --manifest-path /run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/.mentor-saidas/spikes/futebol-controle-focado/codigo/rapier/Cargo.toml -- --diagnostico",
+          "codigo_saida": 0,
+          "saida": "sem entrada: base fixa, pe=Vec3(0.09806097, 0.049998894, 0.17623416), contatos=0\nQ: coxa=Vec3(-0.11625047, 0.85866547, 0.17978342)\nW: flexao relativa=-1.680 rad\n... [10 linhas omitidas] ...\n     Running `.mentor-saidas/spikes/futebol-controle-focado/codigo/target-avian/debug/futebol-spike-avian --diagnostico`\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.29s\n     Running `.mentor-saidas/spikes/futebol-controle-focado/codigo/target-avian/debug/futebol-spike-rapier --diagnostico`",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-001-criterio-1-1792695786645.log",
+          "executado_em": "22/10/26 16:03"
+        }
       },
       {
-        "texto": "Uma prova de contato pé–bola registra direção da bola, reação do jogador e se o acoplamento mantém uma única autoridade do solver próprio; relatório compara as três alternativas e recomenda próxima decisão sem importar código ao produto.",
-        "teste": "cargo run --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/<candidato>/Cargo.toml -- contact; consultar .mentor-saidas/spikes/futebol-controle-focado/saida/relatorio.md"
+        "texto": "A cena interativa não termina nem pausa automaticamente após cinco segundos. C alterna 1x e 0,25x para perna e bola conjuntamente; P pausa/continua, R restaura a pose e a bola preservando a velocidade escolhida. HUD informa esses estados e os comandos ativos.",
+        "teste": "Diagnóstico de pausa/alternância/reinício e execução além de cinco segundos nos dois candidatos; confirmar visualmente no roteiro sem contagem regressiva."
+      },
+      {
+        "texto": "A bola inicia perto do pé direito sem sobreposição; os argumentos contact/--contact continuam aceitos. O impulso depende da geometria real do contato e da velocidade linear e angular do pé no ponto de impacto; não há trajetória animada nem impulso programado. O solver próprio atua uma vez e a reação oposta retorna ao pé.",
+        "teste": "Diagnóstico com entrada de avanço/extensão partindo da mesma cena e contador de contatos maior que zero; no roteiro humano, preparar com Q/W e avançar/estender com E/S, observando bola e reação."
+      },
+      {
+        "texto": "O mantenedor consegue avaliar visualmente a perna direita sem queda do corpo de referência, distinguir coxa/joelho e ligar/desligar câmera lenta. A validação anterior permanece registrada como reprovada e a nova execução não é aprovada apenas por números.",
+        "teste": "Seguir saida/roteiro-validacao-manual.md para ambos os candidatos e registrar a resposta humana em saida/casos-validacao.md."
+      },
+      {
+        "texto": "Cada execução interativa registra uma amostra JSONL por segundo com FPS e tempos de quadro, número de atualizações/subpassos, duração média/máxima da física e do contato, entidades, estado da escala de tempo, perfil de compilação, resolução e adaptador gráfico. O relatório separa tempo medido da física do restante do quadro e explicita que o restante também inclui renderização, driver e espera de apresentação.",
+        "teste": "Executar cada candidato interativamente por pelo menos 10 segundos, confirmar que o caminho de telemetria aparece no terminal e que o JSONL contém cabeçalho e várias amostras. Comparar tempo de física com tempo de quadro; manter a causa não conclusiva se os dados não distinguirem renderização, driver ou espera.",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "Execuções gráficas do mantenedor analisadas. Avian: 75,1 s, 71 amostras; janelas após aquecimento: FPS mediano 9,51 (6,51–10,56), quadro médio mediano 105,2 ms, bloco atuadores+física+contato 786,9 ms por segundo real (74,74%), 3,113 ms por passo fixo; restante estimado 26,29 ms por quadro. Rapier: 39,9 s, 37 amostras; janelas após aquecimento: FPS mediano 13,66 (3,49–19,84), quadro médio mediano 73,22 ms, bloco medido 758,7 ms por segundo real (72,90%), 3,035 ms por passo fixo; restante estimad\n... [omitido por tamanho] ...\navian-1792709705786-473952.jsonl e rapier-1792709793013-490103.jsonl. A física+contato é o maior custo medido, mas o logger não tem timestamps de GPU e não identifica causa específica dentro do restante; debug e configuração de subpassos limitam a extrapolação para release. Rapier teve maior variação e quedas severas no fim. Contato com bola registrado em ambas; seleção de engine permanece aberta.",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-001-criterio-5-1792709959946.log",
+          "executado_em": "22/10/26 19:59"
+        }
       }
     ],
-    "pedido_original": "Criar tarefa/épico para pesquisar e incorporar ideias de `docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/01 - Controle focado em prática`. O mantenedor esclareceu que quatro comandos é uma hipótese: ações variam conforme fase e movimentos possíveis; o relógio começa provisoriamente em cinco segundos e tudo está em teste; coxa para trás e flexão do joelho/calcanhar rumo aos glúteos devem ter pelo menos dois controles independentes; abertura lateral e inclinação do tronco são candidatas; sem entrada a perna não sobe e o chute é fraco; o jogador se equilibra sobre uma perna; não usar animação fixa, e sim resposta física em câmera lenta; a direção da bola deve vir do contato do pé. A pesquisa será fatiada, começando por SPIKE. Após a primeira aprovação, evidência oficial atualizada revelou Avian e Rapier publicados para Bevy 0.20; o mantenedor aprovou replanejar a comparação no laboratório.",
-    "solucao_sugerida": "Comparar Avian 0.8.0, Rapier 0.37.0 e solver articulado próprio em experimento isolado contra o fork local Bevy 0.20.0-dev, com rig mínimo, cadência/escala temporal e prova de contato pé–bola. Entregar relatório, sem alteração do produto.",
+    "pedido_original": "Criar tarefa/épico para pesquisar e incorporar ideias de `docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/01 - Controle focado em prática`. O mantenedor esclareceu que quatro comandos é uma hipótese: ações variam conforme fase e movimentos possíveis; o relógio começa provisoriamente em cinco segundos e tudo está em teste; coxa para trás e flexão do joelho/calcanhar rumo aos glúteos devem ter pelo menos dois controles independentes; abertura lateral e inclinação do tronco são candidatas; sem entrada a perna não sobe e o chute é fraco; o jogador se equilibra sobre uma perna; não usar animação fixa, e sim resposta física em câmera lenta; a direção da bola deve vir do contato do pé. A pesquisa será fatiada, começando por SPIKE. Após a primeira aprovação, evidência oficial atualizada revelou Avian e Rapier publicados para Bevy 0.20; o mantenedor aprovou replanejar a comparação no laboratório. Em 22/10/2026, após reprovar visualmente o corpo que cai e a falta de contato, o mantenedor definiu: somente a perna direita será física neste experimento, junto do contato com a bola; remover o temporizador e permitir ligar/desligar câmera lenta. Esta instrução autoriza executar o replanejamento desses pontos. Em 22/10/2026, o mantenedor informou que Avian e Rapier parecem iguais, ambos chegam a cerca de 15 FPS, foi possível chutar uma bola graybox diferente das bolas visuais anteriores, e não há controles para rotação do tornozelo (trivela/chapado e orientação vertical). Não pediu novos movimentos; pediu telemetria equivalente em propósito à do protótipo para explicar o baixo desempenho e completar o relatório.",
+    "solucao_sugerida": "Manter tronco, pelve e perna esquerda em pose fixa de referência, com a perna direita simulada por massas, juntas limitadas e motores físicos acionados pelo teclado. A bola continua com o solver próprio. Os dois harnesses rodam sem prazo, com C alternando 1x/0,25x, P pausa e R reinicia mantendo a velocidade escolhida. A montagem usa quadril esférico sem corpo intermediário, joelho em dobradiça e tornozelo esférico passivo. Um atuador PD limitado aplica torques diretamente e reações opostas entre segmentos; o tornozelo é passivo e não tem comando próprio. Para investigar a lentidão sem alterar comandos ou mecânica, registrar em JSONL, uma vez por segundo, os tempos de quadro e do bloco física+contato, atualizações/subpassos, resolução, perfil de compilação e adaptador gráfico selecionado.",
     "alternativas_profissionais": [
       {
-        "pratica": "Avian 0.8.0: engine ECS de Bevy com corpos, juntas e colisão; pacote publicado declara Bevy ^0.20 (https://docs.rs/crate/avian3d/0.8.0).",
-        "pegaria_o_caso": "Pode fornecer corpo/juntas do jogador; falta demonstrar compatibilidade com o fork local e a fronteira do contato com a bola customizada.",
-        "custo": "Dependência só no laboratório e integração de schedules/contato; licença será conferida no pacote usado; semanas economizadas ainda dependem do experimento."
+        "pratica": "Cadeia física de base fixa em Avian/Rapier (licenças MIT/Apache-2.0 conforme pacotes existentes).",
+        "pegaria_o_caso": "Isola o controle físico da perna e o contato da bola sem exigir um controlador de equilíbrio.",
+        "custo": "Reutilizar as duas dependências existentes e corrigir o rig; nenhuma dependência nova."
       },
       {
-        "pratica": "Rapier/bevy_rapier3d 0.37.0: plugin de física Bevy com corpos, juntas e parâmetros de integração; declara Bevy ^0.20 (https://docs.rs/crate/bevy_rapier3d/0.37.0).",
-        "pegaria_o_caso": "Pode fornecer dinâmica e juntas do jogador; falta provar compatibilidade local e acoplamento sem dupla autoridade da bola.",
-        "custo": "Dependência só no laboratório, integração de schedules e ponte entre solvers; semanas economizadas ainda dependem do experimento."
+        "pratica": "Animação esquelética autorada em Blender e reproduzida pelo Bevy, com possível IK.",
+        "pegaria_o_caso": "Serve para os movimentos corporais naturais do jogo futuro; pode coexistir com um membro físico.",
+        "custo": "Exige modelo/rig/clipes e blend de animação. Não é necessária para uma pose de referência fixa e não deve comandar a perna direita neste teste."
       },
       {
-        "pratica": "Solver articulado próprio integrado ao solver especializado da bola.",
-        "pegaria_o_caso": "Permite compartilhar a autoridade física e o passo, mas exige criar/calibrar juntas, equilíbrio, atuadores e colisão.",
-        "custo": "Sem dependência externa, porém maior trabalho de engenharia; estimativa inicial de 2–4 semanas para base articulada jogável é hipótese a revisar."
+        "pratica": "Ragdoll ativo com controlador global de equilíbrio.",
+        "pegaria_o_caso": "Manteria o corpo inteiro físico e em pé, mas amplia o problema para controle de equilíbrio.",
+        "custo": "Pesquisa e calibração adicionais, sem benefício para a pergunta restrita aprovada nesta rodada."
       }
     ],
     "saida_do_laboratorio": {
@@ -73,93 +107,115 @@
       "artefato": ".mentor-saidas/spikes/futebol-controle-focado/saida/relatorio.md",
       "teste_de_contrato": null
     },
-    "problema_canonico": "Co-simulação/acoplamento de solvers físicos heterogêneos com contato impulsivo entre corpo articulado e bola.",
+    "problema_canonico": "Dinâmica de cadeia articulada com base fixa e controle por atuadores; acoplamento impulsivo pé–bola entre dois solvers.",
     "discordancia": {
-      "o_que_faria_diferente": "A primeira comparação usou páginas desatualizadas. Compararei as duas engines publicadas e o solver próprio antes de recomendar uma arquitetura.",
-      "o_que_preocupa": "As crates declaram Bevy ^0.20, mas o produto usa fork 0.20.0-dev; Cargo pode rejeitar o prerelease ou resolver uma segunda cópia. Mesmo se compilar, há risco de fronteira de contato não recíproca ou de impulso duplicado.",
-      "o_que_existe_pronto_80_porcento": "Avian e Rapier fornecem corpos, juntas e colisões; nenhum resolve o controlador específico de chute nem a ponte física ao solver da bola."
+      "o_que_faria_diferente": "Medir primeiro o custo do quadro e da física nos dois candidatos no mesmo computador antes de recomendar otimizações. Preservar a lista atual de comandos e não ampliar os graus de liberdade nesta rodada.",
+      "o_que_preocupa": "Motores de juntas são modelos simplificados de atuação, não músculos biomecânicos completos. A aparência natural do restante do corpo exige animação/modelo/rig em futura fatia; pose fixa só fornece referência neste teste. O contato usa massa efetiva aproximada. A medição da física pode isolar seu custo, mas o restante do quadro inclui renderização, driver, compositor e espera de apresentação; FPS baixo sozinho não identifica GPU saturada.",
+      "o_que_existe_pronto_80_porcento": "Avian/Rapier fornecem corpos e juntas, e o solver existente resolve o impacto da bola. Blender/Bevy Animation/IK cobrem autoria/reprodução de movimento corporal, porém não serão adicionados para testar apenas a perna física."
     },
     "estado_da_arte": {
       "implementacoes_consolidadas": [
-        "Solver articulado próprio integrado ao solver de bola.",
-        "Avian 0.8.0 para Bevy 0.20.",
-        "Rapier/bevy_rapier3d 0.37.0 para Bevy 0.20.",
-        "Controle cinemático/IK e golpe instantâneo como contraste descartado."
+        "Base fixa e juntas atuadas em Avian 0.8.0/Rapier 0.37.0 já disponíveis localmente.",
+        "Animação esquelética com Blender/Bevy Animation e IK como alternativa futura para o corpo.",
+        "Ragdoll ativo com controle de equilíbrio como alternativa de maior escopo."
       ],
-      "motivo_descarte": "A opção cinemática não demonstra resposta física contínua. Avian e Rapier não são descartados por incompatibilidade publicada: falta provar compatibilidade com o fork local, cadência e fronteira de contato. Solver próprio também permanece hipótese.",
-      "o_que_resta_construir": "Rig e proporções, limites/atuadores independentes, equilíbrio, entrada por fase, escala de tempo, ponte de contato e validação visual/manual."
+      "motivo_descarte": "Animação gravada não comandará a perna direita; equilíbrio global não está na pergunta atual. Não há nova escolha de tecnologia nesta revisão.",
+      "o_que_resta_construir": "Corrigir o rig de base fixa e o cenário de contato, manter controles equivalentes e validar o comportamento manual. Animação corporal natural e arte final são trabalho futuro. A instrumentação registra FPS/tempo de quadro, duração de física e metadados do renderer/hardware para investigar a lentidão relatada; qualquer otimização depende de analisar essas amostras."
     },
     "custo_de_oportunidade": {
-      "o_que_existe_pronto": "Avian e Rapier cobrem corpos/juntas/colisão; o solver atual cobre a física específica da bola, não o jogador.",
-      "custo_estimado": "Sem custo monetário previsto; verificar licença dos pacotes exatos no laboratório. Custo principal é compilação e manutenção da integração.",
-      "dependencias_ou_infra": "Avian 0.8.0 e Rapier 0.37.0 apenas nos manifestos ignorados do laboratório; fork ../bevy como alvo; nenhuma dependência no produto.",
-      "tempo_substituido": "Hipótese: uma engine pode substituir algumas semanas de infraestrutura de corpos/juntas; não substitui controlador nem ponte do contato. Revisar estimativa após o SPIKE."
+      "o_que_existe_pronto": "Dois harnesses, motores físicos, solver de bola e HUD. Bevy 0.20 já fornece tempo real e acesso às informações do adaptador gráfico; a telemetria de impacto da bola no protótipo não mede desempenho.",
+      "custo_estimado": "Extensão local pequena: medidores leves nos dois adaptadores, agregação por segundo e escrita de uma linha JSONL por segundo. Sem dependência nova, mudança no produto ou novos movimentos.",
+      "dependencias_ou_infra": "Reutiliza Bevy 0.20.0, Avian 0.8.0 e Rapier 0.37.0 com os lockfiles existentes; cache e temporários no SSD.",
+      "tempo_substituido": "Reutilizar os motores evita escrever um solver articulado. Modelagem/rig/animações naturais e equilíbrio global são excluídos desta rodada, sem estimar uma economia já comprovada."
     },
-    "impacto": "Somente registros de planejamento/narrativa e `.mentor-saidas/spikes/futebol-controle-focado/`; não alterar Cargo.toml, Cargo.lock nem código do produto.",
+    "impacto": "Somente laboratório e registros da SPIKE/épico. A base fixa define uma condição de teste, não a arquitetura final do personagem. Não modifica solver, dependências ou código do produto. A coleta acrescenta leitura/agregação em memória por quadro, escrita de uma linha por segundo e registro do adaptador gráfico no laboratório. Não altera a física, o HUD decisório ou o produto.",
     "riscos": [
-      "Semver/prerelease 0.20.0-dev e possível duplicação de Bevy.",
-      "Dois solvers podem duplicar impulso ou deixar a resposta não recíproca.",
-      "Precisão f32 dos plugins pode divergir do solver de bola f64.",
-      "Passo de 240 Hz, substeps e escala temporal podem diferir.",
-      "Timebox pode não comportar PoC visual completa; resultado parcial deve ser rotulado sem extrapolação."
+      "Base fixa absorve a reação transmitida ao quadril, então não demonstra recuo/equilíbrio do corpo inteiro.",
+      "Motores e massas são aproximações ajustadas para o teste; movimentos ainda exigem julgamento visual humano.",
+      "Os dois motores possuem parâmetros internos diferentes; compartilhar geometria e entrada não garante equivalência numérica.",
+      "O advisory RustSec previamente registrado segue pendente; esta mudança não altera dependências.",
+      "Diagnóstico sem janela prova invariantes/contato, mas não prova naturalidade nem sensação de controle.",
+      "O quadril Avian limita balanço por cone, enquanto Rapier limita eixos angulares; não afirmar equivalência numérica desses limites.",
+      "Apenas a perna colide com o piso; colisão entre segmentos ou bola e resto do corpo não é escopo deste harness.",
+      "O limite estreito de twist no quadril Avian restringiu o eixo pretendido no diagnóstico; foi removido desse candidato, mantendo balanço limitado e torque passivo de torção.",
+      "O tornozelo tem liberdade passiva em três eixos para que a coxa possa recuar/abrir sem prender a borda do pé no piso. Não representa todos os ligamentos ou músculos humanos.",
+      "A telemetria não usa timestamps internos de GPU; se o tempo física for baixo, a parcela restante pode incluir renderização, driver, compositor, limitador de quadros e espera de apresentação. O adaptador e a resolução contextualizam sem provar qual desses é a causa.",
+      "A medição adiciona pequeno custo ao harness; não usar os próprios números como benchmark de produção. Cada arquivo é novo e separado para evitar sobrescrever telemetry/ do protótipo e logs anteriores."
     ],
-    "dependencias_novas": [
-      "avian3d = 0.8.0 apenas em `.mentor-saidas/spikes/futebol-controle-focado/codigo/avian/Cargo.toml`.",
-      "bevy_rapier3d = 0.37.0 apenas em `.mentor-saidas/spikes/futebol-controle-focado/codigo/rapier/Cargo.toml`."
-    ],
-    "proporcionalidade": "Pedida pesquisa em etapas para mecânica de chute; proponho duas engines publicadas mais solver próprio em SPIKE com rig e contato mínimos. Isso é proporcional porque compatibilidade com o fork 0.20.0-dev e autoridade única do contato mudam materialmente a arquitetura. Código e dependências ficam apenas no laboratório.",
+    "dependencias_novas": [],
+    "proporcionalidade": "Foi pedido testar somente a perna direita física e seu contato, retirar temporizador e alternar câmera lenta. A revisão isola essa cadeia e reutiliza os dois motores existentes; um único módulo comum evita divergências de dimensões, controles e ponte da bola. O diagnóstico usa a mesma montagem física para detectar queda/ausência de contato antes da avaliação humana. Não cria ferramenta de animação, modelo final nem controlador de equilíbrio. O usuário pediu especificamente um registro do motivo dos ~15 FPS; limitar a extensão a um JSONL leve por segundo, com tempo total e tempo da física e contexto de renderer/hardware, é proporcional para separar as maiores categorias de custo sem criar profiler, dependência ou mais movimentos.",
     "restricoes_reavaliadas": [
-      "Ações variáveis por fase/pose; não fixar quatro comandos.",
-      "Cinco segundos é valor provisório de teste.",
-      "Quadril para trás e flexão independente do joelho/calcanhar rumo aos glúteos são controles mínimos.",
-      "Abertura lateral para a direita local e inclinação do tronco são candidatas, não decisões do spike.",
-      "Sem preparação, a perna não sobe e a velocidade/força do chute é baixa.",
-      "Equilíbrio sobre a perna de apoio; corpo e perna respondem fisicamente em câmera lenta, sem animação gravada como autoridade.",
-      "A direção/impulso da bola decorre do contato físico do pé; preservar autoridade do solver atual."
+      "Apenas a perna direita e a bola são dinâmicas neste teste; tronco/pelve/perna esquerda ficam em pose fixa de referência.",
+      "A perna direita não recebe clipe, IK nem escrita de transform por entrada: somente juntas, limites e atuação física.",
+      "O teste não tem temporizador; P/R/C continuam disponíveis sem prazo.",
+      "C controla a mesma escala de tempo para ambos os solvers; R preserva essa escolha.",
+      "Coxa e joelho têm comandos independentes; a abertura lateral continua ação de perna, sem controles do tronco.",
+      "A bola usa apenas o solver próprio e o impulso decorre de contato e velocidade do pé.",
+      "A validação numérica auxilia, sem aprovar legibilidade/naturalidade visual.",
+      "Não adicionar controles nem graus de liberdade do tornozelo nesta revisão; registrar a ausência de orientação controlável do pé como observação/limite.",
+      "A telemetria escreve em diretório exclusivo dentro da saída da SPIKE; não altera nem sobrescreve telemetry/ do protótipo."
     ],
     "meio_de_validacao": {
       "tipo": "prototipo",
       "meio": "harness",
-      "o_teste_cobre": "Resolução das dependências, cadeia articulada, comandos independentes versus ausência de entrada, escala temporal e resposta de contato pé–bola.",
-      "por_que_nao_basta": "Asserções numéricas não demonstram sozinhas que a resposta visual/câmera lenta é inteligível nem que a descrição do relatório corresponde ao comportamento observado.",
-      "porque_nao_automatizado": "A inspeção humana do traçado/saída e da plausibilidade do movimento do rig exige julgamento visual; automação é complementar.",
+      "o_teste_cobre": "Rig com base fixa, comandos de perna, contato e resposta da bola; sem prazo, câmera lenta opcional, pausa e reinício. Execuções interativas também registram FPS, tempo de quadro, quantidade e custo dos passos físicos e contexto de compilação/renderização para investigar a lentidão relatada.",
+      "por_que_nao_basta": "O diagnóstico cobre estabilidade do cenário e contato, mas não naturalidade ou legibilidade do movimento. Um log que mostra tempo de física pequeno deixa a causa no restante do quadro, sem timestamps de GPU para separar renderização, driver e espera de apresentação.",
+      "porque_nao_automatizado": "A avaliação final pedida pelo mantenedor é visual e interativa; interação com os controles e leitura da resposta do corpo não podem ser decididas por números do terminal.",
       "roteiro": ".mentor-saidas/spikes/futebol-controle-focado/saida/roteiro-validacao-manual.md",
-      "artefato": ".mentor-saidas/spikes/futebol-controle-focado/saida/relatorio.md",
+      "artefato": ".mentor-saidas/spikes/futebol-controle-focado/saida/relatorio.md e arquivos JSONL em .mentor-saidas/spikes/futebol-controle-focado/saida/telemetria-performance/",
       "casos": ".mentor-saidas/spikes/futebol-controle-focado/saida/casos-validacao.md"
     },
     "composicao": {
-      "o_que_esta_fatia_entrega": "Relatório descartável que responde se Avian, Rapier ou solver próprio podem sustentar corpo articulado e contato requerido, incluindo limitações do fork e da ponte com a bola.",
+      "o_que_esta_fatia_entrega": "Experimento de perna direita física em base fixa, com contato verificável, sem temporizador e câmera lenta opcional.",
       "a_direcao_se_mantem": true,
-      "porque": "A evidência muda as alternativas profissionais, mas mantém o objetivo de controle físico emergente e bola determinada pelo contato. A arquitetura de produto segue não decidida até resultado e aprovação próprios."
+      "porque": "O mantenedor explicitou a divisão de responsabilidades após a reprovação; a pergunta central continua controle da perna/contato, e equilíbrio corporal/animação completa ficam para futuras fatias."
     },
     "decisoes_aplicaveis": {
-      "motivo_ausencia": "Não existe ADR específico de personagem articulado. O padrão Bevy atual se aplica.",
+      "motivo_ausencia": "Não há ADR específica para personagem articulado. Aplicam-se a decisão de Bevy estável e o padrão de cadência/autoridade da bola.",
       "itens": [
         {
+          "adr": "docs-mentor/decisoes/2026-10-21--bevy-0-20-estavel.md",
+          "aplicacao": "Resolver Bevy 0.20.0 somente pelo crates.io e fixar a árvore em Cargo.lock independente em cada harness.",
+          "excecoes": "Os manifests dos candidatos são laboratoriais e não serão copiados ao Cargo.toml do produto."
+        },
+        {
           "adr": "docs-mentor/padroes-de-stack/bevy.md — FixedUpdate 240 Hz, escala temporal compartilhada e autoridade única da bola.",
-          "aplicacao": "Reproduzir o passo do produto, manter o solver atual como autoridade e não alterar módulos de produção.",
-          "excecoes": "PoCs usam APIs candidatas apenas no laboratório; seus resultados não autorizam adoção automática."
+          "aplicacao": "Executar ambos os candidatos no mesmo FixedUpdate e escala de teste, mantendo o solver próprio como único aplicador de impulso à bola.",
+          "excecoes": "As engines resolvem apenas o corpo graybox; a resposta da ponte é experimental e não autoriza integração ao produto."
+        },
+        {
+          "adr": "docs-mentor/decisoes/2026-10-21--organizacao-das-pesquisas-por-modo-de-jogo.md",
+          "aplicacao": "Manter o estudo em Futebol de campo/Controle focado e não duplicar dados canônicos da bola.",
+          "excecoes": "A saída da SPIKE é relatório técnico do harness, não síntese geral de modo nem implementação."
+        },
+        {
+          "adr": "docs-mentor/padroes-de-stack/bevy-articulated-mechanics.md",
+          "aplicacao": "Somente a perna direita tem movimento emergente da física; a referência corporal fixa não altera a trajetória do membro.",
+          "excecoes": "Equilíbrio e animação natural do corpo inteiro não são testados nesta fatia."
         }
       ]
     },
     "reuso": {
       "existentes": [
-        "README do épico com contrato do gameplay.",
-        "docs-mentor/padroes-de-stack/bevy.md com tempo/cadência/solver.",
-        "Cargo.toml e ../bevy/Cargo.toml com versão real do fork.",
-        "src/main.rs e src/physics/solver.rs para o passo e solver existentes.",
-        "Índice do modo Futebol de campo para continuidade da pesquisa."
+        "Os harnesses Avian/Rapier existentes: reutilizar motores, juntas, dimensões e linha de base de controles.",
+        "src/physics/solver.rs e src/physics/interactor.rs: autoridade e contrato de impacto usados pelo harness descartável.",
+        "docs-mentor/padroes-de-stack/bevy.md e ADR de Bevy estável: cadência, dependência do produto e autoridade.",
+        "docs-mentor/rascunhos/planejamentos/futebol-controle-focado/README.md e TASK-CHORE-001.json: restrições de gameplay e decisão por ondas.",
+        "Documentação oficial de Avian 0.8.0 e Rapier 0.37.0 já registrada no plano e no README do épico.",
+        "Fontes locais dos pacotes Avian/Rapier para construtores, limites e agendamento; fontes do Bevy para tempo/input.",
+        "docs-mentor/padroes-de-stack/port-oop-to-bevy-ecs.md — dados e sistemas separados; .mentor/processos/teste.md — prova focada do risco real no laboratório.",
+        "Bevy Time<Real>/Fixed, agendamento FixedUpdate de Avian/Rapier e RenderAdapterInfo do Bevy para contextualizar a coleta sem adicionar dependências."
       ],
       "novos": [
         {
-          "artefato": "PoCs descartáveis de Avian, Rapier e solver próprio.",
-          "local": ".mentor-saidas/spikes/futebol-controle-focado/codigo/",
-          "motivo": "Executar candidatos sem contaminar manifests nem código do produto."
+          "artefato": "Módulo compartilhado de geometria, controles e contato.",
+          "local": ".mentor-saidas/spikes/futebol-controle-focado/codigo/controle_comum.rs",
+          "motivo": "Manter a mesma cena e ponte física nos dois candidatos e permitir diagnóstico da montagem real sem renderização."
         },
         {
-          "artefato": "Relatório e roteiro de validação manual.",
-          "local": ".mentor-saidas/spikes/futebol-controle-focado/saida/",
-          "motivo": "Preservar evidência e permitir revisão humana; saída não importável."
+          "artefato": "Telemetria de desempenho leve em JSONL por execução interativa.",
+          "local": ".mentor-saidas/spikes/futebol-controle-focado/codigo/controle_comum.rs e codigo/{avian,rapier}/src/main.rs; arquivos em saida/telemetria-performance/",
+          "motivo": "Separar custo do bloco física+contato do tempo total de quadro e preservar contexto para explicar o baixo FPS relatado."
         }
       ],
       "motivo_sem_reuso": null
@@ -168,45 +224,65 @@
       "planejamento": [
         {
           "nome": "planejamento",
-          "motivo": "Planejamento em ondas e reaprovação de mudança material.",
-          "origem": ".mentor/skills/planejamento/SKILL.md"
+          "motivo": "Replanejamento aprovado, ondas e limites de escopo por task.",
+          "origem": ".agents/skills/planejamento/SKILL.md"
         },
         {
           "nome": "pesquisa-tecnica-de-jogos",
-          "motivo": "Evidência por versão e tradução de resultados a Rust/Bevy.",
-          "origem": ".mentor/skills/pesquisa-tecnica-de-jogos/SKILL.md"
+          "motivo": "Rastrear compatibilidade por versão e avaliar interação concreta do chute.",
+          "origem": ".agents/skills/pesquisa-tecnica-de-jogos/SKILL.md"
+        },
+        {
+          "nome": "consistencia-do-projeto",
+          "motivo": "Aplicar ADR de Bevy estável e padrão de autoridade física.",
+          "origem": ".agents/skills/consistencia-do-projeto/SKILL.md"
         }
       ],
       "execucao": [
         {
           "nome": "spike-e-investigacao",
-          "motivo": "Hipótese fechada, timebox e código descartável.",
-          "origem": ".mentor/skills/spike-e-investigacao/SKILL.md"
+          "motivo": "Experimento descartável, hipótese e limite temporal.",
+          "origem": ".agents/skills/spike-e-investigacao/SKILL.md"
         },
         {
           "nome": "bevy-articulated-mechanics",
-          "motivo": "Juntas, controles independentes e resposta de chute.",
+          "motivo": "Juntas, comandos separados, apoio e impacto do pé.",
           "origem": ".agents/skills/bevy-articulated-mechanics/SKILL.md"
         },
         {
           "nome": "bevy-ball-physics",
-          "motivo": "Preservar solver da bola e avaliar a fronteira de contato.",
+          "motivo": "Preservar o solver da bola como autoridade e avaliar o acoplamento.",
           "origem": ".agents/skills/bevy-ball-physics/SKILL.md"
+        },
+        {
+          "nome": "ui-design",
+          "motivo": "HUD mínimo com instruções e estado visível para validar o harness; não criar tela de produto nem design system.",
+          "origem": ".agents/skills/ui-design/SKILL.md"
+        },
+        {
+          "nome": "port-oop-to-bevy-ecs",
+          "motivo": "Componentes, Resources e consultas disjuntas nos dois adaptadores físicos.",
+          "origem": ".agents/skills/port-oop-to-bevy-ecs/SKILL.md"
+        },
+        {
+          "nome": "test-design",
+          "motivo": "Diagnóstico determinístico da montagem real com ausência de entrada, atuação, contato, pausa, reinício e escala de tempo.",
+          "origem": ".agents/skills/test-design/SKILL.md"
         }
       ]
     },
     "avaliacao": {
       "planejamento": {
-        "complexidade": "Alta",
-        "dimensao_dominante": "incerteza",
-        "justificativa": "Compatibilidade de dependência e co-simulação com o fork prerelease ainda são desconhecidas.",
+        "complexidade": "alta",
+        "dimensao_dominante": "validacao_discriminatoria",
+        "justificativa": "Distinguir movimento físico do rig e contato real de apenas compilação, mantendo dois adaptadores equivalentes. Dimensões: incerteza moderada; raciocínio alto no contato/agendamento; acoplamento moderado; validação alta. Tamanho G. A extensão de telemetria é pequena e focada em atribuição de custo, sem nova engine, dependência ou controle.",
         "perfil_modelo": "avancado",
         "effort": "alto"
       },
       "execucao": {
-        "complexidade": "Alta",
+        "complexidade": "alta",
         "dimensao_dominante": "validacao_discriminatoria",
-        "justificativa": "Três alternativas exigem condições comparáveis; contato entre solvers requer validação numérica e revisão humana.",
+        "justificativa": "Distinguir movimento físico do rig e contato real de apenas compilação, mantendo dois adaptadores equivalentes. Dimensões: incerteza moderada; raciocínio alto no contato/agendamento; acoplamento moderado; validação alta. Tamanho G. A extensão de telemetria é pequena e focada em atribuição de custo, sem nova engine, dependência ou controle.",
         "perfil_modelo": "avancado",
         "effort": "alto"
       }
@@ -214,10 +290,13 @@
     "documentos_herdados": [
       "docs-mentor/contexto.json",
       "docs-mentor/padroes-de-stack/bevy.md",
+      "docs-mentor/decisoes/2026-10-21--bevy-0-20-estavel.md",
+      "docs-mentor/decisoes/2026-10-21--organizacao-das-pesquisas-por-modo-de-jogo.md",
       "docs-mentor/rascunhos/planejamentos/futebol-controle-focado/README.md",
       "docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/00 - Organização dos modos.md",
       "src/main.rs",
-      "src/physics/solver.rs"
+      "src/physics/solver.rs",
+      "src/physics/interactor.rs"
     ]
   },
   "gates": {},
@@ -235,11 +314,11 @@
   "pausas": [
     {
       "pausada_em": "22/10/26 07:51",
-      "retomada_em": null,
+      "retomada_em": "22/10/26 14:24",
       "motivo": "prioridade temporária para a migração aprovada do Bevy 0.20.0 estável",
       "bloqueada_por": [],
       "commit_pausa": "9eb485af8cb2cafb246c07974a979553cf0e1b30",
-      "commit_retomada": null
+      "commit_retomada": "d07ae49a9957a4307e242da8ef09b538af51c506"
     }
   ],
   "pausada_em": "22/10/26 07:51",

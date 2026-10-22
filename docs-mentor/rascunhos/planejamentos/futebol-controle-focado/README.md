@@ -21,16 +21,16 @@ A direção precisa ser revista se a primeira fatia não conseguir demonstrar um
 - Cada fase de gameplay expõe ações semânticas que podem ser executadas naquele estado e dentro dos limites das juntas; a quantidade de ações não é fixada em quatro.
 - O jogador pode controlar, no mínimo, movimentos independentes de extensão do quadril para trás e flexão do joelho, levando o calcanhar aos glúteos. A abertura lateral da perna de chute, para a direita local do boneco, é uma ação adicional candidata. A inclinação do tronco será avaliada como controle ou resposta de equilíbrio.
 - Sem entrada de preparação, a perna não sobe por conta própria; o chute resultante é fraco porque a velocidade do pé é baixa.
-- A perna de apoio e o tronco participam do equilíbrio. A pose visual deriva do estado físico, com interpolação para apresentação em câmera lenta; não há animação gravada como autoridade da mecânica.
+- Na divisão definida após o teste visual, tronco e perna de apoio terão apresentação por animação natural. A perna direita e a bola derivam da física. O SPIKE mantém o restante do corpo em pose fixa de referência; escolher modelo, rig, clipes e combinação da animação com a base física pertence à futura fatia do personagem.
 - O contato físico do pé é a única origem do impulso da bola. A física da bola continua sob autoridade do solver existente.
-- O temporizador começa com 5 segundos como parâmetro de experimento. Valor final e relação entre relógio real e relógio de jogo permanecem decisões abertas até os testes.
+- Os testes interativos não têm temporizador. O operador pode alternar velocidade normal e câmera lenta; um eventual relógio de gameplay será uma decisão posterior.
 - Nenhuma otimização prematura, dependência nova ou substituição do solver da bola é presumida pelo épico.
 
 ## Fatias candidatas — planejamento em ondas
 
 1. **SPIKE de acoplamento**: em ambiente descartável, avaliar um modelo articulado mínimo, o passo compartilhado e a transferência recíproca do contato para a bola e o jogador. Produzir relatório e recomendação arquitetural; não alterar o produto.
 2. **Base física do jogador**: com a arquitetura aprovada, implementar a pose física provisória, a perna de apoio, a perna de chute e a resposta dos movimentos sem entrada predefinida. Refinar arquivos e testes à luz do SPIKE.
-3. **Fases, entrada e relógio**: ligar a sequência jogável, ações variáveis por fase, captura de entrada e temporizador inicial de 5 segundos; comparar a semântica do relógio e a inclinação do tronco.
+3. **Fases, entrada e relógio**: ligar a sequência jogável, ações variáveis por fase, captura de entrada e eventual relógio de gameplay; a semântica do relógio permanece em aberto e não limita os testes da SPIKE.
 4. **Contato e avaliação jogável**: conectar o contato físico do pé à bola, expor a resposta visual em câmera lenta e validar força, direção, ausência de preparação e equilíbrio em cenários manuais reproduzíveis.
 
 As fatias 2–4 são resultados futuros, não autorizações de execução. Cada uma receberá plano individual e revisão do escopo antes de entrar no ciclo.
@@ -52,6 +52,21 @@ Fontes primárias consultadas em 21/10/2026: [Avian 0.8.0](https://docs.rs/crate
 
 ### Atualização da base Bevy
 
-A fatia `TASK-CHORE-002` migra o produto para Bevy 0.20.0 estável pelo crates.io. O primeiro gate de tipos passou sem mudanças em `src/main.rs`. Os artefatos e logs do SPIKE continuam sendo resultados históricos contra o checkout local `../bevy` em `0.20.0-dev`; não comprovam compatibilidade dos candidatos com o release estável nem escolhem a física articulada do produto. `TASK-SPIKE-001` permanece pausada. Antes de retomar seus resultados para uma decisão de integração, replanejar o SPIKE para o Bevy estável e executar sua própria validação.
+A fatia `TASK-CHORE-002` migrou o produto para Bevy 0.20.0 estável pelo crates.io. O primeiro gate de tipos passou sem mudanças em `src/main.rs`. Os artefatos e logs anteriores do SPIKE são históricos contra o checkout local `../bevy` ou uma cópia diagnóstica com metadados normalizados; não comprovam compatibilidade dos candidatos com o release estável. Em 22/10/2026, o mantenedor aprovou replanejar e retomar `TASK-SPIKE-001` para testar Avian e Rapier contra Bevy estável e permitir validação visual interativa. A arquitetura do produto e a engine articulada continuam sem decisão.
 
 O Bevy 0.20.0 exige Rust 1.97.1. A migração declara esse mínimo no pacote e nos padrões do projeto; ambientes Rust 1.85 deixam de ser compatíveis. O build verificado nesta tarefa usa Rust 1.99.0.
+
+### Replanejamento aprovado em 22/10/2026
+
+A decisão de Bevy estável remove o fork local como critério de compatibilidade. A comparação agora usa Bevy 0.20.0 do crates.io nos dois harnesses e cria uma cena graybox interativa equivalente para Avian 0.8.0 e Rapier 0.37.0. Os logs históricos não são reaproveitados como prova da árvore estável.
+
+A validação humana ocorre no jogo renderizado: o operador controla quadril e joelho separadamente, testa abertura lateral como movimento candidato e observa tronco, perna de apoio, câmera lenta e contato. A cena é apenas uma prova de mecânica, sem malha ou colisores finais. O solver próprio continua como única autoridade do impulso da bola; o experimento verifica a reação oposta no corpo e não altera o produto. A pesquisa não escolhe automaticamente a engine de produção.
+
+A rodada tem timebox de quatro horas. Se ambos os harnesses não puderem ser testados com interação equivalente dentro desse limite, o relatório deve registrar a comparação como parcial/inconclusiva e propor a próxima etapa sem extrapolar.
+
+
+### Revisão de responsabilidade física · 22/10/2026
+
+A validação visual reprovou o corpo inteiro livre: ambos os rigs caíram e não houve contato com a bola. O mantenedor definiu que esta etapa deve testar **somente a perna direita física e seu contato com a bola**, com tronco/pelve/perna esquerda mantidos em pose fixa de referência. O laboratório não testará equilíbrio global nem animação natural do corpo inteiro. A perna direita recebe atuação por motores e limites articulares, sem trajetória gravada ou IK; a bola permanece sob o solver próprio. A fronteira é animação para corpo/apoio e física para perna direita/bola. Modelo, rig, clipes e combinação das duas apresentações serão refinados antes da fatia de personagem.
+
+Os testes interativos passam a ser contínuos, sem temporizador. `C` alterna 1x/0,25x para perna e bola, `P` pausa/continua e `R` reinicia preservando a velocidade escolhida. As definições anteriores de corpo inteiro físico e cinco segundos ficam como histórico da hipótese refutada, sem reger este experimento.

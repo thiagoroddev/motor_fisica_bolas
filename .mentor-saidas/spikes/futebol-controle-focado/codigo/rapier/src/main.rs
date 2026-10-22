@@ -1,212 +1,163 @@
-use std::{env, time::Duration};
-
-use bevy::{prelude::*, time::TimeUpdateStrategy};
+use bevy::prelude::*;
 use bevy_rapier3d::prelude::*;
-
-const BASE_HZ: f64 = 240.0;
-const STEPS: usize = 1200;
-
-#[derive(Resource, Clone, Copy)]
-struct Rig {
-    torso: Entity,
-    thigh: Entity,
-    shin: Entity,
-    foot: Entity,
-    ball: Entity,
-    hip_joint: Entity,
-    knee_joint: Entity,
-}
-
-#[derive(Component)]
-struct HipMotor;
-
-#[derive(Component)]
-struct KneeMotor;
-
-#[derive(Resource)]
-struct RunMode(String);
+#[path = "../../controle_comum.rs"]
+mod comum;
+use comum::*;
 
 fn main() {
-    let mode = env::args().nth(1).unwrap_or_else(|| "control".to_owned());
-    let mut app = App::new();
-    app.add_plugins((
-        MinimalPlugins,
-        TransformPlugin,
-        RapierPhysicsPlugin::<NoUserData>::default().in_schedule(FixedUpdate),
-    ))
-    .insert_resource(Time::<Fixed>::from_hz(BASE_HZ))
-    .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs_f64(
-        1.0 / BASE_HZ,
-    )))
-    .insert_resource(TimestepMode::Fixed {
-        dt: 1.0 / 480.0,
-        substeps: 4,
-    })
-    .insert_resource(RunMode(mode.clone()))
-    .add_systems(Startup, setup)
-    .add_systems(FixedPreUpdate, drive_motors);
-
-    app.finish();
-    app.cleanup();
-    app.update();
-
-    let rig = *app.world().resource::<Rig>();
-    println!("candidate=rapier version=0.37.0 mode={mode} fixed_hz=240 rapier_dt=1/480 substeps=4 steps={STEPS}");
-    for step in 1..=STEPS {
-        app.update();
-        if matches!(step, 240 | 480 | 672 | 816 | 960 | 1200) {
-            print_sample(app.world(), &rig, step);
+    let (mut app, diagnostico) = preparar_app(env!("CARGO_PKG_NAME"));
+    app.add_plugins(RapierPhysicsPlugin::<NoUserData>::default().in_schedule(FixedUpdate))
+        .insert_resource(TimestepMode::Fixed {
+            dt: 1.0 / HZ as f32,
+            substeps: 4,
+        })
+        .add_systems(Startup, montar_rig)
+        .add_systems(PreUpdate, reiniciar_corpos.after(comum::controles_de_teste))
+        .add_systems(FixedUpdate, atuar_juntas.before(PhysicsSet::SyncBackend))
+        .add_systems(FixedUpdate, contato_bola.after(PhysicsSet::Writeback));
+    if diagnostico {
+        executar_diagnostico(app);
+    } else {
+        app.add_systems(Startup, montar_visuais.after(montar_rig))
+            .add_systems(Update, (atualizar_visuais, atualizar_hud))
+            .add_systems(
+                FixedUpdate,
+                comum::iniciar_medicao_fisica.before(atuar_juntas),
+            )
+            .add_systems(
+                FixedUpdate,
+                comum::finalizar_medicao_fisica.after(contato_bola),
+            )
+            .add_systems(Update, comum::registrar_amostra_desempenho);
+        match comum::iniciar_telemetria_desempenho(&mut app, "rapier", "0.37.0", 4) {
+            Ok(caminho) => println!("[PERF_TELEMETRY] arquivo={}", caminho.display()),
+            Err(erro) => eprintln!("[PERF_TELEMETRY] não foi possível criar o log: {erro}"),
         }
+        app.run();
     }
 }
-
-fn setup(mut commands: Commands, mode: Res<RunMode>) {
-    let torso = commands
-        .spawn((
-            RigidBody::Fixed,
-            Collider::cuboid(0.1, 0.15, 0.09),
-            Transform::from_xyz(0.0, 1.45, 0.0),
-        ))
-        .id();
-
-    let thigh = commands
-        .spawn((
-            RigidBody::Dynamic,
-            Collider::capsule_y(0.18, 0.12),
-            Transform::from_xyz(0.0, 0.85, 0.0),
-            ImpulseJoint::new(
-                torso,
-                RevoluteJointBuilder::new(Vec3::Z)
-                    .local_anchor1(Vec3::new(0.0, -0.3, 0.0))
-                    .local_anchor2(Vec3::new(0.0, 0.3, 0.0))
-                    .motor_max_force(0.0),
-            ),
-            HipMotor,
-        ))
-        .id();
-
-    let shin = commands
-        .spawn((
-            RigidBody::Dynamic,
-            Collider::capsule_y(0.16, 0.09),
-            Transform::from_xyz(0.0, 0.3, 0.0),
-            ImpulseJoint::new(
-                thigh,
-                RevoluteJointBuilder::new(Vec3::Z)
-                    .local_anchor1(Vec3::new(0.0, -0.3, 0.0))
-                    .local_anchor2(Vec3::new(0.0, 0.25, 0.0))
-                    .motor_max_force(0.0),
-            ),
-            KneeMotor,
-        ))
-        .id();
-
-    let foot = commands
-        .spawn((
-            RigidBody::Dynamic,
-            Collider::cuboid(0.11, 0.035, 0.045),
-            Transform::from_xyz(0.2, 0.05, 0.0),
-            ImpulseJoint::new(
-                shin,
-                FixedJointBuilder::new()
-                    .local_anchor1(Vec3::new(0.0, -0.25, 0.0))
-                    .local_anchor2(Vec3::new(-0.2, 0.0, 0.0)),
-            ),
-        ))
-        .id();
-
-    let ball_x = if mode.0 == "contact" { 0.62 } else { 1.5 };
-    let ball_body = if mode.0 == "contact" {
-        RigidBody::Dynamic
-    } else {
-        RigidBody::Fixed
-    };
-    let ball = commands
-        .spawn((
-            ball_body,
-            Collider::ball(0.18),
-            Transform::from_xyz(ball_x, 0.33, 0.0),
-            Restitution::coefficient(0.35),
-        ))
-        .id();
-    if mode.0 == "contact" {
-        commands.spawn((
-            RigidBody::Fixed,
-            Collider::cuboid(3.0, 0.02, 1.0),
-            Transform::from_xyz(0.0, -0.06, 0.0),
-        ));
+fn colisor(forma: Forma) -> Collider {
+    match forma {
+        Forma::Caixa(t) => Collider::cuboid(t.x * 0.5, t.y * 0.5, t.z * 0.5),
+        Forma::Capsula { raio, trecho } => Collider::capsule_y(trecho * 0.5, raio),
+        Forma::Esfera(r) => Collider::ball(r),
     }
-
+}
+fn montar_rig(mut commands: Commands) {
+    commands.spawn((
+        RigidBody::Fixed,
+        Collider::cuboid(4.0, 0.05, 2.5),
+        CollisionGroups::new(Group::GROUP_2, Group::GROUP_1),
+        Transform::from_xyz(0.0, -0.05, 0.0),
+    ));
+    let pelve = montar_referencia(&mut commands);
+    commands.entity(pelve).insert(RigidBody::Fixed);
+    let [coxa, canela, pe] = segmentos_direitos().map(|(peca, posicao, massa)| {
+        let pose = Transform::from_translation(posicao);
+        commands
+            .spawn((
+                RigidBody::Dynamic,
+                colisor(peca.forma),
+                ColliderMassProperties::Mass(massa),
+                CollisionGroups::new(Group::GROUP_1, Group::GROUP_2),
+                Sleeping::disabled(),
+                Velocity::zero(),
+                ExternalForce::default(),
+                Damping {
+                    linear_damping: 0.0,
+                    angular_damping: 0.12,
+                },
+                pose,
+                PoseInicial(pose),
+                peca,
+            ))
+            .id()
+    });
+    commands.entity(pe).insert(PeDireito);
+    commands.entity(coxa).insert(ImpulseJoint::new(
+        pelve,
+        SphericalJointBuilder::new()
+            .local_anchor1(Vec3::new(0.0, 0.0, DIREITA_Z))
+            .local_anchor2(Vec3::Y * COXA * 0.5)
+            .contacts_enabled(false)
+            .limits(JointAxis::AngX, [-0.65, 0.05])
+            .limits(JointAxis::AngY, [-0.05, 0.05])
+            .limits(JointAxis::AngZ, [-1.05, 1.10]),
+    ));
+    commands.entity(canela).insert(ImpulseJoint::new(
+        coxa,
+        RevoluteJointBuilder::new(Vec3::Z)
+            .local_anchor1(Vec3::NEG_Y * COXA * 0.5)
+            .local_anchor2(Vec3::Y * CANELA * 0.5)
+            .contacts_enabled(false)
+            .limits([-2.40, 0.02]),
+    ));
+    commands.entity(pe).insert(ImpulseJoint::new(
+        canela,
+        SphericalJointBuilder::new()
+            .local_anchor1(Vec3::NEG_Y * CANELA * 0.5)
+            .local_anchor2(Vec3::new(-0.10, TAMANHO_PE.y * 0.5, 0.0))
+            .contacts_enabled(false)
+            .limits(JointAxis::AngX, [-0.70, 0.70])
+            .limits(JointAxis::AngY, [-0.70, 0.70])
+            .limits(JointAxis::AngZ, [-0.70, 0.70]),
+    ));
     commands.insert_resource(Rig {
-        torso,
-        thigh,
-        shin,
-        foot,
-        ball,
-        hip_joint: thigh,
-        knee_joint: shin,
+        pelve,
+        coxa,
+        canela,
+        pe,
     });
 }
-
-fn drive_motors(
-    time: Res<Time<Fixed>>,
-    mode: Res<RunMode>,
-    mut query: Query<(&mut ImpulseJoint, Option<&HipMotor>, Option<&KneeMotor>)>,
+fn atuar_juntas(
+    teclas: Res<ButtonInput<KeyCode>>,
+    rig: Res<Rig>,
+    corpos: Query<(&Transform, &Velocity)>,
+    mut forcas: Query<&mut ExternalForce>,
 ) {
-    let t = time.elapsed_secs_f64();
-    let enabled = mode.0 != "no-input";
-    for (mut joint, hip, knee) in &mut query {
-        let (target, motor_on) = if hip.is_some() {
-            (if t < 2.8 { -0.7 } else { 0.8 }, enabled && (1.0..4.5).contains(&t))
-        } else if knee.is_some() {
-            (if t < 3.4 { 0.8 } else { 0.0 }, enabled && (2.0..4.5).contains(&t))
-        } else {
-            continue;
-        };
-
-        if let TypedJoint::RevoluteJoint(revolute) = &mut joint.data {
-            revolute.set_motor_max_force(if motor_on { 300.0 } else { 0.0 });
-            if motor_on {
-                revolute.set_motor_position(target, 800.0, 40.0);
-            }
+    let ids = [rig.coxa, rig.canela, rig.pe];
+    let Ok(dados) = corpos.get_many(ids) else {
+        return;
+    };
+    let torques = torques_da_perna(
+        &teclas,
+        dados.map(|(r, _)| r.rotation),
+        dados.map(|(_, w)| w.angular),
+    );
+    for (id, torque) in ids.into_iter().zip(torques) {
+        if let Ok(mut forca) = forcas.get_mut(id) {
+            forca.torque = torque;
         }
     }
 }
-
-fn print_sample(world: &World, rig: &Rig, step: usize) {
-    let position = |entity| world.get::<Transform>(entity).map(|t| t.translation).unwrap_or(Vec3::ZERO);
-    let rotation = |entity| world.get::<Transform>(entity).map(|t| t.rotation).unwrap_or(Quat::IDENTITY);
-    let velocity = |entity| {
-        world
-            .get::<Velocity>(entity)
-            .map(|v| v.linear)
-            .unwrap_or(Vec3::ZERO)
+fn reiniciar_corpos(
+    mut controle: ResMut<ControleTeste>,
+    mut corpos: Query<(&PoseInicial, &mut Transform, &mut Velocity)>,
+) {
+    if !controle.reiniciar {
+        return;
+    }
+    for (inicial, mut transform, mut velocidade) in &mut corpos {
+        *transform = inicial.0;
+        *velocidade = Velocity::zero();
+    }
+    controle.reiniciar = false;
+}
+fn contato_bola(
+    tempo: Res<Time<Fixed>>,
+    mut bola: ResMut<SimulacaoBola>,
+    mut pes: Query<(&Transform, &mut Velocity), With<PeDireito>>,
+) {
+    let Ok((pose, mut velocidade)) = pes.single_mut() else {
+        return;
     };
-    let joint_state = |joint_entity, parent, child| {
-        let joint = world.get::<ImpulseJoint>(joint_entity).unwrap();
-        match &joint.data {
-            TypedJoint::RevoluteJoint(revolute) => {
-                let motor = revolute.motor();
-                let motor = motor.map(|m| (m.target_pos, m.max_force));
-                let relative = rotation(parent).inverse() * rotation(child);
-                let angle = relative.to_euler(EulerRot::XYZ).2;
-                (angle, motor)
-            }
-            _ => (0.0, None),
-        }
-    };
-    let (hip_angle, hip_motor) = joint_state(rig.hip_joint, rig.torso, rig.thigh);
-    let (knee_angle, knee_motor) = joint_state(rig.knee_joint, rig.thigh, rig.shin);
-    let elapsed = world.resource::<Time<Fixed>>().elapsed_secs_f64();
-    println!(
-        "t={:.3} fixed_elapsed={elapsed:.3} hip=(angle={hip_angle:.3},motor={hip_motor:?}) knee=(angle={knee_angle:.3},motor={knee_motor:?}) torso={:?} thigh={:?} shin={:?} foot={:?} foot_v={:?} ball={:?} ball_v={:?}",
-        step as f64 / BASE_HZ,
-        position(rig.torso),
-        position(rig.thigh),
-        position(rig.shin),
-        position(rig.foot),
-        velocity(rig.foot),
-        position(rig.ball),
-        velocity(rig.ball),
+    let (impulso, torque) = passo_bola(
+        &mut bola,
+        *pose,
+        velocidade.linear,
+        velocidade.angular,
+        tempo.delta_secs_f64(),
     );
+    velocidade.linear += impulso / MASSA_PE;
+    velocidade.angular += variacao_angular_pe(pose.rotation, torque);
 }

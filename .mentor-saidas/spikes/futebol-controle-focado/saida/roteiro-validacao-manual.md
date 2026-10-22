@@ -1,63 +1,57 @@
-# Roteiro de validação manual · SPIKE 001
+# Roteiro de validação manual · TASK-SPIKE-001
 
-## Antes de começar
+## O que este teste representa
 
-Abra o terminal integrado do VS Code na raiz `sala_bolas`. Os manifestos Avian/Rapier usam a cópia diagnóstica `uma cópia temporária do Bevy com metadados normalizados para 0.20.0`; os alvos de compilação e os temporários ficam no SSD, em `.mentor-saidas`. Se a cópia em `/tmp` não existir, pare: recriar ou substituir essa cópia não deve ser confundido com validar o fork real.
+O corpo cinza e a perna esquerda verde ficam em uma pose fixa de referência. Somente a **perna direita** é simulada pela engine candidata: coxa laranja, canela azul e pé creme, ligados por juntas e movidos por atuação física enquanto as teclas são pressionadas. O tornozelo tem uma junta passiva em três eixos, com limites e sem comando próprio. Há rigidez/amortecimento passivos para conter torção e retorno lateral, sem preparar o chute. A pose fixa não é animação final do personagem nem prova equilíbrio humano. Na proposta do jogo, corpo e apoio receberão animação natural, enquanto a perna direita e a bola continuarão sob física; modelo, rig e clipes serão definidos na fatia do personagem.
 
-As execuções são headless. O operador verá logs no terminal, não um jogador renderizado. A validação visual de equilíbrio, câmera lenta e legibilidade do controle segue pendente.
+A bola usa o solver próprio do projeto. O contato usa a caixa orientada do pé, a velocidade no ponto de impacto (incluindo rotação) e transfere a reação ao pé. Não existe chute disparado por clipe nem impulso automático na bola.
 
-## Avian
+O tornozelo/junta do pé é passivo: nesta rodada não há comandos para orientar o pé (por exemplo, trivela/chapado ou peito/cavadinha). Essa ausência foi observada e registrada; não foram acrescentados movimentos nesta revisão.
 
-Execute uma vez por modo, observando as seis amostras até `t=5.0`:
+## Executar no VS Code
 
-```bash
-export CARGO_HOME=/tmp/cargo-futebol
-export TMPDIR="$PWD/.mentor-saidas/spikes/futebol-controle-focado/tmp"
-export CARGO_TARGET_DIR="$PWD/.mentor-saidas/spikes/futebol-controle-focado/codigo/target-avian"
-cargo run --offline --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/avian/Cargo.toml -- no-input
-cargo run --offline --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/avian/Cargo.toml -- control
-cargo run --offline --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/avian/Cargo.toml -- contact
-```
+Abra o terminal integrado na raiz `sala_bolas`, numa sessão gráfica, e execute um candidato por vez. O target fica no SSD. Não há temporizador ou encerramento automático. A velocidade inicial é normal, 1x.
 
-Confira se `no-input` mantém a perna perto da pose inicial, se `control` move a perna e se `contact` desloca a bola em `+X`. O manifesto habilita `xpbd_joints`; sem esse recurso as juntas não são resolvidas.
-
-## Rapier
+### Avian
 
 ```bash
-export CARGO_HOME=/tmp/cargo-futebol
-export TMPDIR="$PWD/.mentor-saidas/spikes/futebol-controle-focado/tmp"
-export CARGO_TARGET_DIR="$PWD/.mentor-saidas/spikes/futebol-controle-focado/codigo/target-rapier"
-cargo run --offline --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/rapier/Cargo.toml -- no-input
-cargo run --offline --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/rapier/Cargo.toml -- control
-cargo run --offline --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/rapier/Cargo.toml -- contact
+CARGO_TARGET_DIR="$PWD/.mentor-saidas/spikes/futebol-controle-focado/codigo/target-avian" cargo run --locked --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/avian/Cargo.toml -- contact
 ```
 
-O código atual usa a calibração mais forte (`300`, `800`, `40`). Compare ângulos e posições, não `foot_v`, que não é atualizado nessa instrumentação. O log com os parâmetros iniciais está preservado em `rapier-control-final.log`; o perfil atual está em `rapier-control-tuned.log`.
-
-## Solver próprio atual
+### Rapier
 
 ```bash
-export CARGO_HOME=/tmp/cargo-futebol
-export TMPDIR="$PWD/.mentor-saidas/spikes/futebol-controle-focado/tmp"
-export CARGO_TARGET_DIR="$PWD/.mentor-saidas/spikes/futebol-controle-focado/codigo/target-solver"
-cargo run --offline --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/solver-proprio/Cargo.toml
+CARGO_TARGET_DIR="$PWD/.mentor-saidas/spikes/futebol-controle-focado/codigo/target-avian" cargo run --locked --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/rapier/Cargo.toml -- contact
 ```
 
-Esse executável inclui diretamente `src/physics/solver.rs` e seus módulos existentes. Confirme que velocidade zero gera impulso zero e que a velocidade de referência do pé gera velocidade da bola em `+X`. Ele não integra um corpo articulado.
+`contact`, `--contact` e `--interactive` abrem agora a mesma cena: a bola começa à frente do pé direito, com espaço entre as superfícies. Esses argumentos continuam aceitos; não geram entrada automática.
 
-## Reproduzir a verificação do fork real
+Cada execução interativa abre automaticamente um arquivo JSONL exclusivo em `.mentor-saidas/spikes/futebol-controle-focado/saida/telemetria-performance/`. O terminal mostra a linha `[PERF_TELEMETRY] arquivo=...`. Deixe cada candidato rodar por pelo menos 10 segundos para gerar amostras suficientes. O arquivo recebe uma linha por segundo de tempo real e é atualizado durante a execução; fechar a janela não apaga as amostras já gravadas. Isso não sobrescreve os arquivos de física da bola em `telemetry/`.
 
-Estes dois comandos devem falhar neste estado; o erro esperado cita duas versões/identidades de `bevy_app` ao chamar `App::add_plugins`. A falha confirma o bloqueio semver/type-identity, não a compilação das engines contra o fork:
+O cabeçalho registra o perfil `debug`/`release`, versão da engine, cadência/subpassos, sistema, número de threads, resolução e adaptador gráfico. As amostras comparam FPS/tempo de quadro com tempo do bloco física+contato e incluem estado de pausa/câmera lenta, atualizações físicas, contatos e número de entidades. O tempo restante estimado por quadro inclui renderização, driver, compositor e espera de apresentação; não é uma medição exclusiva da GPU.
 
-```bash
-export CARGO_HOME=/tmp/cargo-futebol
-export TMPDIR="$PWD/.mentor-saidas/spikes/futebol-controle-focado/tmp"
-export CARGO_TARGET_DIR="$PWD/.mentor-saidas/spikes/futebol-controle-focado/codigo/target-avian"
-cargo check --offline --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/avian-fork-check/Cargo.toml
-export CARGO_TARGET_DIR="$PWD/.mentor-saidas/spikes/futebol-controle-focado/codigo/target-rapier"
-cargo check --offline --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/rapier-fork-check/Cargo.toml
-```
+## Controles
 
-## Registro
+| Tecla | Ação enquanto pressionada |
+|---|---|
+| `Q` / `E` | Recuar / avançar a coxa direita |
+| `W` / `S` | Dobrar / estender o joelho direito |
+| `A` / `D` | Abrir lateralmente / retornar a perna |
+| `C` | Alternar velocidade normal 1x e câmera lenta ¼, para perna e bola juntas |
+| `P` | Pausar / continuar |
+| `R` | Restaurar perna e bola, zerar contatos e continuar; mantém a velocidade escolhida |
 
-Use `casos-validacao.md` para anotar quais comandos rodaram no seu VS Code, se os valores conferem com os logs salvos e se considera suficiente a evidência numérica para avançar. Não marque como validado o equilíbrio, a resposta visual em câmera lenta ou a compatibilidade com o fork real: esses pontos ainda não estão cobertos.
+As setas não controlam mais o tronco. Sem entrada, não há motor preparando o chute. Soltar uma tecla retira sua atuação; a perna continua respondendo à gravidade, inércia, juntas e piso.
+
+## Rodada sugerida
+
+1. Deixe a cena aberta por quanto tempo precisar. O corpo de referência deve permanecer em pé e o teste deve continuar após cinco segundos.
+2. Pressione `C` para observar devagar. Pressione `Q` sozinho e veja a coxa laranja recuar; reinicie com `R`. Pressione `W` sozinho e veja a canela azul dobrar em relação à coxa. O HUD mostra qual movimento recebe entrada.
+3. Teste `A`/`D`; a abertura deve acontecer para o lado direito do personagem, sem transformar o corpo de referência em um ragdoll.
+4. Com `R`, restaure a pose. Experimente `E` e `S` para levar o pé à bola. Observe o contato e o contador; nenhum botão deve lançar a bola antes de o pé alcançá-la.
+5. Reinicie, prepare com `Q` e `W`, e depois avance/estenda com `E` e `S`. Compare o resultado enquanto ajusta a duração de cada entrada. Um chute não é garantido por sequência gravada: a direção deve resultar do estado do pé no encontro com a bola.
+6. Alterne `C` novamente para 1x. Pause com `P`, troque a velocidade enquanto pausado e continue. Use `R` em modo lento e confirme que a escolha de velocidade permanece.
+
+Registre se o movimento ficou legível e se o contato aconteceu em cada candidato. O diagnóstico sem janela usa a mesma montagem para verificar invariantes e contato, mas não substitui essa avaliação visual. Capturas/gravações aqui significam registrar a tela do experimento; não são clipes de animação feitos no Blender.
+
+Após a execução, compartilhe os dois caminhos JSONL mostrados no terminal. A observação anterior de aproximadamente 15 FPS foi manual; ainda não atribuímos sua causa sem essas amostras. Não acrescente comandos para o tornozelo ao comparar esta rodada.
