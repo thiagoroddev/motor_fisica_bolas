@@ -1,0 +1,71 @@
+{
+  "id": "TASK-CHORE-001",
+  "revisao_incremental_requerida": false,
+  "tipo": "CHORE",
+  "titulo": "Controle focado de chute de futebol com corpo físico e contato real",
+  "fatia_de": null,
+  "estado": "aberta",
+  "cerimonia": "Strict",
+  "perfil": "completo",
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "G"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "reserva",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "21/10/26 19:06",
+  "iniciada_em": null,
+  "commit_base": null,
+  "concluida_em": null,
+  "plano": {
+    "muda": [],
+    "criterios_aceite": [],
+    "impacto": null,
+    "riscos": [],
+    "dependencias_novas": [],
+    "proporcionalidade": null
+  },
+  "gates": {},
+  "achados": [],
+  "validacao": "nao_requer",
+  "validado_em": null,
+  "validacao_motivo": null,
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": null,
+  "plano_do_epico": {
+    "objetivo": "Entregar uma prova jogável de chute em que preparação, equilíbrio e contato físico do pé determinam a trajetória da bola, com ações semânticas variáveis por fase.",
+    "problema_canonico": "Dinâmica direta de corpo articulado com restrições de contato e máquina de estados híbrida de gameplay.",
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "Solver articulado próprio integrado ao solver especializado da bola",
+        "Avian Physics para corpo/juntas com adaptação ao solver da bola",
+        "Rapier/bevy_rapier para corpo/juntas com adaptação ao solver da bola",
+        "Controle cinemático/IK e interator de golpe instantâneo"
+      ],
+      "motivo_descarte": "O controle cinemático não demonstra resposta física contínua. A evidência inicial sobre compatibilidade de Avian e Rapier para Bevy 0.20 estava desatualizada: Avian 0.8.0 e bevy_rapier3d 0.37.0 foram publicados com dependência Bevy ^0.20. Ambos continuam candidatos; ainda falta verificar o fork local 0.20.0-dev, o passo e a fronteira de contato com o solver atual. O solver próprio também permanece hipótese, não decisão final. A revisão e suas fontes estão registradas no README do épico.",
+      "o_que_resta_construir": "Em qualquer solução, ainda serão necessários corpo e juntas do jogador, equilíbrio de apoio, limites e atuadores acionados pela entrada, acoplamento único do contato pé-bola, relógios/fases de gameplay e validação visual/manual."
+    },
+    "hipotese": "Um solver articulado próprio, Avian ou Rapier poderá fornecer a dinâmica do jogador, desde que opere coerente com o passo atual e transfira um único contato pé–bola ao solver especializado sem dupla autoridade; o SPIKE compara essas alternativas antes da escolha de produto.",
+    "sinal_de_desvio": "Rever a direção se a fatia inicial não demonstrar compatibilidade de versão, passo temporal compartilhado e contato com resposta no jogador e na bola, ou se depender de animação predefinida/impulso artificial.",
+    "contrato_entre_fatias": {
+      "forma": "Toda fatia preserva ações derivadas da fase e dos graus de liberdade viáveis; o movimento do jogador deriva do estado físico; apenas o contato físico do pé altera a bola; relógio de cinco segundos é valor provisório de teste.",
+      "tipo": "forma",
+      "onde_vive": "docs-mentor/rascunhos/planejamentos/futebol-controle-focado/README.md",
+      "fatia_que_cria": "TASK-CHORE-001",
+      "dados_compartilhados": "Estados/fases, ações semânticas, estado articulado do jogador, configuração do relógio e evento/impulso único de contato pé-bola."
+    },
+    "restricoes_reavaliadas": []
+  }
+}

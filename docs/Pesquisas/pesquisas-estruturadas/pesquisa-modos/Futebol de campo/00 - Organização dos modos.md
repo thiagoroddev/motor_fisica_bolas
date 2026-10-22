@@ -8,6 +8,8 @@ Esta pasta separa duas experiências de controle que usam a mesma bola, mas exig
 
 O jogador prepara e executa uma ação em fases, em câmera lenta: corrida de aproximação, altura da perna, aceleração e eixos da perna/tornozelo, força, ponto e direção do contato. O equilíbrio deve resultar dessas escolhas. Chutar o vento, acertar de raspão ou enviar a bola longe são resultados possíveis. Faltas com ou sem barreira, pênaltis e escanteios são cenários deste modo.
 
+As decisões detalhadas da sequência de cobrança estão em [[01 - Controle focado/00 - Jogabilidade e fases]].
+
 O estudo inicial de movimento articulado e chute está em [[01 - Controle focado/5.2 - Movimento articulado dos personagens - técnicas, dados e roteiro de pesquisa]]. Ele contém evidência reunida e um roteiro exploratório; não é uma especificação fechada.
 
 ### Controle livre do corpo inteiro

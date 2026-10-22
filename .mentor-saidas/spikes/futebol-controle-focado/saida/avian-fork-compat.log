@@ -1,0 +1,300 @@
+warning: patch `bevy_encase_derive v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_encase_derive)` was not used in the crate graph
+  |
+  = help: perhaps you meant one of the following:
+            <bevy-checkout>/crates/bevy_encase_derive
+warning: patch `bevy_extract v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_extract)` was not used in the crate graph
+  |
+  = help: perhaps you meant one of the following:
+            <bevy-checkout>/crates/bevy_extract
+warning: patch `bevy_extract_macros v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_extract/macros)` was not used in the crate graph
+  |
+  = help: perhaps you meant one of the following:
+            <bevy-checkout>/crates/bevy_extract/macros
+warning: patch `bevy_material v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_material)` was not used in the crate graph
+  |
+  = help: perhaps you meant one of the following:
+            <bevy-checkout>/crates/bevy_material
+warning: patch `bevy_material_macros v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_material/macros)` was not used in the crate graph
+  |
+  = help: perhaps you meant one of the following:
+            <bevy-checkout>/crates/bevy_material/macros
+warning: patch `bevy_render v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_render)` was not used in the crate graph
+  |
+  = help: perhaps you meant one of the following:
+            <bevy-checkout>/crates/bevy_render
+warning: patch `bevy_render_macros v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_render/macros)` was not used in the crate graph
+  |
+  = help: perhaps you meant one of the following:
+            <bevy-checkout>/crates/bevy_render/macros
+warning: patch `bevy_shader v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_shader)` was not used in the crate graph
+  |
+  = help: perhaps you meant one of the following:
+            <bevy-checkout>/crates/bevy_shader
+warning: patch `bevy-settings v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_settings)` was not used in the crate graph
+warning: patch `bevy_animation v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_animation)` was not used in the crate graph
+warning: patch `bevy_animation_macros v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_animation/macros)` was not used in the crate graph
+warning: patch `bevy_anti_alias v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_anti_alias)` was not used in the crate graph
+warning: patch `bevy_audio v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_audio)` was not used in the crate graph
+warning: patch `bevy_camera_controller v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_camera_controller)` was not used in the crate graph
+warning: patch `bevy_clipboard v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_clipboard)` was not used in the crate graph
+warning: patch `bevy_core_pipeline v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_core_pipeline)` was not used in the crate graph
+warning: patch `bevy_dev_tools v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_dev_tools)` was not used in the crate graph
+warning: patch `bevy_dylib v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_dylib)` was not used in the crate graph
+warning: patch `bevy_feathers v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_feathers)` was not used in the crate graph
+warning: patch `bevy_gilrs v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_gilrs)` was not used in the crate graph
+warning: patch `bevy_gizmos v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_gizmos)` was not used in the crate graph
+warning: patch `bevy_gizmos_macros v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_gizmos/macros)` was not used in the crate graph
+warning: patch `bevy_gizmos_render v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_gizmos_render)` was not used in the crate graph
+warning: patch `bevy_gltf v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_gltf)` was not used in the crate graph
+warning: patch `bevy_inspector v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_inspector)` was not used in the crate graph
+warning: patch `bevy_light v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_light)` was not used in the crate graph
+warning: patch `bevy_pbr v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_pbr)` was not used in the crate graph
+warning: patch `bevy_picking v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_picking)` was not used in the crate graph
+warning: patch `bevy_post_process v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_post_process)` was not used in the crate graph
+warning: patch `bevy_remote v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_remote)` was not used in the crate graph
+warning: patch `bevy_scene v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_scene)` was not used in the crate graph
+warning: patch `bevy_scene_macros v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_scene/macros)` was not used in the crate graph
+warning: patch `bevy_solari v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_solari)` was not used in the crate graph
+warning: patch `bevy_sprite v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_sprite)` was not used in the crate graph
+warning: patch `bevy_sprite_render v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_sprite_render)` was not used in the crate graph
+warning: patch `bevy_text v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_text)` was not used in the crate graph
+warning: patch `bevy_ui v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_ui)` was not used in the crate graph
+warning: patch `bevy_ui_render v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_ui_render)` was not used in the crate graph
+warning: patch `bevy_ui_widgets v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_ui_widgets)` was not used in the crate graph
+warning: patch `bevy_winit v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_winit)` was not used in the crate graph
+warning: patch `bevy_world_serialization v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_world_serialization)` was not used in the crate graph
+help: Check that the patched package version and available features are compatible
+      with the dependency requirements. If the patch has a different version from
+      what is locked in the Cargo.lock file, run `cargo update` to use the new
+      version. This may also occur with an optional dependency that is not enabled.
+     Locking 414 packages to highest Rust 1.99.0 compatible versions
+   Compiling unicode-ident v1.0.27
+    Checking pin-project-lite v0.2.17
+    Checking parking v2.2.1
+    Checking futures-core v0.3.34
+   Compiling equivalent v1.0.3
+    Checking cfg-if v1.0.5
+    Checking serde_core v1.0.229
+    Checking crossbeam-utils v0.8.23
+    Checking fastrand v2.5.0
+    Checking futures-io v0.3.34
+    Checking libm v0.2.16
+    Checking foldhash v0.2.0
+   Compiling proc-macro2 v1.0.107
+   Compiling indexmap v2.14.2
+    Checking event-listener v5.4.2
+    Checking spin v0.12.3
+    Checking rand_core v0.10.1
+    Checking smallvec v1.16.3
+    Checking thread_local v1.1.10
+    Checking typeid v1.0.3
+    Checking futures-lite v2.6.1
+    Checking rand v0.10.3
+    Checking disqualified v1.1.0
+    Checking downcast-rs v2.0.2
+    Checking inventory v0.3.25
+    Checking libc v0.2.191
+    Checking event-listener-strategy v0.5.4
+    Checking slab v0.4.12
+    Checking arrayvec v0.7.8
+    Checking async-task v4.7.1
+    Checking concurrent-queue v2.5.0
+    Checking atomic-waker v1.1.2
+    Checking log v0.4.34
+    Checking crossbeam-queue v0.3.14
+    Checking slotmap v1.1.1
+    Checking async-channel v2.5.0
+    Checking fixedbitset v0.5.7
+   Compiling quote v1.0.47
+   Compiling unsynn v0.3.0
+   Compiling toml_edit v0.25.17+spec-1.1.0
+    Checking bumpalo v3.20.3
+    Checking nonmax v0.5.5
+   Compiling syn v3.0.9
+   Compiling syn v2.0.119
+    Checking async-executor v1.14.0
+    Checking bevy_ptr v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_ptr)
+    Checking bevy_ptr v0.20.0-dev (<bevy-checkout>/crates/bevy_ptr)
+    Checking once_cell v1.21.4
+    Checking num-traits v0.2.19
+    Checking crossbeam-channel v0.5.17
+    Checking regex-syntax v0.8.11
+    Checking lazy_static v1.5.1
+    Checking const-fnv1a-hash v1.1.0
+    Checking tracing-core v0.1.36
+    Checking sharded-slab v0.1.7
+    Checking nu-ansi-term v0.50.3
+    Checking either v1.19.0
+    Checking linux-raw-sys v0.12.1
+    Checking tracing v0.1.44
+    Checking tracing-log v0.2.0
+    Checking piper v0.2.5
+    Checking typewit v1.15.2
+    Checking approx v0.5.1
+   Compiling variadics_please v2.0.0
+    Checking rand_distr v0.6.0
+    Checking byteorder v1.5.0
+    Checking blocking v1.7.0
+    Checking const_panic v0.2.17
+    Checking num-complex v0.4.6
+    Checking hash32 v0.3.1
+    Checking getrandom v0.4.3
+    Checking async-lock v3.4.2
+    Checking cpufeatures v0.3.1
+    Checking allocator-api2 v0.2.21
+    Checking regex-automata v0.4.18
+    Checking futures-task v0.3.34
+    Checking hashbrown v0.17.1
+    Checking erased-serde v0.4.10
+    Checking bitflags v2.13.2
+    Checking uuid v1.28.0
+    Checking constant_time_eq v0.4.2
+    Checking stable_deref_trait v1.2.1
+    Checking heapless v0.8.0
+    Checking hashbrown v0.16.1
+    Checking nix v0.31.3
+    Checking blake3 v1.8.7
+    Checking async-fs v2.2.0
+    Checking stackfuture v0.3.1
+   Compiling proc-macro-error-attr3 v3.1.1
+    Checking async-broadcast v0.7.2
+    Checking static_assertions v1.1.0
+    Checking arbitrary-chunks v0.4.1
+    Checking atomicow v1.2.0
+    Checking partition v0.1.2
+    Checking robust v1.2.0
+    Checking rstar v0.13.0
+    Checking ordered-float v5.5.0
+    Checking rdst v0.20.14
+    Checking rustix v1.1.5
+    Checking itertools v0.14.0
+    Checking ctrlc v3.5.2
+    Checking ena v0.14.4
+    Checking itertools v0.15.0
+    Checking spade v2.15.1
+    Checking matchers v0.2.0
+    Checking tracing-subscriber v0.3.23
+   Compiling bevy_macro_utils v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_macro_utils)
+   Compiling bevy_macro_utils v0.20.0-dev (<bevy-checkout>/crates/bevy_macro_utils)
+   Compiling proc-macro-error3 v3.1.1
+   Compiling bevy_ecs_macro_logic v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_ecs/macro_logic)
+   Compiling bevy_ecs_macro_logic v0.20.0-dev (<bevy-checkout>/crates/bevy_ecs/macro_logic)
+   Compiling bytemuck_derive v1.12.1
+   Compiling serde_derive v1.0.229
+   Compiling thiserror-impl v2.0.21
+   Compiling bevy_reflect_derive v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_reflect/derive)
+   Compiling bevy_reflect_derive v0.20.0-dev (<bevy-checkout>/crates/bevy_reflect/derive)
+   Compiling bevy_derive v0.20.0-dev (<bevy-checkout>/crates/bevy_derive)
+   Compiling bevy_derive v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_derive)
+   Compiling derive_more-impl v2.1.1
+   Compiling assert_type_match v0.1.1
+   Compiling bevy_ecs_macros v0.20.0-dev (<bevy-checkout>/crates/bevy_ecs/macros)
+   Compiling bevy_ecs_macros v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_ecs/macros)
+   Compiling zerocopy-derive v0.8.63
+   Compiling futures-macro v0.3.34
+   Compiling bevy_asset_macros v0.20.0-dev (<bevy-checkout>/crates/bevy_asset/macros)
+    Checking bytemuck v1.25.2
+    Checking thiserror v2.0.21
+    Checking glam v0.33.12
+    Checking safe_arch v1.2.0
+    Checking polling v3.11.0
+    Checking futures-util v0.3.34
+    Checking async-io v2.6.0
+   Compiling bevy_state_macros v0.20.0-dev (<bevy-checkout>/crates/bevy_state/macros)
+    Checking wide v1.7.1
+    Checking glam v0.34.1
+   Compiling num-derive v0.5.1
+    Checking zerocopy v0.8.63
+    Checking serde v1.0.229
+   Compiling avian_derive v0.2.3
+    Checking derive_more v2.1.1
+    Checking bevy_platform v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_platform)
+    Checking bevy_platform v0.20.0-dev (<bevy-checkout>/crates/bevy_platform)
+    Checking ron v0.12.2
+    Checking bevy_utils v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_utils)
+    Checking bevy_tasks v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_tasks)
+    Checking bevy_utils v0.20.0-dev (<bevy-checkout>/crates/bevy_utils)
+    Checking bevy_tasks v0.20.0-dev (<bevy-checkout>/crates/bevy_tasks)
+    Checking half v2.7.1
+    Checking simba v0.10.2
+    Checking bevy_reflect v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_reflect)
+    Checking bevy_reflect v0.20.0-dev (<bevy-checkout>/crates/bevy_reflect)
+    Checking obvhs v0.4.0
+    Checking glamx v0.3.1
+    Checking parry3d v0.31.1
+    Checking bevy_ecs v0.20.0-dev (<bevy-checkout>/crates/bevy_ecs)
+    Checking bevy_math v0.20.0-dev (<bevy-checkout>/crates/bevy_math)
+    Checking bevy_ecs v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_ecs)
+    Checking bevy_math v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_math)
+    Checking glam_matrix_extras v0.4.0
+    Checking bevy_shape v0.20.0-dev (<bevy-checkout>/crates/bevy_shape)
+    Checking bevy_shape v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_shape)
+    Checking bevy_curve v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_curve)
+    Checking bevy_heavy v0.6.0
+    Checking bevy_app v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_app)
+    Checking bevy_app v0.20.0-dev (<bevy-checkout>/crates/bevy_app)
+    Checking bevy_time v0.20.0-dev (<bevy-checkout>/crates/bevy_time)
+    Checking bevy_input v0.20.0-dev (<bevy-checkout>/crates/bevy_input)
+    Checking bevy_state v0.20.0-dev (<bevy-checkout>/crates/bevy_state)
+    Checking bevy_log v0.20.0-dev (<bevy-checkout>/crates/bevy_log)
+    Checking bevy_transform v0.20.0-dev (<bevy-checkout>/crates/bevy_transform)
+    Checking bevy_time v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_time)
+    Checking bevy_log v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_log)
+    Checking bevy_transform v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_transform)
+    Checking bevy_input v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_input)
+    Checking bevy_diagnostic v0.20.0-dev (<bevy-checkout>/crates/bevy_diagnostic)
+    Checking bevy_diagnostic v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_diagnostic)
+    Checking bevy_asset v0.20.0-dev (<bevy-checkout>/crates/bevy_asset)
+    Checking bevy_internal v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_internal)
+    Checking bevy v0.20.0 (<Bevy-0.20.0-normalizado>)
+    Checking bevy_transform_interpolation v0.6.0
+    Checking avian3d v0.8.0
+    Checking bevy_internal v0.20.0-dev (<bevy-checkout>/crates/bevy_internal)
+    Checking bevy v0.20.0-dev (<bevy-checkout>)
+    Checking futebol-avian-fork-compat v0.1.0 (<workspace>/.mentor-saidas/spikes/futebol-controle-focado/codigo/avian-fork-check)
+error[E0277]: the trait bound `avian3d::PhysicsPlugins: Plugins<_>` is not satisfied
+   --> src/main.rs:6:21
+    |
+  6 |     app.add_plugins(PhysicsPlugins::default());
+    |         ----------- ^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `bevy::bevy_app::plugin::sealed::Plugins<_>` is not implemented for `avian3d::PhysicsPlugins`
+    |         |
+    |         required by a bound introduced by this call
+    |
+note: there are multiple different versions of crate `bevy_app` in the dependency graph
+   --> <bevy-checkout>/crates/bevy_app/src/plugin.rs:136:5
+    |
+136 |     pub trait Plugins<Marker> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^ this is the expected trait
+    |
+   ::: <Bevy-0.20.0-normalizado>/crates/bevy_app/src/plugin.rs:126:1
+    |
+126 | pub trait Plugins<Marker>: sealed::Plugins<Marker> {}
+    | -------------------------------------------------- this is the found trait
+...
+136 |     pub trait Plugins<Marker> {
+    |     -------------------------
+    |     |
+    |     this is the found trait
+    |     this is the found trait
+    = help: you can use `cargo tree` to explore your dependency tree
+    = help: the following other types implement trait `bevy::bevy_app::plugin::sealed::Plugins<Marker>`:
+              `()` implements `Plugins<(PluginsTupleMarker,)>`
+              `(S,)` implements `Plugins<(PluginsTupleMarker, P)>`
+              `(S0, S1)` implements `Plugins<(PluginsTupleMarker, P0, P1)>`
+              `(S0, S1, S2)` implements `Plugins<(PluginsTupleMarker, P0, P1, P2)>`
+              `(S0, S1, S2, S3)` implements `Plugins<(PluginsTupleMarker, P0, P1, P2, P3)>`
+              `(S0, S1, S2, S3, S4)` implements `Plugins<(PluginsTupleMarker, P0, P1, P2, P3, P4)>`
+              `(S0, S1, S2, S3, S4, S5)` implements `Plugins<(PluginsTupleMarker, P0, P1, P2, P3, P4, P5)>`
+              `(S0, S1, S2, S3, S4, S5, S6)` implements `Plugins<(PluginsTupleMarker, P0, P1, P2, P3, P4, P5, P6)>`
+            and 8 others
+    = note: required for `avian3d::PhysicsPlugins` to implement `Plugins<_>`
+note: required by a bound in `bevy::bevy_app::App::add_plugins`
+   --> <bevy-checkout>/crates/bevy_app/src/app.rs:642:52
+    |
+642 |     pub fn add_plugins<M>(&mut self, plugins: impl Plugins<M>) -> &mut Self {
+    |                                                    ^^^^^^^^^^ required by this bound in `App::add_plugins`
+    = note: the full name for the type has been written to '<workspace>/.mentor-saidas/spikes/futebol-controle-focado/codigo/target-avian/debug/deps/futebol_avian_fork_compat-c5031385feb75bab.long-type-17853709678746684837.txt'
+    = note: consider using `--verbose` to print the full type name to the console
+
+For more information about this error, try `rustc --explain E0277`.
+error: could not compile `futebol-avian-fork-compat` (bin "futebol-avian-fork-compat") due to 1 previous error

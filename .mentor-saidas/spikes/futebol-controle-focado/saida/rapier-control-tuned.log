@@ -1,0 +1,46 @@
+warning: patch `bevy-settings v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_settings)` was not used in the crate graph
+warning: patch `bevy_animation v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_animation)` was not used in the crate graph
+warning: patch `bevy_animation_macros v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_animation/macros)` was not used in the crate graph
+warning: patch `bevy_anti_alias v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_anti_alias)` was not used in the crate graph
+warning: patch `bevy_audio v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_audio)` was not used in the crate graph
+warning: patch `bevy_camera_controller v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_camera_controller)` was not used in the crate graph
+warning: patch `bevy_clipboard v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_clipboard)` was not used in the crate graph
+warning: patch `bevy_core_pipeline v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_core_pipeline)` was not used in the crate graph
+warning: patch `bevy_dev_tools v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_dev_tools)` was not used in the crate graph
+warning: patch `bevy_dylib v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_dylib)` was not used in the crate graph
+warning: patch `bevy_feathers v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_feathers)` was not used in the crate graph
+warning: patch `bevy_gilrs v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_gilrs)` was not used in the crate graph
+warning: patch `bevy_gizmos v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_gizmos)` was not used in the crate graph
+warning: patch `bevy_gizmos_macros v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_gizmos/macros)` was not used in the crate graph
+warning: patch `bevy_gizmos_render v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_gizmos_render)` was not used in the crate graph
+warning: patch `bevy_gltf v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_gltf)` was not used in the crate graph
+warning: patch `bevy_inspector v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_inspector)` was not used in the crate graph
+warning: patch `bevy_light v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_light)` was not used in the crate graph
+warning: patch `bevy_pbr v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_pbr)` was not used in the crate graph
+warning: patch `bevy_picking v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_picking)` was not used in the crate graph
+warning: patch `bevy_post_process v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_post_process)` was not used in the crate graph
+warning: patch `bevy_remote v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_remote)` was not used in the crate graph
+warning: patch `bevy_scene v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_scene)` was not used in the crate graph
+warning: patch `bevy_scene_macros v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_scene/macros)` was not used in the crate graph
+warning: patch `bevy_solari v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_solari)` was not used in the crate graph
+warning: patch `bevy_sprite v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_sprite)` was not used in the crate graph
+warning: patch `bevy_sprite_render v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_sprite_render)` was not used in the crate graph
+warning: patch `bevy_text v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_text)` was not used in the crate graph
+warning: patch `bevy_ui v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_ui)` was not used in the crate graph
+warning: patch `bevy_ui_render v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_ui_render)` was not used in the crate graph
+warning: patch `bevy_ui_widgets v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_ui_widgets)` was not used in the crate graph
+warning: patch `bevy_winit v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_winit)` was not used in the crate graph
+warning: patch `bevy_world_serialization v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_world_serialization)` was not used in the crate graph
+help: Check that the patched package version and available features are compatible
+      with the dependency requirements. If the patch has a different version from
+      what is locked in the Cargo.lock file, run `cargo update` to use the new
+      version. This may also occur with an optional dependency that is not enabled.
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.19s
+     Running `.mentor-saidas/spikes/futebol-controle-focado/codigo/target-rapier/debug/futebol-spike-rapier control`
+candidate=rapier version=0.37.0 mode=control fixed_hz=240 rapier_dt=1/480 substeps=4 steps=1200
+t=1.000 fixed_elapsed=1.000 hip=(angle=-0.002,motor=Some((-0.7, 300.0))) knee=(angle=-0.064,motor=None) torso=Vec3(0.0, 1.45, 0.0) thigh=Vec3(-0.00051822537, 0.8500005, 3.6417524e-18) shin=Vec3(-0.017505722, 0.30054376, -1.89988e-15) foot=Vec3(0.16558875, 0.03791013, 8.930302e-16) foot_v=Vec3(0.0, 0.0, 0.0) ball=Vec3(1.5, 0.33, 0.0) ball_v=Vec3(0.0, 0.0, 0.0)
+t=2.000 fixed_elapsed=2.000 hip=(angle=-0.477,motor=Some((-0.7, 300.0))) knee=(angle=0.416,motor=Some((0.8, 300.0))) torso=Vec3(0.0, 1.45, 0.0) thigh=Vec3(-0.13773341, 0.8834864, 4.0760903e-13) shin=Vec3(-0.29072246, 0.36743838, 3.2287498e-10) foot=Vec3(-0.10635146, 0.10569909, 1.4518312e-9) foot_v=Vec3(0.0, 0.0, 0.0) ball=Vec3(1.5, 0.33, 0.0) ball_v=Vec3(0.0, 0.0, 0.0)
+t=2.800 fixed_elapsed=2.800 hip=(angle=-0.545,motor=Some((0.8, 300.0))) knee=(angle=0.493,motor=Some((0.8, 300.0))) torso=Vec3(0.0, 1.45, 0.0) thigh=Vec3(-0.15557115, 0.89349014, 7.3312423e-13) shin=Vec3(-0.32407656, 0.38731453, -1.0522105e-9) foot=Vec3(-0.13727464, 0.12730567, 4.953533e-9) foot_v=Vec3(0.0, 0.0, 0.0) ball=Vec3(1.5, 0.33, 0.0) ball_v=Vec3(0.0, 0.0, 0.0)
+t=3.400 fixed_elapsed=3.400 hip=(angle=0.195,motor=Some((0.8, 300.0))) knee=(angle=-0.132,motor=Some((0.0, 300.0))) torso=Vec3(0.0, 1.45, 0.0) thigh=Vec3(0.05813597, 0.8556858, -2.1047082e-11) shin=Vec3(0.13194416, 0.31186745, -1.7205782e-9) foot=Vec3(0.34722456, 0.07489599, -1.4543212e-9) foot_v=Vec3(0.0, 0.0, 0.0) ball=Vec3(1.5, 0.33, 0.0) ball_v=Vec3(0.0, 0.0, 0.0)
+t=4.000 fixed_elapsed=4.000 hip=(angle=0.434,motor=Some((0.8, 300.0))) knee=(angle=-0.285,motor=Some((0.0, 300.0))) torso=Vec3(0.0, 1.45, 0.0) thigh=Vec3(0.12604763, 0.87776446, -2.7974647e-11) shin=Vec3(0.28918496, 0.35829654, -1.2390069e-9) foot=Vec3(0.5240626, 0.1407351, -1.0649951e-8) foot_v=Vec3(0.0, 0.0, 0.0) ball=Vec3(1.5, 0.33, 0.0) ball_v=Vec3(0.0, 0.0, 0.0)
+t=5.000 fixed_elapsed=5.000 hip=(angle=0.320,motor=Some((0.8, 0.0))) knee=(angle=0.152,motor=Some((0.0, 0.0))) torso=Vec3(0.0, 1.45, 0.0) thigh=Vec3(0.094387695, 0.8652346, -3.4482913e-11) shin=Vec3(0.30251184, 0.35784245, 2.7883423e-10) foot=Vec3(0.59435344, 0.22620165, -8.292455e-9) foot_v=Vec3(0.0, 0.0, 0.0) ball=Vec3(1.5, 0.33, 0.0) ball_v=Vec3(0.0, 0.0, 0.0)

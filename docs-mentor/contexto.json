@@ -428,7 +428,7 @@
     {
       "nome": "bevy",
       "papel": "Motor de jogo ECS e renderizacao 3D",
-      "versao": "0.15",
+      "versao": "0.20.0-dev",
       "padrao": "docs-mentor/padroes-de-stack/bevy.md",
       "adotada_em": "19/10/26 08:32",
       "adr": null,
@@ -605,10 +605,10 @@
   "contagens": {
     "_gerado_por_script": true,
     "tarefas_concluidas": 3,
-    "tarefas_abertas": 0,
-    "tarefas_no_ciclo": 0,
-    "tarefas_na_reserva": 0,
-    "validacoes_pendentes": 0,
+    "tarefas_abertas": 2,
+    "tarefas_no_ciclo": 1,
+    "tarefas_na_reserva": 1,
+    "validacoes_pendentes": 1,
     "requisitos_total": 3,
     "requisitos_implementados": 0,
     "requisitos_pendentes": 3,
@@ -618,7 +618,7 @@
     "tarefas_desde_revisao_geral": 3,
     "adrs": 1,
     "ferramentas_sem_padrao": 0,
-    "campos_nulos_do_contexto": 49,
+    "campos_nulos_do_contexto": 47,
     "divida_tecnica_com_gatilho_vencido": null
   },
   "auditoria": {
@@ -635,8 +635,12 @@
   },
   "laboratorio": {
     "_leia": "Onde o experimento vive e o que dele chega ao produto (processos/laboratorio.md). caminhos null = nao declarado; [] = o projeto nao tem laboratorio. Com caminhos declarados, o finalizar de SPIKE recusa codigo mudado fora deles.",
-    "caminhos": null,
-    "saidas": null,
+    "caminhos": [
+      ".mentor-saidas/spikes/futebol-controle-focado/codigo/**"
+    ],
+    "saidas": [
+      ".mentor-saidas/spikes/futebol-controle-focado/saida/**"
+    ],
     "saidas_nota": "Onde a saida do experimento cai. O doctor avisa se o git guardaria: saida de experimento costuma levar dado real.",
     "chaves": [],
     "chaves_forma": "{ nome, onde, padrao: 'desligada', dono, remover_em: 'DD/MM/AA' ou null, teste: 'arquivo > nome do teste com a chave desligada' }",

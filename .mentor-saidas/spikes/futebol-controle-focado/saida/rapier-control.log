@@ -1,0 +1,21 @@
+warning: fields `hip_joint` and `knee_joint` are never read
+  --> src/main.rs:16:5
+   |
+10 | struct Rig {
+   |        --- fields in this struct
+...
+16 |     hip_joint: Entity,
+   |     ^^^^^^^^^
+17 |     knee_joint: Entity,
+   |     ^^^^^^^^^^
+   |
+   = note: `Rig` has a derived impl for the trait `Clone`, but this is intentionally ignored during dead code analysis
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+candidate=rapier version=0.37.0 mode=control fixed_hz=240 rapier_dt=1/480 substeps=4 steps=1200
+t=1.000 torso=Vec3(-1.2511733e-5, 1.45, -4.308116e-13) thigh=Vec3(4.7136604e-5, 0.8499997, 4.8376894e-8) shin=Vec3(3.7277674e-5, 0.29999968, 1.7505518e-7) foot=Vec3(0.19998638, 0.04995861, 1.6199141e-7) foot_v=Vec3(0.0, 0.0, 0.0) ball=Vec3(5.0, -0.896598, 0.0) ball_v=Vec3(0.0, 0.0, 0.0)
+t=2.000 torso=Vec3(-0.02056185, 1.4489403, 5.0633955e-11) thigh=Vec3(-0.00041206268, 0.8507202, -1.5802483e-8) shin=Vec3(-0.011690928, 0.30091134, -5.569568e-8) foot=Vec3(0.18772244, 0.050442867, -8.3760554e-8) foot_v=Vec3(0.0, 0.0, 0.0) ball=Vec3(5.0, -4.5758123, 0.0) ball_v=Vec3(0.0, 0.0, 0.0)
+t=2.800 torso=Vec3(-0.023071373, 1.4486648, 5.1312087e-11) thigh=Vec3(0.00012927245, 0.85088414, -7.1929303e-9) shin=Vec3(-0.011962847, 0.30110195, -2.4692032e-8) foot=Vec3(0.18735097, 0.050554503, -3.413781e-8) foot_v=Vec3(0.0, 0.0, 0.0) ball=Vec3(5.0, -9.284613, 0.0) ball_v=Vec3(0.0, 0.0, 0.0)
+t=3.400 torso=Vec3(0.011198219, 1.4496859, 1.0938248e-10) thigh=Vec3(0.0016730556, 0.85024476, -1.807765e-11) shin=Vec3(0.008740896, 0.30033308, -4.509991e-9) foot=Vec3(0.2085354, 0.050166853, 1.1106015e-8) foot_v=Vec3(0.0, 0.0, 0.0) ball=Vec3(5.0, -13.84598, 0.0) ball_v=Vec3(0.0, 0.0, 0.0)
+t=4.000 torso=Vec3(0.024548842, 1.4484876, 1.6530774e-10) thigh=Vec3(-0.004993485, 0.85084426, 6.9120765e-11) shin=Vec3(0.0017063083, 0.300933, -9.816576e-10) foot=Vec3(0.20112461, 0.050468452, -1.8184974e-8) foot_v=Vec3(0.0, 0.0, 0.0) ball=Vec3(5.0, -19.290445, 0.0) ball_v=Vec3(0.0, 0.0, 0.0)
+t=5.000 torso=Vec3(0.02629687, 1.4482636, 1.5340745e-10) thigh=Vec3(-0.018436462, 0.85091436, -3.9976775e-10) shin=Vec3(-0.024320573, 0.30096167, -1.1014893e-9) foot=Vec3(0.17508279, 0.050485205, -5.8079266e-9) foot_v=Vec3(0.0, 0.0, 0.0) ball=Vec3(5.0, -30.327461, 0.0) ball_v=Vec3(0.0, 0.0, 0.0)

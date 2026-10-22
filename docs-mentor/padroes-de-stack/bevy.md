@@ -1,10 +1,11 @@
 # bevy
 
-Papel no projeto: Motor de jogo ECS, agendamento de sistemas e renderização 3D · Versao: 0.15 (local ../bevy)
+Papel no projeto: Motor de jogo ECS, agendamento de sistemas e renderização 3D · Versao: 0.20.0-dev (fork local em ../bevy)
 
 ## Decidido
 
 - Execute a física no agendamento `FixedUpdate` configurado a 240 Hz (`Time::<Fixed>::from_hz(240.0)`)
+- Sistemas do jogador articulado que interagem com a bola compartilham a mesma cadência e o fator de tempo da simulação; nenhum solver separado aplica um segundo impulso à bola.
 - Use `overstep_fraction_f64()` no `Update` para interpolação suave da posição e rotação dos visuais 3D
 - Represente o estado da simulação como Resources (`RoomSimulationState`, `BallVisualMaterials`) e componentes ECS específicos
 - Isole a lógica de física pura (`src/physics/`) sem dependências diretas de Bevy para permitir execução headless ultrarrápida via CLI
@@ -30,4 +31,4 @@ App::new()
 
 ## Revisar quando
 
-- Na atualização de versão do Bevy (ex.: Bevy 0.16+).
+- O fork local do Bevy mudar de revisão ou sair da linha `0.20.0-dev`; conferir APIs e compatibilidade de plugins antes de atualizar este padrão.

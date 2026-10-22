@@ -1,0 +1,185 @@
+warning: patch `bevy-settings v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_settings)` was not used in the crate graph
+warning: patch `bevy_animation v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_animation)` was not used in the crate graph
+warning: patch `bevy_animation_macros v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_animation/macros)` was not used in the crate graph
+warning: patch `bevy_anti_alias v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_anti_alias)` was not used in the crate graph
+warning: patch `bevy_audio v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_audio)` was not used in the crate graph
+warning: patch `bevy_camera_controller v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_camera_controller)` was not used in the crate graph
+warning: patch `bevy_clipboard v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_clipboard)` was not used in the crate graph
+warning: patch `bevy_core_pipeline v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_core_pipeline)` was not used in the crate graph
+warning: patch `bevy_dev_tools v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_dev_tools)` was not used in the crate graph
+warning: patch `bevy_dylib v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_dylib)` was not used in the crate graph
+warning: patch `bevy_feathers v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_feathers)` was not used in the crate graph
+warning: patch `bevy_gilrs v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_gilrs)` was not used in the crate graph
+warning: patch `bevy_gizmos v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_gizmos)` was not used in the crate graph
+warning: patch `bevy_gizmos_macros v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_gizmos/macros)` was not used in the crate graph
+warning: patch `bevy_gizmos_render v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_gizmos_render)` was not used in the crate graph
+warning: patch `bevy_gltf v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_gltf)` was not used in the crate graph
+warning: patch `bevy_inspector v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_inspector)` was not used in the crate graph
+warning: patch `bevy_light v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_light)` was not used in the crate graph
+warning: patch `bevy_pbr v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_pbr)` was not used in the crate graph
+warning: patch `bevy_picking v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_picking)` was not used in the crate graph
+warning: patch `bevy_post_process v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_post_process)` was not used in the crate graph
+warning: patch `bevy_remote v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_remote)` was not used in the crate graph
+warning: patch `bevy_scene v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_scene)` was not used in the crate graph
+warning: patch `bevy_scene_macros v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_scene/macros)` was not used in the crate graph
+warning: patch `bevy_solari v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_solari)` was not used in the crate graph
+warning: patch `bevy_sprite v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_sprite)` was not used in the crate graph
+warning: patch `bevy_sprite_render v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_sprite_render)` was not used in the crate graph
+warning: patch `bevy_text v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_text)` was not used in the crate graph
+warning: patch `bevy_ui v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_ui)` was not used in the crate graph
+warning: patch `bevy_ui_render v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_ui_render)` was not used in the crate graph
+warning: patch `bevy_ui_widgets v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_ui_widgets)` was not used in the crate graph
+warning: patch `bevy_winit v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_winit)` was not used in the crate graph
+warning: patch `bevy_world_serialization v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_world_serialization)` was not used in the crate graph
+help: Check that the patched package version and available features are compatible
+      with the dependency requirements. If the patch has a different version from
+      what is locked in the Cargo.lock file, run `cargo update` to use the new
+      version. This may also occur with an optional dependency that is not enabled.
+   Compiling pin-project-lite v0.2.17
+   Compiling parking v2.2.1
+   Compiling futures-core v0.3.34
+   Compiling cfg-if v1.0.5
+   Compiling serde_core v1.0.229
+   Compiling libm v0.2.16
+   Compiling crossbeam-utils v0.8.23
+   Compiling futures-io v0.3.34
+   Compiling fastrand v2.5.0
+   Compiling foldhash v0.2.0
+   Compiling bytemuck v1.25.2
+   Compiling libc v0.2.191
+   Compiling smallvec v1.16.3
+   Compiling slab v0.4.12
+   Compiling event-listener v5.4.2
+   Compiling spin v0.12.3
+   Compiling thiserror v2.0.21
+   Compiling typeid v1.0.3
+   Compiling futures-lite v2.6.1
+   Compiling thread_local v1.1.10
+   Compiling downcast-rs v2.0.2
+   Compiling log v0.4.34
+   Compiling derive_more v2.1.1
+   Compiling atomic-waker v1.1.2
+   Compiling event-listener-strategy v0.5.4
+   Compiling arrayvec v0.7.8
+   Compiling async-task v4.7.1
+   Compiling disqualified v1.1.0
+   Compiling inventory v0.3.25
+   Compiling bevy_ptr v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_ptr)
+   Compiling slotmap v1.1.1
+   Compiling bumpalo v3.20.3
+   Compiling fixedbitset v0.5.7
+   Compiling nonmax v0.5.5
+   Compiling concurrent-queue v2.5.0
+   Compiling crossbeam-queue v0.3.14
+   Compiling once_cell v1.21.4
+   Compiling safe_arch v1.2.0
+   Compiling async-channel v2.5.0
+   Compiling regex-syntax v0.8.11
+   Compiling tracing-core v0.1.36
+   Compiling linux-raw-sys v0.12.1
+   Compiling crossbeam-channel v0.5.17
+   Compiling piper v0.2.5
+   Compiling typewit v1.15.2
+   Compiling rawpointer v0.2.1
+   Compiling byteorder v1.5.0
+   Compiling lazy_static v1.5.1
+   Compiling either v1.19.0
+   Compiling wide v1.7.1
+   Compiling tracing v0.1.44
+   Compiling async-executor v1.14.0
+   Compiling blocking v1.7.0
+   Compiling num-traits v0.2.19
+   Compiling const_panic v0.2.17
+   Compiling tracing-log v0.2.0
+   Compiling hash32 v0.3.1
+   Compiling sharded-slab v0.1.7
+   Compiling matrixmultiply v0.3.11
+   Compiling async-lock v3.4.2
+   Compiling const-fnv1a-hash v1.1.0
+   Compiling cpufeatures v0.3.1
+   Compiling constant_time_eq v0.4.2
+   Compiling typenum v1.20.1
+   Compiling futures-task v0.3.34
+   Compiling nu-ansi-term v0.50.3
+   Compiling getrandom v0.4.3
+   Compiling approx v0.5.1
+   Compiling regex-automata v0.4.18
+   Compiling num-complex v0.4.6
+   Compiling num-integer v0.1.47
+   Compiling stable_deref_trait v1.2.1
+   Compiling async-fs v2.2.0
+   Compiling futures-util v0.3.34
+   Compiling heapless v0.8.0
+   Compiling stackfuture v0.3.1
+   Compiling blake3 v1.8.7
+   Compiling async-broadcast v0.7.2
+   Compiling num-rational v0.4.2
+   Compiling atomicow v1.2.0
+   Compiling ordered-float v5.5.0
+   Compiling ena v0.14.4
+   Compiling rstar v0.13.0
+   Compiling static_assertions v1.1.0
+   Compiling profiling v1.0.18
+   Compiling hashbrown v0.17.1
+   Compiling bitflags v2.13.2
+   Compiling serde v1.0.229
+   Compiling glam v0.33.12
+   Compiling erased-serde v0.4.10
+   Compiling uuid v1.28.0
+   Compiling nix v0.31.3
+   Compiling rustix v1.1.5
+   Compiling ron v0.12.2
+   Compiling bevy_platform v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_platform)
+   Compiling indexmap v2.14.2
+   Compiling bevy_tasks v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_tasks)
+   Compiling ctrlc v3.5.2
+   Compiling bevy_utils v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_utils)
+   Compiling matchers v0.2.0
+   Compiling tracing-subscriber v0.3.23
+   Compiling polling v3.11.0
+   Compiling async-io v2.6.0
+   Compiling simba v0.10.2
+   Compiling bevy_reflect v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_reflect)
+   Compiling nalgebra v0.35.0
+   Compiling bevy_ecs v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_ecs)
+   Compiling bevy_math v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_math)
+   Compiling bevy_shape v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_shape)
+   Compiling glamx v0.3.1
+   Compiling parry3d v0.31.1
+   Compiling rapier3d v0.36.1
+   Compiling bevy_app v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_app)
+   Compiling bevy_time v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_time)
+   Compiling bevy_state v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_state)
+   Compiling bevy_log v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_log)
+   Compiling bevy_transform v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_transform)
+   Compiling bevy_input v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_input)
+   Compiling bevy_diagnostic v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_diagnostic)
+   Compiling bevy_asset v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_asset)
+   Compiling bevy_internal v0.20.0 (<Bevy-0.20.0-normalizado>/crates/bevy_internal)
+   Compiling bevy v0.20.0 (<Bevy-0.20.0-normalizado>)
+   Compiling bevy_rapier3d v0.37.0
+   Compiling futebol-spike-rapier v0.1.0 (<workspace>/.mentor-saidas/spikes/futebol-controle-focado/codigo/rapier)
+warning: fields `hip_joint` and `knee_joint` are never read
+  --> src/main.rs:16:5
+   |
+10 | struct Rig {
+   |        --- fields in this struct
+...
+16 |     hip_joint: Entity,
+   |     ^^^^^^^^^
+17 |     knee_joint: Entity,
+   |     ^^^^^^^^^^
+   |
+   = note: `Rig` has a derived impl for the trait `Clone`, but this is intentionally ignored during dead code analysis
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `futebol-spike-rapier` (bin "futebol-spike-rapier") generated 1 warning
+    Finished `dev` profile [unoptimized] target(s) in 43.39s
+     Running `.mentor-saidas/spikes/futebol-controle-focado/codigo/target-rapier/debug/futebol-spike-rapier contact`
+candidate=rapier version=0.37.0 mode=contact fixed_hz=240 rapier_dt=1/480 substeps=4 steps=1200
+t=1.000 torso=Vec3(-1.2511733e-5, 1.45, -4.308116e-13) thigh=Vec3(4.7136604e-5, 0.8499997, 4.8376894e-8) shin=Vec3(3.7277674e-5, 0.29999968, 1.7505518e-7) foot=Vec3(0.19998638, 0.04995861, 1.6199141e-7) foot_v=Vec3(0.0, 0.0, 0.0) ball=Vec3(0.62, 0.15993847, 0.0) ball_v=Vec3(0.0, 0.0, 0.0)
+t=2.000 torso=Vec3(-0.02056185, 1.4489403, 5.0633955e-11) thigh=Vec3(-0.00041206268, 0.8507202, -1.5802483e-8) shin=Vec3(-0.011690928, 0.30091134, -5.569568e-8) foot=Vec3(0.18772244, 0.050442867, -8.3760554e-8) foot_v=Vec3(0.0, 0.0, 0.0) ball=Vec3(0.62, 0.15993711, 0.0) ball_v=Vec3(0.0, 0.0, 0.0)
+t=2.800 torso=Vec3(-0.023071373, 1.4486648, 5.1312087e-11) thigh=Vec3(0.00012927245, 0.85088414, -7.1929303e-9) shin=Vec3(-0.011962847, 0.30110195, -2.4692032e-8) foot=Vec3(0.18735097, 0.050554503, -3.413781e-8) foot_v=Vec3(0.0, 0.0, 0.0) ball=Vec3(0.62, 0.15993711, 0.0) ball_v=Vec3(0.0, 0.0, 0.0)
+t=3.400 torso=Vec3(0.011198219, 1.4496859, 1.0938248e-10) thigh=Vec3(0.0016730556, 0.85024476, -1.807765e-11) shin=Vec3(0.008740896, 0.30033308, -4.509991e-9) foot=Vec3(0.2085354, 0.050166853, 1.1106015e-8) foot_v=Vec3(0.0, 0.0, 0.0) ball=Vec3(0.62, 0.15993711, 0.0) ball_v=Vec3(0.0, 0.0, 0.0)
+t=4.000 torso=Vec3(0.024548842, 1.4484876, 1.6530774e-10) thigh=Vec3(-0.004993485, 0.85084426, 6.9120765e-11) shin=Vec3(0.0017063083, 0.300933, -9.816576e-10) foot=Vec3(0.20112461, 0.050468452, -1.8184974e-8) foot_v=Vec3(0.0, 0.0, 0.0) ball=Vec3(0.62, 0.15993711, 0.0) ball_v=Vec3(0.0, 0.0, 0.0)
+t=5.000 torso=Vec3(0.02629687, 1.4482636, 1.5340745e-10) thigh=Vec3(-0.018436462, 0.85091436, -3.9976775e-10) shin=Vec3(-0.024320573, 0.30096167, -1.1014893e-9) foot=Vec3(0.17508279, 0.050485205, -5.8079266e-9) foot_v=Vec3(0.0, 0.0, 0.0) ball=Vec3(0.62, 0.15993711, 0.0) ball_v=Vec3(0.0, 0.0, 0.0)

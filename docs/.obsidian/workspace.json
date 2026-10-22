@@ -13,12 +13,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/01 - Controle focado/5.2 - Movimento articulado dos personagens - técnicas, dados e roteiro de pesquisa.md",
+                "file": "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/01 - Controle focado/6.2 - Síntese técnica para implementação.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "5.2 - Movimento articulado dos personagens - técnicas, dados e roteiro de pesquisa"
+              "title": "6.2 - Síntese técnica para implementação"
             }
           }
         ]
@@ -190,14 +190,30 @@
   },
   "active": "97568156d8cdf0bf",
   "lastOpenFiles": [
+    "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/01 - Controle focado/6.1 - Pesquisa técnica do controle focado.md",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/01 - Controle focado/6.0 - Roteiro da pesquisa técnica.md",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/01 - Controle focado/5.2 - Movimento articulado dos personagens - técnicas, dados e roteiro de pesquisa.md",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/01 - Controle focado/00 - Jogabilidade e fases.md",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/01 - Controle focado/6.2 - Síntese técnica para implementação.md",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/00 - Base compartilhada/5.1 - Interações da bola com o corpo humano e a trave.md",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-bolas/Basquete/processo-de-pequisa-basquete.md",
+    "Pesquisas/pesquisas-iniciais-racunhos/processso-pesquisa/01-avaliacao-dos-relatorios.md",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-bolas/boliche/4 - sinteze variaveis e funcoes - bolich.md",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Tênis de campo/01 - Interação física da raquete, braço e bola.md",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-modos/00 - Índice de interações físicas por modo.md",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Tênis de mesa/01 - Interação física da raquete, braço e bola.md",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Beisebol/01 - Interação física do taco, mãos e bola.md",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Basquete/01 - Interação física da mão, braço e bola.md",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-modos/01 - Modelo de pesquisa por modo de jogo.md",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Basquete",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Beisebol",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Tênis de campo",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Tênis de mesa",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/02 - Controle livre do corpo inteiro/01 - Pesquisa técnica do controle livre do corpo inteiro.md",
+    "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/02 - Controle livre do corpo inteiro/00 - Escopo inicial.md",
     "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/00 - Organização dos modos.md",
     "Pesquisas/pesquisas-estruturadas/pesquisa-modos/00 - Roteiro geral de pesquisa por modo de jogo.md",
-    "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/01 - Controle focado/5.2 - Movimento articulado dos personagens - técnicas, dados e roteiro de pesquisa.md",
-    "Pesquisas/pesquisas-estruturadas/pesquisa-modos/01 - Modelo de pesquisa por modo de jogo.md",
-    "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/02 - Controle livre do corpo inteiro/01 - Pesquisa técnica do controle livre do corpo inteiro.md",
-    "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/00 - Base compartilhada/5.1 - Interações da bola com o corpo humano e a trave.md",
     "Pesquisas/pesquisas-estruturadas/pesquisa-bolas/Futebol de campo/5 - Interações físicas e animação dos personagens/5.1 - Interações da bola com o corpo humano e a trave.md",
-    "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/02 - Controle livre do corpo inteiro/00 - Escopo inicial.md",
     "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/02 - Controle livre do corpo inteiro",
     "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/01 - Controle focado",
     "Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/00 - Base compartilhada",
@@ -209,22 +225,6 @@
     "Pesquisas/pesquisas-estruturadas/pesquisa-bolas/Futebol de campo/5-interacoes-corpo-humano-e-trave.md",
     "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/7 - Super Ball/Alteraçoes feitas.md",
     "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/7 - Super Ball/Ficha técnica e auditoria no código - Super Ball.md",
-    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/7 - Super Ball/7 - Super Ball.md",
-    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/7 - Super Ball",
-    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/6 - Bola de Beisebol/Ficha técnica e auditoria no código - Beisebol.md",
-    "DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura/Parte I — Principios Fundamentais e Arquitetura Geral do Motor.md",
-    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/6 - Bola de Beisebol/Alteraçoes feitas.md",
-    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/6 - Bola de Beisebol/6 - Bola de Beisebol.md",
-    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/6 - Bola de Beisebol",
-    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/9 - Bola de Volei Indoor/9 - Bola de Volei Indoor.md",
-    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/9 - Bola de Volei Indoor/Ficha técnica e auditoria no código - Volei.md",
-    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/1- Bola de Futebol de Campo/Ficha técnica e auditoria no código - Futebol de campo.md",
-    "Pesquisas/pesquisas-estruturadas/pesquisa-bolas/boliche/4 - sinteze variaveis e funcoes - bolich.md",
-    "Pesquisas/pesquisas-estruturadas/pesquisa-bolas/boliche/3 - Sinteze caracteristicas.md",
-    "Pesquisas/pesquisas-estruturadas/pesquisa-bolas/boliche/1 - levantamento - boliche.md",
-    "Pesquisas/pesquisas-estruturadas/pesquisa-bolas/boliche/2 - caracteristicas de fisica - boliche.md",
-    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/4 - Bola de Tenis de Campo/Ficha técnica e auditoria no código - Tenis.md",
-    "Pesquisas/pesquisas-estruturadas/pesquisa-bolas/boliche",
-    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/9 - Bola de Volei Indoor"
+    "DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/7 - Super Ball/7 - Super Ball.md"
   ]
 }
