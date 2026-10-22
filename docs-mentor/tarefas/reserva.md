@@ -7,4 +7,4 @@
 
 | ID | Titulo | Fatia | Tipo | Valor | Esforco H/IA | Origem |
 |---|---|---|---|---|---|---|
-| `TASK-CHORE-002` | Migrar o projeto para Bevy 0.20.0 estável e reparar incompatibilidades | 1/2 de TASK-CHORE-001 | CHORE | importante | M/G | titulo-autossuficiente |
+| | Nada guardado | | | | | |
