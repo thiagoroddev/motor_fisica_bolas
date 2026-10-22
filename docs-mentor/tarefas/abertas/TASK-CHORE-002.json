@@ -1,0 +1,235 @@
+{
+  "id": "TASK-CHORE-002",
+  "revisao_incremental_requerida": false,
+  "tipo": "CHORE",
+  "titulo": "Migrar o projeto para Bevy 0.20.0 estável e reparar incompatibilidades",
+  "fatia_de": "TASK-CHORE-001",
+  "estado": "aberta",
+  "cerimonia": "Strict",
+  "perfil": "completo",
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "G"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "reserva",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "21/10/26 21:20",
+  "iniciada_em": null,
+  "commit_base": null,
+  "concluida_em": null,
+  "plano": {
+    "muda": [
+      "Cargo.toml — trocar path local por dependência do registry Bevy 0.20.0.",
+      "Cargo.lock — regenerar resolução da dependência estável.",
+      "src/main.rs — somente incompatibilidades diretas demonstradas pela compilação; se o alcance exceder este arquivo ou alterar comportamento, replanejar.",
+      "docs-mentor/contexto.json — atualizar versão Bevy pelo comando Mentor.",
+      "docs-mentor/contexto.md — regenerar vista pelo Mentor.",
+      "docs-mentor/padroes-de-stack/bevy.md — atualizar origem/versão e gatilho de revisão, preservando invariantes existentes.",
+      "docs-mentor/decisoes/2026-10-21--bevy-0-20-estavel.md — nova ADR Strict.",
+      "docs-mentor/rascunhos/planejamentos/futebol-controle-focado/README.md — addendum de status e fronteira do SPIKE.",
+      "docs-mentor/tarefas/abertas/TASK-CHORE-002.json e .md — plano aprovado, gates, relato e validação."
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "O manifesto declara Bevy 0.20.0 estável e o lockfile resolve o pacote oficial do registry nessa versão, sem depender diretamente de ../bevy.",
+        "teste": "cargo tree --locked -i bevy; cargo tree --locked -d; conferir origem e versão do pacote bevy em Cargo.lock.",
+        "evidencia": null
+      },
+      {
+        "texto": "Os gates automáticos de tipos, lint, testes e build declarados pelo projeto passam após a migração; falhas são corrigidas ou o plano volta ao Portão 1 se exigirem escopo novo.",
+        "teste": "node mentor.mjs task gates TASK-CHORE-002",
+        "evidencia": null
+      },
+      {
+        "texto": "O diff não altera solver, perfis, constantes físicas ou controles do gameplay e não inclui dependências de corpo articulado; o padrão e a ADR registram a versão e a origem escolhidas.",
+        "teste": "node mentor.mjs verificar e revisão do diff da TASK-CHORE-002",
+        "evidencia": null
+      },
+      {
+        "texto": "A aplicação abre, mantém sala/HUD, alterna as bolas e permite observar visualmente a queda e o contato do lançamento padrão; a validação é confirmada pelo usuário após a inspeção interativa.",
+        "teste": "cargo run — roteiro manual da seção 7 do plano.",
+        "evidencia": null
+      }
+    ],
+    "impacto": "Mudança da fonte e resolução da dependência central Bevy, possível correção localizada da chamada direta em src/main.rs, lockfile e documentação técnica. O cache continua em ../bevy/target no SSD e a física customizada permanece sob sua autoridade atual.",
+    "riscos": [
+      "A API do release pode não conter as mudanças dos 174 commits exclusivos da linha local; correções fora de src/main.rs ou com impacto de comportamento exigem replanejamento.",
+      "Diferenças de renderização ou entrada podem aparecer apenas em execução interativa.",
+      "Uma dependência Bevy vinda do tag Git e outra do registry poderia criar identidades de crate duplicadas; a opção recomendada evita misturar fontes.",
+      "A primeira compilação pode aumentar o cache no SSD; no levantamento atual há 342 GiB livres no volume."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Foi pedido migrar para stable e corrigir o que quebrar. Proponho trocar apenas a fonte/versionamento do motor e reparar incompatibilidades comprovadas, atualizando lockfile, padrão, contexto e ADR por ser decisão estrutural. O escopo não altera solver ou gameplay, não adiciona dependências e preserva o cache no SSD.",
+    "versao": 2,
+    "decisoes_aplicaveis": {
+      "motivo_ausencia": "A única ADR vigente trata organização de pesquisas e não decide a origem do Bevy. O padrão de stack Bevy aplica-se e será atualizado; esta tarefa criará a ADR específica após aprovação.",
+      "itens": []
+    },
+    "reuso": {
+      "existentes": [
+        "Cargo.toml e Cargo.lock do produto para resolução e pinagem reproduzível.",
+        ".cargo/config.toml e ../bevy/target para manter o cache no SSD.",
+        "src/main.rs como único importador direto de Bevy identificado na inspeção inicial.",
+        "docs-mentor/padroes-de-stack/bevy.md com cadência 240 Hz, interpolação e autoridade do solver.",
+        "Gates de tipos, lint, testes e build declarados em docs-mentor/contexto.json.",
+        "README.md para controles e fluxo de validação manual da aplicação 3D."
+      ],
+      "novos": [
+        {
+          "artefato": "ADR da decisão de depender do Bevy 0.20.0 estável pelo crates.io.",
+          "local": "docs-mentor/decisoes/2026-10-21--bevy-0-20-estavel.md",
+          "motivo": "Registrar a troca arquitetural de fonte, alternativas, consequências e política de reversão."
+        }
+      ],
+      "motivo_sem_reuso": null
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "Exige análise de impacto, comparação de alternativas e plano de execução arquivo por arquivo antes da migração.",
+          "origem": ".mentor/skills/planejamento/SKILL.md"
+        },
+        {
+          "nome": "consistencia-do-projeto",
+          "motivo": "Verificar ADRs e preservar os contratos de stack vigentes.",
+          "origem": ".agents/skills/consistencia-do-projeto/SKILL.md"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "planejamento",
+          "motivo": "A execução segue os limites de escopo, os gates e o retorno ao Portão 1 se a incompatibilidade pedir mudança material.",
+          "origem": ".mentor/processos/planejamento.md"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "complexidade": "alta",
+        "dimensao_dominante": "incerteza",
+        "justificativa": "O release e o checkout local divergem em 219 commits exclusivos combinados; a extensão real da quebra de API e de runtime só aparece contra o pacote estável.",
+        "perfil_modelo": "avancado",
+        "effort": "alto"
+      },
+      "execucao": {
+        "complexidade": "alta",
+        "dimensao_dominante": "validacao_discriminatoria",
+        "justificativa": "O sucesso depende de gates automáticos e observação visual interativa; compilação isolada não confirma o comportamento da janela e dos controles.",
+        "perfil_modelo": "avancado",
+        "effort": "alto"
+      }
+    },
+    "documentos_herdados": [
+      "README.md",
+      ".cargo/config.toml",
+      ".mentor/processos/planejamento.md",
+      ".mentor/processos/analise-de-impacto.md",
+      ".mentor/processos/teste.md"
+    ],
+    "pedido_original": "então é só atualizar, o que quebrar conserta, só não queria perder progresso, então tudo tem que estar comitado enviado pra main e github pra poder ser restaurado.",
+    "solucao_sugerida": "Migrar o produto do checkout local Bevy 0.20.0-dev para a versão estável oficial 0.20.0 e corrigir as incompatibilidades comprovadas, depois de preservar o estado atual no GitHub.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Usar o pacote Bevy 0.20.0 publicado no crates.io com requisito semver 0.20.0 e resolução guardada em Cargo.lock; licença MIT OR Apache-2.0.",
+        "pegaria_o_caso": "Sim. Seleciona o release estável oficial e dá ao Cargo uma única origem de registry para o motor e seus componentes, alinhada à versão esperada pelos plugins publicados.",
+        "custo": "Pode expor incompatibilidades entre o release e os 174 commits exclusivos do checkout local; exige build, correções localizadas e validação visual."
+      },
+      {
+        "pratica": "Apontar para o tag oficial v0.20.0 do repositório Bevy via Git; mesma licença MIT OR Apache-2.0.",
+        "pegaria_o_caso": "Sim quanto ao código do release, mas não oferece benefício sobre o pacote publicado no caso atual.",
+        "custo": "Fonte Git pode criar identidade de pacote diferente das dependências Bevy resolvidas pelo registry; unificar crates possivelmente exigiria patches e manutenção adicional."
+      },
+      {
+        "pratica": "Manter o caminho local ../bevy na linha main 0.20.0-dev; clone oficial também sob MIT OR Apache-2.0.",
+        "pegaria_o_caso": "Preservaria a situação que compila hoje, mas não atende à intenção explícita de usar a versão estável publicada.",
+        "custo": "Mantém acoplamento a checkout externo e a uma linha divergente do tag estável; plugins podem resolver identidades Bevy incompatíveis."
+      }
+    ],
+    "problema_canonico": "Migração de fonte e versão de dependência Rust/Cargo entre uma linha de desenvolvimento divergente e um release estável, com risco de incompatibilidade de API e identidade de pacote.",
+    "discordancia": {
+      "o_que_faria_diferente": "Usaria o pacote estável publicado no registry em vez de apontar para um tag Git ou continuar consumindo main local; manteria uma única origem para Bevy e seus componentes.",
+      "o_que_preocupa": "O checkout main tem 174 commits que não estão no tag estável e o tag tem 45 commits exclusivos. Portanto a troca pode revelar diferenças reais de API e runtime, não apenas mudar o texto da versão.",
+      "o_que_existe_pronto_80_por_cento": "O próprio Bevy 0.20.0 publicado fornece ECS, agendamento e renderização do produto; Cargo resolve e trava a árvore. Não é necessário construir ou substituir o motor."
+    },
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "Distribuição do release Bevy 0.20.0 por crates.io, oficial e publicada; selecionada.",
+        "Distribuição do release Bevy 0.20.0 pelo tag oficial v0.20.0 do Git; descartada porque não acrescenta benefício ao pacote publicado neste projeto.",
+        "Consumo de Bevy pelo caminho de um clone upstream main em desenvolvimento; descartado porque não é o release estável que o operador pediu."
+      ],
+      "motivo_descarte": "As alternativas comparadas são fontes oficiais do mesmo motor, não engines substitutas. A opção Git foi descartada por maior complexidade de identidade/patches sem benefício; a linha main foi descartada por não ser estável e divergir do tag. Nenhuma engine diferente foi avaliada porque o problema não pede troca de motor.",
+      "o_que_resta_construir": "Nenhum runtime ou solver de engine. Apenas a migração do manifesto/lock, eventuais adaptações localizadas provadas pelo build e a atualização dos registros técnicos."
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "Bevy 0.20.0 oficial no crates.io, Cargo.lock e os gates já declarados pelo projeto.",
+      "custo_estimado": "Sem estimativa em semanas: não existe plano de implementar uma engine substituta. O custo observável desta tarefa é compilar, reparar incompatibilidades concretas e validar a janela interativa.",
+      "dependencias_ou_infra": "Nenhuma dependência nova. Resolução do crates.io; cache existente em ../bevy/target no SSD.",
+      "tempo_substituido": "Não aplicável: a tarefa não substitui semanas de desenvolvimento de uma engine ou de física própria."
+    },
+    "restricoes_reavaliadas": [
+      {
+        "restricao": "O produto usa Bevy 0.20.0-dev por dependência path para ../bevy.",
+        "onde_foi_escrita": "Cargo.toml e docs-mentor/padroes-de-stack/bevy.md",
+        "o_que_elimina_nesta_tarefa": "A adoção do pacote oficial estável como origem do runtime.",
+        "reconfirmada": true,
+        "porque": "O operador pediu migrar para a versão estável após preservar o progresso no remoto."
+      },
+      {
+        "restricao": "O cache do Cargo é dirigido para ../bevy/target.",
+        "onde_foi_escrita": ".cargo/config.toml e README.md",
+        "o_que_elimina_nesta_tarefa": "A mudança do diretório de build ou cópia para /tmp.",
+        "reconfirmada": true,
+        "porque": "O cache está no SSD e será mantido; o usuário quer executar no SSD."
+      }
+    ],
+    "meio_de_validacao": {
+      "tipo": "prototipo",
+      "meio": "passos",
+      "o_teste_cobre": "Resolução do pacote estável, compilação/lint/testes/build já declarados e comportamento visual básico da aplicação 3D após a troca.",
+      "por_que_nao_basta": "Uma compilação verde não comprova que janela, materiais, controles e simulação continuam visíveis e interativos.",
+      "porque_nao_automatizado": "O operador pediu validação interativa; movimento, renderização, alternância de bolas e quique precisam ser observados na janela, e resultados numéricos não bastam.",
+      "roteiro": "Ver seção 7 de docs-mentor/rascunhos/planejamentos/futebol-controle-focado/2026-10-21--bevy-0-20-estavel.md.",
+      "artefato": "Relato humano registrado em TASK-CHORE-002 após a execução.",
+      "casos": "Inicialização da sala/HUD, alternância B ou 0, lançamento padrão com 1 e Espaço, observação da queda/contato/quique/rolamento e reinício com R."
+    },
+    "composicao": {
+      "o_que_esta_fatia_entrega": "Produto resolvendo Bevy 0.20.0 estável pela origem oficial, incompatibilidades localizadas reparadas e decisão de stack/documentação coerente.",
+      "a_direcao_se_mantem": true,
+      "porque": "A migração estabiliza a base de engine do épico sem decidir se Avian, Rapier ou solver próprio será adotado para o personagem."
+    }
+  },
+  "gates": {},
+  "achados": [],
+  "validacao": "nao_requer",
+  "validado_em": null,
+  "validacao_motivo": null,
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": null,
+  "plano_ref": {
+    "arquivo": "docs-mentor/rascunhos/planejamentos/futebol-controle-focado/2026-10-21--bevy-0-20-estavel.md",
+    "sha256": "fd6dae8c2016d9670d2b61fdc99ca41cef46b917b143dbac8205b92da39d4f53",
+    "secao": null,
+    "manifesto": {
+      "docs-mentor/rascunhos/planejamentos/futebol-controle-focado/2026-10-21--bevy-0-20-estavel.md": "fd6dae8c2016d9670d2b61fdc99ca41cef46b917b143dbac8205b92da39d4f53",
+      "docs-mentor/rascunhos/planejamentos/futebol-controle-focado/2026-10-21--bevy-0-20-estavel.json": "64e1e2e98ded87333e14b4d6226203b1b8a827e02d10bb06a2497320b9ce786d",
+      "README.md": "fa04e67b2855a2b28b4c273a067215b32277c8d3735d25b94f2e6b3d081e740c",
+      ".cargo/config.toml": "18bb11b409eaa95b5670ce7942f2c9c9f943ed613c085b2b03690cca4252cb0e",
+      ".mentor/processos/planejamento.md": "9815a81d6b5287be32c215911cb81cafc244d8ea7efb3d69a8682d8f652c618b",
+      ".mentor/processos/analise-de-impacto.md": "916102ee6f91a658a1dd9142035958e265c6dd0ae3657f6f7df5b2666d4ddb18",
+      ".mentor/processos/teste.md": "fdcfbb8ead8a40f376bedc7ed6c61d6b38f8ce96e05653acff66ad015c9a7b52"
+    }
+  }
+}
