@@ -487,6 +487,10 @@ pub fn compute_magnus_coefficient(
     }
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "keeps the profile, state, environment, kinematics, and wake inputs explicit at this physics boundary",
+)]
 pub fn compute_low_spin_wake_force(
     profile: &BallProfile,
     kin: &BallKinematics,
@@ -862,6 +866,10 @@ pub struct ArticulatedStriker {
     pub tangential_restitution: f64,
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "keeps ball state, contact geometry, masses, and impact coefficients explicit at the contact solver boundary",
+)]
 pub fn resolve_oblique_impact(
     profile: &BallProfile,
     kin: &mut BallKinematics,
@@ -1451,6 +1459,10 @@ pub fn step_continuous_plane_contact(
 // 9. LOOP PRINCIPAL DO MOTOR (FIXEDUPDATE + CCD + INTERPOLAÇÃO UPDATE)
 // ============================================================================
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "keeps the ball state, collision planes, environment, timestep, and contact mode explicit for one fixed step",
+)]
 pub fn step_single_ball(
     profile: &BallProfile,
     kin: &mut BallKinematics,
@@ -1525,11 +1537,10 @@ pub fn step_single_ball(
                 profile.radius,
                 plane,
                 remaining_dt,
-            ) {
-                if toi < earliest_toi {
-                    earliest_toi = toi;
-                    hit_plane_idx = Some(idx);
-                }
+            ) && toi < earliest_toi
+            {
+                earliest_toi = toi;
+                hit_plane_idx = Some(idx);
             }
         }
 

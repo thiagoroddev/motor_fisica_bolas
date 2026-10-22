@@ -1218,7 +1218,7 @@ fn step_physics_fixed(
                 BallCategory::Baseball => (0.62, 0.80),
                 BallCategory::SuperBall => (1.40, 1.65),
             };
-            let fifa_pass = if sim.bounce_count == 1 && drop_h >= 1.95 && drop_h <= 2.05 {
+            let fifa_pass = if sim.bounce_count == 1 && (1.95..=2.05).contains(&drop_h) {
                 apex_h >= target_min && apex_h <= target_max
             } else {
                 true
@@ -1257,7 +1257,7 @@ fn step_physics_fixed(
     if sim
         .trail
         .back()
-        .map_or(true, |last| last.distance(curr_pos) > 0.05)
+        .is_none_or(|last| last.distance(curr_pos) > 0.05)
     {
         if sim.trail.len() >= 600 {
             sim.trail.pop_front();
