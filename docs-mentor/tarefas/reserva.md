@@ -7,4 +7,4 @@
 
 | ID | Titulo | Fatia | Tipo | Valor | Esforco H/IA | Origem |
 |---|---|---|---|---|---|---|
-| `TASK-CHORE-003` | Remover avisos Clippy preexistentes sem alterar o comportamento | - | CHORE | importante | P/M | titulo-autossuficiente |
+| | Nada guardado | | | | | |

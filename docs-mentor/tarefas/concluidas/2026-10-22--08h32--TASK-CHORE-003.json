@@ -1,0 +1,276 @@
+{
+  "id": "TASK-CHORE-003",
+  "revisao_incremental_requerida": false,
+  "tipo": "CHORE",
+  "titulo": "Remover avisos Clippy preexistentes sem alterar o comportamento",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "M"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "22/10/26 08:23",
+  "iniciada_em": "22/10/26 08:25",
+  "commit_base": "e65026dceb10103ecee4c6d2766e36503e7075a7",
+  "concluida_em": "22/10/26 08:32",
+  "plano": {
+    "muda": [
+      "src/physics/solver.rs — add three narrow #[expect(clippy::too_many_arguments)] annotations with function-specific reasons; collapse the nested analytical TOI condition without changing its predicate or assignments.",
+      "src/main.rs — replace the inclusive drop-height comparison with RangeInclusive::contains and map_or(true, ...) with is_none_or(...), preserving the expressions’ semantics.",
+      "docs-mentor/tarefas/abertas/TASK-CHORE-003.json e .md — plano, evidências, resultado da revisão e gates registrados pelo Mentor."
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "O gate Clippy passa sem novos avisos e sem ocultar avisos além das três aridades intencionais.",
+        "teste": "node mentor.mjs task gate TASK-CHORE-003 lint"
+      },
+      {
+        "texto": "A suíte existente, tipos e build passam após as mudanças.",
+        "teste": "node mentor.mjs task gates TASK-CHORE-003"
+      },
+      {
+        "texto": "O diff não altera fórmulas, constantes, parâmetros, controle ou resultado físico; as três expectativas Clippy são estreitas e justificadas.",
+        "teste": "revisar o diff de src/physics/solver.rs e src/main.rs; node mentor.mjs verificar"
+      },
+      {
+        "texto": "A aplicação continua utilizável na janela 3D após a limpeza lint-only, confirmada pelo operador.",
+        "teste": "cargo run e validação manual interativa com o roteiro da narrativa."
+      }
+    ],
+    "pedido_original": "Aplique todas as correções necessárias, mas faça a limpeza de lint em uma tarefa separada para facilitar reversão e recuperação.",
+    "solucao_sugerida": "Tratar os seis avisos Clippy em tarefa e commit próprios: três #[expect] justificadas para funções com muitas entradas e três reescritas equivalentes.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Correção lint-only localizada com #[expect(clippy::too_many_arguments)] em cada função e justificativa específica, além das três expressões idiomáticas equivalentes.",
+        "pegaria_o_caso": "Sim. Mantém as fronteiras de cálculo atuais e satisfaz Clippy sem alteração semântica; #[expect] acusa se o lint deixar de ocorrer.",
+        "custo": "Três justificativas devem permanecer válidas; o gate precisa ser executado após a edição."
+      },
+      {
+        "pratica": "Agrupar parâmetros em structs de contexto e redesenhar as interfaces do solver.",
+        "pegaria_o_caso": "Poderia remover os avisos de aridade, mas vai além da limpeza solicitada e altera as interfaces e o acoplamento do solver.",
+        "custo": "Refatoração mais ampla, com maior risco físico e necessidade de calibração/revisão; inadequada para esta correção."
+      },
+      {
+        "pratica": "Desativar ou permitir globalmente os lints no crate.",
+        "pegaria_o_caso": "Faria o gate passar superficialmente, mas esconderia avisos atuais e futuros em mais código.",
+        "custo": "Enfraquece a verificação do projeto e não corrige os casos específicos; descartada."
+      }
+    ],
+    "problema_canonico": "Conformidade estática com Clippy sob -D warnings para lints preexistentes em código Rust.",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar ao pedido de separar a mudança para reversibilidade; manter as assinaturas de solver nesta tarefa é proporcional.",
+      "o_que_preocupa": "Uma expectativa ampla poderia silenciar problemas futuros; por isso cada #[expect] fica numa função, com razão específica e gate estrito.",
+      "o_que_existe_pronto_80_porcento": "Clippy integrado ao Cargo e suíte de testes existente; nenhuma biblioteca ou dependência adicional é necessária."
+    },
+    "impacto": "Somente duas áreas de código existentes: funções e condição de busca de contato em src/physics/solver.rs, e duas expressões de telemetria em src/main.rs. Sem mudanças em dados físicos ou contrato externo.",
+    "riscos": [
+      "Uma justificativa genérica em #[expect] pode ocultar mudança futura de responsabilidade; cada expectativa será localizada e nominal.",
+      "Uma reescrita de condição pode introduzir desvio de limite; testes existentes e revisão confirmam preservação de >= / <= e do fallback.",
+      "O registro Clippy pode variar entre versões; o gate usa a versão instalada e continua sendo parte da proteção."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Foi pedido tirar seis avisos e preservar reversibilidade. A proposta altera só duas fontes com três expectativas pontuais e três expressões equivalentes; refatorar interfaces ou mexer no solver físico seria maior que o problema e dificultaria a reversão.",
+    "decisoes_aplicaveis": {
+      "motivo_ausencia": "Não há ADR aplicável a estilo de Clippy. O padrão Bevy/solver e a habilidade bevy-ball-physics aplicam-se para preservar o contrato numérico e o desempenho do solver.",
+      "itens": []
+    },
+    "reuso": {
+      "existentes": [
+        "Gates Cargo declarados no contexto: cargo check, cargo clippy -- -D warnings, cargo test e cargo build.",
+        "Funções existentes do solver e seus testes em src/physics; não será criado um novo framework de lint.",
+        "Padrão docs-mentor/padroes-de-stack/bevy-ball-physics.md e habilidade bevy-ball-physics."
+      ],
+      "novos": [],
+      "motivo_sem_reuso": null
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "Replanejar a correção em tarefa separada, com escopo e rollback próprios.",
+          "origem": ".agents/skills/planejamento/SKILL.md"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "bevy-ball-physics",
+          "motivo": "Preservar matemática em f64, alocação zero no solver e semântica das condições de contato ao fazer alterações lint-only.",
+          "origem": ".agents/skills/bevy-ball-physics/SKILL.md"
+        },
+        {
+          "nome": "test-design",
+          "motivo": "Usar a suíte existente como proteção de regressão sem adicionar testes desnecessários.",
+          "origem": ".agents/skills/test-design/SKILL.md"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "P",
+        "complexidade": "moderada",
+        "dimensao_dominante": "profundidade_raciocinio",
+        "justificativa": "Seis diagnósticos simples, mas em solver de física com limiares semânticos; preservar exatamente operadores e resultados requer revisão cuidadosa.",
+        "perfil_modelo": "geral",
+        "effort": "medio"
+      },
+      "execucao": {
+        "tamanho": "P",
+        "complexidade": "moderada",
+        "dimensao_dominante": "validacao_discriminatoria",
+        "justificativa": "Alterações locais sem dependências novas; Clippy, testes existentes, revisão do diff e confirmação visual separam mudanças de estilo de regressões.",
+        "perfil_modelo": "geral",
+        "effort": "medio"
+      }
+    },
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "por_que_nao_basta": "Compilação e testes existentes não substituem a validação visual solicitada pelo contexto do projeto; o operador confirmará o uso básico depois da alteração.",
+      "porque_nao_automatizado": "A abertura da janela, HUD e interação 3D só podem ser confirmadas pelo operador.",
+      "roteiro": "cargo run; verificar sala/HUD, alternar a bola, lançar com 1 + Espaço e reiniciar com R.",
+      "artefato": "Evidência manual registrada em TASK-CHORE-003.",
+      "casos": "Inicialização da sala/HUD, alternância de bola, lançamento e reinício respondem após o commit lint-only."
+    },
+    "composicao": null
+  },
+  "gates": {
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas)\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.80s",
+      "executado_em": "22/10/26 08:27",
+      "commit_execucao": "e65026dceb10103ecee4c6d2766e36503e7075a7",
+      "arvore_hash": "1edd89bd7e18607541e8632add351adff3659084",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-CHORE-003-lint-1792668448988.log",
+      "chave_cache": "5848c26cd14c30cf38a449f878231adf4d7b976eebe5c5bb42fe478a244c39ba",
+      "digest_insumos": "1edd89bd7e18607541e8632add351adff3659084",
+      "vermelho_dispensado": null
+    },
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas)\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.58s",
+      "executado_em": "22/10/26 08:27",
+      "commit_execucao": "e65026dceb10103ecee4c6d2766e36503e7075a7",
+      "arvore_hash": "1edd89bd7e18607541e8632add351adff3659084",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-CHORE-003-tipos-1792668455088.log",
+      "chave_cache": "77f0522907511f33304cc725a4a8cd3887055fd3461a1ba7c1f562a10ffc92f2",
+      "digest_insumos": "1edd89bd7e18607541e8632add351adff3659084",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 14 tests\ntest physics::tests::test_biomechanical_kick_and_gpu_deformation ... ok\ntest physics::tests::test_football_drag_crisis_and_magnus_gyrospin_filter ... ok\n... [15 linhas omitidas] ...\n   Compiling sala_bolas v0.1.0 (/run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 14.15s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-191c3b353f4d427b)",
+      "executado_em": "22/10/26 08:27",
+      "commit_execucao": "e65026dceb10103ecee4c6d2766e36503e7075a7",
+      "arvore_hash": "1edd89bd7e18607541e8632add351adff3659084",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-CHORE-003-testes-1792668470085.log",
+      "chave_cache": "a0385d5a22467fc244ad0d31a544f884dbc6b3112d7c0821dc5764c0c54cd4ed",
+      "digest_insumos": "1edd89bd7e18607541e8632add351adff3659084",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas)\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 12.92s",
+      "executado_em": "22/10/26 08:28",
+      "commit_execucao": "e65026dceb10103ecee4c6d2766e36503e7075a7",
+      "arvore_hash": "1edd89bd7e18607541e8632add351adff3659084",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-CHORE-003-build-1792668483990.log",
+      "chave_cache": "2f71b1b51970fb43e29a5ede36b32e50cd410f11475a6f25685d0064de150406",
+      "digest_insumos": "1edd89bd7e18607541e8632add351adff3659084",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "O operador confirmou que sala/HUD, alternância com B ou 0, lançamento com 1 + Espaço e reinício com R continuam funcionando após a limpeza lint-only.",
+      "executado_em": "22/10/26 08:31",
+      "commit_execucao": "4fe6bd8d69acb50229226a3e5b5884a2e5147496",
+      "arvore_hash": null,
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "22/10/26 08:31",
+  "validacao_motivo": "O operador confirmou que sala/HUD, alternância com B ou 0, lançamento com 1 + Espaço e reinício com R continuam funcionando após a limpeza lint-only.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-10-22--08h32--TASK-CHORE-003--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "22/10/26 08:28",
+    "commit_base": "e65026dceb10103ecee4c6d2766e36503e7075a7",
+    "digest_do_codigo": "6d959d957ea369ed3dcab3ef81afc44724d8fb7144ebf4609f54c2e24b3ea0a3",
+    "duracao_ms": 38,
+    "linhas_adicionadas": 18,
+    "arquivos": [
+      "src/main.rs",
+      "src/physics/solver.rs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:bevy-ball-physics",
+      "habilidade:bevy-procedural-shaders",
+      "habilidade:port-oop-to-bevy-ecs",
+      "habilidade:test-design",
+      "padrao:rust",
+      "padrao:bevy",
+      "padrao:bevy-ball-physics",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Diff de src/main.rs e src/physics/solver.rs desde o commit-base e65026d; comparação das três expressões equivalentes, as três expectativas Clippy, o gate Clippy e a suíte existente.",
+    "achados": []
+  }
+}
