@@ -49,7 +49,7 @@ As setas não controlam mais o tronco. Sem entrada, não há motor preparando o 
 2. Pressione `C` para observar devagar. Pressione `Q` sozinho e veja a coxa laranja recuar; reinicie com `R`. Pressione `W` sozinho e veja a canela azul dobrar em relação à coxa. O HUD mostra qual movimento recebe entrada.
 3. Teste `A`/`D`; a abertura deve acontecer para o lado direito do personagem, sem transformar o corpo de referência em um ragdoll.
 4. Com `R`, restaure a pose. Experimente `E` e `S` para levar o pé à bola. Observe o contato e o contador; nenhum botão deve lançar a bola antes de o pé alcançá-la.
-5. Reinicie, prepare com `Q` e `W`, e depois avance/estenda com `E` e `S`. Compare o resultado enquanto ajusta a duração de cada entrada. Um chute não é garantido por sequência gravada: a direção deve resultar do estado do pé no encontro com a bola.
+5. Reinicie, prepare com `Q` e `W`, e depois avance/estecanda com `E` e `S`. Compare o resultado enquanto ajusta a duração de cada entrada. Um chute não é garantido por sequência gravada: a direção deve resultar do estado do pé no encontro com a bola.
 6. Alterne `C` novamente para 1x. Pause com `P`, troque a velocidade enquanto pausado e continue. Use `R` em modo lento e confirme que a escolha de velocidade permanece.
 
 Registre se o movimento ficou legível e se o contato aconteceu em cada candidato. O diagnóstico sem janela usa a mesma montagem para verificar invariantes e contato, mas não substitui essa avaliação visual. Capturas/gravações aqui significam registrar a tela do experimento; não são clipes de animação feitos no Blender.

@@ -1,4 +1,5 @@
 pub mod physics;
+mod performance_telemetry;
 
 use std::collections::VecDeque;
 use std::f64::consts::PI;
@@ -302,20 +303,28 @@ fn main() {
         initial_sim.active_ball_index = 8;
     }
 
-    App::new()
-        .add_plugins(DefaultPlugins.set(WindowPlugin {
-            primary_window: Some(Window {
-                title: "Sala de Bolas 3D — Calibrador Físico & Queda de Grande Altura (Futebol FIFA)"
-                    .into(),
-                resolution: (1480, 920).into(),
-                ..default()
-            }),
+    let mut app = App::new();
+    app.add_plugins(DefaultPlugins.set(WindowPlugin {
+        primary_window: Some(Window {
+            title: "Sala de Bolas 3D — Calibrador Físico & Queda de Grande Altura (Futebol FIFA)"
+                .into(),
+            resolution: (1480, 920).into(),
             ..default()
-        }))
+        }),
+        ..default()
+    }))
         .insert_resource(Time::<Fixed>::from_hz(240.0))
         .insert_resource(initial_sim)
         .add_systems(Startup, setup_scene)
-        .add_systems(FixedUpdate, step_physics_fixed)
+        .add_systems(
+            FixedUpdate,
+            (
+                performance_telemetry::begin_physics_measurement,
+                step_physics_fixed,
+                performance_telemetry::finish_physics_measurement,
+            )
+                .chain(),
+        )
         .add_systems(
             Update,
             (
@@ -326,7 +335,16 @@ fn main() {
                 update_hud_text,
             ),
         )
-        .run();
+        .add_systems(
+            Update,
+            performance_telemetry::record_sample.after(handle_calibration_inputs),
+        );
+
+    if let Err(error) = performance_telemetry::start(&mut app) {
+        eprintln!("[PERFORMANCE_TELEMETRY] Não foi possível iniciar o log: {error}");
+    }
+
+    app.run();
 }
 
 // ============================================================================
@@ -1094,6 +1112,7 @@ fn step_physics_fixed(
     time_fixed: Res<Time<Fixed>>,
     mut sim: ResMut<RoomSimulationState>,
     mut q_ball: Query<&mut ActiveBall>,
+    mut performance: Option<ResMut<performance_telemetry::PerformanceTelemetry>>,
 ) {
     let Ok(mut ball) = q_ball.single_mut() else {
         return;
@@ -1109,6 +1128,9 @@ fn step_physics_fixed(
     let total_dt = time_fixed.delta_secs_f64() * sim.time_scale;
     let substeps = 4;
     let sub_dt = total_dt / (substeps as f64);
+    if let Some(performance) = performance.as_deref_mut() {
+        performance.record_substeps(substeps);
+    }
 
     let profile = ball.profile;
     let use_continuous = sim.use_continuous_contact;

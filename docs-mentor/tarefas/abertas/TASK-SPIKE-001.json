@@ -4,7 +4,7 @@
   "tipo": "SPIKE",
   "titulo": "Validar acoplamento físico de corpo articulado e contato do pé com a bola",
   "fatia_de": "TASK-CHORE-001",
-  "estado": "em-execucao",
+  "estado": "pausada",
   "cerimonia": "Strict",
   "perfil": "completo",
   "valor": "importante",
@@ -319,9 +319,17 @@
       "bloqueada_por": [],
       "commit_pausa": "9eb485af8cb2cafb246c07974a979553cf0e1b30",
       "commit_retomada": "d07ae49a9957a4307e242da8ef09b538af51c506"
+    },
+    {
+      "pausada_em": "22/10/26 20:15",
+      "retomada_em": null,
+      "motivo": "comparacao manual dos registros de desempenho ainda pendente; liberando a vaga para instrumentar o prototipo normal",
+      "bloqueada_por": [],
+      "commit_pausa": "d56ea088d82ae78895d4a954148718b154c088f9",
+      "commit_retomada": null
     }
   ],
-  "pausada_em": "22/10/26 07:51",
-  "pausa_motivo": "prioridade temporária para a migração aprovada do Bevy 0.20.0 estável",
+  "pausada_em": "22/10/26 20:15",
+  "pausa_motivo": "comparacao manual dos registros de desempenho ainda pendente; liberando a vaga para instrumentar o prototipo normal",
   "bloqueada_por": []
 }

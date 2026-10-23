@@ -1,0 +1,278 @@
+{
+  "id": "TASK-CHORE-004",
+  "revisao_incremental_requerida": false,
+  "tipo": "CHORE",
+  "titulo": "Adicionar telemetria de desempenho ao protótipo normal para comparação com os spikes",
+  "fatia_de": null,
+  "estado": "em-execucao",
+  "cerimonia": "Standard",
+  "perfil": "completo",
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "M"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "22/10/26 20:16",
+  "iniciada_em": "22/10/26 20:16",
+  "commit_base": "d56ea088d82ae78895d4a954148718b154c088f9",
+  "concluida_em": null,
+  "plano": {
+    "versao": 2,
+    "muda": [
+      "src/performance_telemetry.rs — novo recurso/sistemas Bevy da aplicação interativa; abre JSONL exclusivo por execução em telemetry/performance/, agrega métricas por janela real e tolera falha de escrita sem interromper o jogo.",
+      "src/main.rs — registrar telemetria somente no caminho interativo; medir o trabalho físico fixo; coletar quadro, estado de pausa/escala, bola, contatos rotulados, entidades, janela, present mode e metadados do adaptador sem alterar a física nem os logs de trajetória.",
+      "telemetry/performance/*.jsonl — uma saída local nova por execução, com caminho impresso no terminal; cada amostra inclui a duração real da janela para comparação alinhada com os logs dos spikes.",
+      "docs-mentor/tarefas/abertas/TASK-CHORE-004.json, TASK-CHORE-004.md e docs-mentor/tarefas/backlog.md — contrato da tarefa, plano aprovado, evidências e vistas geradas pelo Mentor."
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Cada inicialização da aplicação interativa cria um JSONL exclusivo em telemetry/performance/ e informa o caminho no terminal; inicializações headless/benchmark não criam esse arquivo.",
+        "teste": "src/performance_telemetry.rs > testes unitários de serialização/nome único; inspeção da integração no caminho interativo e headless."
+      },
+      {
+        "texto": "As linhas de amostra são JSON válidos e registram, por janela de tempo real, FPS, contagem de quadros, média/p95/máximo do frame time, atualizações fixas, subpassos, média/máximo/total do tempo medido na física, fração de tempo e resto estimado por frame.",
+        "teste": "src/performance_telemetry.rs > testes unitários de agregação, percentil e serialização; node mentor.mjs task gates TASK-CHORE-004."
+      },
+      {
+        "texto": "O registro contém contexto comparável: duração efetiva da janela, versão/build, SO/arquitetura/threads, adaptador gráfico quando disponível, resolução/present mode, entidades, pausa/escala de tempo e velocidade da bola. Eventos de contato têm rótulo explícito de quique/impacto da bola no piso e não são apresentados como contato pé-bola do SPIKE.",
+        "teste": "src/performance_telemetry.rs > testes de esquema/serialização; inspeção do JSONL da validação manual e comparação de campos com controle_comum.rs."
+      },
+      {
+        "texto": "Os arquivos e esquemas atuais telemetry/latest_run.json, telemetry/session_history.jsonl e telemetry/impacts_latest.csv permanecem intactos; nenhuma dependência nova é adicionada e a física/headless continua sem dependência de Bevy.",
+        "teste": "revisar diff e Cargo.toml/Cargo.lock; node mentor.mjs verificar; conferir caminho de inicialização headless."
+      },
+      {
+        "texto": "Na execução interativa, aparecem amostras aproximadamente a cada segundo de relógio real inclusive com pausa ou escala temporal, e os dados permitem comparar FPS/custo físico na mesma resolução e build do SPIKE.",
+        "teste": "validação manual: executar a 1x em janela 1280x800, aguardar várias amostras, alternar pausa/escala temporal e inspecionar o JSONL.",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "Sessão interativa confirmada pelo mantenedor. JSONL telemetry/performance/sala-bolas-1792712000090-912999.jsonl: 67 amostras em 67,85 s, debug, 1480x920, FIFO, 457 entidades, AMD RX 6600/Vulkan; 7 amostras registram paused=true e 60 paused=false. Todas as amostras registram time_scale=1.0. Janela ativa entre 5 e 15 s: protótipo normal mediana de 35,73 FPS (28,70–36,67), frame p95 mediano de 32,15 ms, bloco físico com 1,59% do tempo real e custo mediano de 0,0664 ms por atualização fixa. Mesmo in\n... [omitido por tamanho] ...\nco físico medido. O log não registra teclas, então a movimentação nesses intervalos é observação manual; as medições agrupam atuadores, engine, juntas e contatos e não isolam o subcomponente. Os dados são diagnósticos, não benchmark controlado. O critério manual continua parcial: não há amostra com escala diferente de 1x nem igualdade de resolução; a medição da escala alterada não foi demonstrada.",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-CHORE-004-criterio-4-1792712404530.log",
+          "executado_em": "22/10/26 20:40"
+        }
+      }
+    ],
+    "pedido_original": "faça o prototipo normal medir o fps tb para incluir no log dele tambep as coisas que tem no log desse spike (sem remover o que já tem) para vc poder comparar.",
+    "solucao_sugerida": "Adicionar ao protótipo normal medição de FPS e dos mesmos tipos de métricas já emitidos pelo SPIKE, mantendo intactos os logs atuais.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Usar o FrameTimeDiagnosticsPlugin do Bevy para FPS, frame time e contagem de quadros, exportando os diagnósticos para o log atual.",
+        "pegaria_o_caso": "Cobre FPS/frame time/frame count, mas não mede o bloco de física, seus subpassos, p95 por janela alinhada, estado do jogo e metadados do ambiente no contrato JSONL do SPIKE. Ainda exigiria instrumentação e agregação próprias; a média suavizada do plugin também não é a mesma medida por janela do SPIKE.",
+        "custo": "Reutiliza diagnóstico da engine sem dependência externa, mas adiciona integração/leitura do DiagnosticsStore e normalização; não elimina o módulo e as medições específicas necessárias."
+      },
+      {
+        "pratica": "Módulo local de telemetria com janelas de relógio real e JSONL próprio, medindo a física e os frames no mesmo ciclo.",
+        "pegaria_o_caso": "Sim. Permite alinhar amostras, campos e metadados com o SPIKE, medir p95 e custo do passo físico, e manter os logs de trajetória separados. É a opção escolhida.",
+        "custo": "Mantém código pequeno de agregação/serialização no projeto; requer testes do percentil, JSON e tratamento de erro de escrita."
+      },
+      {
+        "pratica": "Instrumentar uma ferramenta de profiling externa, como Tracy, para capturar traces de CPU/GPU.",
+        "pegaria_o_caso": "Ajuda a descobrir gargalos de baixo nível, mas traces não produzem diretamente o relatório JSONL alinhado com os critérios do SPIKE e não substituem os campos de estado do jogo.",
+        "custo": "Integração/configuração adicional, arquivos de trace maiores e análise específica da ferramenta; desproporcional para a comparação atual."
+      }
+    ],
+    "problema_canonico": "Telemetria de desempenho de aplicação em tempo real: distribuição de frame time e custo observado de uma etapa fixa de simulação, com séries temporais comparáveis.",
+    "discordancia": {
+      "o_que_faria_diferente": "Manteria a telemetria de desempenho num módulo Bevy próprio e o arquivo JSONL separado, sem ampliar src/physics/telemetry.rs, que registra trajetória/impactos e deve continuar utilizável sem Bevy.",
+      "o_que_preocupa": "A gravação e a própria coleta podem afetar a amostra. Registrar a duração exata da janela, coletar em janela real, escrever somente uma vez por janela e deixar claro que o resto estimado não é utilização de GPU nem profiling isolado.",
+      "o_que_existe_pronto_80_porcento": "FrameTimeDiagnosticsPlugin do Bevy fornece FPS, frame time e frame count, mas não o bloco de física/subpassos, p95 alinhado e contexto de jogo. Profiler externo captura mais detalhe, porém não entrega sozinho o JSONL comparável desejado."
+    },
+    "impacto": "Somente o app interativo e um módulo auxiliar de observabilidade. O módulo puro de física, seus cálculos e os três arquivos de telemetria de trajetória permanecem inalterados. A nova saída é um JSONL local por execução em telemetry/performance/.",
+    "riscos": [
+      "A gravação periódica pode causar pequena variação na amostra; registrar duração real e manter frequência de escrita em aproximadamente uma vez por segundo.",
+      "O tempo medido no bloco físico é tempo de parede do código instrumentado, não utilização total de CPU/GPU; o resto por frame é uma estimativa que inclui renderização, driver e espera do present mode.",
+      "O caminho de captura do adaptador gráfico pode não estar pronto no primeiro frame; registrar null/indisponível sem travar a simulação.",
+      "Uma execução manual que deixe a bola repousar pode disparar o autosave preexistente e alterar os logs de trajetória; a validação precisa preservá-los ou comparar seu conteúdo antes/depois.",
+      "A telemetria de impacto normal registra os quiques no piso; não observará contato pé-bola do SPIKE. O nome/semântica do campo precisa deixar essa diferença explícita."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Foi pedido FPS e os campos comparáveis do SPIKE no protótipo, sem retirar o que já existe. Um módulo Bevy, um ponto de integração e um JSONL separado por execução cobrem duas rotas de código e permitem comparação por janela; profiler externo, nova dependência, mudanças na física ou alteração dos logs existentes seriam maiores que o pedido.",
+    "decisoes_aplicaveis": {
+      "motivo_ausencia": "Não há ADR específica de telemetria. O padrão docs-mentor/padroes-de-stack/bevy.md exige que src/physics/ permaneça independente de Bevy para a execução headless; a telemetria nova fica fora dessa pasta. A ADR Bevy 0.20.0 mantém a engine estável e travada pelo Cargo.lock.",
+      "itens": [
+        {
+          "adr": "docs-mentor/decisoes/2026-10-21--bevy-0-20-estavel.md",
+          "diretriz": "Consumir Bevy 0.20.0 estável pelo registry e preservar a resolução travada.",
+          "aplicacao": "Usar as APIs já presentes no Bevy 0.20.0; não alterar Cargo.toml nem Cargo.lock.",
+          "excecoes": null
+        }
+      ]
+    },
+    "reuso": {
+      "existentes": [
+        "src/physics/telemetry.rs: sessão de trajetória, impactos, apex e persistência atual; permanece sem alteração e sem dependência de Bevy.",
+        "src/main.rs: app interativo, passo fixo de 240 Hz, quatro subpassos da física, estado de pausa/escala e dados da bola.",
+        ".mentor-saidas/spikes/futebol-controle-focado/codigo/controle_comum.rs: formato JSONL, janela por Time<Real>, medição com Instant, percentil p95, escape JSON e captura tardia do adaptador para comparação de contrato.",
+        "Bevy 0.20.0: Time<Real>, janela primária, render sub-app/adaptador e agendamento já carregados pelo app."
+      ],
+      "novos": [
+        {
+          "artefato": "módulo de telemetria de desempenho",
+          "local": "src/performance_telemetry.rs",
+          "motivo": "Agrupar a coleta/serialização que depende de Bevy fora do módulo de física pura, mantendo o ponto de inicialização explícito em main.rs."
+        },
+        {
+          "artefato": "JSONL de desempenho por execução interativa",
+          "local": "telemetry/performance/",
+          "motivo": "Preservar sessões independentes para comparação sem sobrescrever os registros de trajetória existentes."
+        }
+      ],
+      "motivo_sem_reuso": null
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "Formalizar a comparação de alternativas, limites e critérios da tarefa antes da execução.",
+          "origem": ".agents/skills/planejamento/SKILL.md"
+        },
+        {
+          "nome": "observabilidade-logs",
+          "motivo": "Escolher métricas acionáveis, schema JSONL, janelas e limites da inferência.",
+          "origem": ".agents/skills/observabilidade-logs/SKILL.md"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "observabilidade-logs",
+          "motivo": "Implementar medidas comparáveis, saída local resistente a falhas e contexto suficiente para explicar resultados.",
+          "origem": ".agents/skills/observabilidade-logs/SKILL.md"
+        },
+        {
+          "nome": "consistencia-do-projeto",
+          "motivo": "Manter física pura sem Bevy, integração limitada ao app interativo e preservar ADRs/telemetria atual.",
+          "origem": ".agents/skills/consistencia-do-projeto/SKILL.md"
+        },
+        {
+          "nome": "test-design",
+          "motivo": "Testar agregação, percentil, janelas e JSON sem depender de GPU ou relógio não determinístico.",
+          "origem": ".agents/skills/test-design/SKILL.md"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "M",
+        "complexidade": "media",
+        "dimensao_dominante": "validacao_discriminatoria",
+        "justificativa": "Instrumentação em dois módulos e um formato de saída; o desafio é obter séries comparáveis sem confundir contato, tempo de física, taxa de quadros e efeitos do ambiente.",
+        "perfil_modelo": "geral",
+        "effort": "medio"
+      },
+      "execucao": {
+        "tamanho": "M",
+        "complexidade": "media",
+        "dimensao_dominante": "validacao_discriminatoria",
+        "justificativa": "A agregação local é delimitada, mas envolve tempo real, renderização e dados interativos; testes unitários cobrem cálculos/JSON e a execução visual confirma integração.",
+        "perfil_modelo": "geral",
+        "effort": "medio"
+      }
+    },
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "prototipo",
+      "meio": "prototipo",
+      "o_teste_cobre": "Integridade do JSONL, métricas de frame/física, contexto de execução e continuidade da amostragem em pausa/escala temporal; o usuário compara amostras com o SPIKE na mesma resolução/build.",
+      "por_que_nao_basta": "Os testes automatizados não medem o efeito integrado de renderização, present mode, adaptador e pausa/escala em uma janela real.",
+      "porque_nao_automatizado": "A aplicação abre uma janela 3D e a comparação precisa observar o comportamento interativo e a saída em hardware real.",
+      "roteiro": "Rodar o protótipo em 1280x800 e velocidade 1x, copiar o caminho JSONL impresso, deixar gerar pelo menos três amostras; pausar e alterar a escala temporal por mais duas amostras; fechar e conferir JSON válido, metadados, contagens, tempos e rótulo ball-floor-bounce-records. Comparar com o log do SPIKE na mesma build/resolução e confirmar se os campos permitem explicar a diferença de FPS. Evitar deixar a bola repousar durante o roteiro até proteger os arquivos legados de autosave.",
+      "artefato": "telemetry/performance/<arquivo impresso no terminal>.jsonl",
+      "casos": "Aplicação interativa em andamento; aplicação pausada; escala temporal alterada; sem confundir quiques de piso com contato pé-bola; adaptador ainda indisponível no início; erro de escrita; caminho headless sem criação do logger."
+    },
+    "composicao": null
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas)\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.50s",
+      "executado_em": "22/10/26 20:27",
+      "commit_execucao": "d56ea088d82ae78895d4a954148718b154c088f9",
+      "arvore_hash": "9058028b387655294716a1af33200459f283236a",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-CHORE-004-tipos-1792711669316.log",
+      "chave_cache": "72b17de794887cc149a85c571986f32245e6bdb931c8d0603471c978756a39c4",
+      "digest_insumos": "9058028b387655294716a1af33200459f283236a",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas)\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.42s",
+      "executado_em": "22/10/26 20:27",
+      "commit_execucao": "d56ea088d82ae78895d4a954148718b154c088f9",
+      "arvore_hash": "9058028b387655294716a1af33200459f283236a",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-CHORE-004-lint-1792711671439.log",
+      "chave_cache": "d3fce9842e6d72ec28b0e9a129244796567b0d7e48378a885d852f6e80aee3bc",
+      "digest_insumos": "9058028b387655294716a1af33200459f283236a",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 20 tests\ntest performance_telemetry::tests::janela_vazia_ou_invalida_nao_gera_amostra ... ok\ntest performance_telemetry::tests::p95_usa_o_mesmo_percentil_de_ordem_do_spike ... ok\n... [21 linhas omitidas] ...\n   Compiling sala_bolas v0.1.0 (/run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 7.42s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-191c3b353f4d427b)",
+      "executado_em": "22/10/26 20:27",
+      "commit_execucao": "d56ea088d82ae78895d4a954148718b154c088f9",
+      "arvore_hash": "9058028b387655294716a1af33200459f283236a",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-CHORE-004-testes-1792711679544.log",
+      "chave_cache": "65c01d559450fa2be0f1a8d313c456471bf19f98cc01cba865309c6ee15d10f3",
+      "digest_insumos": "9058028b387655294716a1af33200459f283236a",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas)\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 9.52s",
+      "executado_em": "22/10/26 20:28",
+      "commit_execucao": "d56ea088d82ae78895d4a954148718b154c088f9",
+      "arvore_hash": "9058028b387655294716a1af33200459f283236a",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-CHORE-004-build-1792711689816.log",
+      "chave_cache": "552eb23ac82b2076435670d887bbe8f22c7ccbd9c396a0557a6fc1d4a7bb8efe",
+      "digest_insumos": "9058028b387655294716a1af33200459f283236a",
+      "vermelho_dispensado": null
+    }
+  },
+  "achados": [],
+  "validacao": "pendente",
+  "validado_em": null,
+  "validacao_motivo": null,
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": null
+}
