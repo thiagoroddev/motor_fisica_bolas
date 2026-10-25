@@ -4,7 +4,7 @@ mod performance_telemetry;
 use std::collections::VecDeque;
 use std::f64::consts::PI;
 
-use bevy::{color::palettes::css::*, prelude::*};
+use bevy::{color::palettes::css::*, input::keyboard::Key, prelude::*};
 
 use physics::{
     ai_calibration::run_ai_calibration_suite,
@@ -329,6 +329,7 @@ fn main() {
             Update,
             (
                 handle_calibration_inputs,
+                handle_character_shortcuts,
                 update_orbit_camera,
                 interpolate_ball_visuals,
                 draw_room_and_trajectory_gizmos,
@@ -755,12 +756,15 @@ fn handle_calibration_inputs(
         sim.paused = !sim.paused;
     }
 
-    // 2. Alternar Teto/Paredes (T = Céu Aberto Sem Limite de Altura vs Sala Fechada), Câmera Seguir Bola (C), Contato Contínuo (Y) e Ocultar/Exibir HUD (X, F10, F9)
+    // 2. Alternar Teto/Paredes (T = Céu Aberto Sem Limite de Altura vs Sala Fechada), Câmera Lenta (C), Câmera Seguir Bola (8), Contato Contínuo (Y) e Ocultar/Exibir HUD (X, F10, F9)
     if keys.just_pressed(KeyCode::KeyT) {
         sim.open_sky_mode = !sim.open_sky_mode;
         config_changed = true;
     }
     if keys.just_pressed(KeyCode::KeyC) {
+        sim.time_scale = toggle_slow_motion(sim.time_scale);
+    }
+    if keys.just_pressed(KeyCode::Digit8) {
         sim.camera_follow_ball = !sim.camera_follow_ball;
     }
     if keys.just_pressed(KeyCode::KeyY) {
@@ -1053,18 +1057,7 @@ fn handle_calibration_inputs(
         ball.cond.squash_impulse_boost =
             (ball.cond.squash_impulse_boost + 0.40 * dt).clamp(0.0, 2.50);
     }
-    if keys.pressed(KeyCode::BracketLeft) {
-        ball.cond.gauge_pressure_bar = (ball.cond.gauge_pressure_bar - 0.3 * dt).clamp(0.20, 1.50);
-    }
-    if keys.pressed(KeyCode::BracketRight) {
-        ball.cond.gauge_pressure_bar = (ball.cond.gauge_pressure_bar + 0.3 * dt).clamp(0.20, 1.50);
-    }
-    if keys.just_pressed(KeyCode::Minus) {
-        sim.time_scale = (sim.time_scale * 0.5).max(0.0625);
-    }
-    if keys.just_pressed(KeyCode::Equal) {
-        sim.time_scale = (sim.time_scale * 2.0).min(2.0);
-    }
+    // [ / ] (pressão) e - / + (escala de tempo) ficam em `handle_character_shortcuts`.
 
     // 9. FERRAMENTAS PARA AGENTES DE IA & EXPORTACAO DE TELEMETRIA
     // - F11: Dispara a Bateria de Calibracao Completa para IA (Gera score e salva telemetry/ai_calibration_report.json)
@@ -1102,6 +1095,61 @@ fn handle_calibration_inputs(
         launch.execute_on_ball(profile, kin, cond, gpu_deform);
         sim.reset_telemetry(ball.kin.pos.y, ball.profile.radius, profile.name, &ball.cond);
     }
+}
+
+const SLOW_MOTION_SCALE: f64 = 0.25;
+const MIN_TIME_SCALE: f64 = 0.0625;
+const MAX_TIME_SCALE: f64 = 2.0;
+
+/// `C`: alterna entre a velocidade normal e a câmera lenta (¼), como nos spikes.
+/// Qualquer escala diferente de 1x volta para 1x.
+fn toggle_slow_motion(time_scale: f64) -> f64 {
+    if (time_scale - 1.0).abs() < 1e-9 {
+        SLOW_MOTION_SCALE
+    } else {
+        1.0
+    }
+}
+
+/// Atalhos de símbolo lidos pelo caractere digitado, e não pela posição física da tecla:
+/// funcionam em qualquer layout (ABNT2 incluso) e no teclado numérico.
+/// `-` divide e `+`/`=` dobram a escala de tempo; `[`/`]` ajustam a pressão interna.
+fn apply_character_shortcuts(
+    keys: &ButtonInput<Key>,
+    time_scale: &mut f64,
+    gauge_pressure_bar: Option<&mut f64>,
+    dt: f64,
+) {
+    let character = |c: &str| Key::Character(c.into());
+    if keys.just_pressed(character("-")) {
+        *time_scale = (*time_scale * 0.5).max(MIN_TIME_SCALE);
+    }
+    if keys.just_pressed(character("+")) || keys.just_pressed(character("=")) {
+        *time_scale = (*time_scale * 2.0).min(MAX_TIME_SCALE);
+    }
+    if let Some(pressure) = gauge_pressure_bar {
+        if keys.pressed(character("[")) {
+            *pressure = (*pressure - 0.3 * dt).clamp(0.20, 1.50);
+        }
+        if keys.pressed(character("]")) {
+            *pressure = (*pressure + 0.3 * dt).clamp(0.20, 1.50);
+        }
+    }
+}
+
+fn handle_character_shortcuts(
+    keys: Res<ButtonInput<Key>>,
+    time: Res<Time>,
+    mut sim: ResMut<RoomSimulationState>,
+    mut q_ball: Query<&mut ActiveBall>,
+) {
+    let mut ball = q_ball.single_mut().ok();
+    apply_character_shortcuts(
+        &keys,
+        &mut sim.time_scale,
+        ball.as_mut().map(|ball| &mut ball.cond.gauge_pressure_bar),
+        time.delta_secs_f64(),
+    );
 }
 
 // ============================================================================
@@ -1609,6 +1657,14 @@ fn update_hud_text(
         "IMPULSO INSTANTANEO (1 frame / 0 ms)"
     };
 
+    let speed_label = if sim.time_scale < 1.0 - 1e-9 {
+        "  << CAMERA LENTA >>"
+    } else if sim.time_scale > 1.0 + 1e-9 {
+        "  (ACELERADO)"
+    } else {
+        ""
+    };
+
     let ai_score_str = match sim.last_calibration_score {
         Some(s) => format!(" | Score Calibracao IA: {:.1}%", s),
         None => "".to_string(),
@@ -1616,9 +1672,10 @@ fn update_hud_text(
 
     **text = format!(
         "=== CALIBRADOR FISICO 3D - {} [B/0: Alternar Bola | X/F10: Ocultar HUD]{} ===\n\
+         Velocidade [C: 1x/0.25x | - / +]: {:.2}x{}\n\
          Bola: {} | Massa: {:.1} g | Raio: {:.1} cm (Circunf: {:.1} cm)\n\
-         Ambiente [T]: {} | Camera Seguir Bola [C]: {}\n\
-         Status: {} | Escala de Tempo [-/=]: {:.2}x | Piso [G]: {}\n\
+         Ambiente [T]: {} | Camera Seguir Bola [8]: {}\n\
+         Status: {} | Piso [G]: {}\n\
          Modo de Contato [Y]: {}\n\
          \n\
          --- POSICAO INICIAL (PODE INICIAR FORA DA SALA E SEM LIMITE DE ALTURA!) ---\n\
@@ -1645,6 +1702,8 @@ fn update_hud_text(
          [6] Queda 15m  [7] Queda 35m  [F11] Benchmark IA  [F12] Exportar Log (JSON/CSV)  [Y] Contato  [X/F10] Ocultar HUD",
         ball.profile.name,
         ai_score_str,
+        sim.time_scale,
+        speed_label,
         ball.profile.name,
         ball.profile.mass * 1000.0,
         ball.profile.radius * 100.0,
@@ -1652,7 +1711,6 @@ fn update_hud_text(
         mode_ceiling,
         if sim.camera_follow_ball { "SIM" } else { "NAO" },
         status,
-        sim.time_scale,
         floor_name,
         contact_mode_str,
         sim.launch.spawn_pos.x,
@@ -1695,4 +1753,81 @@ fn update_hud_text(
         sim.first_rebound_height_m * 100.0,
         sim.max_compression_cm,
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{MAX_TIME_SCALE, MIN_TIME_SCALE, apply_character_shortcuts, toggle_slow_motion};
+    use bevy::input::{ButtonInput, keyboard::Key};
+
+    /// Pressiona o caractere `c` num quadro e aplica os atalhos.
+    fn pressionar(c: &str, escala: &mut f64, pressao: &mut f64, dt: f64) {
+        let mut teclas = ButtonInput::<Key>::default();
+        teclas.press(Key::Character(c.into()));
+        apply_character_shortcuts(&teclas, escala, Some(pressao), dt);
+    }
+
+    #[test]
+    fn menos_divide_a_escala_ate_o_minimo() {
+        let (mut escala, mut pressao) = (1.0, 0.8);
+        pressionar("-", &mut escala, &mut pressao, 0.0);
+        assert_eq!(escala, 0.5);
+        for _ in 0..10 {
+            pressionar("-", &mut escala, &mut pressao, 0.0);
+        }
+        assert_eq!(escala, MIN_TIME_SCALE);
+    }
+
+    #[test]
+    fn mais_e_igual_dobram_ate_o_maximo() {
+        let (mut escala, mut pressao) = (0.25, 0.8);
+        pressionar("+", &mut escala, &mut pressao, 0.0);
+        assert_eq!(escala, 0.5);
+        pressionar("=", &mut escala, &mut pressao, 0.0);
+        assert_eq!(escala, 1.0);
+        for _ in 0..5 {
+            pressionar("+", &mut escala, &mut pressao, 0.0);
+        }
+        assert_eq!(escala, MAX_TIME_SCALE);
+    }
+
+    #[test]
+    fn colchetes_ajustam_a_pressao_dentro_dos_limites() {
+        let (mut escala, mut pressao) = (1.0, 1.0);
+        pressionar("[", &mut escala, &mut pressao, 1.0);
+        assert!((pressao - 0.7).abs() < 1e-12);
+        for _ in 0..10 {
+            pressionar("[", &mut escala, &mut pressao, 1.0);
+        }
+        assert_eq!(pressao, 0.20);
+        for _ in 0..10 {
+            pressionar("]", &mut escala, &mut pressao, 1.0);
+        }
+        assert_eq!(pressao, 1.50);
+        assert_eq!(escala, 1.0);
+    }
+
+    #[test]
+    fn c_alterna_entre_normal_e_um_quarto() {
+        assert_eq!(toggle_slow_motion(1.0), 0.25);
+        assert_eq!(toggle_slow_motion(0.25), 1.0);
+        assert_eq!(toggle_slow_motion(0.5), 1.0);
+        assert_eq!(toggle_slow_motion(2.0), 1.0);
+    }
+
+    #[test]
+    fn caractere_sem_atalho_nao_muda_escala_nem_pressao() {
+        let (mut escala, mut pressao) = (1.0, 0.8);
+        pressionar("a", &mut escala, &mut pressao, 1.0);
+        assert_eq!((escala, pressao), (1.0, 0.8));
+    }
+
+    #[test]
+    fn sem_bola_a_escala_ainda_responde() {
+        let mut teclas = ButtonInput::<Key>::default();
+        teclas.press(Key::Character("-".into()));
+        let mut escala = 1.0;
+        apply_character_shortcuts(&teclas, &mut escala, None, 0.0);
+        assert_eq!(escala, 0.5);
+    }
 }

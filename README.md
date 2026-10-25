@@ -84,7 +84,8 @@ Quando uma bola cai de uma altura grande ($10\text{ m}$ a $50\text{ m}$) e o imp
 | **`R`** | **Resetar** a bola na posição de mira (pausa e exibe a linha tracejada ciano de previsão) |
 | **`P`** | **Pausar / Continuar** a física no instante atual |
 | **`T`** | Alternar entre **Sala Fechada (com teto/paredes)** e **Céu Aberto (Sem Limite de Altura!)** |
-| **`C`** | Alternar **Câmera Seguir a Bola** (ideal para quedas de 15m a 100m) |
+| **`C`** | Alternar **Câmera Lenta**: velocidade normal `1x` ↔ `0.25x` (igual aos spikes) |
+| **`8`** | Alternar **Câmera Seguir a Bola** (ideal para quedas de 15m a 100m) |
 | **`1` a `7`** | **Presets:** `1` Queda Padrão 2m · `2` Falta Curva · `3` Knuckleball · `4` Trivela · `5` Embaixadinha · `6` **Queda 15m (Fora)** · `7` **Queda 35m (Prédio)** |
 | **`E` / `Q`** | **Subir / Descer Altura Inicial (`Y`)** — segure **`SHIFT`** para subir/descer muito rápido (até 200m) |
 | **`F` / `H`** | Mover posição inicial **Lateral `X`** (Esquerda / Direita — permite tirar a bola da sala) |
@@ -106,7 +107,9 @@ Quando uma bola cai de uma altura grande ($10\text{ m}$ a $50\text{ m}$) e o imp
 | **`F3` / `F4`** | Diminuir / Aumentar **`high_speed_cor_loss`** (Perda de impulso específica em quedas altas / chutes fortes) |
 | **`F5` / `F6`** | Diminuir / Aumentar **`drag_scale`** (Arrasto do ar / Velocidade terminal na queda) |
 | **`[` / `]`** | Diminuir / Aumentar **Pressão Interna** da bola |
-| **`-` / `=`** | **Câmera Lenta** (`0.06x`, `0.12x`, `0.25x`, `0.5x`, `1.0x`, `2.0x`) |
+| **`-` / `+`** (ou `=`) | Diminuir / Aumentar a **velocidade da simulação** em passos (`0.06x`, `0.12x`, `0.25x`, `0.5x`, `1.0x`, `2.0x`); a velocidade aparece na segunda linha do HUD |
+
+`[`, `]`, `-`, `+` e `=` são lidos pelo **caractere** que a tecla produz, e não pela posição física: funcionam em qualquer layout (inclusive ABNT2) e no teclado numérico. As letras, números e teclas de função seguem a posição física.
 | **`A` / `D`** | Orbitar câmera ao redor da bola/sala |
 | **`PgUp` / `PgDn`** | Aproximar / Afastar zoom da câmera (`1.5m` até `45m`) |
 
