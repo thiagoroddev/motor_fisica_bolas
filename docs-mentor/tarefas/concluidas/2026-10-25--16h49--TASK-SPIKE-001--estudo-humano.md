@@ -1113,8 +1113,15 @@ Nada muda no produto, `Cargo.toml` ou `Cargo.lock`; nenhuma dependência nova (A
 - Causa do R2: a mola passiva de torção do quadril tinha o sinal invertido e aumentava a torção. No Avian, sem limite de torção, a coxa girava até ~70°; no Rapier, o limite de ±0,05 rad da junta escondia o erro. A primeira falha do `D` no Avian, atribuída ao tornozelo, provavelmente tinha a mesma causa. Corrigido o sinal, alvo de abertura 0,32 → 0,60 rad e diagnóstico endurecido (abertura > 0,45 rad e torção < 0,15 rad). Diagnóstico passa nas duas engines em debug e release; critérios 0–3 regravados. R2 aguarda novo teste do mantenedor.
 - Varredura obrigatória: nada novo. `RUSTSEC-2026-0344` segue sem decisão; nenhum dado pessoal novo; a performance do harness foi o objeto da rodada; nenhum requisito contradito; os gates do produto não se aplicam ao laboratório.
 
+### Retomada depois da TASK-CHORE-005 · 25/10/2026
+
+- TASK-SPIKE-001 pausada no commit WIP `e42a3df` (com `controle_comum.rs` versionado por `git add -f`) para a TASK-CHORE-005, que otimizou o perfil dev; os três commits foram enviados a `origin/main` com autorização do mantenedor. Tarefa retomada.
+- Critério 7 evidenciado: `controle_comum.rs` está no Git e no remoto.
+- Diagnóstico com o debug otimizado: mesmos comportamentos (abertura 39° no Avian e 37° no Rapier) e custo por passo próximo do release. Relatório, roteiro e R5 atualizados: em debug os spikes rodam a ~120 FPS, confirmado pelo mantenedor.
+- Reteste do R2 aprovado pelo mantenedor nas duas engines; validação manual registrada (R0–R5) e critérios 4 e 5 evidenciados. Relatório ganhou a seção “Conclusão e recomendação”.
+
 ## Resultado atual
-Em 25/10/2026 o módulo comum foi reconstruído e o FPS baixo dos spikes foi explicado pelo build `debug`: em release a física de Avian e Rapier custa 0,24 e 0,31 ms por passo (6–8% do tempo real) e as janelas chegam a ~120 FPS, como o protótipo normal; em debug custa 2,96 e 4,48 ms, perto ou acima do orçamento de 4,17 ms. Reduzir os subpassos do Avian de 8 para 4 pesou pouco. Avaliação visual da reconstrução pendente; nenhuma engine escolhida.
+Em 25/10/2026 o módulo comum foi reconstruído e o FPS baixo dos spikes foi explicado pelo build `debug`: em release a física de Avian e Rapier custa 0,24 e 0,31 ms por passo (6–8% do tempo real) e as janelas chegam a ~120 FPS, como o protótipo normal; em debug custa 2,96 e 4,48 ms, perto ou acima do orçamento de 4,17 ms. Reduzir os subpassos do Avian de 8 para 4 pesou pouco. Com a TASK-CHORE-005, o debug otimizado também roda a ~120 FPS. O mantenedor aprovou R0–R5 nas duas engines (R2 depois da correção da torção). Nenhuma engine escolhida; o relatório recomenda decidir na fatia do personagem, com leve vantagem do Avian nos dados atuais.
 
 Histórico de 22/10: a montagem anterior foi reprovada visualmente. A montagem com base fixa passou no diagnóstico físico dos dois candidatos. O mantenedor relatou que conseguiu chutar a bola e que os candidatos parecem iguais; os JSONL depois mediram FPS mediano de 9,51 no Avian e 13,66 no Rapier, com cerca de 73–75% do tempo real no bloco de atuadores, física e contato. A coleta foi em debug e as quedas do Rapier foram grandes. Os movimentos do tornozelo não foram acrescentados conforme a orientação desta rodada. Não há engine selecionada nem aprovação da naturalidade do chute.
 
@@ -1122,7 +1129,9 @@ Histórico de 22/10: a montagem anterior foi reprovada visualmente. A montagem c
 O corpo inteiro livre e o controlador de equilíbrio foram retirados deste experimento. Clipes ou IK não comandam a perna direita. Corpo e apoio terão apresentação por animação na proposta completa; nesta rodada são pose fixa de referência. O solver próprio continua autoridade da bola. A comparação não escolheu Avian ou Rapier.
 
 ## Próximo passo recomendado
-Em 25/10/2026: o mantenedor roda os quatro comandos do roteiro (Avian e Rapier, debug e release), avalia R0–R5 em `saida/casos-validacao.md` e envia os quatro caminhos JSONL. Depois, com autorização, commit com `git add -f` do `controle_comum.rs` (critério 7).
+Em 25/10/2026, depois da retomada: o mantenedor reteste `A`/`D` (R2) nas duas engines com o comando sem `--release`. Com R2 aprovado, registrar a validação, o desfecho e pedir o Portão 2. A escolha de engine continua para uma fatia posterior.
+
+Antes da retomada: o mantenedor roda os quatro comandos do roteiro (Avian e Rapier, debug e release), avalia R0–R5 em `saida/casos-validacao.md` e envia os quatro caminhos JSONL. Depois, com autorização, commit com `git add -f` do `controle_comum.rs` (critério 7).
 
 Histórico de 22/10: executar cada harness por pelo menos 10 segundos seguindo o roteiro atualizado e enviar os dois caminhos JSONL que aparecem no terminal. Analisar tempo de quadro versus física/contato e o adaptador gráfico antes de sugerir qualquer otimização. Não adicionar movimentos nesta rodada. Modelagem/rig/clipes do restante do corpo e adoção de uma engine continuam sendo decisões de fatias posteriores.
 
@@ -1144,3 +1153,32 @@ O mantenedor executou os dois candidatos com o logger JSONL. Avian registrou 75,
 O bloco cronometrado de atuadores, física e contato consumiu mediana de 786,9 ms por segundo real no Avian (74,74%) e 758,7 ms/s no Rapier (72,90%). Custou aproximadamente 3,0–3,1 ms por passo fixo de 240 Hz, cujo orçamento é 4,17 ms. Essa cadeia é a maior parcela medida e explica parte relevante dos quadros lentos. O percentual é de tempo decorrido por `Instant` dentro do trecho instrumentado, não de utilização total da CPU nem da GPU. Atuadores, solver da engine e contato customizado são cronometrados juntos, então o log não atribui o custo a cada componente. O restante estimado foi 26,29 ms/quadro no Avian e 17,40 ms/quadro no Rapier, mas inclui sistemas restantes, renderização, driver, compositor e espera FIFO; não é medida de GPU. Não há timestamps de GPU. Ambas as sessões registraram contato com a bola, que chegou a 2,08 m/s no Avian e 2,399 m/s no Rapier. Como as sessões foram sequenciais e as teclas não são registradas, a variação não prova superioridade geral de uma engine.
 
 A evidência do critério 5 registra os arquivos `saida/telemetria-performance/avian-1792709705786-473952.jsonl` e `saida/telemetria-performance/rapier-1792709793013-490103.jsonl`. A comparação ainda foi feita em debug; recomenda-se repetir em release sob condições controladas antes de atribuir diferenças à engine ou otimizar. N0–N4 permanecem pendentes de avaliação visual. A tarefa continua aberta, sem fechamento, commit ou push.
+
+
+### Desfecho da revisão 3 · reconstrução · 25/10/2026
+
+O `controle_comum.rs`, perdido por nunca ter sido versionado, foi reconstruído com a interface dos dois `main.rs`, no padrão do protótipo normal (240 Hz, 4 subpassos, interpolação da bola, janela 1480×920, telemetria no contrato do produto), e agora está no Git e no remoto. O Avian foi alinhado a 4 subpassos. O diagnóstico sem janela passa nas duas engines em debug e release; o mantenedor aprovou R0–R5 nas duas.
+
+O FPS baixo de 22–23/10 vinha do build debug sem otimização: a física custava 2,9–4,5 ms por passo, perto ou acima do orçamento de 4,17 ms, contra 0,24–0,31 ms em release. A TASK-CHORE-005 otimizou as dependências no perfil dev, e o debug passou a ~120 FPS, confirmado pelo mantenedor.
+
+Armadilhas: a mola passiva de torção do quadril tinha o sinal invertido, escondida no Rapier pelo limite da junta e visível no Avian como uma coxa girando ~70°; a primeira atribuição ao tornozelo estava errada, e o diagnóstico tinha limiar frouxo, que agora exige abertura acima de 0,45 rad e torção abaixo de 0,15 rad. O `cargo` não estava no `PATH` dos shells não interativos. A máquina de 14 GiB travou duas vezes no link com depuração completa das dependências, resolvido na TASK-CHORE-005.
+
+Gates: os gates do produto não se aplicam ao laboratório; check, clippy com `-D warnings`, build debug e release e unicidade do `bevy_app` passaram nas duas engines (critério 0). Critérios 0–7 evidenciados.
+
+Varredura obrigatória: segurança, `RUSTSEC-2026-0344` segue sem decisão nos lockfiles; dados pessoais, nada novo; performance, explicada e resolvida pela otimização de build; requisitos, nada contradito; gates, executaram de fato.
+
+```json mentor:memoria
+{
+  "resultado": "Avian 0.8 e Rapier 0.37 sustentam a perna direita articulada com contato pé–bola sob autoridade do solver próprio a 240 Hz e ~120 FPS em build otimizado; R0–R5 aprovados nas duas; nenhuma engine escolhida, leve vantagem do Avian nos dados atuais.",
+  "aprendizados": [
+    "O FPS baixo dos spikes era o build debug sem otimização das engines, não a física ou a complexidade do rig.",
+    "Código de laboratório sob pasta ignorada pelo Git se perde numa nova clonagem; versionar com git add -f no commit autorizado.",
+    "Limite de junta da engine pode esconder erro de sinal de mola passiva; o diagnóstico deve medir a grandeza que a mola controla (torção), não só o efeito final."
+  ],
+  "limites_conhecidos": [
+    "Base fixa: sem equilíbrio nem reação do corpo inteiro.",
+    "O código reconstruído não reproduz os números de 22/10; ganhos e contato são outros.",
+    "Massa efetiva aproximada pela do pé; sem CCD geral; tornozelo passivo sem comando."
+  ]
+}
+```

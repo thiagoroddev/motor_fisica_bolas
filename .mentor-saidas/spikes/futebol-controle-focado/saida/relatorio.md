@@ -1,6 +1,33 @@
 # Relatório SPIKE · Controle focado em prática
 
-**Estado em 25/10/2026:** o módulo comum `codigo/controle_comum.rs` se perdeu e foi reconstruído no padrão do protótipo normal. Com ele, o FPS baixo dos spikes ficou explicado pelo build `debug`: em release, Avian e Rapier rodam a ~120 FPS (limite do vsync), como o protótipo, e a física cai para 4–8% do tempo real. A validação visual da reconstrução e a escolha de engine continuam pendentes. Detalhes na seção “Reconstrução e debug × release · 25/10/2026”.
+**Estado em 25/10/2026:** o módulo comum `codigo/controle_comum.rs` se perdeu, foi reconstruído no padrão do protótipo normal e agora está versionado. O FPS baixo dos spikes vinha do build `debug` sem otimização. Desde a TASK-CHORE-005, o perfil dev otimiza as dependências (`opt-level = 3`, `debug = "line-tables-only"`) e mantém o nosso código em `opt-level = 1`: em debug, Avian e Rapier rodam a ~120 FPS (limite do vsync), como em release e como o protótipo. Validação visual: R0, R1, R3 e R4 aprovados; R2 corrigido e aguardando reteste. Nenhuma engine escolhida. Detalhes nas seções “Debug otimizado” e “Reconstrução e debug × release”.
+
+## Conclusão e recomendação · 25/10/2026
+
+**Resposta ao spike:** Avian 0.8.0 e Rapier 0.37.0 compilam com o Bevy 0.20.0 estável e sustentam o que esta fatia pediu: a perna direita articulada com comandos independentes de quadril, abertura e joelho, e o contato pé–bola com a bola sob autoridade única do solver próprio, a 240 Hz e 4 subpassos, a ~120 FPS em build otimizado. O mantenedor aprovou R0–R5 nas duas engines. O “sem sucesso” de 23/10 veio do build debug sem otimização, não das engines.
+
+**Diferenças observadas:**
+- Custo por passo em release: Avian 0,24 ms e Rapier 0,31 ms nesta montagem; os dois ficam abaixo de 8% do tempo real.
+- Juntas: o Rapier aceita limites por eixo, que seguraram a torção do quadril (e esconderam um erro de sinal da mola passiva); no Avian, o limite estreito de torção travou o recuo em 22/10, e a torção depende só da mola passiva.
+- Comportamento e números de contato do diagnóstico ficaram praticamente iguais nas duas.
+
+**O que não foi demonstrado:** corpo inteiro com equilíbrio, reação do corpo além da base fixa, solver articulado próprio (só a linha de base de impulso), massa efetiva além do pé, CCD geral, naturalidade do chute e orientação do tornozelo.
+
+**Recomendação:** desempenho deixa de ser critério de escolha. Nenhuma engine foi descartada. A escolha deve ficar para a fatia do personagem, pelos critérios que esta fatia não cobriu: corpo inteiro e equilíbrio, API de limites de junta e integração com o ECS. Nos dados atuais há leve vantagem para o Avian (custo ~20% menor e componentes nativos do Bevy), com o Rapier como alternativa viável. Isso é indício, não decisão.
+
+## Debug otimizado (TASK-CHORE-005) · 25/10/2026
+
+A partir do commit `08640af`, `cargo run` sem `--release` usa o perfil dev otimizado, declarado em `.cargo/config.toml`. O debug sem otimização das tabelas abaixo deixou de ser o padrão; os números dele ficam como histórico da causa.
+
+| Medição | Debug sem otimização | Debug otimizado | Release |
+|---|---:|---:|---:|
+| Custo por passo, Avian (4 subpassos) | 2,90–2,96 ms | 0,29 ms | 0,24 ms |
+| Custo por passo, Rapier | 4,28–4,48 ms | 0,38 ms | 0,31 ms |
+| Janela, Avian | 43,7 FPS | 119,8 FPS | 119,8 FPS |
+| Janela, Rapier | 27,5 FPS (mínimo 3,7) | 119,7 FPS (mínimo 119,0) | 119,8 FPS |
+| Janela, protótipo normal | 35,7 FPS | 119,7 FPS | 119,9 FPS |
+
+Custos são medianas de três execuções do `--diagnostico`; janelas em 1480×920 com vsync, ~13 s, com o mantenedor interagindo. O diagnóstico aprova os mesmos comportamentos nos três perfis. O mantenedor confirmou o debug otimizado sem lag no produto e nos spikes. Recompilar o spike Avian depois de mudar `controle_comum.rs` leva 2–13 s. Na primeira tentativa, com depuração completa nas dependências, o linker passou de 7,7 GB e a máquina de 14 GiB travou; com `line-tables-only` fica em ~3 GB. Detalhes em `docs-mentor/tarefas/concluidas/2026-10-25--16h21--TASK-CHORE-005--estudo-humano.md`.
 
 ## Reconstrução e debug × release · 25/10/2026
 
@@ -12,7 +39,7 @@
 
 - Passo fixo a 240 Hz; a bola usa `step_single_ball` do produto com 4 subpassos por passo fixo e interpolação visual por `overstep_fraction_f64()`.
 - Avian passou de 8 para 4 subpassos, igual ao Rapier e ao produto (decisão do mantenedor).
-- Janela 1480×920, present mode padrão (FIFO/vsync), build em `../bevy/target` pelo `.cargo/config.toml`, sem perfil Cargo customizado.
+- Janela 1480×920, present mode padrão (FIFO/vsync), build em `../bevy/target` pelo `.cargo/config.toml`. Até a TASK-CHORE-005 não havia perfil Cargo customizado; as medições desta seção são desse período.
 - Telemetria JSONL no contrato de `src/performance_telemetry.rs`, com engine, versão, subpassos e contatos pé–bola.
 - Código sem alocação por passo; HUD reescrito só quando o conteúdo muda.
 - Câmera lenta e pausa agem em `Time<Virtual>`, que alimenta o `FixedUpdate`: engine e bola mudam de ritmo juntas, com o mesmo passo de 1/240 s. O protótipo normal escala o `dt` da bola; essa forma não serve às engines, cujo passo é fixo.

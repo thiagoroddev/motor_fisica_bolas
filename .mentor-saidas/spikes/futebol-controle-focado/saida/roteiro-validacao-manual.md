@@ -12,7 +12,7 @@ O tornozelo/junta do pé é passivo: nesta rodada não há comandos para orienta
 
 Abra o terminal integrado na raiz `sala_bolas`, numa sessão gráfica, e execute um candidato por vez. Não há temporizador ou encerramento automático. A velocidade inicial é normal, 1x.
 
-Desde a reconstrução de 25/10/2026, os comandos seguem o padrão do protótipo normal: sem `CARGO_TARGET_DIR`, o build usa a pasta `../bevy/target` declarada em `.cargo/config.toml` (no SSD) e reaproveita o Bevy já compilado pelo produto. A janela abre em 1480×920, como o protótipo, com vsync padrão. Rode cada engine em debug e em release para comparar; o cabeçalho do JSONL registra o perfil.
+Desde a reconstrução de 25/10/2026, os comandos seguem o padrão do protótipo normal: sem `CARGO_TARGET_DIR`, o build usa a pasta `../bevy/target` declarada em `.cargo/config.toml` (no SSD) e reaproveita o Bevy já compilado pelo produto. A janela abre em 1480×920, como o protótipo, com vsync padrão. Desde a TASK-CHORE-005 o debug otimiza as dependências e roda como o release (~120 FPS); use o comando sem `--release` no dia a dia, porque recompila mais rápido. O comando com `--release` continua disponível; o cabeçalho do JSONL registra o perfil.
 
 ### Avian (debug e release)
 

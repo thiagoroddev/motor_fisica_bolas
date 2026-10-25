@@ -65,7 +65,7 @@ O módulo comum foi reconstruído (ver `relatorio.md`). As verificações abaixo
 |---|---|---|---|
 | R0 | Janela 1480×920 mostra referência em pé, perna direita colorida, bola e HUD legível | Aprovado pelo mantenedor | Aprovado pelo mantenedor |
 | R1 | `Q/E` movem a coxa e `W/S` dobram/estendem a canela de forma legível | Aprovado pelo mantenedor | Aprovado pelo mantenedor |
-| R2 | `A/D` abrem e devolvem a perna | Reprovado: “há algum movimento, mas não abre a perna lateralmente, apenas alguns graus”. Corrigido em seguida (sinal da torção e alvo 0,60 rad); aguarda novo teste | Reprovado (mesmo relato). Corrigido em seguida; aguarda novo teste |
+| R2 | `A/D` abrem e devolvem a perna | Reprovado na primeira rodada (“apenas alguns graus”); corrigido (sinal da torção e alvo 0,60 rad) e aprovado no reteste: “a perna abre para o lado e volta” | Reprovado na primeira rodada; aprovado no reteste (mesmo relato) |
 | R3 | `C` alterna 1x/¼ para perna e bola; `P` pausa; `R` restaura mantendo a velocidade | Aprovado pelo mantenedor | Aprovado pelo mantenedor |
 | R4 | Pé alcança a bola, trajetória visível, contador sobe só após o impacto | Aprovado pelo mantenedor | Aprovado pelo mantenedor |
-| R5 | FPS em debug e em release com os comandos do roteiro, rodando 1x por pelo menos 10 s | Parcial: janelas curtas de 25/10, mantenedor mexendo a perna; release sem lag (119,8 FPS), debug com lag (43,7 FPS, mínimo 36,1) | Parcial: release sem lag (119,8 FPS), debug com lag (27,5 FPS, mínimo 3,7) |
+| R5 | FPS em debug e em release com os comandos do roteiro, rodando 1x por pelo menos 10 s | Aprovado: release sem lag (119,8 FPS); debug sem otimização com lag (43,7 FPS); depois da TASK-CHORE-005, debug otimizado sem lag (119,8 FPS), confirmado pelo mantenedor | Aprovado: release sem lag (119,8 FPS); debug sem otimização com lag (27,5 FPS, mínimo 3,7); debug otimizado sem lag (119,7 FPS), confirmado pelo mantenedor |

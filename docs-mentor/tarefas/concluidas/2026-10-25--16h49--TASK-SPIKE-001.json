@@ -4,7 +4,7 @@
   "tipo": "SPIKE",
   "titulo": "Validar acoplamento físico de corpo articulado e contato do pé com a bola",
   "fatia_de": "TASK-CHORE-001",
-  "estado": "pausada",
+  "estado": "concluida",
   "cerimonia": "Strict",
   "perfil": "completo",
   "valor": "importante",
@@ -23,7 +23,7 @@
   "criada_em": "21/10/26 19:07",
   "iniciada_em": "21/10/26 19:07",
   "commit_base": "079f81ab779df5ec1bce44380206cd3afa8cad55",
-  "concluida_em": null,
+  "concluida_em": "25/10/26 16:49",
   "plano": {
     "versao": 5,
     "muda": [
@@ -36,7 +36,13 @@
       "docs-mentor/rascunhos/planejamentos/futebol-controle-focado/README.md — registrar a fronteira atual de responsabilidades e que os testes não têm temporizador.",
       ".mentor-saidas/spikes/futebol-controle-focado/saida/telemetria-performance/ — criar um arquivo JSONL exclusivo por execução interativa dos candidatos, sem sobrescrever telemetry/ do protótipo nem logs anteriores.",
       ".mentor-saidas/spikes/futebol-controle-focado/codigo/controle_comum.rs — revisão 3 (25/10/2026): reconstruir o módulo perdido com a interface chamada pelos dois main.rs, no padrão do protótipo normal (240 Hz, 4 subpassos da bola, interpolação por overstep, janela 1480×920, telemetria no contrato de src/performance_telemetry.rs) e diagnóstico sem janela com custo por passo.",
-      ".mentor-saidas/spikes/futebol-controle-focado/codigo/avian/src/main.rs — revisão 3: SubstepCount 8 → 4 e argumento da telemetria 8 → 4, alinhando com produto e Rapier."
+      ".mentor-saidas/spikes/futebol-controle-focado/codigo/avian/src/main.rs — revisão 3: SubstepCount 8 → 4 e argumento da telemetria 8 → 4, alinhando com produto e Rapier.",
+      ".mentor-saidas/spikes/futebol-controle-focado/codigo/** — harnesses descartáveis do laboratório (Avian, Rapier, fork-checks e solver próprio) com manifestos e lockfiles, das rodadas de 21 e 22/10 e da reconstrução de 25/10/2026.",
+      ".mentor-saidas/spikes/futebol-controle-focado/saida/** — relatório, roteiro, casos e logs de diagnóstico do laboratório.",
+      "ferramentas/colab/imagem_para_3d.ipynb — não é trabalho do spike: entrou no commit WIP d56ea08 (22/10/2026) por git add -A; notebook do mantenedor.",
+      "telemetry/impacts_latest.csv — não é trabalho do spike: autosave do protótipo normal incluído no commit WIP d56ea08 por git add -A.",
+      "telemetry/latest_run.json — não é trabalho do spike: autosave do protótipo normal incluído no commit WIP d56ea08 por git add -A.",
+      "telemetry/session_history.jsonl — não é trabalho do spike: autosave do protótipo normal incluído no commit WIP d56ea08 por git add -A."
     ],
     "criterios_aceite": [
       {
@@ -85,7 +91,14 @@
       },
       {
         "texto": "O mantenedor consegue avaliar visualmente a perna direita sem queda do corpo de referência, distinguir coxa/joelho e ligar/desligar câmera lenta. A validação anterior permanece registrada como reprovada e a nova execução não é aprovada apenas por números.",
-        "teste": "Seguir saida/roteiro-validacao-manual.md para ambos os candidatos e registrar a resposta humana em saida/casos-validacao.md."
+        "teste": "Seguir saida/roteiro-validacao-manual.md para ambos os candidatos e registrar a resposta humana em saida/casos-validacao.md.",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "Rodada reconstruída de 25/10/2026, avaliada pelo mantenedor nas duas engines (saida/casos-validacao.md): R0 cena e HUD, R1 Q/E e W/S, R3 C/P/R e R4 contato aprovados; R2 A/D reprovado na primeira rodada (abria poucos graus), corrigido (sinal da mola de torção, alvo 0,60 rad) e aprovado no reteste: “a perna abre para o lado e volta, nas duas engines”; R5 sem lag em release e no debug otimizado. A reprovação de 22/10 do corpo livre continua registrada.",
+          "log_ref": null,
+          "executado_em": "25/10/26 16:43"
+        }
       },
       {
         "texto": "Cada execução interativa registra uma amostra JSONL por segundo com FPS e tempos de quadro, número de atualizações/subpassos, duração média/máxima da física e do contato, entidades, estado da escala de tempo, perfil de compilação, resolução e adaptador gráfico. O relatório separa tempo medido da física do restante do quadro e explicita que o restante também inclui renderização, driver e espera de apresentação.",
@@ -93,9 +106,9 @@
         "evidencia": {
           "comando": null,
           "codigo_saida": 0,
-          "saida": "Execuções gráficas do mantenedor analisadas. Avian: 75,1 s, 71 amostras; janelas após aquecimento: FPS mediano 9,51 (6,51–10,56), quadro médio mediano 105,2 ms, bloco atuadores+física+contato 786,9 ms por segundo real (74,74%), 3,113 ms por passo fixo; restante estimado 26,29 ms por quadro. Rapier: 39,9 s, 37 amostras; janelas após aquecimento: FPS mediano 13,66 (3,49–19,84), quadro médio mediano 73,22 ms, bloco medido 758,7 ms por segundo real (72,90%), 3,035 ms por passo fixo; restante estimad\n... [omitido por tamanho] ...\navian-1792709705786-473952.jsonl e rapier-1792709793013-490103.jsonl. A física+contato é o maior custo medido, mas o logger não tem timestamps de GPU e não identifica causa específica dentro do restante; debug e configuração de subpassos limitam a extrapolação para release. Rapier teve maior variação e quedas severas no fim. Contato com bola registrado em ambas; seleção de engine permanece aberta.",
-          "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-001-criterio-5-1792709959946.log",
-          "executado_em": "22/10/26 19:59"
+          "saida": "Rodada reconstruída: JSONL por execução em saida/telemetria-performance/ com o contrato do protótipo (start, graphics_adapter, sample por segundo com FPS, p95, passos fixos, subpassos, bloco físico, entidades, janela, present mode, pausa, escala, contatos pé–bola). Debug sem otimização: Avian 43,7 FPS (física 53%), Rapier 27,5 (64%); release: 119,8 nas duas (4–6%); debug otimizado (TASK-CHORE-005): 119,8 e 119,7 (6–7%). Arquivos avian-1792945028325-208233, rapier-1792945041166-208308, avian-1792945054454-208390, rapier-1792945067848-208481, avian-1792954914445-72156 e rapier-1792954928996-72259 (.jsonl). O restante do quadro inclui renderização, driver e espera FIFO; sem timestamps de GPU.",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-001-criterio-5-1792957412425.log",
+          "executado_em": "25/10/26 16:43"
         }
       },
       {
@@ -112,7 +125,13 @@
       {
         "texto": "Revisão 3: o controle_comum.rs reconstruído é versionado no commit autorizado com git add -f, para não se perder de novo.",
         "teste": "git ls-files .mentor-saidas/spikes/futebol-controle-focado/codigo/controle_comum.rs depois do commit autorizado.",
-        "evidencia": null
+        "evidencia": {
+          "comando": "git ls-files --error-unmatch .mentor-saidas/spikes/futebol-controle-focado/codigo/controle_comum.rs && git log --oneline -1 -- .mentor-saidas/spikes/futebol-controle-focado/codigo/controle_comum.rs && git branch -r --contains e42a3df",
+          "codigo_saida": 0,
+          "saida": ".mentor-saidas/spikes/futebol-controle-focado/codigo/controle_comum.rs\ne42a3df wip(TASK-SPIKE-001): pausada - R2 corrigido aguardando reteste do mantenedor; liberando a vaga para otimizar o perfil dev\n  origin/HEAD -> origin/main\n  origin/main",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-001-criterio-7-1792956629851.log",
+          "executado_em": "25/10/26 16:30"
+        }
       }
     ],
     "pedido_original": "Criar tarefa/épico para pesquisar e incorporar ideias de `docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/01 - Controle focado em prática`. O mantenedor esclareceu que quatro comandos é uma hipótese: ações variam conforme fase e movimentos possíveis; o relógio começa provisoriamente em cinco segundos e tudo está em teste; coxa para trás e flexão do joelho/calcanhar rumo aos glúteos devem ter pelo menos dois controles independentes; abertura lateral e inclinação do tronco são candidatas; sem entrada a perna não sobe e o chute é fraco; o jogador se equilibra sobre uma perna; não usar animação fixa, e sim resposta física em câmera lenta; a direção da bola deve vir do contato do pé. A pesquisa será fatiada, começando por SPIKE. Após a primeira aprovação, evidência oficial atualizada revelou Avian e Rapier publicados para Bevy 0.20; o mantenedor aprovou replanejar a comparação no laboratório. Em 22/10/2026, após reprovar visualmente o corpo que cai e a falta de contato, o mantenedor definiu: somente a perna direita será física neste experimento, junto do contato com a bola; remover o temporizador e permitir ligar/desligar câmera lenta. Esta instrução autoriza executar o replanejamento desses pontos. Em 22/10/2026, o mantenedor informou que Avian e Rapier parecem iguais, ambos chegam a cerca de 15 FPS, foi possível chutar uma bola graybox diferente das bolas visuais anteriores, e não há controles para rotação do tornozelo (trivela/chapado e orientação vertical). Não pediu novos movimentos; pediu telemetria equivalente em propósito à do protótipo para explicar o baixo desempenho e completar o relatório.",
@@ -177,15 +196,69 @@
     "dependencias_novas": [],
     "proporcionalidade": "Foi pedido testar somente a perna direita física e seu contato, retirar temporizador e alternar câmera lenta. A revisão isola essa cadeia e reutiliza os dois motores existentes; um único módulo comum evita divergências de dimensões, controles e ponte da bola. O diagnóstico usa a mesma montagem física para detectar queda/ausência de contato antes da avaliação humana. Não cria ferramenta de animação, modelo final nem controlador de equilíbrio. O usuário pediu especificamente um registro do motivo dos ~15 FPS; limitar a extensão a um JSONL leve por segundo, com tempo total e tempo da física e contexto de renderer/hardware, é proporcional para separar as maiores categorias de custo sem criar profiler, dependência ou mais movimentos.",
     "restricoes_reavaliadas": [
-      "Apenas a perna direita e a bola são dinâmicas neste teste; tronco/pelve/perna esquerda ficam em pose fixa de referência.",
-      "A perna direita não recebe clipe, IK nem escrita de transform por entrada: somente juntas, limites e atuação física.",
-      "O teste não tem temporizador; P/R/C continuam disponíveis sem prazo.",
-      "C controla a mesma escala de tempo para ambos os solvers; R preserva essa escolha.",
-      "Coxa e joelho têm comandos independentes; a abertura lateral continua ação de perna, sem controles do tronco.",
-      "A bola usa apenas o solver próprio e o impulso decorre de contato e velocidade do pé.",
-      "A validação numérica auxilia, sem aprovar legibilidade/naturalidade visual.",
-      "Não adicionar controles nem graus de liberdade do tornozelo nesta revisão; registrar a ausência de orientação controlável do pé como observação/limite.",
-      "A telemetria escreve em diretório exclusivo dentro da saída da SPIKE; não altera nem sobrescreve telemetry/ do protótipo."
+      {
+        "restricao": "Apenas a perna direita e a bola são dinâmicas neste teste; tronco/pelve/perna esquerda ficam em pose fixa de referência.",
+        "onde_foi_escrita": "Revisão autorizada de 22/10/2026 (perna direita isolada), docs-mentor/tarefas/abertas/TASK-SPIKE-001.md",
+        "o_que_elimina_nesta_tarefa": "Corpo inteiro dinâmico e controle de equilíbrio nesta fatia.",
+        "reconfirmada": true,
+        "porque": "Mantida na reconstrução: pelve estática e só coxa, canela e pé dinâmicos."
+      },
+      {
+        "restricao": "A perna direita não recebe clipe, IK nem escrita de transform por entrada: somente juntas, limites e atuação física.",
+        "onde_foi_escrita": "Revisão autorizada de 22/10/2026 (perna direita isolada), docs-mentor/tarefas/abertas/TASK-SPIKE-001.md",
+        "o_que_elimina_nesta_tarefa": "Clipe, IK ou transform escrito por tecla na perna direita.",
+        "reconfirmada": true,
+        "porque": "Mantida: a perna só recebe torques por junta."
+      },
+      {
+        "restricao": "O teste não tem temporizador; P/R/C continuam disponíveis sem prazo.",
+        "onde_foi_escrita": "Revisão autorizada de 22/10/2026 (perna direita isolada), docs-mentor/tarefas/abertas/TASK-SPIKE-001.md",
+        "o_que_elimina_nesta_tarefa": "Temporizador ou encerramento automático da cena.",
+        "reconfirmada": true,
+        "porque": "Mantida: a cena roda sem prazo; o diagnóstico passa de 5 s."
+      },
+      {
+        "restricao": "C controla a mesma escala de tempo para ambos os solvers; R preserva essa escolha.",
+        "onde_foi_escrita": "Revisão autorizada de 22/10/2026 (perna direita isolada), docs-mentor/tarefas/abertas/TASK-SPIKE-001.md",
+        "o_que_elimina_nesta_tarefa": "Escalas de tempo diferentes para engine e bola.",
+        "reconfirmada": true,
+        "porque": "Mantida: C age no Time<Virtual>, que alimenta o FixedUpdate de engine e bola."
+      },
+      {
+        "restricao": "Coxa e joelho têm comandos independentes; a abertura lateral continua ação de perna, sem controles do tronco.",
+        "onde_foi_escrita": "Revisão autorizada de 22/10/2026 (perna direita isolada), docs-mentor/tarefas/abertas/TASK-SPIKE-001.md",
+        "o_que_elimina_nesta_tarefa": "Controle do tronco e acoplamento entre comandos de coxa e joelho.",
+        "reconfirmada": true,
+        "porque": "Mantida: Q/E, W/S e A/D são independentes; sem controle de tronco."
+      },
+      {
+        "restricao": "A bola usa apenas o solver próprio e o impulso decorre de contato e velocidade do pé.",
+        "onde_foi_escrita": "Revisão autorizada de 22/10/2026 (perna direita isolada), docs-mentor/tarefas/abertas/TASK-SPIKE-001.md",
+        "o_que_elimina_nesta_tarefa": "Impulso direto na bola por tecla ou pela engine.",
+        "reconfirmada": true,
+        "porque": "Mantida: a bola segue no solver próprio e o impulso vem do contato esfera–caixa e da velocidade do pé."
+      },
+      {
+        "restricao": "A validação numérica auxilia, sem aprovar legibilidade/naturalidade visual.",
+        "onde_foi_escrita": "Revisão autorizada de 22/10/2026 (perna direita isolada), docs-mentor/tarefas/abertas/TASK-SPIKE-001.md",
+        "o_que_elimina_nesta_tarefa": "Aprovação visual baseada só em números.",
+        "reconfirmada": true,
+        "porque": "Mantida: R0–R5 foram avaliados pelo mantenedor; o diagnóstico só apoia."
+      },
+      {
+        "restricao": "Não adicionar controles nem graus de liberdade do tornozelo nesta revisão; registrar a ausência de orientação controlável do pé como observação/limite.",
+        "onde_foi_escrita": "Revisão autorizada de 22/10/2026 (perna direita isolada), docs-mentor/tarefas/abertas/TASK-SPIKE-001.md",
+        "o_que_elimina_nesta_tarefa": "Comandos de orientação do tornozelo (trivela, chapado, cavadinha).",
+        "reconfirmada": true,
+        "porque": "Mantida: o tornozelo segue passivo, sem comando novo."
+      },
+      {
+        "restricao": "A telemetria escreve em diretório exclusivo dentro da saída da SPIKE; não altera nem sobrescreve telemetry/ do protótipo.",
+        "onde_foi_escrita": "Revisão autorizada de 22/10/2026 (perna direita isolada), docs-mentor/tarefas/abertas/TASK-SPIKE-001.md",
+        "o_que_elimina_nesta_tarefa": "Escrita da telemetria do spike em telemetry/ do protótipo.",
+        "reconfirmada": true,
+        "porque": "Mantida: o JSONL vai para saida/telemetria-performance/."
+      }
     ],
     "meio_de_validacao": {
       "tipo": "prototipo",
@@ -194,7 +267,7 @@
       "por_que_nao_basta": "O diagnóstico cobre estabilidade do cenário e contato, mas não naturalidade ou legibilidade do movimento. Um log que mostra tempo de física pequeno deixa a causa no restante do quadro, sem timestamps de GPU para separar renderização, driver e espera de apresentação.",
       "porque_nao_automatizado": "A avaliação final pedida pelo mantenedor é visual e interativa; interação com os controles e leitura da resposta do corpo não podem ser decididas por números do terminal.",
       "roteiro": ".mentor-saidas/spikes/futebol-controle-focado/saida/roteiro-validacao-manual.md",
-      "artefato": ".mentor-saidas/spikes/futebol-controle-focado/saida/relatorio.md e arquivos JSONL em .mentor-saidas/spikes/futebol-controle-focado/saida/telemetria-performance/",
+      "artefato": ".mentor-saidas/spikes/futebol-controle-focado/saida/relatorio.md",
       "casos": ".mentor-saidas/spikes/futebol-controle-focado/saida/casos-validacao.md"
     },
     "composicao": {
@@ -329,20 +402,112 @@
       "src/main.rs",
       "src/physics/solver.rs",
       "src/physics/interactor.rs"
-    ]
+    ],
+    "reguas_de_medicao": {
+      "piso": "Debug sem otimização (25/10/2026): Avian 2,90–2,96 ms e Rapier 4,28–4,48 ms por passo fixo; janelas a 43,7 e 27,5 FPS; em 22/10, 9,51 e 13,66 FPS.",
+      "teto": "Orçamento do passo a 240 Hz (4,17 ms) e limite do vsync de 120 Hz, alcançado pelo protótipo normal em release (119,9 FPS, 0,0087 ms por passo).",
+      "padrao": "Build otimizado, recomendação do Bevy (release ou perfil dev com dependências em opt-level 3): Avian 0,24 ms e Rapier 0,31 ms por passo, ~120 FPS."
+    }
   },
-  "gates": {},
+  "gates": {
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor executou Avian e Rapier (rodada reconstruída de 25/10/2026) e aprovou R0–R5 nas duas engines: cena e HUD, coxa e joelho, abertura lateral A/D (no reteste), câmera lenta, pausa e reinício, contato pé–bola e ausência de lag em release e no debug otimizado. Casos em .mentor-saidas/spikes/futebol-controle-focado/saida/casos-validacao.md.",
+      "executado_em": "25/10/26 16:43",
+      "commit_execucao": "e23872cf7da62195852daa11eeb210f6e19f71aa",
+      "arvore_hash": "420c10d655c6e476565cf35654409d52c632ca53",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    },
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.39s",
+      "executado_em": "25/10/26 16:44",
+      "commit_execucao": "e23872cf7da62195852daa11eeb210f6e19f71aa",
+      "arvore_hash": "4682c5975592c77093e20af7641d9ca7f1bd5e7a",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-001-tipos-1792957490318.log",
+      "chave_cache": "c9b89a849a2844ea67349d30663ac7de5dfcaee4d673c18425641fe0a2ceb941",
+      "digest_insumos": "4682c5975592c77093e20af7641d9ca7f1bd5e7a",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.23s",
+      "executado_em": "25/10/26 16:44",
+      "commit_execucao": "e23872cf7da62195852daa11eeb210f6e19f71aa",
+      "arvore_hash": "4682c5975592c77093e20af7641d9ca7f1bd5e7a",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-001-lint-1792957491118.log",
+      "chave_cache": "5ae445ff2ca11dbf9d7a449046717b0933b52549c8cb7bd8bd9e0ab6eb5f3b71",
+      "digest_insumos": "4682c5975592c77093e20af7641d9ca7f1bd5e7a",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 20 tests\ntest performance_telemetry::tests::janela_vazia_ou_invalida_nao_gera_amostra ... ok\ntest performance_telemetry::tests::p95_usa_o_mesmo_percentil_de_ordem_do_spike ... ok\n... [20 linhas omitidas] ...\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.26s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-9b2ef27b540ddc1a)",
+      "executado_em": "25/10/26 16:44",
+      "commit_execucao": "e23872cf7da62195852daa11eeb210f6e19f71aa",
+      "arvore_hash": "4682c5975592c77093e20af7641d9ca7f1bd5e7a",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-001-testes-1792957491913.log",
+      "chave_cache": "9a952cfe844b0e8912791b7420be6198862c01340c10d4f7d244fd209a8f128a",
+      "digest_insumos": "4682c5975592c77093e20af7641d9ca7f1bd5e7a",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.20s",
+      "executado_em": "25/10/26 16:44",
+      "commit_execucao": "e23872cf7da62195852daa11eeb210f6e19f71aa",
+      "arvore_hash": "4682c5975592c77093e20af7641d9ca7f1bd5e7a",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-001-build-1792957492666.log",
+      "chave_cache": "7738a04c66db5ce7d43c3ea7c3205c468f0b10941089c6e9c3eaffe2dc251835",
+      "digest_insumos": "4682c5975592c77093e20af7641d9ca7f1bd5e7a",
+      "vermelho_dispensado": null
+    }
+  },
   "achados": [],
-  "validacao": "pendente",
-  "validado_em": null,
-  "validacao_motivo": null,
+  "validacao": "aprovado",
+  "validado_em": "25/10/26 16:43",
+  "validacao_motivo": "Mantenedor executou Avian e Rapier (rodada reconstruída de 25/10/2026) e aprovou R0–R5 nas duas engines: cena e HUD, coxa e joelho, abertura lateral A/D (no reteste), câmera lenta, pausa e reinício, contato pé–bola e ausência de lag em release e no debug otimizado. Casos em .mentor-saidas/spikes/futebol-controle-focado/saida/casos-validacao.md.",
   "tarefas_geradas": [],
   "adrs": [],
   "divida_tecnica": [],
   "riscos_aceitos": [],
   "absorvida_por": null,
   "cancelamento_motivo": null,
-  "narrativa": null,
+  "narrativa": "2026-10-25--16h49--TASK-SPIKE-001--estudo-humano.md",
   "pausas": [
     {
       "pausada_em": "22/10/26 07:51",
@@ -362,14 +527,135 @@
     },
     {
       "pausada_em": "25/10/26 13:56",
-      "retomada_em": null,
+      "retomada_em": "25/10/26 16:30",
       "motivo": "R2 corrigido aguardando reteste do mantenedor; liberando a vaga para otimizar o perfil dev",
       "bloqueada_por": [],
       "commit_pausa": "e42a3df7c61fd24e51a2778f534ecc39fe8332e0",
-      "commit_retomada": null
+      "commit_retomada": "e23872cf7da62195852daa11eeb210f6e19f71aa"
     }
   ],
   "pausada_em": "25/10/26 13:56",
   "pausa_motivo": "R2 corrigido aguardando reteste do mantenedor; liberando a vaga para otimizar o perfil dev",
-  "bloqueada_por": []
+  "bloqueada_por": [],
+  "revisao_de_task": {
+    "em": "25/10/26 16:46",
+    "commit_base": "079f81ab779df5ec1bce44380206cd3afa8cad55",
+    "digest_do_codigo": "9fa4b49e560a8bf32fa4c69299a8be6e902657548211b402965e796c825c5107",
+    "duracao_ms": 58,
+    "linhas_adicionadas": 27859,
+    "arquivos": [
+      ".cargo/config.toml",
+      ".mentor-saidas/spikes/futebol-controle-focado/codigo/avian-fork-check/Cargo.lock",
+      ".mentor-saidas/spikes/futebol-controle-focado/codigo/avian-fork-check/Cargo.toml",
+      ".mentor-saidas/spikes/futebol-controle-focado/codigo/avian-fork-check/src/main.rs",
+      ".mentor-saidas/spikes/futebol-controle-focado/codigo/avian/Cargo.lock",
+      ".mentor-saidas/spikes/futebol-controle-focado/codigo/avian/Cargo.toml",
+      ".mentor-saidas/spikes/futebol-controle-focado/codigo/avian/src/main.rs",
+      ".mentor-saidas/spikes/futebol-controle-focado/codigo/controle_comum.rs",
+      ".mentor-saidas/spikes/futebol-controle-focado/codigo/rapier-fork-check/Cargo.lock",
+      ".mentor-saidas/spikes/futebol-controle-focado/codigo/rapier-fork-check/Cargo.toml",
+      ".mentor-saidas/spikes/futebol-controle-focado/codigo/rapier-fork-check/src/main.rs",
+      ".mentor-saidas/spikes/futebol-controle-focado/codigo/rapier/Cargo.lock",
+      ".mentor-saidas/spikes/futebol-controle-focado/codigo/rapier/Cargo.toml",
+      ".mentor-saidas/spikes/futebol-controle-focado/codigo/rapier/src/main.rs",
+      ".mentor-saidas/spikes/futebol-controle-focado/codigo/solver-proprio/Cargo.lock",
+      ".mentor-saidas/spikes/futebol-controle-focado/codigo/solver-proprio/Cargo.toml",
+      ".mentor-saidas/spikes/futebol-controle-focado/codigo/solver-proprio/src/main.rs",
+      ".mentor-saidas/spikes/futebol-controle-focado/saida/avian-contact-final.log",
+      ".mentor-saidas/spikes/futebol-controle-focado/saida/avian-contact-isolated.log",
+      ".mentor-saidas/spikes/futebol-controle-focado/saida/avian-contact.log",
+      ".mentor-saidas/spikes/futebol-controle-focado/saida/avian-control-isolated.log",
+      ".mentor-saidas/spikes/futebol-controle-focado/saida/avian-control.log",
+      ".mentor-saidas/spikes/futebol-controle-focado/saida/avian-fork-compat.log",
+      ".mentor-saidas/spikes/futebol-controle-focado/saida/avian-no-input-isolated.log",
+      ".mentor-saidas/spikes/futebol-controle-focado/saida/rapier-contact-final.log",
+      ".mentor-saidas/spikes/futebol-controle-focado/saida/rapier-contact-isolated.log",
+      ".mentor-saidas/spikes/futebol-controle-focado/saida/rapier-contact-tuned.log",
+      ".mentor-saidas/spikes/futebol-controle-focado/saida/rapier-contact.log",
+      ".mentor-saidas/spikes/futebol-controle-focado/saida/rapier-control-final.log",
+      ".mentor-saidas/spikes/futebol-controle-focado/saida/rapier-control-isolated.log",
+      ".mentor-saidas/spikes/futebol-controle-focado/saida/rapier-control-tuned.log",
+      ".mentor-saidas/spikes/futebol-controle-focado/saida/rapier-control.log",
+      ".mentor-saidas/spikes/futebol-controle-focado/saida/rapier-fork-compat.log",
+      ".mentor-saidas/spikes/futebol-controle-focado/saida/rapier-no-input-final.log",
+      ".mentor-saidas/spikes/futebol-controle-focado/saida/rapier-no-input-isolated.log",
+      ".mentor-saidas/spikes/futebol-controle-focado/saida/solver-proprio-contact.log",
+      "Cargo.lock",
+      "Cargo.toml",
+      "ferramentas/colab/imagem_para_3d.ipynb",
+      "src/main.rs",
+      "src/performance_telemetry.rs",
+      "src/physics/solver.rs",
+      "telemetry/impacts_latest.csv",
+      "telemetry/latest_run.json",
+      "telemetry/performance/sala-bolas-1792712000090-912999.jsonl",
+      "telemetry/session_history.jsonl"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:seguranca-privacidade",
+      "habilidade:observabilidade-logs",
+      "habilidade:bevy-ball-physics",
+      "habilidade:bevy-procedural-shaders",
+      "habilidade:port-oop-to-bevy-ecs",
+      "habilidade:spike-e-investigacao",
+      "habilidade:bevy-articulated-mechanics",
+      "habilidade:ui-design",
+      "habilidade:test-design",
+      "padrao:rust",
+      "padrao:bevy",
+      "padrao:bevy-ball-physics",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Código desta rodada do laboratório: codigo/controle_comum.rs (reconstruído) e codigo/avian/src/main.rs (4 subpassos), com bevy-articulated-mechanics, bevy-ball-physics, observabilidade-logs, test-design e os padrões bevy.md e rust.md. Fora do exame: .cargo/config.toml, src/, Cargo.toml/Cargo.lock e telemetry/ entraram no escopo porque mudaram durante as pausas da tarefa (TASK-CHORE-002, 003, 004 e 005) e foram revisados nelas; logs e lockfiles de rodadas anteriores. Reuso: física da bola, perfis e golpe articulado incluídos do produto via #[path]; telemetria segue o contrato de src/performance_telemetry.rs. Sem lint declarado (contexto.revisao_de_task.lint_json ausente); clippy -D warnings passou nas duas engines.",
+    "achados": [
+      {
+        "nivel": "recomendacao",
+        "arquivo": ".mentor-saidas/spikes/futebol-controle-focado/codigo/avian/src/main.rs",
+        "linha": 97,
+        "problema": "A âncora do tornozelo no pé (-0,10 m) está escrita à mão nos dois main.rs e duplicada em ANCORA_PE_X do controle_comum.rs, que posiciona o pé; mudar um sem os outros desalinha a junta e a pose inicial.",
+        "sugestao": "Tornar ANCORA_PE_X público e usá-lo nas juntas dos dois main.rs.",
+        "destino": "descartar",
+        "motivo": "Código descartável de laboratório já validado; o comentário de ANCORA_PE_X avisa que precisa bater com os main.rs. Corrigir agora exigiria nova rodada de validação sem ganho para a decisão do spike."
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": ".mentor-saidas/spikes/futebol-controle-focado/codigo/controle_comum.rs",
+        "linha": 386,
+        "problema": "O erro de sinal da mola de torção passou pelo primeiro diagnóstico porque nenhuma checagem media a torção; só a validação humana o revelou.",
+        "sugestao": "Manter a checagem de torção contida (< 0,15 rad) acrescentada ao diagnóstico; ao portar atuadores para o produto, cobrir o sinal de cada mola com teste unitário.",
+        "destino": "descartar",
+        "motivo": "Já corrigido nesta tarefa e coberto pelo diagnóstico; teste unitário fica para quando o código sair do laboratório."
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": ".mentor-saidas/spikes/futebol-controle-focado/codigo/controle_comum.rs",
+        "linha": null,
+        "problema": "As peças da perna não são interpoladas entre passos fixos, só a bola; com física a 240 Hz e tela a 120 Hz o efeito visual é pequeno, mas cresce se o passo fixo cair.",
+        "sugestao": "Na fatia do personagem, usar a interpolação de transform da engine escolhida (ou overstep, como a bola).",
+        "destino": "descartar",
+        "motivo": "Limite conhecido e registrado no relatório; não afeta a decisão do spike."
+      }
+    ]
+  },
+  "produto_tocado_motivo": "Nenhum código do produto mudou por este spike. Os arquivos fora de laboratorio.caminhos são: (1) saídas do próprio laboratório em .mentor-saidas/spikes/futebol-controle-focado/saida/** (relatório, roteiro, casos e logs de diagnóstico), declaradas em contexto.laboratorio.saidas e versionadas para preservação; (2) ferramentas/colab/imagem_para_3d.ipynb e telemetry/{impacts_latest.csv,latest_run.json,session_history.jsonl}, que entraram no commit WIP d56ea08 de 22/10/2026 por git add -A (notebook do mantenedor e autosave do protótipo), sem relação com o código do spike, que só escreve em saida/telemetria-performance/. Comportamento padrão do produto preso pelos gates (20 testes) e pelo benchmark headless com relatórios idênticos. [arquivos: .mentor-saidas/spikes/futebol-controle-focado/saida/avian-contact-final.log, .mentor-saidas/spikes/futebol-controle-focado/saida/avian-contact-isolated.log, .mentor-saidas/spikes/futebol-controle-focado/saida/avian-contact.log, .mentor-saidas/spikes/futebol-controle-focado/saida/avian-control-isolated.log, .mentor-saidas/spikes/futebol-controle-focado/saida/avian-control.log, .mentor-saidas/spikes/futebol-controle-focado/saida/avian-fork-compat.log, .mentor-saidas/spikes/futebol-controle-focado/saida/avian-no-input-isolated.log, .mentor-saidas/spikes/futebol-controle-focado/saida/casos-validacao.md, .mentor-saidas/spikes/futebol-controle-focado/saida/rapier-contact-final.log, .mentor-saidas/spikes/futebol-controle-focado/saida/rapier-contact-isolated.log, .mentor-saidas/spikes/futebol-controle-focado/saida/rapier-contact-tuned.log, .mentor-saidas/spikes/futebol-controle-focado/saida/rapier-contact.log, .mentor-saidas/spikes/futebol-controle-focado/saida/rapier-control-final.log, .mentor-saidas/spikes/futebol-controle-focado/saida/rapier-control-isolated.log, .mentor-saidas/spikes/futebol-controle-focado/saida/rapier-control-tuned.log, .mentor-saidas/spikes/futebol-controle-focado/saida/rapier-control.log, .mentor-saidas/spikes/futebol-controle-focado/saida/rapier-fork-compat.log, .mentor-saidas/spikes/futebol-controle-focado/saida/rapier-no-input-final.log, .mentor-saidas/spikes/futebol-controle-focado/saida/rapier-no-input-isolated.log, .mentor-saidas/spikes/futebol-controle-focado/saida/relatorio.md, .mentor-saidas/spikes/futebol-controle-focado/saida/roteiro-validacao-manual.md, .mentor-saidas/spikes/futebol-controle-focado/saida/solver-proprio-contact.log, ferramentas/colab/imagem_para_3d.ipynb, telemetry/impacts_latest.csv, telemetry/latest_run.json, telemetry/session_history.jsonl]",
+  "memoria_operacional": {
+    "resultado": "Avian 0.8 e Rapier 0.37 sustentam a perna direita articulada com contato pé–bola sob autoridade do solver próprio a 240 Hz e ~120 FPS em build otimizado; R0–R5 aprovados nas duas; nenhuma engine escolhida, leve vantagem do Avian nos dados atuais.",
+    "aprendizados": [
+      "O FPS baixo dos spikes era o build debug sem otimização das engines, não a física ou a complexidade do rig.",
+      "Código de laboratório sob pasta ignorada pelo Git se perde numa nova clonagem; versionar com git add -f no commit autorizado.",
+      "Limite de junta da engine pode esconder erro de sinal de mola passiva; o diagnóstico deve medir a grandeza que a mola controla (torção), não só o efeito final."
+    ],
+    "limites_conhecidos": [
+      "Base fixa: sem equilíbrio nem reação do corpo inteiro.",
+      "O código reconstruído não reproduz os números de 22/10; ganhos e contato são outros.",
+      "Massa efetiva aproximada pela do pé; sem CCD geral; tornozelo passivo sem comando."
+    ]
+  }
 }
