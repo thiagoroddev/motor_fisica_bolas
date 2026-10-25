@@ -1,0 +1,52 @@
+{
+  "id": "TASK-RF-004",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Objetos selecionáveis com controles próprios à frente do carrinho",
+  "fatia_de": "TASK-RF-001",
+  "estado": "aberta",
+  "cerimonia": "Strict",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "G"
+  },
+  "depende_de": [
+    "TASK-RF-003"
+  ],
+  "ordem_motivo": "O contato da fatia 2 precisa da arena, do carrinho e da câmera da fatia 1; os objetos da fatia 3 usam o contato de duas massas da fatia 2.",
+  "fila": "reserva",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [
+    "RF-3"
+  ],
+  "sem_requisito_motivo": null,
+  "criada_em": "25/10/26 18:36",
+  "iniciada_em": null,
+  "commit_base": null,
+  "concluida_em": null,
+  "plano": {
+    "muda": [],
+    "criterios_aceite": [],
+    "impacto": null,
+    "riscos": [],
+    "dependencias_novas": [],
+    "proporcionalidade": null
+  },
+  "gates": {},
+  "achados": [],
+  "validacao": "nao_requer",
+  "validado_em": null,
+  "validacao_motivo": null,
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": null,
+  "plano_do_epico": null
+}

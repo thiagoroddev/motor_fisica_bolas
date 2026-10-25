@@ -52,5 +52,27 @@
     "criado_em": "19/10/26 08:33",
     "implementado_em": null,
     "pendente_de_validacao": false
+  },
+  {
+    "id": "RF-3",
+    "tipo": "RF",
+    "enunciado": "Modo bancada de impacto com carrinho RC dirigível em quadra com gols",
+    "historia": null,
+    "prioridade": "importante",
+    "status": "implementado",
+    "criterios_aceite": [
+      "cargo run -- --carrinho abre uma quadra de 40x20 m com gols de 3x2 m nos dois lados",
+      "o carrinho RC (padrão 1:10, ~1,5 kg, plástico ABS, massa e material ajustáveis) é dirigível com câmera em 3ª pessoa",
+      "só o contato físico dá impulso à bola, sob o solver próprio, e o carrinho recebe a reação",
+      "cada impacto registra ângulo, velocidade relativa, duração do contato, compressão e velocidade/giro de saída",
+      "objetos à frente do carrinho podem ser escolhidos na hora do teste"
+    ],
+    "tarefas": [
+      "TASK-RF-002"
+    ],
+    "adr": null,
+    "criado_em": "25/10/26 18:35",
+    "implementado_em": "25/10/26 20:42",
+    "pendente_de_validacao": false
   }
 ]

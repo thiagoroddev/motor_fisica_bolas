@@ -1,0 +1,480 @@
+{
+  "id": "TASK-RF-002",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Arena de quadra com gols, carrinho RC dirigível e câmera em 3ª pessoa",
+  "fatia_de": "TASK-RF-001",
+  "estado": "concluida",
+  "cerimonia": "Strict",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "G"
+  },
+  "depende_de": [],
+  "ordem_motivo": "O contato da fatia 2 precisa da arena, do carrinho e da câmera da fatia 1; os objetos da fatia 3 usam o contato de duas massas da fatia 2.",
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [
+    "RF-3"
+  ],
+  "sem_requisito_motivo": null,
+  "criada_em": "25/10/26 18:36",
+  "iniciada_em": "25/10/26 19:15",
+  "commit_base": "c46b66c6fc5c7850685301f18d6e2a9a238bbb87",
+  "concluida_em": "25/10/26 20:42",
+  "plano": {
+    "versao": 2,
+    "muda": [
+      "src/physics/rc_car.rs — novo: modelo f64 do carrinho RC sem Bevy (parâmetros 1:10, estado, entrada, passo com modelo de bicicleta e transição cinemática em baixa velocidade, colisão com as paredes da arena) e testes.",
+      "src/physics/mod.rs — pub mod rc_car.",
+      "src/carrinho/mod.rs — novo: app do modo --carrinho (janela 1480x920, FixedUpdate 240 Hz, diagnóstico de FPS), entrada, passo fixo do carrinho e da bola (4 subpassos, step_single_ball), interpolação visual e HUD.",
+      "src/carrinho/arena.rs — novo: dimensões da quadra 40x20 em sala 44x24x8 m, planos, malhas da quadra e dos gols 3x2x1 m, detecção de gol em função pura com testes.",
+      "src/carrinho/camera.rs — novo: câmera em 3ª pessoa (posição atrás e acima, mira à frente, mola amortecida, giro com botão direito, zoom 0,8–8 m, volta atrás após 2 s, limite dentro da arena) com funções puras testadas.",
+      "src/main.rs — argumento --carrinho, texto de ajuda e reuso da câmera lenta e dos atalhos por caractere da TASK-BG-001.",
+      "README.md — seção do modo carrinho RC com comando e teclas.",
+      "docs-mentor/tarefas/abertas/TASK-RF-002.json e .md — plano, evidências e desfecho.",
+      "src/main.rs — revisão 2: o trecho de setup_scene que monta a bola (ActiveBall, materiais, anéis e gomos) vira a função spawn_active_ball, chamada pelo setup_scene sem mudar o que desenha; campo autosave_enabled no RoomSimulationState (verdadeiro por padrão) guarda o autosave de telemetry/.",
+      "src/carrinho/mod.rs — revisão 2: o modo roda os sistemas do principal (step_physics_fixed, interpolate_ball_visuals, handle_calibration_inputs, handle_character_shortcuts, draw_room_and_trajectory_gizmos, update_hud_text, update_orbit_camera) com a sala na medida da arena e a bola de futebol de campo; Enter alterna carrinho e lançador; regra da arena após as teclas do principal; placar com trava; remove a bola, o K e a troca de bola próprios.",
+      "src/carrinho/arena.rs — revisão 2: sai arena_planes (as paredes vêm de RoomSimulationState::build_planes) e as arestas da sala desenhadas em duplicidade.",
+      "telemetry/performance/sala-bolas-1792958623811-107089.jsonl — não é trabalho desta tarefa: JSONL de sessão interativa do mantenedor em 25/10/2026, mantido no disco e fora do Git por decisão dele.",
+      "telemetry/performance/sala-bolas-1792958690791-108477.jsonl — não é trabalho desta tarefa: JSONL de sessão interativa do mantenedor em 25/10/2026, mantido no disco e fora do Git por decisão dele.",
+      "telemetry/performance/sala-bolas-1792961072663-139378.jsonl — não é trabalho desta tarefa: JSONL de sessão interativa do mantenedor em 25/10/2026, mantido no disco e fora do Git por decisão dele.",
+      "telemetry/performance/sala-bolas-1792971347700-204763.jsonl — não é trabalho desta tarefa: JSONL de sessão interativa do mantenedor em 25/10/2026, mantido no disco e fora do Git por decisão dele.",
+      "telemetry/performance/sala-bolas-1792971433255-205342.jsonl — não é trabalho desta tarefa: JSONL de sessão interativa do mantenedor em 25/10/2026, mantido no disco e fora do Git por decisão dele."
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Gates declarados do produto passam.",
+        "teste": "node mentor.mjs task gates TASK-RF-002"
+      },
+      {
+        "texto": "Carrinho: acelera até a velocidade máxima sem passar dela; freia sem andar de ré sozinho; raio de curva em baixa velocidade bate com L/tan(δ) em 10%; para sozinho sem entrada; não sai da arena; sem NaN em escala 1/16.",
+        "teste": "src/physics/rc_car.rs > tests::*",
+        "evidencia": {
+          "comando": "cargo test --locked -- physics::rc_car::tests 2>&1 | grep -E '^test |test result'",
+          "codigo_saida": 0,
+          "saida": "test physics::rc_car::tests::acelera_ate_a_velocidade_maxima_sem_ultrapassar ... ok\ntest physics::rc_car::tests::freio_de_mao_para_sem_dar_re ... ok\ntest physics::rc_car::tests::nao_sai_da_arena_e_volta_com_amortecimento ... ok\ntest physics::rc_car::tests::reta_sem_direcao_nao_desvia ... ok\ntest physics::rc_car::tests::re_com_s_so_depois_de_parar ... ok\ntest physics::rc_car::tests::raio_de_curva_em_baixa_velocidade_bate_com_o_geometrico ... ok\ntest physics::rc_car::tests::para_sozinho_sem_entrada ... ok\ntest physics::rc_car::tests::sem_nan_em_camera_lenta_de_um_dezesseis_avos ... ok\ntest result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 33 filtered out; finished in 0.01s",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-002-criterio-1-1792968834224.log",
+          "executado_em": "25/10/26 19:53"
+        }
+      },
+      {
+        "texto": "Arena e câmera: gol detectado só dentro da boca (entre as traves, abaixo do travessão, bola inteira além da linha); câmera atrás do carrinho e sempre dentro da arena.",
+        "teste": "src/carrinho/arena.rs > tests::* e src/carrinho/camera.rs > tests::*",
+        "evidencia": {
+          "comando": "cargo test --locked -- carrinho:: 2>&1 | grep -E '^test |test result'",
+          "codigo_saida": 0,
+          "saida": "test carrinho::arena::tests::bola_inteira_dentro_da_boca_e_gol_do_lado_certo ... ok\ntest carrinho::arena::tests::fora_das_traves_acima_do_travessao_ou_atras_da_rede_nao_e_gol ... ok\ntest carrinho::arena::tests::bola_no_meio_da_quadra_nao_e_gol ... ok\n... [6 linhas omitidas] ...\ntest carrinho::tests::trava_conta_um_gol_e_solta_quando_a_bola_volta_a_quadra ... ok\ntest carrinho::tests::lancamento_do_principal_contra_o_gol_conta_um_unico_gol ... ok\ntest result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 34 filtered out; finished in 0.00s",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-002-criterio-2-1792971109582.log",
+          "executado_em": "25/10/26 20:31"
+        }
+      },
+      {
+        "texto": "Regressão: o benchmark headless do produto gera relatórios idênticos aos commitados.",
+        "teste": "sala_bolas --benchmark numa pasta temporária; cmp com telemetry/*.json",
+        "evidencia": {
+          "comando": "D=/tmp/claude-1000/-home-thiagorod-repositorios-meus-motor-fisica-bolas/60d9fdfd-5a72-4781-bca4-641e9f36a49a/scratchpad/bench-rf002-rev2 && rm -rf $D && mkdir -p $D/telemetry && cd $D && /home/thiagorod/repositorios/meus/bevy/target/debug/sala_bolas --benchmark > saida.txt && n=0 && for f in telemetry/*.json; do cmp $f /home/thiagorod/repositorios/meus/motor_fisica_bolas/telemetry/$(basename $f) || exit 1; n=$((n+1)); done && echo \"$n relatorios identicos aos commitados\"",
+          "codigo_saida": 0,
+          "saida": "10 relatorios identicos aos commitados",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-002-criterio-3-1792971078323.log",
+          "executado_em": "25/10/26 20:31"
+        }
+      },
+      {
+        "texto": "Validação manual: escala da quadra e dos gols, dirigibilidade, câmera suave e sem atravessar paredes, gol com K, câmera lenta no modo e ~120 FPS.",
+        "teste": "nao se aplica: observação humana registrada no desfecho",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "Mantenedor em 25/10/2026: “Testei o modo --carrinho: escala, direção, câmera, gol com K, câmera lenta e FPS ficaram bons.”",
+          "log_ref": null,
+          "executado_em": "25/10/26 20:00"
+        }
+      },
+      {
+        "texto": "Revisão 2: a regra da arena desfaz céu aberto, troca de tamanho da sala e posição de lançamento fora da arena, inclusive os presets de 15 e 35 m.",
+        "teste": "src/carrinho/mod.rs > tests::regra_da_arena_desfaz_ceu_aberto_tamanho_e_posicao_fora",
+        "evidencia": {
+          "comando": "cargo test --locked -- carrinho::tests::regra_da_arena carrinho::tests::arena_comeca 2>&1 | grep -E '^test |test result'",
+          "codigo_saida": 0,
+          "saida": "test carrinho::tests::arena_comeca_com_futebol_de_campo_sem_autosave_nem_ceu_aberto ... ok\ntest carrinho::tests::regra_da_arena_desfaz_ceu_aberto_tamanho_e_posicao_fora ... ok\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 43 filtered out; finished in 0.00s",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-002-criterio-5-1792971108568.log",
+          "executado_em": "25/10/26 20:31"
+        }
+      },
+      {
+        "texto": "Revisão 2: um lançamento do principal contra o gol conta um único gol, mesmo se a bola voltar para a boca do gol.",
+        "teste": "src/carrinho/mod.rs > tests::lancamento_do_principal_contra_o_gol_conta_um_unico_gol",
+        "evidencia": {
+          "comando": "cargo test --locked -- carrinho::tests::lancamento_do_principal carrinho::tests::trava_conta 2>&1 | grep -E '^test |test result'",
+          "codigo_saida": 0,
+          "saida": "test carrinho::tests::trava_conta_um_gol_e_solta_quando_a_bola_volta_a_quadra ... ok\ntest carrinho::tests::lancamento_do_principal_contra_o_gol_conta_um_unico_gol ... ok\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 43 filtered out; finished in 0.00s",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-002-criterio-6-1792971109072.log",
+          "executado_em": "25/10/26 20:31"
+        }
+      },
+      {
+        "texto": "Revisão 2: o modo principal não muda: benchmark idêntico e conferência visual da bola e de um lançamento pelo mantenedor; no carrinho, Enter alterna os modos, o lançador tem os comandos e o HUD do principal e a bola é igual à do principal.",
+        "teste": "nao se aplica: benchmark (critério 3) e observação humana registrada no desfecho",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "Mantenedor em 25/10/2026: “O resto da RF-002 passou (principal igual, Enter alterna, lançador com comandos e HUD do principal, bola igual, gol conta uma vez).” Também confirmou, nos dois modos, que a bola em contato com o chão atravessa as paredes (defeito do solver compartilhado, fora desta fatia).",
+          "log_ref": null,
+          "executado_em": "25/10/26 20:40"
+        }
+      }
+    ],
+    "pedido_original": "Puxe a TASK-RF-002 para o ciclo e apresente o plano detalhado dela (arena, carrinho RC e câmera em 3ª pessoa) para aprovação. Aprovação: Aprovo o plano da TASK-RF-002 como apresentado.",
+    "solucao_sugerida": "Modo --carrinho no produto, física própria do carrinho, escala 1:10 (decisões do épico TASK-RF-001).",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Crates de câmera prontas: bevy_third_person_camera 0.4.0 e smooth-bevy-cameras 0.14.0.",
+        "pegaria_o_caso": "Não: dependem de Bevy 0.18 e 0.16, incompatíveis com o Bevy 0.20 do projeto (verificado nos manifestos das crates em 25/10/2026).",
+        "custo": "Exigiriam fork ou esperar atualização."
+      },
+      {
+        "pratica": "Veículo de engine (Avian) com suspensão por raio.",
+        "pegaria_o_caso": "Daria suspensão realista, mas com dependência nova e duas autoridades no contato com a bola.",
+        "custo": "Descartado no épico."
+      },
+      {
+        "pratica": "Carrinho cinemático de massa infinita.",
+        "pegaria_o_caso": "Não: o mantenedor definiu que massa e material importam.",
+        "custo": "Descartado no épico."
+      }
+    ],
+    "problema_canonico": "Dinâmica veicular planar (modelo de bicicleta com pneu linear saturado); câmera em 3ª pessoa com braço amortecido.",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar.",
+      "o_que_preocupa": "A sensação de direção é subjetiva e deve pedir rodadas de ajuste dos parâmetros.",
+      "o_que_existe_pronto_80_porcento": "Nenhuma crate compatível com Bevy 0.20 para a câmera; o solver e os planos da sala do produto cobrem a bola."
+    },
+    "impacto": "Modo novo do produto (src/carrinho/, src/physics/rc_car.rs) e a escolha do modo em src/main.rs; o protótipo normal e o solver da bola não mudam.",
+    "riscos": [
+      "Sensação de direção subjetiva.",
+      "Câmera pode incomodar se a mola for rígida demais.",
+      "Na fatia 1 a bola atravessa traves, rede e carrinho (contato é a fatia 2).",
+      "Piso usa o material rígido existente; não há madeira."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram quadra com gols, carrinho RC e câmera em 3ª pessoa boa; proponho 4 arquivos novos e 3 editados, testados e sem dependências; o modelo de pneus é o mínimo para massa e material fazerem sentido na fatia 2.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "prototipo",
+      "meio": "testes unitários, regressão do benchmark e validação manual",
+      "o_teste_cobre": "Dinâmica do carrinho, gol, limites da câmera e regressão do protótipo.",
+      "por_que_nao_basta": "Dirigibilidade, escala e conforto da câmera só se avaliam na janela.",
+      "porque_nao_automatizado": "Exige o julgamento visual e o controle do mantenedor.",
+      "roteiro": null,
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": {
+      "o_que_esta_fatia_entrega": "Arena de quadra com gols, carrinho RC dirigível com física própria e câmera em 3ª pessoa, sem contato carrinho–bola.",
+      "a_direcao_se_mantem": true,
+      "porque": "Valida escala, dirigibilidade e câmera antes do contato de duas massas da fatia 2, como previsto no épico."
+    },
+    "decisoes_aplicaveis": [
+      {
+        "adr": "docs-mentor/padroes-de-stack/bevy.md",
+        "aplicacao": "FixedUpdate a 240 Hz, interpolação por overstep, física pura em src/physics sem Bevy, estado em Resources e componentes.",
+        "excecoes": null
+      },
+      {
+        "adr": "docs-mentor/padroes-de-stack/rust.md",
+        "aplicacao": "Carrinho em f64, sem alocação no laço físico, clamps defensivos.",
+        "excecoes": "Câmera e visuais em f32 (Bevy), fora da física."
+      },
+      {
+        "adr": "docs-mentor/decisoes/2026-10-21--bevy-0-20-estavel.md",
+        "aplicacao": "Sem dependências novas; Bevy 0.20 estável.",
+        "excecoes": null
+      },
+      {
+        "adr": "docs-mentor/padroes-de-stack/port-oop-to-bevy-ecs.md",
+        "aplicacao": "Componentes e sistemas pequenos, sem hierarquia OOP.",
+        "excecoes": null
+      },
+      {
+        "adr": "docs-mentor/padroes-de-stack/bevy-ball-physics.md",
+        "aplicacao": "A bola usa step_single_ball sem mudança no solver.",
+        "excecoes": null
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        "CollisionPlane::room_box e step_single_ball (src/physics/solver.rs)",
+        "perfis ALL_BALL_PROFILES",
+        "interpolate_render_transform",
+        "toggle_slow_motion e apply_character_shortcuts (TASK-BG-001)",
+        "padrão de OrbitCamera e de HUD do protótipo"
+      ],
+      "novos": [
+        {
+          "artefato": "src/physics/rc_car.rs",
+          "local": "src/physics/",
+          "motivo": "Física pura testável do carrinho, sem Bevy, como o padrão exige."
+        },
+        {
+          "artefato": "src/carrinho/",
+          "local": "src/",
+          "motivo": "Modo novo separado do protótipo para não inflar src/main.rs."
+        }
+      ],
+      "motivo_sem_reuso": null
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "Plano em ondas e alternativas.",
+          "origem": ".mentor/skills/planejamento/SKILL.md"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "port-oop-to-bevy-ecs",
+          "motivo": "Desenho de componentes e sistemas.",
+          "origem": ".claude/skills/port-oop-to-bevy-ecs/SKILL.md"
+        },
+        {
+          "nome": "ui-design",
+          "motivo": "HUD, controles e câmera.",
+          "origem": ".mentor/skills/ui-design/SKILL.md"
+        },
+        {
+          "nome": "test-design",
+          "motivo": "Testes do modelo do carrinho, do gol e da câmera.",
+          "origem": ".mentor/skills/test-design/SKILL.md"
+        },
+        {
+          "nome": "bevy-ball-physics",
+          "motivo": "Bola na arena com o solver existente.",
+          "origem": ".claude/skills/bevy-ball-physics/SKILL.md"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "complexidade": "moderada",
+        "dimensao_dominante": "incerteza",
+        "justificativa": "Parâmetros do carrinho e da câmera são hipóteses a calibrar.",
+        "perfil_modelo": "geral",
+        "effort": "medio"
+      },
+      "execucao": {
+        "complexidade": "moderada",
+        "dimensao_dominante": "validacao_discriminatoria",
+        "justificativa": "Dirigibilidade e câmera só o mantenedor avalia; a física tem testes.",
+        "perfil_modelo": "avancado",
+        "effort": "alto"
+      }
+    },
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "Modelo de bicicleta com pneu linear saturado (dinâmica veicular planar clássica).",
+        "Câmera em 3ª pessoa com braço amortecido e colisão com o cenário.",
+        "Crates de câmera bevy_third_person_camera 0.4.0 e smooth-bevy-cameras 0.14.0.",
+        "Veículo de engine física (Avian ou Rapier) com suspensão por raio."
+      ],
+      "motivo_descarte": "As crates de câmera dependem de Bevy 0.18 e 0.16; o veículo de engine traria dependência nova e duas autoridades no contato com a bola; o carrinho cinemático não respeita a massa, que o mantenedor definiu como importante.",
+      "o_que_resta_construir": "Contato de duas massas do carrinho com a bola e com as traves (TASK-RF-003), objetos selecionáveis (TASK-RF-004) e a correção do solver para a bola em contato com o chão contra as paredes (tarefa própria)."
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "Solver da bola, sala por planos, lançador, prévia, HUD e câmera do simulador principal, reaproveitados na revisão 2.",
+      "custo_estimado": "Sem custo monetário; cerca de 1,7 mil linhas novas com testes.",
+      "dependencias_ou_infra": "Nenhuma dependência nova; Bevy 0.20 e o target em ../bevy/target.",
+      "tempo_substituido": "Reaproveitar o principal evitou recriar lançador, prévia, HUD e o visual da bola; a primeira versão recriou parte disso e foi substituída na revisão 2."
+    }
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.36s",
+      "executado_em": "25/10/26 20:42",
+      "commit_execucao": "c46b66c6fc5c7850685301f18d6e2a9a238bbb87",
+      "arvore_hash": "151ba54490e9067bdbec948439ebf10f76754dd6",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-002-tipos-1792971753665.log",
+      "chave_cache": "3e5b312dbf73f32da00c47f2d2f5964f25faaa87629b9f0c3623541f74b33b8b",
+      "digest_insumos": "151ba54490e9067bdbec948439ebf10f76754dd6",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.49s",
+      "executado_em": "25/10/26 20:42",
+      "commit_execucao": "c46b66c6fc5c7850685301f18d6e2a9a238bbb87",
+      "arvore_hash": "151ba54490e9067bdbec948439ebf10f76754dd6",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-002-lint-1792971754747.log",
+      "chave_cache": "e149cfa987bded995234e10716b4ac399c19113cf34f0760b32cdbd601cdbd7d",
+      "digest_insumos": "151ba54490e9067bdbec948439ebf10f76754dd6",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 45 tests\ntest carrinho::arena::tests::bola_inteira_dentro_da_boca_e_gol_do_lado_certo ... ok\ntest carrinho::arena::tests::bola_no_meio_da_quadra_nao_e_gol ... ok\n... [45 linhas omitidas] ...\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.23s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-9b2ef27b540ddc1a)",
+      "executado_em": "25/10/26 20:42",
+      "commit_execucao": "c46b66c6fc5c7850685301f18d6e2a9a238bbb87",
+      "arvore_hash": "151ba54490e9067bdbec948439ebf10f76754dd6",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-002-testes-1792971755558.log",
+      "chave_cache": "cdbf35c5619e41cf03118be800f89593796c18e647f722255e728e685ec71346",
+      "digest_insumos": "151ba54490e9067bdbec948439ebf10f76754dd6",
+      "vermelho_dispensado": {
+        "dispensado_em": "25/10/26 20:42",
+        "motivo": "Testes escritos junto com o código, não antes. Prova por mutação em 25/10/2026: sem a linha que trava o placar (self.latched = true), falham carrinho::tests::trava_conta_um_gol_e_solta_quando_a_bola_volta_a_quadra e carrinho::tests::lancamento_do_principal_contra_o_gol_conta_um_unico_gol; sem o limite de velocidade do motor (fator 1 - v/vmax em drive_force), falha physics::rc_car::tests::acelera_ate_a_velocidade_maxima_sem_ultrapassar. Código restaurado e conferido com cmp; 45 testes passando."
+      }
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 1.93s",
+      "executado_em": "25/10/26 20:42",
+      "commit_execucao": "c46b66c6fc5c7850685301f18d6e2a9a238bbb87",
+      "arvore_hash": "151ba54490e9067bdbec948439ebf10f76754dd6",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-002-build-1792971758096.log",
+      "chave_cache": "8904d7a89fbe363183fe351975cd67470679b9d8593e434b77fb4183cf445d8e",
+      "digest_insumos": "151ba54490e9067bdbec948439ebf10f76754dd6",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor validou a revisão 2 nos dois modos: modo principal igual a antes; no carrinho, Enter alterna entre dirigir e lançar, o lançador tem os comandos e o HUD do principal, a bola de futebol de campo é a mesma do principal e o gol conta uma vez. Na primeira rodada já tinha aprovado escala, direção, câmera, câmera lenta e FPS.",
+      "executado_em": "25/10/26 20:40",
+      "commit_execucao": "c46b66c6fc5c7850685301f18d6e2a9a238bbb87",
+      "arvore_hash": "151ba54490e9067bdbec948439ebf10f76754dd6",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "25/10/26 20:40",
+  "validacao_motivo": "Mantenedor validou a revisão 2 nos dois modos: modo principal igual a antes; no carrinho, Enter alterna entre dirigir e lançar, o lançador tem os comandos e o HUD do principal, a bola de futebol de campo é a mesma do principal e o gol conta uma vez. Na primeira rodada já tinha aprovado escala, direção, câmera, câmera lenta e FPS.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-10-25--20h42--TASK-RF-002--estudo-humano.md",
+  "plano_do_epico": null,
+  "revisao_de_task": {
+    "em": "25/10/26 20:41",
+    "commit_base": "c46b66c6fc5c7850685301f18d6e2a9a238bbb87",
+    "digest_do_codigo": "8c85d17bebd7cc12d1c862dce0acba7fb97852bb8d8932855ff5cc8eccfee2b9",
+    "duracao_ms": 33,
+    "linhas_adicionadas": 1732,
+    "arquivos": [
+      "src/carrinho/arena.rs",
+      "src/carrinho/camera.rs",
+      "src/carrinho/mod.rs",
+      "src/main.rs",
+      "src/physics/mod.rs",
+      "src/physics/rc_car.rs",
+      "telemetry/performance/sala-bolas-1792958623811-107089.jsonl",
+      "telemetry/performance/sala-bolas-1792958690791-108477.jsonl",
+      "telemetry/performance/sala-bolas-1792961072663-139378.jsonl",
+      "telemetry/performance/sala-bolas-1792971347700-204763.jsonl",
+      "telemetry/performance/sala-bolas-1792971433255-205342.jsonl"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:observabilidade-logs",
+      "habilidade:bevy-ball-physics",
+      "habilidade:bevy-procedural-shaders",
+      "habilidade:port-oop-to-bevy-ecs",
+      "habilidade:ui-design",
+      "habilidade:test-design",
+      "padrao:rust",
+      "padrao:bevy",
+      "padrao:bevy-ball-physics",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "src/physics/rc_car.rs, src/carrinho/{mod,arena,camera}.rs e as mudanças em src/main.rs (spawn_active_ball, autosave_enabled, --carrinho) e src/physics/mod.rs, com port-oop-to-bevy-ecs, ui-design, test-design, bevy-ball-physics e os padrões bevy.md e rust.md. Fora do exame: os JSONL de telemetry/performance/, que são das sessões do mantenedor e ficam fora do Git. Reuso: a bola, o lançador, a prévia, o HUD e a câmera do lançador são os sistemas do principal; o bloco movido para spawn_active_ball é idêntico ao original (202 linhas). Sem lint declarado (contexto.revisao_de_task.lint_json ausente); clippy -D warnings passou.",
+    "achados": [
+      {
+        "nivel": "observacao",
+        "arquivo": "src/physics/rc_car.rs",
+        "linha": 180,
+        "problema": "A colisão do carrinho só conhece as paredes de uma arena retangular alinhada aos eixos; traves e objetos ficam de fora, e por isso o carrinho atravessa as traves.",
+        "sugestao": "Na fatia 2, generalizar para caixas orientadas (traves, objetos) junto com o contato de duas massas.",
+        "destino": "tarefa",
+        "motivo": null
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "src/carrinho/mod.rs",
+        "linha": 265,
+        "problema": "O texto do HUD do principal é criado de novo no modo carrinho com o mesmo estilo do setup_scene, numa cópia de 15 linhas.",
+        "sugestao": "Se o estilo do HUD do principal mudar, extrair uma função comum como foi feito com a bola.",
+        "destino": "descartar",
+        "motivo": "Cópia pequena de estilo, sem lógica; extrair agora mexeria no setup_scene sem ganho."
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "src/carrinho/mod.rs",
+        "linha": null,
+        "problema": "A bola em contato com o chão atravessa as paredes, nos dois modos, porque step_single_ball retorna no ramo de rolamento antes de testar os planos; confirmado pelo mantenedor.",
+        "sugestao": "Corrigir no solver compartilhado em tarefa própria (BG).",
+        "destino": "tarefa",
+        "motivo": null
+      }
+    ]
+  },
+  "memoria_operacional": {
+    "resultado": "Modo --carrinho: quadra 40x20 com gols, carrinho RC 1:10 com física própria e câmera em 3ª pessoa, e a bola de futebol de campo com os sistemas do principal; Enter alterna dirigir e lançar.",
+    "aprendizados": [
+      "Reaproveitar os sistemas do principal registrando-os no app do modo novo, em vez de recriar bola, lançador e HUD.",
+      "A pausa do principal também marca a bola armada; o carrinho precisa de pausa própria.",
+      "Bola em contato com o chão atravessa as paredes no solver compartilhado (confirmado pelo mantenedor nos dois modos)."
+    ],
+    "limites_conhecidos": [
+      "O carrinho atravessa a bola e as traves até a TASK-RF-003.",
+      "Piso usa o material rígido existente; não há madeira.",
+      "Parâmetros do carrinho são hipóteses iniciais, aprovadas na sensação do mantenedor."
+    ]
+  }
+}
