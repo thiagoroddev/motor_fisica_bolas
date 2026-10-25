@@ -1,2 +1,14 @@
 [build]
 target-dir = "../bevy/target"
+
+# Debug rápido sem perder a recompilação rápida: dependências (Bevy, Avian, Rapier)
+# otimizadas e o código do projeto com otimização leve. Vale para o produto e para
+# os spikes quando o cargo roda dentro do repositório.
+[profile.dev]
+opt-level = 1
+
+# Só arquivo e linha nas dependências: backtraces continuam úteis e o linker deixa de
+# processar a depuração completa do Bevy, que passava de 6,7 GB de RAM no link.
+[profile.dev.package."*"]
+opt-level = 3
+debug = "line-tables-only"

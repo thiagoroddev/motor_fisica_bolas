@@ -11,10 +11,13 @@ Papel no projeto: Motor de jogo ECS, agendamento de sistemas e renderização 3D
 - Isole a lógica de física pura (`src/physics/`) sem dependências diretas de Bevy para permitir execução headless ultrarrápida via CLI
 - Alterne bolas por troca de materiais e ajuste de escala visual na raiz da entidade, sem destruir/recriar malhas
 - Resolva o Bevy do produto pelo pacote estável oficial do crates.io e versione `Cargo.lock` para fixar a árvore validada; evite misturar crates Bevy vindas de path/Git e registry
+- No perfil dev, compile as dependências com `opt-level = 3` e `debug = "line-tables-only"`, e o código do projeto com `opt-level = 1` e depuração completa, declarados em `.cargo/config.toml` (vale para o produto e para os spikes quando o cargo roda dentro do repositório)
 
 ## Por que
 
 - Desacoplar a física do Bevy permite rodar a suíte de calibração por IA em 30 ms no modo headless sem inicializar janela ou contexto gráfico.
+- Sem otimização, Avian e Rapier gastaram 2,9–4,5 ms por passo fixo em debug (orçamento de 4,17 ms a 240 Hz) e travaram a janela; otimizar só as dependências mantém a recompilação do nosso código rápida (TASK-CHORE-005).
+- Com depuração completa nas dependências, o linker passou de 6,7 GB de RAM por recompilação e travou a máquina de 14 GiB; só arquivo e linha mantêm os backtraces úteis com bem menos memória (TASK-CHORE-005).
 
 ## Nao usamos
 
@@ -32,4 +35,5 @@ App::new()
 
 ## Revisar quando
 
+- O depurador precisar entrar no código do Bevy ou de uma engine: rebaixar o `opt-level` só daquele pacote em `[profile.dev.package.<nome>]`.
 - Uma nova versão estável do Bevy ou um plugin mudar a origem/versão das crates; conferir o guia oficial, a árvore resolvida e os gates antes de atualizar `Cargo.toml` e `Cargo.lock`.
