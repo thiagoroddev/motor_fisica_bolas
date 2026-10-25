@@ -4,3 +4,5 @@
 > Entra no relatorio de campo, e o trabalho acontece no repositorio do `mentor-agent`.
 
 - **25/10/26 16:45** · task revisar quebra com ENOENT quando o diff tem caminho com acento: o git devolve o caminho citado com escapes octais (core.quotePath) e o script abre o literal. Contorno usado em 25/10/2026: GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.quotepath GIT_CONFIG_VALUE_0=false. Também: o escopo de task revisar inclui arquivos mudados por outras tarefas durante as pausas, embora o finalizar exclua esses períodos.
+
+- **25/10/26 17:43** · verificar reprova o estudo humano concluído da TASK-SPIKE-001 por teto de texto (122.989 caracteres, 218% de 56.300). O arquivo acumula cinco planos preservados integralmente por exigência do núcleo (Preservação Integral do Plano Técnico, sem resumos); as duas regras conflitam em tarefas com vários replanejamentos. Não alterado: resumir o registro fechado violaria a preservação.

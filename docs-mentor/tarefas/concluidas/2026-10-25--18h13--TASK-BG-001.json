@@ -1,0 +1,333 @@
+{
+  "id": "TASK-BG-001",
+  "revisao_incremental_requerida": false,
+  "tipo": "BG",
+  "titulo": "Câmera lenta e atalhos de símbolo não respondem no teclado ABNT2 e no numérico",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "P"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "25/10/26 17:39",
+  "iniciada_em": "25/10/26 17:39",
+  "commit_base": "5cf0cc9969f868ff99c7819437d54d7566d74a3c",
+  "concluida_em": "25/10/26 18:13",
+  "plano": {
+    "versao": 1,
+    "muda": [
+      "src/main.rs — novo sistema de atalhos por caractere (ButtonInput<Key>): - reduz e +/= aumenta a escala de tempo (fileira principal e teclado numérico), [ e ] ajustam a pressão; lógica numa função pura testável; remove os ramos por KeyCode de Minus, Equal e colchetes; C alterna 1x e 0,25x como nos spikes; câmera segue bola passa para a tecla 8; HUD mostra a velocidade no topo; testes unitários.",
+      "README.md — mapa de teclas atualizado (C, -/+ com teclado numérico, [ e ], 8).",
+      "docs-mentor/tarefas/abertas/TASK-BG-001.json e .md — plano, evidências e desfecho.",
+      "telemetry/performance/sala-bolas-1792958623811-107089.jsonl — não é trabalho desta tarefa: JSONL de sessão interativa do mantenedor em 25/10/2026, mantido no disco e fora do Git por decisão dele.",
+      "telemetry/performance/sala-bolas-1792958690791-108477.jsonl — não é trabalho desta tarefa: JSONL de sessão interativa do mantenedor em 25/10/2026, mantido no disco e fora do Git por decisão dele.",
+      "telemetry/performance/sala-bolas-1792961072663-139378.jsonl — não é trabalho desta tarefa: JSONL de sessão interativa do mantenedor em 25/10/2026, mantido no disco e fora do Git por decisão dele."
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Gates declarados do produto passam.",
+        "teste": "node mentor.mjs task gates TASK-BG-001"
+      },
+      {
+        "texto": "Por caractere: - divide a escala até 1/16; + e = dobram até 2x; [ e ] ajustam a pressão dentro de 0,20–1,50 bar.",
+        "teste": "src/main.rs > tests::menos_divide_a_escala_ate_o_minimo, tests::mais_e_igual_dobram_ate_o_maximo, tests::colchetes_ajustam_a_pressao_dentro_dos_limites",
+        "evidencia": {
+          "comando": "cargo test --locked -q -- tests:: 2>&1 | grep -E 'test result|test tests::|panicked'; cargo test --locked -- tests:: 2>&1 | grep -E '^test tests::'",
+          "codigo_saida": 0,
+          "saida": "test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\ntest tests::c_alterna_entre_normal_e_um_quarto ... ok\ntest tests::caractere_sem_atalho_nao_muda_escala_nem_pressao ... ok\ntest tests::colchetes_ajustam_a_pressao_dentro_dos_limites ... ok\ntest tests::mais_e_igual_dobram_ate_o_maximo ... ok\ntest tests::menos_divide_a_escala_ate_o_minimo ... ok\ntest tests::sem_bola_a_escala_ainda_responde ... ok",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-001-criterio-1-1792960969751.log",
+          "executado_em": "25/10/26 17:42"
+        }
+      },
+      {
+        "texto": "C alterna a escala entre 1x e 0,25x; qualquer escala diferente de 1x volta para 1x.",
+        "teste": "src/main.rs > tests::c_alterna_entre_normal_e_um_quarto",
+        "evidencia": {
+          "comando": "cargo test --locked -q -- tests:: 2>&1 | grep -E 'test result|test tests::|panicked'; cargo test --locked -- tests:: 2>&1 | grep -E '^test tests::'",
+          "codigo_saida": 0,
+          "saida": "test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\ntest tests::c_alterna_entre_normal_e_um_quarto ... ok\ntest tests::caractere_sem_atalho_nao_muda_escala_nem_pressao ... ok\ntest tests::colchetes_ajustam_a_pressao_dentro_dos_limites ... ok\ntest tests::mais_e_igual_dobram_ate_o_maximo ... ok\ntest tests::menos_divide_a_escala_ate_o_minimo ... ok\ntest tests::sem_bola_a_escala_ainda_responde ... ok",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-001-criterio-2-1792960970501.log",
+          "executado_em": "25/10/26 17:42"
+        }
+      },
+      {
+        "texto": "Validação manual no teclado ABNT2: C, - e + (fileira e numérico) mudam a velocidade exibida no HUD; [ e ] mudam a pressão; 8 liga a câmera que segue a bola; o JSONL registra time_scale diferente de 1.",
+        "teste": "nao se aplica: observação humana registrada no desfecho",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "Mantenedor em 25/10/2026, teclado ABNT2: “C alterna a câmera lenta, - e + (fileira e numérico) mudam a velocidade, [ e ] mudam a pressão e 8 liga a câmera que segue a bola.” JSONL telemetry/performance/sala-bolas-1792961072663-139378.jsonl: 128 amostras com time_scale 0.0625, 0.125, 0.25, 0.5 e 1, 10 pausadas, FPS mediano 95,9.",
+          "log_ref": null,
+          "executado_em": "25/10/26 17:47"
+        }
+      }
+    ],
+    "pedido_original": "então implemente logo a camera lenta e corrija tudo isso que falta de teclas numa tarefa. Durante o planejamento: a letra C não ativa/desativa camera lenta. Aprovação: ok tarefa autorizada.",
+    "solucao_sugerida": "Implementar a câmera lenta e corrigir as teclas que faltam.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Acrescentar só NumpadSubtract e NumpadAdd aos KeyCode atuais.",
+        "pegaria_o_caso": "Resolve o teclado numérico, mas não os colchetes no ABNT2 nem o C.",
+        "custo": "Mínimo; deixa o problema de layout."
+      },
+      {
+        "pratica": "Mapa de teclas configurável (arquivo de atalhos).",
+        "pegaria_o_caso": "Sim, para qualquer layout.",
+        "custo": "Grande demais para o pedido; exige formato, carga e UI."
+      }
+    ],
+    "problema_canonico": "Teclas físicas (scancode) versus lógicas (caractere do layout) em atalhos de teclado.",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar.",
+      "o_que_preocupa": "Quem usava C para a câmera seguir a bola precisa aprender o 8.",
+      "o_que_existe_pronto_80_porcento": "ButtonInput<Key> do Bevy, já preenchido pelo InputPlugin."
+    },
+    "impacto": "Entrada e HUD do protótipo interativo (src/main.rs) e README; física e solver intactos.",
+    "riscos": [
+      "Mudança de hábito: C deixa de ser câmera segue bola.",
+      "Teclas mortas do ABNT2 não geram caractere; nenhum atalho novo depende delas."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram câmera lenta funcionando e as teclas que faltam; proponho um sistema pequeno com uma função testada, a troca do C, uma linha no HUD e o README, sem mecânica nova.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "prototipo",
+      "meio": "testes unitários e validação manual",
+      "o_teste_cobre": "Regras de escala, alternância do C e pressão por caractere.",
+      "por_que_nao_basta": "Os testes não usam o teclado ABNT2 real nem a janela.",
+      "porque_nao_automatizado": "Layout de teclado e leitura do HUD exigem a janela e o teclado do mantenedor.",
+      "roteiro": null,
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null,
+    "decisoes_aplicaveis": [
+      {
+        "adr": "docs-mentor/padroes-de-stack/bevy.md",
+        "aplicacao": "A física segue no FixedUpdate; a escala só muda o dt, como hoje.",
+        "excecoes": null
+      },
+      {
+        "adr": "docs-mentor/padroes-de-stack/rust.md",
+        "aplicacao": "Clamps defensivos na escala e na pressão; nada no laço de subpassos.",
+        "excecoes": null
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        "handle_calibration_inputs e RoomSimulationState em src/main.rs",
+        "ButtonInput<Key> do bevy_input",
+        "HUD update_hud_text"
+      ],
+      "novos": [],
+      "motivo_sem_reuso": null
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "Plano e alternativas.",
+          "origem": ".mentor/skills/planejamento/SKILL.md"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "ui-design",
+          "motivo": "Atalhos e legibilidade do HUD.",
+          "origem": ".mentor/skills/ui-design/SKILL.md"
+        },
+        {
+          "nome": "test-design",
+          "motivo": "Testes da função pura de atalhos.",
+          "origem": ".mentor/skills/test-design/SKILL.md"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "complexidade": "baixa",
+        "dimensao_dominante": "incerteza",
+        "justificativa": "Causa provável identificada no código; falta confirmar no teclado real.",
+        "perfil_modelo": "geral",
+        "effort": "medio"
+      },
+      "execucao": {
+        "complexidade": "baixa",
+        "dimensao_dominante": "validacao_discriminatoria",
+        "justificativa": "Mudança pequena; a prova depende do teclado ABNT2 do mantenedor.",
+        "perfil_modelo": "geral",
+        "effort": "medio"
+      }
+    }
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 1.39s",
+      "executado_em": "25/10/26 17:42",
+      "commit_execucao": "5cf0cc9969f868ff99c7819437d54d7566d74a3c",
+      "arvore_hash": "ea0429c03b0d4d03589aaf40dbd1985d79826e51",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-001-tipos-1792960958686.log",
+      "chave_cache": "0799726006c4af8340106ddf5749062d80afe1ba8f7626262cc08dca90e64f96",
+      "digest_insumos": "ea0429c03b0d4d03589aaf40dbd1985d79826e51",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 1.15s",
+      "executado_em": "25/10/26 17:42",
+      "commit_execucao": "5cf0cc9969f868ff99c7819437d54d7566d74a3c",
+      "arvore_hash": "ea0429c03b0d4d03589aaf40dbd1985d79826e51",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-001-lint-1792960960445.log",
+      "chave_cache": "d34301322b9c391e66fdca689226b97e56b97ce08e7524f5dcdded5865ad2d72",
+      "digest_insumos": "ea0429c03b0d4d03589aaf40dbd1985d79826e51",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 26 tests\ntest performance_telemetry::tests::janela_vazia_ou_invalida_nao_gera_amostra ... ok\ntest performance_telemetry::tests::numero_nao_finito_vira_null_json_valido ... ok\n... [26 linhas omitidas] ...\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.22s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-9b2ef27b540ddc1a)",
+      "executado_em": "25/10/26 17:42",
+      "commit_execucao": "5cf0cc9969f868ff99c7819437d54d7566d74a3c",
+      "arvore_hash": "ea0429c03b0d4d03589aaf40dbd1985d79826e51",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-001-testes-1792960961226.log",
+      "chave_cache": "cd23b18bb8e6edafe6a32ffc471ab0fd863b14af993283447855d9c1f73e6bfb",
+      "digest_insumos": "ea0429c03b0d4d03589aaf40dbd1985d79826e51",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 6.81s",
+      "executado_em": "25/10/26 17:42",
+      "commit_execucao": "5cf0cc9969f868ff99c7819437d54d7566d74a3c",
+      "arvore_hash": "ea0429c03b0d4d03589aaf40dbd1985d79826e51",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-001-build-1792960968655.log",
+      "chave_cache": "8ee7dc28581e8078bc94bf3a62424ad74cdd13f487091cbdb2dfa31868ea7979",
+      "digest_insumos": "ea0429c03b0d4d03589aaf40dbd1985d79826e51",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor testou no protótipo com teclado ABNT2: C alterna 1x e 0,25x, - e + na fileira principal e no teclado numérico mudam a velocidade, [ e ] mudam a pressão e 8 liga a câmera que segue a bola. A telemetria da sessão registrou escalas de 0,0625 a 1.",
+      "executado_em": "25/10/26 17:47",
+      "commit_execucao": "5cf0cc9969f868ff99c7819437d54d7566d74a3c",
+      "arvore_hash": "b4d038fac28a718bbf596d26ab3f2ee8e92a2989",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "25/10/26 17:47",
+  "validacao_motivo": "Mantenedor testou no protótipo com teclado ABNT2: C alterna 1x e 0,25x, - e + na fileira principal e no teclado numérico mudam a velocidade, [ e ] mudam a pressão e 8 liga a câmera que segue a bola. A telemetria da sessão registrou escalas de 0,0625 a 1.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-10-25--18h13--TASK-BG-001--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "25/10/26 18:12",
+    "commit_base": "5cf0cc9969f868ff99c7819437d54d7566d74a3c",
+    "digest_do_codigo": "b2284abad151dd07e386ee18b085b993822a7dcb7f97e22dca8b444e8a197499",
+    "duracao_ms": 29,
+    "linhas_adicionadas": 325,
+    "arquivos": [
+      "src/main.rs",
+      "telemetry/performance/sala-bolas-1792958623811-107089.jsonl",
+      "telemetry/performance/sala-bolas-1792958690791-108477.jsonl",
+      "telemetry/performance/sala-bolas-1792961072663-139378.jsonl"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:observabilidade-logs",
+      "habilidade:bevy-procedural-shaders",
+      "habilidade:ui-design",
+      "habilidade:test-design",
+      "padrao:bevy"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "src/main.rs (sistema handle_character_shortcuts, funções apply_character_shortcuts e toggle_slow_motion, troca do C e do 8, linha de velocidade no HUD e módulo de testes) e README.md (mapa de teclas), com ui-design e test-design e os padrões bevy.md e rust.md. Fora do exame: telemetry/ (autosave da sessão de validação do mantenedor) e registros do mentor. Reuso: ButtonInput<Key> do InputPlugin; regras de escala e pressão mantidas com os mesmos limites. Sem lint declarado (contexto.revisao_de_task.lint_json ausente); clippy -D warnings passou.",
+    "achados": [
+      {
+        "nivel": "observacao",
+        "arquivo": "src/main.rs",
+        "linha": 1140,
+        "problema": "handle_character_shortcuts acessa a bola e o RoomSimulationState como mutáveis a cada quadro, o que marca os dois como alterados mesmo sem tecla pressionada.",
+        "sugestao": "Se algum sistema passar a usar Changed<ActiveBall> ou is_changed, só pegar a referência mutável quando houver tecla de atalho pressionada.",
+        "destino": "descartar",
+        "motivo": "Nenhum código do projeto usa detecção de mudança (busca por is_changed, Changed< e DetectChanges sem resultado); handle_calibration_inputs já faz o mesmo."
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "src/main.rs",
+        "linha": null,
+        "problema": "A troca do C (câmera segue bola para câmera lenta) muda um atalho existente; quem tinha o hábito precisa usar o 8.",
+        "sugestao": "Manter documentado no HUD e no README, como feito.",
+        "destino": "descartar",
+        "motivo": "Troca aprovada no plano e validada pelo mantenedor."
+      }
+    ]
+  },
+  "memoria_operacional": {
+    "resultado": "Câmera lenta e atalhos de símbolo funcionando no teclado ABNT2 e no numérico: C alterna 1x e 0,25x, -/+ em passos, [/] na pressão, 8 para a câmera que segue a bola; velocidade em destaque no HUD.",
+    "aprendizados": [
+      "Atalhos de símbolo em Bevy devem usar ButtonInput<Key> (caractere do layout), não KeyCode (posição física americana).",
+      "Validar no teclado real do mantenedor: o layout ABNT2 desloca colchetes e o numérico não gera KeyCode::Minus.",
+      "Sessões de validação do protótipo disparam o autosave em telemetry/; pausar antes de a bola parar."
+    ],
+    "limites_conhecidos": [
+      "Teclas mortas do ABNT2 não geram caractere; nenhum atalho depende delas.",
+      "Letras, números e teclas de função seguem a posição física."
+    ]
+  }
+}
