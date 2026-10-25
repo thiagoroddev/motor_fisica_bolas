@@ -115,6 +115,34 @@ Quando uma bola cai de uma altura grande ($10\text{ m}$ a $50\text{ m}$) e o imp
 
 ---
 
+## 4.1. Modo Bancada de Impacto com Carrinho RC
+
+```bash
+cargo run -- --carrinho
+```
+
+Quadra de futsal (40 × 20 m) dentro de uma sala de 44 × 24 × 8 m, com gols de 3 × 2 m nos dois lados, e um carrinho RC 1:10 de plástico ABS (~0,45 m, 1,5 kg) com física própria (`src/physics/rc_car.rs`, modelo de bicicleta em f64). A bola é a de futebol de campo e roda **com os mesmos sistemas do simulador principal**: física, visual, comandos de lançamento, prévia, régua, trilha, HUD e câmera. O modo fica em `src/carrinho/`.
+
+**`Enter`** alterna entre os dois modos. O carrinho fica onde foi deixado.
+
+**Modo carrinho**
+
+| Tecla | Ação |
+| :--- | :--- |
+| **`W` / `↑`** | Acelerar (com o carrinho em ré, freia) |
+| **`S` / `↓`** | Frear; parado, engata a ré |
+| **`A` / `D`** ou **`←` / `→`** | Virar para a esquerda / direita |
+| **`ESPAÇO`** | Freio de mão |
+| **`R`** | Voltar o carrinho ao início |
+| **`P`** | Pausar / continuar tudo (carrinho e bola) |
+| **`C`**, **`-` / `+`** | Câmera lenta, a mesma escala de tempo do simulador principal |
+| **Botão direito do mouse** | Arrastar para girar a câmera (volta para trás do carrinho depois de 2 s) |
+| **Roda do mouse** | Aproximar / afastar a câmera |
+
+**Modo lançador:** as teclas da seção 4, com o HUD e a câmera do simulador principal. Diferenças na arena: a sala fica sempre na medida da quadra, sem céu aberto (`T` e `9` não mudam a sala), e a posição de lançamento fica dentro dela (os presets de 15 m e 35 m ficam abaixo do teto de 8 m). O `P`, o `R` e o `ESPAÇO` do lançador valem só para a bola: o carrinho continua andando enquanto a bola espera o lançamento. O placar conta um gol uma vez até a bola voltar à quadra, e o modo não salva a telemetria em `telemetry/`.
+
+Nesta primeira fatia (TASK-RF-002) o carrinho ainda atravessa a bola e as traves; o contato de duas massas chega na fatia seguinte (TASK-RF-003).
+
 ## 5. Comparativo Físico Canônico: Campo vs Futsal vs Basquete vs Ping-Pong vs Golfe vs Tênis vs Vôlei vs Beisebol vs Super Ball
 
 | Propriedade Física | Futebol de Campo (Size 5) | Futsal Oficial (Size 4) | Basquete Oficial (Size 7) | Tênis de Mesa / Ping-Pong (ITTF 40+) | Golfe Oficial (USGA / R&A) | Tênis de Campo (ITF Type 2) | Vôlei Indoor Oficial (FIVB Size 5) | Beisebol Oficial (MLB / NCAA / WBSC) | Super Ball Oficial (Zectron® / Polibutadieno) |

@@ -2,6 +2,7 @@ pub mod ai_calibration;
 pub mod interactor;
 pub mod math;
 pub mod profile;
+pub mod rc_car;
 pub mod solver;
 pub mod telemetry;
 

@@ -1,4 +1,5 @@
 pub mod physics;
+mod carrinho;
 mod performance_telemetry;
 
 use std::collections::VecDeque;
@@ -68,6 +69,9 @@ pub struct RoomSimulationState {
     pub active_ball_index: usize,
     /// Último score da bateria de calibração automática
     pub last_calibration_score: Option<f64>,
+    /// Se `true`, salva a telemetria em `telemetry/` quando a bola repousa. O modo carrinho desliga
+    /// para não sobrescrever os arquivos versionados do simulador principal.
+    pub autosave_enabled: bool,
 }
 
 impl Default for RoomSimulationState {
@@ -109,6 +113,7 @@ impl Default for RoomSimulationState {
             session_telemetry: session,
             active_ball_index: 0,
             last_calibration_score: None,
+            autosave_enabled: true,
         }
     }
 }
@@ -276,11 +281,18 @@ fn main() {
         println!("      Gera o relatorio completo em stdout e salva em telemetry/ai_calibration_report.json.");
         println!("  --campo, --futsal, --basquete, --ping-pong, --golfe, --tenis, --volei, --beisebol, --superball");
         println!("      Inicia o simulador 3D diretamente com a bola especificada.");
+        println!("  --carrinho");
+        println!("      Abre a bancada de impacto: quadra de futsal com gols e carrinho RC dirigivel.");
         println!("  Sem argumentos: Inicia a interface grafica interativa 3D Bevy.");
         println!("Atalhos interativos no teclado para IA e Usuarios:");
         println!("  [F11] Dispara a bateria de calibracao de IA e salva o relatorio.");
         println!("  [F12] Exporta os dados completos do ultimo voo em JSON e CSV.");
         println!("  [X] ou [F10] Oculta ou exibe o HUD.");
+        return;
+    }
+
+    if args.iter().any(|a| a == "--carrinho") {
+        carrinho::run();
         return;
     }
 
@@ -386,9 +398,6 @@ fn setup_scene(
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut sim: ResMut<RoomSimulationState>,
 ) {
-    let profile = ALL_BALL_PROFILES[sim.active_ball_index];
-    let r = profile.radius as f32;
-
     // Piso externo amplo (60m x 60m) para quando a bola iniciar fora da sala ou em modo Céu Aberto
     commands.spawn((
         Mesh3d(meshes.add(Plane3d::default().mesh().size(60.0, 60.0))),
@@ -410,6 +419,62 @@ fn setup_scene(
         })),
         Transform::from_xyz(0.0, 0.0, 0.0),
     ));
+
+    spawn_active_ball(&mut commands, &mut meshes, &mut materials, &mut sim);
+
+    // Luz direcional solar + luzes de preenchimento para enxergar bem tanto dentro da sala quanto a 50m de altura
+    commands.spawn((
+        DirectionalLight {
+            illuminance: 12_000.0,
+            shadow_maps_enabled: true,
+            ..default()
+        },
+        Transform::from_xyz(8.0, 25.0, -10.0).looking_at(Vec3::ZERO, Vec3::Y),
+    ));
+    commands.spawn((
+        PointLight {
+            intensity: 1_500_000.0,
+            range: 35.0,
+            shadow_maps_enabled: false,
+            ..default()
+        },
+        Transform::from_xyz(-3.0, 4.0, -3.0),
+    ));
+
+    let cam = OrbitCamera::default();
+    commands.spawn((
+        Camera3d::default(),
+        Transform::from_xyz(-3.5, 2.4, -5.5).looking_at(cam.target, Vec3::Y),
+        cam,
+    ));
+
+    commands.spawn((
+        Text::new("Carregando HUD de Calibração..."),
+        TextFont {
+            font_size: 13.8.into(),
+            ..default()
+        },
+        TextColor(Color::srgb(0.92, 0.96, 1.0)),
+        Node {
+            position_type: PositionType::Absolute,
+            top: Val::Px(10.0),
+            left: Val::Px(12.0),
+            ..default()
+        },
+        HudTelemetryText,
+    ));
+}
+
+/// Bola ativa com os materiais de todas as categorias, anéis de costura e gomos. Usada pelo
+/// `setup_scene` e pelo modo carrinho, para os dois mostrarem a mesma bola.
+pub fn spawn_active_ball(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    materials: &mut Assets<StandardMaterial>,
+    sim: &mut RoomSimulationState,
+) {
+    let profile = ALL_BALL_PROFILES[sim.active_ball_index];
+    let r = profile.radius as f32;
 
     let mut kin = BallKinematics::new(sim.launch.spawn_pos, DVec3::ZERO, DVec3::ZERO);
     let mut cond = BallCondition::from_profile(profile, 42);
@@ -613,48 +678,6 @@ fn setup_scene(
             .id();
         commands.entity(ball_entity).add_child(child);
     }
-
-    // Luz direcional solar + luzes de preenchimento para enxergar bem tanto dentro da sala quanto a 50m de altura
-    commands.spawn((
-        DirectionalLight {
-            illuminance: 12_000.0,
-            shadow_maps_enabled: true,
-            ..default()
-        },
-        Transform::from_xyz(8.0, 25.0, -10.0).looking_at(Vec3::ZERO, Vec3::Y),
-    ));
-    commands.spawn((
-        PointLight {
-            intensity: 1_500_000.0,
-            range: 35.0,
-            shadow_maps_enabled: false,
-            ..default()
-        },
-        Transform::from_xyz(-3.0, 4.0, -3.0),
-    ));
-
-    let cam = OrbitCamera::default();
-    commands.spawn((
-        Camera3d::default(),
-        Transform::from_xyz(-3.5, 2.4, -5.5).looking_at(cam.target, Vec3::Y),
-        cam,
-    ));
-
-    commands.spawn((
-        Text::new("Carregando HUD de Calibração..."),
-        TextFont {
-            font_size: 13.8.into(),
-            ..default()
-        },
-        TextColor(Color::srgb(0.92, 0.96, 1.0)),
-        Node {
-            position_type: PositionType::Absolute,
-            top: Val::Px(10.0),
-            left: Val::Px(12.0),
-            ..default()
-        },
-        HudTelemetryText,
-    ));
 }
 
 // ============================================================================
@@ -1309,7 +1332,8 @@ fn step_physics_fixed(
     }
 
     // Auto-salva os dados quando a bola para e entra em repouso
-    if ball.kin.is_sleeping
+    if sim.autosave_enabled
+        && ball.kin.is_sleeping
         && !sim.session_telemetry.impacts.is_empty()
         && sim.session_telemetry.total_flight_time_s == 0.0
     {
