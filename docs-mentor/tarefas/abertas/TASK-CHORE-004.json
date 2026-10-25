@@ -4,7 +4,7 @@
   "tipo": "CHORE",
   "titulo": "Adicionar telemetria de desempenho ao protótipo normal para comparação com os spikes",
   "fatia_de": null,
-  "estado": "em-execucao",
+  "estado": "pausada",
   "cerimonia": "Standard",
   "perfil": "completo",
   "valor": "importante",
@@ -274,5 +274,18 @@
   "riscos_aceitos": [],
   "absorvida_por": null,
   "cancelamento_motivo": null,
-  "narrativa": null
+  "narrativa": null,
+  "pausas": [
+    {
+      "pausada_em": "25/10/26 12:46",
+      "retomada_em": null,
+      "motivo": "liberar a vaga para reconstruir o controle_comum.rs perdido e medir os spikes em debug e release (TASK-SPIKE-001); a comparacao em resolucao equivalente desta tarefa depende dessa medicao",
+      "bloqueada_por": [],
+      "commit_pausa": "2e3f6fac56813b5d003456aaf4d487b32dcf8e82",
+      "commit_retomada": null
+    }
+  ],
+  "pausada_em": "25/10/26 12:46",
+  "pausa_motivo": "liberar a vaga para reconstruir o controle_comum.rs perdido e medir os spikes em debug e release (TASK-SPIKE-001); a comparacao em resolucao equivalente desta tarefa depende dessa medicao",
+  "bloqueada_por": []
 }

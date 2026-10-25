@@ -1,5 +1,72 @@
 # Relatório SPIKE · Controle focado em prática
 
+**Estado em 25/10/2026:** o módulo comum `codigo/controle_comum.rs` se perdeu e foi reconstruído no padrão do protótipo normal. Com ele, o FPS baixo dos spikes ficou explicado pelo build `debug`: em release, Avian e Rapier rodam a ~120 FPS (limite do vsync), como o protótipo, e a física cai para 4–8% do tempo real. A validação visual da reconstrução e a escolha de engine continuam pendentes. Detalhes na seção “Reconstrução e debug × release · 25/10/2026”.
+
+## Reconstrução e debug × release · 25/10/2026
+
+### Por que reconstruir
+
+`controle_comum.rs` ficava sob `.mentor-saidas/`, ignorado pelo Git, e nunca foi commitado; a cópia do repositório recriada em 25/10/2026 veio sem ele, e os dois harnesses deixaram de compilar. A busca no disco, no HD externo (parcial) e nos históricos de editores e agentes não o encontrou. O módulo novo implementa a mesma interface que `avian/src/main.rs` e `rapier/src/main.rs` chamam, com geometria, ganhos e limiares próprios: **não é o código medido em 22/10**. Os números antigos ficam como referência; a comparação válida é debug × release do mesmo código e spike × protótipo nas mesmas condições.
+
+### Padrão do protótipo normal aplicado
+
+- Passo fixo a 240 Hz; a bola usa `step_single_ball` do produto com 4 subpassos por passo fixo e interpolação visual por `overstep_fraction_f64()`.
+- Avian passou de 8 para 4 subpassos, igual ao Rapier e ao produto (decisão do mantenedor).
+- Janela 1480×920, present mode padrão (FIFO/vsync), build em `../bevy/target` pelo `.cargo/config.toml`, sem perfil Cargo customizado.
+- Telemetria JSONL no contrato de `src/performance_telemetry.rs`, com engine, versão, subpassos e contatos pé–bola.
+- Código sem alocação por passo; HUD reescrito só quando o conteúdo muda.
+- Câmera lenta e pausa agem em `Time<Virtual>`, que alimenta o `FixedUpdate`: engine e bola mudam de ritmo juntas, com o mesmo passo de 1/240 s. O protótipo normal escala o `dt` da bola; essa forma não serve às engines, cujo passo é fixo.
+
+### Diagnóstico sem janela
+
+`--diagnostico` roda a mesma montagem com teclas simuladas e uma atualização por passo fixo. Passou nas duas engines, em debug e em release:
+
+| Verificação | Avian (release) | Rapier (debug) |
+|---|---|---|
+| Sem entrada, pelve parada, pé sem preparar, bola sem impulso | ok | ok |
+| `Q` recua a coxa | -0,996 rad | -0,999 rad |
+| `W` dobra o joelho (alvo -1,7; relatório antigo ~-1,68) | -1,947 rad | -1,993 rad |
+| `A` abre e `D` retorna (após a correção da torção) | 39°; pé z 0,180 → 0,559 → 0,211 m | 37°; pé z 0,180 → 0,552 → 0,178 m |
+| Torção da coxa contida ao abrir e retornar | 0,098 rad | 0,048 rad |
+| `E`+`S` da cena restaurada: contato e saída | 1 contato; pé 4,30 m/s; bola (3,95; 0,96; 0,08) m/s | 1 contato; pé 4,30 m/s; bola (3,98; 0,98; 0,00) m/s |
+| `C` ¼, `P` pausa, `R` mantém ¼, mais de 5 s | ok | ok |
+
+Na primeira rodada, o Avian não trouxe a perna de volta com `D` (z parou em 0,27 m). Atribuí ao tornozelo rígido e reduzi rigidez do tornozelo 8 → 3 N·m/rad, alvo de abertura 0,45 → 0,32 rad, alvo do joelho -2,1 → -1,7 rad e amortecimento da abertura 10 → 14; o diagnóstico passou, mas com um limiar frouxo. O mantenedor reprovou R2 (“não abre a perna lateralmente, apenas alguns graus”, nas duas engines). Um rastreamento mostrou a causa real: a mola passiva de torção do quadril tinha o sinal invertido e aumentava a torção. No Avian, sem limite de torção na junta, a coxa girava até 1,2 rad (~70°); no Rapier, o limite de ±0,05 rad da junta escondia o erro. Com o sinal corrigido e o alvo de abertura em 0,60 rad, a perna abre 37–39° e volta; o diagnóstico agora exige abertura acima de 0,45 rad e torção abaixo de 0,15 rad. Os demais ajustes foram mantidos. O chute sem preparação sai a ~4 m/s, mais forte que os ~0,7 m/s do diagnóstico antigo, porque os ganhos são outros.
+
+### Custo da física por passo fixo (sem janela)
+
+Medianas de três execuções; tempo de `App::update` com exatamente um passo fixo (atuadores, engine, contato e agendador, sem renderização). Orçamento do passo a 240 Hz: 4,17 ms.
+
+| Engine | Subpassos | debug | release | release / debug |
+|---|---:|---:|---:|---:|
+| Avian 0.8.0 | 8 | 3,55 ms (p95 3,80) | 0,25 ms (p95 0,29) | 1/14 |
+| Avian 0.8.0 | 4 | 2,96 ms (p95 3,35) | 0,24 ms (p95 0,27) | 1/12 |
+| Rapier 0.37.0 | 4 | 4,48 ms (p95 5,55) | 0,31 ms (p95 0,35) | 1/14 |
+
+Em debug, a 1x, o Avian gasta ~71% do tempo real só com física e o Rapier passa de 100%: o passo fixo não acompanha o relógio e o FPS desaba. Em release, os dois usam 6–8%. Reduzir os subpassos do Avian ajudou pouco (17% em debug, desprezível em release); o fator dominante é a otimização do build.
+
+### Janela interativa curta (~12 s cada, com o mantenedor mexendo a perna)
+
+Execuções automáticas em 1480×920, FIFO, AMD Radeon RX 6600 (RADV/Vulkan), mediana das amostras após 3 s:
+
+| Execução | FPS | p95 do quadro | Bloco físico medido |
+|---|---:|---:|---:|
+| Avian release | 119,8 | 8,54 ms | 0,171 ms/passo (4,1%) |
+| Rapier release | 119,8 | 8,54 ms | 0,264 ms/passo (6,3%) |
+| Avian debug | 43,7 | 29,13 ms | 2,210 ms/passo (53,0%) |
+| Rapier debug | 27,5 | 57,33 ms | 2,689 ms/passo (63,6%) |
+| Protótipo normal release (mantenedor, 25/10) | 119,9 | 8,67 ms | 0,0087 ms/passo (0,2%) |
+| Protótipo normal debug (TASK-CHORE-004) | 35,7 | 32,15 ms | 0,066 ms/passo (1,6%) |
+
+Os JSONL estão em `saida/telemetria-performance/avian-1792945028325-208233.jsonl`, `rapier-1792945041166-208308.jsonl`, `avian-1792945054454-208390.jsonl` e `rapier-1792945067848-208481.jsonl`. O mantenedor mexeu a perna e chutou a bola nas quatro janelas (um contato registrado em cada) e relatou: as duas de release sem lag, as duas de debug com lag. FPS mínimo após 3 s: Avian release 119,6; Rapier release 118,9; Avian debug 36,1; Rapier debug 3,7. O log não registra teclas, então a carga de cada janela não é idêntica. O protótipo normal em release foi lido do JSONL do mantenedor antes de ele pedir sua exclusão. Essas janelas comprovam que o caminho interativo abre e grava telemetria; não avaliam HUD, legibilidade nem naturalidade.
+
+### Limites desta rodada
+
+- A reconstrução não reproduz o código de 22/10; os ganhos e os números de contato são outros.
+- As peças da perna não são interpoladas entre passos fixos (só a bola), como antes.
+- O diagnóstico mede física sem renderização; o FPS da janela depende do vsync (120 Hz neste monitor).
+- O `cargo` desta máquina está em `~/.cargo/bin` (instalado em 25/10/2026); o terminal precisa tê-lo no `PATH`.
+
 **Estado em 22/10/2026:** o mantenedor executou ambos os candidatos e conseguiu chutar a bola graybox. A coleta instrumentada encontrou FPS mediano de 9,51 no Avian e 13,66 no Rapier, com quedas fortes no Rapier. O bloco medido de atuadores, física e contato responde por cerca de 73–75% do tempo real nas janelas típicas. As execuções foram em build `debug`; os logs não usam timestamps de GPU e não permitem atribuir o restante a renderização, driver ou espera de apresentação. N6 está evidenciado; a tarefa segue aberta, sem engine escolhida.
 
 ## Divisão de responsabilidades

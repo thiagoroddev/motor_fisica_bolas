@@ -8,7 +8,7 @@ fn main() {
     let (mut app, diagnostico) = preparar_app(env!("CARGO_PKG_NAME"));
     app.add_plugins(PhysicsPlugins::new(FixedUpdate))
         .insert_resource(Gravity(Vec3::new(0.0, -9.81, 0.0)))
-        .insert_resource(SubstepCount(8))
+        .insert_resource(SubstepCount(4))
         .add_systems(Startup, montar_rig)
         .add_systems(PreUpdate, reiniciar_corpos.after(comum::controles_de_teste))
         .add_systems(
@@ -30,7 +30,7 @@ fn main() {
                 comum::finalizar_medicao_fisica.after(contato_bola),
             )
             .add_systems(Update, comum::registrar_amostra_desempenho);
-        match comum::iniciar_telemetria_desempenho(&mut app, "avian", "0.8.0", 8) {
+        match comum::iniciar_telemetria_desempenho(&mut app, "avian", "0.8.0", 4) {
             Ok(caminho) => println!("[PERF_TELEMETRY] arquivo={}", caminho.display()),
             Err(erro) => eprintln!("[PERF_TELEMETRY] não foi possível criar o log: {erro}"),
         }

@@ -990,6 +990,61 @@ O mantenedor observou ambos os candidatos em aproximadamente 15 FPS, percebeu as
 
 <!-- mentor:plano-desempenho:fim -->
 
+## Revisão autorizada · reconstrução do módulo comum · 25/10/2026
+
+O mantenedor aprovou este plano em 25/10/2026, com o Avian alinhado a 4 subpassos. Os planos anteriores continuam válidos no que não foi alterado aqui.
+
+<!-- mentor:plano-reconstrucao:inicio -->
+### Plano aprovado (revisão 3 · reconstrução do `controle_comum.rs`)
+
+**Pedido original:** “Não tenho a cópia. Planeje a reconstrução do controle_comum.rs a partir dos main.rs e do relatório, para eu rodar os dois spikes em debug e release.” Complemento durante o planejamento: “aproveite e tente fazer com otimização, mantendo o padrão do prototipo normal”; “o protipo normal tem regras de quantos frames por segundo fazer e outras configs”.
+
+**Problema:** os dois spikes chamam um módulo compartilhado (`codigo/controle_comum.rs`) que se perdeu: ficava sob `.mentor-saidas/`, ignorado pelo Git, e nunca foi commitado; a cópia do repositório foi recriada em 25/10/2026. Sem ele nada compila. O objetivo é voltar a rodar Avian e Rapier em debug e release, nas condições do protótipo normal, para separar o efeito da otimização de build do efeito da configuração do harness.
+
+**Recuperação tentada:** busca no disco principal inteiro, busca parcial no HD externo (expirou em 90 s), históricos do VS Code, Antigravity, Codex, Gemini e transcrições do Claude. Nada encontrado.
+
+**Regras do protótipo normal encontradas:** física em `FixedUpdate` a 240 Hz (`docs-mentor/padroes-de-stack/bevy.md`, `src/main.rs`); 4 subpassos por passo fixo (`src/main.rs`, `docs-mentor/contexto.json`); jogador articulado e bola compartilham cadência e fator de tempo, sem segundo impulso na bola (`bevy.md`); visual interpolado com `overstep_fraction_f64()` (`bevy.md`); f64 e zero alocação no laço de subpassos (`docs-mentor/padroes-de-stack/rust.md`); janela 1480×920 com present mode padrão (`src/main.rs`); target compartilhado `../bevy/target` (`.cargo/config.toml` e ADR `docs-mentor/decisoes/2026-10-21--bevy-0-20-estavel.md`); telemetria JSONL por execução (`src/performance_telemetry.rs`). Não existe meta de FPS de tela: o FPS segue o vsync. Sem `[profile]` próprio: `cargo run` é debug sem otimização e `--release` é otimizado.
+
+**Interpretação de “otimização mantendo o padrão”:** compilação debug e release iguais às do produto, sem perfil customizado; configuração alinhada (240 Hz, 4 subpassos, 1480×920, vsync padrão, `../bevy/target`); código sem alocação por passo, HUD reescrito só quando muda, telemetria gravada uma vez por segundo, malhas criadas uma vez e bola interpolada.
+
+**O que muda, arquivo por arquivo:**
+1. Novo `.mentor-saidas/spikes/futebol-controle-focado/codigo/controle_comum.rs` (estimativa de 600 a 800 linhas), reconstruindo exatamente a interface que os dois `main.rs` chamam: `preparar_app` e argumentos (`contact`, `--contact`, `--interactive`, `--diagnostico`); geometria e constantes (`HZ`, `COXA`, `CANELA`, `TAMANHO_PE`, `MASSA_PE`, `DIREITA_Z`), `Forma`, `Peca`, `PoseInicial`, `PeDireito`, `Rig`; `montar_referencia` e `segmentos_direitos`; `torques_da_perna` (PD por tecla `Q/E`, `W/S`, `A/D`, limites, rigidez passiva e reação no pai); `passo_bola` e `variacao_angular_pe` (bola no solver do produto via `#[path]`, contato esfera–caixa do pé, `v + ω × r`, impulso uma vez por contato e reação devolvida ao pé); `controles_de_teste` (`C` 1x/¼, `P`, `R`), `montar_visuais`, `atualizar_visuais`, `atualizar_hud`; telemetria no contrato de `src/performance_telemetry.rs` mais engine, versão, subpassos e contatos pé–bola; `executar_diagnostico` sem janela, com teclas simuladas e custo da física por passo.
+2. `codigo/avian/src/main.rs`: `SubstepCount(8)` → 4 e argumento da telemetria 8 → 4, alinhando com produto e Rapier (decisão do mantenedor).
+3. `codigo/rapier/src/main.rs`: nenhuma mudança prevista.
+4. `saida/roteiro-validacao-manual.md`: comandos novos sem `CARGO_TARGET_DIR` e resolução 1480×920.
+5. `saida/relatorio.md`: seção “Reconstrução 25/10” com limites de fidelidade e tabela debug × release.
+6. Mentor: pausar TASK-CHORE-004 para liberar a vaga e retomar TASK-SPIKE-001; narrativa e JSON recebem este plano e as evidências.
+
+Nada muda no produto, `Cargo.toml` ou `Cargo.lock`; nenhuma dependência nova (Avian e Rapier já estão nos lockfiles dos spikes).
+
+**Comandos depois da reconstrução (raiz do projeto):** `cargo run --locked --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/avian/Cargo.toml -- contact` e o mesmo com `--release`; idem para `rapier`.
+
+**Critérios de aceite:**
+0. Os dois spikes compilam em debug e release, e `clippy -D warnings` passa.
+1. O diagnóstico sem janela passa nas duas engines e confere o comportamento do relatório: sem entrada o pé não se prepara e a bola não recebe impulso; `Q` recua a coxa; `W` dobra o joelho (~1,7 rad); `A/D` abre e devolve; `E/S` acerta a bola, que sai em +X; `C` desacelera para ¼, `P` pausa, `R` reinicia mantendo a velocidade, e tudo continua depois de 5 s. Comparação de direção e ordem de grandeza, não igualdade exata.
+2. Tabela do custo da física por passo (média e p95) para Avian e Rapier em debug e release, medida sem janela.
+3. O mantenedor roda os quatro comandos: janela com HUD e controles, JSONL gravado e FPS comparado com o protótipo normal nas mesmas condições.
+4. No commit autorizado, `controle_comum.rs` entra no Git com `git add -f`.
+
+**Riscos:** a reconstrução não é o original (os números de 22/10 são só referência; a comparação válida é debug × release do código novo e spike × protótipo na mesma resolução); a primeira compilação precisa baixar Avian e Rapier e o release leva minutos; o ajuste fino dos ganhos pode repetir armadilhas já registradas (tornozelo rígido prendendo o pé, ganhos altos tirando o movimento do plano, limite de torção do quadril no Avian); com `../bevy/target` não dá para compilar spike e produto ao mesmo tempo; o diagnóstico sem janela mede física, não renderização.
+
+**Alternativas profissionais:** recuperar o original (tentado, sem sucesso); reescrever os spikes com outro desenho (fora do pedido; perde a pergunta sobre Avian/Rapier em release); benchmark mínimo das engines (mais barato, mas não mede o setup real de controle das juntas, contato e solver, e o mantenedor quer rodar os spikes com o boneco).
+
+**Proporcionalidade:** pediram rodar os dois spikes em debug e release, otimizados e no padrão do protótipo. Proponho reconstruir só o módulo perdido, com a interface que os `main.rs` já esperam, mais uma linha no Avian. O diagnóstico sem janela não é crescimento: os dois `main.rs` já o chamam, e é a forma de verificar a reconstrução e medir debug × release sem ver a tela.
+
+**Decisões aplicáveis:** `bevy.md` (240 Hz, cadência compartilhada, autoridade única da bola, interpolação); `rust.md` (sem alocação no laço, `clamp`); ADR do Bevy 0.20 (lockfile e `../bevy/target`); `.mentor/processos/laboratorio.md` (código só nos caminhos do laboratório, saída fora do Git). Exceção consciente: corpos das engines em f32, restritos ao laboratório; a bola segue em f64.
+
+**Reuso:** `codigo/avian/src/main.rs` e `codigo/rapier/src/main.rs` (contrato); `src/physics/{interactor,math,profile,solver}.rs` via `#[path]`, como `codigo/solver-proprio`; `src/performance_telemetry.rs` (contrato JSONL e agregação, adaptado sem importar tipos do produto); `saida/relatorio.md`, `saida/roteiro-validacao-manual.md` e logs antigos (geometria, controles, cores, posição da bola, armadilhas).
+
+**Habilidades:** planejamento: `planejamento`. Execução: `spike-e-investigacao`, `bevy-articulated-mechanics`, `bevy-ball-physics` (fronteira do contato), `observabilidade-logs`, `consistencia-do-projeto`.
+
+**Avaliação:** planejamento com complexidade moderada, dominada pela incerteza, perfil geral, esforço médio. Execução com complexidade alta, dominada pela validação discriminatória (sem visão da janela e fidelidade da reconstrução); tamanho M; esforço humano M e IA G; perfil avançado, esforço alto.
+
+**Varredura obrigatória:** nada novo. `RUSTSEC-2026-0344` no `ruzstd` dos lockfiles dos spikes já registrado e sem decisão; a telemetria só grava metadados técnicos da máquina.
+
+**Validação manual:** obrigatória por ser SPIKE; roteiro em `saida/roteiro-validacao-manual.md`.
+<!-- mentor:plano-reconstrucao:fim -->
+
 ## Registro de andamento · 21/10/2026
 
 - A execução inicial do critério `contact` em Avian compilou e falhou na inicialização do sistema `drive_motors` com `error[B0001]: System parameter access conflict`.
@@ -1043,14 +1098,33 @@ O mantenedor observou ambos os candidatos em aproximadamente 15 FPS, percebeu as
 - O critério de execução do JSONL ainda está sem evidência, pois requer abrir cada janela gráfica por pelo menos 10 segundos. As sessões de FPS relatadas pelo mantenedor não foram gravadas por esta nova instrumentação.
 - Varredura obrigatória: nenhum dado pessoal ou segredo foi adicionado; sem dependências novas ou alterações no produto; o advisory `RUSTSEC-2026-0344` segue registrado e sem decisão; medição de performance do harness está pendente; gates de build/lint/compilação do harness foram evidenciados, enquanto a coleta manual do JSONL não foi executada.
 
+## Registro de andamento · 25/10/2026
+
+- A cópia do repositório foi recriada; `codigo/controle_comum.rs`, `target-avian` e os JSONL de 22/10 não vieram, porque estavam ignorados pelo Git. Busca no disco, no HD externo (parcial) e nos históricos de editores e agentes sem resultado. Plano de reconstrução aprovado (revisão 3, acima).
+- Mentor: TASK-CHORE-004 pausada para liberar a vaga, depois de o mantenedor pedir a exclusão do JSONL não commitado de 25/10 (protótipo em release, ~120 FPS), que bloqueava a pausa; os números foram lidos antes e estão no relatório. TASK-SPIKE-001 retomada.
+- Ambiente: o `cargo` desta máquina está em `~/.cargo/bin` (rustup instalado em 25/10/2026, Rust 1.99.1) e não estava no `PATH` do shell da sessão; os comandos foram rodados com o `PATH` ajustado.
+- `controle_comum.rs` reconstruído com 1.305 linhas, acima da estimativa de 600–800 do plano, sem mudar o escopo: diagnóstico, telemetria e HUD são as partes maiores.
+- Primeira compilação: sistemas públicos usavam tipos privados (erro `private type`); tipos tornados públicos com campos privados.
+- Primeiro diagnóstico: Rapier passou; Avian não trouxe a perna de volta com `D` (z 0,27 m). Tornozelo rígido prendendo o pé no piso, armadilha já registrada em 22/10. Ajustes comuns às duas engines: rigidez do tornozelo 8 → 3, abertura 0,45 → 0,32 rad, joelho -2,1 → -1,7 rad, amortecimento da abertura 10 → 14. Depois disso, passou nas duas, em debug e release.
+- Medição extra, sem mudar arquivos do plano: Avian medido com 8 subpassos antes da troca para 4, para separar subpassos de otimização de build.
+- Critérios 0, 1, 2, 3 e 6 evidenciados por `node mentor.mjs task criterio` (logs `docs-mentor/.evidencias/logs/TASK-SPIKE-001-criterio-{0,1,2,3,6}-1792944*.log`). Critérios 4, 5 (nova coleta com teclas) e 7 (versionar o módulo no commit autorizado) pendentes.
+- Janelas curtas (~12 s) abertas automaticamente nas quatro combinações gravaram JSONL; o mantenedor mexeu a perna e chutou em cada uma (um contato por janela) e relatou release sem lag e debug com lag. Medianas: release ~119,8 FPS nas duas engines (limite do vsync); debug 43,7 (Avian) e 27,5 (Rapier, mínimo 3,7).
+- Validação do mantenedor (vale para as duas engines): R0, R1, R3 e R4 aprovados; R2 reprovado, porque a perna abria só alguns graus.
+- Causa do R2: a mola passiva de torção do quadril tinha o sinal invertido e aumentava a torção. No Avian, sem limite de torção, a coxa girava até ~70°; no Rapier, o limite de ±0,05 rad da junta escondia o erro. A primeira falha do `D` no Avian, atribuída ao tornozelo, provavelmente tinha a mesma causa. Corrigido o sinal, alvo de abertura 0,32 → 0,60 rad e diagnóstico endurecido (abertura > 0,45 rad e torção < 0,15 rad). Diagnóstico passa nas duas engines em debug e release; critérios 0–3 regravados. R2 aguarda novo teste do mantenedor.
+- Varredura obrigatória: nada novo. `RUSTSEC-2026-0344` segue sem decisão; nenhum dado pessoal novo; a performance do harness foi o objeto da rodada; nenhum requisito contradito; os gates do produto não se aplicam ao laboratório.
+
 ## Resultado atual
-A montagem anterior foi reprovada visualmente. A montagem com base fixa passou no diagnóstico físico dos dois candidatos. O mantenedor relatou que conseguiu chutar a bola e que os candidatos parecem iguais; os JSONL depois mediram FPS mediano de 9,51 no Avian e 13,66 no Rapier, com cerca de 73–75% do tempo real no bloco de atuadores, física e contato. A coleta foi em debug e as quedas do Rapier foram grandes. Os movimentos do tornozelo não foram acrescentados conforme a orientação desta rodada. Não há engine selecionada nem aprovação da naturalidade do chute.
+Em 25/10/2026 o módulo comum foi reconstruído e o FPS baixo dos spikes foi explicado pelo build `debug`: em release a física de Avian e Rapier custa 0,24 e 0,31 ms por passo (6–8% do tempo real) e as janelas chegam a ~120 FPS, como o protótipo normal; em debug custa 2,96 e 4,48 ms, perto ou acima do orçamento de 4,17 ms. Reduzir os subpassos do Avian de 8 para 4 pesou pouco. Avaliação visual da reconstrução pendente; nenhuma engine escolhida.
+
+Histórico de 22/10: a montagem anterior foi reprovada visualmente. A montagem com base fixa passou no diagnóstico físico dos dois candidatos. O mantenedor relatou que conseguiu chutar a bola e que os candidatos parecem iguais; os JSONL depois mediram FPS mediano de 9,51 no Avian e 13,66 no Rapier, com cerca de 73–75% do tempo real no bloco de atuadores, física e contato. A coleta foi em debug e as quedas do Rapier foram grandes. Os movimentos do tornozelo não foram acrescentados conforme a orientação desta rodada. Não há engine selecionada nem aprovação da naturalidade do chute.
 
 ## O que foi descartado nesta fatia
 O corpo inteiro livre e o controlador de equilíbrio foram retirados deste experimento. Clipes ou IK não comandam a perna direita. Corpo e apoio terão apresentação por animação na proposta completa; nesta rodada são pose fixa de referência. O solver próprio continua autoridade da bola. A comparação não escolheu Avian ou Rapier.
 
 ## Próximo passo recomendado
-Executar cada harness por pelo menos 10 segundos seguindo o roteiro atualizado e enviar os dois caminhos JSONL que aparecem no terminal. Analisar tempo de quadro versus física/contato e o adaptador gráfico antes de sugerir qualquer otimização. Não adicionar movimentos nesta rodada. Modelagem/rig/clipes do restante do corpo e adoção de uma engine continuam sendo decisões de fatias posteriores.
+Em 25/10/2026: o mantenedor roda os quatro comandos do roteiro (Avian e Rapier, debug e release), avalia R0–R5 em `saida/casos-validacao.md` e envia os quatro caminhos JSONL. Depois, com autorização, commit com `git add -f` do `controle_comum.rs` (critério 7).
+
+Histórico de 22/10: executar cada harness por pelo menos 10 segundos seguindo o roteiro atualizado e enviar os dois caminhos JSONL que aparecem no terminal. Analisar tempo de quadro versus física/contato e o adaptador gráfico antes de sugerir qualquer otimização. Não adicionar movimentos nesta rodada. Modelagem/rig/clipes do restante do corpo e adoção de uma engine continuam sendo decisões de fatias posteriores.
 
 ## Desfecho e Validação Real
 

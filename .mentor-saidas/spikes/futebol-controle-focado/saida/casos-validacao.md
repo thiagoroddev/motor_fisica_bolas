@@ -56,3 +56,16 @@ O diagnóstico do mesmo rig passou em Avian e Rapier: base fixa, ausência de pr
 | N6 | Comparar FPS/tempo de quadro, passos e duração de física/contato, perfil de build, resolução e adaptador gráfico | Coletado: 75,1 s; 71 amostras; FPS mediano 9,51; bloco medido 74,74% do tempo real | Coletado: 39,9 s; 37 amostras; FPS mediano 13,66; bloco medido 72,90% do tempo real |
 
 A maior parcela identificada é o bloco medido de atuadores, física e contato. A análise completa e as faixas de FPS estão em `relatorio.md`. Como ambas as sessões eram build debug, sequenciais e sem log de teclas, e não há timestamp interno de GPU, a coleta não fecha comparação de desempenho em release nem identifica a origem específica do tempo restante.
+
+## Rodada reconstruída · debug × release · 25/10/2026
+
+O módulo comum foi reconstruído (ver `relatorio.md`). As verificações abaixo valem para o código novo; as observações de 22/10 se referem ao código perdido e ficam como histórico. O diagnóstico sem janela passou nas duas engines, em debug e release, e janelas curtas sem teclas abriram e gravaram telemetria. Nada disso aprova a avaliação visual.
+
+| ID | Caso | Avian | Rapier |
+|---|---|---|---|
+| R0 | Janela 1480×920 mostra referência em pé, perna direita colorida, bola e HUD legível | Aprovado pelo mantenedor | Aprovado pelo mantenedor |
+| R1 | `Q/E` movem a coxa e `W/S` dobram/estendem a canela de forma legível | Aprovado pelo mantenedor | Aprovado pelo mantenedor |
+| R2 | `A/D` abrem e devolvem a perna | Reprovado: “há algum movimento, mas não abre a perna lateralmente, apenas alguns graus”. Corrigido em seguida (sinal da torção e alvo 0,60 rad); aguarda novo teste | Reprovado (mesmo relato). Corrigido em seguida; aguarda novo teste |
+| R3 | `C` alterna 1x/¼ para perna e bola; `P` pausa; `R` restaura mantendo a velocidade | Aprovado pelo mantenedor | Aprovado pelo mantenedor |
+| R4 | Pé alcança a bola, trajetória visível, contador sobe só após o impacto | Aprovado pelo mantenedor | Aprovado pelo mantenedor |
+| R5 | FPS em debug e em release com os comandos do roteiro, rodando 1x por pelo menos 10 s | Parcial: janelas curtas de 25/10, mantenedor mexendo a perna; release sem lag (119,8 FPS), debug com lag (43,7 FPS, mínimo 36,1) | Parcial: release sem lag (119,8 FPS), debug com lag (27,5 FPS, mínimo 3,7) |

@@ -4,7 +4,7 @@
   "tipo": "SPIKE",
   "titulo": "Validar acoplamento físico de corpo articulado e contato do pé com a bola",
   "fatia_de": "TASK-CHORE-001",
-  "estado": "pausada",
+  "estado": "em-execucao",
   "cerimonia": "Strict",
   "perfil": "completo",
   "valor": "importante",
@@ -25,7 +25,7 @@
   "commit_base": "079f81ab779df5ec1bce44380206cd3afa8cad55",
   "concluida_em": null,
   "plano": {
-    "versao": 4,
+    "versao": 5,
     "muda": [
       ".mentor-saidas/spikes/futebol-controle-focado/codigo/controle_comum.rs — manter geometria, controles e contato compartilhados; registrar telemetria JSONL por segundo com FPS/tempo de quadro, passos físicos, tempo da física, entidades, estado da simulação, resolução e metadados do hardware/perfil.",
       ".mentor-saidas/spikes/futebol-controle-focado/codigo/avian/src/main.rs — manter a pelve estática e apenas a perna direita dinâmica; corrigir dimensões/ancoragens, limites e agendamento; adaptar reinício e reação física do contato. Instrumentar a duração do bloco física+contato para comparação com o tempo total de quadro.",
@@ -34,38 +34,54 @@
       ".mentor-saidas/spikes/futebol-controle-focado/saida/relatorio.md — registrar a divisão animação/física, evidências novas e limites, sem declarar aprovação visual. Acrescentar observações humanas sobre desempenho, equivalência percebida e a bola graybox; documentar que controles de rotação do tornozelo não foram pedidos nesta rodada.",
       "docs-mentor/tarefas/abertas/TASK-SPIKE-001.json e .md — preservar integralmente planos anteriores, registrar a instrução atual, o plano detalhado e resultados.",
       "docs-mentor/rascunhos/planejamentos/futebol-controle-focado/README.md — registrar a fronteira atual de responsabilidades e que os testes não têm temporizador.",
-      ".mentor-saidas/spikes/futebol-controle-focado/saida/telemetria-performance/ — criar um arquivo JSONL exclusivo por execução interativa dos candidatos, sem sobrescrever telemetry/ do protótipo nem logs anteriores."
+      ".mentor-saidas/spikes/futebol-controle-focado/saida/telemetria-performance/ — criar um arquivo JSONL exclusivo por execução interativa dos candidatos, sem sobrescrever telemetry/ do protótipo nem logs anteriores.",
+      ".mentor-saidas/spikes/futebol-controle-focado/codigo/controle_comum.rs — revisão 3 (25/10/2026): reconstruir o módulo perdido com a interface chamada pelos dois main.rs, no padrão do protótipo normal (240 Hz, 4 subpassos da bola, interpolação por overstep, janela 1480×920, telemetria no contrato de src/performance_telemetry.rs) e diagnóstico sem janela com custo por passo.",
+      ".mentor-saidas/spikes/futebol-controle-focado/codigo/avian/src/main.rs — revisão 3: SubstepCount 8 → 4 e argumento da telemetria 8 → 4, alinhando com produto e Rapier."
     ],
     "criterios_aceite": [
       {
         "texto": "Avian 0.8.0 e Rapier 0.37.0 resolvem e compilam contra Bevy 0.20.0 estável do crates.io, sem patch para o checkout ../bevy nem identidades duplicadas de bevy_app; registrar cada comando, saída e árvore resolvida.",
         "teste": "cargo check --locked e cargo build --locked nos manifestos codigo/avian/Cargo.toml e codigo/rapier/Cargo.toml, com CARGO_TARGET_DIR no SSD; manifestos/lockfiles permanecem os já resolvidos.",
         "evidencia": {
-          "comando": "env CARGO_TARGET_DIR=\"$PWD/.mentor-saidas/spikes/futebol-controle-focado/codigo/target-avian\" TMPDIR=\"$PWD/.mentor-saidas/spikes/futebol-controle-focado/codigo/target-avian/tmp\" cargo check --locked --offline --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/avian/Cargo.toml && env CARGO_TARGET_DIR=\"$PWD/.mentor-saidas/spikes/futebol-controle-focado/codigo/target-avian\" TMPDIR=\"$PWD/.mentor-saidas/spikes/futebol-controle-focado/codigo/target-avian/tmp\" cargo clippy --locked --offline --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/avian/Cargo.toml -- -D warnings && env CARGO_TARGET_DIR=\"$PWD/.mentor-saidas/spikes/futebol-controle-focado/codigo/target-avian\" TMPDIR=\"$PWD/.mentor-saidas/spikes/futebol-controle-focado/codigo/target-avian/tmp\" cargo build --locked --offline --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/avian/Cargo.toml && cargo tree --locked --offline --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/avian/Cargo.toml -i bevy_app && cargo tree --locked --offline --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/avian/Cargo.toml -d && env CARGO_TARGET_DIR=\"$PWD/.mentor-saidas/spikes/futebol-controle-focado/codigo/target-avian\" TMPDIR=\"$PWD/.mentor-saidas/spikes/futebol-controle-focado/codigo/target-avian/tmp\" cargo check --locked --offline --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/rapier/Cargo.toml && env CARGO_TARGET_DIR=\"$PWD/.mentor-saidas/spikes/futebol-controle-focado/codigo/target-avian\" TMPDIR=\"$PWD/.mentor-saidas/spikes/futebol-controle-focado/codigo/target-avian/tmp\" cargo clippy --locked --offline --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/rapier/Cargo.toml -- -D warnings && env CARGO_TARGET_DIR=\"$PWD/.mentor-saidas/spikes/futebol-controle-focado/codigo/target-avian\" TMPDIR=\"$PWD/.mentor-saidas/spikes/futebol-controle-focado/codigo/target-avian/tmp\" cargo build --locked --offline --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/rapier/Cargo.toml && cargo tree --locked --offline --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/rapier/Cargo.toml -i bevy_app && cargo tree --locked --offline --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/rapier/Cargo.toml -d",
+          "comando": "for m in .mentor-saidas/spikes/futebol-controle-focado/codigo/avian/Cargo.toml .mentor-saidas/spikes/futebol-controle-focado/codigo/rapier/Cargo.toml; do cargo check --locked --manifest-path $m && cargo clippy --locked --manifest-path $m -- -D warnings && cargo build --locked --manifest-path $m && cargo build --locked --release --manifest-path $m && cargo tree --locked --manifest-path $m -i bevy_app --depth 0 || exit 1; done",
           "codigo_saida": 0,
-          "saida": "bevy_app v0.20.0\n├── bevy_a11y v0.20.0\n│   ├── bevy_internal v0.20.0\n... [2964 linhas omitidas] ...\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.27s\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.29s\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.29s",
-          "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-001-criterio-0-1792709570213.log",
-          "executado_em": "22/10/26 19:52"
+          "saida": "bevy_app v0.20.0\nbevy_app v0.20.0\n    Checking futebol-spike-avian v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas/.mentor-saidas/spikes/futebol-controle-focado/codigo/avian)\n... [6 linhas omitidas] ...\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.23s\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.26s\n    Finished `release` profile [optimized] target(s) in 0.21s",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-001-criterio-0-1792947132072.log",
+          "executado_em": "25/10/26 13:52"
         }
       },
       {
         "texto": "A pose de tronco/pelve/perna esquerda permanece fixa e somente a perna direita recebe dinâmica e controle por quadril, abertura lateral e joelho, com ancoragens coincidentes e limites; o pé recebe a reação do contato. Um diagnóstico usando o mesmo rig verifica movimento sob entrada e contato sem depender de janela.",
         "teste": "cargo run --locked --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/<candidato>/Cargo.toml -- --diagnostico; avaliação visual complementar no roteiro.",
         "evidencia": {
-          "comando": "env CARGO_TARGET_DIR=/run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/.mentor-saidas/spikes/futebol-controle-focado/codigo/target-avian TMPDIR=/run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/.mentor-saidas/spikes/futebol-controle-focado/codigo/target-avian/tmp cargo run --locked --offline --manifest-path /run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/.mentor-saidas/spikes/futebol-controle-focado/codigo/avian/Cargo.toml -- --diagnostico && env CARGO_TARGET_DIR=/run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/.mentor-saidas/spikes/futebol-controle-focado/codigo/target-avian TMPDIR=/run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/.mentor-saidas/spikes/futebol-controle-focado/codigo/target-avian/tmp cargo run --locked --offline --manifest-path /run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/.mentor-saidas/spikes/futebol-controle-focado/codigo/rapier/Cargo.toml -- --diagnostico",
+          "comando": "for p in debug release; do for e in avian rapier; do echo \"## $p $e\"; ../bevy/target/$p/futebol-spike-$e --diagnostico || exit 1; done; done",
           "codigo_saida": 0,
-          "saida": "sem entrada: base fixa, pe=Vec3(0.09806097, 0.049998894, 0.17623416), contatos=0\nQ: coxa=Vec3(-0.11625047, 0.85866547, 0.17978342)\nW: flexao relativa=-1.680 rad\n... [10 linhas omitidas] ...\n     Running `.mentor-saidas/spikes/futebol-controle-focado/codigo/target-avian/debug/futebol-spike-avian --diagnostico`\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.29s\n     Running `.mentor-saidas/spikes/futebol-controle-focado/codigo/target-avian/debug/futebol-spike-rapier --diagnostico`",
-          "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-001-criterio-1-1792695786645.log",
-          "executado_em": "22/10/26 16:03"
+          "saida": "## debug avian\ncandidate=futebol-spike-avian mode=diagnostico cargo_profile=debug fixed_hz=240 ball_substeps=4\n[OK] base fixa: pelve deslocou 0.000000 m em 2 s\n... [58 linhas omitidas] ...\n[OK] continua depois de cinco segundos: tempo físico total 6.09 s\ncusto_update_com_1_passo_fixo_ms media=0.3271 p95=0.3781 max=1.8379 amostras=1455 orcamento_passo_240hz_ms=4.167\nresultado=APROVADO falhas=0",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-001-criterio-1-1792947146160.log",
+          "executado_em": "25/10/26 13:52"
         }
       },
       {
         "texto": "A cena interativa não termina nem pausa automaticamente após cinco segundos. C alterna 1x e 0,25x para perna e bola conjuntamente; P pausa/continua, R restaura a pose e a bola preservando a velocidade escolhida. HUD informa esses estados e os comandos ativos.",
-        "teste": "Diagnóstico de pausa/alternância/reinício e execução além de cinco segundos nos dois candidatos; confirmar visualmente no roteiro sem contagem regressiva."
+        "teste": "Diagnóstico de pausa/alternância/reinício e execução além de cinco segundos nos dois candidatos; confirmar visualmente no roteiro sem contagem regressiva.",
+        "evidencia": {
+          "comando": "for p in debug release; do for e in avian rapier; do echo \"## $p $e\"; ../bevy/target/$p/futebol-spike-$e --diagnostico || exit 1; done; done",
+          "codigo_saida": 0,
+          "saida": "## debug avian\ncandidate=futebol-spike-avian mode=diagnostico cargo_profile=debug fixed_hz=240 ball_substeps=4\n[OK] base fixa: pelve deslocou 0.000000 m em 2 s\n... [58 linhas omitidas] ...\n[OK] continua depois de cinco segundos: tempo físico total 6.09 s\ncusto_update_com_1_passo_fixo_ms media=0.3475 p95=0.4274 max=2.0942 amostras=1455 orcamento_passo_240hz_ms=4.167\nresultado=APROVADO falhas=0",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-001-criterio-2-1792947160744.log",
+          "executado_em": "25/10/26 13:52"
+        }
       },
       {
         "texto": "A bola inicia perto do pé direito sem sobreposição; os argumentos contact/--contact continuam aceitos. O impulso depende da geometria real do contato e da velocidade linear e angular do pé no ponto de impacto; não há trajetória animada nem impulso programado. O solver próprio atua uma vez e a reação oposta retorna ao pé.",
-        "teste": "Diagnóstico com entrada de avanço/extensão partindo da mesma cena e contador de contatos maior que zero; no roteiro humano, preparar com Q/W e avançar/estender com E/S, observando bola e reação."
+        "teste": "Diagnóstico com entrada de avanço/extensão partindo da mesma cena e contador de contatos maior que zero; no roteiro humano, preparar com Q/W e avançar/estender com E/S, observando bola e reação.",
+        "evidencia": {
+          "comando": "for p in debug release; do for e in avian rapier; do echo \"## $p $e\"; ../bevy/target/$p/futebol-spike-$e --diagnostico || exit 1; done; done",
+          "codigo_saida": 0,
+          "saida": "## debug avian\ncandidate=futebol-spike-avian mode=diagnostico cargo_profile=debug fixed_hz=240 ball_substeps=4\n[OK] base fixa: pelve deslocou 0.000000 m em 2 s\n... [58 linhas omitidas] ...\n[OK] continua depois de cinco segundos: tempo físico total 6.09 s\ncusto_update_com_1_passo_fixo_ms media=0.3489 p95=0.4499 max=2.2917 amostras=1455 orcamento_passo_240hz_ms=4.167\nresultado=APROVADO falhas=0",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-001-criterio-3-1792947175631.log",
+          "executado_em": "25/10/26 13:52"
+        }
       },
       {
         "texto": "O mantenedor consegue avaliar visualmente a perna direita sem queda do corpo de referência, distinguir coxa/joelho e ligar/desligar câmera lenta. A validação anterior permanece registrada como reprovada e a nova execução não é aprovada apenas por números.",
@@ -81,6 +97,22 @@
           "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-001-criterio-5-1792709959946.log",
           "executado_em": "22/10/26 19:59"
         }
+      },
+      {
+        "texto": "Revisão 3: tabela do custo da física por passo fixo (média e p95) para Avian e Rapier em debug e release, medida sem janela com o diagnóstico, comparada ao orçamento de 4,17 ms do passo de 240 Hz.",
+        "teste": "Executar ../bevy/target/{debug,release}/futebol-spike-{avian,rapier} --diagnostico três vezes cada e registrar as linhas custo_update_com_1_passo_fixo_ms e resultado.",
+        "evidencia": {
+          "comando": "for p in debug release; do for e in avian rapier; do for i in 1 2 3; do printf \"%s %s #%s \" $p $e $i; ../bevy/target/$p/futebol-spike-$e --diagnostico | grep -E \"^(custo|resultado)\" | tr \"\\n\" \" \"; echo; done; done; done",
+          "codigo_saida": 0,
+          "saida": "debug avian #1 custo_update_com_1_passo_fixo_ms media=2.9642 p95=3.3522 max=29.5100 amostras=1455 orcamento_passo_240hz_ms=4.167 resultado=APROVADO falhas=0 \ndebug avian #2 custo_update_com_1_passo_fixo_ms media=3.0005 p95=3.4507 max=36.4698 amostras=1455 orcamento_passo_240hz_ms=4.167 resultado=APROVADO falhas=0 \ndebug avian #3 custo_update_com_1_passo_fixo_ms media=2.8897 p95=3.1474 max=29.8915 amostras=1455 orcamento_passo_240hz_ms=4.167 resultado=APROVADO falhas=0 \n... [6 linhas omitidas] ...\nrelease rapier #1 custo_update_com_1_passo_fixo_ms media=0.3154 p95=0.3606 max=1.7489 amostras=1455 orcamento_passo_240hz_ms=4.167 resultado=APROVADO falhas=0 \nrelease rapier #2 custo_update_com_1_passo_fixo_ms media=0.3055 p95=0.3473 max=1.7352 amostras=1455 orcamento_passo_240hz_ms=4.167 resultado=APROVADO falhas=0 \nrelease rapier #3 custo_update_com_1_passo_fixo_ms media=0.3123 p95=0.3514 max=1.6756 amostras=1455 orcamento_passo_240hz_ms=4.167 resultado=APROVADO falhas=0",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-001-criterio-6-1792944998790.log",
+          "executado_em": "25/10/26 13:16"
+        }
+      },
+      {
+        "texto": "Revisão 3: o controle_comum.rs reconstruído é versionado no commit autorizado com git add -f, para não se perder de novo.",
+        "teste": "git ls-files .mentor-saidas/spikes/futebol-controle-focado/codigo/controle_comum.rs depois do commit autorizado.",
+        "evidencia": null
       }
     ],
     "pedido_original": "Criar tarefa/épico para pesquisar e incorporar ideias de `docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Futebol de campo/01 - Controle focado em prática`. O mantenedor esclareceu que quatro comandos é uma hipótese: ações variam conforme fase e movimentos possíveis; o relógio começa provisoriamente em cinco segundos e tudo está em teste; coxa para trás e flexão do joelho/calcanhar rumo aos glúteos devem ter pelo menos dois controles independentes; abertura lateral e inclinação do tronco são candidatas; sem entrada a perna não sobe e o chute é fraco; o jogador se equilibra sobre uma perna; não usar animação fixa, e sim resposta física em câmera lenta; a direção da bola deve vir do contato do pé. A pesquisa será fatiada, começando por SPIKE. Após a primeira aprovação, evidência oficial atualizada revelou Avian e Rapier publicados para Bevy 0.20; o mantenedor aprovou replanejar a comparação no laboratório. Em 22/10/2026, após reprovar visualmente o corpo que cai e a falta de contato, o mantenedor definiu: somente a perna direita será física neste experimento, junto do contato com a bola; remover o temporizador e permitir ligar/desligar câmera lenta. Esta instrução autoriza executar o replanejamento desses pontos. Em 22/10/2026, o mantenedor informou que Avian e Rapier parecem iguais, ambos chegam a cerca de 15 FPS, foi possível chutar uma bola graybox diferente das bolas visuais anteriores, e não há controles para rotação do tornozelo (trivela/chapado e orientação vertical). Não pediu novos movimentos; pediu telemetria equivalente em propósito à do protótipo para explicar o baixo desempenho e completar o relatório.",
@@ -322,11 +354,11 @@
     },
     {
       "pausada_em": "22/10/26 20:15",
-      "retomada_em": null,
+      "retomada_em": "25/10/26 12:46",
       "motivo": "comparacao manual dos registros de desempenho ainda pendente; liberando a vaga para instrumentar o prototipo normal",
       "bloqueada_por": [],
       "commit_pausa": "d56ea088d82ae78895d4a954148718b154c088f9",
-      "commit_retomada": null
+      "commit_retomada": "2e3f6fac56813b5d003456aaf4d487b32dcf8e82"
     }
   ],
   "pausada_em": "22/10/26 20:15",

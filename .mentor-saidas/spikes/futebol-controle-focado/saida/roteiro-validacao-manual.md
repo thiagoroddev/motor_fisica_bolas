@@ -10,19 +10,31 @@ O tornozelo/junta do pé é passivo: nesta rodada não há comandos para orienta
 
 ## Executar no VS Code
 
-Abra o terminal integrado na raiz `sala_bolas`, numa sessão gráfica, e execute um candidato por vez. O target fica no SSD. Não há temporizador ou encerramento automático. A velocidade inicial é normal, 1x.
+Abra o terminal integrado na raiz `sala_bolas`, numa sessão gráfica, e execute um candidato por vez. Não há temporizador ou encerramento automático. A velocidade inicial é normal, 1x.
 
-### Avian
+Desde a reconstrução de 25/10/2026, os comandos seguem o padrão do protótipo normal: sem `CARGO_TARGET_DIR`, o build usa a pasta `../bevy/target` declarada em `.cargo/config.toml` (no SSD) e reaproveita o Bevy já compilado pelo produto. A janela abre em 1480×920, como o protótipo, com vsync padrão. Rode cada engine em debug e em release para comparar; o cabeçalho do JSONL registra o perfil.
 
-```bash
-CARGO_TARGET_DIR="$PWD/.mentor-saidas/spikes/futebol-controle-focado/codigo/target-avian" cargo run --locked --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/avian/Cargo.toml -- contact
-```
-
-### Rapier
+### Avian (debug e release)
 
 ```bash
-CARGO_TARGET_DIR="$PWD/.mentor-saidas/spikes/futebol-controle-focado/codigo/target-avian" cargo run --locked --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/rapier/Cargo.toml -- contact
+cargo run --locked --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/avian/Cargo.toml -- contact
 ```
+
+```bash
+cargo run --locked --release --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/avian/Cargo.toml -- contact
+```
+
+### Rapier (debug e release)
+
+```bash
+cargo run --locked --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/rapier/Cargo.toml -- contact
+```
+
+```bash
+cargo run --locked --release --manifest-path .mentor-saidas/spikes/futebol-controle-focado/codigo/rapier/Cargo.toml -- contact
+```
+
+O diagnóstico sem janela troca `contact` por `--diagnostico`. Ele roteiriza as teclas, confere os comportamentos abaixo e imprime o custo de cada passo fixo; não substitui a avaliação visual.
 
 `contact`, `--contact` e `--interactive` abrem agora a mesma cena: a bola começa à frente do pé direito, com espaço entre as superfícies. Esses argumentos continuam aceitos; não geram entrada automática.
 
@@ -54,4 +66,4 @@ As setas não controlam mais o tronco. Sem entrada, não há motor preparando o 
 
 Registre se o movimento ficou legível e se o contato aconteceu em cada candidato. O diagnóstico sem janela usa a mesma montagem para verificar invariantes e contato, mas não substitui essa avaliação visual. Capturas/gravações aqui significam registrar a tela do experimento; não são clipes de animação feitos no Blender.
 
-Após a execução, compartilhe os dois caminhos JSONL mostrados no terminal. A observação anterior de aproximadamente 15 FPS foi manual; ainda não atribuímos sua causa sem essas amostras. Não acrescente comandos para o tornozelo ao comparar esta rodada.
+Após a execução, compartilhe os quatro caminhos JSONL mostrados no terminal (Avian e Rapier, debug e release). Para comparar com o protótipo normal, mantenha a janela no tamanho em que abre e deixe cada execução pelo menos 10 segundos rodando em 1x. Não acrescente comandos para o tornozelo ao comparar esta rodada.
