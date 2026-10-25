@@ -1,0 +1,386 @@
+{
+  "id": "TASK-CHORE-005",
+  "revisao_incremental_requerida": false,
+  "tipo": "CHORE",
+  "titulo": "Otimizar dependências no perfil dev para o debug rodar sem lag",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "P"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "25/10/26 13:57",
+  "iniciada_em": "25/10/26 13:57",
+  "commit_base": "e42a3df7c61fd24e51a2778f534ecc39fe8332e0",
+  "concluida_em": "25/10/26 16:21",
+  "plano": {
+    "versao": 2,
+    "muda": [
+      ".cargo/config.toml — acrescentar [profile.dev] opt-level = 1 e [profile.dev.package.\"*\"] opt-level = 3 com debug = \"line-tables-only\" (revisão 2), mantendo target-dir = ../bevy/target; vale para o produto e para os spikes quando o cargo roda dentro do repositório.",
+      "docs-mentor/padroes-de-stack/bevy.md — registrar a decisão do perfil dev em Decidido, Por que e Revisar quando.",
+      "docs-mentor/tarefas/abertas/TASK-CHORE-005.json e .md — plano, evidências e desfecho."
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Gates declarados do produto passam: tipos, lint, testes e build.",
+        "teste": "node mentor.mjs task gates TASK-CHORE-005",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "node mentor.mjs task gates TASK-CHORE-005: tipos, lint, testes (20 passaram) e build aprovados; logs docs-mentor/.evidencias/logs/TASK-CHORE-005-{tipos-1792954873440,lint-1792954874819,testes-1792954877679,build-1792954878359}.log",
+          "log_ref": null,
+          "executado_em": "25/10/26 16:03"
+        }
+      },
+      {
+        "texto": "O build dev compila as dependências com opt-level=3 e os crates do projeto (sala_bolas e spikes) com opt-level=1.",
+        "teste": "cargo build -v --locked no produto e num spike, filtrando crate-name e opt-level",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "cargo build -v --locked após a revisão 2: bevy_ecs, bevy_render, glam, avian3d, parry3d, rapier3d e bevy_rapier3d com -C opt-level=3 -C debuginfo=line-tables-only; sala_bolas, futebol_spike_avian e futebol_spike_rapier com -C opt-level=1 -C debuginfo=2.",
+          "log_ref": null,
+          "executado_em": "25/10/26 16:03"
+        }
+      },
+      {
+        "texto": "A física não muda: os relatórios do benchmark headless do produto em debug são idênticos antes e depois.",
+        "teste": "sala_bolas --benchmark executado numa pasta temporária antes e depois; cmp dos JSON gerados",
+        "evidencia": {
+          "comando": "D=/tmp/claude-1000/-home-thiagorod-repositorios-meus-motor-fisica-bolas/60d9fdfd-5a72-4781-bca4-641e9f36a49a/scratchpad/bench-criterio && rm -rf $D && mkdir -p $D/telemetry && cd $D && /home/thiagorod/repositorios/meus/bevy/target/debug/sala_bolas --benchmark > saida.txt && n=0 && for f in telemetry/*.json; do cmp $f /home/thiagorod/repositorios/meus/motor_fisica_bolas/telemetry/$(basename $f) || exit 1; n=$((n+1)); done && grep -o 'score=[0-9.]*% passed=[0-9/]*' saida.txt && echo \"$n relatorios identicos aos commitados\"",
+          "codigo_saida": 0,
+          "saida": "score=94.3% passed=8/8\nscore=91.6% passed=8/8\nscore=91.2% passed=8/8\nscore=93.1% passed=8/8\nscore=98.4% passed=8/8\nscore=97.9% passed=8/8\nscore=92.2% passed=8/8\nscore=95.4% passed=8/8\nscore=92.4% passed=8/8\n10 relatorios identicos aos commitados",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-CHORE-005-criterio-2-1792954981627.log",
+          "executado_em": "25/10/26 16:03"
+        }
+      },
+      {
+        "texto": "O debug fica rápido: custo por passo do diagnóstico dos spikes e tempo do benchmark do produto em debug, antes e depois.",
+        "teste": "futebol-spike-{avian,rapier} --diagnostico (3 execuções) e tempo de sala_bolas --benchmark (3 execuções)",
+        "evidencia": {
+          "comando": "for e in avian rapier; do for i in 1 2 3; do printf '%s #%s ' $e $i; /home/thiagorod/repositorios/meus/bevy/target/debug/futebol-spike-$e --diagnostico | grep -E '^(custo|resultado)' | tr '\\n' ' '; echo; done; done",
+          "codigo_saida": 0,
+          "saida": "avian #1 custo_update_com_1_passo_fixo_ms media=0.2580 p95=0.2813 max=3.2163 amostras=1455 orcamento_passo_240hz_ms=4.167 resultado=APROVADO falhas=0 \navian #2 custo_update_com_1_passo_fixo_ms media=0.2593 p95=0.2829 max=3.1758 amostras=1455 orcamento_passo_240hz_ms=4.167 resultado=APROVADO falhas=0 \navian #3 custo_update_com_1_passo_fixo_ms media=0.2622 p95=0.2896 max=3.0482 amostras=1455 orcamento_passo_240hz_ms=4.167 resultado=APROVADO falhas=0 \nrapier #1 custo_update_com_1_passo_fixo_ms media=0.3190 p95=0.3528 max=1.9910 amostras=1455 orcamento_passo_240hz_ms=4.167 resultado=APROVADO falhas=0 \nrapier #2 custo_update_com_1_passo_fixo_ms media=0.3325 p95=0.3757 max=2.0980 amostras=1455 orcamento_passo_240hz_ms=4.167 resultado=APROVADO falhas=0 \nrapier #3 custo_update_com_1_passo_fixo_ms media=0.3253 p95=0.3696 max=2.0149 amostras=1455 orcamento_passo_240hz_ms=4.167 resultado=APROVADO falhas=0",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-CHORE-005-criterio-3-1792954984679.log",
+          "executado_em": "25/10/26 16:03"
+        }
+      },
+      {
+        "texto": "A recompilação do nosso código continua rápida: tempo de cargo build depois de tocar src/main.rs e controle_comum.rs, antes e depois; o primeiro build completo fica registrado.",
+        "teste": "touch + cargo build --locked cronometrado, antes e depois",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "Recompilação incremental (touch + cargo build --locked). Produto: antes 6,5 e 8,6 s; depois (revisão 2) 7, 2 e 3 s. Spike Avian: antes 30,7 e 20,1 s; depois (revisão 2) 13, 4 e 2 s. Build completo único da revisão 2: produto 432 s, Avian 324 s, Rapier 277 s (revisão 1 com depuração completa: 549, 465 e 428 s).",
+          "log_ref": null,
+          "executado_em": "25/10/26 16:03"
+        }
+      },
+      {
+        "texto": "Validação manual: cargo run do produto e de um spike em debug sem lag perceptível.",
+        "teste": "nao se aplica: observação humana registrada no desfecho",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "Mantenedor em 25/10/2026: \"Confirmei em debug sem lag (produto e spikes).\" Janelas automáticas em debug registraram 119,7 FPS (produto), 119,8 (Avian) e 119,7 (Rapier).",
+          "log_ref": null,
+          "executado_em": "25/10/26 16:19"
+        }
+      },
+      {
+        "texto": "Revisão 2: o pico de memória do linker numa recompilação incremental do produto e do spike Avian fica abaixo do medido com depuração completa (6,7 GB no produto) e nenhuma recompilação é morta por falta de memória.",
+        "teste": "amostragem de RSS por processo (ps) durante cargo build depois de touch, produto e Avian",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "Pico de RSS do rust-lld amostrado com ps a cada 0,25 s. Depuração completa nas dependências: produto 6,0 GB (perfil antigo) e 6,7 GB (perfil novo); Avian 7,7 GB e processo morto. Revisão 2 (line-tables-only): incremental produto 2,65–2,82 GB, Avian 2,56–3,12 GB; builds completos produto 2,53 GB, Avian 3,03 GB, Rapier 2,94 GB; menor memória disponível 3,5 GB; nenhum processo morto.",
+          "log_ref": null,
+          "executado_em": "25/10/26 16:03"
+        }
+      }
+    ],
+    "pedido_original": "Planeje otimizar as dependências no perfil dev (opt-level 3 para dependências, 1 para o nosso código), no produto e nos spikes, para o debug ficar rápido sem perder a compilação rápida. Aprovação: Aprovo o plano do perfil dev via .cargo/config.toml e autorizo o commit WIP da TASK-SPIKE-001 (com git add -f do controle_comum.rs, sem push) para liberar a vaga.",
+    "solucao_sugerida": "opt-level 3 para dependências e 1 para o código do projeto no perfil dev, no produto e nos spikes.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "[profile.dev] e [profile.dev.package.\"*\"] em cada Cargo.toml (forma da documentação do Bevy).",
+        "pegaria_o_caso": "Sim, e independe da pasta de onde o cargo roda.",
+        "custo": "Três cópias (produto, Avian, Rapier) e mexe em arquivos do laboratório da TASK-SPIKE-001 aberta."
+      },
+      {
+        "pratica": "Usar só --release quando precisar de FPS.",
+        "pegaria_o_caso": "Resolve o FPS, mas cada mudança recompila o nosso código com otimização máxima.",
+        "custo": "Zero mudança; recompilação mais lenta no dia a dia."
+      }
+    ],
+    "problema_canonico": "Otimização seletiva por pacote em perfis do Cargo (profile overrides) para builds de desenvolvimento.",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar.",
+      "o_que_preocupa": "O perfil no config só vale com o cargo rodando dentro do repositório, como o target-dir atual.",
+      "o_que_existe_pronto_80_porcento": "Recurso nativo do Cargo (profile overrides em config, estável desde 1.57)."
+    },
+    "impacto": "Configuração de build do produto e dos spikes; nenhum código, Cargo.toml ou Cargo.lock.",
+    "riscos": [
+      "Recompilação completa das dependências em debug uma vez por lockfile (~4–5 min).",
+      "Depurador menos preciso dentro das dependências otimizadas.",
+      "Só vale com o cargo dentro do repositório.",
+      "Resultado numérico não deve mudar (Rust não liga fast-math); conferido pelo benchmark e pelos testes.",
+      "Revisão 2: com depuração completa nas dependências, o linker passou de 6,7 GB (produto) e 7,7 GB (Avian) e a máquina de 14 GiB travou duas vezes; line-tables-only reduz isso, ao custo de o depurador não mostrar variáveis dentro das dependências."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram otimizar as dependências no dev para produto e spikes; proponho 5 linhas num arquivo de configuração que já existe e já guarda o target-dir, mais o registro no padrão de stack. A tarefa existe só porque mexe no produto e precisa da vaga.",
+    "restricoes_reavaliadas": [
+      {
+        "restricao": "O cache do Cargo é dirigido para ../bevy/target.",
+        "onde_foi_escrita": ".cargo/config.toml e README.md",
+        "o_que_elimina_nesta_tarefa": "Nenhuma mudança do diretório de build; o mesmo arquivo ganha a seção de perfil.",
+        "reconfirmada": true,
+        "porque": "O target-dir permanece igual; só se acrescenta o perfil dev."
+      }
+    ],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "meio": "gates e medições antes/depois",
+      "o_teste_cobre": "Opt-level efetivo, igualdade dos relatórios físicos, custo por passo e tempo de recompilação.",
+      "por_que_nao_basta": "Não mostra a sensação de lag na janela.",
+      "porque_nao_automatizado": null,
+      "roteiro": null,
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null,
+    "decisoes_aplicaveis": [
+      {
+        "adr": "docs-mentor/decisoes/2026-10-21--bevy-0-20-estavel.md",
+        "aplicacao": "Configuração de build segue no .cargo/config.toml, com o target-dir mantido.",
+        "excecoes": null
+      },
+      {
+        "adr": "docs-mentor/padroes-de-stack/bevy.md",
+        "aplicacao": "Será atualizado com a decisão do perfil dev.",
+        "excecoes": null
+      },
+      {
+        "adr": "docs-mentor/padroes-de-stack/rust.md",
+        "aplicacao": "Determinismo f64 conferido pelo benchmark; nada muda no solver.",
+        "excecoes": null
+      },
+      {
+        "adr": ".mentor/processos/laboratorio.md",
+        "aplicacao": "Não toca arquivos do laboratório.",
+        "excecoes": null
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        ".cargo/config.toml",
+        "gates declarados no contexto",
+        "diagnóstico --diagnostico dos spikes",
+        "benchmark headless do produto (--benchmark)"
+      ],
+      "novos": [],
+      "motivo_sem_reuso": null
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "Plano e alternativas.",
+          "origem": ".mentor/skills/planejamento/SKILL.md"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "consistencia-do-projeto",
+          "motivo": "Manter o padrão de build da ADR.",
+          "origem": ".agents/skills/consistencia-do-projeto/SKILL.md"
+        },
+        {
+          "nome": "physics-test-validator",
+          "motivo": "Conferir que a física não muda.",
+          "origem": ".agents/skills/physics-test-validator/SKILL.md"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "complexidade": "baixa",
+        "dimensao_dominante": "incerteza",
+        "justificativa": "Recurso nativo do Cargo, conferido num projeto de teste.",
+        "perfil_modelo": "economico",
+        "effort": "baixo"
+      },
+      "execucao": {
+        "complexidade": "baixa",
+        "dimensao_dominante": "validacao_discriminatoria",
+        "justificativa": "A dificuldade é medir antes e depois com controle; a mudança tem 5 linhas.",
+        "perfil_modelo": "economico",
+        "effort": "baixo"
+      }
+    }
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking cfg-if v1.0.5\n    Checking log v0.4.34\n    Checking smallvec v1.16.3\n... [337 linhas omitidas] ...\n    Checking bevy v0.20.0\n    Checking sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 49.31s",
+      "executado_em": "25/10/26 16:01",
+      "commit_execucao": "e42a3df7c61fd24e51a2778f534ecc39fe8332e0",
+      "arvore_hash": "10e0f3c9da413e52063eea519c77af9a01dedf06",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-CHORE-005-tipos-1792954873440.log",
+      "chave_cache": "7ec307862086b0363e9e2d343cfeedeb428bb6c2aca085503820e8d109e2c3d0",
+      "digest_insumos": "10e0f3c9da413e52063eea519c77af9a01dedf06",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.79s",
+      "executado_em": "25/10/26 16:01",
+      "commit_execucao": "e42a3df7c61fd24e51a2778f534ecc39fe8332e0",
+      "arvore_hash": "10e0f3c9da413e52063eea519c77af9a01dedf06",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-CHORE-005-lint-1792954874819.log",
+      "chave_cache": "b850c7cf50fa44e7ad991aac183e582f7abbecf1f7885bcbfaecddbe2d4adcff",
+      "digest_insumos": "10e0f3c9da413e52063eea519c77af9a01dedf06",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 20 tests\ntest performance_telemetry::tests::janela_vazia_ou_invalida_nao_gera_amostra ... ok\ntest performance_telemetry::tests::numero_nao_finito_vira_null_json_valido ... ok\n... [21 linhas omitidas] ...\n   Compiling sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `test` profile [optimized + debuginfo] target(s) in 2.34s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-9b2ef27b540ddc1a)",
+      "executado_em": "25/10/26 16:01",
+      "commit_execucao": "e42a3df7c61fd24e51a2778f534ecc39fe8332e0",
+      "arvore_hash": "10e0f3c9da413e52063eea519c77af9a01dedf06",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-CHORE-005-testes-1792954877679.log",
+      "chave_cache": "bb2ccac2092c25b4f100edfc89bc3b539f184fff2f8938118c3b4bba508136b9",
+      "digest_insumos": "10e0f3c9da413e52063eea519c77af9a01dedf06",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.19s",
+      "executado_em": "25/10/26 16:01",
+      "commit_execucao": "e42a3df7c61fd24e51a2778f534ecc39fe8332e0",
+      "arvore_hash": "10e0f3c9da413e52063eea519c77af9a01dedf06",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-CHORE-005-build-1792954878359.log",
+      "chave_cache": "6b17608ac61ac48347f6eb0fb1c40a7b3568542dc73984073a48abd428308e4c",
+      "digest_insumos": "10e0f3c9da413e52063eea519c77af9a01dedf06",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor rodou em debug o produto (cargo run) e os spikes Avian e Rapier e confirmou: sem lag. Telemetria das janelas em debug: 119,7 / 119,8 / 119,7 FPS em 1480x920, antes 35,7 / 43,7 / 27,5.",
+      "executado_em": "25/10/26 16:20",
+      "commit_execucao": "e42a3df7c61fd24e51a2778f534ecc39fe8332e0",
+      "arvore_hash": "10e0f3c9da413e52063eea519c77af9a01dedf06",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "25/10/26 16:20",
+  "validacao_motivo": "Mantenedor rodou em debug o produto (cargo run) e os spikes Avian e Rapier e confirmou: sem lag. Telemetria das janelas em debug: 119,7 / 119,8 / 119,7 FPS em 1480x920, antes 35,7 / 43,7 / 27,5.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-10-25--16h21--TASK-CHORE-005--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "25/10/26 16:21",
+    "commit_base": "e42a3df7c61fd24e51a2778f534ecc39fe8332e0",
+    "digest_do_codigo": "e1f97f9abaf9cff1bf8af1fa9d49cca64bcd81efc28b9b50a5e0e33c79254984",
+    "duracao_ms": 29,
+    "linhas_adicionadas": 12,
+    "arquivos": [
+      ".cargo/config.toml"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:consistencia-do-projeto",
+      "habilidade:physics-test-validator"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": ".cargo/config.toml linhas 3-14 (git diff e42a3df), com consistencia-do-projeto, physics-test-validator e o padrão de stack bevy.md. Reuso: o arquivo de configuração já existente foi estendido; nenhum componente novo. Física: benchmark com relatórios idênticos e 20 testes passando. Não conferido por regra: não há lint declarado para TOML (contexto.revisao_de_task.lint_json ausente); a sintaxe foi validada pelo próprio Cargo nos builds.",
+    "achados": [
+      {
+        "nivel": "observacao",
+        "arquivo": ".cargo/config.toml",
+        "linha": 6,
+        "problema": "O perfil só vale quando o cargo roda dentro do repositório; um build feito de fora com --manifest-path volta ao debug sem otimização e lento.",
+        "sugestao": "Manter documentado no comentário do arquivo e em docs-mentor/padroes-de-stack/bevy.md, como o target-dir que já tem a mesma limitação.",
+        "destino": "descartar",
+        "motivo": "Limitação aceita no plano aprovado e já documentada; os roteiros rodam da raiz."
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": ".cargo/config.toml",
+        "linha": 13,
+        "problema": "Com debug = \"line-tables-only\" nas dependências, o depurador não mostra variáveis dentro do Bevy, Avian e Rapier.",
+        "sugestao": "Se for preciso depurar uma dependência, rebaixar só ela em [profile.dev.package.<nome>], como registrado em Revisar quando no bevy.md.",
+        "destino": "descartar",
+        "motivo": "Troca escolhida pelo mantenedor para conter a memória do linker; caminho de reversão documentado."
+      }
+    ]
+  },
+  "memoria_operacional": {
+    "resultado": "Perfil dev com dependências em opt-level 3 e line-tables-only e código do projeto em opt-level 1, via .cargo/config.toml; debug do produto e dos spikes a ~120 FPS, física idêntica e recompilação rápida.",
+    "aprendizados": [
+      "O linker rust-lld com depuração completa das dependências do Bevy passa de 6,7 GB e trava máquina de 14 GiB; line-tables-only nas dependências baixa para ~3 GB.",
+      "O benchmark headless do produto grava em telemetry/ relativo à pasta atual; rodar de uma pasta temporária para não sujar arquivos versionados.",
+      "/tmp é apagado no reboot; evidência de antes deve ser comparada com artefatos versionados."
+    ],
+    "limites_conhecidos": [
+      "O perfil só vale com o cargo rodando dentro do repositório.",
+      "O depurador não mostra variáveis dentro das dependências; só arquivo e linha."
+    ]
+  }
+}

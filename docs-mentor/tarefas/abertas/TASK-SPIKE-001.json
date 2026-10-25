@@ -4,7 +4,7 @@
   "tipo": "SPIKE",
   "titulo": "Validar acoplamento físico de corpo articulado e contato do pé com a bola",
   "fatia_de": "TASK-CHORE-001",
-  "estado": "em-execucao",
+  "estado": "pausada",
   "cerimonia": "Strict",
   "perfil": "completo",
   "valor": "importante",
@@ -359,9 +359,17 @@
       "bloqueada_por": [],
       "commit_pausa": "d56ea088d82ae78895d4a954148718b154c088f9",
       "commit_retomada": "2e3f6fac56813b5d003456aaf4d487b32dcf8e82"
+    },
+    {
+      "pausada_em": "25/10/26 13:56",
+      "retomada_em": null,
+      "motivo": "R2 corrigido aguardando reteste do mantenedor; liberando a vaga para otimizar o perfil dev",
+      "bloqueada_por": [],
+      "commit_pausa": "e42a3df7c61fd24e51a2778f534ecc39fe8332e0",
+      "commit_retomada": null
     }
   ],
-  "pausada_em": "22/10/26 20:15",
-  "pausa_motivo": "comparacao manual dos registros de desempenho ainda pendente; liberando a vaga para instrumentar o prototipo normal",
+  "pausada_em": "25/10/26 13:56",
+  "pausa_motivo": "R2 corrigido aguardando reteste do mantenedor; liberando a vaga para otimizar o perfil dev",
   "bloqueada_por": []
 }
