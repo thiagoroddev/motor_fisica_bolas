@@ -9,4 +9,4 @@
 
 | # | ID | Titulo | Fatia | Valor | Urgencia | Esforco H/IA | Bloqueada por | Origem |
 |--:|---|---|---|---|---|---|---|---|
-| 1 | `TASK-CHORE-004` | Adicionar telemetria de desempenho ao protótipo normal para comparação com os spikes 🔍 ⏸️ [PAUSADA] | - | importante | normal | M/M | - | titulo-autossuficiente |
+| | | Nenhuma tarefa na fila | | | | | | |

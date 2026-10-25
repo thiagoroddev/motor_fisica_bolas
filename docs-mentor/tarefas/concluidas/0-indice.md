@@ -4,10 +4,11 @@
 
 Historico completo por mes: [2026-10](./0-indice-2026-10.md)
 
-As 9 mais recentes, da mais nova para a mais antiga.
+As 10 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
+| 25/10/26 17:09 | [`TASK-CHORE-004`](./2026-10-25--17h09--TASK-CHORE-004--estudo-humano.md) | CHORE | Adicionar telemetria de desempenho ao protótipo normal para comparação com os spikes | - | concluida | aprovado |
 | 25/10/26 16:49 | [`TASK-SPIKE-001`](./2026-10-25--16h49--TASK-SPIKE-001--estudo-humano.md) | SPIKE | Validar acoplamento físico de corpo articulado e contato do pé com a bola | 2/2 de TASK-CHORE-001 | concluida | aprovado |
 | 25/10/26 16:21 | [`TASK-CHORE-005`](./2026-10-25--16h21--TASK-CHORE-005--estudo-humano.md) | CHORE | Otimizar dependências no perfil dev para o debug rodar sem lag | - | concluida | aprovado |
 | 22/10/26 08:41 | [`TASK-CHORE-002`](./2026-10-22--08h41--TASK-CHORE-002--estudo-humano.md) | CHORE | Migrar o projeto para Bevy 0.20.0 estável e reparar incompatibilidades | 1/2 de TASK-CHORE-001 | concluida | aprovado |

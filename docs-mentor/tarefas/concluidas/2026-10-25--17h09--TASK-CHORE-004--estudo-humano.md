@@ -104,3 +104,35 @@ O FPS desta sessão, depois do início, ficou perto de 36 e é superior à estim
 ### Gates e estado
 
 Tipos (`cargo check`), lint (`cargo clippy -- -D warnings`), testes (`cargo test`) e build (`cargo build`) passaram nos gates declarados antes da execução interativa. A validação manual foi registrada como evidência parcial no critério 4: a sessão, o JSONL, a pausa e a continuidade das amostras foram confirmados; a escala temporal diferente de 1× e a resolução equivalente a 1280×800 não foram demonstradas nesta captura. A tarefa continua em execução para resolver essa lacuna de comparação. Não foi finalizada nem commitada.
+
+### Fechamento · 25/10/2026
+
+A tarefa ficou pausada de 22 a 25/10/2026 para liberar a vaga à TASK-SPIKE-001 e à TASK-CHORE-005. O código desta tarefa (`src/performance_telemetry.rs` e a integração em `src/main.rs`) já estava no `main` desde o commit `2e3f6fa` de 23/10/2026, feito pelo mantenedor sem a marca da tarefa; este fechamento só registra evidências e desfecho.
+
+As duas lacunas da validação parcial:
+
+- **Resolução equivalente:** resolvida. Os spikes reconstruídos abrem em 1480×920, como o protótipo. Em debug sem otimização: protótipo 35,7 FPS, Avian 43,7, Rapier 27,5; em release e no debug otimizado da TASK-CHORE-005, ~120 FPS nos três (limite do vsync), com o bloco físico do protótipo em 0,2% do tempo real. A comparação mostrou que o lag dos spikes vinha do build debug das engines.
+- **Escala de tempo diferente de 1x:** dispensada pelo mantenedor (“não precisa de câmera lenta agora, só quando colocar objeto tendo contato com ela”). O mantenedor entendia que o modo principal não tinha câmera lenta; o código tem `-`/`=` para a escala de tempo, exibida no HUD como “Escala de Tempo [-/=]”, e a telemetria registra `time_scale` por amostra, mas o caso não foi demonstrado. Se as teclas não respondem no teclado do mantenedor, isso é um defeito a investigar à parte.
+
+Revisão leve: o número de subpassos (4) está repetido em `src/performance_telemetry.rs:23` e `src/main.rs:1129`; se mudar só no passo físico, o cabeçalho do JSONL fica errado. Registrado como dívida, sem alterar o código já validado.
+
+Gates de 25/10/2026: tipos, lint, testes (20) e build aprovados. Critérios 0–3 evidenciados por comandos (JSONL interativo com caminho impresso e nenhum JSONL no benchmark headless; linhas JSON válidas com os campos do contrato; contexto de build, sistema, janela e adaptador; telemetria de trajetória intacta, Cargo só com Bevy e `src/physics` sem Bevy). Critério 4 com a evidência de 22/10 e o complemento acima.
+
+Varredura obrigatória: segurança, `RUSTSEC-2026-0344` (`ruzstd 0.8.3` no `Cargo.lock`) segue sem decisão; dados pessoais, o JSONL guarda SO, arquitetura, threads e adaptador, sem conta, nome ou caminho absoluto; performance, a escrita de uma linha por segundo tem custo desprezível; requisitos, nada contradito; gates, executaram de fato.
+
+```json mentor:memoria
+{
+  "resultado": "O protótipo grava um JSONL por execução interativa com FPS, tempos de quadro, custo do bloco físico e contexto de hardware; a comparação na mesma resolução mostrou que o lag dos spikes vinha do build debug das engines.",
+  "aprendizados": [
+    "O passo fixo continua contando com a simulação pausada; separar atualizações fixas de subpassos executados evita interpretar a pausa como física barata.",
+    "O autosave de trajetória sobrescreve arquivos versionados em telemetry/ quando a bola para; pausar antes de fechar a janela evita sujar o Git em sessões de medição.",
+    "O benchmark headless grava relatórios em telemetry/ relativo à pasta atual; medir de uma pasta temporária."
+  ],
+  "limites_conhecidos": [
+    "Amostra com escala de tempo diferente de 1x não demonstrada (dispensada pelo mantenedor).",
+    "Sem timestamps de GPU: o restante do quadro inclui renderização, driver e espera do vsync.",
+    "O contador de contato do protótipo mede quiques no piso, não contato pé–bola."
+  ]
+}
+```
+
