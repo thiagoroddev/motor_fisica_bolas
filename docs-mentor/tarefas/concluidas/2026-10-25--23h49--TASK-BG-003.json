@@ -1,0 +1,417 @@
+{
+  "id": "TASK-BG-003",
+  "revisao_incremental_requerida": false,
+  "tipo": "BG",
+  "titulo": "Bola ganha energia no contato contínuo com a parede",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "G"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "25/10/26 22:00",
+  "iniciada_em": "25/10/26 22:00",
+  "commit_base": "a88ce7ae90bdf8af3e24055a85189f49c9210653",
+  "concluida_em": "25/10/26 23:49",
+  "plano": {
+    "versao": 2,
+    "muda": [
+      "src/physics/solver.rs — etapa 1: teste de regressão de energia (subconjunto na suíte e varredura completa ignorada por padrão). Etapa 2: contatos simultâneos no laço de micro-passos: estado por plano (`PlaneContact`) em `BallCondition`, `step_continuous_plane_contacts` somando todos os planos penetrados, `begin_plane_encounter` e `step_single_ball` passando o conjunto de planos.",
+      "src/physics/interactor.rs, src/physics/mod.rs, src/physics/ai_calibration.rs e src/main.rs — reset da lista de contatos e leitura de `in_continuous_contact()` no lugar do campo, que vira derivado da lista.",
+      "docs-mentor/tarefas/abertas/TASK-BG-003.json e .md — plano, diagnóstico, evidências e desfecho.",
+      "telemetry/performance/sala-bolas-1792712000090-912999.jsonl — não é trabalho desta tarefa: JSONL de sessão interativa do mantenedor em 25/10/2026, mantido no disco e fora do Git por decisão dele.",
+      "telemetry/performance/sala-bolas-1792958623811-107089.jsonl — não é trabalho desta tarefa: JSONL de sessão interativa do mantenedor em 25/10/2026, mantido no disco e fora do Git por decisão dele.",
+      "telemetry/performance/sala-bolas-1792958690791-108477.jsonl — não é trabalho desta tarefa: JSONL de sessão interativa do mantenedor em 25/10/2026, mantido no disco e fora do Git por decisão dele.",
+      "telemetry/performance/sala-bolas-1792961072663-139378.jsonl — não é trabalho desta tarefa: JSONL de sessão interativa do mantenedor em 25/10/2026, mantido no disco e fora do Git por decisão dele.",
+      "telemetry/performance/sala-bolas-1792971347700-204763.jsonl — não é trabalho desta tarefa: JSONL de sessão interativa do mantenedor em 25/10/2026, mantido no disco e fora do Git por decisão dele.",
+      "telemetry/performance/sala-bolas-1792971433255-205342.jsonl — não é trabalho desta tarefa: JSONL de sessão interativa do mantenedor em 25/10/2026, mantido no disco e fora do Git por decisão dele.",
+      "telemetry/performance/sala-bolas-1792973592255-223640.jsonl — não é trabalho desta tarefa: JSONL de sessão interativa do mantenedor em 25/10/2026, mantido no disco e fora do Git por decisão dele."
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Gates declarados do produto passam.",
+        "teste": "node mentor.mjs task gates TASK-BG-003",
+        "evidencia": {
+          "comando": "node mentor.mjs task gates TASK-BG-003",
+          "codigo_saida": 0,
+          "saida": "Executando bateria de gates para tarefa TASK-BG-003 (4 gates declarados)...\n\n✓ [reutilizado] APROVADO: tipos (executado em 25/10/26 23:35)\n✓ [reutilizado] APROVADO: lint (executado em 25/10/26 23:35)\n✓ [reutilizado] APROVADO: testes (executado em 25/10/26 23:35)\n✓ [reutilizado] APROVADO: build (executado em 25/10/26 23:35)",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-003-criterio-0-1792982115320.log",
+          "executado_em": "25/10/26 23:35"
+        }
+      },
+      {
+        "texto": "Com os valores padrão (teto de retorno 0,9925), nenhum lançamento da varredura ganha energia fora de contato: subconjunto na suíte normal e varredura completa de 3.000 lançamentos.",
+        "teste": "src/physics/solver.rs > testes_energia_contato_parede::subconjunto_sem_ganho_de_energia e varredura_completa_sem_ganho_de_energia (--ignored)",
+        "evidencia": {
+          "comando": "export PATH=\"$HOME/.cargo/bin:$PATH\"; cargo test --locked -q testes_energia_contato_parede -- --include-ignored 2>&1 | grep -E \"ganharam|test result\"",
+          "codigo_saida": 0,
+          "saida": "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 51 filtered out; finished in 9.64s",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-003-criterio-1-1792982125451.log",
+          "executado_em": "25/10/26 23:35"
+        }
+      },
+      {
+        "texto": "Diagnóstico: causa do ganho identificada com rastreamento de um caso exato e registrada; proposta de correção apresentada para aprovação.",
+        "teste": "nao se aplica: registro do diagnóstico na narrativa",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "Causa: o contato contínuo só enxerga um plano; durante um quique rasante no piso (~15 ms) a bola entra até 16 cm na parede sem ser vista e o contato com a parede começa já comprimido. Mesmo mecanismo nos 68 de 3.000 casos (5,1 a 157 mm); modo instantâneo 0 de 3.000. Rastreio e proposta na seção Diagnóstico da etapa 1 de TASK-BG-003.md.",
+          "log_ref": null,
+          "executado_em": "25/10/26 22:20"
+        }
+      },
+      {
+        "texto": "Regressão (etapa 2): os testes atuais seguem passando, incluindo o caminho no ar e a bola rolando contra a parede; benchmark idêntico ou diferença apresentada antes de seguir.",
+        "teste": "cargo test --locked e benchmark headless com cmp",
+        "evidencia": {
+          "comando": "D=/tmp/claude-1000/-home-thiagorod-repositorios-meus-motor-fisica-bolas/60d9fdfd-5a72-4781-bca4-641e9f36a49a/scratchpad/bench-bg003 && rm -rf $D && mkdir -p $D/telemetry && cd $D && /home/thiagorod/repositorios/meus/bevy/target/debug/sala_bolas --benchmark > saida.txt && n=0 && for f in telemetry/*.json; do cmp $f /home/thiagorod/repositorios/meus/motor_fisica_bolas/telemetry/$(basename $f) || exit 1; n=$((n+1)); done && echo \"$n relatorios identicos aos commitados\"",
+          "codigo_saida": 0,
+          "saida": "10 relatorios identicos aos commitados",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-003-criterio-3-1792982125748.log",
+          "executado_em": "25/10/26 23:35"
+        }
+      },
+      {
+        "texto": "Validação manual (etapa 2): lançamentos contra as paredes no modo carrinho sem força anormal.",
+        "teste": "nao se aplica: observação humana registrada no desfecho",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "Validação manual do mantenedor em 25/10/2026: no modo carrinho, lançamentos rasantes perto da parede e cantos batem e voltam sem força anormal; modo principal igual.",
+          "log_ref": null,
+          "executado_em": "25/10/26 23:31"
+        }
+      }
+    ],
+    "pedido_original": "Autorizo finalizar a TASK-BG-002 e commitar, sem push, e abrir uma tarefa BG para o ganho de energia no contato contínuo com a parede, com a varredura como teste. Aprovação: Aprovo a etapa 1 da TASK-BG-003: transformar a varredura em teste de regressão, registrar o vermelho e diagnosticar a causa; a correção vem depois para aprovação. Etapa 2: Aprovo a etapa 2 da TASK-BG-003 com a opção 1: contatos simultâneos no laço de micro-passos (multi-contato DEM), mantendo idênticos o caminho no ar e o benchmark para contatos num plano só.",
+    "solucao_sugerida": null,
+    "alternativas_profissionais": [
+      {
+        "pratica": "Corrigir por tentativa (limitar velocidade de saída, cortar energia).",
+        "pegaria_o_caso": "Esconderia o sintoma sem a causa.",
+        "custo": "Descartado: diagnóstico antes da correção."
+      },
+      {
+        "pratica": "Multi-contato por penalidade do DEM (Cundall e Strack, 1979): cada plano penetrado soma a sua força com o próprio estado.",
+        "pegaria_o_caso": "Sim: o plano vizinho entra no contato com a penetração de um micro-passo, não 16 cm.",
+        "custo": "Escolhida na etapa 2: estado por plano e o laço do contato somando os planos; contatos num plano só ficam com a mesma aritmética."
+      },
+      {
+        "pratica": "Projeção de posição ao começar um contato já penetrado (como nos motores de corpos rígidos).",
+        "pegaria_o_caso": "Mata o ganho de energia, mas a bola ainda entra até 16 cm na parede e reaparece fora.",
+        "custo": "Recusada: o rebote sai do lugar errado, visível na bancada de impacto do modo carrinho."
+      },
+      {
+        "pratica": "Interromper o contato com o piso quando a bola toca a parede.",
+        "pegaria_o_caso": "Não: o piso fica comprimido e o próximo contato começa penetrado.",
+        "custo": "Descartada."
+      }
+    ],
+    "problema_canonico": "Contato simultâneo com vários planos num solver de penalidade viscoelástico (Hunt-Crossley com atrito de Coulomb): sem multi-contato, a penetração não vista vira energia elástica que nunca foi armazenada.",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar.",
+      "o_que_preocupa": "Se a causa estiver no contato contínuo em geral, a correção pode mudar os quiques no chão e a calibração.",
+      "o_que_existe_pronto_80_porcento": "A varredura reproduz o defeito; o solver tem as funções de contato expostas para rastreio."
+    },
+    "impacto": "Etapa 1: só testes e diagnóstico. Etapa 2: solver da bola nos dois modos; contatos num plano só ficam idênticos (caminho no ar e benchmark, que usa só o piso); quiques em canto (piso e parede ao mesmo tempo) mudam.",
+    "riscos": [
+      "Diagnóstico inconclusivo: parar e apresentar opções.",
+      "Correção que muda os quiques no chão e a calibração: o benchmark byte a byte e o caminho no ar (1e-12) seguram os contatos num plano só.",
+      "Contato de apoio do piso enquanto a bola rolando bate na parede: não pode sobrescrever o último quique na telemetria.",
+      "A fatia 2 do carrinho pode precisar do mesmo conserto."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram abrir a tarefa com a varredura como teste; proponho o teste, um diagnóstico rastreado e a proposta de correção, num arquivo só. Etapa 2: pediram a opção 1; proponho um tipo pequeno de estado por contato e o laço do contato somando os planos, sem módulo novo, do tamanho do defeito porque a causa é o contato enxergar um plano só.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "meio": "varredura de energia e validação manual",
+      "o_teste_cobre": "Ganho de energia fora de contato em 3.000 lançamentos determinísticos.",
+      "por_que_nao_basta": "Não mostra a sensação do quique na janela.",
+      "porque_nao_automatizado": null,
+      "roteiro": null,
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null,
+    "decisoes_aplicaveis": [
+      {
+        "adr": "docs-mentor/padroes-de-stack/bevy-ball-physics.md",
+        "aplicacao": "Solver próprio segue como autoridade da bola; contato contínuo viscoelástico preservado.",
+        "excecoes": null
+      },
+      {
+        "adr": "docs-mentor/padroes-de-stack/rust.md",
+        "aplicacao": "f64, sem alocação no laço de subpassos.",
+        "excecoes": "Os testes de varredura alocam fora do laço físico."
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        "step_single_ball",
+        "step_continuous_plane_contact",
+        "BallLaunchConfig::execute_on_ball",
+        "varredura do diagnóstico da TASK-BG-002 (anexo da narrativa)"
+      ],
+      "novos": [
+        {
+          "artefato": "PlaneContact e MAX_PLANE_CONTACTS",
+          "local": "src/physics/solver.rs",
+          "motivo": "Estado de cada contato contínuo com um plano, no lugar dos campos contact_* de um contato só em BallCondition."
+        },
+        {
+          "artefato": "testes_energia_contato_parede",
+          "local": "src/physics/solver.rs",
+          "motivo": "Varredura de energia como teste de regressão: subconjunto na suíte e completa com --ignored."
+        }
+      ],
+      "motivo_sem_reuso": null
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "Plano em etapas.",
+          "origem": ".mentor/skills/planejamento/SKILL.md"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "spike-e-investigacao",
+          "motivo": "Reprodução mínima e diagnóstico.",
+          "origem": ".mentor/skills/spike-e-investigacao/SKILL.md"
+        },
+        {
+          "nome": "bevy-ball-physics",
+          "motivo": "Contato contínuo da bola.",
+          "origem": ".claude/skills/bevy-ball-physics/SKILL.md"
+        },
+        {
+          "nome": "physics-test-validator",
+          "motivo": "Teste de energia.",
+          "origem": ".claude/skills/physics-test-validator/SKILL.md"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "complexidade": "alta",
+        "dimensao_dominante": "incerteza",
+        "justificativa": "Causa desconhecida; hipótese de penetração refutada.",
+        "perfil_modelo": "avancado",
+        "effort": "alto"
+      },
+      "execucao": {
+        "complexidade": "alta",
+        "dimensao_dominante": "acoplamento",
+        "justificativa": "O laço de micro-passos é o coração do contato; a aritmética de um plano só precisa ficar idêntica.",
+        "perfil_modelo": "avancado",
+        "effort": "alto"
+      }
+    },
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "Multi-contato por penalidade do Método dos Elementos Discretos (Cundall e Strack, 1979): cada contato com a própria história, forças somadas.",
+        "Manifold de contatos resolvido junto (impulsos sequenciais, PGS) nos motores de corpos rígidos como Box2D, PhysX e Rapier.",
+        "Projeção de posição ao começar um contato já penetrado."
+      ],
+      "motivo_descarte": "O solver da bola é de penalidade viscoelástica, e o padrão bevy-ball-physics descarta motores de corpos rígidos para a bola; a projeção de posição tiraria o ganho de energia, mas deixaria a bola entrar até 16 cm na parede e reaparecer fora.",
+      "o_que_resta_construir": "Contato de duas massas do carrinho com a bola e com as traves (TASK-RF-003)."
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "Mola, suporte e atrito do contato contínuo, compute_effective_cor e BallGpuDeformation, que já guardava 4 planos; tudo reaproveitado.",
+      "custo_estimado": "Sem custo monetário; cerca de 420 linhas novas no solver, metade delas de testes.",
+      "dependencias_ou_infra": "Nenhuma dependência nova.",
+      "tempo_substituido": "Um manifold de corpos rígidos exigiria trocar o modelo de contato da bola e recalibrar as 11 bolas; somar os planos no laço existente manteve a calibração."
+    }
+  },
+  "gates": {
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": "25/10/26 22:14",
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 53 tests\ntest carrinho::arena::tests::bola_inteira_dentro_da_boca_e_gol_do_lado_certo ... ok\ntest carrinho::arena::tests::bola_no_meio_da_quadra_nao_e_gol ... ok\n... [53 linhas omitidas] ...\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.23s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-9b2ef27b540ddc1a)",
+      "executado_em": "25/10/26 23:35",
+      "commit_execucao": "a88ce7ae90bdf8af3e24055a85189f49c9210653",
+      "arvore_hash": "05f385cbbd29cf0fa13a2c49c67b26dcff85f7f1",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-003-testes-1792982113147.log",
+      "chave_cache": "918f11f29b6e382d6f9a0d9b713e7b5717e6a06dd447600046d9b9e01e241e79",
+      "digest_insumos": "05f385cbbd29cf0fa13a2c49c67b26dcff85f7f1",
+      "vermelho_dispensado": null
+    },
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.42s",
+      "executado_em": "25/10/26 23:35",
+      "commit_execucao": "a88ce7ae90bdf8af3e24055a85189f49c9210653",
+      "arvore_hash": "05f385cbbd29cf0fa13a2c49c67b26dcff85f7f1",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-003-tipos-1792982110082.log",
+      "chave_cache": "8d0ed1c97470e33fbc9d65a8e7d2d781a91be49f87183323fbf2f21825311e84",
+      "digest_insumos": "05f385cbbd29cf0fa13a2c49c67b26dcff85f7f1",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.59s",
+      "executado_em": "25/10/26 23:35",
+      "commit_execucao": "a88ce7ae90bdf8af3e24055a85189f49c9210653",
+      "arvore_hash": "05f385cbbd29cf0fa13a2c49c67b26dcff85f7f1",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-003-lint-1792982111312.log",
+      "chave_cache": "aef2ec35b6f83453c0731fa76c84ec34726a4147810582064313b7239add7449",
+      "digest_insumos": "05f385cbbd29cf0fa13a2c49c67b26dcff85f7f1",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.20s",
+      "executado_em": "25/10/26 23:35",
+      "commit_execucao": "a88ce7ae90bdf8af3e24055a85189f49c9210653",
+      "arvore_hash": "05f385cbbd29cf0fa13a2c49c67b26dcff85f7f1",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-003-build-1792982113936.log",
+      "chave_cache": "6d5147d6ee31fa35b53d336e35bb5b57d3a0b39a84fae5c2ed1495d5210b9d5e",
+      "digest_insumos": "05f385cbbd29cf0fa13a2c49c67b26dcff85f7f1",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor em 25/10/2026: no modo carrinho, os lançamentos rasantes perto da parede e os cantos batem e voltam sem força anormal, e o modo principal ficou igual.",
+      "executado_em": "25/10/26 23:31",
+      "commit_execucao": "a88ce7ae90bdf8af3e24055a85189f49c9210653",
+      "arvore_hash": "acece2f63fbe4839fcfb95a0d22d74d052c96c54",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "25/10/26 23:31",
+  "validacao_motivo": "Mantenedor em 25/10/2026: no modo carrinho, os lançamentos rasantes perto da parede e os cantos batem e voltam sem força anormal, e o modo principal ficou igual.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-10-25--23h49--TASK-BG-003--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "25/10/26 23:34",
+    "commit_base": "a88ce7ae90bdf8af3e24055a85189f49c9210653",
+    "digest_do_codigo": "ab7bf13f05cec2b357b37b074e136a526b68fe6706576ff2fd1128ede60c2649",
+    "duracao_ms": 34,
+    "linhas_adicionadas": 727,
+    "arquivos": [
+      "src/main.rs",
+      "src/physics/ai_calibration.rs",
+      "src/physics/interactor.rs",
+      "src/physics/mod.rs",
+      "src/physics/solver.rs",
+      "telemetry/performance/sala-bolas-1792958623811-107089.jsonl",
+      "telemetry/performance/sala-bolas-1792958690791-108477.jsonl",
+      "telemetry/performance/sala-bolas-1792961072663-139378.jsonl",
+      "telemetry/performance/sala-bolas-1792971347700-204763.jsonl",
+      "telemetry/performance/sala-bolas-1792971433255-205342.jsonl",
+      "telemetry/performance/sala-bolas-1792973592255-223640.jsonl"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:observabilidade-logs",
+      "habilidade:bevy-ball-physics",
+      "habilidade:bevy-articulated-mechanics",
+      "habilidade:bevy-procedural-shaders",
+      "habilidade:physics-test-validator",
+      "habilidade:port-oop-to-bevy-ecs",
+      "habilidade:ball-lifecycle-engineer",
+      "habilidade:spike-e-investigacao",
+      "padrao:rust",
+      "padrao:bevy",
+      "padrao:bevy-ball-physics",
+      "padrao:bevy-articulated-mechanics",
+      "padrao:physics-test-validator",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "src/physics/solver.rs: PlaneContact e MAX_PLANE_CONTACTS em BallCondition, step_continuous_plane_contacts, release_separated_contacts, finish_plane_contact, begin_plane_encounter e step_single_ball com o conjunto de planos, e os testes novos (testes_energia_contato_parede e canto_registra_o_impacto_na_parede_como_ultimo_quique). Em src/main.rs, src/physics/mod.rs, ai_calibration.rs e interactor.rs a tarefa só troca o campo in_continuous_contact pelo método e simplifica o reset. Carregados: bevy-ball-physics, physics-test-validator e os padrões rust.md, bevy-ball-physics.md, physics-test-validator.md, port-oop-to-bevy-ecs.md e bevy.md. Não carregadas: bevy-articulated-mechanics, bevy-procedural-shaders e ball-lifecycle-engineer, porque nessas áreas a tarefa só trocou uma leitura de campo e não há regra delas a conferir. Corrigido durante a revisão: o assert_eq! de ponto flutuante no teste do canto virou tolerância (padrão physics-test-validator), e saiu o bloco depois do laço de micro-passos, redundante com a liberação ao fim do último micro-passo; testes, varredura completa e benchmark foram repetidos depois. Sem alocação no laço quente (arrays fixos). Reuso: compute_effective_cor, a mola e o atrito do contato existentes e BallGpuDeformation, que já guarda 4 planos; o solver não tem helper de distância ao plano, e o estilo da expressão repetida foi mantido. Fora do exame: os JSONL de telemetry/performance/ (sessões do mantenedor). Sem lint de revisão declarado (contexto.revisao_de_task.lint_json ausente); clippy -D warnings, o gate, passou.",
+    "achados": [
+      {
+        "nivel": "observacao",
+        "arquivo": "src/physics/solver.rs",
+        "linha": 1452,
+        "problema": "O limite de não deslizamento do atrito é calculado por contato, sem acoplar os contatos: no canto, piso e parede podem tentar zerar cada um o próprio deslizamento no mesmo micro-passo e passar do ponto.",
+        "sugestao": "Se aparecer oscilação de giro no canto, dividir o limite pelo número de contatos ativos.",
+        "destino": "descartar",
+        "motivo": "A varredura de 3.000 lançamentos e a validação manual não mostraram ganho nem oscilação; mexer sem evidência mudaria o canto à toa."
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "src/physics/solver.rs",
+        "linha": 105,
+        "problema": "Com 4 contatos já ativos, um quinto plano tocado é ignorado em silêncio.",
+        "sugestao": "Aumentar MAX_PLANE_CONTACTS se surgirem conjuntos de planos inclinados além da caixa da sala.",
+        "destino": "descartar",
+        "motivo": "As salas do produto são caixas: o canto tem no máximo 3 planos."
+      }
+    ]
+  },
+  "memoria_operacional": {
+    "resultado": "Bola num quique rasante perto da parede ou num canto não ganha mais energia: o contato contínuo soma todos os planos penetrados; varredura de 68 para 0 em 3.000; caminho no ar e benchmark idênticos; validado pelo mantenedor no modo carrinho e no principal.",
+    "aprendizados": [
+      "Medir a penetração em todos os planos, não só no do contato: a medição de 0,7 a 6,8 mm tinha descartado a hipótese certa.",
+      "Contato de penalidade com janela de vários passos precisa enxergar todos os planos durante a janela.",
+      "Somar forças a partir do primeiro termo mantém a aritmética de um plano só idêntica e o benchmark byte a byte.",
+      "Num canto, o contato que termina por último pode não ser o impacto: o registro usa o de maior velocidade de entrada."
+    ],
+    "limites_conhecidos": [
+      "Atrito com vários contatos limitado por contato, sem acoplamento; sem oscilação observada.",
+      "Até 4 contatos simultâneos; o canto da sala usa 3.",
+      "O benchmark só usa o piso; o canto é coberto pela varredura e pelo teste do último quique."
+    ]
+  }
+}
