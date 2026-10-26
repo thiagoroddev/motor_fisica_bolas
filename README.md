@@ -134,6 +134,8 @@ Quadra de futsal (40 × 20 m) dentro de uma sala de 44 × 24 × 8 m, com gols de
 | **`A` / `D`** ou **`←` / `→`** | Virar para a esquerda / direita |
 | **`ESPAÇO`** | Freio de mão |
 | **`R`** | Voltar o carrinho ao início |
+| **`M`** | Trocar a massa do carrinho: 0,75 / 1,5 / 3 / 6 kg |
+| **`N`** | Trocar o material da placa da frente: ABS, borracha, madeira, aço |
 | **`P`** | Pausar / continuar tudo (carrinho e bola) |
 | **`C`**, **`-` / `+`** | Câmera lenta, a mesma escala de tempo do simulador principal |
 | **Botão direito do mouse** | Arrastar para girar a câmera (volta para trás do carrinho depois de 2 s) |
@@ -141,7 +143,11 @@ Quadra de futsal (40 × 20 m) dentro de uma sala de 44 × 24 × 8 m, com gols de
 
 **Modo lançador:** as teclas da seção 4, com o HUD e a câmera do simulador principal. Diferenças na arena: a sala fica sempre na medida da quadra, sem céu aberto (`T` e `9` não mudam a sala), e a posição de lançamento fica dentro dela (os presets de 15 m e 35 m ficam abaixo do teto de 8 m). O `P`, o `R` e o `ESPAÇO` do lançador valem só para a bola: o carrinho continua andando enquanto a bola espera o lançamento. O placar conta um gol uma vez até a bola voltar à quadra, e o modo não salva a telemetria em `telemetry/`.
 
-Nesta primeira fatia (TASK-RF-002) o carrinho ainda atravessa a bola e as traves; o contato de duas massas chega na fatia seguinte (TASK-RF-003).
+**Contato com a bola e as traves (TASK-RF-003).** A bola bate no carrinho (no chassi e na placa fixa de 30 × 12 × 1,5 cm à frente dele) e nas traves e travessões, redondos de 8 cm. O contato é o mesmo contato contínuo do quique: o tempo de contato, a direção e o giro de saída saem da mola da bola, e o carrinho recebe a força oposta, perdendo velocidade e girando conforme o ponto do impacto. O carrinho também bate nas traves. As redes continuam só visuais.
+
+O rodapé mostra o último impacto: em que peça foi, o ângulo entre a normal e a velocidade relativa (0° é de frente), a velocidade relativa e a normal, a duração do contato, a compressão máxima da bola, a velocidade e o giro com que ela sai, e a reação no corpo (variação de velocidade e impulso).
+
+Os coeficientes bola–objeto (restituição e atrito do ABS, da borracha, da madeira, do aço e da trave) **não têm medição publicada** e são hipóteses a calibrar (pesquisa 5.1 da base compartilhada do futebol de campo). O carrinho é plano: a parte vertical da reação vai para o piso, sem arfagem nem capotagem. A decisão está em `docs-mentor/decisoes/2026-10-26--contato-da-bola-com-corpos-rigidos.md`.
 
 ## 5. Comparativo Físico Canônico: Campo vs Futsal vs Basquete vs Ping-Pong vs Golfe vs Tênis vs Vôlei vs Beisebol vs Super Ball
 

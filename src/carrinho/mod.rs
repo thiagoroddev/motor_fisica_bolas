@@ -4,7 +4,10 @@
 //! de lançamento, prévia, HUD e câmera), com a sala na medida da arena e a bola de futebol de
 //! campo, e acrescenta o carrinho RC com física própria (`physics::rc_car`). `Enter` alterna
 //! entre dirigir o carrinho e usar o lançador do principal; o carrinho fica onde foi deixado.
-//! O contato carrinho–bola e o carrinho com as traves chegam na fatia 2 (TASK-RF-003).
+//!
+//! Fatia 2 (TASK-RF-003): a bola bate no carrinho (chassi e placa fixa à frente) e nas traves pelo
+//! contato contínuo do solver (`BallContactBodies`), e o carrinho sente a reação. `M` troca a massa
+//! do carrinho e `N` o material da placa.
 
 mod arena;
 mod camera;
@@ -17,16 +20,18 @@ use bevy::{
 };
 
 use crate::{
-    ActiveBall, HudTelemetryText, OrbitCamera, RoomSimulationState,
+    ActiveBall, BallContactBodies, HudTelemetryText, OrbitCamera, RoomSimulationState,
     physics::{
+        body_contact::{BodyImpact, ContactBodies, ContactBody, PLATE_MATERIALS, RoundedBox, SURFACE_ABS_PLASTIC},
         math::DVec3,
         profile::{ALL_BALL_PROFILES, BallCategory},
-        rc_car::{RC_CAR_1_10, RcCarInput, RcCarParams, RcCarState, step_rc_car},
+        rc_car::{RC_CAR_1_10, RcCarInput, RcCarParams, RcCarState, resolve_round_obstacles, step_rc_car},
+        solver::SurfaceMaterial,
     },
 };
 use arena::{
-    ARENA_BOUNDS, ARENA_HEIGHT_M, ARENA_LENGTH_M, ARENA_WIDTH_M, COURT_LENGTH_M, GoalSide,
-    goal_scored,
+    ARENA_BOUNDS, ARENA_HEIGHT_M, ARENA_LENGTH_M, ARENA_WIDTH_M, COURT_LENGTH_M, GoalSide, POST_OBSTACLES,
+    goal_bodies, goal_scored,
 };
 
 const FIXED_HZ: f64 = 240.0;
@@ -34,9 +39,23 @@ const CAR_START: (f64, f64, f64) = (-4.0, 0.0, 0.0);
 const GOAL_BANNER_S: f32 = 2.5;
 /// A trava do placar se solta quando a bola volta a este ponto da quadra.
 const GOAL_RELEASE_MARGIN_M: f64 = 1.0;
+/// Massas do carrinho na tecla `M` (kg); a segunda é a do RC 1:10 de série.
+const MASS_PRESETS_KG: [f64; 4] = [0.75, 1.5, 3.0, 6.0];
+/// Placa fixa à frente do carrinho: 1,5 cm de espessura, 12 cm de altura e 30 cm de largura, a
+/// 2 cm da carroceria e com a base a 2 cm do piso, cobrindo a altura do centro da bola.
+const PLATE_THICKNESS_M: f64 = 0.015;
+const PLATE_HEIGHT_M: f64 = 0.12;
+const PLATE_WIDTH_M: f64 = 0.30;
+const PLATE_GAP_M: f64 = 0.02;
+const PLATE_BASE_M: f64 = 0.02;
+/// Posição do carrinho em `BallContactBodies` (os gols vêm depois) e da placa nas formas dele.
+const CART_BODY: usize = 0;
+const PLATE_SHAPE: usize = 1;
 
 /// Abre a janela do modo carrinho. Não retorna enquanto a janela estiver aberta.
 pub fn run() {
+    let mode = CartMode::new();
+    let bodies = BallContactBodies(arena_bodies(&mode));
     App::new()
         .add_plugins(DefaultPlugins.set(WindowPlugin {
             primary_window: Some(Window {
@@ -49,13 +68,21 @@ pub fn run() {
         .add_plugins(FrameTimeDiagnosticsPlugin::default())
         .insert_resource(Time::<Fixed>::from_hz(FIXED_HZ))
         .insert_resource(arena_simulation_state())
-        .insert_resource(CartMode::new())
+        .insert_resource(bodies)
+        .insert_resource(mode)
         .insert_resource(GoalState::default())
         .insert_resource(ControlMode::Driving)
         .add_systems(Startup, (arena::spawn_arena, spawn_scene))
         .add_systems(
             FixedUpdate,
-            (crate::step_physics_fixed, step_cart, register_goals).chain(),
+            (
+                step_cart,
+                sync_cart_body,
+                crate::step_physics_fixed,
+                adopt_cart_contact,
+                register_goals,
+            )
+                .chain(),
         )
         .add_systems(
             Update,
@@ -78,6 +105,7 @@ pub fn run() {
                 crate::draw_room_and_trajectory_gizmos,
                 arena::draw_court_lines,
                 update_cart_visual,
+                update_plate_color,
                 update_goal_banner,
                 update_hud_visibility,
                 update_cart_hud,
@@ -132,16 +160,98 @@ struct CartMode {
     /// Pausa do carrinho, separada da pausa do principal, que também marca a bola armada à
     /// espera do Espaço: o carrinho anda enquanto a bola espera o lançamento.
     paused: bool,
+    /// Posições em `MASS_PRESETS_KG` e `PLATE_MATERIALS` (teclas `M` e `N`)
+    mass_index: usize,
+    material_index: usize,
 }
 
 impl CartMode {
     fn new() -> Self {
         Self {
-            params: RC_CAR_1_10,
+            params: RcCarParams {
+                front_overhang_m: PLATE_GAP_M + PLATE_THICKNESS_M,
+                ..RC_CAR_1_10
+            },
             car: RcCarState::at(CAR_START.0, CAR_START.1, CAR_START.2),
             paused: false,
+            mass_index: 1,
+            material_index: 0,
         }
     }
+
+    fn plate_material(&self) -> SurfaceMaterial {
+        PLATE_MATERIALS[self.material_index]
+    }
+}
+
+/// Formas do carrinho que a bola toca, no referencial dele: o chassi inteiro (rodas incluídas) e a
+/// placa à frente.
+fn cart_shapes(params: &RcCarParams, plate_material: SurfaceMaterial) -> [RoundedBox; 2] {
+    let rounding = 0.01;
+    let (hl, hh, hw) = (params.length_m * 0.5, params.height_m * 0.5, params.width_m * 0.5);
+    let chassis = RoundedBox {
+        name: "chassi",
+        center: DVec3::new(0.0, hh, 0.0),
+        half_extents: DVec3::new(hl - rounding, hh - rounding, hw - rounding),
+        rounding,
+        material: SURFACE_ABS_PLASTIC,
+    };
+    let half_thickness = PLATE_THICKNESS_M * 0.5;
+    let plate = RoundedBox {
+        name: "placa",
+        center: DVec3::new(hl + PLATE_GAP_M + half_thickness, PLATE_BASE_M + PLATE_HEIGHT_M * 0.5, 0.0),
+        half_extents: DVec3::new(0.0, PLATE_HEIGHT_M * 0.5 - half_thickness, PLATE_WIDTH_M * 0.5 - half_thickness),
+        rounding: half_thickness,
+        material: plate_material,
+    };
+    [chassis, plate]
+}
+
+/// Corpos da arena: o carrinho primeiro (`CART_BODY`) e os dois gols.
+fn arena_bodies(mode: &CartMode) -> ContactBodies {
+    let (car, p) = (&mode.car, &mode.params);
+    let mut bodies = vec![ContactBody::dynamic(
+        car.x,
+        car.z,
+        car.yaw,
+        p.mass_kg,
+        p.yaw_inertia(),
+        &cart_shapes(p, mode.plate_material()),
+    )];
+    bodies.extend(goal_bodies());
+    ContactBodies { bodies, last_impact: None }
+}
+
+/// O corpo do carrinho parte da pose do início do passo, com a velocidade que o carrinho acabou de
+/// integrar: sem contato, a bola vê o mesmo caminho que o carrinho fez.
+fn sync_body_with_car(body: &mut ContactBody, mode: &CartMode) {
+    let (car, p) = (&mode.car, &mode.params);
+    body.x = car.prev_x;
+    body.z = car.prev_z;
+    body.yaw = car.prev_yaw;
+    // O carrinho andou o passo na direção da guinada do início (integração semi-implícita).
+    let mut at_start = *car;
+    at_start.yaw = car.prev_yaw;
+    let (vx, vz) = if mode.paused { (0.0, 0.0) } else { at_start.world_velocity() };
+    body.vel = DVec3::new(vx, 0.0, vz);
+    body.yaw_rate = if mode.paused { 0.0 } else { car.yaw_rate };
+    body.inv_mass = 1.0 / p.mass_kg;
+    body.inv_yaw_inertia = 1.0 / p.yaw_inertia();
+    body.shapes[PLATE_SHAPE].geometry.material = mode.plate_material();
+    body.touched = false;
+}
+
+/// Com contato no passo, o carrinho fica com a pose e a velocidade que o contato devolveu; sem
+/// contato, segue como ele mesmo integrou.
+fn adopt_contact(car: &mut RcCarState, body: &ContactBody) {
+    if !body.touched {
+        return;
+    }
+    car.x = body.x;
+    car.z = body.z;
+    car.yaw = body.yaw;
+    car.set_world_velocity(body.vel.x, body.vel.z);
+    car.yaw_rate = body.yaw_rate;
 }
 
 /// Placar com trava: um gol conta uma vez até a bola voltar à quadra.
@@ -183,6 +293,9 @@ struct WheelVisual {
 #[derive(Component)]
 struct CartHud;
 
+#[derive(Component)]
+struct PlateVisual;
+
 fn spawn_scene(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -212,6 +325,8 @@ fn spawn_scene(
         ..default()
     });
     let wheel_mesh = meshes.add(Cylinder::new(wheel_radius, 0.03));
+    let [_, plate_shape] = cart_shapes(p, mode.plate_material());
+    let plate_material = materials.add(plate_look(mode.material_index));
     let half_wheelbase = p.wheelbase_m as f32 * 0.5;
     let half_track = p.track_m as f32 * 0.5;
     commands
@@ -226,6 +341,20 @@ fn spawn_scene(
                 Mesh3d(meshes.add(Cuboid::new(length * 0.55, height * 0.45, width * 0.8))),
                 MeshMaterial3d(shell),
                 Transform::from_xyz(-length * 0.05, wheel_radius + height * 0.5, 0.0),
+            ));
+            car.spawn((
+                Mesh3d(meshes.add(Cuboid::new(
+                    PLATE_THICKNESS_M as f32,
+                    PLATE_HEIGHT_M as f32,
+                    PLATE_WIDTH_M as f32,
+                ))),
+                MeshMaterial3d(plate_material),
+                Transform::from_xyz(
+                    plate_shape.center.x as f32,
+                    plate_shape.center.y as f32,
+                    plate_shape.center.z as f32,
+                ),
+                PlateVisual,
             ));
             for (x, front) in [(half_wheelbase, true), (-half_wheelbase, false)] {
                 for z in [-half_track, half_track] {
@@ -349,6 +478,19 @@ fn step_cart(
     };
     let dt = time.delta_secs_f64() * sim.time_scale;
     step_rc_car(&mode.params, &mut mode.car, &input, &ARENA_BOUNDS, dt);
+    resolve_round_obstacles(&mode.params, &mut mode.car, &POST_OBSTACLES);
+}
+
+fn sync_cart_body(mode: Res<CartMode>, mut bodies: ResMut<BallContactBodies>) {
+    if let Some(body) = bodies.0.bodies.get_mut(CART_BODY) {
+        sync_body_with_car(body, &mode);
+    }
+}
+
+fn adopt_cart_contact(mut mode: ResMut<CartMode>, bodies: Res<BallContactBodies>) {
+    if let Some(body) = bodies.0.bodies.get(CART_BODY) {
+        adopt_contact(&mut mode.car, body);
+    }
 }
 
 fn register_goals(balls: Query<&ActiveBall>, mut goals: ResMut<GoalState>) {
@@ -357,8 +499,9 @@ fn register_goals(balls: Query<&ActiveBall>, mut goals: ResMut<GoalState>) {
     }
 }
 
-/// Teclas do modo dirigir: `R` volta o carrinho ao início, `P` pausa tudo e `C` alterna a câmera
-/// lenta (`-` e `+` vêm de `handle_character_shortcuts`, comum aos dois modos).
+/// Teclas do modo dirigir: `R` volta o carrinho ao início, `P` pausa tudo, `C` alterna a câmera
+/// lenta (`-` e `+` vêm de `handle_character_shortcuts`, comum aos dois modos), `M` troca a massa e
+/// `N` o material da placa.
 fn handle_driving_keys(
     keys: Res<ButtonInput<KeyCode>>,
     mut mode: ResMut<CartMode>,
@@ -373,6 +516,46 @@ fn handle_driving_keys(
     }
     if keys.just_pressed(KeyCode::KeyC) {
         sim.time_scale = crate::toggle_slow_motion(sim.time_scale);
+    }
+    if keys.just_pressed(KeyCode::KeyM) {
+        mode.mass_index = (mode.mass_index + 1) % MASS_PRESETS_KG.len();
+        mode.params.mass_kg = MASS_PRESETS_KG[mode.mass_index];
+    }
+    if keys.just_pressed(KeyCode::KeyN) {
+        mode.material_index = (mode.material_index + 1) % PLATE_MATERIALS.len();
+    }
+}
+
+/// Cor e brilho da placa por material, na ordem de `PLATE_MATERIALS`.
+fn plate_look(material_index: usize) -> StandardMaterial {
+    let (color, metallic, roughness) = match material_index {
+        0 => (Color::srgb(0.86, 0.86, 0.80), 0.0, 0.45),
+        1 => (Color::srgb(0.07, 0.07, 0.07), 0.0, 0.95),
+        2 => (Color::srgb(0.55, 0.36, 0.18), 0.0, 0.75),
+        _ => (Color::srgb(0.72, 0.74, 0.77), 0.9, 0.30),
+    };
+    StandardMaterial {
+        base_color: color,
+        metallic,
+        perceptual_roughness: roughness,
+        ..default()
+    }
+}
+
+fn update_plate_color(
+    mode: Res<CartMode>,
+    mut shown: Local<Option<usize>>,
+    plates: Query<&MeshMaterial3d<StandardMaterial>, With<PlateVisual>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
+    if *shown == Some(mode.material_index) {
+        return;
+    }
+    *shown = Some(mode.material_index);
+    for handle in &plates {
+        if let Some(mut material) = materials.get_mut(&handle.0) {
+            *material = plate_look(mode.material_index);
+        }
     }
 }
 
@@ -431,12 +614,34 @@ fn update_hud_visibility(
     }
 }
 
+/// Linha do HUD com o último impacto da bola num corpo (ASCII, como o HUD do principal).
+fn impact_line(impact: Option<BodyImpact>) -> String {
+    let Some(i) = impact else {
+        return "Ultimo impacto: nenhum".into();
+    };
+    format!(
+        "Ultimo impacto ({}): angulo {:.0} graus | v rel {:.1} m/s (normal {:.1}) | contato {:.1} ms | \
+         compressao {:.1} cm\nBola sai a {:.1} m/s, {:.0} rpm | reacao no corpo: {:.2} m/s, impulso {:.2} N.s",
+        i.shape,
+        i.incidence_deg,
+        i.relative_speed,
+        i.approach_speed,
+        i.duration_s * 1e3,
+        i.max_compression_m * 100.0,
+        i.ball_exit_speed,
+        i.ball_exit_spin_rpm,
+        i.body_delta_v,
+        i.impulse_on_body.x.hypot(i.impulse_on_body.z),
+    )
+}
+
 fn update_cart_hud(
     diagnostics: Res<DiagnosticsStore>,
     control: Res<ControlMode>,
     mode: Res<CartMode>,
     sim: Res<RoomSimulationState>,
     goals: Res<GoalState>,
+    bodies: Res<BallContactBodies>,
     mut texts: Query<&mut Text, With<CartHud>>,
 ) {
     let Ok(mut text) = texts.single_mut() else {
@@ -459,38 +664,142 @@ fn update_cart_hud(
         .unwrap_or_default();
     let score = format!("Placar: OESTE {} x {} LESTE{}", goals.west, goals.east, banner);
     let car = &mode.car;
+    let impact = impact_line(bodies.0.last_impact);
     **text = match *control {
         ControlMode::Launcher => format!(
-            "MODO LANCADOR (comandos do simulador principal) | Enter: volta ao carrinho | FPS {fps:.0}\n{score}"
+            "MODO LANCADOR (comandos do simulador principal) | Enter: volta ao carrinho | FPS {fps:.0}\n{impact}\n{score}"
         ),
         ControlMode::Driving => format!(
-            "MODO CARRINHO - RC 1:10, ABS ({:.1} kg) | Enter: lancador | FPS {fps:.0}{}\n\
+            "MODO CARRINHO - RC 1:10 | Enter: lancador | FPS {fps:.0}{}\n\
              Velocidade [C: 1x/0.25x | - / +]: {:.2}x{}\n\
              Carrinho: {:.1} km/h ({:.2} m/s) | Direcao: {:+.0} graus\n\
+             Massa [M]: {:.2} kg | Placa [N]: {} (coeficientes hipoteticos, sem medicao)\n\
+             {impact}\n\
              {score}\n\
              W/S ou setas: acelera, freia e re | A/D: direcao | Espaco: freio de mao | R: reinicia | P: pausa\n\
-             Mouse: botao direito gira a camera, roda ajusta a distancia\n\
-             Fatia 1: o carrinho ainda atravessa a bola e as traves (contato na fatia 2)",
-            mode.params.mass_kg,
+             Mouse: botao direito gira a camera, roda ajusta a distancia",
             if mode.paused { "   [PAUSADO]" } else { "" },
             sim.time_scale,
             speed_label,
             car.speed() * 3.6,
             car.forward_speed,
             car.steer_angle.to_degrees(),
+            mode.params.mass_kg,
+            mode.plate_material().name,
         ),
     };
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{GoalState, arena_simulation_state, enforce_arena_rules};
+    use super::{
+        ARENA_BOUNDS, CART_BODY, CartMode, GoalState, adopt_contact, arena_bodies, arena_simulation_state,
+        enforce_arena_rules, sync_body_with_car,
+    };
     use crate::physics::{
+        body_contact::ContactBodies,
         interactor::InteractorTool,
         math::DVec3,
-        profile::{ALL_BALL_PROFILES, BallCategory},
-        solver::{BallCondition, BallGpuDeformation, BallKinematics, step_single_ball},
+        profile::{ALL_BALL_PROFILES, BallCategory, CANONICAL_FOOTBALL},
+        rc_car::{RcCarInput, RcCarState, step_rc_car},
+        solver::{
+            BallCondition, BallGpuDeformation, BallKinematics, CollisionPlane, FluidEnvironment,
+            step_ball_with_bodies, step_single_ball,
+        },
     };
+
+    fn estado(c: &RcCarState) -> [f64; 7] {
+        [c.x, c.z, c.yaw, c.forward_speed, c.lateral_speed, c.yaw_rate, c.steer_angle]
+    }
+
+    /// Passo fixo do modo carrinho sem o Bevy: carrinho sem acelerar, corpo, 4 subpassos da bola e
+    /// adoção da reação, na ordem do `FixedUpdate`.
+    fn passo_fixo(modo: &mut CartMode, corpos: &mut ContactBodies, bola: &mut BallKinematics, cond: &mut BallCondition, planos: &[CollisionPlane]) {
+        let dt = 1.0 / 240.0;
+        modo.car.save_previous_step();
+        step_rc_car(&modo.params, &mut modo.car, &RcCarInput::default(), &ARENA_BOUNDS, dt);
+        sync_body_with_car(&mut corpos.bodies[CART_BODY], modo);
+        let mut deformacao = BallGpuDeformation::default();
+        for _ in 0..4 {
+            step_ball_with_bodies(
+                &CANONICAL_FOOTBALL,
+                bola,
+                cond,
+                &mut deformacao,
+                planos,
+                corpos,
+                &FluidEnvironment::default(),
+                dt / 4.0,
+                true,
+            );
+        }
+        adopt_contact(&mut modo.car, &corpos.bodies[CART_BODY]);
+    }
+
+    /// O contato dura mais que um passo fixo (~9 ms contra 4,2 ms): o carrinho tem de sentir a
+    /// reação do contato inteiro, não só do passo em que ele começa.
+    #[test]
+    fn carrinho_sente_a_reacao_da_bola_em_todo_o_contato() {
+        let planos = arena_simulation_state().build_planes();
+        let r = CANONICAL_FOOTBALL.radius;
+        let correr = |bola_x: f64| {
+            let mut modo = CartMode::new();
+            modo.car.forward_speed = 6.0;
+            let mut corpos = arena_bodies(&modo);
+            let mut bola = BallKinematics::new(DVec3::new(bola_x, r, 0.0), DVec3::ZERO, DVec3::ZERO);
+            bola.is_grounded = true;
+            let mut cond = BallCondition::from_profile(&CANONICAL_FOOTBALL, 42);
+            for _ in 0..120 {
+                passo_fixo(&mut modo, &mut corpos, &mut bola, &mut cond, &planos);
+            }
+            (modo.car.forward_speed, corpos.last_impact, bola.vel.x)
+        };
+        let (com_bola, impacto, bola_vx) = correr(-3.2);
+        let (sem_bola, nenhum, _) = correr(15.0);
+        assert!(nenhum.is_none());
+        let impacto = impacto.expect("o carrinho não bateu na bola");
+        let esperado = impacto.impulse_on_body.x / modo_massa();
+        let medido = com_bola - sem_bola;
+        assert!(
+            (medido - esperado).abs() < 0.1 * esperado.abs() + 0.02,
+            "o carrinho perdeu {medido:.3} m/s; o impulso do contato pede {esperado:.3} m/s"
+        );
+        // A bola sai do contato mais rápida que o carrinho chegou e segue à frente dele (rolando,
+        // ela perde parte da velocidade para o giro).
+        assert!(impacto.ball_exit_speed > 6.0, "a bola saiu a {:.3} m/s", impacto.ball_exit_speed);
+        assert!(bola_vx > com_bola, "a bola ({bola_vx:.3} m/s) ficou atrás do carrinho ({com_bola:.3} m/s)");
+    }
+
+    fn modo_massa() -> f64 {
+        CartMode::new().params.mass_kg
+    }
+
+    /// Sem contato no passo, o carrinho termina exatamente como ele mesmo integrou, e o corpo que a
+    /// bola viu fez o mesmo caminho; com contato, o carrinho adota pose e velocidade do corpo.
+    #[test]
+    fn sem_contato_o_carrinho_segue_igual() {
+        let dt = 1.0 / 240.0;
+        let mut modo = CartMode::new();
+        let mut corpo = arena_bodies(&modo).bodies.swap_remove(CART_BODY);
+        for _ in 0..120 {
+            modo.car.save_previous_step();
+            let entrada = RcCarInput { throttle: 1.0, steer: 0.4, handbrake: false };
+            step_rc_car(&modo.params, &mut modo.car, &entrada, &ARENA_BOUNDS, dt);
+            sync_body_with_car(&mut corpo, &modo);
+            corpo.advance_free(dt);
+            let antes = estado(&modo.car);
+            adopt_contact(&mut modo.car, &corpo);
+            assert_eq!(antes, estado(&modo.car));
+            assert!((corpo.x - modo.car.x).abs() < 1e-12 && (corpo.z - modo.car.z).abs() < 1e-12);
+            assert!((corpo.yaw - modo.car.yaw).abs() < 1e-12);
+        }
+        corpo.touched = true;
+        corpo.vel = DVec3::new(-1.0, 0.0, 0.5);
+        corpo.yaw_rate = 2.0;
+        adopt_contact(&mut modo.car, &corpo);
+        let (vx, vz) = modo.car.world_velocity();
+        assert!((vx + 1.0).abs() < 1e-12 && (vz - 0.5).abs() < 1e-12 && modo.car.yaw_rate == 2.0);
+    }
 
     #[test]
     fn arena_comeca_com_futebol_de_campo_sem_autosave_nem_ceu_aberto() {

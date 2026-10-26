@@ -1,5 +1,6 @@
 use std::f64::consts::PI;
 
+use super::body_contact::{BodyImpact, ContactBodies, ContactBody, ShapeContact, ShapeHit};
 use super::math::{DQuat, DVec3};
 use super::profile::*;
 
@@ -1272,6 +1273,97 @@ pub fn step_ground_rolling_and_sleep(
     }
 }
 
+/// Mola não-linear progressiva do contato contínuo, com a rigidez da bola na pressão atual.
+struct ContactSpring {
+    k_eff: f64,
+    exponent: f64,
+}
+
+impl ContactSpring {
+    fn of(profile: &BallProfile, condition: &BallCondition) -> Self {
+        let (k_eff, exponent) = match profile.deformation {
+            DeformationModel::PneumaticMembrane {
+                k_membrane,
+                alpha_p,
+                exponent,
+                ..
+            } => {
+                let p_ratio = match profile.pneumatic {
+                    PneumaticModel::Pressurized { p_nominal_bar, .. } if p_nominal_bar > 1e-4 => {
+                        (condition.gauge_pressure_bar / p_nominal_bar).max(0.2)
+                    }
+                    _ => 1.0,
+                };
+                (
+                    k_membrane * (1.0 + alpha_p * (p_ratio - 1.0)).max(0.3),
+                    exponent,
+                )
+            }
+            DeformationModel::SolidViscoelasticCore {
+                k_hertz, exponent, ..
+            } => (k_hertz, exponent),
+            DeformationModel::ThinShellBuckling { k_linear, .. } => (k_linear, 1.0),
+            DeformationModel::ElastomerPowerLaw {
+                k_ref,
+                delta_ref,
+                exponent,
+                ..
+            } => (k_ref / delta_ref.powf(exponent - 1.0), exponent),
+        };
+        Self { k_eff, exponent }
+    }
+
+    /// Avalia a força elástica não-linear progressiva:
+    /// Fase 1 (v_n < 0, descendo/amassando): armazena energia cinética no amassamento pneumático + membrana.
+    /// Fase 2 (v_n >= 0, subindo/voltando): libera o impulso de retorno com ganho de aceleração proporcional ao amassamento máximo (delta_max / R).
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "estado do contato e da bola que a mola consulta a cada meio micro-passo"
+    )]
+    fn force(
+        &self,
+        profile: &BallProfile,
+        material: &SurfaceMaterial,
+        delta_pos: f64,
+        v_n: f64,
+        max_delta: f64,
+        v_n_imp: f64,
+        cond: &BallCondition,
+    ) -> f64 {
+        if delta_pos <= 0.0 {
+            return 0.0;
+        }
+        let s = (delta_pos / profile.radius).clamp(0.0, 0.65);
+        // Endurecimento progressivo: compressão adiabática do ar interno + tensão da membrana esférica
+        let progressive_stiffening = 1.0 + 1.6 * s + 4.5 * s * s;
+        let f_elastic = self.k_eff * delta_pos.powf(self.exponent) * progressive_stiffening;
+
+        if v_n < 0.0 {
+            // Fase de Compressão (amassando a bola)
+            f_elastic
+        } else {
+            // Fase de Retorno / Descompressão (impulso de volta)
+            let e_base = compute_effective_cor(profile, cond, material, v_n_imp);
+            let s_max = (max_delta / profile.radius).clamp(0.0, 0.65);
+            let s_excess = (s_max - 0.14).max(0.0);
+            // Quanto mais a bola amassa (s_max), maior o ganho de restituição e aceleração na volta
+            let squash_gain = cond.squash_impulse_boost * (0.25 * s_max + 1.35 * s_excess);
+            let max_cor_cap =
+                (0.96 + 0.25 * (cond.squash_impulse_boost - 0.35).max(0.0)).clamp(0.10, 1.15);
+            let e_return = (e_base + squash_gain * (1.0 - 0.45 * e_base)).clamp(0.05, max_cor_cap);
+            (e_return * e_return) * f_elastic
+        }
+    }
+}
+
+/// Corpos que a janela de micro-passos integra junto com a bola (TASK-RF-003).
+struct BodyWindow<'a> {
+    bodies: &'a mut ContactBodies,
+    /// Aceleração linear e angular da aerodinâmica, constantes no subpasso
+    aero_accel: DVec3,
+    aero_alpha: DVec3,
+}
+
 /// Resolve os contatos contínuos viscoelásticos de duas fases (Compressão Progressiva + Retorno
 /// Catapulta por Amassamento) usando integração Velocity-Verlet em micro-subpassos de ~20 µs.
 ///
@@ -1290,6 +1382,27 @@ pub fn step_continuous_plane_contacts(
     env: &FluidEnvironment,
     dt: f64,
 ) -> (bool, f64) {
+    integrate_contacts(profile, kin, condition, gpu_deform, planes, env, dt, None)
+}
+
+/// Laço de micro-passos do contato contínuo. Sem `window`, integra só os planos e para quando a
+/// bola solta de todos. Com `window`, integra o `dt` inteiro com a aerodinâmica constante e os
+/// corpos rígidos no mesmo laço: cada forma tocada soma a sua mola, o seu suporte e o seu atrito,
+/// e o corpo recebe a força oposta nos mesmos meios micro-passos (TASK-RF-003).
+#[expect(
+    clippy::too_many_arguments,
+    reason = "estado da bola, planos, ambiente, passo e a janela opcional de corpos"
+)]
+fn integrate_contacts(
+    profile: &BallProfile,
+    kin: &mut BallKinematics,
+    condition: &mut BallCondition,
+    gpu_deform: &mut BallGpuDeformation,
+    planes: &[CollisionPlane],
+    env: &FluidEnvironment,
+    dt: f64,
+    mut window: Option<BodyWindow<'_>>,
+) -> (bool, f64) {
     // Planos que deixaram de existir (sala redimensionada, céu aberto) saem do contato.
     let mut contacts = condition.contacts;
     let mut count = 0;
@@ -1299,48 +1412,21 @@ pub fn step_continuous_plane_contacts(
             count += 1;
         }
     }
-    let still_touching = contacts[..count].iter().any(|c| {
-        let plane = &planes[c.plane_idx];
-        profile.radius - (plane.normal.dot(kin.pos) - plane.offset) > 0.0
-            || kin.vel.dot(plane.normal) < 0.0
-    });
-    if !still_touching {
-        condition.contact_count = 0;
-        return (false, 0.0);
+    if window.is_none() {
+        let still_touching = contacts[..count].iter().any(|c| {
+            let plane = &planes[c.plane_idx];
+            profile.radius - (plane.normal.dot(kin.pos) - plane.offset) > 0.0
+                || kin.vel.dot(plane.normal) < 0.0
+        });
+        if !still_touching {
+            condition.contact_count = 0;
+            return (false, 0.0);
+        }
     }
 
     let n_sub = ((dt / 0.000020).ceil() as usize).clamp(8, 64);
     let dt_micro = dt / (n_sub as f64);
-
-    let (k_eff, exponent) = match profile.deformation {
-        DeformationModel::PneumaticMembrane {
-            k_membrane,
-            alpha_p,
-            exponent,
-            ..
-        } => {
-            let p_ratio = match profile.pneumatic {
-                PneumaticModel::Pressurized { p_nominal_bar, .. } if p_nominal_bar > 1e-4 => {
-                    (condition.gauge_pressure_bar / p_nominal_bar).max(0.2)
-                }
-                _ => 1.0,
-            };
-            (
-                k_membrane * (1.0 + alpha_p * (p_ratio - 1.0)).max(0.3),
-                exponent,
-            )
-        }
-        DeformationModel::SolidViscoelasticCore {
-            k_hertz, exponent, ..
-        } => (k_hertz, exponent),
-        DeformationModel::ThinShellBuckling { k_linear, .. } => (k_linear, 1.0),
-        DeformationModel::ElastomerPowerLaw {
-            k_ref,
-            delta_ref,
-            exponent,
-            ..
-        } => (k_ref / delta_ref.powf(exponent - 1.0), exponent),
-    };
+    let spring = ContactSpring::of(profile, condition);
 
     // Compensação do peso estático normal para que a gravidade não roube energia elástica durante os ~9.5 ms
     let g_vec = env.gravity;
@@ -1349,46 +1435,14 @@ pub fn step_continuous_plane_contacts(
     // Massa efetiva tangencial da casca esférica para travamento suave sem oscilação (no-slip clamp)
     let m_eff_t = 1.0 / (1.0 / profile.mass + (profile.radius * profile.radius) / profile.inertia);
 
-    // Avalia a força elástica não-linear progressiva:
-    // Fase 1 (v_n < 0, descendo/amassando): armazena energia cinética no amassamento pneumático + membrana.
-    // Fase 2 (v_n >= 0, subindo/voltando): libera o impulso de retorno com ganho de aceleração proporcional ao amassamento máximo (delta_max / R).
-    let eval_spring_force = |material: &SurfaceMaterial,
-                             delta_pos: f64,
-                             v_n: f64,
-                             max_delta: f64,
-                             v_n_imp: f64,
-                             cond: &BallCondition|
-     -> f64 {
-        if delta_pos <= 0.0 {
-            return 0.0;
-        }
-        let s = (delta_pos / profile.radius).clamp(0.0, 0.65);
-        // Endurecimento progressivo: compressão adiabática do ar interno + tensão da membrana esférica
-        let progressive_stiffening = 1.0 + 1.6 * s + 4.5 * s * s;
-        let f_elastic = k_eff * delta_pos.powf(exponent) * progressive_stiffening;
-
-        if v_n < 0.0 {
-            // Fase de Compressão (amassando a bola)
-            f_elastic
-        } else {
-            // Fase de Retorno / Descompressão (impulso de volta)
-            let e_base = compute_effective_cor(profile, cond, material, v_n_imp);
-            let s_max = (max_delta / profile.radius).clamp(0.0, 0.65);
-            let s_excess = (s_max - 0.14).max(0.0);
-            // Quanto mais a bola amassa (s_max), maior o ganho de restituição e aceleração na volta
-            let squash_gain = cond.squash_impulse_boost * (0.25 * s_max + 1.35 * s_excess);
-            let max_cor_cap =
-                (0.96 + 0.25 * (cond.squash_impulse_boost - 0.35).max(0.0)).clamp(0.10, 1.15);
-            let e_return = (e_base + squash_gain * (1.0 - 0.45 * e_base)).clamp(0.05, max_cor_cap);
-            (e_return * e_return) * f_elastic
-        }
-    };
-
     let mut elapsed = 0.0;
     let mut f_tangent = [DVec3::ZERO; MAX_PLANE_CONTACTS];
 
     for _ in 0..n_sub {
         release_separated_contacts(profile, kin, condition, planes, &mut contacts, &mut count);
+        if let Some(w) = window.as_mut() {
+            release_separated_shapes(profile, kin, w.bodies);
+        }
 
         // Um plano vizinho tocado no meio do contato entra com a penetração deste micro-passo.
         for (idx, plane) in planes.iter().enumerate() {
@@ -1407,7 +1461,9 @@ pub fn step_continuous_plane_contacts(
                 count += 1;
             }
         }
-        if count == 0 {
+        if let Some(w) = window.as_mut() {
+            join_touched_shapes(profile, kin, w.bodies);
+        } else if count == 0 {
             break;
         }
 
@@ -1427,7 +1483,8 @@ pub fn step_continuous_plane_contacts(
             let delta_pos = current_delta.max(0.0);
             contact.max_delta = contact.max_delta.max(delta_pos);
 
-            let f_spring_0 = eval_spring_force(
+            let f_spring_0 = spring.force(
+                profile,
                 &plane.material,
                 delta_pos,
                 v_n,
@@ -1463,8 +1520,14 @@ pub fn step_continuous_plane_contacts(
                 (f_total_0 + f_contact, torque_0 + torque)
             };
         }
-        let a_0 = f_total_0 * (1.0 / profile.mass) + g_vec;
-        let alpha_0 = torque_0 * (1.0 / profile.inertia);
+        let mut a_0 = f_total_0 * (1.0 / profile.mass) + g_vec;
+        let mut alpha_0 = torque_0 * (1.0 / profile.inertia);
+        if let Some(w) = window.as_mut() {
+            let (force, torque) =
+                shape_forces_first_half(profile, kin, condition, &spring, w.bodies, g_vec, dt_micro);
+            a_0 += force * (1.0 / profile.mass) + w.aero_accel;
+            alpha_0 += torque * (1.0 / profile.inertia) + w.aero_alpha;
+        }
 
         // Passo Velocity-Verlet: avança posição e meio-passo de velocidade
         kin.pos += kin.vel * dt_micro + a_0 * (0.5 * dt_micro * dt_micro);
@@ -1480,7 +1543,8 @@ pub fn step_continuous_plane_contacts(
             let delta_1 = (profile.radius - (n.dot(kin.pos) - plane.offset)).max(0.0);
             contact.max_delta = contact.max_delta.max(delta_1);
 
-            let f_spring_1 = eval_spring_force(
+            let f_spring_1 = spring.force(
+                profile,
                 &plane.material,
                 delta_1,
                 v_half.dot(n),
@@ -1497,20 +1561,238 @@ pub fn step_continuous_plane_contacts(
             contact.timer += dt_micro;
             gpu_deform.register_contact(n, profile.radius, delta_1);
         }
-        let a_1 = f_total_1 * (1.0 / profile.mass) + g_vec;
+        let mut a_1 = f_total_1 * (1.0 / profile.mass) + g_vec;
+        if let Some(w) = window.as_mut() {
+            let force = shape_forces_second_half(
+                profile, kin, condition, gpu_deform, &spring, w.bodies, g_vec, v_half, dt_micro,
+            );
+            a_1 += force * (1.0 / profile.mass) + w.aero_accel;
+        }
         kin.vel = v_half + a_1 * (0.5 * dt_micro);
         elapsed += dt_micro;
 
         // Ao fim do último micro-passo, quem sobra ainda está penetrado ou se aproximando.
         release_separated_contacts(profile, kin, condition, planes, &mut contacts, &mut count);
-        if count == 0 {
+        if let Some(w) = window.as_mut() {
+            release_separated_shapes(profile, kin, w.bodies);
+        } else if count == 0 {
             break;
         }
     }
     condition.contacts = contacts;
     condition.contact_count = count;
 
-    (count > 0, elapsed)
+    let bodies_touching = window.is_some_and(|w| w.bodies.any_contact());
+    (count > 0 || bodies_touching, elapsed)
+}
+
+/// Velocidade da bola no ponto mais próximo da forma, relativa ao ponto do corpo ali.
+fn relative_velocity_at(kin: &BallKinematics, radius: f64, body: &ContactBody, hit: &ShapeHit) -> DVec3 {
+    kin.vel + kin.omega.cross(-hit.normal * radius) - body.point_velocity(hit.point)
+}
+
+/// Um corpo tocado começa o contato no micro-passo em que a bola o penetra.
+fn join_touched_shapes(profile: &BallProfile, kin: &BallKinematics, bodies: &mut ContactBodies) {
+    for body in &mut bodies.bodies {
+        for k in 0..body.shapes.len() {
+            if body.shapes[k].contact.is_some() {
+                continue;
+            }
+            let hit = body.hit(&body.shapes[k].geometry, kin.pos, profile.radius);
+            if hit.depth > 0.0 {
+                let relative_velocity_in = relative_velocity_at(kin, profile.radius, body, &hit);
+                body.shapes[k].contact = Some(ShapeContact {
+                    relative_velocity_in,
+                    normal_in: hit.normal,
+                    ..Default::default()
+                });
+                body.touched = true;
+            }
+        }
+    }
+}
+
+/// Encerra os contatos em que a bola já saiu da forma e se afasta dela, e registra o impacto.
+fn release_separated_shapes(profile: &BallProfile, kin: &BallKinematics, bodies: &mut ContactBodies) {
+    let ContactBodies { bodies, last_impact } = bodies;
+    for body in bodies.iter_mut() {
+        for k in 0..body.shapes.len() {
+            let Some(contact) = body.shapes[k].contact else {
+                continue;
+            };
+            let hit = body.hit(&body.shapes[k].geometry, kin.pos, profile.radius);
+            // Bola a mais de um raio da forma: um dos dois foi reposicionado (reinício ou novo
+            // lançamento) no meio do contato. Não houve impacto a registrar.
+            if hit.depth < -profile.radius {
+                body.shapes[k].contact = None;
+                continue;
+            }
+            let v_n = relative_velocity_at(kin, profile.radius, body, &hit).dot(hit.normal);
+            if hit.depth > 0.0 || v_n < 0.0 || contact.timer <= 0.0 {
+                continue;
+            }
+            let v_rel = contact.relative_velocity_in;
+            let relative_speed = v_rel.length();
+            let incidence_deg = if relative_speed > 1e-9 {
+                (-contact.normal_in.dot(v_rel) / relative_speed).clamp(-1.0, 1.0).acos().to_degrees()
+            } else {
+                0.0
+            };
+            let j = contact.impulse_on_body;
+            *last_impact = Some(BodyImpact {
+                shape: body.shapes[k].geometry.name,
+                incidence_deg,
+                relative_speed,
+                approach_speed: contact.approach_speed,
+                duration_s: contact.timer,
+                max_compression_m: contact.max_delta,
+                ball_exit_speed: kin.vel.length(),
+                ball_exit_spin_rpm: kin.omega.length() * 60.0 / (2.0 * PI),
+                impulse_on_body: j,
+                body_delta_v: j.x.hypot(j.z) * body.inv_mass,
+            });
+            body.shapes[k].contact = None;
+        }
+    }
+}
+
+/// Peso que a forma sustenta quando a bola está por cima dela, como no piso.
+fn support_force(profile: &BallProfile, gravity: DVec3, n: DVec3) -> f64 {
+    (-gravity.dot(n)).max(0.0) * profile.mass
+}
+
+/// Primeira metade do micro-passo com os corpos: força e torque na bola, e o corpo avança a pose e
+/// meia velocidade com a força oposta (Velocity-Verlet, como a bola).
+fn shape_forces_first_half(
+    profile: &BallProfile,
+    kin: &BallKinematics,
+    condition: &BallCondition,
+    spring: &ContactSpring,
+    bodies: &mut ContactBodies,
+    gravity: DVec3,
+    dt_micro: f64,
+) -> (DVec3, DVec3) {
+    let (mut force_on_ball, mut torque_on_ball) = (DVec3::ZERO, DVec3::ZERO);
+    for body in &mut bodies.bodies {
+        let (mut force_on_body, mut torque_on_body) = (DVec3::ZERO, 0.0);
+        for k in 0..body.shapes.len() {
+            if body.shapes[k].contact.is_none() {
+                continue;
+            }
+            let geometry = body.shapes[k].geometry;
+            let hit = body.hit(&geometry, kin.pos, profile.radius);
+            let n = hit.normal;
+            let v_rel = relative_velocity_at(kin, profile.radius, body, &hit);
+            let v_n = v_rel.dot(n);
+            let v_rel_t = v_rel - n * v_n;
+            let v_t_mag = v_rel_t.length();
+            let t_hat = if v_t_mag > 1e-7 { v_rel_t * (1.0 / v_t_mag) } else { DVec3::ZERO };
+            // Massa tangencial efetiva dos dois corpos no ponto de contato.
+            let inv_m_eff_t = 1.0 / profile.mass
+                + (profile.radius * profile.radius) / profile.inertia
+                + body.inverse_mass_along(t_hat, hit.point);
+            let r = hit.point - body.origin();
+            let Some(contact) = body.shapes[k].contact.as_mut() else {
+                continue;
+            };
+            if v_n < 0.0 {
+                contact.approach_speed = contact.approach_speed.max(-v_n);
+            }
+            let delta_pos = hit.depth.max(0.0);
+            contact.max_delta = contact.max_delta.max(delta_pos);
+            let f_spring = spring.force(
+                profile,
+                &geometry.material,
+                delta_pos,
+                v_n,
+                contact.max_delta,
+                contact.approach_speed.max(0.1),
+                condition,
+            );
+            let support = if delta_pos > 0.0 { support_force(profile, gravity, n) } else { 0.0 };
+            let f_normal = f_spring + support;
+            contact.peak_accel_g = contact.peak_accel_g.max((f_spring / profile.mass) / 9.80665);
+            contact.f_tangent = if v_t_mag > 1e-7 {
+                let mu_k = 0.5 * (profile.kinetic_friction_base + geometry.material.mu_kinetic);
+                -t_hat * (mu_k * f_normal).min(v_t_mag / (inv_m_eff_t * dt_micro))
+            } else {
+                DVec3::ZERO
+            };
+            let f_contact = n * f_normal + contact.f_tangent;
+            contact.impulse_on_body -= f_contact * (0.5 * dt_micro);
+            force_on_ball += f_contact;
+            torque_on_ball += (-n * profile.radius).cross(f_contact);
+            force_on_body -= f_contact;
+            torque_on_body -= r.z * f_contact.x - r.x * f_contact.z;
+            // Marca todo micro-passo com força, não só o início: o contato dura mais que um passo
+            // fixo, e quem integra o corpo fora daqui precisa da reação inteira.
+            body.touched = true;
+        }
+        // Corpo no plano do piso: a parte vertical da reação vai para o piso.
+        let accel = DVec3::new(force_on_body.x, 0.0, force_on_body.z) * body.inv_mass;
+        body.x += body.vel.x * dt_micro + accel.x * (0.5 * dt_micro * dt_micro);
+        body.z += body.vel.z * dt_micro + accel.z * (0.5 * dt_micro * dt_micro);
+        body.vel += accel * (0.5 * dt_micro);
+        body.yaw_rate += torque_on_body * body.inv_yaw_inertia * dt_micro;
+        body.yaw += body.yaw_rate * dt_micro;
+    }
+    (force_on_ball, torque_on_ball)
+}
+
+/// Segunda metade do micro-passo com os corpos: mola na nova posição, atrito da primeira metade, e
+/// o corpo fecha a velocidade com a força oposta. Devolve a força na bola.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "estado da bola, deformação visual, mola, corpos e gravidade do meio micro-passo"
+)]
+fn shape_forces_second_half(
+    profile: &BallProfile,
+    kin: &BallKinematics,
+    condition: &BallCondition,
+    gpu_deform: &mut BallGpuDeformation,
+    spring: &ContactSpring,
+    bodies: &mut ContactBodies,
+    gravity: DVec3,
+    v_half: DVec3,
+    dt_micro: f64,
+) -> DVec3 {
+    let mut force_on_ball = DVec3::ZERO;
+    for body in &mut bodies.bodies {
+        let mut force_on_body = DVec3::ZERO;
+        for k in 0..body.shapes.len() {
+            if body.shapes[k].contact.is_none() {
+                continue;
+            }
+            let geometry = body.shapes[k].geometry;
+            let hit = body.hit(&geometry, kin.pos, profile.radius);
+            let n = hit.normal;
+            let v_n_half = (v_half - body.point_velocity(hit.point)).dot(n);
+            let Some(contact) = body.shapes[k].contact.as_mut() else {
+                continue;
+            };
+            let delta_1 = hit.depth.max(0.0);
+            contact.max_delta = contact.max_delta.max(delta_1);
+            let f_spring = spring.force(
+                profile,
+                &geometry.material,
+                delta_1,
+                v_n_half,
+                contact.max_delta,
+                contact.approach_speed.max(0.1),
+                condition,
+            );
+            let support = if delta_1 > 0.0 { support_force(profile, gravity, n) } else { 0.0 };
+            contact.peak_accel_g = contact.peak_accel_g.max((f_spring / profile.mass) / 9.80665);
+            let f_contact = n * (f_spring + support) + contact.f_tangent;
+            contact.impulse_on_body -= f_contact * (0.5 * dt_micro);
+            contact.timer += dt_micro;
+            gpu_deform.register_contact(n, profile.radius, delta_1);
+            force_on_ball += f_contact;
+            force_on_body -= f_contact;
+        }
+        body.vel += DVec3::new(force_on_body.x, 0.0, force_on_body.z) * (body.inv_mass * 0.5 * dt_micro);
+    }
+    force_on_ball
 }
 
 /// Encerra, mantendo a ordem dos demais, os contatos em que a bola já saiu do plano e se afasta.
@@ -1738,6 +2020,51 @@ pub fn step_single_ball(
 
         remaining_dt -= earliest_toi;
     }
+}
+
+/// Avança a bola um subpasso com corpos rígidos por perto (TASK-RF-003). Sem corpo ao alcance, é o
+/// passo de sempre (`step_single_ball`) e os corpos andam livres; com um corpo ao alcance ou em
+/// contato, o subpasso roda na janela de micro-passos de `integrate_contacts`.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "mesmos argumentos de step_single_ball mais os corpos da cena"
+)]
+pub fn step_ball_with_bodies(
+    profile: &BallProfile,
+    kin: &mut BallKinematics,
+    condition: &mut BallCondition,
+    gpu_deform: &mut BallGpuDeformation,
+    planes: &[CollisionPlane],
+    bodies: &mut ContactBodies,
+    env: &FluidEnvironment,
+    dt: f64,
+    use_continuous_contact: bool,
+) {
+    // Em contato com um plano, a mola acelera a bola bem mais que a gravidade (centenas de g).
+    let accel_bound = if condition.in_continuous_contact() { 5000.0 } else { 2.0 * env.gravity.length() };
+    if !bodies.any_contact() && !bodies.within_reach(kin.pos, kin.vel, profile.radius, dt, accel_bound) {
+        // No modo de impulso instantâneo, os planos tocados dentro da janela não seguem como contato
+        // contínuo: o passo de sempre resolve o resto por impulso.
+        if !use_continuous_contact {
+            condition.contact_count = 0;
+        }
+        step_single_ball(profile, kin, condition, gpu_deform, planes, env, dt, use_continuous_contact);
+        bodies.advance_free(dt);
+        return;
+    }
+    // Corpo ao alcance: o subpasso inteiro em micro-passos, com planos e corpos juntos, e o contato
+    // começa com a penetração de um micro-passo. A bola parada ou rolando também entra: o piso vira
+    // contato contínuo enquanto a janela durar.
+    gpu_deform.decay(profile.radius as f32, dt as f32);
+    kin.is_sleeping = false;
+    kin.is_grounded = false;
+    let aero = evaluate_aerodynamics(profile, kin, condition, env, dt);
+    let window = BodyWindow {
+        bodies,
+        aero_accel: (aero.drag_force + aero.magnus_force + aero.wake_force) * (1.0 / profile.mass),
+        aero_alpha: aero.spin_decay_torque * (1.0 / profile.inertia),
+    };
+    integrate_contacts(profile, kin, condition, gpu_deform, planes, env, dt, Some(window));
 }
 
 /// Primeiro toque, dentro de `dt`, da bola rolando numa parede (plano de normal quase horizontal).
@@ -2166,5 +2493,413 @@ mod testes_energia_contato_parede {
             casos.len(),
             &casos[..casos.len().min(8)]
         );
+    }
+}
+
+/// TASK-RF-003: contato de duas massas entre a bola e corpos rígidos (carrinho e traves).
+#[cfg(test)]
+mod testes_contato_com_corpos {
+    use super::*;
+    use crate::physics::body_contact::{
+        BodyImpact, ContactBodies, ContactBody, RoundedBox, SURFACE_ABS_PLASTIC, SURFACE_GOAL_POST,
+    };
+    use crate::physics::profile::CANONICAL_FOOTBALL;
+
+    const DT: f64 = 1.0 / 960.0;
+    const R: f64 = CANONICAL_FOOTBALL.radius;
+    const ALTURA: f64 = 0.5;
+
+    /// Sem ar e sem gravidade: só o contato mexe na bola e no corpo.
+    fn vacuo() -> FluidEnvironment {
+        FluidEnvironment {
+            air_density: 0.0,
+            gravity: DVec3::ZERO,
+            ..Default::default()
+        }
+    }
+
+    /// Placa de 30 × 12 × 1,5 cm com a face para +x, centro à altura `ALTURA`.
+    fn placa(material: SurfaceMaterial) -> RoundedBox {
+        RoundedBox {
+            name: "placa",
+            center: DVec3::new(0.0, ALTURA, 0.0),
+            half_extents: DVec3::new(0.0, 0.0525, 0.1425),
+            rounding: 0.0075,
+            material,
+        }
+    }
+
+    /// Centro da bola a `folga` da face da placa centrada em x = 0.
+    fn diante_da_placa(folga: f64) -> DVec3 {
+        DVec3::new(0.0075 + R + folga, ALTURA, 0.0)
+    }
+
+    /// Carrinho 1:10 de teste: chassi de 45 × 20 × 12 cm e placa à frente, no piso.
+    fn carrinho(massa: f64) -> ContactBody {
+        let chassi = RoundedBox {
+            name: "chassi",
+            center: DVec3::new(0.0, 0.065, 0.0),
+            half_extents: DVec3::new(0.215, 0.045, 0.09),
+            rounding: 0.01,
+            material: SURFACE_ABS_PLASTIC,
+        };
+        let placa = RoundedBox {
+            center: DVec3::new(0.2525, 0.08, 0.0),
+            ..placa(SURFACE_ABS_PLASTIC)
+        };
+        let inercia = massa * (0.45 * 0.45 + 0.20 * 0.20) / 12.0;
+        ContactBody::dynamic(0.0, 0.0, 0.0, massa, inercia, &[chassi, placa])
+    }
+
+    struct Cena {
+        perfil: BallProfile,
+        kin: BallKinematics,
+        cond: BallCondition,
+        def: BallGpuDeformation,
+        corpos: ContactBodies,
+        planos: Vec<CollisionPlane>,
+        ambiente: FluidEnvironment,
+    }
+
+    impl Cena {
+        fn nova(pos: DVec3, vel: DVec3, corpo: ContactBody) -> Self {
+            Self {
+                perfil: CANONICAL_FOOTBALL,
+                kin: BallKinematics::new(pos, vel, DVec3::ZERO),
+                cond: BallCondition::from_profile(&CANONICAL_FOOTBALL, 42),
+                def: BallGpuDeformation::default(),
+                corpos: ContactBodies { bodies: vec![corpo], last_impact: None },
+                planos: Vec::new(),
+                ambiente: vacuo(),
+            }
+        }
+
+        fn passo(&mut self) {
+            step_ball_with_bodies(
+                &self.perfil,
+                &mut self.kin,
+                &mut self.cond,
+                &mut self.def,
+                &self.planos,
+                &mut self.corpos,
+                &self.ambiente,
+                DT,
+                true,
+            );
+        }
+
+        /// Roda até o primeiro impacto com o corpo terminar.
+        fn ate_o_impacto(&mut self, limite: usize) -> BodyImpact {
+            for _ in 0..limite {
+                self.passo();
+                if let Some(impacto) = self.corpos.last_impact
+                    && !self.corpos.any_contact()
+                {
+                    return impacto;
+                }
+            }
+            panic!("sem impacto em {limite} passos: bola em {:?}", self.kin.pos);
+        }
+
+        fn momento_horizontal(&self) -> (f64, f64) {
+            let m = self.perfil.mass;
+            self.corpos.bodies.iter().filter(|c| c.inv_mass > 0.0).fold(
+                (m * self.kin.vel.x, m * self.kin.vel.z),
+                |(px, pz), c| (px + c.vel.x / c.inv_mass, pz + c.vel.z / c.inv_mass),
+            )
+        }
+
+        /// Energia mecânica da bola mais a cinética dos corpos (J).
+        fn energia(&self) -> f64 {
+            let p = &self.perfil;
+            let g = -self.ambiente.gravity.y;
+            let bola = 0.5 * p.mass * self.kin.vel.length_squared()
+                + 0.5 * p.inertia * self.kin.omega.length_squared()
+                + p.mass * g * (self.kin.pos.y - p.radius);
+            self.corpos.bodies.iter().filter(|c| c.inv_mass > 0.0).fold(bola, |e, c| {
+                e + 0.5 * c.vel.length_squared() / c.inv_mass + 0.5 * c.yaw_rate * c.yaw_rate / c.inv_yaw_inertia
+            })
+        }
+    }
+
+    #[test]
+    fn momento_horizontal_conservado() {
+        let corpo = ContactBody::dynamic(0.0, 0.0, 0.0, 1.5, 0.03, &[placa(SURFACE_ABS_PLASTIC)]);
+        let mut cena = Cena::nova(diante_da_placa(0.02), DVec3::new(-3.0, 0.0, 0.4), corpo);
+        cena.corpos.bodies[0].vel = DVec3::new(5.0, 0.0, 0.0);
+        let antes = cena.momento_horizontal();
+        let impacto = cena.ate_o_impacto(400);
+        let depois = cena.momento_horizontal();
+        let erro = (depois.0 - antes.0).hypot(depois.1 - antes.1) / antes.0.hypot(antes.1);
+        assert!(erro < 1e-9, "momento antes {antes:?}, depois {depois:?}, erro relativo {erro:e}");
+        assert!(cena.kin.vel.x > 5.0, "a bola não foi rebatida: {:?}", cena.kin.vel);
+        assert!(impacto.impulse_on_body.x < 0.0, "o corpo não sentiu a reação: {impacto:?}");
+    }
+
+    #[test]
+    fn tempo_de_contato_cai_com_a_velocidade() {
+        let mut anterior = f64::INFINITY;
+        for v in [2.0, 5.0, 10.0, 20.0] {
+            let corpo = ContactBody::fixed(0.0, 0.0, 0.0, &[placa(SURFACE_ABS_PLASTIC)]);
+            let mut cena = Cena::nova(diante_da_placa(0.01), DVec3::new(-v, 0.0, 0.0), corpo);
+            let t = cena.ate_o_impacto(400).duration_s;
+            assert!((0.004..=0.015).contains(&t), "contato de {:.2} ms a {v} m/s", t * 1e3);
+            assert!(t < anterior, "a {v} m/s o contato ({:.2} ms) não ficou mais curto", t * 1e3);
+            anterior = t;
+        }
+    }
+
+    #[test]
+    fn massa_maior_devolve_mais_velocidade() {
+        let saida = |corpo: ContactBody| {
+            let mut cena = Cena::nova(diante_da_placa(0.01), DVec3::ZERO, corpo);
+            cena.corpos.bodies[0].vel = DVec3::new(4.0, 0.0, 0.0);
+            let impacto = cena.ate_o_impacto(400);
+            (cena.kin.vel.x, impacto.body_delta_v)
+        };
+        // Corpo de massa infinita andando a 4 m/s: o limite.
+        let limite = saida(ContactBody::fixed(0.0, 0.0, 0.0, &[placa(SURFACE_ABS_PLASTIC)]));
+        assert_eq!(limite.1, 0.0);
+        let mut anterior = (0.0, f64::INFINITY);
+        for massa in [0.75, 1.5, 3.0, 6.0] {
+            let corpo = ContactBody::dynamic(0.0, 0.0, 0.0, massa, massa * 0.02, &[placa(SURFACE_ABS_PLASTIC)]);
+            let (v_bola, dv_corpo) = saida(corpo);
+            assert!(
+                v_bola > anterior.0 && dv_corpo < anterior.1,
+                "{massa} kg: bola a {v_bola:.3} m/s e corpo perdeu {dv_corpo:.3} m/s; antes {anterior:?}"
+            );
+            anterior = (v_bola, dv_corpo);
+        }
+        assert!(
+            anterior.0 < limite.0 && anterior.0 > 0.85 * limite.0,
+            "6 kg deu {:.3} m/s; massa infinita deu {:.3} m/s",
+            anterior.0,
+            limite.0
+        );
+    }
+
+    #[test]
+    fn direcao_de_saida_segue_o_angulo() {
+        let sem_atrito = BallProfile {
+            static_friction_base: 0.0,
+            kinetic_friction_base: 0.0,
+            ..CANONICAL_FOOTBALL
+        };
+        let liso = SurfaceMaterial {
+            mu_static: 0.0,
+            mu_kinetic: 0.0,
+            ..SURFACE_ABS_PLASTIC
+        };
+        let v_n = 5.0;
+        let lancar = |perfil: BallProfile, material: SurfaceMaterial, graus: f64| {
+            let v_t = v_n * f64::to_radians(graus).tan();
+            let corpo = ContactBody::fixed(0.0, 0.0, 0.0, &[placa(material)]);
+            let mut cena = Cena::nova(diante_da_placa(0.01), DVec3::new(-v_n, 0.0, v_t), corpo);
+            cena.perfil = perfil;
+            cena.cond = BallCondition::from_profile(&perfil, 42);
+            cena.ate_o_impacto(400);
+            (cena.kin.vel, cena.kin.omega, v_t)
+        };
+        // Restituição normal medida de frente, na mesma velocidade normal.
+        let cor = lancar(sem_atrito, liso, 0.0).0.x / v_n;
+        for graus in [15.0, 30.0, 45.0, 60.0] {
+            let (vel, omega, v_t) = lancar(sem_atrito, liso, graus);
+            assert!((vel.z - v_t).abs() < 1e-9 && omega.length() < 1e-9, "sem atrito a {graus}°: {vel:?} {omega:?}");
+            let saida = vel.z.atan2(vel.x).to_degrees();
+            let esperado = (f64::to_radians(graus).tan() / cor).atan().to_degrees();
+            assert!((saida - esperado).abs() < 1.0, "a {graus}° saiu a {saida:.2}°, esperado {esperado:.2}°");
+        }
+        // Com atrito, a tangencial cai e o giro faz o ponto de contato andar contra ela.
+        let (vel, omega, v_t) = lancar(CANONICAL_FOOTBALL, SURFACE_ABS_PLASTIC, 45.0);
+        assert!(vel.z < v_t, "a tangencial não caiu: {} contra {v_t}", vel.z);
+        assert!(omega.cross(DVec3::new(-R, 0.0, 0.0)).z < 0.0, "giro no sentido errado: {omega:?}");
+    }
+
+    /// Compressão máxima da bola contra a parede de concreto, de frente, a `v` m/s.
+    fn compressao_na_parede(v: f64) -> f64 {
+        let parede = [CollisionPlane { normal: DVec3::X, offset: 0.0, material: SURFACE_RIGID_CONCRETE }];
+        let mut kin = BallKinematics::new(DVec3::new(0.5, ALTURA, 0.0), DVec3::new(-v, 0.0, 0.0), DVec3::ZERO);
+        let mut cond = BallCondition::from_profile(&CANONICAL_FOOTBALL, 42);
+        let mut def = BallGpuDeformation::default();
+        let mut maior = 0.0_f64;
+        for _ in 0..200 {
+            step_single_ball(&CANONICAL_FOOTBALL, &mut kin, &mut cond, &mut def, &parede, &vacuo(), DT, true);
+            maior = maior.max(R - kin.pos.x);
+        }
+        maior
+    }
+
+    /// A bola não entra no corpo mais do que entraria numa parede na mesma velocidade relativa: o
+    /// contato não começa atrasado nem deixa a bola atravessar.
+    #[test]
+    fn sem_tunel_a_35_m_s() {
+        let trave = RoundedBox {
+            name: "trave",
+            center: DVec3::new(0.0, ALTURA, 0.0),
+            half_extents: DVec3::new(0.0, 1.0, 0.0),
+            rounding: 0.04,
+            material: SURFACE_GOAL_POST,
+        };
+        let casos = [
+            ("trave fixa", ContactBody::fixed(0.0, 0.0, 0.0, &[trave]), 0.0, -35.0),
+            ("placa a 10 m/s", ContactBody::dynamic(0.0, 0.0, 0.0, 1.5, 0.03, &[placa(SURFACE_ABS_PLASTIC)]), 10.0, -25.0),
+        ];
+        for (nome, corpo, v_corpo, v_bola) in casos {
+            let mut cena = Cena::nova(DVec3::new(1.0, ALTURA, 0.0), DVec3::new(v_bola, 0.0, 0.0), corpo);
+            cena.corpos.bodies[0].vel = DVec3::new(v_corpo, 0.0, 0.0);
+            let mut maior = f64::NEG_INFINITY;
+            for _ in 0..200 {
+                cena.passo();
+                let c = &cena.corpos.bodies[0];
+                maior = maior.max(c.hit(&c.shapes[0].geometry, cena.kin.pos, R).depth);
+            }
+            let parede = compressao_na_parede(v_corpo - v_bola);
+            assert!(maior < 1.05 * parede, "{nome}: a bola entrou {maior:.4} m; na parede, {parede:.4} m");
+            assert!(cena.kin.vel.x > v_corpo, "{nome}: a bola não voltou: {:?}", cena.kin.vel);
+        }
+    }
+
+    #[test]
+    fn bola_parada_acorda_quando_o_corpo_chega() {
+        let mut corpo = carrinho(1.5);
+        corpo.vel = DVec3::new(3.0, 0.0, 0.0);
+        let mut cena = Cena::nova(DVec3::new(0.7, R, 0.0), DVec3::ZERO, corpo);
+        cena.planos = CollisionPlane::flat_ground(SURFACE_RIGID_CONCRETE).to_vec();
+        cena.ambiente = FluidEnvironment::default();
+        cena.kin.is_grounded = true;
+        cena.kin.is_sleeping = true;
+        for _ in 0..480 {
+            cena.passo();
+        }
+        assert!(cena.kin.vel.x > 1.0 && cena.kin.pos.x > 1.0, "a bola não saiu do lugar: {:?}", cena.kin);
+    }
+
+    /// A janela sempre usa o contato contínuo; no modo de impulso instantâneo, o piso que entrou
+    /// nela não pode ficar pendurado como contato contínuo depois que o corpo vai embora.
+    #[test]
+    fn modo_instantaneo_nao_herda_contato_da_janela() {
+        // Como a janela pode deixar a bola: saindo do piso para cima, ainda 0,1 mm dentro dele, com
+        // o piso em contato contínuo e o carrinho já longe. Descendo, o pouso do passo de sempre já
+        // limparia o contato; subindo, só a regra do modo instantâneo limpa.
+        let mut longe = carrinho(1.5);
+        longe.x = -20.0;
+        let mut cena = Cena::nova(DVec3::new(0.0, R - 0.0001, 0.0), DVec3::new(0.0, 1.0, 0.0), longe);
+        cena.planos = CollisionPlane::flat_ground(SURFACE_RIGID_CONCRETE).to_vec();
+        cena.ambiente = FluidEnvironment::default();
+        cena.cond.contacts[0] = PlaneContact { plane_idx: 0, timer: 0.004, ..Default::default() };
+        cena.cond.contact_count = 1;
+        step_ball_with_bodies(&cena.perfil, &mut cena.kin, &mut cena.cond, &mut cena.def, &cena.planos, &mut cena.corpos, &cena.ambiente, DT, false);
+        assert!(!cena.cond.in_continuous_contact(), "o piso ficou pendurado como contato contínuo");
+    }
+
+    #[test]
+    fn sem_corpo_por_perto_o_passo_e_o_de_sempre() {
+        let planos = CollisionPlane::room_box(44.0, 8.0, 24.0, SURFACE_RIGID_CONCRETE);
+        let ambiente = FluidEnvironment::default();
+        let inicio = BallKinematics::new(DVec3::new(5.0, 1.0, 0.0), DVec3::new(6.0, 2.0, 1.0), DVec3::new(0.0, 30.0, 0.0));
+        let (mut a, mut b) = (inicio, inicio);
+        let (mut ca, mut cb) = (
+            BallCondition::from_profile(&CANONICAL_FOOTBALL, 42),
+            BallCondition::from_profile(&CANONICAL_FOOTBALL, 42),
+        );
+        let (mut da, mut db) = (BallGpuDeformation::default(), BallGpuDeformation::default());
+        let mut longe = ContactBodies {
+            bodies: vec![ContactBody::fixed(-20.0, -10.0, 0.0, &[placa(SURFACE_ABS_PLASTIC)])],
+            last_impact: None,
+        };
+        for _ in 0..2 * 960 {
+            step_single_ball(&CANONICAL_FOOTBALL, &mut a, &mut ca, &mut da, &planos, &ambiente, DT, true);
+            step_ball_with_bodies(&CANONICAL_FOOTBALL, &mut b, &mut cb, &mut db, &planos, &mut longe, &ambiente, DT, true);
+        }
+        assert_eq!((a.pos, a.vel, a.omega), (b.pos, b.vel, b.omega));
+        assert_eq!(ca.completed_bounce_count, cb.completed_bounce_count);
+    }
+
+    /// Mesma sequência pseudoaleatória (xorshift) da varredura da TASK-BG-003.
+    struct Gerador(u64);
+
+    impl Gerador {
+        fn proximo(&mut self) -> f64 {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 7;
+            self.0 ^= self.0 << 17;
+            (self.0 >> 11) as f64 / (1u64 << 53) as f64
+        }
+    }
+
+    /// Carrinho lançado contra a bola parada, rolando ou no ar, na arena do modo carrinho. A bola
+    /// fica à frente do carrinho e até 25 cm para o lado, então pega placa, quina e chassi.
+    fn cena_aleatoria(g: &mut Gerador) -> Cena {
+        let massa = [0.75, 1.5, 3.0, 6.0][(g.proximo() * 4.0) as usize];
+        let mut corpo = carrinho(massa);
+        corpo.yaw = std::f64::consts::TAU * g.proximo();
+        let (frente, esquerda) = (
+            DVec3::new(corpo.yaw.cos(), 0.0, -corpo.yaw.sin()),
+            DVec3::new(-corpo.yaw.sin(), 0.0, -corpo.yaw.cos()),
+        );
+        corpo.vel = frente * (2.0 + 8.0 * g.proximo());
+        corpo.yaw_rate = 2.0 * g.proximo() - 1.0;
+        let adiante = frente * (0.4 + 1.1 * g.proximo()) + esquerda * (0.5 * g.proximo() - 0.25);
+        let tipo = (g.proximo() * 3.0) as usize;
+        let rumo = std::f64::consts::TAU * g.proximo();
+        let (altura, vel) = match tipo {
+            0 => (R, DVec3::ZERO),
+            1 => {
+                let v = 3.0 * g.proximo();
+                (R, DVec3::new(v * rumo.cos(), 0.0, v * rumo.sin()))
+            }
+            _ => {
+                let v = 5.0 * g.proximo();
+                (0.12 + 0.6 * g.proximo(), DVec3::new(v * rumo.cos(), 2.0 * g.proximo() - 1.0, v * rumo.sin()))
+            }
+        };
+        let mut cena = Cena::nova(DVec3::new(adiante.x, altura, adiante.z), vel, corpo);
+        if tipo < 2 {
+            cena.kin.is_grounded = true;
+            cena.kin.omega = DVec3::new(vel.z, 0.0, -vel.x) * (1.0 / R);
+        }
+        cena.planos = CollisionPlane::room_box(44.0, 8.0, 24.0, SURFACE_RIGID_CONCRETE).to_vec();
+        cena.ambiente = FluidEnvironment::default();
+        cena
+    }
+
+    /// Primeiro passo em que a energia fora de contato sobe mais de 2% (+5 mJ):
+    /// `(caso, passo, J antes, J depois)`.
+    fn ganhos_de_energia(n: usize) -> Vec<(usize, usize, f64, f64)> {
+        let mut g = Gerador(0x9E37_79B9_7F4A_7C15);
+        let mut ganhos = Vec::new();
+        let mut tocaram = 0;
+        for caso in 1..=n {
+            let mut cena = cena_aleatoria(&mut g);
+            let mut fora = cena.energia();
+            for passo in 0..1440 {
+                cena.passo();
+                if cena.cond.in_continuous_contact() || cena.corpos.any_contact() {
+                    continue;
+                }
+                let e = cena.energia();
+                if e > fora * 1.02 + 0.005 {
+                    ganhos.push((caso, passo, fora, e));
+                    break;
+                }
+                fora = e;
+            }
+            tocaram += usize::from(cena.corpos.last_impact.is_some());
+        }
+        assert!(tocaram * 2 > n, "só {tocaram} de {n} cenas tiveram impacto: a varredura não testa o contato");
+        ganhos
+    }
+
+    #[test]
+    fn varredura_sem_ganho_de_energia() {
+        let ganhos = ganhos_de_energia(120);
+        assert!(ganhos.is_empty(), "{} de 120 cenas ganharam energia: {:?}", ganhos.len(), &ganhos[..ganhos.len().min(8)]);
+    }
+
+    #[test]
+    #[ignore = "varredura completa de 1.200 cenas: cargo test -- --ignored"]
+    fn varredura_completa_sem_ganho_de_energia() {
+        let ganhos = ganhos_de_energia(1200);
+        assert!(ganhos.is_empty(), "{} de 1.200 cenas ganharam energia: {:?}", ganhos.len(), &ganhos[..ganhos.len().min(8)]);
     }
 }

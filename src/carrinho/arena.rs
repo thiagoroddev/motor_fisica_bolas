@@ -6,7 +6,11 @@ use std::f32::consts::{FRAC_PI_2, PI};
 
 use bevy::{prelude::*, render::render_resource::Face};
 
-use crate::physics::{math::DVec3, rc_car::ArenaBounds};
+use crate::physics::{
+    body_contact::{ContactBody, RoundedBox, SURFACE_GOAL_POST},
+    math::DVec3,
+    rc_car::{ArenaBounds, RoundObstacle},
+};
 
 pub const COURT_LENGTH_M: f64 = 40.0;
 pub const COURT_WIDTH_M: f64 = 20.0;
@@ -16,6 +20,7 @@ pub const ARENA_HEIGHT_M: f64 = 8.0;
 pub const GOAL_WIDTH_M: f64 = 3.0;
 pub const GOAL_HEIGHT_M: f64 = 2.0;
 pub const GOAL_DEPTH_M: f64 = 1.0;
+/// Diâmetro das traves e do travessão, redondos (a IFAB permite seção redonda).
 pub const POST_THICKNESS_M: f64 = 0.08;
 const CENTER_CIRCLE_RADIUS_M: f32 = 3.0;
 const PENALTY_AREA_RADIUS_M: f32 = 6.0;
@@ -24,6 +29,51 @@ pub const ARENA_BOUNDS: ArenaBounds = ArenaBounds {
     half_x: ARENA_LENGTH_M * 0.5,
     half_z: ARENA_WIDTH_M * 0.5,
 };
+
+/// Centro das traves no plano do piso, por gol: a face de dentro fica na boca de 3 m.
+const fn post_center(side: f64, z_sign: f64) -> (f64, f64) {
+    (
+        side * (COURT_LENGTH_M * 0.5 + POST_THICKNESS_M * 0.5),
+        z_sign * (GOAL_WIDTH_M + POST_THICKNESS_M) * 0.5,
+    )
+}
+
+/// As quatro traves vistas de cima, para o choque do carrinho.
+pub const POST_OBSTACLES: [RoundObstacle; 4] = {
+    let centers = [post_center(-1.0, -1.0), post_center(-1.0, 1.0), post_center(1.0, -1.0), post_center(1.0, 1.0)];
+    let mut obstacles = [RoundObstacle { x: 0.0, z: 0.0, radius: POST_THICKNESS_M * 0.5 }; 4];
+    let mut i = 0;
+    while i < 4 {
+        obstacles[i].x = centers[i].0;
+        obstacles[i].z = centers[i].1;
+        i += 1;
+    }
+    obstacles
+};
+
+/// Os dois gols como corpos fixos que a bola toca: duas traves e o travessão, cápsulas de 8 cm.
+pub fn goal_bodies() -> [ContactBody; 2] {
+    let r = POST_THICKNESS_M * 0.5;
+    let post_height = GOAL_HEIGHT_M + POST_THICKNESS_M;
+    let post = |z: f64| RoundedBox {
+        name: "trave",
+        center: DVec3::new(0.0, post_height * 0.5, z),
+        half_extents: DVec3::new(0.0, post_height * 0.5 - r, 0.0),
+        rounding: r,
+        material: SURFACE_GOAL_POST,
+    };
+    let crossbar = RoundedBox {
+        name: "travessao",
+        center: DVec3::new(0.0, GOAL_HEIGHT_M + r, 0.0),
+        half_extents: DVec3::new(0.0, 0.0, GOAL_WIDTH_M * 0.5 + POST_THICKNESS_M - r),
+        rounding: r,
+        material: SURFACE_GOAL_POST,
+    };
+    [-1.0, 1.0].map(|side| {
+        let (x, z) = post_center(side, 1.0);
+        ContactBody::fixed(x, 0.0, 0.0, &[post(-z), post(z), crossbar])
+    })
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GoalSide {
@@ -108,7 +158,8 @@ pub fn draw_court_lines(mut gizmos: Gizmos, lines: Res<CourtLines>) {
     }
 }
 
-/// Piso, quadra e gols. Os gols são só visuais nesta fatia: a bola atravessa traves e rede.
+/// Piso, quadra e gols. Traves e travessão têm a forma dos colisores de `goal_bodies`; a rede é só
+/// visual.
 pub fn spawn_arena(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -153,8 +204,8 @@ pub fn spawn_arena(
         GOAL_HEIGHT_M as f32,
         GOAL_DEPTH_M as f32,
     );
-    let post = meshes.add(Cuboid::new(t, h + t, t));
-    let crossbar = meshes.add(Cuboid::new(t, t, w + 2.0 * t));
+    let post = meshes.add(Cylinder::new(t * 0.5, h + t));
+    let crossbar = meshes.add(Cylinder::new(t * 0.5, w + 2.0 * t));
     let back_net = meshes.add(Rectangle::new(w, h));
     let side_net = meshes.add(Rectangle::new(d, h));
     let top_net = meshes.add(Rectangle::new(d, w));
@@ -170,7 +221,7 @@ pub fn spawn_arena(
         commands.spawn((
             Mesh3d(crossbar.clone()),
             MeshMaterial3d(frame.clone()),
-            Transform::from_xyz(line_x, h + t * 0.5, 0.0),
+            Transform::from_xyz(line_x, h + t * 0.5, 0.0).with_rotation(Quat::from_rotation_x(FRAC_PI_2)),
         ));
         let back_x = side * ((COURT_LENGTH_M * 0.5) as f32 + d);
         commands.spawn((
@@ -196,7 +247,10 @@ pub fn spawn_arena(
 
 #[cfg(test)]
 mod tests {
-    use super::{GOAL_DEPTH_M, GOAL_HEIGHT_M, GOAL_WIDTH_M, GoalSide, goal_scored};
+    use super::{
+        GOAL_DEPTH_M, GOAL_HEIGHT_M, GOAL_WIDTH_M, GoalSide, POST_OBSTACLES, POST_THICKNESS_M, goal_bodies,
+        goal_scored,
+    };
     use crate::physics::math::DVec3;
 
     const R: f64 = 0.1;
@@ -223,5 +277,24 @@ mod tests {
     #[test]
     fn bola_no_meio_da_quadra_nao_e_gol() {
         assert_eq!(goal_scored(DVec3::new(0.0, R, 0.0), R), None);
+    }
+
+    /// Colisores e obstáculos no mesmo lugar do visual: face de dentro das traves na boca de 3 m,
+    /// face de baixo do travessão a 2 m.
+    #[test]
+    fn colisores_da_baliza_batem_com_a_boca_do_gol() {
+        let [oeste, leste] = goal_bodies();
+        for gol in [&oeste, &leste] {
+            let trave = &gol.shapes[1].geometry;
+            let dentro = gol.hit(trave, DVec3::new(gol.x, 1.0, 0.0), 0.0);
+            assert!((dentro.point.z - GOAL_WIDTH_M * 0.5).abs() < 1e-12, "face de dentro em z = {}", dentro.point.z);
+            let travessao = &gol.shapes[2].geometry;
+            let baixo = gol.hit(travessao, DVec3::new(gol.x, 1.0, 0.0), 0.0);
+            assert!((baixo.point.y - GOAL_HEIGHT_M).abs() < 1e-12, "face de baixo em y = {}", baixo.point.y);
+        }
+        for obstaculo in POST_OBSTACLES {
+            assert!((obstaculo.z.abs() - (GOAL_WIDTH_M + POST_THICKNESS_M) * 0.5).abs() < 1e-12);
+            assert!((obstaculo.x.abs() - 20.0 - POST_THICKNESS_M * 0.5).abs() < 1e-12);
+        }
     }
 }

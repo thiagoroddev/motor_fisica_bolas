@@ -43,6 +43,8 @@ pub struct RcCarParams {
     pub wall_restitution: f64,
     /// Fração da aderência traseira que sobra com o freio de mão.
     pub handbrake_rear_grip: f64,
+    /// Quanto a peça montada à frente passa da carroceria (m); conta no choque com paredes e traves.
+    pub front_overhang_m: f64,
 }
 
 pub const RC_CAR_1_10: RcCarParams = RcCarParams {
@@ -67,6 +69,7 @@ pub const RC_CAR_1_10: RcCarParams = RcCarParams {
     aero_drag_coeff: 0.0075,
     wall_restitution: 0.3,
     handbrake_rear_grip: 0.4,
+    front_overhang_m: 0.0,
 };
 
 impl RcCarParams {
@@ -158,7 +161,7 @@ impl RcCarState {
         self.forward_speed.hypot(self.lateral_speed)
     }
 
-    fn set_world_velocity(&mut self, vx: f64, vz: f64) {
+    pub fn set_world_velocity(&mut self, vx: f64, vz: f64) {
         let (fx, fz) = self.forward();
         let (lx, lz) = self.left();
         self.forward_speed = vx * fx + vz * fz;
@@ -170,9 +173,18 @@ impl RcCarState {
         let (fx, fz) = self.forward();
         let (lx, lz) = self.left();
         let (hl, hw) = (params.length_m * 0.5, params.width_m * 0.5);
-        [(hl, hw), (hl, -hw), (-hl, hw), (-hl, -hw)]
+        let front = hl + params.front_overhang_m;
+        [(front, hw), (front, -hw), (-hl, hw), (-hl, -hw)]
             .map(|(a, b)| (self.x + fx * a + lx * b, self.z + fz * a + lz * b))
     }
+}
+
+/// Obstáculo redondo fixo no piso, como a trave vista de cima.
+#[derive(Debug, Clone, Copy)]
+pub struct RoundObstacle {
+    pub x: f64,
+    pub z: f64,
+    pub radius: f64,
 }
 
 /// Paredes da arena: retângulo centrado na origem.
@@ -288,6 +300,49 @@ pub fn step_rc_car(
     resolve_walls(params, state, bounds);
 }
 
+/// Tira a carroceria de dentro dos obstáculos redondos, com a mesma regra das paredes.
+pub fn resolve_round_obstacles(params: &RcCarParams, state: &mut RcCarState, obstacles: &[RoundObstacle]) {
+    let (back, front, hw) = (
+        -params.length_m * 0.5,
+        params.length_m * 0.5 + params.front_overhang_m,
+        params.width_m * 0.5,
+    );
+    for obstacle in obstacles {
+        let (fx, fz) = state.forward();
+        let (lx, lz) = state.left();
+        // Centro do obstáculo no referencial do carrinho (u para a frente, w para a esquerda).
+        let (dx, dz) = (obstacle.x - state.x, obstacle.z - state.z);
+        let (u, w) = (dx * fx + dz * fz, dx * lx + dz * lz);
+        let (gu, gw) = (u - u.clamp(back, front), w - w.clamp(-hw, hw));
+        let gap = gu.hypot(gw);
+        if gap >= obstacle.radius {
+            continue;
+        }
+        // Normal do obstáculo para a carroceria e quanto empurrar o carrinho.
+        let (nu, nw, push) = if gap > 1e-9 {
+            (-gu / gap, -gw / gap, obstacle.radius - gap)
+        } else {
+            // Centro do obstáculo dentro da carroceria: sai pela face mais próxima.
+            [(front - u, -1.0, 0.0), (u - back, 1.0, 0.0), (hw - w, 0.0, -1.0), (w + hw, 0.0, 1.0)]
+                .into_iter()
+                .min_by(|a, b| a.0.total_cmp(&b.0))
+                .map(|(depth, nu, nw)| (nu, nw, depth + obstacle.radius))
+                .unwrap_or((0.0, 0.0, 0.0))
+        };
+        let (nx, nz) = (nu * fx + nw * lx, nu * fz + nw * lz);
+        state.x += nx * push;
+        state.z += nz * push;
+        let (vx, vz) = state.world_velocity();
+        let normal_speed = vx * nx + vz * nz;
+        if normal_speed < 0.0 {
+            let (tx, tz) = (vx - nx * normal_speed, vz - nz * normal_speed);
+            let rebound = -params.wall_restitution * normal_speed;
+            state.set_world_velocity(tx * 0.8 + nx * rebound, tz * 0.8 + nz * rebound);
+            state.yaw_rate *= 0.5;
+        }
+    }
+}
+
 /// Empurra a carroceria de volta para dentro da arena e devolve parte da velocidade normal.
 fn resolve_walls(params: &RcCarParams, state: &mut RcCarState, bounds: &ArenaBounds) {
     for axis in 0..2 {
@@ -327,7 +382,7 @@ fn resolve_walls(params: &RcCarParams, state: &mut RcCarState, bounds: &ArenaBou
 
 #[cfg(test)]
 mod tests {
-    use super::{ArenaBounds, RC_CAR_1_10, RcCarInput, RcCarState, step_rc_car};
+    use super::{ArenaBounds, RC_CAR_1_10, RcCarInput, RcCarState, RoundObstacle, resolve_round_obstacles, step_rc_car};
 
     const DT: f64 = 1.0 / 240.0;
     const ARENA: ArenaBounds = ArenaBounds { half_x: 22.0, half_z: 12.0 };
@@ -432,6 +487,29 @@ mod tests {
             }
         }
         assert!(bateu, "não chegou a bater na parede");
+    }
+
+    #[test]
+    fn nao_atravessa_a_trave() {
+        let trave = RoundObstacle { x: 5.0, z: 0.05, radius: 0.04 };
+        let params = super::RcCarParams { front_overhang_m: 0.035, ..RC_CAR_1_10 };
+        let mut carro = RcCarState::at(0.0, 0.0, 0.0);
+        let mut bateu = false;
+        for _ in 0..(3.0 / DT) as usize {
+            step_rc_car(&params, &mut carro, &acelerar(), &ARENA, DT);
+            resolve_round_obstacles(&params, &mut carro, &[trave]);
+            // Distância do centro da trave à carroceria, no referencial do carrinho.
+            let (fx, fz) = carro.forward();
+            let (lx, lz) = carro.left();
+            let (dx, dz) = (trave.x - carro.x, trave.z - carro.z);
+            let (u, w) = (dx * fx + dz * fz, dx * lx + dz * lz);
+            let hl = params.length_m * 0.5;
+            let hw = params.width_m * 0.5;
+            let fora = (u - u.clamp(-hl, hl + params.front_overhang_m)).hypot(w - w.clamp(-hw, hw));
+            assert!(fora >= trave.radius - 1e-9, "a trave entrou na carroceria: {fora:.4} m");
+            bateu |= carro.forward_speed < 0.0 || carro.lateral_speed.abs() > 0.1;
+        }
+        assert!(bateu && carro.x < 5.0, "o carrinho não bateu na trave: x = {:.3}", carro.x);
     }
 
     #[test]

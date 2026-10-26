@@ -1,4 +1,5 @@
 pub mod ai_calibration;
+pub mod body_contact;
 pub mod interactor;
 pub mod math;
 pub mod profile;

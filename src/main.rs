@@ -9,6 +9,7 @@ use bevy::{color::palettes::css::*, input::keyboard::Key, prelude::*};
 
 use physics::{
     ai_calibration::run_ai_calibration_suite,
+    body_contact::ContactBodies,
     interactor::{AgentAgeGroup, BallLaunchConfig, InteractorTool},
     math::DVec3,
     profile::{
@@ -17,7 +18,8 @@ use physics::{
         CANONICAL_VOLLEYBALL, CANONICAL_BASEBALL, CANONICAL_SUPERBALL,
     },
     solver::{
-        compute_effective_cor, evaluate_aerodynamics, interpolate_render_transform, step_single_ball,
+        compute_effective_cor, evaluate_aerodynamics, interpolate_render_transform, step_ball_with_bodies,
+        step_single_ball,
         BallCondition, BallGpuDeformation, BallKinematics, CollisionPlane, FluidEnvironment,
         SURFACE_NATURAL_TURF, SURFACE_RIGID_CONCRETE,
     },
@@ -188,6 +190,11 @@ pub struct ActiveBall {
 
 #[derive(Component)]
 pub struct HudTelemetryText;
+
+/// Corpos rígidos que a bola toca, quando o modo os tem (o carrinho e as traves, TASK-RF-003). O
+/// simulador principal não cria este recurso e segue o passo de sempre.
+#[derive(Resource, Default)]
+pub struct BallContactBodies(pub ContactBodies);
 
 #[derive(Component)]
 pub struct OrbitCamera {
@@ -1184,6 +1191,7 @@ fn step_physics_fixed(
     mut sim: ResMut<RoomSimulationState>,
     mut q_ball: Query<&mut ActiveBall>,
     mut performance: Option<ResMut<performance_telemetry::PerformanceTelemetry>>,
+    mut contact_bodies: Option<ResMut<BallContactBodies>>,
 ) {
     let Ok(mut ball) = q_ball.single_mut() else {
         return;
@@ -1215,16 +1223,30 @@ fn step_physics_fixed(
                 gpu_deform,
                 ..
             } = &mut *ball;
-            step_single_ball(
-                profile,
-                kin,
-                cond,
-                gpu_deform,
-                &planes,
-                &env,
-                sub_dt,
-                use_continuous,
-            );
+            if let Some(bodies) = contact_bodies.as_deref_mut() {
+                step_ball_with_bodies(
+                    profile,
+                    kin,
+                    cond,
+                    gpu_deform,
+                    &planes,
+                    &mut bodies.0,
+                    &env,
+                    sub_dt,
+                    use_continuous,
+                );
+            } else {
+                step_single_ball(
+                    profile,
+                    kin,
+                    cond,
+                    gpu_deform,
+                    &planes,
+                    &env,
+                    sub_dt,
+                    use_continuous,
+                );
+            }
         }
 
         // Quando um quique no piso termina (seja contínuo após os ~9.5ms de descompressão, seja instantâneo)
