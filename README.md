@@ -134,8 +134,12 @@ Quadra de futsal (40 × 20 m) dentro de uma sala de 44 × 24 × 8 m, com gols de
 | **`A` / `D`** ou **`←` / `→`** | Virar para a esquerda / direita |
 | **`ESPAÇO`** | Freio de mão |
 | **`R`** | Voltar o carrinho ao início |
-| **`M`** | Trocar a massa do carrinho: 0,75 / 1,5 / 3 / 6 kg |
-| **`N`** | Trocar o material da placa da frente: ABS, borracha, madeira, aço |
+| **`M`** | Trocar a massa do carrinho: 0,75 / 1,5 / 3 / 6 kg (mais a do implemento) |
+| **`N`** | Trocar o material das faces de impacto do implemento: ABS, borracha, madeira, aço |
+| **`Tab`** | Trocar o implemento: placa fixa → pistão de soco → lâmina → escavadeira |
+| **`F`** / **`G`** | Pistão: socar / trocar a velocidade do soco (2, 4, 6, 8 m/s) |
+| **`I/K`**, **`J/L`** | Lâmina: inclinar (para trás vira rampa) / girar o ângulo |
+| **`J/L`**, **`I/K`**, **`U/O`**, **`Y/H`** | Escavadeira: giro da base, lança, braço e caçamba |
 | **`P`** | Pausar / continuar tudo (carrinho e bola) |
 | **`C`**, **`-` / `+`** | Câmera lenta, a mesma escala de tempo do simulador principal |
 | **Botão direito do mouse** | Arrastar para girar a câmera (volta para trás do carrinho depois de 2 s) |
@@ -146,6 +150,8 @@ Quadra de futsal (40 × 20 m) dentro de uma sala de 44 × 24 × 8 m, com gols de
 **Contato com a bola e as traves (TASK-RF-003).** A bola bate no carrinho (no chassi e na placa fixa de 30 × 12 × 1,5 cm à frente dele) e nas traves e travessões, redondos de 8 cm. O contato é o mesmo contato contínuo do quique: o tempo de contato, a direção e o giro de saída saem da mola da bola, e o carrinho recebe a força oposta, perdendo velocidade e girando conforme o ponto do impacto. O carrinho também bate nas traves. As redes continuam só visuais.
 
 O rodapé mostra o último impacto: em que peça foi, o ângulo entre a normal e a velocidade relativa (0° é de frente), a velocidade relativa e a normal, a duração do contato, a compressão máxima da bola, a velocidade e o giro com que ela sai, e a reação no corpo (variação de velocidade e impulso).
+
+**Implementos (TASK-RF-004).** Quatro objetos à frente do carrinho, trocados com `Tab`: a placa fixa da fatia 2 (padrão), um pistão de soco de 15 cm de curso na altura do centro da bola (avança na velocidade escolhida e volta devagar), uma lâmina de 34 × 14 cm com inclinação e ângulo (inclinada para trás, vira rampa) e um braço de escavadeira com giro, lança, braço e caçamba. As juntas têm atuador cinemático: seguem o comando com limite de curso e velocidade e não cedem ao impacto; a reação vai para o carrinho e o rodapé mostra o trabalho do atuador no último impacto, que fecha o balanço de energia. Cada implemento soma a sua massa à do carrinho (pistão 0,25 kg, lâmina 0,3 kg, escavadeira 0,6 kg). As peças em movimento podem entrar nas paredes e nas traves, porque o choque do carrinho usa só a carroceria e a parte da frente em repouso. A decisão está em `docs-mentor/decisoes/2026-10-26--implementos-com-atuadores-cinematicos.md`.
 
 Os coeficientes bola–objeto (restituição e atrito do ABS, da borracha, da madeira, do aço e da trave) **não têm medição publicada** e são hipóteses a calibrar (pesquisa 5.1 da base compartilhada do futebol de campo). O carrinho é plano: a parte vertical da reação vai para o piso, sem arfagem nem capotagem. A decisão está em `docs-mentor/decisoes/2026-10-26--contato-da-bola-com-corpos-rigidos.md`.
 

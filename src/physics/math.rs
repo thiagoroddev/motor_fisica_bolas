@@ -189,6 +189,17 @@ impl DQuat {
         }
     }
 
+    /// Rotação inversa de um quatérnion unitário.
+    #[inline]
+    pub fn conjugate(self) -> Self {
+        Self {
+            x: -self.x,
+            y: -self.y,
+            z: -self.z,
+            w: self.w,
+        }
+    }
+
     #[inline]
     pub fn mul_vec3(self, v: DVec3) -> DVec3 {
         let u = DVec3::new(self.x, self.y, self.z);

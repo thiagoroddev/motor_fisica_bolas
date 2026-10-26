@@ -8,7 +8,7 @@ use bevy::{prelude::*, render::render_resource::Face};
 
 use crate::physics::{
     body_contact::{ContactBody, RoundedBox, SURFACE_GOAL_POST},
-    math::DVec3,
+    math::{DQuat, DVec3},
     rc_car::{ArenaBounds, RoundObstacle},
 };
 
@@ -58,6 +58,7 @@ pub fn goal_bodies() -> [ContactBody; 2] {
     let post = |z: f64| RoundedBox {
         name: "trave",
         center: DVec3::new(0.0, post_height * 0.5, z),
+        rotation: DQuat::IDENTITY,
         half_extents: DVec3::new(0.0, post_height * 0.5 - r, 0.0),
         rounding: r,
         material: SURFACE_GOAL_POST,
@@ -65,6 +66,7 @@ pub fn goal_bodies() -> [ContactBody; 2] {
     let crossbar = RoundedBox {
         name: "travessao",
         center: DVec3::new(0.0, GOAL_HEIGHT_M + r, 0.0),
+        rotation: DQuat::IDENTITY,
         half_extents: DVec3::new(0.0, 0.0, GOAL_WIDTH_M * 0.5 + POST_THICKNESS_M - r),
         rounding: r,
         material: SURFACE_GOAL_POST,

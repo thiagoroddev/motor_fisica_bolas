@@ -1,7 +1,9 @@
 //! Corpos rígidos que a bola toca (TASK-RF-003): o carrinho com a placa à frente e as traves.
 //!
-//! Uma primitiva só, a caixa arredondada: caixa alinhada ao corpo, encolhida em `half_extents` e
+//! Uma primitiva só, a caixa arredondada: caixa orientada no corpo, encolhida em `half_extents` e
 //! varrida por uma esfera de raio `rounding`. Com dois semieixos zerados ela é a cápsula da trave.
+//! Uma forma pode ter movimento próprio em relação ao corpo (as peças dos implementos, TASK-RF-004):
+//! esse movimento entra na velocidade do ponto de contato e o atuador que o impõe registra trabalho.
 //! Os corpos andam no plano do piso (x, z e guinada), como o carrinho, e a parte vertical da
 //! reação vai para o piso. Referencial do corpo igual ao do carrinho: x para a frente, y para cima
 //! e z para a direita; a guinada gira em torno de y como `Quat::from_rotation_y`.
@@ -9,7 +11,7 @@
 //! O contato em si (mola, retorno, atrito e reação) vive no laço de micro-passos de
 //! `solver::step_ball_with_bodies`; aqui ficam a forma, o estado e a geometria.
 
-use super::math::DVec3;
+use super::math::{DQuat, DVec3};
 use super::solver::SurfaceMaterial;
 
 /// Folga do teste de alcance: abaixo disso o corpo já entra na janela de micro-passos (m).
@@ -76,6 +78,8 @@ pub struct RoundedBox {
     pub name: &'static str,
     /// Centro em relação à origem do corpo (m)
     pub center: DVec3,
+    /// Orientação dos eixos da caixa no referencial do corpo
+    pub rotation: DQuat,
     /// Semieixos da caixa interna, antes do arredondamento (m)
     pub half_extents: DVec3,
     /// Raio da esfera que varre a caixa (m)
@@ -94,6 +98,14 @@ pub struct ShapeHit {
     pub point: DVec3,
 }
 
+/// Movimento de uma forma em relação ao corpo, no referencial dele: o ponto `p` da forma anda a
+/// `linear + angular × p`.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct ShapeMotion {
+    pub linear: DVec3,
+    pub angular: DVec3,
+}
+
 /// Estado do contato contínuo da bola com uma forma.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct ShapeContact {
@@ -109,6 +121,8 @@ pub struct ShapeContact {
     pub f_tangent: DVec3,
     /// Impulso que o corpo recebeu neste contato (N·s)
     pub impulse_on_body: DVec3,
+    /// Trabalho do atuador que move a forma, neste contato (J)
+    pub actuator_work: f64,
     /// Velocidade relativa (bola menos corpo) e normal no primeiro micro-passo, para a telemetria
     pub relative_velocity_in: DVec3,
     pub normal_in: DVec3,
@@ -118,6 +132,7 @@ pub struct ShapeContact {
 #[derive(Debug, Clone, Copy)]
 pub struct BodyShape {
     pub geometry: RoundedBox,
+    pub motion: ShapeMotion,
     pub contact: Option<ShapeContact>,
 }
 
@@ -138,6 +153,8 @@ pub struct BodyImpact {
     pub impulse_on_body: DVec3,
     /// Variação de velocidade do corpo no plano (m/s); zero num corpo fixo
     pub body_delta_v: f64,
+    /// Trabalho do atuador da forma durante o contato (J); zero numa forma parada no corpo
+    pub actuator_work_j: f64,
 }
 
 /// Corpo rígido no plano do piso. `inv_mass` e `inv_yaw_inertia` zerados fazem um corpo fixo.
@@ -165,7 +182,10 @@ fn rotate_y(v: DVec3, yaw: f64) -> DVec3 {
 impl ContactBody {
     pub fn fixed(x: f64, z: f64, yaw: f64, shapes: &[RoundedBox]) -> Self {
         Self {
-            shapes: shapes.iter().map(|&geometry| BodyShape { geometry, contact: None }).collect(),
+            shapes: shapes
+                .iter()
+                .map(|&geometry| BodyShape { geometry, motion: ShapeMotion::default(), contact: None })
+                .collect(),
             x,
             z,
             yaw,
@@ -203,6 +223,17 @@ impl ContactBody {
         self.vel + DVec3::new(self.yaw_rate * r.z, 0.0, -self.yaw_rate * r.x)
     }
 
+    /// Velocidade, no mundo, que o atuador da forma imprime ao ponto dela em relação ao corpo.
+    pub fn actuated_velocity(&self, shape: &BodyShape, world_point: DVec3) -> DVec3 {
+        let p = self.to_local(world_point);
+        rotate_y(shape.motion.linear + shape.motion.angular.cross(p), self.yaw)
+    }
+
+    /// Velocidade de um ponto da forma no mundo: o corpo mais o movimento próprio da forma.
+    pub fn shape_point_velocity(&self, shape: &BodyShape, world_point: DVec3) -> DVec3 {
+        self.point_velocity(world_point) + self.actuated_velocity(shape, world_point)
+    }
+
     /// Massa inversa que o corpo opõe a um impulso na direção `dir` aplicado em `world_point`.
     pub fn inverse_mass_along(&self, dir: DVec3, world_point: DVec3) -> f64 {
         let r = world_point - self.origin();
@@ -220,7 +251,7 @@ impl ContactBody {
 
     /// Onde uma bola de centro `ball_center` e raio `ball_radius` encosta na forma.
     pub fn hit(&self, shape: &RoundedBox, ball_center: DVec3, ball_radius: f64) -> ShapeHit {
-        let local = self.to_local(ball_center) - shape.center;
+        let local = shape.rotation.conjugate().mul_vec3(self.to_local(ball_center) - shape.center);
         let h = shape.half_extents;
         let closest = DVec3::new(
             local.x.clamp(-h.x, h.x),
@@ -244,9 +275,9 @@ impl ContactBody {
             (normal, -gaps[axis])
         };
         ShapeHit {
-            normal: rotate_y(normal_local, self.yaw),
+            normal: rotate_y(shape.rotation.mul_vec3(normal_local), self.yaw),
             depth: ball_radius + shape.rounding - surface_dist,
-            point: self.to_world(shape.center + closest + normal_local * shape.rounding),
+            point: self.to_world(shape.center + shape.rotation.mul_vec3(closest + normal_local * shape.rounding)),
         }
     }
 
@@ -261,8 +292,33 @@ impl ContactBody {
             .fold(0.0, f64::max)
     }
 
+    /// Maior velocidade que o movimento próprio dá a um ponto das formas (m/s).
+    fn max_actuated_speed(&self) -> f64 {
+        self.shapes
+            .iter()
+            .map(|s| {
+                let g = &s.geometry;
+                let reach = g.half_extents.length() + g.rounding;
+                (s.motion.linear + s.motion.angular.cross(g.center)).length() + s.motion.angular.length() * reach
+            })
+            .fold(0.0, f64::max)
+    }
+
     pub fn in_contact(&self) -> bool {
         self.shapes.iter().any(|s| s.contact.is_some())
+    }
+
+    /// As formas com movimento próprio andam `dt` em relação ao corpo.
+    pub fn advance_shapes(&mut self, dt: f64) {
+        for shape in &mut self.shapes {
+            let ShapeMotion { linear, angular } = shape.motion;
+            if linear == DVec3::ZERO && angular == DVec3::ZERO {
+                continue;
+            }
+            let g = &mut shape.geometry;
+            g.center += (linear + angular.cross(g.center)) * dt;
+            g.rotation = g.rotation.integrate_angular_velocity(angular, dt);
+        }
     }
 
     /// Movimento livre por `dt`, sem forças.
@@ -270,6 +326,7 @@ impl ContactBody {
         self.x += self.vel.x * dt;
         self.z += self.vel.z * dt;
         self.yaw += self.yaw_rate * dt;
+        self.advance_shapes(dt);
     }
 }
 
@@ -278,6 +335,8 @@ impl ContactBody {
 pub struct ContactBodies {
     pub bodies: Vec<ContactBody>,
     pub last_impact: Option<BodyImpact>,
+    /// Trabalho acumulado dos atuadores sobre a bola em todos os contatos (J)
+    pub actuator_work_j: f64,
 }
 
 impl ContactBodies {
@@ -289,7 +348,11 @@ impl ContactBodies {
     /// (`accel_bound` limita a aceleração da bola, m/s²).
     pub fn within_reach(&self, ball_pos: DVec3, ball_vel: DVec3, ball_radius: f64, dt: f64, accel_bound: f64) -> bool {
         self.bodies.iter().any(|body| {
-            let travel = (ball_vel.length() + body.vel.length() + body.yaw_rate.abs() * body.reach_radius()) * dt
+            let travel = (ball_vel.length()
+                + body.vel.length()
+                + body.yaw_rate.abs() * body.reach_radius()
+                + body.max_actuated_speed())
+                * dt
                 + 0.5 * accel_bound * dt * dt
                 + REACH_MARGIN_M;
             body.shapes
@@ -308,7 +371,7 @@ impl ContactBodies {
 #[cfg(test)]
 mod tests {
     use super::{ContactBodies, ContactBody, RoundedBox, SURFACE_ABS_PLASTIC};
-    use crate::physics::math::DVec3;
+    use crate::physics::math::{DQuat, DVec3};
 
     const R: f64 = 0.11;
 
@@ -317,6 +380,7 @@ mod tests {
         RoundedBox {
             name: "placa",
             center: DVec3::new(0.0, 0.08, 0.0),
+            rotation: DQuat::IDENTITY,
             half_extents: DVec3::new(0.0, 0.0525, 0.1425),
             rounding: 0.0075,
             material: SURFACE_ABS_PLASTIC,
@@ -351,6 +415,7 @@ mod tests {
         let trave = RoundedBox {
             name: "trave",
             center: DVec3::new(0.0, 1.04, 0.0),
+            rotation: DQuat::IDENTITY,
             half_extents: DVec3::new(0.0, 1.0, 0.0),
             rounding: 0.04,
             material: SURFACE_ABS_PLASTIC,
@@ -376,6 +441,7 @@ mod tests {
         let mut cena = ContactBodies {
             bodies: vec![ContactBody::dynamic(0.0, 0.0, 0.0, 1.5, 0.03, &[placa()])],
             last_impact: None,
+            actuator_work_j: 0.0,
         };
         let bola = DVec3::new(0.0075 + R + 0.05, 0.08, 0.0);
         assert!(!cena.within_reach(bola, DVec3::ZERO, R, 1e-3, 0.0));

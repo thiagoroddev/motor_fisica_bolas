@@ -8,9 +8,14 @@
 //! Fatia 2 (TASK-RF-003): a bola bate no carrinho (chassi e placa fixa à frente) e nas traves pelo
 //! contato contínuo do solver (`BallContactBodies`), e o carrinho sente a reação. `M` troca a massa
 //! do carrinho e `N` o material da placa.
+//!
+//! Fatia 3 (TASK-RF-004): `Tab` troca o implemento à frente do carrinho (placa fixa, pistão de
+//! soco, lâmina e braço de escavadeira, `physics::implements`), com juntas movidas por atuador
+//! cinemático. A entrada dos implementos é capturada no `Update` e consumida no passo fixo.
 
 mod arena;
 mod camera;
+mod implementos;
 
 use std::f32::consts::FRAC_PI_2;
 
@@ -23,7 +28,8 @@ use crate::{
     ActiveBall, BallContactBodies, HudTelemetryText, OrbitCamera, RoomSimulationState,
     physics::{
         body_contact::{BodyImpact, ContactBodies, ContactBody, PLATE_MATERIALS, RoundedBox, SURFACE_ABS_PLASTIC},
-        math::DVec3,
+        implements::{Implement, ImplementInput, ImplementKind, PUNCH_SPEEDS_M_S},
+        math::{DQuat, DVec3},
         profile::{ALL_BALL_PROFILES, BallCategory},
         rc_car::{RC_CAR_1_10, RcCarInput, RcCarParams, RcCarState, resolve_round_obstacles, step_rc_car},
         solver::SurfaceMaterial,
@@ -41,16 +47,9 @@ const GOAL_BANNER_S: f32 = 2.5;
 const GOAL_RELEASE_MARGIN_M: f64 = 1.0;
 /// Massas do carrinho na tecla `M` (kg); a segunda é a do RC 1:10 de série.
 const MASS_PRESETS_KG: [f64; 4] = [0.75, 1.5, 3.0, 6.0];
-/// Placa fixa à frente do carrinho: 1,5 cm de espessura, 12 cm de altura e 30 cm de largura, a
-/// 2 cm da carroceria e com a base a 2 cm do piso, cobrindo a altura do centro da bola.
-const PLATE_THICKNESS_M: f64 = 0.015;
-const PLATE_HEIGHT_M: f64 = 0.12;
-const PLATE_WIDTH_M: f64 = 0.30;
-const PLATE_GAP_M: f64 = 0.02;
-const PLATE_BASE_M: f64 = 0.02;
-/// Posição do carrinho em `BallContactBodies` (os gols vêm depois) e da placa nas formas dele.
+/// Posição do carrinho em `BallContactBodies` (os gols vêm depois). As formas dele são o chassi e,
+/// depois, as peças do implemento.
 const CART_BODY: usize = 0;
-const PLATE_SHAPE: usize = 1;
 
 /// Abre a janela do modo carrinho. Não retorna enquanto a janela estiver aberta.
 pub fn run() {
@@ -70,13 +69,15 @@ pub fn run() {
         .insert_resource(arena_simulation_state())
         .insert_resource(bodies)
         .insert_resource(mode)
+        .insert_resource(ImplementControls::default())
         .insert_resource(GoalState::default())
         .insert_resource(ControlMode::Driving)
-        .add_systems(Startup, (arena::spawn_arena, spawn_scene))
+        .add_systems(Startup, (arena::spawn_arena, spawn_scene, implementos::spawn_visuals.after(spawn_scene)))
         .add_systems(
             FixedUpdate,
             (
                 step_cart,
+                step_implement,
                 sync_cart_body,
                 crate::step_physics_fixed,
                 adopt_cart_contact,
@@ -88,6 +89,7 @@ pub fn run() {
             Update,
             (
                 toggle_control_mode,
+                capture_implement_input,
                 (
                     crate::handle_calibration_inputs,
                     enforce_arena.after(crate::handle_calibration_inputs),
@@ -105,7 +107,7 @@ pub fn run() {
                 crate::draw_room_and_trajectory_gizmos,
                 arena::draw_court_lines,
                 update_cart_visual,
-                update_plate_color,
+                implementos::update_visuals,
                 update_goal_banner,
                 update_hud_visibility,
                 update_cart_hud,
@@ -163,63 +165,89 @@ struct CartMode {
     /// Posições em `MASS_PRESETS_KG` e `PLATE_MATERIALS` (teclas `M` e `N`)
     mass_index: usize,
     material_index: usize,
+    /// Implemento à frente do carrinho (tecla `Tab`)
+    implement: Implement,
+    /// Segundos restantes do aviso de troca recusada (a bola ocupa o lugar do implemento novo)
+    blocked_switch_s: f32,
 }
 
 impl CartMode {
     fn new() -> Self {
-        Self {
-            params: RcCarParams {
-                front_overhang_m: PLATE_GAP_M + PLATE_THICKNESS_M,
-                ..RC_CAR_1_10
-            },
+        let mut mode = Self {
+            params: RC_CAR_1_10,
             car: RcCarState::at(CAR_START.0, CAR_START.1, CAR_START.2),
             paused: false,
             mass_index: 1,
             material_index: 0,
-        }
+            implement: Implement::new(ImplementKind::Plate),
+            blocked_switch_s: 0.0,
+        };
+        mode.refresh_params();
+        mode
     }
 
-    fn plate_material(&self) -> SurfaceMaterial {
+    /// Material das faces de impacto do implemento (tecla `N`).
+    fn strike_material(&self) -> SurfaceMaterial {
         PLATE_MATERIALS[self.material_index]
+    }
+
+    /// Massa e alcance do carrinho com o implemento atual.
+    fn refresh_params(&mut self) {
+        self.params.mass_kg = MASS_PRESETS_KG[self.mass_index] + self.implement.mass_kg;
+        self.params.front_overhang_m = self.implement.front_overhang_m(self.params.length_m * 0.5);
+    }
+
+    /// Inércia de guinada do corpo de contato: a do carrinho mais a do implemento, somada no centro
+    /// das peças.
+    fn yaw_inertia(&self) -> f64 {
+        let (cx, cz) = self.implement.mass_center_xz();
+        self.params.yaw_inertia() + self.implement.mass_kg * (cx * cx + cz * cz)
     }
 }
 
-/// Formas do carrinho que a bola toca, no referencial dele: o chassi inteiro (rodas incluídas) e a
-/// placa à frente.
-fn cart_shapes(params: &RcCarParams, plate_material: SurfaceMaterial) -> [RoundedBox; 2] {
+/// O implemento `kind`, em repouso no carrinho onde ele está, não toca a bola: trocar para ele não
+/// faz o contato começar com a bola já enterrada.
+fn implement_fits(mode: &CartMode, kind: ImplementKind, ball_center: DVec3, ball_radius: f64) -> bool {
+    let shapes: Vec<RoundedBox> =
+        Implement::new(kind).shapes_at(1.0, mode.strike_material());
+    let body = ContactBody::fixed(mode.car.x, mode.car.z, mode.car.yaw, &shapes);
+    body.shapes.iter().all(|s| body.hit(&s.geometry, ball_center, ball_radius).depth < 0.0)
+}
+
+/// Chassi do carrinho que a bola toca, no referencial dele (rodas incluídas).
+fn chassis_shape(params: &RcCarParams) -> RoundedBox {
     let rounding = 0.01;
     let (hl, hh, hw) = (params.length_m * 0.5, params.height_m * 0.5, params.width_m * 0.5);
-    let chassis = RoundedBox {
+    RoundedBox {
         name: "chassi",
         center: DVec3::new(0.0, hh, 0.0),
+        rotation: DQuat::IDENTITY,
         half_extents: DVec3::new(hl - rounding, hh - rounding, hw - rounding),
         rounding,
         material: SURFACE_ABS_PLASTIC,
-    };
-    let half_thickness = PLATE_THICKNESS_M * 0.5;
-    let plate = RoundedBox {
-        name: "placa",
-        center: DVec3::new(hl + PLATE_GAP_M + half_thickness, PLATE_BASE_M + PLATE_HEIGHT_M * 0.5, 0.0),
-        half_extents: DVec3::new(0.0, PLATE_HEIGHT_M * 0.5 - half_thickness, PLATE_WIDTH_M * 0.5 - half_thickness),
-        rounding: half_thickness,
-        material: plate_material,
-    };
-    [chassis, plate]
+    }
+}
+
+/// Formas do carrinho: o chassi e as peças do implemento no início do passo.
+fn cart_shapes(mode: &CartMode) -> Vec<RoundedBox> {
+    let mut shapes = vec![chassis_shape(&mode.params)];
+    shapes.extend(mode.implement.shapes_at_step_start(mode.strike_material()).iter().map(|(s, _)| *s));
+    shapes
 }
 
 /// Corpos da arena: o carrinho primeiro (`CART_BODY`) e os dois gols.
 fn arena_bodies(mode: &CartMode) -> ContactBodies {
-    let (car, p) = (&mode.car, &mode.params);
+    let car = &mode.car;
     let mut bodies = vec![ContactBody::dynamic(
         car.x,
         car.z,
         car.yaw,
-        p.mass_kg,
-        p.yaw_inertia(),
-        &cart_shapes(p, mode.plate_material()),
+        mode.params.mass_kg,
+        mode.yaw_inertia(),
+        &cart_shapes(mode),
     )];
     bodies.extend(goal_bodies());
-    ContactBodies { bodies, last_impact: None }
+    ContactBodies { bodies, ..Default::default() }
 }
 
 /// O corpo do carrinho parte da pose do início do passo, com a velocidade que o carrinho acabou de
@@ -236,8 +264,21 @@ fn sync_body_with_car(body: &mut ContactBody, mode: &CartMode) {
     body.vel = DVec3::new(vx, 0.0, vz);
     body.yaw_rate = if mode.paused { 0.0 } else { car.yaw_rate };
     body.inv_mass = 1.0 / p.mass_kg;
-    body.inv_yaw_inertia = 1.0 / p.yaw_inertia();
-    body.shapes[PLATE_SHAPE].geometry.material = mode.plate_material();
+    body.inv_yaw_inertia = 1.0 / mode.yaw_inertia();
+    // Peças do implemento na pose do início do passo e com o movimento do passo. Outro implemento
+    // (Tab) troca as formas; o mesmo implemento só as move, sem perder o contato em andamento.
+    let parts = mode.implement.shapes_at_step_start(mode.strike_material());
+    let same_parts = body.shapes.len() == parts.len() + 1
+        && body.shapes[1..].iter().zip(&parts).all(|(s, (g, _))| s.geometry.name == g.name);
+    if !same_parts {
+        *body = ContactBody { touched: body.touched, ..ContactBody::dynamic(body.x, body.z, body.yaw, p.mass_kg, mode.yaw_inertia(), &cart_shapes(mode)) };
+        body.vel = DVec3::new(vx, 0.0, vz);
+        body.yaw_rate = if mode.paused { 0.0 } else { car.yaw_rate };
+    }
+    for (shape, (geometry, motion)) in body.shapes[1..].iter_mut().zip(parts) {
+        shape.geometry = geometry;
+        shape.motion = motion;
+    }
     body.touched = false;
 }
 
@@ -293,8 +334,9 @@ struct WheelVisual {
 #[derive(Component)]
 struct CartHud;
 
-#[derive(Component)]
-struct PlateVisual;
+/// Entrada dos implementos entre o `Update` e o passo fixo.
+#[derive(Resource, Default)]
+struct ImplementControls(ImplementInput);
 
 fn spawn_scene(
     mut commands: Commands,
@@ -325,8 +367,6 @@ fn spawn_scene(
         ..default()
     });
     let wheel_mesh = meshes.add(Cylinder::new(wheel_radius, 0.03));
-    let [_, plate_shape] = cart_shapes(p, mode.plate_material());
-    let plate_material = materials.add(plate_look(mode.material_index));
     let half_wheelbase = p.wheelbase_m as f32 * 0.5;
     let half_track = p.track_m as f32 * 0.5;
     commands
@@ -341,20 +381,6 @@ fn spawn_scene(
                 Mesh3d(meshes.add(Cuboid::new(length * 0.55, height * 0.45, width * 0.8))),
                 MeshMaterial3d(shell),
                 Transform::from_xyz(-length * 0.05, wheel_radius + height * 0.5, 0.0),
-            ));
-            car.spawn((
-                Mesh3d(meshes.add(Cuboid::new(
-                    PLATE_THICKNESS_M as f32,
-                    PLATE_HEIGHT_M as f32,
-                    PLATE_WIDTH_M as f32,
-                ))),
-                MeshMaterial3d(plate_material),
-                Transform::from_xyz(
-                    plate_shape.center.x as f32,
-                    plate_shape.center.y as f32,
-                    plate_shape.center.z as f32,
-                ),
-                PlateVisual,
             ));
             for (x, front) in [(half_wheelbase, true), (-half_wheelbase, false)] {
                 for z in [-half_track, half_track] {
@@ -481,6 +507,42 @@ fn step_cart(
     resolve_round_obstacles(&mode.params, &mut mode.car, &POST_OBSTACLES);
 }
 
+/// Passo fixo do implemento com o comando capturado no `Update`, na escala de tempo da bola.
+fn step_implement(
+    time: Res<Time<Fixed>>,
+    sim: Res<RoomSimulationState>,
+    mut controls: ResMut<ImplementControls>,
+    mut mode: ResMut<CartMode>,
+) {
+    let command = controls.0.take_command();
+    let dt = if mode.paused { 0.0 } else { time.delta_secs_f64() * sim.time_scale };
+    mode.implement.step(&command, dt);
+}
+
+/// Eixos dos implementos (`I/K`, `J/L`, `U/O`, `Y/H`) e o gatilho do soco (`F`), só dirigindo.
+fn capture_implement_input(
+    keys: Res<ButtonInput<KeyCode>>,
+    control: Res<ControlMode>,
+    mut controls: ResMut<ImplementControls>,
+) {
+    let driving = *control == ControlMode::Driving;
+    let axis = |positive: KeyCode, negative: KeyCode| {
+        if !driving {
+            return 0.0;
+        }
+        f64::from(u8::from(keys.pressed(positive))) - f64::from(u8::from(keys.pressed(negative)))
+    };
+    controls.0.axes = [
+        axis(KeyCode::KeyI, KeyCode::KeyK),
+        axis(KeyCode::KeyJ, KeyCode::KeyL),
+        axis(KeyCode::KeyU, KeyCode::KeyO),
+        axis(KeyCode::KeyY, KeyCode::KeyH),
+    ];
+    if driving && keys.just_pressed(KeyCode::KeyF) {
+        controls.0.press_punch();
+    }
+}
+
 fn sync_cart_body(mode: Res<CartMode>, mut bodies: ResMut<BallContactBodies>) {
     if let Some(body) = bodies.0.bodies.get_mut(CART_BODY) {
         sync_body_with_car(body, &mode);
@@ -500,13 +562,16 @@ fn register_goals(balls: Query<&ActiveBall>, mut goals: ResMut<GoalState>) {
 }
 
 /// Teclas do modo dirigir: `R` volta o carrinho ao início, `P` pausa tudo, `C` alterna a câmera
-/// lenta (`-` e `+` vêm de `handle_character_shortcuts`, comum aos dois modos), `M` troca a massa e
-/// `N` o material da placa.
+/// lenta (`-` e `+` vêm de `handle_character_shortcuts`, comum aos dois modos), `M` troca a massa,
+/// `N` o material das faces de impacto, `Tab` o implemento e `G` a velocidade do soco.
 fn handle_driving_keys(
     keys: Res<ButtonInput<KeyCode>>,
+    time: Res<Time>,
+    balls: Query<&ActiveBall>,
     mut mode: ResMut<CartMode>,
     mut sim: ResMut<RoomSimulationState>,
 ) {
+    mode.blocked_switch_s = (mode.blocked_switch_s - time.delta_secs()).max(0.0);
     if keys.just_pressed(KeyCode::KeyR) {
         mode.car = RcCarState::at(CAR_START.0, CAR_START.1, CAR_START.2);
     }
@@ -519,43 +584,23 @@ fn handle_driving_keys(
     }
     if keys.just_pressed(KeyCode::KeyM) {
         mode.mass_index = (mode.mass_index + 1) % MASS_PRESETS_KG.len();
-        mode.params.mass_kg = MASS_PRESETS_KG[mode.mass_index];
+        mode.refresh_params();
     }
     if keys.just_pressed(KeyCode::KeyN) {
         mode.material_index = (mode.material_index + 1) % PLATE_MATERIALS.len();
     }
-}
-
-/// Cor e brilho da placa por material, na ordem de `PLATE_MATERIALS`.
-fn plate_look(material_index: usize) -> StandardMaterial {
-    let (color, metallic, roughness) = match material_index {
-        0 => (Color::srgb(0.86, 0.86, 0.80), 0.0, 0.45),
-        1 => (Color::srgb(0.07, 0.07, 0.07), 0.0, 0.95),
-        2 => (Color::srgb(0.55, 0.36, 0.18), 0.0, 0.75),
-        _ => (Color::srgb(0.72, 0.74, 0.77), 0.9, 0.30),
-    };
-    StandardMaterial {
-        base_color: color,
-        metallic,
-        perceptual_roughness: roughness,
-        ..default()
-    }
-}
-
-fn update_plate_color(
-    mode: Res<CartMode>,
-    mut shown: Local<Option<usize>>,
-    plates: Query<&MeshMaterial3d<StandardMaterial>, With<PlateVisual>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-) {
-    if *shown == Some(mode.material_index) {
-        return;
-    }
-    *shown = Some(mode.material_index);
-    for handle in &plates {
-        if let Some(mut material) = materials.get_mut(&handle.0) {
-            *material = plate_look(mode.material_index);
+    if keys.just_pressed(KeyCode::Tab) {
+        let next = mode.implement.kind.next();
+        let fits = balls.single().map_or(true, |ball| implement_fits(&mode, next, ball.kin.pos, ball.profile.radius));
+        if fits {
+            mode.implement = Implement::new(next);
+            mode.refresh_params();
+        } else {
+            mode.blocked_switch_s = 2.0;
         }
+    }
+    if keys.just_pressed(KeyCode::KeyG) {
+        mode.implement.punch_speed_index = (mode.implement.punch_speed_index + 1) % PUNCH_SPEEDS_M_S.len();
     }
 }
 
@@ -621,7 +666,8 @@ fn impact_line(impact: Option<BodyImpact>) -> String {
     };
     format!(
         "Ultimo impacto ({}): angulo {:.0} graus | v rel {:.1} m/s (normal {:.1}) | contato {:.1} ms | \
-         compressao {:.1} cm\nBola sai a {:.1} m/s, {:.0} rpm | reacao no corpo: {:.2} m/s, impulso {:.2} N.s",
+         compressao {:.1} cm\nBola sai a {:.1} m/s, {:.0} rpm | reacao no corpo: {:.2} m/s, impulso {:.2} N.s | \
+         atuador {:.2} J",
         i.shape,
         i.incidence_deg,
         i.relative_speed,
@@ -632,7 +678,29 @@ fn impact_line(impact: Option<BodyImpact>) -> String {
         i.ball_exit_spin_rpm,
         i.body_delta_v,
         i.impulse_on_body.x.hypot(i.impulse_on_body.z),
+        i.actuator_work_j,
     )
+}
+
+/// Linha do HUD com os comandos e as juntas do implemento atual.
+fn implement_line(implement: &Implement) -> String {
+    let deg = |i: usize| implement.joints[i].q.to_degrees();
+    match implement.kind {
+        ImplementKind::Plate => "Placa fixa: sem comandos".into(),
+        ImplementKind::Punch => format!(
+            "F: soco | G: velocidade {:.0} m/s | curso {:.0} cm",
+            PUNCH_SPEEDS_M_S[implement.punch_speed_index],
+            implement.joints[0].q * 100.0
+        ),
+        ImplementKind::Blade => format!("I/K: inclinacao {:+.0} graus | J/L: angulo {:+.0} graus", deg(1), deg(0)),
+        ImplementKind::Excavator => format!(
+            "J/L: giro {:+.0} | I/K: lanca {:+.0} | U/O: braco {:+.0} | Y/H: cacamba {:+.0} (graus)",
+            deg(0),
+            deg(1),
+            deg(2),
+            deg(3)
+        ),
+    }
 }
 
 fn update_cart_hud(
@@ -673,7 +741,8 @@ fn update_cart_hud(
             "MODO CARRINHO - RC 1:10 | Enter: lancador | FPS {fps:.0}{}\n\
              Velocidade [C: 1x/0.25x | - / +]: {:.2}x{}\n\
              Carrinho: {:.1} km/h ({:.2} m/s) | Direcao: {:+.0} graus\n\
-             Massa [M]: {:.2} kg | Placa [N]: {} (coeficientes hipoteticos, sem medicao)\n\
+             Implemento [Tab]: {}{} | Massa [M]: {:.2} kg | Faces [N]: {} (coeficientes hipoteticos, sem medicao)\n\
+             {}\n\
              {impact}\n\
              {score}\n\
              W/S ou setas: acelera, freia e re | A/D: direcao | Espaco: freio de mao | R: reinicia | P: pausa\n\
@@ -684,8 +753,11 @@ fn update_cart_hud(
             car.speed() * 3.6,
             car.forward_speed,
             car.steer_angle.to_degrees(),
+            mode.implement.kind.label(),
+            if mode.blocked_switch_s > 0.0 { "  [TAB RECUSADO: a bola esta no lugar do proximo implemento]" } else { "" },
             mode.params.mass_kg,
-            mode.plate_material().name,
+            mode.strike_material().name,
+            implement_line(&mode.implement),
         ),
     };
 }
@@ -693,9 +765,10 @@ fn update_cart_hud(
 #[cfg(test)]
 mod tests {
     use super::{
-        ARENA_BOUNDS, CART_BODY, CartMode, GoalState, adopt_contact, arena_bodies, arena_simulation_state,
-        enforce_arena_rules, sync_body_with_car,
+        ARENA_BOUNDS, CART_BODY, CartMode, GoalState, MASS_PRESETS_KG, adopt_contact, arena_bodies,
+        arena_simulation_state, enforce_arena_rules, implement_fits, sync_body_with_car,
     };
+    use crate::physics::implements::{Implement, ImplementKind};
     use crate::physics::{
         body_contact::ContactBodies,
         interactor::InteractorTool,
@@ -707,6 +780,37 @@ mod tests {
             step_ball_with_bodies, step_single_ball,
         },
     };
+
+    /// Trocar o implemento troca as formas do corpo, a massa e o alcance do carrinho; com o mesmo
+    /// implemento, a sincronização só move as peças e não perde o contato em andamento.
+    #[test]
+    fn trocar_implemento_troca_formas_massa_e_alcance() {
+        let mut modo = CartMode::new();
+        let mut corpo = arena_bodies(&modo).bodies.swap_remove(CART_BODY);
+        assert_eq!(corpo.shapes.len(), 2);
+        assert!((modo.params.front_overhang_m - 0.035).abs() < 1e-12, "a placa deveria passar 3,5 cm: {}", modo.params.front_overhang_m);
+        modo.implement = Implement::new(ImplementKind::Excavator);
+        modo.refresh_params();
+        sync_body_with_car(&mut corpo, &modo);
+        assert_eq!(corpo.shapes.len(), 1 + modo.implement.parts.len());
+        assert!((modo.params.mass_kg - (MASS_PRESETS_KG[1] + 0.6)).abs() < 1e-12);
+        assert!(modo.params.front_overhang_m > 0.2, "a escavadeira alcança mais longe: {}", modo.params.front_overhang_m);
+        corpo.shapes[3].contact = Some(Default::default());
+        sync_body_with_car(&mut corpo, &modo);
+        assert!(corpo.shapes[3].contact.is_some(), "a sincronização perdeu o contato em andamento");
+    }
+
+    /// Com a bola parada encostada na placa, a escavadeira nasceria com a caçamba dentro dela:
+    /// a troca é recusada. Com a bola longe, a troca passa.
+    #[test]
+    fn tab_recusa_implemento_que_nasceria_dentro_da_bola() {
+        let modo = CartMode::new();
+        let r = CANONICAL_FOOTBALL.radius;
+        let encostada = DVec3::new(modo.car.x + 0.26 + r + 0.002, r, 0.0);
+        assert!(implement_fits(&modo, ImplementKind::Plate, encostada, r));
+        assert!(!implement_fits(&modo, ImplementKind::Excavator, encostada, r));
+        assert!(implement_fits(&modo, ImplementKind::Excavator, DVec3::new(modo.car.x + 3.0, r, 0.0), r));
+    }
 
     fn estado(c: &RcCarState) -> [f64; 7] {
         [c.x, c.z, c.yaw, c.forward_speed, c.lateral_speed, c.yaw_rate, c.steer_angle]

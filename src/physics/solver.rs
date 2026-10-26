@@ -1,6 +1,6 @@
 use std::f64::consts::PI;
 
-use super::body_contact::{BodyImpact, ContactBodies, ContactBody, ShapeContact, ShapeHit};
+use super::body_contact::{BodyImpact, BodyShape, ContactBodies, ContactBody, ShapeContact, ShapeHit};
 use super::math::{DQuat, DVec3};
 use super::profile::*;
 
@@ -1586,9 +1586,10 @@ fn integrate_contacts(
     (count > 0 || bodies_touching, elapsed)
 }
 
-/// Velocidade da bola no ponto mais próximo da forma, relativa ao ponto do corpo ali.
-fn relative_velocity_at(kin: &BallKinematics, radius: f64, body: &ContactBody, hit: &ShapeHit) -> DVec3 {
-    kin.vel + kin.omega.cross(-hit.normal * radius) - body.point_velocity(hit.point)
+/// Velocidade da bola no ponto mais próximo da forma, relativa ao ponto da forma ali (o corpo mais
+/// o movimento próprio da forma).
+fn relative_velocity_at(kin: &BallKinematics, radius: f64, body: &ContactBody, shape: &BodyShape, hit: &ShapeHit) -> DVec3 {
+    kin.vel + kin.omega.cross(-hit.normal * radius) - body.shape_point_velocity(shape, hit.point)
 }
 
 /// Um corpo tocado começa o contato no micro-passo em que a bola o penetra.
@@ -1600,7 +1601,7 @@ fn join_touched_shapes(profile: &BallProfile, kin: &BallKinematics, bodies: &mut
             }
             let hit = body.hit(&body.shapes[k].geometry, kin.pos, profile.radius);
             if hit.depth > 0.0 {
-                let relative_velocity_in = relative_velocity_at(kin, profile.radius, body, &hit);
+                let relative_velocity_in = relative_velocity_at(kin, profile.radius, body, &body.shapes[k], &hit);
                 body.shapes[k].contact = Some(ShapeContact {
                     relative_velocity_in,
                     normal_in: hit.normal,
@@ -1614,7 +1615,7 @@ fn join_touched_shapes(profile: &BallProfile, kin: &BallKinematics, bodies: &mut
 
 /// Encerra os contatos em que a bola já saiu da forma e se afasta dela, e registra o impacto.
 fn release_separated_shapes(profile: &BallProfile, kin: &BallKinematics, bodies: &mut ContactBodies) {
-    let ContactBodies { bodies, last_impact } = bodies;
+    let ContactBodies { bodies, last_impact, .. } = bodies;
     for body in bodies.iter_mut() {
         for k in 0..body.shapes.len() {
             let Some(contact) = body.shapes[k].contact else {
@@ -1627,7 +1628,7 @@ fn release_separated_shapes(profile: &BallProfile, kin: &BallKinematics, bodies:
                 body.shapes[k].contact = None;
                 continue;
             }
-            let v_n = relative_velocity_at(kin, profile.radius, body, &hit).dot(hit.normal);
+            let v_n = relative_velocity_at(kin, profile.radius, body, &body.shapes[k], &hit).dot(hit.normal);
             if hit.depth > 0.0 || v_n < 0.0 || contact.timer <= 0.0 {
                 continue;
             }
@@ -1650,6 +1651,7 @@ fn release_separated_shapes(profile: &BallProfile, kin: &BallKinematics, bodies:
                 ball_exit_spin_rpm: kin.omega.length() * 60.0 / (2.0 * PI),
                 impulse_on_body: j,
                 body_delta_v: j.x.hypot(j.z) * body.inv_mass,
+                actuator_work_j: contact.actuator_work,
             });
             body.shapes[k].contact = None;
         }
@@ -1682,7 +1684,8 @@ fn shape_forces_first_half(
             let geometry = body.shapes[k].geometry;
             let hit = body.hit(&geometry, kin.pos, profile.radius);
             let n = hit.normal;
-            let v_rel = relative_velocity_at(kin, profile.radius, body, &hit);
+            let v_rel = relative_velocity_at(kin, profile.radius, body, &body.shapes[k], &hit);
+            let v_actuated = body.actuated_velocity(&body.shapes[k], hit.point);
             let v_n = v_rel.dot(n);
             let v_rel_t = v_rel - n * v_n;
             let v_t_mag = v_rel_t.length();
@@ -1720,6 +1723,10 @@ fn shape_forces_first_half(
             };
             let f_contact = n * f_normal + contact.f_tangent;
             contact.impulse_on_body -= f_contact * (0.5 * dt_micro);
+            // Potência do atuador: força na bola vezes a velocidade que ele dá à peça (TASK-RF-004).
+            let work = f_contact.dot(v_actuated) * (0.5 * dt_micro);
+            contact.actuator_work += work;
+            bodies.actuator_work_j += work;
             force_on_ball += f_contact;
             torque_on_ball += (-n * profile.radius).cross(f_contact);
             force_on_body -= f_contact;
@@ -1735,6 +1742,7 @@ fn shape_forces_first_half(
         body.vel += accel * (0.5 * dt_micro);
         body.yaw_rate += torque_on_body * body.inv_yaw_inertia * dt_micro;
         body.yaw += body.yaw_rate * dt_micro;
+        body.advance_shapes(dt_micro);
     }
     (force_on_ball, torque_on_ball)
 }
@@ -1766,7 +1774,8 @@ fn shape_forces_second_half(
             let geometry = body.shapes[k].geometry;
             let hit = body.hit(&geometry, kin.pos, profile.radius);
             let n = hit.normal;
-            let v_n_half = (v_half - body.point_velocity(hit.point)).dot(n);
+            let v_n_half = (v_half - body.shape_point_velocity(&body.shapes[k], hit.point)).dot(n);
+            let v_actuated = body.actuated_velocity(&body.shapes[k], hit.point);
             let Some(contact) = body.shapes[k].contact.as_mut() else {
                 continue;
             };
@@ -1785,6 +1794,9 @@ fn shape_forces_second_half(
             contact.peak_accel_g = contact.peak_accel_g.max((f_spring / profile.mass) / 9.80665);
             let f_contact = n * (f_spring + support) + contact.f_tangent;
             contact.impulse_on_body -= f_contact * (0.5 * dt_micro);
+            let work = f_contact.dot(v_actuated) * (0.5 * dt_micro);
+            contact.actuator_work += work;
+            bodies.actuator_work_j += work;
             contact.timer += dt_micro;
             gpu_deform.register_contact(n, profile.radius, delta_1);
             force_on_ball += f_contact;
@@ -2523,6 +2535,7 @@ mod testes_contato_com_corpos {
         RoundedBox {
             name: "placa",
             center: DVec3::new(0.0, ALTURA, 0.0),
+            rotation: DQuat::IDENTITY,
             half_extents: DVec3::new(0.0, 0.0525, 0.1425),
             rounding: 0.0075,
             material,
@@ -2539,12 +2552,14 @@ mod testes_contato_com_corpos {
         let chassi = RoundedBox {
             name: "chassi",
             center: DVec3::new(0.0, 0.065, 0.0),
+            rotation: DQuat::IDENTITY,
             half_extents: DVec3::new(0.215, 0.045, 0.09),
             rounding: 0.01,
             material: SURFACE_ABS_PLASTIC,
         };
         let placa = RoundedBox {
             center: DVec3::new(0.2525, 0.08, 0.0),
+            rotation: DQuat::IDENTITY,
             ..placa(SURFACE_ABS_PLASTIC)
         };
         let inercia = massa * (0.45 * 0.45 + 0.20 * 0.20) / 12.0;
@@ -2568,7 +2583,7 @@ mod testes_contato_com_corpos {
                 kin: BallKinematics::new(pos, vel, DVec3::ZERO),
                 cond: BallCondition::from_profile(&CANONICAL_FOOTBALL, 42),
                 def: BallGpuDeformation::default(),
-                corpos: ContactBodies { bodies: vec![corpo], last_impact: None },
+                corpos: ContactBodies { bodies: vec![corpo], ..Default::default() },
                 planos: Vec::new(),
                 ambiente: vacuo(),
             }
@@ -2736,6 +2751,7 @@ mod testes_contato_com_corpos {
         let trave = RoundedBox {
             name: "trave",
             center: DVec3::new(0.0, ALTURA, 0.0),
+            rotation: DQuat::IDENTITY,
             half_extents: DVec3::new(0.0, 1.0, 0.0),
             rounding: 0.04,
             material: SURFACE_GOAL_POST,
@@ -2805,7 +2821,7 @@ mod testes_contato_com_corpos {
         let (mut da, mut db) = (BallGpuDeformation::default(), BallGpuDeformation::default());
         let mut longe = ContactBodies {
             bodies: vec![ContactBody::fixed(-20.0, -10.0, 0.0, &[placa(SURFACE_ABS_PLASTIC)])],
-            last_impact: None,
+            ..Default::default()
         };
         for _ in 0..2 * 960 {
             step_single_ball(&CANONICAL_FOOTBALL, &mut a, &mut ca, &mut da, &planos, &ambiente, DT, true);
@@ -2901,5 +2917,303 @@ mod testes_contato_com_corpos {
     fn varredura_completa_sem_ganho_de_energia() {
         let ganhos = ganhos_de_energia(1200);
         assert!(ganhos.is_empty(), "{} de 1.200 cenas ganharam energia: {:?}", ganhos.len(), &ganhos[..ganhos.len().min(8)]);
+    }
+}
+
+/// TASK-RF-004: a bola contra os implementos do carrinho, peças movidas por atuador cinemático.
+#[cfg(test)]
+mod testes_implementos {
+    use super::*;
+    use crate::physics::body_contact::{ContactBodies, ContactBody, RoundedBox, SURFACE_ABS_PLASTIC};
+    use crate::physics::implements::{Implement, ImplementCommand, ImplementKind, PUNCH_SPEEDS_M_S};
+    use crate::physics::profile::CANONICAL_FOOTBALL;
+
+    const TICK: f64 = 1.0 / 240.0;
+    const R: f64 = CANONICAL_FOOTBALL.radius;
+
+    fn vacuo() -> FluidEnvironment {
+        FluidEnvironment {
+            air_density: 0.0,
+            gravity: DVec3::ZERO,
+            ..Default::default()
+        }
+    }
+
+    /// Carrinho 1:10 com o implemento: chassi de 45 × 20 × 12 cm mais as peças. `massa = None`
+    /// faz um carrinho de massa infinita, que anda na velocidade dada sem sentir a bola.
+    fn carrinho(implemento: &Implement, massa: Option<f64>) -> ContactBody {
+        let chassi = RoundedBox {
+            name: "chassi",
+            center: DVec3::new(0.0, 0.06, 0.0),
+            rotation: DQuat::IDENTITY,
+            half_extents: DVec3::new(0.215, 0.05, 0.09),
+            rounding: 0.01,
+            material: SURFACE_ABS_PLASTIC,
+        };
+        let mut formas = vec![chassi];
+        formas.extend(implemento.shapes_at_step_start(SURFACE_ABS_PLASTIC).iter().map(|(s, _)| *s));
+        match massa {
+            Some(m) => ContactBody::dynamic(0.0, 0.0, 0.0, m, m * (0.45 * 0.45 + 0.2 * 0.2) / 12.0, &formas),
+            None => ContactBody::fixed(0.0, 0.0, 0.0, &formas),
+        }
+    }
+
+    struct Cena {
+        kin: BallKinematics,
+        cond: BallCondition,
+        def: BallGpuDeformation,
+        corpos: ContactBodies,
+        implemento: Implement,
+        planos: Vec<CollisionPlane>,
+        ambiente: FluidEnvironment,
+    }
+
+    impl Cena {
+        fn nova(implemento: Implement, massa: Option<f64>, bola: DVec3) -> Self {
+            Self {
+                kin: BallKinematics::new(bola, DVec3::ZERO, DVec3::ZERO),
+                cond: BallCondition::from_profile(&CANONICAL_FOOTBALL, 42),
+                def: BallGpuDeformation::default(),
+                corpos: ContactBodies { bodies: vec![carrinho(&implemento, massa)], ..Default::default() },
+                implemento,
+                planos: Vec::new(),
+                ambiente: vacuo(),
+            }
+        }
+
+        /// Um passo fixo do modo carrinho: implemento, formas do início do passo e 4 subpassos.
+        fn passo(&mut self, comando: &ImplementCommand) {
+            self.implemento.step(comando, TICK);
+            let corpo = &mut self.corpos.bodies[0];
+            for (forma, (geometria, movimento)) in corpo.shapes[1..].iter_mut().zip(self.implemento.shapes_at_step_start(SURFACE_ABS_PLASTIC)) {
+                forma.geometry = geometria;
+                forma.motion = movimento;
+            }
+            for _ in 0..4 {
+                step_ball_with_bodies(
+                    &CANONICAL_FOOTBALL,
+                    &mut self.kin,
+                    &mut self.cond,
+                    &mut self.def,
+                    &self.planos,
+                    &mut self.corpos,
+                    &self.ambiente,
+                    TICK / 4.0,
+                    true,
+                );
+            }
+        }
+
+        /// Ajusta as juntas segurando o comando por `segundos`, antes de soltar a bola.
+        fn posicionar(&mut self, eixos: [f64; 4], segundos: f64) {
+            for _ in 0..(segundos / TICK).round() as usize {
+                self.implemento.step(&ImplementCommand { axes: eixos, punch: false }, TICK);
+            }
+            self.implemento.step(&ImplementCommand::default(), TICK);
+            self.corpos.bodies[0] = carrinho(&self.implemento, None);
+        }
+
+        fn momento_horizontal(&self) -> (f64, f64) {
+            let m = CANONICAL_FOOTBALL.mass;
+            self.corpos.bodies.iter().filter(|c| c.inv_mass > 0.0).fold(
+                (m * self.kin.vel.x, m * self.kin.vel.z),
+                |(px, pz), c| (px + c.vel.x / c.inv_mass, pz + c.vel.z / c.inv_mass),
+            )
+        }
+
+        /// Energia mecânica da bola mais a cinética do carrinho, menos o trabalho dos atuadores (J).
+        fn energia_sem_atuador(&self) -> f64 {
+            let p = &CANONICAL_FOOTBALL;
+            let g = -self.ambiente.gravity.y;
+            let bola = 0.5 * p.mass * self.kin.vel.length_squared()
+                + 0.5 * p.inertia * self.kin.omega.length_squared()
+                + p.mass * g * (self.kin.pos.y - p.radius);
+            let corpos = self.corpos.bodies.iter().filter(|c| c.inv_mass > 0.0).fold(0.0, |e, c| {
+                e + 0.5 * c.vel.length_squared() / c.inv_mass + 0.5 * c.yaw_rate * c.yaw_rate / c.inv_yaw_inertia
+            });
+            bola + corpos - self.corpos.actuator_work_j
+        }
+    }
+
+    fn socar() -> ImplementCommand {
+        ImplementCommand { punch: true, ..Default::default() }
+    }
+
+    /// Bola parada diante do punho do pistão, à altura dele.
+    fn diante_do_punho() -> DVec3 {
+        DVec3::new(0.29 + 0.05 + R + 0.01, 0.11, 0.0)
+    }
+
+    #[test]
+    fn momento_conservado_com_peca_em_movimento() {
+        let mut cena = Cena::nova(Implement::new(ImplementKind::Punch), Some(1.75), diante_do_punho());
+        cena.implemento.punch_speed_index = 3;
+        let antes = cena.momento_horizontal();
+        cena.passo(&socar());
+        for _ in 0..120 {
+            cena.passo(&ImplementCommand::default());
+        }
+        let impacto = cena.corpos.last_impact.expect("o soco não pegou a bola");
+        let depois = cena.momento_horizontal();
+        let erro = (depois.0 - antes.0).hypot(depois.1 - antes.1);
+        assert!(erro < 1e-9 * (1.0 + depois.0.abs()), "momento antes {antes:?}, depois {depois:?}");
+        assert!(cena.kin.vel.x > 0.0 && cena.corpos.bodies[0].vel.x < 0.0, "sem recuo do carrinho: {impacto:?}");
+    }
+
+    #[test]
+    fn soco_mais_rapido_lanca_mais_rapido() {
+        let mut anterior = (0.0, f64::INFINITY);
+        for indice in 0..PUNCH_SPEEDS_M_S.len() {
+            let mut cena = Cena::nova(Implement::new(ImplementKind::Punch), None, diante_do_punho());
+            cena.implemento.punch_speed_index = indice;
+            cena.passo(&socar());
+            for _ in 0..120 {
+                cena.passo(&ImplementCommand::default());
+            }
+            let impacto = cena.corpos.last_impact.expect("o soco não pegou a bola");
+            let saida = cena.kin.vel.x;
+            assert!(saida > anterior.0 && impacto.duration_s < anterior.1, "a {} m/s: {saida:.3} m/s, {:.2} ms; antes {anterior:?}", PUNCH_SPEEDS_M_S[indice], impacto.duration_s * 1e3);
+            assert!(impacto.actuator_work_j > 0.0, "o atuador não trabalhou: {impacto:?}");
+            anterior = (saida, impacto.duration_s);
+        }
+    }
+
+    /// Invariância de Galileu: o punho a 4 m/s contra a bola parada dá o mesmo rebote, relativo ao
+    /// punho, que a bola a 4 m/s contra o punho parado. Só fecha se o contato enxerga a velocidade
+    /// da peça, não só a do carrinho.
+    #[test]
+    fn soco_e_bola_contra_punho_parado_dao_o_mesmo_rebote() {
+        let mut socando = Cena::nova(Implement::new(ImplementKind::Punch), None, diante_do_punho());
+        socando.implemento.punch_speed_index = 1;
+        let v = PUNCH_SPEEDS_M_S[1];
+        socando.passo(&socar());
+        while socando.corpos.last_impact.is_none() {
+            socando.passo(&ImplementCommand::default());
+        }
+        let rebote_socando = socando.kin.vel.x - v;
+
+        let mut parado = Cena::nova(Implement::new(ImplementKind::Punch), None, diante_do_punho());
+        parado.kin.vel = DVec3::new(-v, 0.0, 0.0);
+        while parado.corpos.last_impact.is_none() {
+            parado.passo(&ImplementCommand::default());
+        }
+        let rebote_parado = parado.kin.vel.x;
+        assert!(
+            (rebote_socando - rebote_parado).abs() < 0.01 * rebote_parado,
+            "rebote relativo ao punho: socando {rebote_socando:.4} m/s, parado {rebote_parado:.4} m/s"
+        );
+        let entrada = socando.corpos.last_impact.map(|i| i.approach_speed).unwrap_or_default();
+        assert!((entrada - v).abs() < 0.05 * v, "o contato viu a bola entrar a {entrada:.3} m/s");
+    }
+
+    #[test]
+    fn angulo_da_lamina_desvia_a_bola() {
+        let desvio = |eixo_angulo: f64| {
+            let lamina = Implement::new(ImplementKind::Blade);
+            let mut cena = Cena::nova(lamina, None, DVec3::new(0.8, 0.09, 0.0));
+            cena.posicionar([0.0, eixo_angulo, 0.0, 0.0], 0.4);
+            cena.kin.vel = DVec3::new(-5.0, 0.0, 0.0);
+            for _ in 0..120 {
+                cena.passo(&ImplementCommand::default());
+            }
+            assert!(cena.corpos.last_impact.is_some(), "a bola não bateu na lâmina");
+            cena.kin.vel.z
+        };
+        let (direita, reta, esquerda) = (desvio(-1.0), desvio(0.0), desvio(1.0));
+        assert!(direita > reta + 0.5 && esquerda < reta - 0.5, "desvios: direita {direita:.3}, reta {reta:.3}, esquerda {esquerda:.3}");
+    }
+
+    #[test]
+    fn lamina_inclinada_levanta_a_bola() {
+        let altura = |inclinacao: f64| {
+            let lamina = Implement::new(ImplementKind::Blade);
+            let mut cena = Cena::nova(lamina, None, DVec3::new(0.9, R, 0.0));
+            cena.planos = CollisionPlane::flat_ground(SURFACE_RIGID_CONCRETE).to_vec();
+            cena.ambiente = FluidEnvironment::default();
+            cena.posicionar([inclinacao, 0.0, 0.0, 0.0], 0.9);
+            cena.kin.is_grounded = true;
+            cena.corpos.bodies[0].vel = DVec3::new(3.0, 0.0, 0.0);
+            let mut maior = 0.0_f64;
+            for _ in 0..240 {
+                cena.passo(&ImplementCommand::default());
+                maior = maior.max(cena.kin.pos.y);
+            }
+            maior
+        };
+        let (rampa, em_pe) = (altura(1.0), altura(0.0));
+        assert!(rampa > em_pe + 0.03, "inclinada a bola subiu a {rampa:.3} m; em pé, {em_pe:.3} m");
+    }
+
+    /// Mesma sequência pseudoaleatória (xorshift) das varreduras anteriores.
+    struct Gerador(u64);
+
+    impl Gerador {
+        fn proximo(&mut self) -> f64 {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 7;
+            self.0 ^= self.0 << 17;
+            (self.0 >> 11) as f64 / (1u64 << 53) as f64
+        }
+    }
+
+    /// Carrinho livre com um implemento mexendo as juntas ao acaso, e a bola parada ou rolando à
+    /// frente dele, na arena: `(caso, passo, J antes, J depois)` do primeiro ganho.
+    fn ganhos_com_atuador(n: usize) -> Vec<(usize, usize, f64, f64)> {
+        let mut g = Gerador(0x9E37_79B9_7F4A_7C15);
+        let (mut ganhos, mut tocaram) = (Vec::new(), 0);
+        for caso in 1..=n {
+            let tipo = [ImplementKind::Punch, ImplementKind::Blade, ImplementKind::Excavator][(g.proximo() * 3.0) as usize];
+            let mut implemento = Implement::new(tipo);
+            implemento.punch_speed_index = (g.proximo() * 4.0) as usize;
+            let massa = [0.75, 1.5, 3.0, 6.0][(g.proximo() * 4.0) as usize] + implemento.mass_kg;
+            // A bola começa fora de todas as peças, com folga de 1 cm.
+            let corpo = carrinho(&implemento, None);
+            let bola = loop {
+                let candidata = DVec3::new(0.3 + 0.6 * g.proximo(), R, 0.4 * g.proximo() - 0.2);
+                if corpo.shapes.iter().all(|s| corpo.hit(&s.geometry, candidata, R).depth < -0.01) {
+                    break candidata;
+                }
+            };
+            let mut cena = Cena::nova(implemento, Some(massa), bola);
+            cena.planos = CollisionPlane::room_box(44.0, 8.0, 24.0, SURFACE_RIGID_CONCRETE).to_vec();
+            cena.ambiente = FluidEnvironment::default();
+            cena.kin.is_grounded = true;
+            cena.kin.vel = DVec3::new(-2.0 * g.proximo(), 0.0, g.proximo() - 0.5);
+            cena.corpos.bodies[0].vel = DVec3::new(3.0 * g.proximo(), 0.0, 0.0);
+            let mut fora = cena.energia_sem_atuador();
+            let mut eixos = [0.0; 4];
+            for passo in 0..480 {
+                if passo % 40 == 0 {
+                    eixos = [0; 4].map(|_| (g.proximo() * 3.0).floor() - 1.0);
+                }
+                let comando = ImplementCommand { axes: eixos, punch: passo % 120 == 0 };
+                cena.passo(&comando);
+                if cena.cond.in_continuous_contact() || cena.corpos.any_contact() {
+                    continue;
+                }
+                let e = cena.energia_sem_atuador();
+                if e > fora + 0.02 * fora.abs() + 0.005 {
+                    ganhos.push((caso, passo, fora, e));
+                    break;
+                }
+                fora = e;
+            }
+            tocaram += usize::from(cena.corpos.last_impact.is_some());
+        }
+        assert!(tocaram * 2 > n, "só {tocaram} de {n} cenas tiveram impacto: a varredura não testa o contato");
+        ganhos
+    }
+
+    #[test]
+    fn varredura_sem_ganho_alem_do_atuador() {
+        let ganhos = ganhos_com_atuador(60);
+        assert!(ganhos.is_empty(), "{} de 60 cenas ganharam energia além do atuador: {:?}", ganhos.len(), &ganhos[..ganhos.len().min(8)]);
+    }
+
+    #[test]
+    #[ignore = "varredura completa de 600 cenas: cargo test -- --ignored"]
+    fn varredura_completa_sem_ganho_alem_do_atuador() {
+        let ganhos = ganhos_com_atuador(600);
+        assert!(ganhos.is_empty(), "{} de 600 cenas ganharam energia além do atuador: {:?}", ganhos.len(), &ganhos[..ganhos.len().min(8)]);
     }
 }
