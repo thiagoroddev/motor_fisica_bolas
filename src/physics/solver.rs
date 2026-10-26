@@ -1484,6 +1484,38 @@ pub fn step_single_ball(
             .first()
             .map(|p| &p.material)
             .unwrap_or(&SURFACE_RIGID_CONCRETE);
+        // A bola rolando também encontra as paredes (TASK-BG-002): rola até o toque e segue o
+        // mesmo encontro da bola no ar.
+        if let Some((toi, wall_idx)) = earliest_wall_contact(kin, profile.radius, planes, dt) {
+            step_ground_rolling_and_sleep(profile, kin, condition, floor_mat, env, toi);
+            if kin.is_sleeping {
+                return;
+            }
+            kin.is_grounded = false;
+            let rest = match begin_plane_encounter(
+                profile,
+                kin,
+                condition,
+                gpu_deform,
+                &planes[wall_idx],
+                wall_idx,
+                env,
+                dt - toi,
+                use_continuous_contact,
+            ) {
+                PlaneEncounter::Stop => return,
+                PlaneEncounter::ContinueWith(rest) => rest,
+                PlaneEncounter::Advance => dt - toi,
+            };
+            // Saiu da parede rente ao piso: volta a rolar no que sobra do passo. Se o atrito com
+            // a parede a lançou para cima, o ramo do ar segue no próximo passo.
+            if kin.vel.y.abs() <= profile.sleep_velocity_threshold {
+                kin.vel.y = 0.0;
+                kin.is_grounded = true;
+                step_ground_rolling_and_sleep(profile, kin, condition, floor_mat, env, rest);
+            }
+            return;
+        }
         step_ground_rolling_and_sleep(profile, kin, condition, floor_mat, env, dt);
         return;
     }
@@ -1573,83 +1605,154 @@ pub fn step_single_ball(
                     remaining_dt - earliest_toi,
                 );
                 break;
-            } else if use_continuous_contact {
-                // Posiciona exatamente na superfície de contato (sem empurrar para fora) para iniciar a compressão
-                if dist > profile.radius {
-                    kin.pos -= n * (dist - profile.radius);
-                }
-                condition.in_continuous_contact = true;
-                condition.contact_plane_idx = p_idx;
-                condition.contact_timer = 0.0;
-                condition.contact_approach_speed = v_n_approach;
-                condition.contact_max_delta = (profile.radius - (n.dot(kin.pos) - plane.offset)).max(0.0);
-                condition.contact_peak_accel_g = 0.0;
-
-                let rem_contact_dt = remaining_dt - earliest_toi;
-                if rem_contact_dt > 1e-7 {
-                    let (active, used_dt) = step_continuous_plane_contact(
-                        profile,
-                        kin,
-                        condition,
-                        gpu_deform,
-                        plane,
-                        env,
-                        rem_contact_dt,
-                    );
-                    if active {
-                        break;
-                    }
-                    remaining_dt = (rem_contact_dt - used_dt).max(0.0);
-                    continue;
-                }
-                break;
             } else {
-                if dist < profile.radius {
-                    kin.pos += n * (profile.radius - dist + 1e-6);
-                }
-                kin.is_grounded = false;
-                let e_n =
-                    compute_effective_cor(profile, condition, &plane.material, v_n_approach);
-                let mu_s = 0.5 * (profile.static_friction_base + plane.material.mu_static);
-                let mu_k = 0.5 * (profile.kinetic_friction_base + plane.material.mu_kinetic);
-                let e_t = profile.tangential_restitution * plane.material.tangential_retention;
-                let lever_arm_b = -n * profile.radius;
-
-                let (_, _, delta_max) = resolve_oblique_impact(
+                match begin_plane_encounter(
                     profile,
                     kin,
                     condition,
                     gpu_deform,
-                    n,
-                    lever_arm_b,
-                    DVec3::ZERO,
-                    0.0,
-                    e_n,
-                    mu_s,
-                    mu_k,
-                    e_t,
-                );
-                let v_out = kin.vel.dot(n).max(0.0);
-                condition.last_contact_duration = profile.typical_contact_time;
-                condition.last_impact_speed = v_n_approach;
-                condition.last_rebound_speed = v_out;
-                condition.last_effective_cor = if v_n_approach > 1e-4 {
-                    v_out / v_n_approach
-                } else {
-                    e_n
-                };
-                condition.last_max_compression = delta_max;
-                condition.last_peak_accel_g =
-                    ((profile.mass * (v_n_approach + v_out) / profile.typical_contact_time.max(1e-4))
-                        / profile.mass)
-                        / 9.80665;
-                if p_idx == 0 && v_n_approach > 0.20 {
-                    condition.completed_bounce_count += 1;
+                    plane,
+                    p_idx,
+                    env,
+                    remaining_dt - earliest_toi,
+                    use_continuous_contact,
+                ) {
+                    PlaneEncounter::Stop => break,
+                    PlaneEncounter::ContinueWith(rest) => {
+                        remaining_dt = rest;
+                        continue;
+                    }
+                    PlaneEncounter::Advance => {}
                 }
             }
         }
 
         remaining_dt -= earliest_toi;
+    }
+}
+
+/// Primeiro toque, dentro de `dt`, da bola rolando numa parede (plano de normal quase horizontal).
+fn earliest_wall_contact(
+    kin: &BallKinematics,
+    radius: f64,
+    planes: &[CollisionPlane],
+    dt: f64,
+) -> Option<(f64, usize)> {
+    planes
+        .iter()
+        .enumerate()
+        .filter(|(_, plane)| plane.normal.y.abs() < 0.5)
+        .filter_map(|(idx, plane)| {
+            analytical_toi_sphere_plane(kin.pos, kin.vel, radius, plane, dt).map(|toi| (toi, idx))
+        })
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+}
+
+/// O que o laço do passo faz depois de a bola encontrar um plano.
+enum PlaneEncounter {
+    /// O contato contínuo segue ativo (ou não há mais tempo no passo): encerra o passo.
+    Stop,
+    /// O contato contínuo terminou dentro do passo e sobrou este tempo.
+    ContinueWith(f64),
+    /// Impulso instantâneo resolvido: o passo segue a partir do instante do impacto.
+    Advance,
+}
+
+/// Inicia o encontro da bola com um plano no instante do toque: contato contínuo viscoelástico
+/// ou impulso instantâneo, conforme `use_continuous_contact`. `rest_dt` é o tempo que sobra no
+/// passo depois do toque. Usado pela bola no ar e pela bola rolando contra a parede (TASK-BG-002).
+#[expect(
+    clippy::too_many_arguments,
+    reason = "espelha o estado da bola e do contato que o laço do passo já carrega"
+)]
+fn begin_plane_encounter(
+    profile: &BallProfile,
+    kin: &mut BallKinematics,
+    condition: &mut BallCondition,
+    gpu_deform: &mut BallGpuDeformation,
+    plane: &CollisionPlane,
+    p_idx: usize,
+    env: &FluidEnvironment,
+    rest_dt: f64,
+    use_continuous_contact: bool,
+) -> PlaneEncounter {
+    let n = plane.normal;
+    let dist = n.dot(kin.pos) - plane.offset;
+    let v_n_approach = (-kin.vel.dot(n)).max(0.0);
+
+    if use_continuous_contact {
+        // Posiciona exatamente na superfície de contato (sem empurrar para fora) para iniciar a compressão
+        if dist > profile.radius {
+            kin.pos -= n * (dist - profile.radius);
+        }
+        condition.in_continuous_contact = true;
+        condition.contact_plane_idx = p_idx;
+        condition.contact_timer = 0.0;
+        condition.contact_approach_speed = v_n_approach;
+        condition.contact_max_delta = (profile.radius - (n.dot(kin.pos) - plane.offset)).max(0.0);
+        condition.contact_peak_accel_g = 0.0;
+
+        let rem_contact_dt = rest_dt;
+        if rem_contact_dt > 1e-7 {
+            let (active, used_dt) = step_continuous_plane_contact(
+                profile,
+                kin,
+                condition,
+                gpu_deform,
+                plane,
+                env,
+                rem_contact_dt,
+            );
+            if active {
+                return PlaneEncounter::Stop;
+            }
+            return PlaneEncounter::ContinueWith((rem_contact_dt - used_dt).max(0.0));
+        }
+        PlaneEncounter::Stop
+    } else {
+        if dist < profile.radius {
+            kin.pos += n * (profile.radius - dist + 1e-6);
+        }
+        kin.is_grounded = false;
+        let e_n =
+            compute_effective_cor(profile, condition, &plane.material, v_n_approach);
+        let mu_s = 0.5 * (profile.static_friction_base + plane.material.mu_static);
+        let mu_k = 0.5 * (profile.kinetic_friction_base + plane.material.mu_kinetic);
+        let e_t = profile.tangential_restitution * plane.material.tangential_retention;
+        let lever_arm_b = -n * profile.radius;
+
+        let (_, _, delta_max) = resolve_oblique_impact(
+            profile,
+            kin,
+            condition,
+            gpu_deform,
+            n,
+            lever_arm_b,
+            DVec3::ZERO,
+            0.0,
+            e_n,
+            mu_s,
+            mu_k,
+            e_t,
+        );
+        let v_out = kin.vel.dot(n).max(0.0);
+        condition.last_contact_duration = profile.typical_contact_time;
+        condition.last_impact_speed = v_n_approach;
+        condition.last_rebound_speed = v_out;
+        condition.last_effective_cor = if v_n_approach > 1e-4 {
+            v_out / v_n_approach
+        } else {
+            e_n
+        };
+        condition.last_max_compression = delta_max;
+        condition.last_peak_accel_g =
+            ((profile.mass * (v_n_approach + v_out) / profile.typical_contact_time.max(1e-4))
+                / profile.mass)
+                / 9.80665;
+        if p_idx == 0 && v_n_approach > 0.20 {
+            condition.completed_bounce_count += 1;
+        }
+        PlaneEncounter::Advance
     }
 }
 
@@ -1676,4 +1779,140 @@ pub fn interpolate_render_transform(
         [p.x as f32, p.y as f32, p.z as f32],
         [q.x as f32, q.y as f32, q.z as f32, q.w as f32],
     )
+}
+
+#[cfg(test)]
+mod testes_bola_no_chao_e_paredes {
+    use super::*;
+    use crate::physics::profile::CANONICAL_FOOTBALL;
+
+    const DT: f64 = 1.0 / 960.0;
+
+    /// Sala padrão do simulador principal: 6 × 4 × 8 m, paredes em x = ±3 m e z = ±4 m.
+    fn sala() -> [CollisionPlane; 6] {
+        CollisionPlane::room_box(6.0, 4.0, 8.0, SURFACE_RIGID_CONCRETE)
+    }
+
+    struct Bola {
+        kin: BallKinematics,
+        cond: BallCondition,
+        def: BallGpuDeformation,
+    }
+
+    /// Bola apoiada no piso, rolando sem escorregar com velocidade horizontal `vel`.
+    fn rolando(x: f64, z: f64, vel: DVec3) -> Bola {
+        let r = CANONICAL_FOOTBALL.radius;
+        let omega = DVec3::new(vel.z, 0.0, -vel.x) * (1.0 / r);
+        let mut kin = BallKinematics::new(DVec3::new(x, r, z), vel, omega);
+        kin.is_grounded = true;
+        kin.ground_normal = DVec3::Y;
+        Bola { kin, cond: BallCondition::from_profile(&CANONICAL_FOOTBALL, 42), def: BallGpuDeformation::default() }
+    }
+
+    fn no_ar(pos: DVec3, vel: DVec3) -> Bola {
+        Bola {
+            kin: BallKinematics::new(pos, vel, DVec3::ZERO),
+            cond: BallCondition::from_profile(&CANONICAL_FOOTBALL, 42),
+            def: BallGpuDeformation::default(),
+        }
+    }
+
+    fn simular(bola: &mut Bola, passos: usize, continuo: bool, a_cada_passo: impl FnMut(&BallKinematics)) {
+        simular_em(&sala(), bola, passos, continuo, a_cada_passo);
+    }
+
+    fn simular_em(
+        planos: &[CollisionPlane],
+        bola: &mut Bola,
+        passos: usize,
+        continuo: bool,
+        mut a_cada_passo: impl FnMut(&BallKinematics),
+    ) {
+        let ambiente = FluidEnvironment::default();
+        for _ in 0..passos {
+            step_single_ball(&CANONICAL_FOOTBALL, &mut bola.kin, &mut bola.cond, &mut bola.def, planos, &ambiente, DT, continuo);
+            a_cada_passo(&bola.kin);
+        }
+    }
+
+    fn rolando_contra_a_parede_volta(continuo: bool) {
+        let mut bola = rolando(0.0, 0.0, DVec3::new(3.0, 0.0, 0.0));
+        let (mut maior_x, mut voltou) = (0.0_f64, false);
+        simular(&mut bola, 6 * 960, continuo, |k| {
+            maior_x = maior_x.max(k.pos.x);
+            voltou |= k.vel.x < -0.5;
+        });
+        assert!(maior_x < 3.0, "o centro da bola passou da parede: x máximo {maior_x:.3} m");
+        assert!(voltou, "a bola não voltou da parede");
+        assert!(bola.kin.pos.x < 3.0 - CANONICAL_FOOTBALL.radius, "terminou fora: x = {:.3}", bola.kin.pos.x);
+    }
+
+    #[test]
+    fn rolando_contra_a_parede_volta_com_contato_continuo() {
+        rolando_contra_a_parede_volta(true);
+    }
+
+    #[test]
+    fn rolando_contra_a_parede_volta_com_impulso_instantaneo() {
+        rolando_contra_a_parede_volta(false);
+    }
+
+    /// Experimento de 25/10/2026: sala de 6 × 3 × 8 m, bola de futsal lançada a 8 m/s que bate no
+    /// ar, volta e chega rolando à parede oposta.
+    #[test]
+    fn lancada_no_ar_fica_dentro_da_sala_ate_parar() {
+        use crate::physics::profile::CANONICAL_FUTSAL;
+        let sala_do_experimento = CollisionPlane::room_box(6.0, 3.0, 8.0, SURFACE_RIGID_CONCRETE);
+        let ambiente = FluidEnvironment::default();
+        let mut kin = BallKinematics::new(DVec3::new(0.0, 1.0, 0.0), DVec3::new(8.0, 2.0, 0.0), DVec3::ZERO);
+        let mut cond = BallCondition::from_profile(&CANONICAL_FUTSAL, 42);
+        let mut def = BallGpuDeformation::default();
+        for _ in 0..6 * 960 {
+            step_single_ball(&CANONICAL_FUTSAL, &mut kin, &mut cond, &mut def, &sala_do_experimento, &ambiente, DT, true);
+            assert!(kin.pos.x.abs() < 3.0 && kin.pos.z.abs() < 4.0, "a bola saiu da sala: ({:.3}, {:.3})", kin.pos.x, kin.pos.z);
+        }
+    }
+
+    #[test]
+    fn rolando_paralelo_a_parede_nao_gera_impacto() {
+        let x0 = 3.0 - CANONICAL_FOOTBALL.radius - 0.05;
+        let mut bola = rolando(x0, -2.0, DVec3::new(0.0, 0.0, 2.0));
+        simular(&mut bola, 960, true, |_| {});
+        assert!((bola.kin.pos.x - x0).abs() < 1e-9, "a bola desviou para x = {}", bola.kin.pos.x);
+        assert_eq!(bola.kin.vel.x, 0.0);
+    }
+
+    /// Referência capturada com o solver antes da TASK-BG-002: bola lançada que bate na parede
+    /// ainda no ar e não toca o chão em 400 passos. O caminho no ar não pode mudar.
+    #[test]
+    fn caminho_no_ar_igual_ao_de_antes() {
+        let referencias = [
+            (
+                true,
+                [1.35954954780004789e0, 9.57997505294138296e-1, 4.62388763768795119e-1],
+                [-6.49835797292493300e0, -2.12525631506478829e0, 3.29533973182266404e-1],
+                [0.0, 2.67002339072705963e0, -7.77719929844821745e-1],
+            ),
+            (
+                false,
+                [1.37443195141512420e0, 9.44508383688646536e-1, 4.48541167715002465e-1],
+                [-6.19535417450153769e0, -2.17519259280135113e0, 2.78441110953315196e-1],
+                [0.0, 3.60194319305401622e0, -1.70112160082362274e0],
+            ),
+        ];
+        for (continuo, pos, vel, omega) in referencias {
+            let mut bola = no_ar(DVec3::new(1.5, 1.0, 0.3), DVec3::new(8.0, 2.0, 0.5));
+            let mut tocou_chao = false;
+            simular(&mut bola, 400, continuo, |k| tocou_chao |= k.is_grounded);
+            assert!(!tocou_chao);
+            let k = &bola.kin;
+            for (obtido, esperado) in [
+                (k.pos.x, pos[0]), (k.pos.y, pos[1]), (k.pos.z, pos[2]),
+                (k.vel.x, vel[0]), (k.vel.y, vel[1]), (k.vel.z, vel[2]),
+                (k.omega.x, omega[0]), (k.omega.y, omega[1]), (k.omega.z, omega[2]),
+            ] {
+                assert!((obtido - esperado).abs() < 1e-12, "contínuo={continuo}: {obtido:e} contra {esperado:e}");
+            }
+        }
+    }
 }
