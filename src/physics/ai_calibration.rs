@@ -171,7 +171,7 @@ pub fn run_ai_calibration_suite(profile: &BallProfile) -> AiCalibrationReport {
             dt,
             true,
         );
-        if cond_2m.completed_bounce_count == 1 && !cond_2m.in_continuous_contact {
+        if cond_2m.completed_bounce_count == 1 && !cond_2m.in_continuous_contact() {
             peak_rebound_2m = peak_rebound_2m.max(kin_2m.pos.y - profile.radius);
         }
     }
@@ -335,7 +335,7 @@ pub fn run_ai_calibration_suite(profile: &BallProfile) -> AiCalibrationReport {
             dt,
             true,
         );
-        if cond_10m.completed_bounce_count == 1 && !cond_10m.in_continuous_contact {
+        if cond_10m.completed_bounce_count == 1 && !cond_10m.in_continuous_contact() {
             peak_rebound_10m = peak_rebound_10m.max(kin_10m.pos.y - profile.radius);
         }
     }

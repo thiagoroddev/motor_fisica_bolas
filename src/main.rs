@@ -1289,7 +1289,7 @@ fn step_physics_fixed(
     }
 
     if sim.ascending_after_bounce {
-        if ball.kin.vel.y >= 0.0 || ball.cond.in_continuous_contact {
+        if ball.kin.vel.y >= 0.0 || ball.cond.in_continuous_contact() {
             sim.current_bounce_peak_m = sim.current_bounce_peak_m.max(base_h);
             if sim.bounce_count == 1 {
                 sim.first_rebound_height_m = sim.first_rebound_height_m.max(base_h);

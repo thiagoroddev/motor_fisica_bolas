@@ -201,11 +201,7 @@ impl BallLaunchConfig {
     ) {
         *kin = BallKinematics::new(self.spawn_pos, DVec3::ZERO, DVec3::ZERO);
         *gpu_deform = BallGpuDeformation::default();
-        cond.in_continuous_contact = false;
-        cond.contact_timer = 0.0;
-        cond.contact_approach_speed = 0.0;
-        cond.contact_max_delta = 0.0;
-        cond.contact_peak_accel_g = 0.0;
+        cond.contact_count = 0;
         cond.last_contact_duration = profile.typical_contact_time;
         cond.last_impact_speed = 0.0;
         cond.last_rebound_speed = 0.0;

@@ -62,7 +62,7 @@ mod tests {
 
         for _ in 0..1600 {
             step_single_ball(profile, &mut kin_2m, &mut cond_2m, &mut gpu_2m, &planes, &env, dt, true);
-            if cond_2m.completed_bounce_count == 1 && !cond_2m.in_continuous_contact {
+            if cond_2m.completed_bounce_count == 1 && !cond_2m.in_continuous_contact() {
                 peak_rebound_2m = peak_rebound_2m.max(kin_2m.pos.y - profile.radius);
             }
         }
@@ -82,7 +82,7 @@ mod tests {
 
         for _ in 0..3200 {
             step_single_ball(profile, &mut kin_10m, &mut cond_10m, &mut gpu_10m, &planes, &env, dt, true);
-            if cond_10m.completed_bounce_count == 1 && !cond_10m.in_continuous_contact {
+            if cond_10m.completed_bounce_count == 1 && !cond_10m.in_continuous_contact() {
                 peak_rebound_10m = peak_rebound_10m.max(kin_10m.pos.y - profile.radius);
             }
         }
