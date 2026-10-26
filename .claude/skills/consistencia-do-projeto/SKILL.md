@@ -13,7 +13,11 @@ Em caso de dúvida ou necessidade de aprofundamento de contexto e alternativas c
 
 ## Diretrizes Vigentes
 
-Nenhuma diretriz com estado "aceita" vigente no momento.
+### DIR-ADR-003-01 · Contato bola–corpo no solver próprio
+- **ADR de origem**: `2026-10-26--contato-da-bola-com-corpos-rigidos`
+- **Alcance**: `src/physics (solver da bola e corpos de contato)`
+- **Regra**: Contato da bola com corpos rígidos usa o contato contínuo do solver próprio, com a reação oposta integrada no corpo nos mesmos micro-passos; nenhuma engine nem impulso extra aplica força à bola na mesma colisão.
+- **Exceções**: O golpe articulado instantâneo do simulador principal (apply_articulated_strike) continua até ser substituído.
 
 ## Decisões Legadas em Linguagem Natural
 

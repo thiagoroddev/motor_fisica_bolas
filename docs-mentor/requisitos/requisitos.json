@@ -68,11 +68,12 @@
       "objetos à frente do carrinho podem ser escolhidos na hora do teste"
     ],
     "tarefas": [
-      "TASK-RF-002"
+      "TASK-RF-002",
+      "TASK-RF-003"
     ],
     "adr": null,
     "criado_em": "25/10/26 18:35",
-    "implementado_em": "25/10/26 20:42",
+    "implementado_em": "26/10/26 13:42",
     "pendente_de_validacao": false
   }
 ]

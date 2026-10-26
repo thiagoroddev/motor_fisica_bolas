@@ -1,0 +1,519 @@
+{
+  "id": "TASK-RF-003",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Contato de duas massas entre a bola e o carrinho com objeto fixo à frente",
+  "fatia_de": "TASK-RF-001",
+  "estado": "concluida",
+  "cerimonia": "Strict",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "G",
+    "ia": "G"
+  },
+  "depende_de": [
+    "TASK-RF-002"
+  ],
+  "ordem_motivo": "O contato da fatia 2 precisa da arena, do carrinho e da câmera da fatia 1; os objetos da fatia 3 usam o contato de duas massas da fatia 2.",
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [
+    "RF-3"
+  ],
+  "sem_requisito_motivo": null,
+  "criada_em": "25/10/26 18:36",
+  "iniciada_em": "26/10/26 10:16",
+  "commit_base": "6ed4df229151d382c8dc5b1faf1a0d02e6df1a0d",
+  "concluida_em": "26/10/26 13:42",
+  "plano": {
+    "versao": 1,
+    "muda": [
+      "src/physics/body_contact.rs (novo) — caixa arredondada (caixa orientada varrida por esfera: cobre placa, chassi e, com semieixos zerados, a cápsula da trave), corpo de contato com pose no plano (x, z, yaw), velocidade linear e de guinada, massa e inércia inversas (zero = fixo), material, estado do contato com a bola e registro do último impacto; distância com sinal esfera–caixa, ponto e normal de contato, velocidade do ponto do corpo e teste de alcance no passo.",
+      "src/physics/solver.rs — step_ball_with_bodies: se algum corpo está ao alcance no subpasso ou em contato, integra o subpasso inteiro em micro-passos de ~20 µs (janela de micro-passos por proximidade), com gravidade e aerodinâmica constantes no subpasso e os contatos dos planos e dos corpos somados no mesmo laço do contato contínuo; senão chama step_single_ball, que fica igual, e avança os corpos em movimento livre. No contato com corpo: velocidade relativa no ponto, mola e retorno do contato contínuo com o material do corpo, atrito com massa tangencial efetiva dos dois corpos, reação oposta integrada no corpo (força no plano e momento de guinada). Bola em repouso acorda quando um corpo a alcança.",
+      "src/physics/mod.rs — pub mod body_contact.",
+      "src/main.rs — step_physics_fixed lê um recurso opcional de corpos de contato: sem ele (simulador principal), o caminho é o de hoje; com ele, cada subpasso chama step_ball_with_bodies.",
+      "src/carrinho/mod.rs — recurso de corpos (carrinho: chassi e placa à frente; traves e travessões fixos); FixedUpdate passa a ser step_cart → sincroniza o corpo do carrinho → step_physics_fixed → adota a reação no carrinho (só se houve contato no passo) → gols; teclas M (massa) e N (material da placa) no modo dirigir; HUD do último impacto nos dois modos; tira o aviso de que o carrinho atravessa a bola.",
+      "src/carrinho/arena.rs — traves e travessões como cilindros de 8 cm (visual igual ao colisor) e a lista de colisores da baliza.",
+      "src/physics/rc_car.rs — choque do carrinho com as traves (caixa contra círculo, mesma regra das paredes) e aplicação do estado devolvido pelo contato (velocidade no mundo e guinada).",
+      "README.md — seção do modo carrinho: contato com a bola e as traves, teclas M e N, HUD do impacto.",
+      "docs-mentor/decisoes/2026-10-26--contato-da-bola-com-corpos-rigidos.md (novo) — ADR do contato bola–corpo rígido no solver próprio, com diretrizes operacionais.",
+      "docs-mentor/tarefas/abertas/TASK-RF-003.json e .md — plano, evidências e desfecho.",
+      "telemetry/performance/sala-bolas-1792712000090-912999.jsonl — não é trabalho desta tarefa: JSONL de sessão interativa do mantenedor em 25/10/2026, mantido no disco e fora do Git por decisão dele.",
+      "telemetry/performance/sala-bolas-1792958623811-107089.jsonl — não é trabalho desta tarefa: JSONL de sessão interativa do mantenedor em 25/10/2026, mantido no disco e fora do Git por decisão dele.",
+      "telemetry/performance/sala-bolas-1792958690791-108477.jsonl — não é trabalho desta tarefa: JSONL de sessão interativa do mantenedor em 25/10/2026, mantido no disco e fora do Git por decisão dele.",
+      "telemetry/performance/sala-bolas-1792961072663-139378.jsonl — não é trabalho desta tarefa: JSONL de sessão interativa do mantenedor em 25/10/2026, mantido no disco e fora do Git por decisão dele.",
+      "telemetry/performance/sala-bolas-1792971347700-204763.jsonl — não é trabalho desta tarefa: JSONL de sessão interativa do mantenedor em 25/10/2026, mantido no disco e fora do Git por decisão dele.",
+      "telemetry/performance/sala-bolas-1792971433255-205342.jsonl — não é trabalho desta tarefa: JSONL de sessão interativa do mantenedor em 25/10/2026, mantido no disco e fora do Git por decisão dele.",
+      "docs-mentor/skills/consistencia-do-projeto/SKILL.md, .agents/skills/consistencia-do-projeto/SKILL.md, .claude/skills/consistencia-do-projeto/SKILL.md e os .mentor-skills.json — gerados por `node mentor.mjs gerar` a partir da ADR nova (diretriz DIR-ADR-003-01).",
+      ".agents/skills/.mentor-skills.json — gerado por `node mentor.mjs gerar` junto com a habilidade de consistência.",
+      ".claude/skills/.mentor-skills.json — gerado por `node mentor.mjs gerar` junto com a habilidade de consistência.",
+      "telemetry/performance/sala-bolas-1792973592255-223640.jsonl — não é trabalho desta tarefa: JSONL de sessão interativa do mantenedor em 25/10/2026, mantido no disco e fora do Git por decisão dele."
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Gates declarados do produto passam.",
+        "teste": "node mentor.mjs task gates TASK-RF-003",
+        "evidencia": {
+          "comando": "node mentor.mjs task gates TASK-RF-003",
+          "codigo_saida": 0,
+          "saida": "Executando bateria de gates para tarefa TASK-RF-003 (4 gates declarados)...\n\n✓ [reutilizado] APROVADO: tipos (executado em 26/10/26 10:39)\n✓ [reutilizado] APROVADO: lint (executado em 26/10/26 10:39)\n✓ [reutilizado] APROVADO: testes (executado em 26/10/26 10:39)\n✓ [reutilizado] APROVADO: build (executado em 26/10/26 10:39)",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-003-criterio-0-1793022010517.log",
+          "executado_em": "26/10/26 10:40"
+        }
+      },
+      {
+        "texto": "Sem corpos, nada muda: suíte atual, caminho no ar (1e-12), varredura de energia da TASK-BG-003 e benchmark com os 10 relatórios iguais aos commitados.",
+        "teste": "cargo test --locked; varredura --ignored; benchmark headless com cmp",
+        "evidencia": {
+          "comando": "export PATH=\"$HOME/.cargo/bin:$PATH\"; cargo test --locked -q 2>&1 | grep 'test result' && export PATH=\"$HOME/.cargo/bin:$PATH\"; cargo test --locked -q -- caminho_no_ar testes_energia_contato_parede --include-ignored 2>&1 | grep -E '^test |test result' && D=/tmp/claude-1000/-home-thiagorod-repositorios-meus-motor-fisica-bolas/60d9fdfd-5a72-4781-bca4-641e9f36a49a/scratchpad/bench-rf003 && rm -rf $D && mkdir -p $D/telemetry && cd $D && /home/thiagorod/repositorios/meus/bevy/target/debug/sala_bolas --benchmark > saida.txt && n=0 && for f in telemetry/*.json; do cmp $f /home/thiagorod/repositorios/meus/motor_fisica_bolas/telemetry/$(basename $f) || exit 1; n=$((n+1)); done && echo \"$n relatorios identicos aos commitados\"",
+          "codigo_saida": 0,
+          "saida": "test result: ok. 70 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 1.04s\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 69 filtered out; finished in 9.75s\n10 relatorios identicos aos commitados",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-003-criterio-1-1793022041628.log",
+          "executado_em": "26/10/26 10:40"
+        }
+      },
+      {
+        "texto": "Conservação do momento: bola no ar contra corpo livre (sem pneus), normal horizontal: momento horizontal bola + corpo igual antes e depois, erro relativo abaixo de 1e-9.",
+        "teste": "src/physics/solver.rs > testes_contato_com_corpos::momento_horizontal_conservado",
+        "evidencia": {
+          "comando": "export PATH=\"$HOME/.cargo/bin:$PATH\"; cargo test --locked -q -- testes_contato_com_corpos::momento_horizontal_conservado 2>&1 | grep -E '^test |test result'",
+          "codigo_saida": 0,
+          "saida": "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 71 filtered out; finished in 0.00s",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-003-criterio-2-1793022012517.log",
+          "executado_em": "26/10/26 10:40"
+        }
+      },
+      {
+        "texto": "Tempo de contato e massa: a duração cai com a velocidade relativa (2, 5, 10 e 20 m/s) dentro de 4 a 15 ms; com o corpo mais pesado, a bola parada sai mais rápida e o corpo perde menos velocidade, tendendo ao limite de massa infinita.",
+        "teste": "testes_contato_com_corpos::tempo_de_contato_cai_com_a_velocidade e massa_maior_devolve_mais_velocidade",
+        "evidencia": {
+          "comando": "export PATH=\"$HOME/.cargo/bin:$PATH\"; cargo test --locked -q -- tempo_de_contato_cai_com_a_velocidade massa_maior_devolve_mais_velocidade 2>&1 | grep -E '^test |test result'",
+          "codigo_saida": 0,
+          "saida": "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 70 filtered out; finished in 0.00s",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-003-criterio-3-1793022012973.log",
+          "executado_em": "26/10/26 10:40"
+        }
+      },
+      {
+        "texto": "Direção × ângulo: placa fixa sem atrito devolve o ângulo de incidência (0 a 60°) em 1°; com atrito, a componente tangencial cai e a bola ganha giro no sentido certo.",
+        "teste": "testes_contato_com_corpos::direcao_de_saida_segue_o_angulo",
+        "evidencia": {
+          "comando": "export PATH=\"$HOME/.cargo/bin:$PATH\"; cargo test --locked -q -- direcao_de_saida_segue_o_angulo 2>&1 | grep -E '^test |test result'",
+          "codigo_saida": 0,
+          "saida": "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 71 filtered out; finished in 0.00s",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-003-criterio-4-1793022013442.log",
+          "executado_em": "26/10/26 10:40"
+        }
+      },
+      {
+        "texto": "Sem ganho de energia nem túnel: em impactos aleatórios do carrinho (bola parada, rolando e no ar; trave e placa) a energia cinética bola + corpo nunca sobe; a bola nunca atravessa placa, chassi ou trave, inclusive a 35 m/s relativos; bola parada acorda com o carrinho.",
+        "teste": "testes_contato_com_corpos::varredura_sem_ganho_de_energia (subconjunto na suíte, completa com --ignored), sem_tunel_a_35_m_s e bola_parada_acorda",
+        "evidencia": {
+          "comando": "export PATH=\"$HOME/.cargo/bin:$PATH\"; cargo test --locked -q -- testes_contato_com_corpos:: --include-ignored 2>&1 | grep -E '^test |test result'",
+          "codigo_saida": 0,
+          "saida": "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 62 filtered out; finished in 1.15s",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-003-criterio-5-1793022015021.log",
+          "executado_em": "26/10/26 10:40"
+        }
+      },
+      {
+        "texto": "Carrinho: não atravessa as traves; sem contato no passo, o estado do carrinho é o mesmo de antes da fatia.",
+        "teste": "src/physics/rc_car.rs > tests::nao_atravessa_a_trave e carrinho::tests::sem_contato_o_carrinho_segue_igual",
+        "evidencia": {
+          "comando": "export PATH=\"$HOME/.cargo/bin:$PATH\"; cargo test --locked -q -- nao_atravessa_a_trave carrinho::tests:: 2>&1 | grep -E '^test |test result'",
+          "codigo_saida": 0,
+          "saida": "test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 65 filtered out; finished in 0.01s",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-003-criterio-6-1793022015464.log",
+          "executado_em": "26/10/26 10:40"
+        }
+      },
+      {
+        "texto": "Validação manual: dirigir contra a bola parada e rolando em vários ângulos e velocidades, trocar massa (M) e material (N), lançar contra o carrinho parado e contra as traves; direção, giro e HUD coerentes; o carrinho sente a reação; FPS em torno de 120 no build de desenvolvimento.",
+        "teste": "nao se aplica: observação humana registrada no desfecho",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "Mantenedor em 26/10/2026 no modo carrinho: batidas do carrinho na bola parada e rolando (frente, lado, quina) com direção coerente, carrinho perdendo velocidade e girando e rodapé com o impacto; teclas M (massa) e N (material e cor da placa); bola lançada contra o carrinho parado, traves e travessão batendo e voltando, e carrinho batendo na trave; FPS em torno de 120 e modo principal igual.",
+          "log_ref": null,
+          "executado_em": "26/10/26 13:38"
+        }
+      }
+    ],
+    "pedido_original": "prossiga (seguir o épico TASK-RF-001 com a fatia 2: TASK-RF-003, contato de duas massas entre a bola e o carrinho com objeto fixo à frente).",
+    "solucao_sugerida": null,
+    "alternativas_profissionais": [
+      {
+        "pratica": "Estender o contato contínuo do solver próprio a corpos analíticos (caixa arredondada) com reação bilateral integrada nos micro-passos.",
+        "pegaria_o_caso": "Sim: o tempo de contato, a direção e a reação no carrinho saem da mesma mola que já faz o quique, e a pesquisa 5.1 recomenda esse caminho.",
+        "custo": "Recomendada: um módulo de forma e a janela de micro-passos no solver, sem dependência."
+      },
+      {
+        "pratica": "Impulso instantâneo com massa efetiva (resolve_oblique_impact, como o golpe articulado).",
+        "pegaria_o_caso": "Não: o tempo de contato fica fixo pelo perfil, e o épico pede tempo de contato emergente.",
+        "custo": "Pequeno, mas descartado no épico."
+      },
+      {
+        "pratica": "Carrinho e traves no Avian ou no Rapier, com a bola no solver próprio.",
+        "pegaria_o_caso": "Detectaria o contato, mas duas autoridades aplicariam impulso na mesma colisão, o que a pesquisa 5.1 e o épico proíbem.",
+        "custo": "Dependência nova e acoplamento das duas engines; descartado no épico."
+      }
+    ],
+    "problema_canonico": "Contato viscoelástico por penalidade entre esfera deformável e corpo rígido móvel de massa finita (DEM com reação bilateral), com detecção por subpassos adaptativos à proximidade; colisor esfera contra caixa varrida por esfera (sphere-swept box).",
+    "discordancia": {
+      "o_que_faria_diferente": "Começar sem a tecla de material e só com a placa de ABS, se o objetivo imediato for só ver a direção da bola; deixei a troca de material porque o épico e o requisito pedem massa e material ajustáveis nesta fatia.",
+      "o_que_preocupa": "Os coeficientes bola–objeto (restituição e atrito de ABS, borracha, madeira, aço e da trave) não têm medição publicada (pesquisa 5.1): entram como hipóteses rotuladas, não como dados. O carrinho é plano: a parte vertical da reação vai para o piso, sem arfagem nem capotagem.",
+      "o_que_existe_pronto_80_porcento": "O contato contínuo multi-plano da TASK-BG-003 já soma várias molas no mesmo micro-passo; falta a forma móvel, a velocidade relativa no ponto e a reação no corpo."
+    },
+    "impacto": "Solver da bola só no modo carrinho: o simulador principal não cria o recurso de corpos e segue pelo mesmo caminho de hoje (benchmark byte a byte). No modo carrinho, a bola passa a bater no carrinho e nas traves, e o carrinho passa a sentir a reação e a bater nas traves.",
+    "riscos": [
+      "Coeficientes bola–objeto sem medição: valores rotulados como hipóteses a calibrar.",
+      "Janela de micro-passos com a bola encostada no carrinho parado por muito tempo: custo e repouso estável; medido pelo FPS e pela varredura.",
+      "Bola apoiada sobre o teto do carrinho em movimento: contato longo; coberto por teste de estabilidade, sem promessa de realismo.",
+      "Pose do carrinho no passo: o corpo parte da pose do início do passo com a velocidade já integrada pelo carrinho; com contato, o carrinho adota a pose e a velocidade devolvidas, sem dupla integração.",
+      "Sinal de desvio do épico: se o momento não fechar em 1e-9, ficar instável a 240 Hz ou o FPS cair muito abaixo de 120, paro e apresento opções."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram a fatia 2 do épico (contato de duas massas com objeto fixo, traves, massa e material, telemetria); proponho um módulo de forma pequeno (uma única primitiva, a caixa arredondada, em vez de uma biblioteca de formas), a janela de micro-passos no solver e as ligações no modo carrinho, do tamanho da fatia porque o caminho do simulador principal não muda e a primitiva cobre placa, chassi e traves.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "prototipo",
+      "meio": "testes unitários de física, varredura de energia, regressão do benchmark e validação manual",
+      "o_teste_cobre": "Momento, tempo de contato, direção por ângulo, massa, energia, túnel, acordar a bola, carrinho nas traves e regressão do principal.",
+      "por_que_nao_basta": "A sensação do impacto, a leitura do HUD e o FPS só se avaliam na janela.",
+      "porque_nao_automatizado": "Exige o julgamento visual e o controle do mantenedor.",
+      "roteiro": null,
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": {
+      "o_que_esta_fatia_entrega": "Contato de duas massas da bola com o carrinho (placa fixa à frente e chassi) e com as traves pelo contato contínuo do solver, reação no carrinho, carrinho nas traves, massa e material ajustáveis (M e N) e HUD do último impacto.",
+      "a_direcao_se_mantem": true,
+      "porque": "Nenhum sinal de desvio do épico apareceu: o momento fecha abaixo de 1e-9, o contato é estável a 240 Hz em toda a varredura e a janela custa cerca de 1% de um núcleo; a fatia 3 pode usar os mesmos corpos de contato."
+    },
+    "decisoes_aplicaveis": [
+      {
+        "adr": "docs-mentor/padroes-de-stack/bevy-ball-physics.md",
+        "aplicacao": "O solver próprio segue como única autoridade da bola; contato contínuo viscoelástico com micro-passos.",
+        "excecoes": null
+      },
+      {
+        "adr": "docs-mentor/padroes-de-stack/rust.md",
+        "aplicacao": "f64, sem alocação no laço de micro-passos (arrays fixos), clamps defensivos.",
+        "excecoes": "Varredura de teste aloca fora do laço físico."
+      },
+      {
+        "adr": "docs-mentor/padroes-de-stack/bevy.md",
+        "aplicacao": "FixedUpdate a 240 Hz, física pura em src/physics sem Bevy, estado em Resources.",
+        "excecoes": null
+      },
+      {
+        "adr": "docs-mentor/padroes-de-stack/physics-test-validator.md",
+        "aplicacao": "Testes determinísticos com tolerâncias explícitas; conservação e não ganho de energia.",
+        "excecoes": null
+      },
+      {
+        "adr": "docs-mentor/padroes-de-stack/port-oop-to-bevy-ecs.md",
+        "aplicacao": "Corpos como dados em um Resource; sistemas pequenos encadeados.",
+        "excecoes": null
+      },
+      {
+        "adr": "docs-mentor/decisoes/2026-10-21--organizacao-das-pesquisas-por-modo-de-jogo.md",
+        "aplicacao": "Sem motor físico geral antecipado: uma primitiva só, a que a fatia precisa.",
+        "excecoes": null
+      },
+      {
+        "adr": "docs-mentor/decisoes/2026-10-21--bevy-0-20-estavel.md",
+        "aplicacao": "Sem dependências novas.",
+        "excecoes": null
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        "step_continuous_plane_contacts, PlaneContact, release_separated_contacts e finish_plane_contact (TASK-BG-003): o laço multi-contato onde os corpos entram",
+        "eval_spring_force, compute_effective_cor e SurfaceMaterial: mola, retorno e material do contato",
+        "evaluate_aerodynamics: aerodinâmica constante no subpasso da janela",
+        "BallGpuDeformation: deformação visual com até 4 planos",
+        "rc_car: corners, world_velocity e a regra de choque com as paredes",
+        "pesquisa 5.1 (docs/Pesquisas/.../00 - Base compartilhada/5.1 - Interações da bola com o corpo humano e a trave.md): colisores analíticos, reação bilateral, TOI/subpassos e lacunas de restituição"
+      ],
+      "novos": [
+        {
+          "artefato": "src/physics/body_contact.rs",
+          "local": "src/physics/",
+          "motivo": "Forma e estado do corpo de contato, sem Bevy, testáveis; mantém solver.rs no papel de integrador."
+        },
+        {
+          "artefato": "docs-mentor/decisoes/2026-10-26--contato-da-bola-com-corpos-rigidos.md",
+          "local": "docs-mentor/decisoes/",
+          "motivo": "Tarefa Strict: decisão arquitetural do contato com corpos que a fatia 3 e o épico do chute vão seguir."
+        }
+      ],
+      "motivo_sem_reuso": null
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "Plano em ondas, alternativas e avaliação.",
+          "origem": ".mentor/skills/planejamento/SKILL.md"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "bevy-ball-physics",
+          "motivo": "Contato contínuo, atrito e giro da bola.",
+          "origem": ".claude/skills/bevy-ball-physics/SKILL.md"
+        },
+        {
+          "nome": "physics-test-validator",
+          "motivo": "Momento, energia, túnel e varredura.",
+          "origem": ".claude/skills/physics-test-validator/SKILL.md"
+        },
+        {
+          "nome": "port-oop-to-bevy-ecs",
+          "motivo": "Recurso de corpos e encadeamento dos sistemas.",
+          "origem": ".claude/skills/port-oop-to-bevy-ecs/SKILL.md"
+        },
+        {
+          "nome": "test-design",
+          "motivo": "Testes discriminatórios e prova por mutação.",
+          "origem": ".mentor/skills/test-design/SKILL.md"
+        },
+        {
+          "nome": "ui-design",
+          "motivo": "HUD do último impacto e teclas.",
+          "origem": ".mentor/skills/ui-design/SKILL.md"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "complexidade": "alta",
+        "dimensao_dominante": "profundidade_raciocinio",
+        "justificativa": "Acoplamento de dois corpos no laço de micro-passos sem mudar o caminho do principal.",
+        "perfil_modelo": "avancado",
+        "effort": "alto"
+      },
+      "execucao": {
+        "complexidade": "alta",
+        "dimensao_dominante": "validacao_discriminatoria",
+        "justificativa": "Conservação, energia e túnel precisam de testes que separem defeito de física legítima; coeficientes sem medição.",
+        "perfil_modelo": "avancado",
+        "effort": "alto"
+      }
+    },
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "DEM com contato por penalidade e reação bilateral (Cundall e Strack, 1979; LIGGGHTS, licença GPL).",
+        "Rapier 0.37 (Apache-2.0) e Avian 0.8 (MIT/Apache-2.0): colisores convexos, CCD e corpos dinâmicos.",
+        "Box2D/PhysX (MIT/BSD): manifold de contatos com impulsos sequenciais e avanço conservativo."
+      ],
+      "motivo_descarte": "As engines resolvem o contato por impulso com restituição fixa e tomariam a bola do solver próprio (duas autoridades); o DEM é a família do contato que o projeto já usa, então o caminho é estendê-lo, não adotá-lo como biblioteca.",
+      "o_que_resta_construir": "Objetos selecionáveis com controles (TASK-RF-004) e, no épico do chute, os segmentos da perna como corpos de contato."
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "Contato multi-plano da TASK-BG-003, carrinho com física própria da TASK-RF-002 e a pesquisa 5.1.",
+      "custo_estimado": "Sem custo monetário; cerca de 900 linhas novas, metade de testes.",
+      "dependencias_ou_infra": "Nenhuma dependência nova.",
+      "tempo_substituido": "Uma engine pouparia a detecção, mas exigiria arbitrar a autoridade da bola e recalibrar contato; a extensão reaproveita a mola e a calibração existentes."
+    }
+  },
+  "gates": {
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": "26/10/26 10:25",
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 72 tests\ntest carrinho::arena::tests::bola_inteira_dentro_da_boca_e_gol_do_lado_certo ... ok\ntest carrinho::arena::tests::bola_no_meio_da_quadra_nao_e_gol ... ok\n... [72 linhas omitidas] ...\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.22s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-9b2ef27b540ddc1a)",
+      "executado_em": "26/10/26 13:42",
+      "commit_execucao": "b2a82667325f6b944338e0252b7564b327bb2862",
+      "arvore_hash": "52aacb0552692bf7526d4be324aac48cce1dbe7a",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-003-testes-1793032962674.log",
+      "chave_cache": "dc25416443ab3d471ea3589d6b5586d574bc9d4ee8fe13eb5b13bc52497df09d",
+      "digest_insumos": "52aacb0552692bf7526d4be324aac48cce1dbe7a",
+      "vermelho_dispensado": null
+    },
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.55s",
+      "executado_em": "26/10/26 13:42",
+      "commit_execucao": "b2a82667325f6b944338e0252b7564b327bb2862",
+      "arvore_hash": "52aacb0552692bf7526d4be324aac48cce1dbe7a",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-003-tipos-1793032959777.log",
+      "chave_cache": "3a6aca9cbc22657d101108f1fba181c286c787bb22b01390038ab19bd99937df",
+      "digest_insumos": "52aacb0552692bf7526d4be324aac48cce1dbe7a",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.27s",
+      "executado_em": "26/10/26 13:42",
+      "commit_execucao": "b2a82667325f6b944338e0252b7564b327bb2862",
+      "arvore_hash": "52aacb0552692bf7526d4be324aac48cce1dbe7a",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-003-lint-1793032960744.log",
+      "chave_cache": "0cd39fd195eef6b921baaf4c01b9d2e38274e36745e72c900f263c39edaa2ebe",
+      "digest_insumos": "52aacb0552692bf7526d4be324aac48cce1dbe7a",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.20s",
+      "executado_em": "26/10/26 13:42",
+      "commit_execucao": "b2a82667325f6b944338e0252b7564b327bb2862",
+      "arvore_hash": "52aacb0552692bf7526d4be324aac48cce1dbe7a",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-003-build-1793032963394.log",
+      "chave_cache": "560f4697abd4a58623831f36b61c3bee153a7d1398c06d0838c161de5861fbfb",
+      "digest_insumos": "52aacb0552692bf7526d4be324aac48cce1dbe7a",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor em 26/10/2026 no modo carrinho: batidas do carrinho na bola parada e rolando (frente, lado, quina) com direção coerente, carrinho perdendo velocidade e girando e rodapé com o impacto; teclas M (massa) e N (material e cor da placa); bola lançada contra o carrinho parado, traves e travessão batendo e voltando, e carrinho batendo na trave; FPS em torno de 120 e modo principal igual.",
+      "executado_em": "26/10/26 13:38",
+      "commit_execucao": "6ed4df229151d382c8dc5b1faf1a0d02e6df1a0d",
+      "arvore_hash": "52aacb0552692bf7526d4be324aac48cce1dbe7a",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "26/10/26 13:38",
+  "validacao_motivo": "Mantenedor em 26/10/2026 no modo carrinho: batidas do carrinho na bola parada e rolando (frente, lado, quina) com direção coerente, carrinho perdendo velocidade e girando e rodapé com o impacto; teclas M (massa) e N (material e cor da placa); bola lançada contra o carrinho parado, traves e travessão batendo e voltando, e carrinho batendo na trave; FPS em torno de 120 e modo principal igual.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-10-26--13h42--TASK-RF-003--estudo-humano.md",
+  "plano_do_epico": null,
+  "revisao_de_task": {
+    "em": "26/10/26 10:41",
+    "commit_base": "6ed4df229151d382c8dc5b1faf1a0d02e6df1a0d",
+    "digest_do_codigo": "dbc7d091f66041c52dbea62551733b6d09e3a2595f4ea71d5f2f4e01699e9f3c",
+    "duracao_ms": 37,
+    "linhas_adicionadas": 2030,
+    "arquivos": [
+      "src/carrinho/arena.rs",
+      "src/carrinho/mod.rs",
+      "src/main.rs",
+      "src/physics/body_contact.rs",
+      "src/physics/mod.rs",
+      "src/physics/rc_car.rs",
+      "src/physics/solver.rs",
+      "telemetry/performance/sala-bolas-1792958623811-107089.jsonl",
+      "telemetry/performance/sala-bolas-1792958690791-108477.jsonl",
+      "telemetry/performance/sala-bolas-1792961072663-139378.jsonl",
+      "telemetry/performance/sala-bolas-1792971347700-204763.jsonl",
+      "telemetry/performance/sala-bolas-1792971433255-205342.jsonl",
+      "telemetry/performance/sala-bolas-1792973592255-223640.jsonl"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:observabilidade-logs",
+      "habilidade:bevy-ball-physics",
+      "habilidade:bevy-procedural-shaders",
+      "habilidade:port-oop-to-bevy-ecs",
+      "habilidade:physics-test-validator",
+      "habilidade:test-design",
+      "habilidade:ui-design",
+      "padrao:rust",
+      "padrao:bevy",
+      "padrao:bevy-ball-physics",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "src/physics/body_contact.rs (forma, corpo, materiais e testes de geometria); src/physics/solver.rs (ContactSpring extraída da closure sem mudar a aritmética, integrate_contacts com a janela opcional de corpos, shape_forces_first_half/second_half, join/release das formas, step_ball_with_bodies e o módulo testes_contato_com_corpos); src/main.rs (recurso opcional BallContactBodies no passo físico); src/carrinho/mod.rs (corpo do carrinho, ordem do FixedUpdate, adoção da reação, teclas M e N, cor da placa, HUD do impacto e testes do passo fixo); src/carrinho/arena.rs (traves cilíndricas, goal_bodies e POST_OBSTACLES); src/physics/rc_car.rs (front_overhang_m, resolve_round_obstacles, set_world_velocity pública). Carregados: bevy-ball-physics, physics-test-validator, port-oop-to-bevy-ecs, test-design e ui-design, e os padrões rust.md, bevy.md, bevy-ball-physics.md e port-oop-to-bevy-ecs.md. Não carregados: bevy-procedural-shaders (main.rs só ganhou o recurso opcional, sem shader) e observabilidade-logs (os JSONL de telemetry/performance/ são sessões do mantenedor, fora da tarefa). Corrigido durante a revisão, com teste antes da correção: o corpo só marcava contato no micro-passo do início, e o carrinho perdia a reação dos passos seguintes (0,76 contra 2,66 m/s esperados; teste carrinho_sente_a_reacao_da_bola_em_todo_o_contato); contato com a bola a mais de um raio cai sem registrar impacto falso (reinício ou relançamento); no modo instantâneo, o piso que entrou na janela não fica pendurado como contato contínuo (teste com prova por mutação). Sem alocação no laço de micro-passos (corpos em Vec criado uma vez). Caminho do principal sem corpos: suíte, caminho no ar, varreduras da TASK-BG-003 e benchmark byte a byte iguais. Sem lint de revisão declarado; clippy -D warnings, o gate, passou.",
+    "achados": [
+      {
+        "nivel": "observacao",
+        "arquivo": "src/physics/body_contact.rs",
+        "linha": 69,
+        "problema": "Restituição e atrito bola–objeto (ABS, borracha, madeira, aço, trave) são hipóteses sem medição publicada.",
+        "sugestao": "Calibrar quando houver medição bola–objeto, como a pesquisa 5.1 pede.",
+        "destino": "descartar",
+        "motivo": "Rotulados como hipóteses no código, no HUD e no README; a pesquisa proíbe inventar valor medido, e o épico pede só a bancada para observar."
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "src/physics/solver.rs",
+        "linha": 2032,
+        "problema": "Dentro da janela, os planos usam o contato contínuo mesmo no modo de impulso instantâneo.",
+        "sugestao": "Manter: o contato com corpos é contínuo por decisão (ADR), e ao sair da janela o modo instantâneo descarta o contato contínuo herdado.",
+        "destino": "descartar",
+        "motivo": "Decisão da ADR 2026-10-26; afeta só o subpasso perto de um corpo."
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "src/carrinho/mod.rs",
+        "linha": 227,
+        "problema": "O carrinho é plano: a parte vertical da reação (bola caindo no teto, placa empurrando de baixo para cima) vai para o piso, sem arfagem nem capotagem.",
+        "sugestao": "Corpo 3D se a fatia 3 ou o épico do chute precisarem.",
+        "destino": "descartar",
+        "motivo": "Limite declarado no plano, na ADR e no README."
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "src/physics/solver.rs",
+        "linha": 1396,
+        "problema": "integrate_contacts ganhou ramos opcionais para a janela; o caminho só de planos fica no mesmo laço.",
+        "sugestao": "Separar se a fatia 3 trouxer mais tipos de corpo.",
+        "destino": "descartar",
+        "motivo": "Um laço só evita duplicar a mola e o atrito; o benchmark byte a byte e o caminho no ar provam que o ramo de planos não mudou."
+      }
+    ]
+  },
+  "memoria_operacional": {
+    "resultado": "Modo carrinho com contato de duas massas: a bola bate na placa, no chassi e nas traves pelo contato contínuo do solver, o carrinho sente a reação e bate nas traves; massa e material ajustáveis (M e N) e HUD do último impacto; simulador principal intacto (benchmark byte a byte); validado pelo mantenedor.",
+    "aprendizados": [
+      "Contato de penalidade que dura mais que o passo de quem integra o outro corpo precisa marcar a reação em todo micro-passo, não só no começo.",
+      "Teste de efeito que outro caminho já produz não discrimina; a prova por mutação mostrou isso duas vezes.",
+      "Limite de teste chutado precisa de referência física (a parede na mesma velocidade) antes de virar critério.",
+      "A janela de micro-passos por proximidade custa no pior caso cerca de 1% de um núcleo no build de desenvolvimento."
+    ],
+    "limites_conhecidos": [
+      "Coeficientes bola–objeto (ABS, borracha, madeira, aço, trave) são hipóteses sem medição.",
+      "Carrinho plano: sem arfagem nem capotagem; a reação vertical vai para o piso.",
+      "Redes só visuais; a prévia do lançador não enxerga o carrinho; bola armada fica congelada e o carrinho passa por ela."
+    ]
+  }
+}
