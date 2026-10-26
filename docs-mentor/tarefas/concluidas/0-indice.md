@@ -4,10 +4,11 @@
 
 Historico completo por mes: [2026-10](./0-indice-2026-10.md)
 
-As 15 mais recentes, da mais nova para a mais antiga.
+As 16 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
+| 26/10/26 15:29 | [`TASK-RF-004`](./2026-10-26--15h29--TASK-RF-004--estudo-humano.md) | RF | Objetos selecionáveis com controles próprios à frente do carrinho | 3/3 de TASK-RF-001 | concluida | aprovado |
 | 26/10/26 13:42 | [`TASK-RF-003`](./2026-10-26--13h42--TASK-RF-003--estudo-humano.md) | RF | Contato de duas massas entre a bola e o carrinho com objeto fixo à frente | 2/3 de TASK-RF-001 | concluida | aprovado |
 | 25/10/26 23:49 | [`TASK-BG-003`](./2026-10-25--23h49--TASK-BG-003--estudo-humano.md) | BG | Bola ganha energia no contato contínuo com a parede | - | concluida | aprovado |
 | 25/10/26 21:59 | [`TASK-BG-002`](./2026-10-25--21h59--TASK-BG-002--estudo-humano.md) | BG | Bola em contato com o chão atravessa as paredes no solver | - | concluida | aprovado |

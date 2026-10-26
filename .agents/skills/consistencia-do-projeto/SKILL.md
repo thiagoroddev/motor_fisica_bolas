@@ -19,6 +19,12 @@ Em caso de dúvida ou necessidade de aprofundamento de contexto e alternativas c
 - **Regra**: Contato da bola com corpos rígidos usa o contato contínuo do solver próprio, com a reação oposta integrada no corpo nos mesmos micro-passos; nenhuma engine nem impulso extra aplica força à bola na mesma colisão.
 - **Exceções**: O golpe articulado instantâneo do simulador principal (apply_articulated_strike) continua até ser substituído.
 
+### DIR-ADR-004-01 · Implementos com atuador cinemático e trabalho registrado
+- **ADR de origem**: `2026-10-26--implementos-com-atuadores-cinematicos`
+- **Alcance**: `src/physics/implements.rs e o contato com corpos do solver`
+- **Regra**: Implementos do carrinho movem as juntas por atuador cinemático (limite de curso e velocidade máxima, sem ceder ao impacto); a reação vai para o corpo do carrinho e todo impacto registra o trabalho do atuador.
+- **Exceções**: Membros que precisam amortecer o impacto (perna do épico do chute) usam juntas dinâmicas em decisão própria.
+
 ## Decisões Legadas em Linguagem Natural
 
 ⚠️ Os seguintes arquivos de ADR não possuem bloco estruturado `mentor:diretrizes` (extração pendente) e dependem de consulta direta ao texto original:

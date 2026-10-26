@@ -1,0 +1,531 @@
+{
+  "id": "TASK-RF-004",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Objetos selecionáveis com controles próprios à frente do carrinho",
+  "fatia_de": "TASK-RF-001",
+  "estado": "concluida",
+  "cerimonia": "Strict",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "G",
+    "ia": "G"
+  },
+  "depende_de": [
+    "TASK-RF-003"
+  ],
+  "ordem_motivo": "O contato da fatia 2 precisa da arena, do carrinho e da câmera da fatia 1; os objetos da fatia 3 usam o contato de duas massas da fatia 2.",
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [
+    "RF-3"
+  ],
+  "sem_requisito_motivo": null,
+  "criada_em": "25/10/26 18:36",
+  "iniciada_em": "26/10/26 14:24",
+  "commit_base": "beeb7bc6eddc9f6b7519f08836bbaf901c40d3a2",
+  "concluida_em": "26/10/26 15:29",
+  "plano": {
+    "versao": 1,
+    "muda": [
+      "src/physics/math.rs — DQuat::conjugate (inversa de uma rotação unitária).",
+      "src/physics/body_contact.rs — a caixa arredondada ganha rotação no referencial do corpo; cada forma pode ter movimento próprio em relação ao corpo (velocidade linear e angular), que entra na velocidade do ponto de contato; as formas móveis avançam no tempo; o contato e o impacto acumulam o trabalho do atuador.",
+      "src/physics/solver.rs — na janela de micro-passos, as formas móveis avançam a cada micro-passo e no movimento livre; a velocidade relativa usa a velocidade do ponto da forma; o trabalho do atuador (força na bola vezes a velocidade da forma em relação ao carrinho) é integrado.",
+      "src/physics/implements.rs (novo) — implementos sem Bevy: juntas de rotação ou deslizamento com limites e velocidade máxima, comandos, cinemática direta para as formas e o movimento delas; placa fixa, pistão de soco, lâmina com inclinação e ângulo (inclinada vira rampa) e braço de escavadeira (giro, lança, braço e caçamba); massa e material por implemento.",
+      "src/carrinho/mod.rs — implemento escolhido com Tab; comandos capturados no Update e consumidos no passo fixo (o soco não se perde nem se repete); passo do implemento antes de sincronizar o corpo; formas e massa do corpo vindas do implemento; HUD com o implemento, as juntas e o trabalho do atuador no último impacto.",
+      "src/carrinho/implementos.rs (novo) — malhas dos implementos como filhas do carrinho, com as juntas interpoladas entre passos.",
+      "README.md — implementos, teclas e o que o HUD mostra.",
+      "docs-mentor/decisoes/2026-10-26--implementos-com-atuadores-cinematicos.md (novo) — ADR do modelo de atuador.",
+      "docs-mentor/padroes-de-stack/bevy-articulated-mechanics.md — decisão atualizada: contato pelo solver (ADR do contato com corpos) e cinemática dos implementos em src/physics/implements.rs.",
+      "docs-mentor/skills/consistencia-do-projeto/SKILL.md — gerado por `node mentor.mjs gerar` a partir da ADR nova (diretriz DIR-ADR-004-01).",
+      ".agents/skills/consistencia-do-projeto/SKILL.md — cópia gerada da habilidade de consistência.",
+      ".claude/skills/consistencia-do-projeto/SKILL.md — cópia gerada da habilidade de consistência.",
+      ".agents/skills/.mentor-skills.json — gerado por `node mentor.mjs gerar`.",
+      ".claude/skills/.mentor-skills.json — gerado por `node mentor.mjs gerar`.",
+      "telemetry/performance/sala-bolas-1792712000090-912999.jsonl — não é trabalho desta tarefa: JSONL de sessão interativa do mantenedor em 25/10/2026, mantido no disco e fora do Git por decisão dele.",
+      "telemetry/performance/sala-bolas-1792958623811-107089.jsonl — não é trabalho desta tarefa: JSONL de sessão interativa do mantenedor em 25/10/2026, mantido no disco e fora do Git por decisão dele.",
+      "telemetry/performance/sala-bolas-1792958690791-108477.jsonl — não é trabalho desta tarefa: JSONL de sessão interativa do mantenedor em 25/10/2026, mantido no disco e fora do Git por decisão dele.",
+      "telemetry/performance/sala-bolas-1792961072663-139378.jsonl — não é trabalho desta tarefa: JSONL de sessão interativa do mantenedor em 25/10/2026, mantido no disco e fora do Git por decisão dele.",
+      "telemetry/performance/sala-bolas-1792971347700-204763.jsonl — não é trabalho desta tarefa: JSONL de sessão interativa do mantenedor em 25/10/2026, mantido no disco e fora do Git por decisão dele.",
+      "telemetry/performance/sala-bolas-1792971433255-205342.jsonl — não é trabalho desta tarefa: JSONL de sessão interativa do mantenedor em 25/10/2026, mantido no disco e fora do Git por decisão dele.",
+      "telemetry/performance/sala-bolas-1792973592255-223640.jsonl — não é trabalho desta tarefa: JSONL de sessão interativa do mantenedor em 25/10/2026, mantido no disco e fora do Git por decisão dele.",
+      "src/physics/mod.rs — `pub mod implements`.",
+      "src/carrinho/arena.rs — rotação identidade nas formas das traves, que agora têm orientação.",
+      "docs-mentor/tarefas/abertas/TASK-RF-004.json e .md — plano, evidências e desfecho."
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Gates declarados do produto passam.",
+        "teste": "node mentor.mjs task gates TASK-RF-004",
+        "evidencia": {
+          "comando": "node mentor.mjs task gates TASK-RF-004",
+          "codigo_saida": 0,
+          "saida": "Executando bateria de gates para tarefa TASK-RF-004 (4 gates declarados)...\n\n✓ [reutilizado] APROVADO: tipos (executado em 26/10/26 14:38)\n✓ [reutilizado] APROVADO: lint (executado em 26/10/26 14:38)\n✓ [reutilizado] APROVADO: testes (executado em 26/10/26 14:38)\n✓ [reutilizado] APROVADO: build (executado em 26/10/26 14:38)",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-004-criterio-0-1793036366415.log",
+          "executado_em": "26/10/26 14:39"
+        }
+      },
+      {
+        "texto": "Regressão: suíte, caminho no ar, varreduras de energia da TASK-BG-003 e da TASK-RF-003 e benchmark com os 10 relatórios iguais; a placa fixa se comporta como na fatia 2.",
+        "teste": "cargo test --locked -- --include-ignored; benchmark headless com cmp",
+        "evidencia": {
+          "comando": "export PATH=\"$HOME/.cargo/bin:$PATH\"; cargo test --locked -q 2>&1 | grep 'test result' && export PATH=\"$HOME/.cargo/bin:$PATH\"; cargo test --locked -q -- caminho_no_ar testes_energia_contato_parede testes_contato_com_corpos --include-ignored 2>&1 | grep -E 'test result' && D=/tmp/claude-1000/-home-thiagorod-repositorios-meus-motor-fisica-bolas/60d9fdfd-5a72-4781-bca4-641e9f36a49a/scratchpad/bench-rf004 && rm -rf $D && mkdir -p $D/telemetry && cd $D && /home/thiagorod/repositorios/meus/bevy/target/debug/sala_bolas --benchmark > saida.txt && n=0 && for f in telemetry/*.json; do cmp $f /home/thiagorod/repositorios/meus/motor_fisica_bolas/telemetry/$(basename $f) || exit 1; n=$((n+1)); done && echo \"$n relatorios identicos aos commitados\"",
+          "codigo_saida": 0,
+          "saida": "test result: ok. 84 passed; 0 failed; 3 ignored; 0 measured; 0 filtered out; finished in 1.01s\ntest result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 74 filtered out; finished in 9.25s\n10 relatorios identicos aos commitados",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-004-criterio-1-1793036377383.log",
+          "executado_em": "26/10/26 14:39"
+        }
+      },
+      {
+        "texto": "Geometria e cinemática: forma girada dá a normal certa; juntas respeitam limite e velocidade máxima; formas avançadas pelo solver terminam na pose da cinemática direta do fim do passo (erro abaixo de 1e-5 m).",
+        "teste": "src/physics/implements.rs > tests::* e body_contact > tests::*",
+        "evidencia": {
+          "comando": "export PATH=\"$HOME/.cargo/bin:$PATH\"; cargo test --locked -q -- implements::tests body_contact::tests 2>&1 | grep -E '^test |test result'",
+          "codigo_saida": 0,
+          "saida": "test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 76 filtered out; finished in 0.00s",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-004-criterio-2-1793036377821.log",
+          "executado_em": "26/10/26 14:39"
+        }
+      },
+      {
+        "texto": "Contas de energia e momento: com peça em movimento, a energia da bola mais a do carrinho menos o trabalho do atuador nunca sobe (varredura aleatória, subconjunto na suíte e completa com --ignored); momento horizontal bola + carrinho livre conservado abaixo de 1e-9.",
+        "teste": "src/physics/solver.rs > testes_implementos::*",
+        "evidencia": {
+          "comando": "export PATH=\"$HOME/.cargo/bin:$PATH\"; cargo test --locked -q -- testes_implementos::momento testes_implementos::varredura --include-ignored 2>&1 | grep -E '^test |test result'",
+          "codigo_saida": 0,
+          "saida": "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 84 filtered out; finished in 1.38s",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-004-criterio-3-1793036379637.log",
+          "executado_em": "26/10/26 14:39"
+        }
+      },
+      {
+        "texto": "Soco: com a bola parada, a velocidade de saída cresce com a velocidade do pistão e o tempo de contato cai; o trabalho do atuador registrado é positivo.",
+        "teste": "testes_implementos::soco_mais_rapido_lanca_mais_rapido",
+        "evidencia": {
+          "comando": "export PATH=\"$HOME/.cargo/bin:$PATH\"; cargo test --locked -q -- soco_mais_rapido mesmo_rebote 2>&1 | grep -E '^test |test result'",
+          "codigo_saida": 0,
+          "saida": "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 85 filtered out; finished in 0.00s",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-004-criterio-4-1793036380073.log",
+          "executado_em": "26/10/26 14:39"
+        }
+      },
+      {
+        "texto": "Ângulo: girar a lâmina gira a direção de saída da bola no mesmo sentido; a lâmina inclinada para trás, com o carrinho andando, levanta a bola (rampa).",
+        "teste": "testes_implementos::angulo_da_lamina_desvia_a_bola e lamina_inclinada_levanta_a_bola",
+        "evidencia": {
+          "comando": "export PATH=\"$HOME/.cargo/bin:$PATH\"; cargo test --locked -q -- angulo_da_lamina lamina_inclinada 2>&1 | grep -E '^test |test result'",
+          "codigo_saida": 0,
+          "saida": "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 85 filtered out; finished in 0.00s",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-004-criterio-5-1793036380509.log",
+          "executado_em": "26/10/26 14:39"
+        }
+      },
+      {
+        "texto": "Entrada: um toque em F dispara um soco só, com zero, um ou dois passos fixos no quadro.",
+        "teste": "src/carrinho/mod.rs > tests::um_toque_um_soco",
+        "evidencia": {
+          "comando": "export PATH=\"$HOME/.cargo/bin:$PATH\"; cargo test --locked -q -- um_toque_um_soco tab_recusa trocar_implemento 2>&1 | grep -E '^test |test result'",
+          "codigo_saida": 0,
+          "saida": "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 84 filtered out; finished in 0.00s",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-004-criterio-6-1793036380944.log",
+          "executado_em": "26/10/26 14:39"
+        }
+      },
+      {
+        "texto": "Validação manual: trocar implemento com Tab, socar a bola parada e rolando em velocidades diferentes, desviar com a lâmina, usar a lâmina como rampa, empurrar e levantar a bola com a escavadeira; HUD coerente; FPS em torno de 120.",
+        "teste": "nao se aplica: observação humana registrada no desfecho",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "Mantenedor em 26/10/2026 no modo carrinho: Tab passa pelos quatro implementos e recusa com aviso quando a bola está no lugar; o pistão lança mais rápido em velocidades maiores, o carrinho recua, também com a bola rolando; a lâmina girada desvia a bola para o lado do giro e inclinada vira rampa; a escavadeira responde nos quatro eixos e empurra, raspa e levanta a bola; M e N mudam massa e material das faces; FPS em torno de 120 e modo principal igual.",
+          "log_ref": null,
+          "executado_em": "26/10/26 15:04"
+        }
+      }
+    ],
+    "pedido_original": "proxima fatia, prossiga com o planejamento (fatia 3 do épico TASK-RF-001: objetos selecionáveis com controles próprios à frente do carrinho; pedido de origem: carrinho com objeto de escavadeira de eixos controláveis e movimento de soco para ver como ângulo, tempo de contato e velocidade influenciam a direção).",
+    "solucao_sugerida": "Épico: braço de escavadeira com juntas, pistão de soco, pá e rampa, escolhidos na hora do teste, cada um com massa e material.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Atuadores cinemáticos (servo ideal): a peça segue o comando com velocidade e limite, a reação vai para o carrinho e o trabalho do atuador é registrado.",
+        "pegaria_o_caso": "Sim: ângulo e velocidade da peça ficam sob controle direto, que é a pergunta da bancada; a massa efetiva é a do carrinho, ajustável com M.",
+        "custo": "Recomendado: cinemática direta e formas móveis no contato que já existe."
+      },
+      {
+        "pratica": "Juntas dinâmicas com motor de força ou torque limitado (segmentos dinâmicos simplificados da pesquisa 5.1).",
+        "pegaria_o_caso": "Sim, e a peça cederia ao impacto, mais perto da perna do épico do chute.",
+        "custo": "Bem maior: dinâmica de cadeia articulada no laço de micro-passos; melhor na fatia da perna."
+      },
+      {
+        "pratica": "Golpe instantâneo do principal (apply_articulated_strike).",
+        "pegaria_o_caso": "Não: tempo de contato fixo e fora da ADR do contato com corpos.",
+        "custo": "Descartado."
+      }
+    ],
+    "problema_canonico": "Contato de esfera deformável com cadeia cinemática acionada (atuadores de posição/velocidade ideais) montada em corpo rígido móvel, com balanço de energia pelo trabalho do atuador.",
+    "discordancia": {
+      "o_que_faria_diferente": "Dividir a escavadeira numa fatia própria se o tempo de validação pesar; mantive junto porque é o pedido de origem e usa a mesma infraestrutura de peças móveis.",
+      "o_que_preocupa": "O atuador ideal nunca cede: um soco a 8 m/s segue a 8 m/s mesmo contra a bola, o que é bom para a bancada, mas não representa um membro que amortece. As peças móveis podem entrar nas paredes e nas traves, porque o choque do carrinho usa só a carroceria e a parte da frente.",
+      "o_que_existe_pronto_80_porcento": "O contato com corpos da TASK-RF-003 já soma formas, reação e telemetria; falta a forma girada, o movimento próprio da forma e o trabalho do atuador."
+    },
+    "impacto": "Só o modo carrinho e o contato com corpos; o simulador principal segue sem corpos (benchmark byte a byte). A placa da fatia 2 vira um dos implementos.",
+    "riscos": [
+      "Atuador ideal sem limite de força: não representa amortecimento; a fatia da perna precisa do modelo dinâmico.",
+      "Peças móveis atravessando paredes e traves (o choque do carrinho usa a carroceria e a parte da frente em repouso).",
+      "Muitas teclas: Tab, F, G e quatro pares de eixos; o HUD mostra só as do implemento escolhido.",
+      "Escavadeira com quatro formas encostando na bola ao mesmo tempo (caçamba): multi-contato em corpo, coberto pela varredura.",
+      "Escopo G: se a escavadeira atrasar, ela pode virar fatia própria sem mexer no resto."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram a fatia 3 do épico (objetos escolhíveis com controles); proponho um módulo de implementos sem Bevy, um módulo visual e a extensão das formas para girar e se mover, do tamanho da fatia porque o contato, a reação e a telemetria já existem e só ganham movimento próprio e o trabalho do atuador.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "prototipo",
+      "meio": "testes unitários de cinemática e contato, varredura de energia com trabalho do atuador, regressão do benchmark e validação manual",
+      "o_teste_cobre": "Cinemática, formas giradas e móveis, energia com atuador, momento, soco, desvio da lâmina, rampa, entrada do soco e regressão.",
+      "por_que_nao_basta": "Comandos, leitura do HUD e sensação dos implementos só se avaliam na janela.",
+      "porque_nao_automatizado": "Exige o julgamento visual e o controle do mantenedor.",
+      "roteiro": null,
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": {
+      "o_que_esta_fatia_entrega": "Objetos escolhidos na hora do teste à frente do carrinho: placa fixa, pistão de soco, lâmina com inclinação e ângulo (rampa) e braço de escavadeira, com controles próprios, massa e material.",
+      "a_direcao_se_mantem": true,
+      "porque": "Usa o contato de duas massas da fatia 2 sem mudá-lo; o atuador cinemático fecha a pergunta da bancada (ângulo, velocidade e tempo de contato)."
+    },
+    "decisoes_aplicaveis": [
+      {
+        "adr": "docs-mentor/decisoes/2026-10-26--contato-da-bola-com-corpos-rigidos.md",
+        "aplicacao": "Peças dos implementos são formas de corpos de contato; a reação vai para o corpo do carrinho nos mesmos micro-passos.",
+        "excecoes": null
+      },
+      {
+        "adr": "docs-mentor/padroes-de-stack/bevy-articulated-mechanics.md",
+        "aplicacao": "Torque excêntrico emerge do ponto de contato real; sem efeito artificial.",
+        "excecoes": "A cinemática dos implementos vai para src/physics/implements.rs, não para interactor.rs; o padrão é atualizado."
+      },
+      {
+        "adr": "docs-mentor/padroes-de-stack/bevy-ball-physics.md",
+        "aplicacao": "Solver próprio como única autoridade da bola.",
+        "excecoes": null
+      },
+      {
+        "adr": "docs-mentor/padroes-de-stack/rust.md",
+        "aplicacao": "f64, sem alocação no laço de micro-passos.",
+        "excecoes": null
+      },
+      {
+        "adr": "docs-mentor/padroes-de-stack/bevy.md",
+        "aplicacao": "FixedUpdate a 240 Hz, física pura sem Bevy, visual interpolado.",
+        "excecoes": null
+      },
+      {
+        "adr": "docs-mentor/padroes-de-stack/physics-test-validator.md",
+        "aplicacao": "Balanço de energia com o trabalho do atuador e tolerâncias explícitas.",
+        "excecoes": null
+      },
+      {
+        "adr": "docs-mentor/decisoes/2026-10-21--organizacao-das-pesquisas-por-modo-de-jogo.md",
+        "aplicacao": "Sem motor articulado geral: só as juntas que os quatro implementos usam.",
+        "excecoes": null
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        "ContactBody, RoundedBox, ShapeContact e BodyImpact (TASK-RF-003)",
+        "step_ball_with_bodies e a janela de micro-passos",
+        "PLATE_MATERIALS e as teclas M e N",
+        "sync_body_with_car e adopt_contact",
+        "pesquisas 5.1 e 6.2 (controlador articulado com alvos limitados, entrada capturada antes do passo fixo, autoridade única no contato)"
+      ],
+      "novos": [
+        {
+          "artefato": "src/physics/implements.rs",
+          "local": "src/physics/",
+          "motivo": "Juntas e cinemática direta dos implementos, sem Bevy e testáveis."
+        },
+        {
+          "artefato": "src/carrinho/implementos.rs",
+          "local": "src/carrinho/",
+          "motivo": "Visual dos implementos fora de mod.rs, que já passa de 800 linhas."
+        },
+        {
+          "artefato": "docs-mentor/decisoes/2026-10-26--implementos-com-atuadores-cinematicos.md",
+          "local": "docs-mentor/decisoes/",
+          "motivo": "Tarefa Strict: o modelo de atuador é decisão que a fatia da perna vai revisar."
+        }
+      ],
+      "motivo_sem_reuso": null
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "Plano em ondas, alternativas e avaliação.",
+          "origem": ".mentor/skills/planejamento/SKILL.md"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "bevy-articulated-mechanics",
+          "motivo": "Juntas, implementos e impacto excêntrico.",
+          "origem": ".claude/skills/bevy-articulated-mechanics/SKILL.md"
+        },
+        {
+          "nome": "bevy-ball-physics",
+          "motivo": "Contato contínuo com formas móveis.",
+          "origem": ".claude/skills/bevy-ball-physics/SKILL.md"
+        },
+        {
+          "nome": "physics-test-validator",
+          "motivo": "Balanço de energia com atuador e varredura.",
+          "origem": ".claude/skills/physics-test-validator/SKILL.md"
+        },
+        {
+          "nome": "port-oop-to-bevy-ecs",
+          "motivo": "Recursos, entrada capturada e visuais filhos.",
+          "origem": ".claude/skills/port-oop-to-bevy-ecs/SKILL.md"
+        },
+        {
+          "nome": "test-design",
+          "motivo": "Testes discriminatórios e prova por mutação.",
+          "origem": ".mentor/skills/test-design/SKILL.md"
+        },
+        {
+          "nome": "ui-design",
+          "motivo": "Teclas e HUD por implemento.",
+          "origem": ".mentor/skills/ui-design/SKILL.md"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "complexidade": "alta",
+        "dimensao_dominante": "acoplamento",
+        "justificativa": "Formas móveis entram no laço de contato da fatia 2 e na sincronização com o carrinho.",
+        "perfil_modelo": "avancado",
+        "effort": "alto"
+      },
+      "execucao": {
+        "complexidade": "alta",
+        "dimensao_dominante": "validacao_discriminatoria",
+        "justificativa": "Balanço de energia com trabalho do atuador e cinemática encadeada precisam de testes que separem defeito de física legítima.",
+        "perfil_modelo": "avancado",
+        "effort": "alto"
+      }
+    },
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "Corpos cinemáticos/kinematic bodies com movimento prescrito (Rapier, Avian, Box2D), que empurram corpos dinâmicos sem receber reação.",
+        "Cadeias articuladas por coordenadas reduzidas (Featherstone, articulações do PhysX e do Rapier multibody) com motores de limite de força.",
+        "Servo ideal de posição/velocidade em robótica (perfil trapezoidal de velocidade com limites)."
+      ],
+      "motivo_descarte": "Engines trariam outra autoridade sobre a bola (ADR do contato com corpos); multibody dinâmico é o caminho da perna, maior que a pergunta desta bancada; o servo ideal é o que se adota aqui, dentro do contato que já existe.",
+      "o_que_resta_construir": "Juntas dinâmicas com motor de força limitada, na fatia da perna do épico do chute (TASK-CHORE-001)."
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "Contato com corpos, reação, telemetria e teclas M e N da TASK-RF-003.",
+      "custo_estimado": "Sem custo monetário; cerca de 1.200 linhas novas, metade de testes.",
+      "dependencias_ou_infra": "Nenhuma dependência nova.",
+      "tempo_substituido": "Um multibody de engine pouparia a cinemática, mas exigiria arbitrar a autoridade da bola; o servo ideal reaproveita o contato e a calibração."
+    }
+  },
+  "gates": {
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": "26/10/26 14:31",
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 87 tests\ntest carrinho::arena::tests::bola_no_meio_da_quadra_nao_e_gol ... ok\ntest carrinho::arena::tests::bola_inteira_dentro_da_boca_e_gol_do_lado_certo ... ok\n... [87 linhas omitidas] ...\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.21s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-9b2ef27b540ddc1a)",
+      "executado_em": "26/10/26 14:38",
+      "commit_execucao": "beeb7bc6eddc9f6b7519f08836bbaf901c40d3a2",
+      "arvore_hash": "6645eee28f39dd180a43d27617d2b2e8430ff3a8",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-004-testes-1793036338181.log",
+      "chave_cache": "2dd2175faf7c4461dbb7c4c23b760b34d6e161418890be4e2a2f1b989711e0b0",
+      "digest_insumos": "6645eee28f39dd180a43d27617d2b2e8430ff3a8",
+      "vermelho_dispensado": null
+    },
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 1.21s",
+      "executado_em": "26/10/26 14:38",
+      "commit_execucao": "beeb7bc6eddc9f6b7519f08836bbaf901c40d3a2",
+      "arvore_hash": "6645eee28f39dd180a43d27617d2b2e8430ff3a8",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-004-tipos-1793036335671.log",
+      "chave_cache": "47b0508cd3f92cfadca03bd771484415aaf8ade2e53d514c82cd2f61078849f2",
+      "digest_insumos": "6645eee28f39dd180a43d27617d2b2e8430ff3a8",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.20s",
+      "executado_em": "26/10/26 14:38",
+      "commit_execucao": "beeb7bc6eddc9f6b7519f08836bbaf901c40d3a2",
+      "arvore_hash": "6645eee28f39dd180a43d27617d2b2e8430ff3a8",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-004-lint-1793036336431.log",
+      "chave_cache": "22ab6982f1b0fd9122ce62bc0d13a578e66afd72cd75bb05f6bcff0f0760aa5d",
+      "digest_insumos": "6645eee28f39dd180a43d27617d2b2e8430ff3a8",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.19s",
+      "executado_em": "26/10/26 14:38",
+      "commit_execucao": "beeb7bc6eddc9f6b7519f08836bbaf901c40d3a2",
+      "arvore_hash": "6645eee28f39dd180a43d27617d2b2e8430ff3a8",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-004-build-1793036338909.log",
+      "chave_cache": "dafd27ed09ab39ae77c6f5ed65816b166fd963558f8d6bf6afb771ed09b87556",
+      "digest_insumos": "6645eee28f39dd180a43d27617d2b2e8430ff3a8",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor em 26/10/2026 no modo carrinho: Tab passa pelos quatro implementos e recusa com aviso quando a bola está no lugar; o pistão lança mais rápido em velocidades maiores, o carrinho recua, também com a bola rolando; a lâmina girada desvia a bola para o lado do giro e inclinada vira rampa; a escavadeira responde nos quatro eixos e empurra, raspa e levanta a bola; M e N mudam massa e material das faces; FPS em torno de 120 e modo principal igual.",
+      "executado_em": "26/10/26 15:04",
+      "commit_execucao": "beeb7bc6eddc9f6b7519f08836bbaf901c40d3a2",
+      "arvore_hash": "6645eee28f39dd180a43d27617d2b2e8430ff3a8",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "26/10/26 15:04",
+  "validacao_motivo": "Mantenedor em 26/10/2026 no modo carrinho: Tab passa pelos quatro implementos e recusa com aviso quando a bola está no lugar; o pistão lança mais rápido em velocidades maiores, o carrinho recua, também com a bola rolando; a lâmina girada desvia a bola para o lado do giro e inclinada vira rampa; a escavadeira responde nos quatro eixos e empurra, raspa e levanta a bola; M e N mudam massa e material das faces; FPS em torno de 120 e modo principal igual.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-10-26--15h29--TASK-RF-004--estudo-humano.md",
+  "plano_do_epico": null,
+  "revisao_de_task": {
+    "em": "26/10/26 14:39",
+    "commit_base": "beeb7bc6eddc9f6b7519f08836bbaf901c40d3a2",
+    "digest_do_codigo": "cb4ee8b01eaf57930678f0a82d4ad30e3de4e08d9f3aa0c0b6b828ad22675ce4",
+    "duracao_ms": 35,
+    "linhas_adicionadas": 1547,
+    "arquivos": [
+      "src/carrinho/arena.rs",
+      "src/carrinho/implementos.rs",
+      "src/carrinho/mod.rs",
+      "src/physics/body_contact.rs",
+      "src/physics/implements.rs",
+      "src/physics/math.rs",
+      "src/physics/mod.rs",
+      "src/physics/solver.rs",
+      "telemetry/performance/sala-bolas-1792958623811-107089.jsonl",
+      "telemetry/performance/sala-bolas-1792958690791-108477.jsonl",
+      "telemetry/performance/sala-bolas-1792961072663-139378.jsonl",
+      "telemetry/performance/sala-bolas-1792971347700-204763.jsonl",
+      "telemetry/performance/sala-bolas-1792971433255-205342.jsonl",
+      "telemetry/performance/sala-bolas-1792973592255-223640.jsonl"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:observabilidade-logs",
+      "habilidade:bevy-ball-physics",
+      "habilidade:port-oop-to-bevy-ecs",
+      "habilidade:bevy-articulated-mechanics",
+      "habilidade:physics-test-validator",
+      "habilidade:test-design",
+      "habilidade:ui-design",
+      "padrao:rust",
+      "padrao:bevy-ball-physics",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "src/physics/implements.rs (juntas, cinemática direta, movimento dos elos, ciclo do soco, entrada capturada e testes); src/physics/body_contact.rs (rotação da caixa arredondada, movimento próprio da forma, velocidade do ponto com o atuador, avanço das formas e trabalho do atuador); src/physics/solver.rs (velocidade relativa com a forma, trabalho integrado nos dois meios micro-passos, formas avançando nos micro-passos e o módulo testes_implementos); src/physics/math.rs (DQuat::conjugate); src/carrinho/mod.rs (implemento no CartMode, Tab protegido, entrada capturada no Update e consumida no passo fixo, step_implement, corpo vindo do implemento sem perder o contato em andamento, HUD); src/carrinho/implementos.rs (malhas filhas do carrinho, juntas interpoladas, cor das faces); src/carrinho/arena.rs (só a rotação identidade nas traves). Carregados: bevy-articulated-mechanics, bevy-ball-physics, physics-test-validator, port-oop-to-bevy-ecs, test-design e ui-design, e os padrões rust.md, bevy.md, bevy-ball-physics.md e bevy-articulated-mechanics.md (atualizado nesta tarefa). Prova por mutação: sem somar o trabalho do atuador, a varredura acusa ganho; sem avançar as formas nos micro-passos, o soco e a varredura falham; sem o movimento da forma na velocidade relativa nada falhava, e entrou o teste de invariância de Galileu (punho a 4 m/s contra a bola parada igual à bola a 4 m/s contra o punho parado), que pega a mutação. Corrigido durante a revisão: o Tab recusa o implemento que nasceria com a bola dentro (teste tab_recusa_implemento_que_nasceria_dentro_da_bola), o mesmo defeito de contato começando enterrado da TASK-BG-003. Caminho do principal sem corpos: benchmark byte a byte, caminho no ar e todas as varreduras iguais. Fora do exame: JSONL de telemetry/performance/. Sem lint de revisão declarado; clippy -D warnings passou.",
+    "achados": [
+      {
+        "nivel": "observacao",
+        "arquivo": "src/physics/implements.rs",
+        "linha": 347,
+        "problema": "O choque do carrinho com paredes e traves usa o alcance do implemento em repouso; a escavadeira estendida ou girada e a lâmina girada podem entrar nas paredes, nas traves e no piso.",
+        "sugestao": "Colisão das peças com a arena se a bancada pedir.",
+        "destino": "descartar",
+        "motivo": "Limite declarado no plano, na ADR e no README; não afeta o contato com a bola."
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "src/carrinho/mod.rs",
+        "linha": 255,
+        "problema": "A sincronização e o visual montam pequenos Vec de formas a cada passo e a cada quadro.",
+        "sugestao": "Reaproveitar buffers se o perfil de desempenho apontar.",
+        "destino": "descartar",
+        "motivo": "Fora do laço de micro-passos (o padrão rust.md proíbe alocação lá); medido sem impacto no FPS na abertura do modo."
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "src/physics/implements.rs",
+        "linha": 337,
+        "problema": "O atuador ideal não cede: um soco a 8 m/s segue a 8 m/s contra a bola, e a massa efetiva é a do carrinho inteiro.",
+        "sugestao": "Juntas dinâmicas com motor de força limitada na fatia da perna.",
+        "destino": "descartar",
+        "motivo": "Decisão da ADR 2026-10-26--implementos-com-atuadores-cinematicos, aprovada no plano."
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "src/carrinho/mod.rs",
+        "linha": 567,
+        "problema": "A inércia de guinada do corpo de contato soma a do implemento, mas a dinâmica dos pneus do carrinho usa só a da caixa com a massa total.",
+        "sugestao": "Passar a inércia do implemento para o modelo do carrinho se a dirigibilidade com a escavadeira ficar estranha.",
+        "destino": "descartar",
+        "motivo": "Diferença pequena (implemento até 0,6 kg a cerca de 0,4 m) e só na resposta dos pneus; o contato usa a inércia completa."
+      }
+    ]
+  },
+  "memoria_operacional": {
+    "resultado": "Tab troca entre placa fixa, pistão de soco, lâmina (ângulo e rampa) e braço de escavadeira à frente do carrinho, com juntas por atuador cinemático, trabalho do atuador registrado e Tab protegido contra peça nascendo dentro da bola; simulador principal e fatia 2 intactos; validado pelo mantenedor.",
+    "aprendizados": [
+      "Invariância de Galileu (peça a v contra bola parada igual a bola a v contra peça parada) é um teste barato e discriminante para contato com peça em movimento.",
+      "Toda troca instantânea de geometria perto da bola (Tab, reinício, relançamento) precisa de proteção contra contato começando enterrado.",
+      "Com atuador, o balanço de energia fecha descontando o trabalho dele; a varredura só testa se o sorteio não puser a bola dentro das peças."
+    ],
+    "limites_conhecidos": [
+      "Atuador ideal: a peça não cede ao impacto; juntas dinâmicas ficam para a fatia da perna.",
+      "Peças em movimento atravessam paredes, traves e piso; o choque do carrinho usa o alcance em repouso.",
+      "Coeficientes bola–objeto seguem como hipóteses; os pneus do carrinho não recebem a inércia do implemento."
+    ]
+  }
+}

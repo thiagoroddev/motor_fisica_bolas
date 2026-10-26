@@ -69,11 +69,12 @@
     ],
     "tarefas": [
       "TASK-RF-002",
-      "TASK-RF-003"
+      "TASK-RF-003",
+      "TASK-RF-004"
     ],
     "adr": null,
     "criado_em": "25/10/26 18:35",
-    "implementado_em": "26/10/26 13:42",
+    "implementado_em": "26/10/26 15:29",
     "pendente_de_validacao": false
   }
 ]

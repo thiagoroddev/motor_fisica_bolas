@@ -4,4 +4,4 @@
 
 | ID | Tipo | Enunciado | Prioridade | Tarefas |
 |---|---|---|---|---|
-| `RF-3` | RF | Modo bancada de impacto com carrinho RC dirigível em quadra com gols | importante | TASK-RF-002, TASK-RF-003, TASK-RF-001, TASK-RF-004 |
+| `RF-3` | RF | Modo bancada de impacto com carrinho RC dirigível em quadra com gols | importante | TASK-RF-002, TASK-RF-003, TASK-RF-004, TASK-RF-001 |

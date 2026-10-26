@@ -7,7 +7,8 @@ Papel no projeto: Mecânica articular desacoplada e impactos excêntricos de chu
 - Trate membros e implementos como corpos articulados que transferem impulso e momento angular emergentes
 - Calcule o torque de impacto excêntrico via produto vetorial do braço de alavanca com as forças normal e de atrito: $\vec{\tau} = \vec{b} \times (\vec{F}_n + \vec{F}_t)$
 - Parametrize o chute através de velocidade do membro, massa efetiva biomecânica ($M_{\text{ef}}$) e complacência articular
-- Isole a cinemática do impacto em `src/physics/interactor.rs`
+- Resolva o contato de membros e implementos com a bola pelo contato contínuo com corpos do solver (ADR `2026-10-26--contato-da-bola-com-corpos-rigidos`); o golpe instantâneo de `src/physics/interactor.rs` fica só no lançador do simulador principal
+- Mantenha juntas e cinemática direta de implementos em `src/physics/implements.rs`, sem Bevy, com atuador cinemático e trabalho registrado (ADR `2026-10-26--implementos-com-atuadores-cinematicos`)
 
 ## Por quê
 
