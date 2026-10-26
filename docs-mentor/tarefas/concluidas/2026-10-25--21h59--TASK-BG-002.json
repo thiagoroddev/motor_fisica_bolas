@@ -1,0 +1,362 @@
+{
+  "id": "TASK-BG-002",
+  "revisao_incremental_requerida": false,
+  "tipo": "BG",
+  "titulo": "Bola em contato com o chão atravessa as paredes no solver",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "M"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "25/10/26 20:43",
+  "iniciada_em": "25/10/26 20:43",
+  "commit_base": "4c75bdfae686602cdc50a7a66cd879312c97325e",
+  "concluida_em": "25/10/26 21:59",
+  "plano": {
+    "versao": 1,
+    "muda": [
+      "src/physics/solver.rs — extrair o encontro com um plano (contato contínuo ou impulso instantâneo) do ramo do ar para uma função auxiliar, sem mudar a lógica; no ramo de rolamento (is_grounded), calcular o tempo até encostar numa parede e, se encostar no passo, rolar até o toque e entrar no mesmo encontro; testes de regressão.",
+      "docs-mentor/tarefas/abertas/TASK-BG-002.json e .md — plano, evidências e desfecho.",
+      "telemetry/performance/sala-bolas-1792958623811-107089.jsonl — não é trabalho desta tarefa: JSONL de sessão interativa do mantenedor em 25/10/2026, mantido no disco e fora do Git por decisão dele.",
+      "telemetry/performance/sala-bolas-1792958690791-108477.jsonl — não é trabalho desta tarefa: JSONL de sessão interativa do mantenedor em 25/10/2026, mantido no disco e fora do Git por decisão dele.",
+      "telemetry/performance/sala-bolas-1792961072663-139378.jsonl — não é trabalho desta tarefa: JSONL de sessão interativa do mantenedor em 25/10/2026, mantido no disco e fora do Git por decisão dele.",
+      "telemetry/performance/sala-bolas-1792971347700-204763.jsonl — não é trabalho desta tarefa: JSONL de sessão interativa do mantenedor em 25/10/2026, mantido no disco e fora do Git por decisão dele.",
+      "telemetry/performance/sala-bolas-1792971433255-205342.jsonl — não é trabalho desta tarefa: JSONL de sessão interativa do mantenedor em 25/10/2026, mantido no disco e fora do Git por decisão dele.",
+      "telemetry/performance/sala-bolas-1792973592255-223640.jsonl — não é trabalho desta tarefa: JSONL de sessão interativa do mantenedor em 25/10/2026, mantido no disco e fora do Git por decisão dele."
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Gates declarados do produto passam.",
+        "teste": "node mentor.mjs task gates TASK-BG-002"
+      },
+      {
+        "texto": "Na sala padrão do principal (6x8 m), a bola rolando a 3 m/s contra a parede não passa dela e volta, com contato contínuo ligado e desligado; a bola lançada no ar do experimento fica dentro da sala até parar.",
+        "teste": "src/physics/solver.rs > testes_bola_no_chao_e_paredes::*",
+        "evidencia": {
+          "comando": "cargo test --locked -- testes_bola_no_chao_e_paredes::rolando_contra testes_bola_no_chao_e_paredes::lancada 2>&1 | grep -E '^test |test result'",
+          "codigo_saida": 0,
+          "saida": "test physics::solver::testes_bola_no_chao_e_paredes::rolando_contra_a_parede_volta_com_impulso_instantaneo ... ok\ntest physics::solver::testes_bola_no_chao_e_paredes::lancada_no_ar_fica_dentro_da_sala_ate_parar ... ok\ntest physics::solver::testes_bola_no_chao_e_paredes::rolando_contra_a_parede_volta_com_contato_continuo ... ok\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 47 filtered out; finished in 0.00s",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-002-criterio-1-1792973065824.log",
+          "executado_em": "25/10/26 21:04"
+        }
+      },
+      {
+        "texto": "Sem efeito colateral: rolar paralelo à parede não gera impacto; o caminho da bola no ar contra a parede fica igual ao de antes da correção (referência numérica capturada antes da mudança).",
+        "teste": "src/physics/solver.rs > testes_bola_no_chao_e_paredes::rolando_paralelo_a_parede_nao_gera_impacto e caminho_no_ar_igual_ao_de_antes",
+        "evidencia": {
+          "comando": "cargo test --locked -- testes_bola_no_chao_e_paredes::rolando_paralelo testes_bola_no_chao_e_paredes::caminho_no_ar 2>&1 | grep -E '^test |test result'",
+          "codigo_saida": 0,
+          "saida": "test physics::solver::testes_bola_no_chao_e_paredes::rolando_paralelo_a_parede_nao_gera_impacto ... ok\ntest physics::solver::testes_bola_no_chao_e_paredes::caminho_no_ar_igual_ao_de_antes ... ok\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 48 filtered out; finished in 0.00s",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-002-criterio-2-1792973066558.log",
+          "executado_em": "25/10/26 21:04"
+        }
+      },
+      {
+        "texto": "Benchmark headless com relatórios idênticos aos commitados.",
+        "teste": "sala_bolas --benchmark numa pasta temporária; cmp com telemetry/*.json",
+        "evidencia": {
+          "comando": "D=/tmp/claude-1000/-home-thiagorod-repositorios-meus-motor-fisica-bolas/60d9fdfd-5a72-4781-bca4-641e9f36a49a/scratchpad/bench-bg002 && rm -rf $D && mkdir -p $D/telemetry && cd $D && /home/thiagorod/repositorios/meus/bevy/target/debug/sala_bolas --benchmark > saida.txt && n=0 && for f in telemetry/*.json; do cmp $f /home/thiagorod/repositorios/meus/motor_fisica_bolas/telemetry/$(basename $f) || exit 1; n=$((n+1)); done && echo \"$n relatorios identicos aos commitados\"",
+          "codigo_saida": 0,
+          "saida": "10 relatorios identicos aos commitados",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-002-criterio-3-1792973066895.log",
+          "executado_em": "25/10/26 21:04"
+        }
+      },
+      {
+        "texto": "Validação manual: nos dois modos, a bola que chega rolando à parede bate e volta.",
+        "teste": "nao se aplica: observação humana registrada no desfecho",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "Mantenedor em 25/10/2026: “bate e volta, porem no modo carrinho, em uma certa posição de lançamento, a bola ganha uma força anormal ao tocar a parede. Para reproduzir é dificil, só achando o pose e config q usei, pq eu repetir e só gerou o bug 2 vezes, e outras 3 não. Validado mesmo assim”.",
+          "log_ref": null,
+          "executado_em": "25/10/26 21:17"
+        }
+      }
+    ],
+    "pedido_original": "Confirmado pelo mantenedor: “quando a bola está tocando o chão, ela não colide com a parede, ela só colide com a parede se tiver voando”. Autorização: “Autorizo finalizar a TASK-RF-002 e commitar, sem push, e depois planejar a tarefa do solver.” Aprovação do plano: “Aprovo o plano da TASK-BG-002 como apresentado.”",
+    "solucao_sugerida": null,
+    "alternativas_profissionais": [
+      {
+        "pratica": "Descolar a bola do chão e reaproveitar o ramo do ar.",
+        "pegaria_o_caso": "Não: no ramo do ar o piso tem tempo de impacto zero com a bola apoiada; o solver a devolve ao rolamento antes de testar a parede.",
+        "custo": "Nenhum, mas não resolve."
+      },
+      {
+        "pratica": "Regra de parede só no modo carrinho.",
+        "pegaria_o_caso": "Só no carrinho; o defeito é dos dois modos.",
+        "custo": "Descartada pelo mantenedor (sem física diferente entre modos)."
+      }
+    ],
+    "problema_canonico": "Detecção de colisão contínua com estado de contato persistente (bola apoiada) que suprime as demais restrições.",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar.",
+      "o_que_preocupa": "A extração mexe no coração do solver; por isso a referência numérica do caminho no ar e o benchmark byte a byte.",
+      "o_que_existe_pronto_80_porcento": "analytical_toi_sphere_plane, step_continuous_plane_contact e resolve_oblique_impact já cobrem o impacto; falta chamá-los no ramo de rolamento."
+    },
+    "impacto": "Solver da bola (src/physics/solver.rs), nos dois modos: bola rolando contra a parede passa a voltar.",
+    "riscos": [
+      "Pequeno pulo da bola ao bater rolando, pelo atrito com o giro (física real).",
+      "Bolas que já saíram da sala antes da correção não voltam.",
+      "A extração do encontro com plano pode mudar o caminho no ar: coberto pela referência numérica e pelo benchmark."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram corrigir a bola que atravessa a parede; proponho uma função extraída, uma checagem a mais no ramo de rolamento e testes, num arquivo só.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "meio": "testes de regressão, referência numérica, benchmark e validação manual",
+      "o_teste_cobre": "Bola rolando contra a parede, caminho no ar inalterado e repouso longe das paredes.",
+      "por_que_nao_basta": "Não mostra a sensação do quique na janela.",
+      "porque_nao_automatizado": null,
+      "roteiro": null,
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null,
+    "decisoes_aplicaveis": [
+      {
+        "adr": "docs-mentor/padroes-de-stack/bevy-ball-physics.md",
+        "aplicacao": "O solver próprio segue como única autoridade da bola; o impacto usa o contato contínuo existente.",
+        "excecoes": null
+      },
+      {
+        "adr": "docs-mentor/padroes-de-stack/rust.md",
+        "aplicacao": "f64, sem alocação no laço de subpassos, clamps defensivos.",
+        "excecoes": null
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        "analytical_toi_sphere_plane",
+        "step_continuous_plane_contact",
+        "resolve_oblique_impact",
+        "step_ground_rolling_and_sleep"
+      ],
+      "novos": [],
+      "motivo_sem_reuso": null
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "Plano e alternativas.",
+          "origem": ".mentor/skills/planejamento/SKILL.md"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "bevy-ball-physics",
+          "motivo": "Mudança no solver da bola.",
+          "origem": ".claude/skills/bevy-ball-physics/SKILL.md"
+        },
+        {
+          "nome": "physics-test-validator",
+          "motivo": "Regressão física e referência numérica.",
+          "origem": ".claude/skills/physics-test-validator/SKILL.md"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "complexidade": "moderada",
+        "dimensao_dominante": "profundidade_raciocinio",
+        "justificativa": "Entender os estados da bola no solver e por que o caminho do ar não resolve.",
+        "perfil_modelo": "avancado",
+        "effort": "alto"
+      },
+      "execucao": {
+        "complexidade": "moderada",
+        "dimensao_dominante": "profundidade_raciocinio",
+        "justificativa": "Extração com fluxo de controle (break/continue) e estado de contato.",
+        "perfil_modelo": "avancado",
+        "effort": "alto"
+      }
+    }
+  },
+  "gates": {
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": "25/10/26 21:03",
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 50 tests\ntest carrinho::arena::tests::bola_inteira_dentro_da_boca_e_gol_do_lado_certo ... ok\ntest carrinho::arena::tests::bola_no_meio_da_quadra_nao_e_gol ... ok\n... [50 linhas omitidas] ...\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.24s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-9b2ef27b540ddc1a)",
+      "executado_em": "25/10/26 21:22",
+      "commit_execucao": "4c75bdfae686602cdc50a7a66cd879312c97325e",
+      "arvore_hash": "f6a935b8e877712ed63859a5dd801647d6997798",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-002-testes-1792974121211.log",
+      "chave_cache": "e716428ad92b2dd44a5259c2319019676ee824213f59faaca556932f115ff235",
+      "digest_insumos": "f6a935b8e877712ed63859a5dd801647d6997798",
+      "vermelho_dispensado": null
+    },
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.84s",
+      "executado_em": "25/10/26 21:21",
+      "commit_execucao": "4c75bdfae686602cdc50a7a66cd879312c97325e",
+      "arvore_hash": "f6a935b8e877712ed63859a5dd801647d6997798",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-002-tipos-1792974118964.log",
+      "chave_cache": "065a1ad107478fb611290e6ded87c66e51f556fb6b74fc20c3211c648a115595",
+      "digest_insumos": "f6a935b8e877712ed63859a5dd801647d6997798",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.79s",
+      "executado_em": "25/10/26 21:22",
+      "commit_execucao": "4c75bdfae686602cdc50a7a66cd879312c97325e",
+      "arvore_hash": "f6a935b8e877712ed63859a5dd801647d6997798",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-002-lint-1792974120384.log",
+      "chave_cache": "3b457f48c0efc57100ebe0e82005aed534c5d84c087b1af2803e269b9aee1b70",
+      "digest_insumos": "f6a935b8e877712ed63859a5dd801647d6997798",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 2.50s",
+      "executado_em": "25/10/26 21:22",
+      "commit_execucao": "4c75bdfae686602cdc50a7a66cd879312c97325e",
+      "arvore_hash": "f6a935b8e877712ed63859a5dd801647d6997798",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-002-build-1792974124276.log",
+      "chave_cache": "d3fb14de714e3cb39716dab698e623187c895a6e782e25b5e1990b0ef06ad7df",
+      "digest_insumos": "f6a935b8e877712ed63859a5dd801647d6997798",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor testou nos dois modos: a bola que chega rolando à parede bate e volta. Relatou uma anomalia intermitente no modo carrinho: numa certa posição de lançamento, a bola ganhou força anormal ao tocar a parede (2 de 5 tentativas). Validou mesmo assim; a anomalia segue em investigação.",
+      "executado_em": "25/10/26 21:17",
+      "commit_execucao": "4c75bdfae686602cdc50a7a66cd879312c97325e",
+      "arvore_hash": "f6a935b8e877712ed63859a5dd801647d6997798",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "25/10/26 21:17",
+  "validacao_motivo": "Mantenedor testou nos dois modos: a bola que chega rolando à parede bate e volta. Relatou uma anomalia intermitente no modo carrinho: numa certa posição de lançamento, a bola ganhou força anormal ao tocar a parede (2 de 5 tentativas). Validou mesmo assim; a anomalia segue em investigação.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-10-25--21h59--TASK-BG-002--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "25/10/26 21:59",
+    "commit_base": "4c75bdfae686602cdc50a7a66cd879312c97325e",
+    "digest_do_codigo": "46293693c3307af07b47bd9cc1cb4be348c47671384a51eeaa31b109399f8d97",
+    "duracao_ms": 37,
+    "linhas_adicionadas": 612,
+    "arquivos": [
+      "src/physics/solver.rs",
+      "telemetry/performance/sala-bolas-1792958623811-107089.jsonl",
+      "telemetry/performance/sala-bolas-1792958690791-108477.jsonl",
+      "telemetry/performance/sala-bolas-1792961072663-139378.jsonl",
+      "telemetry/performance/sala-bolas-1792971347700-204763.jsonl",
+      "telemetry/performance/sala-bolas-1792971433255-205342.jsonl",
+      "telemetry/performance/sala-bolas-1792973592255-223640.jsonl"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:observabilidade-logs",
+      "habilidade:bevy-ball-physics",
+      "habilidade:port-oop-to-bevy-ecs",
+      "habilidade:physics-test-validator",
+      "padrao:rust",
+      "padrao:bevy-ball-physics",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "src/physics/solver.rs: extração de begin_plane_encounter e PlaneEncounter, earliest_wall_contact e o ramo de rolamento de step_single_ball, mais o módulo de testes testes_bola_no_chao_e_paredes, com bevy-ball-physics, physics-test-validator e os padrões bevy-ball-physics.md e rust.md. Fora do exame: JSONL de telemetry/performance/ (sessões do mantenedor). Reuso: analytical_toi_sphere_plane, step_continuous_plane_contact e resolve_oblique_impact, sem física nova. Sem lint declarado (contexto.revisao_de_task.lint_json ausente); clippy -D warnings passou.",
+    "achados": [
+      {
+        "nivel": "observacao",
+        "arquivo": "src/physics/solver.rs",
+        "linha": 1635,
+        "problema": "Uma bola rolando encontra só a primeira parede do passo; num canto, a segunda parede fica para o passo seguinte.",
+        "sugestao": "Manter: com passos de ~1 ms a segunda parede é tratada logo depois; um solver de contatos simultâneos resolveria de vez (tarefa do ganho de energia).",
+        "destino": "descartar",
+        "motivo": "Efeito de no máximo um subpasso; o contato simultâneo é escopo da tarefa do ganho de energia."
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "src/physics/solver.rs",
+        "linha": 1510,
+        "problema": "Durante o contato contínuo com a parede, o piso fica ignorado; a bola rolando cai um pouco pela gravidade até o contato terminar.",
+        "sugestao": "Tratar junto com o contato simultâneo de planos.",
+        "destino": "tarefa",
+        "motivo": null
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "src/physics/solver.rs",
+        "linha": null,
+        "problema": "Ganho de energia no contato contínuo com a parede, anterior a esta tarefa: 60 de 3.000 lançamentos antes da correção e 68 depois (8 casos novos de bolas rolando).",
+        "sugestao": "Tarefa própria com a varredura de energia como teste de regressão.",
+        "destino": "tarefa",
+        "motivo": null
+      }
+    ]
+  },
+  "memoria_operacional": {
+    "resultado": "Bola em contato com o chão colide com as paredes nos dois modos; caminho no ar idêntico e benchmark igual; validado pelo mantenedor.",
+    "aprendizados": [
+      "No ramo do ar, o piso tem tempo de impacto zero com a bola apoiada; a parede precisa ser tratada dentro do ramo de rolamento.",
+      "Referência numérica capturada antes da mudança prova que a extração não alterou o caminho no ar.",
+      "Varredura de energia separa defeito novo de antigo: o ganho no contato com a parede já existia (60 de 3.000 antes, 68 depois)."
+    ],
+    "limites_conhecidos": [
+      "Ganho de energia intermitente no contato contínuo com a parede, para tarefa própria.",
+      "Durante o contato com a parede, o piso fica ignorado; num canto, a segunda parede fica para o subpasso seguinte."
+    ]
+  }
+}
