@@ -1,0 +1,60 @@
+{
+  "id": "TASK-RF-007",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Cinemática do chute e interface de preparação da falta",
+  "fatia_de": "TASK-RF-005",
+  "estado": "aberta",
+  "cerimonia": "Strict",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "G"
+  },
+  "depende_de": [
+    "TASK-RF-006"
+  ],
+  "ordem_motivo": "O colisor alimenta a cinemática, que alimenta a arena e o modo falta, que recebe a câmera lenta e telemetria",
+  "fila": "reserva",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [
+    "RF-4"
+  ],
+  "sem_requisito_motivo": null,
+  "criada_em": "31/10/26 20:19",
+  "iniciada_em": null,
+  "commit_base": null,
+  "concluida_em": null,
+  "plano": {
+    "muda": [],
+    "criterios_aceite": [],
+    "impacto": null,
+    "riscos": [],
+    "dependencias_novas": [],
+    "proporcionalidade": null
+  },
+  "gates": {},
+  "achados": [],
+  "validacao": "nao_requer",
+  "validado_em": null,
+  "validacao_motivo": null,
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": null,
+  "plano_ref": {
+    "arquivo": "docs-mentor/rascunhos/planejamentos/cobranca-de-falta-chuteira/README.md",
+    "sha256": "a953ba855ee2159453fbb864b21c0d09f998932f1a6416ad30f00f04cd54844f",
+    "secao": null,
+    "manifesto": {
+      "docs-mentor/rascunhos/planejamentos/cobranca-de-falta-chuteira/README.md": "a953ba855ee2159453fbb864b21c0d09f998932f1a6416ad30f00f04cd54844f"
+    }
+  },
+  "plano_do_epico": null
+}

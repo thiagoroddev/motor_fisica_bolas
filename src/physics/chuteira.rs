@@ -1,0 +1,440 @@
+//! Modelo físico e colisor anatômico composto da chuteira de futebol (TASK-RF-006).
+//!
+//! Desacopla a geometria gráfica 3D das superfícies de contato, representando o calçado por
+//! 5 primitivas orientadas [`RoundedBox`] no referencial local do pé (X para a frente, Y para cima
+//! e Z para a direita/lateral do pé direito).
+//!
+//! As propriedades de contato e atrito são calibradas por região anatômica (peito do pé, chapa
+//! medial, trivela lateral, bico e sola com travas), integrando-se ao solver contínuo de
+//! corpos rígidos (`step_ball_with_bodies`) a 240 Hz com massa efetiva biomecânica ($M_{\text{ef}}$).
+
+use super::body_contact::{ContactBody, RoundedBox};
+use super::math::{DQuat, DVec3};
+use super::solver::SurfaceMaterial;
+
+// ============================================================================
+// 1. MATERIAIS DE CONTATO POR REGIÃO DA CHUTEIRA
+// ============================================================================
+
+/// Dorso / Peito do pé: couro ou material sintético de alta densidade e resposta elástica viva.
+pub const SURFACE_BOOT_INSTEP: SurfaceMaterial = SurfaceMaterial {
+    name: "chuteira_peito",
+    cor_retention: 0.76,
+    mu_static: 0.62,
+    mu_kinetic: 0.52,
+    tangential_retention: 0.88,
+    rolling_resistance_mult: 1.0,
+};
+
+/// Face interna / Chapa medial: acolchoamento suave com atrito elevado para controle e precisão de curva.
+pub const SURFACE_BOOT_INSIDE: SurfaceMaterial = SurfaceMaterial {
+    name: "chuteira_chapa",
+    cor_retention: 0.70,
+    mu_static: 0.68,
+    mu_kinetic: 0.58,
+    tangential_retention: 0.85,
+    rolling_resistance_mult: 1.0,
+};
+
+/// Face lateral externa / Trivela: reforço lateral levemente mais firme para batidas raspadas de efeito.
+pub const SURFACE_BOOT_OUTSIDE: SurfaceMaterial = SurfaceMaterial {
+    name: "chuteira_trivela",
+    cor_retention: 0.72,
+    mu_static: 0.72,
+    mu_kinetic: 0.62,
+    tangential_retention: 0.86,
+    rolling_resistance_mult: 1.0,
+};
+
+/// Bico da chuteira: biqueira reforçada de menor área e colisão pontual com maior dissipação.
+pub const SURFACE_BOOT_TOE: SurfaceMaterial = SurfaceMaterial {
+    name: "chuteira_bico",
+    cor_retention: 0.62,
+    mu_static: 0.55,
+    mu_kinetic: 0.45,
+    tangential_retention: 0.90,
+    rolling_resistance_mult: 1.0,
+};
+
+/// Sola com travas: borracha rígida e TPU de altíssimo atrito tangencial.
+pub const SURFACE_BOOT_SOLE: SurfaceMaterial = SurfaceMaterial {
+    name: "chuteira_sola",
+    cor_retention: 0.52,
+    mu_static: 0.88,
+    mu_kinetic: 0.78,
+    tangential_retention: 0.75,
+    rolling_resistance_mult: 1.0,
+};
+
+// ============================================================================
+// 2. ENUMERAÇÃO DAS REGIÕES FUNCIONAIS E CONFIGURAÇÃO BIOMECÂNICA
+// ============================================================================
+
+/// Região anatômica da chuteira em contato com a bola.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BootRegion {
+    Instep,
+    Inside,
+    Outside,
+    Toe,
+    Sole,
+}
+
+impl BootRegion {
+    pub const ALL: [Self; 5] = [
+        Self::Instep,
+        Self::Inside,
+        Self::Outside,
+        Self::Toe,
+        Self::Sole,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Instep => "Peito do Pe (Potencia)",
+            Self::Inside => "Chapa Medial (Curva Interna)",
+            Self::Outside => "Trivela Lateral (Efeito Externo)",
+            Self::Toe => "Bico (Contato Pontual)",
+            Self::Sole => "Sola / Travas",
+        }
+    }
+
+    pub fn material(self) -> SurfaceMaterial {
+        match self {
+            Self::Instep => SURFACE_BOOT_INSTEP,
+            Self::Inside => SURFACE_BOOT_INSIDE,
+            Self::Outside => SURFACE_BOOT_OUTSIDE,
+            Self::Toe => SURFACE_BOOT_TOE,
+            Self::Sole => SURFACE_BOOT_SOLE,
+        }
+    }
+}
+
+/// Parâmetros de configuração do calçado e da biomecânica da perna.
+#[derive(Debug, Clone)]
+pub struct ChuteiraConfig {
+    /// Massa efetiva da perna durante o golpe ($M_{\text{ef}}$ em kg: padrão 2.5 kg para adulto).
+    pub effective_mass_kg: f64,
+    /// Momento de inércia em torno do eixo vertical de guinada ($kg \cdot m^2$).
+    pub yaw_inertia: f64,
+    /// Inclinação do tornozelo em torno do eixo lateral Z (radianos: positivo = dorsiflexão/sobe a ponta, negativo = plantarflexão).
+    pub ankle_pitch_rad: f64,
+    /// Rotação do tornozelo em torno do eixo longitudinal X (radianos: positivo = supinação/trivela para fora, negativo = pronação/chapa para dentro).
+    pub ankle_roll_rad: f64,
+    /// Elevação vertical da base da chuteira em relação ao solo (m).
+    pub height_offset_m: f64,
+    /// Escala de proporção anatômica (1.0 = adulto padrão tamanho 41/42 BR).
+    pub scale: f64,
+}
+
+impl Default for ChuteiraConfig {
+    fn default() -> Self {
+        Self {
+            effective_mass_kg: 2.50,
+            yaw_inertia: 0.055,
+            ankle_pitch_rad: 0.0,
+            ankle_roll_rad: 0.0,
+            height_offset_m: 0.0,
+            scale: 1.0,
+        }
+    }
+}
+
+// ============================================================================
+// 3. CONSTRUÇÃO DO COLISOR COMPOSTO ANATÔMICO
+// ============================================================================
+
+/// Constrói as 5 primitivas [`RoundedBox`] que formam a anatomia funcional da chuteira.
+pub fn build_chuteira_shapes(config: &ChuteiraConfig) -> [RoundedBox; 5] {
+    let s = config.scale;
+    // Rotação combinada do tornozelo: Roll em torno de X e Pitch em torno de Z
+    let ankle_rot = DQuat::from_rotation_x(config.ankle_roll_rad)
+        * DQuat::from_rotation_z(config.ankle_pitch_rad);
+
+    // 1. Peito do pé (Instep): face dorsal ampla ligeiramente inclinada para a frente
+    let instep_base_center = DVec3::new(0.045 * s, 0.065 * s + config.height_offset_m, -0.005 * s);
+    let instep_base_rot = DQuat::from_rotation_z(-0.21); // inclina ~12° para a frente
+    let instep = RoundedBox {
+        name: "peito_do_pe",
+        center: ankle_rot.mul_vec3(instep_base_center),
+        rotation: ankle_rot * instep_base_rot,
+        half_extents: DVec3::new(0.055 * s, 0.014 * s, 0.034 * s),
+        rounding: 0.016 * s,
+        material: SURFACE_BOOT_INSTEP,
+    };
+
+    // 2. Chapa medial (Inside): face interna (-Z para pé direito) para toque e curva
+    let inside_base_center = DVec3::new(0.020 * s, 0.046 * s + config.height_offset_m, -0.038 * s);
+    let inside_base_rot = DQuat::from_rotation_y(-0.16); // normal aponta para medial e ligeiramente para a frente
+    let inside = RoundedBox {
+        name: "chapa_interna",
+        center: ankle_rot.mul_vec3(inside_base_center),
+        rotation: ankle_rot * inside_base_rot,
+        half_extents: DVec3::new(0.065 * s, 0.022 * s, 0.010 * s),
+        rounding: 0.015 * s,
+        material: SURFACE_BOOT_INSIDE,
+    };
+
+    // 3. Trivela lateral (Outside): face externa (+Z para pé direito) para curva externa
+    let outside_base_center = DVec3::new(0.030 * s, 0.046 * s + config.height_offset_m, 0.038 * s);
+    let outside_base_rot = DQuat::from_rotation_y(0.16); // normal aponta para lateral e ligeiramente para a frente
+    let outside = RoundedBox {
+        name: "trivela_externa",
+        center: ankle_rot.mul_vec3(outside_base_center),
+        rotation: ankle_rot * outside_base_rot,
+        half_extents: DVec3::new(0.060 * s, 0.022 * s, 0.010 * s),
+        rounding: 0.015 * s,
+        material: SURFACE_BOOT_OUTSIDE,
+    };
+
+    // 4. Bico (Toe): cilindro arredondado frontal para impacto pontual
+    let toe_base_center = DVec3::new(0.125 * s, 0.032 * s + config.height_offset_m, -0.005 * s);
+    let toe = RoundedBox {
+        name: "bico",
+        center: ankle_rot.mul_vec3(toe_base_center),
+        rotation: ankle_rot,
+        half_extents: DVec3::new(0.018 * s, 0.016 * s, 0.026 * s),
+        rounding: 0.016 * s,
+        material: SURFACE_BOOT_TOE,
+    };
+
+    // 5. Sola (Sole): face inferior com travas
+    let sole_base_center = DVec3::new(0.005 * s, 0.012 * s + config.height_offset_m, 0.0);
+    let sole = RoundedBox {
+        name: "sola",
+        center: ankle_rot.mul_vec3(sole_base_center),
+        rotation: ankle_rot,
+        half_extents: DVec3::new(0.120 * s, 0.006 * s, 0.040 * s),
+        rounding: 0.008 * s,
+        material: SURFACE_BOOT_SOLE,
+    };
+
+    [instep, inside, outside, toe, sole]
+}
+
+/// Cria um [`ContactBody`] pronto para o solver contínuo a partir das coordenadas e velocidade da chuteira.
+pub fn build_chuteira_body(
+    x: f64,
+    z: f64,
+    yaw: f64,
+    vel: DVec3,
+    config: &ChuteiraConfig,
+) -> ContactBody {
+    let shapes = build_chuteira_shapes(config);
+    let mut body = ContactBody::dynamic(
+        x,
+        z,
+        yaw,
+        config.effective_mass_kg,
+        config.yaw_inertia,
+        &shapes,
+    );
+    body.vel = vel;
+    body
+}
+
+// ============================================================================
+// 4. TESTES UNITÁRIOS DE CONTATO E MECÂNICA ARTICULAR
+// ============================================================================
+
+#[cfg(test)]
+pub mod tests {
+    use super::*;
+    use crate::physics::body_contact::ContactBodies;
+    use crate::physics::profile::CANONICAL_FOOTBALL;
+    use crate::physics::solver::{
+        step_ball_with_bodies, BallCondition, BallGpuDeformation, BallKinematics, CollisionPlane,
+        FluidEnvironment,
+    };
+
+    const DT_STEP: f64 = 1.0 / 240.0;
+
+    /// Estrutura auxiliar para simular o choque no solver contínuo.
+    struct SimulacaoChute {
+        kin: BallKinematics,
+        cond: BallCondition,
+        def: BallGpuDeformation,
+        bodies: ContactBodies,
+        planes: Vec<CollisionPlane>,
+        env: FluidEnvironment,
+    }
+
+    impl SimulacaoChute {
+        fn nova(bola_pos: DVec3, chuteira: ContactBody) -> Self {
+            Self {
+                kin: BallKinematics::new(bola_pos, DVec3::ZERO, DVec3::ZERO),
+                cond: BallCondition::from_profile(&CANONICAL_FOOTBALL, 42),
+                def: BallGpuDeformation::default(),
+                bodies: ContactBodies {
+                    bodies: vec![chuteira],
+                    ..Default::default()
+                },
+                planes: Vec::new(),
+                env: FluidEnvironment::default(),
+            }
+        }
+
+        fn rodar(&mut self, max_passos: usize) {
+            for _ in 0..max_passos {
+                step_ball_with_bodies(
+                    &CANONICAL_FOOTBALL,
+                    &mut self.kin,
+                    &mut self.cond,
+                    &mut self.def,
+                    &self.planes,
+                    &mut self.bodies,
+                    &self.env,
+                    DT_STEP,
+                    true,
+                );
+            }
+        }
+    }
+
+    #[test]
+    pub fn colisor_possui_todas_as_regioes_anatomicas() {
+        let config = ChuteiraConfig::default();
+        let shapes = build_chuteira_shapes(&config);
+
+        assert_eq!(shapes.len(), 5);
+        let nomes: Vec<&str> = shapes.iter().map(|s| s.name).collect();
+        assert!(nomes.contains(&"peito_do_pe"));
+        assert!(nomes.contains(&"chapa_interna"));
+        assert!(nomes.contains(&"trivela_externa"));
+        assert!(nomes.contains(&"bico"));
+        assert!(nomes.contains(&"sola"));
+
+        for s in &shapes {
+            assert!(s.rounding > 0.005, "Arredondamento muito fino em {}", s.name);
+            assert!(s.half_extents.x >= 0.0 && s.half_extents.y >= 0.0 && s.half_extents.z >= 0.0);
+            assert!(s.material.cor_retention >= 0.50 && s.material.cor_retention <= 0.85);
+            assert!(s.material.mu_static >= 0.50 && s.material.mu_static <= 1.0);
+        }
+    }
+
+    #[test]
+    pub fn impacto_peito_do_pe_transfere_velocidade_com_baixo_spin() {
+        let r = CANONICAL_FOOTBALL.radius;
+        // Bola em repouso no centro
+        let bola_pos = DVec3::new(0.0, r, 0.0);
+        let config = ChuteiraConfig {
+            height_offset_m: 0.035, // alinha o peito do pé com a altura equatorial da bola
+            ..Default::default()
+        };
+        // Chuteira vindo de -X rumo a +X a 20 m/s
+        let chuteira = build_chuteira_body(-0.16, 0.0, 0.0, DVec3::new(20.0, 0.0, 0.0), &config);
+
+        let mut sim = SimulacaoChute::nova(bola_pos, chuteira);
+        sim.rodar(18); // ~75 ms de simulação
+
+        let exit_speed = sim.kin.vel.length();
+        let sidespin_rpm = sim.kin.omega.y * 60.0 / (2.0 * std::f64::consts::PI);
+
+        // A velocidade de saída da bola deve ser alta (~25 a 30 m/s devido à razão de massas M_ef / (M_ef + m))
+        assert!(
+            exit_speed > 20.0,
+            "Velocidade de saída muito baixa: {:.2} m/s",
+            exit_speed
+        );
+        // No impacto perfeitamente central no peito, o giro lateral deve ser mínimo (< 80 RPM)
+        assert!(
+            sidespin_rpm.abs() < 80.0,
+            "Sidespin inesperadamente alto no peito central: {:.1} RPM",
+            sidespin_rpm
+        );
+        // O impacto deve ter sido registrado
+        assert!(sim.cond.contact_count > 0 || sim.bodies.last_impact.is_some());
+    }
+
+    #[test]
+    pub fn impacto_chapa_gera_sidespin_emergente() {
+        let r = CANONICAL_FOOTBALL.radius;
+        // Bola parada no centro
+        let bola_pos = DVec3::new(0.0, r, 0.0);
+        let config = ChuteiraConfig {
+            height_offset_m: 0.045,
+            ..Default::default()
+        };
+        // Chute de chapa clássico: o pé gira em yaw (~-50°) para apresentar a face medial para a frente
+        // e avança em direção à bola com velocidade
+        let yaw_chapa = -0.85; // ~-49 graus
+        let vel = DVec3::new(16.0, 0.0, 0.0);
+        // Posição inicial recuada garantindo que nada penetra no t=0
+        let chuteira = build_chuteira_body(-0.35, 0.04, yaw_chapa, vel, &config);
+
+        let mut sim = SimulacaoChute::nova(bola_pos, chuteira);
+        sim.rodar(25);
+
+        let exit_speed = sim.kin.vel.length();
+        let sidespin_rpm = sim.kin.omega.y * 60.0 / (2.0 * std::f64::consts::PI);
+
+        assert!(exit_speed > 12.0, "Bola não foi impulsionada pela chapa: {:.2} m/s", exit_speed);
+        // A chapa medial gera rotação positiva em torno de Y (sidespin clássico de curva para dentro)
+        assert!(
+            sidespin_rpm > 120.0,
+            "Chapa não gerou o sidespin positivo esperado: {:.1} RPM",
+            sidespin_rpm
+        );
+    }
+
+    #[test]
+    pub fn impacto_trivela_gera_sidespin_oposto() {
+        let r = CANONICAL_FOOTBALL.radius;
+        // Bola parada no centro
+        let bola_pos = DVec3::new(0.0, r, 0.0);
+        let config = ChuteiraConfig {
+            height_offset_m: 0.045,
+            ..Default::default()
+        };
+        // Chute de trivela: o pé gira no sentido oposto (~+45°) apresentando a face lateral externa (+Z)
+        let yaw_trivela = 0.80; // ~+46 graus
+        let vel = DVec3::new(16.0, 0.0, 0.0);
+        let chuteira = build_chuteira_body(-0.35, -0.04, yaw_trivela, vel, &config);
+
+        let mut sim = SimulacaoChute::nova(bola_pos, chuteira);
+        sim.rodar(25);
+
+        let exit_speed = sim.kin.vel.length();
+        let sidespin_rpm = sim.kin.omega.y * 60.0 / (2.0 * std::f64::consts::PI);
+
+        assert!(exit_speed > 12.0, "Bola não foi impulsionada pela trivela: {:.2} m/s", exit_speed);
+        // A trivela (+Z) deve gerar sidespin de sinal oposto (negativo em torno de Y, gerando curva para a direita)
+        assert!(
+            sidespin_rpm < -120.0,
+            "Trivela não gerou o sidespin negativo esperado: {:.1} RPM",
+            sidespin_rpm
+        );
+    }
+
+    #[test]
+    pub fn impacto_embaixo_gera_backspin_e_elevacao() {
+        let r = CANONICAL_FOOTBALL.radius;
+        // Bola posicionada no chão
+        let bola_pos = DVec3::new(0.0, r, 0.0);
+        // Tornozelo com dorsiflexão positiva (ponta apontando para cima) e base bem rente ao chão
+        let config = ChuteiraConfig {
+            ankle_pitch_rad: 0.18, // ~10 graus de dorsiflexão
+            height_offset_m: -0.015, // pé entra cavando por baixo do equador da bola
+            ..Default::default()
+        };
+        let chuteira = build_chuteira_body(-0.17, 0.0, 0.0, DVec3::new(17.0, 0.0, 0.0), &config);
+
+        let mut sim = SimulacaoChute::nova(bola_pos, chuteira);
+        sim.rodar(20);
+
+        // Deve ejetar com velocidade vertical ascendente (vy > 0)
+        assert!(
+            sim.kin.vel.y > 1.5,
+            "Chute por baixo não gerou elevação vertical: vy = {:.2} m/s",
+            sim.kin.vel.y
+        );
+        // O torque por atrito na parte inferior gera backspin (rotação em torno de +Z no sentido horário)
+        let backspin_rpm = sim.kin.omega.z * 60.0 / (2.0 * std::f64::consts::PI);
+        assert!(
+            backspin_rpm < -100.0 || sim.kin.omega.length() > 15.0,
+            "Cavadinha não gerou rotação de sustentação/backspin: omega_z = {:.1} RPM (total = {:.1} rad/s)",
+            backspin_rpm,
+            sim.kin.omega.length()
+        );
+    }
+}

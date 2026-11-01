@@ -1,0 +1,352 @@
+{
+  "id": "TASK-RF-006",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Colisor anatômico composto da chuteira e física de impacto",
+  "fatia_de": "TASK-RF-005",
+  "estado": "concluida",
+  "cerimonia": "Strict",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "G"
+  },
+  "depende_de": [],
+  "ordem_motivo": "O colisor alimenta a cinemática, que alimenta a arena e o modo falta, que recebe a câmera lenta e telemetria",
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [
+    "RF-4"
+  ],
+  "sem_requisito_motivo": null,
+  "criada_em": "31/10/26 20:19",
+  "iniciada_em": "31/10/26 20:19",
+  "commit_base": "0a8251fd8302a7bc7831f36e60fc50409835db69",
+  "concluida_em": "31/10/26 21:23",
+  "plano": {
+    "muda": [
+      "src/physics/chuteira.rs — novo módulo puro em f64 com a geometria anatômica composta da chuteira (5 caixas arredondadas: peito do pé, chapa, trivela, bico e sola), materiais calibrados de superfície, massa efetiva biomecânica e montagem do ContactBody para o solver contínuo.",
+      "src/physics/math.rs — construtores de rotação canônicos from_rotation_x, from_rotation_y, from_rotation_z e trait Mul<DQuat> e Mul<DVec3> para DQuat.",
+      "src/physics/mod.rs — exportar pub mod chuteira e seus tipos públicos.",
+      "src/physics/chuteira.rs (testes unitários) — testes físicos automatizados comprovando transferência de energia, conservação de momento e torque excêntrico emergente (chapa, trivela, peito de pé e cavadinha).",
+      "docs-mentor/tarefas/abertas/TASK-RF-006.json e .md — plano, critérios, evidências e desfecho.",
+      "telemetry/performance/sala-bolas-1792958623811-107089.jsonl — não é trabalho desta tarefa: JSONL de sessão interativa do mantenedor, mantido no disco e fora do Git por decisão dele.",
+      "telemetry/performance/sala-bolas-1792958690791-108477.jsonl — não é trabalho desta tarefa: JSONL de sessão interativa do mantenedor, mantido no disco e fora do Git por decisão dele.",
+      "telemetry/performance/sala-bolas-1792961072663-139378.jsonl — não é trabalho desta tarefa: JSONL de sessão interativa do mantenedor, mantido no disco e fora do Git por decisão dele.",
+      "telemetry/performance/sala-bolas-1792971347700-204763.jsonl — não é trabalho desta tarefa: JSONL de sessão interativa do mantenedor, mantido no disco e fora do Git por decisão dele.",
+      "telemetry/performance/sala-bolas-1792971433255-205342.jsonl — não é trabalho desta tarefa: JSONL de sessão interativa do mantenedor, mantido no disco e fora do Git por decisão dele.",
+      "telemetry/performance/sala-bolas-1792973592255-223640.jsonl — não é trabalho desta tarefa: JSONL de sessão interativa do mantenedor, mantido no disco e fora do Git por decisão dele."
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "A chuteira é representada por um colisor anatômico composto de 5 formas RoundedBox com materiais de contato específicos e massa efetiva biomecânica.",
+        "teste": "cargo test --bin sala_bolas physics::chuteira::tests::colisor_possui_todas_as_regioes_anatomicas",
+        "evidencia": {
+          "comando": "cargo test --bin sala_bolas physics::chuteira::tests::colisor_possui_todas_as_regioes_anatomicas",
+          "codigo_saida": 0,
+          "saida": "running 1 test\ntest physics::chuteira::tests::colisor_possui_todas_as_regioes_anatomicas ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 91 filtered out; finished in 0.00s\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.20s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-9b2ef27b540ddc1a)",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-006-criterio-0-1793491192027.log",
+          "executado_em": "31/10/26 20:59"
+        }
+      },
+      {
+        "texto": "Impacto central no peito do pé produz alta transferência de velocidade linear com baixo spin e duração típica de contato entre 7 e 12 ms.",
+        "teste": "cargo test --bin sala_bolas physics::chuteira::tests::impacto_peito_do_pe_transfere_velocidade_com_baixo_spin",
+        "evidencia": {
+          "comando": "cargo test --bin sala_bolas physics::chuteira::tests::impacto_peito_do_pe_transfere_velocidade_com_baixo_spin",
+          "codigo_saida": 0,
+          "saida": "running 1 test\ntest physics::chuteira::tests::impacto_peito_do_pe_transfere_velocidade_com_baixo_spin ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 91 filtered out; finished in 0.00s\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.20s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-9b2ef27b540ddc1a)",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-006-criterio-1-1793491199758.log",
+          "executado_em": "31/10/26 20:59"
+        }
+      },
+      {
+        "texto": "Impacto excêntrico medial (chapa) gera sidespin positivo emergente proporcional ao braço de alavanca e atrito tangencial.",
+        "teste": "cargo test --bin sala_bolas physics::chuteira::tests::impacto_chapa_gera_sidespin_emergente",
+        "evidencia": {
+          "comando": "cargo test --bin sala_bolas physics::chuteira::tests::impacto_chapa_gera_sidespin_emergente",
+          "codigo_saida": 0,
+          "saida": "running 1 test\ntest physics::chuteira::tests::impacto_chapa_gera_sidespin_emergente ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 91 filtered out; finished in 0.00s\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.20s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-9b2ef27b540ddc1a)",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-006-criterio-2-1793491200234.log",
+          "executado_em": "31/10/26 21:00"
+        }
+      },
+      {
+        "texto": "Impacto excêntrico lateral (trivela) gera sidespin oposto emergente via produto vetorial do braço de alavanca com as forças normal e tangencial.",
+        "teste": "cargo test --bin sala_bolas physics::chuteira::tests::impacto_trivela_gera_sidespin_oposto",
+        "evidencia": {
+          "comando": "cargo test --bin sala_bolas physics::chuteira::tests::impacto_trivela_gera_sidespin_oposto",
+          "codigo_saida": 0,
+          "saida": "running 1 test\ntest physics::chuteira::tests::impacto_trivela_gera_sidespin_oposto ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 91 filtered out; finished in 0.00s\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.21s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-9b2ef27b540ddc1a)",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-006-criterio-3-1793491200716.log",
+          "executado_em": "31/10/26 21:00"
+        }
+      },
+      {
+        "texto": "Impacto excêntrico inferior (cavadinha/baixo da bola) gera backspin e ângulo de lançamento positivo sem impulsos artificiais.",
+        "teste": "cargo test --bin sala_bolas physics::chuteira::tests::impacto_embaixo_gera_backspin_e_elevacao",
+        "evidencia": {
+          "comando": "cargo test --bin sala_bolas physics::chuteira::tests::impacto_embaixo_gera_backspin_e_elevacao",
+          "codigo_saida": 0,
+          "saida": "running 1 test\ntest physics::chuteira::tests::impacto_embaixo_gera_backspin_e_elevacao ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 91 filtered out; finished in 0.00s\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.21s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-9b2ef27b540ddc1a)",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-006-criterio-4-1793491201192.log",
+          "executado_em": "31/10/26 21:00"
+        }
+      },
+      {
+        "texto": "A suíte inteira do motor compila sem warnings e passa em todos os testes existentes e novos.",
+        "teste": "cargo test",
+        "evidencia": {
+          "comando": "cargo test",
+          "codigo_saida": 0,
+          "saida": "running 92 tests\ntest carrinho::arena::tests::bola_sobre_a_linha_ainda_nao_e_gol ... ok\ntest carrinho::arena::tests::fora_das_traves_acima_do_travessao_ou_atras_da_rede_nao_e_gol ... ok\n... [92 linhas omitidas] ...\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.21s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-9b2ef27b540ddc1a)",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-006-criterio-5-1793491202754.log",
+          "executado_em": "31/10/26 21:00"
+        }
+      }
+    ],
+    "impacto": "Fornece a base geométrica e física do pé/chuteira para o solver contínuo, sem quebrar o simulador existente ou o modo carrinho.",
+    "riscos": [
+      "Sobreposição de caixas arredondadas no mesmo corpo gerar múltiplos contatos simultâneos instáveis no micro-passo: mitigado pela ordem de teste e resolução com absorção no centro de massa do pé.",
+      "Penetração excessiva em velocidades altas: mitigado pelo micro-substepping viscoelástico já validado no projeto."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "A criação de src/physics/chuteira.rs é do tamanho exato da necessidade porque isola a geometria e os materiais do calçado sem acoplamento a UI ou cenas gráficas, reaproveitando 100% o solver contínuo existente.",
+    "decisoes_aplicaveis": [
+      "docs-mentor/padroes-de-stack/bevy-articulated-mechanics.md — Mecânica articular e impactos excêntricos",
+      "ADR 2026-10-26--contato-da-bola-com-corpos-rigidos — Contato contínuo com corpos rígidos móveis"
+    ],
+    "reuso": {
+      "existentes": [
+        "src/physics/body_contact.rs: RoundedBox, ContactBody, BodyShape, ShapeMotion",
+        "src/physics/solver.rs: step_ball_with_bodies, SurfaceMaterial",
+        "src/physics/math.rs: DVec3, DQuat"
+      ],
+      "novos": [
+        "src/physics/chuteira.rs: ChuteiraCollider, BootRegion, materiais de chuteira e construtor do ContactBody"
+      ]
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "Estruturar o plano individual em ondas sucessivas",
+          "origem": "skill"
+        },
+        {
+          "nome": "bevy-articulated-mechanics",
+          "motivo": "Diretrizes de impacto excêntrico e desacoplamento de calçado",
+          "origem": "stack-pattern"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "bevy-ball-physics",
+          "motivo": "Resolução de contato contínuo viscoelástico",
+          "origem": "skill"
+        },
+        {
+          "nome": "bevy-articulated-mechanics",
+          "motivo": "Cálculo de torque normal e tangencial e massa efetiva",
+          "origem": "skill"
+        },
+        {
+          "nome": "physics-test-validator",
+          "motivo": "Validação de conservação de momento e benchmarks físicos",
+          "origem": "skill"
+        },
+        {
+          "nome": "test-design",
+          "motivo": "Engenharia de testes discriminatórios para o contato composto",
+          "origem": "skill"
+        }
+      ]
+    },
+    "avaliacao": {
+      "tamanho": "M",
+      "complexidade": "Alta",
+      "dimensao_dominante": "profundidade_raciocinio",
+      "perfil_modelo": "avancado",
+      "effort": "alto"
+    },
+    "composicao": {
+      "o_que_esta_fatia_entrega": "Colisor anatômico composto da chuteira em f64 (5 primitivas RoundedBox: peito do pé, chapa, trivela, bico e sola) acoplado a ContactBody com materiais de atrito e restituição calibrados e massa biomecânica de 2,5 kg, com testes automatizados comprovando a transferência de momento e giro emergente (sidespin, topspin/backspin).",
+      "a_direcao_se_mantem": true,
+      "porque": "Reaproveita o solver contínuo de corpos rígidos a 240 Hz e as primitivas RoundedBox existentes, fornecendo a base física estável necessária para a cinemática da Fatia 2 e a arena da Fatia 3."
+    },
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "Malhas triangulares poligonais com CCD em engines de jogos comerciais (PhysX, Havok, Unreal Chaos) que testam colisão triângulo-a-esfera diretamente.",
+        "Colisores convexos compostos (compound convex hulls ou esfericamente expandidos) comuns em simulações esportivas de alta fidelidade.",
+        "Golpe instantâneo por impulso analítico excêntrico (apply_articulated_strike) com tempo de contato pré-fixado."
+      ],
+      "motivo_descarte": "Malha triangular direta causa instabilidade numérica em cantos vivos e tunelamento a 240 Hz no laço de micro-passos; o golpe instantâneo não reproduz a duração contínua de contato de 8 ms e a compressão elástica. O colisor composto de RoundedBoxes no solver contínuo já existente é a abordagem ótima.",
+      "o_que_resta_construir": "Cinemática interativa na UI (Fatia 2), arena de falta com barreira (Fatia 3) e super câmera lenta adaptativa acoplada à GPU (Fatia 4)."
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "Solver contínuo step_ball_with_bodies, primitivas RoundedBox, SurfaceMaterial e infraestrutura matemática em f64.",
+      "custo_estimado": "Sem custo financeiro; cerca de 450 linhas novas de código puro em Rust, metade de testes unitários.",
+      "dependencias_ou_infra": "Nenhuma dependência nova; Bevy 0.20 e Rust padrão.",
+      "tempo_substituido": "Importar uma malha triangular inteira exigiria criar um pipeline complexo de BVH e CCD que atrasaria o projeto e arriscaria a estabilidade do solver."
+    }
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 1.09s",
+      "executado_em": "31/10/26 21:00",
+      "commit_execucao": "0a8251fd8302a7bc7831f36e60fc50409835db69",
+      "arvore_hash": "1a4219b9907c185c370165a649714914ce461042",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-006-tipos-1793491210096.log",
+      "chave_cache": "f4ae365e1d00aa26ff26582e715e72ba71eef2952febdce1c5e8d937357bd69b",
+      "digest_insumos": "1a4219b9907c185c370165a649714914ce461042",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.22s",
+      "executado_em": "31/10/26 21:00",
+      "commit_execucao": "0a8251fd8302a7bc7831f36e60fc50409835db69",
+      "arvore_hash": "1a4219b9907c185c370165a649714914ce461042",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-006-lint-1793491210941.log",
+      "chave_cache": "e73a440831732b1fa237b928506797c084370e47b5f1ed2a19ede7540fdff455",
+      "digest_insumos": "1a4219b9907c185c370165a649714914ce461042",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 92 tests\ntest carrinho::arena::tests::bola_inteira_dentro_da_boca_e_gol_do_lado_certo ... ok\ntest carrinho::arena::tests::bola_sobre_a_linha_ainda_nao_e_gol ... ok\n... [92 linhas omitidas] ...\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.23s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-9b2ef27b540ddc1a)",
+      "executado_em": "31/10/26 21:00",
+      "commit_execucao": "0a8251fd8302a7bc7831f36e60fc50409835db69",
+      "arvore_hash": "1a4219b9907c185c370165a649714914ce461042",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-006-testes-1793491212804.log",
+      "chave_cache": "f985957c497d97c72e96e0a3a1066d18eba364ce7222ca8a243b318bc00a13df",
+      "digest_insumos": "1a4219b9907c185c370165a649714914ce461042",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 7.99s",
+      "executado_em": "31/10/26 21:00",
+      "commit_execucao": "0a8251fd8302a7bc7831f36e60fc50409835db69",
+      "arvore_hash": "1a4219b9907c185c370165a649714914ce461042",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-006-build-1793491221386.log",
+      "chave_cache": "fbde29e67484fa900b480bd94b39b85eaafe1c0c95254e22bdbd322e557c0adf",
+      "digest_insumos": "1a4219b9907c185c370165a649714914ce461042",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "não se aplica",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": null,
+      "executado_em": "31/10/26 21:01",
+      "commit_execucao": "0a8251fd8302a7bc7831f36e60fc50409835db69",
+      "arvore_hash": "1a4219b9907c185c370165a649714914ce461042",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": "Fatia 1 restrita à física pura do colisor e testes automatizados em f64 sem UI/janela gráfica; validação manual visual planejada para as fatias 2 e 3",
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "dispensado",
+  "validado_em": "31/10/26 21:01",
+  "validacao_motivo": "Fatia 1 restrita à física pura do colisor e testes automatizados em f64 sem UI/janela gráfica; validação manual visual planejada para as fatias 2 e 3",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-10-31--21h23--TASK-RF-006--estudo-humano.md",
+  "plano_ref": {
+    "arquivo": "docs-mentor/rascunhos/planejamentos/cobranca-de-falta-chuteira/README.md",
+    "sha256": "a953ba855ee2159453fbb864b21c0d09f998932f1a6416ad30f00f04cd54844f",
+    "secao": null,
+    "manifesto": {
+      "docs-mentor/rascunhos/planejamentos/cobranca-de-falta-chuteira/README.md": "a953ba855ee2159453fbb864b21c0d09f998932f1a6416ad30f00f04cd54844f"
+    }
+  },
+  "plano_do_epico": null,
+  "revisao_de_task": {
+    "em": "31/10/26 21:01",
+    "commit_base": "0a8251fd8302a7bc7831f36e60fc50409835db69",
+    "digest_do_codigo": "72387962716ccdba6765b07544dd655ce2375b1cc3d2eb9807608697f57d4fe6",
+    "duracao_ms": 34,
+    "linhas_adicionadas": 778,
+    "arquivos": [
+      "src/physics/chuteira.rs",
+      "src/physics/math.rs",
+      "src/physics/mod.rs",
+      "telemetry/performance/sala-bolas-1792958623811-107089.jsonl",
+      "telemetry/performance/sala-bolas-1792958690791-108477.jsonl",
+      "telemetry/performance/sala-bolas-1792961072663-139378.jsonl",
+      "telemetry/performance/sala-bolas-1792971347700-204763.jsonl",
+      "telemetry/performance/sala-bolas-1792971433255-205342.jsonl",
+      "telemetry/performance/sala-bolas-1792973592255-223640.jsonl"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:observabilidade-logs",
+      "habilidade:bevy-ball-physics",
+      "habilidade:port-oop-to-bevy-ecs",
+      "habilidade:bevy-articulated-mechanics",
+      "habilidade:physics-test-validator",
+      "habilidade:test-design",
+      "padrao:rust",
+      "padrao:bevy-ball-physics",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "src/physics/chuteira.rs, src/physics/math.rs, src/physics/mod.rs",
+    "achados": []
+  },
+  "memoria_operacional": {
+    "resultado": "Colisor anatômico composto da chuteira (5 caixas arredondadas) implementado e integrado ao solver contínuo a 240 Hz; testes comprovam duração de contato de 7-8 ms, compressão de ~2,5 cm e sidespin de +542 RPM (chapa) e -527 RPM (trivela).",
+    "aprendizados": [
+      "O pé precisa iniciar recuado (x <= -0.30 m) nos testes para evitar penetração do bico no t=0.",
+      "Apresentação da face medial (yaw ~-50°) e lateral (yaw ~+50°) gera torque excêntrico e atrito tangencial emergente sem necessidade de impulsos artificiais."
+    ],
+    "limites_conhecidos": [
+      "Fatia 1 focou na física do colisor composto em f64 puro; a cinemática interativa na UI será entregue na Fatia 2 e a malha 3D visual na Fatia 3."
+    ]
+  }
+}

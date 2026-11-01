@@ -76,5 +76,26 @@
     "criado_em": "25/10/26 18:35",
     "implementado_em": "26/10/26 15:29",
     "pendente_de_validacao": false
+  },
+  {
+    "id": "RF-4",
+    "tipo": "RF",
+    "enunciado": "Modo cobrança de falta com chuteira anatômica, contato contínuo e câmera lenta",
+    "historia": null,
+    "prioridade": "importante",
+    "status": "implementado",
+    "criterios_aceite": [
+      "Colisor composto da chuteira com materiais calibrados e contato contínuo",
+      "Controle interativo da atitude do pé e ponto de impacto",
+      "Cenário oficial com barreira e meta",
+      "Câmera lenta dinâmica no contato com telemetria"
+    ],
+    "tarefas": [
+      "TASK-RF-006"
+    ],
+    "adr": null,
+    "criado_em": "31/10/26 20:18",
+    "implementado_em": "31/10/26 21:23",
+    "pendente_de_validacao": false
   }
 ]

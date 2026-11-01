@@ -208,6 +208,21 @@ impl DQuat {
     }
 
     #[inline]
+    pub fn from_rotation_x(angle: f64) -> Self {
+        Self::from_axis_angle(DVec3::X, angle)
+    }
+
+    #[inline]
+    pub fn from_rotation_y(angle: f64) -> Self {
+        Self::from_axis_angle(DVec3::Y, angle)
+    }
+
+    #[inline]
+    pub fn from_rotation_z(angle: f64) -> Self {
+        Self::from_axis_angle(DVec3::Z, angle)
+    }
+
+    #[inline]
     pub fn integrate_angular_velocity(self, omega: DVec3, dt: f64) -> Self {
         let w_mag = omega.length();
         if w_mag < 1e-12 {
@@ -215,5 +230,21 @@ impl DQuat {
         }
         let dq = Self::from_axis_angle(omega * (1.0 / w_mag), w_mag * dt);
         dq.mul_quat(self).normalize()
+    }
+}
+
+impl Mul<DQuat> for DQuat {
+    type Output = Self;
+    #[inline]
+    fn mul(self, rhs: Self) -> Self {
+        self.mul_quat(rhs)
+    }
+}
+
+impl Mul<DVec3> for DQuat {
+    type Output = DVec3;
+    #[inline]
+    fn mul(self, rhs: DVec3) -> DVec3 {
+        self.mul_vec3(rhs)
     }
 }

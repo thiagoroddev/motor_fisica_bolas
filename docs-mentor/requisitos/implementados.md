@@ -5,3 +5,4 @@
 | ID | Tipo | Enunciado | Prioridade | Tarefas |
 |---|---|---|---|---|
 | `RF-3` | RF | Modo bancada de impacto com carrinho RC dirigível em quadra com gols | importante | TASK-RF-002, TASK-RF-003, TASK-RF-004, TASK-RF-001 |
+| `RF-4` | RF | Modo cobrança de falta com chuteira anatômica, contato contínuo e câmera lenta | importante | TASK-RF-006, TASK-RF-005, TASK-RF-007, TASK-RF-008, TASK-RF-009 |

@@ -6,5 +6,13 @@
     "sha256": "92a8570f817524a1795e20d148340a0e19542099abbecfd260a5c9d6b6e6f0e5",
     "secao": null,
     "registrado_em": "22/10/26"
+  },
+  {
+    "id": "PLAN-README-md",
+    "titulo": "Épico · Cobrança de falta com chuteira anatômica e impacto em câmera lenta",
+    "arquivo": "docs-mentor/rascunhos/planejamentos/cobranca-de-falta-chuteira/README.md",
+    "sha256": "a953ba855ee2159453fbb864b21c0d09f998932f1a6416ad30f00f04cd54844f",
+    "secao": null,
+    "registrado_em": "31/10/26"
   }
 ]
