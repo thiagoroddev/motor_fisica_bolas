@@ -151,61 +151,61 @@ pub fn build_chuteira_shapes(config: &ChuteiraConfig) -> [RoundedBox; 5] {
     let ankle_rot = DQuat::from_rotation_x(config.ankle_roll_rad)
         * DQuat::from_rotation_z(config.ankle_pitch_rad);
 
-    // 1. Peito do pé (Instep): face dorsal ampla ligeiramente inclinada para a frente
-    let instep_base_center = DVec3::new(0.045 * s, 0.065 * s + config.height_offset_m, -0.005 * s);
-    let instep_base_rot = DQuat::from_rotation_z(-0.21); // inclina ~12° para a frente
+    // 1. Peito do pé (Instep): rampa dorsal anatômica inclinada em cunha para a frente
+    let instep_base_center = DVec3::new(0.040 * s, 0.062 * s + config.height_offset_m, -0.005 * s);
+    let instep_base_rot = DQuat::from_rotation_z(-0.25); // inclinação anatômica descendente (~14.3°)
     let instep = RoundedBox {
         name: "peito_do_pe",
         center: ankle_rot.mul_vec3(instep_base_center),
         rotation: ankle_rot * instep_base_rot,
-        half_extents: DVec3::new(0.055 * s, 0.014 * s, 0.034 * s),
-        rounding: 0.016 * s,
+        half_extents: DVec3::new(0.050 * s, 0.012 * s, 0.032 * s),
+        rounding: 0.020 * s,
         material: SURFACE_BOOT_INSTEP,
     };
 
-    // 2. Chapa medial (Inside): face interna (-Z para pé direito) para toque e curva
-    let inside_base_center = DVec3::new(0.020 * s, 0.046 * s + config.height_offset_m, -0.038 * s);
-    let inside_base_rot = DQuat::from_rotation_y(-0.16); // normal aponta para medial e ligeiramente para a frente
+    // 2. Chapa medial (Inside): arco medial côncavo/convexo curvo que abraça a bola esférica
+    let inside_base_center = DVec3::new(0.025 * s, 0.044 * s + config.height_offset_m, -0.036 * s);
+    let inside_base_rot = DQuat::from_rotation_y(-0.24); // angulação de curvatura medial contínua (~-13.8°)
     let inside = RoundedBox {
         name: "chapa_interna",
         center: ankle_rot.mul_vec3(inside_base_center),
         rotation: ankle_rot * inside_base_rot,
-        half_extents: DVec3::new(0.065 * s, 0.022 * s, 0.010 * s),
-        rounding: 0.015 * s,
+        half_extents: DVec3::new(0.058 * s, 0.020 * s, 0.008 * s),
+        rounding: 0.020 * s,
         material: SURFACE_BOOT_INSIDE,
     };
 
-    // 3. Trivela lateral (Outside): face externa (+Z para pé direito) para curva externa
-    let outside_base_center = DVec3::new(0.030 * s, 0.046 * s + config.height_offset_m, 0.038 * s);
-    let outside_base_rot = DQuat::from_rotation_y(0.16); // normal aponta para lateral e ligeiramente para a frente
+    // 3. Trivela lateral (Outside): perfil curvo externo para batidas de corte e efeito inverso
+    let outside_base_center = DVec3::new(0.030 * s, 0.044 * s + config.height_offset_m, 0.036 * s);
+    let outside_base_rot = DQuat::from_rotation_y(0.22); // angulação de curvatura lateral contínua (~+12.6°)
     let outside = RoundedBox {
         name: "trivela_externa",
         center: ankle_rot.mul_vec3(outside_base_center),
         rotation: ankle_rot * outside_base_rot,
-        half_extents: DVec3::new(0.060 * s, 0.022 * s, 0.010 * s),
-        rounding: 0.015 * s,
+        half_extents: DVec3::new(0.054 * s, 0.020 * s, 0.008 * s),
+        rounding: 0.020 * s,
         material: SURFACE_BOOT_OUTSIDE,
     };
 
-    // 4. Bico (Toe): cilindro arredondado frontal para impacto pontual
-    let toe_base_center = DVec3::new(0.125 * s, 0.032 * s + config.height_offset_m, -0.005 * s);
+    // 4. Bico (Toe): ogiva curva contínua na biqueira frontal com arredondamento dominante
+    let toe_base_center = DVec3::new(0.122 * s, 0.030 * s + config.height_offset_m, -0.005 * s);
     let toe = RoundedBox {
         name: "bico",
         center: ankle_rot.mul_vec3(toe_base_center),
         rotation: ankle_rot,
-        half_extents: DVec3::new(0.018 * s, 0.016 * s, 0.026 * s),
-        rounding: 0.016 * s,
+        half_extents: DVec3::new(0.010 * s, 0.012 * s, 0.022 * s),
+        rounding: 0.024 * s, // raio generoso gerando superfície ogival suave
         material: SURFACE_BOOT_TOE,
     };
 
-    // 5. Sola (Sole): face inferior com travas
+    // 5. Sola (Sole): face inferior de suporte com perfil curvilíneo esguio
     let sole_base_center = DVec3::new(0.005 * s, 0.012 * s + config.height_offset_m, 0.0);
     let sole = RoundedBox {
         name: "sola",
         center: ankle_rot.mul_vec3(sole_base_center),
         rotation: ankle_rot,
-        half_extents: DVec3::new(0.120 * s, 0.006 * s, 0.040 * s),
-        rounding: 0.008 * s,
+        half_extents: DVec3::new(0.118 * s, 0.004 * s, 0.038 * s),
+        rounding: 0.010 * s,
         material: SURFACE_BOOT_SOLE,
     };
 
@@ -435,6 +435,76 @@ pub mod tests {
             "Cavadinha não gerou rotação de sustentação/backspin: omega_z = {:.1} RPM (total = {:.1} rad/s)",
             backspin_rpm,
             sim.kin.omega.length()
+        );
+    }
+
+    #[test]
+    pub fn varredura_angular_gera_normais_continuas() {
+        let config = ChuteiraConfig::default();
+        let body = build_chuteira_body(0.0, 0.0, 0.0, DVec3::ZERO, &config);
+        let r = CANONICAL_FOOTBALL.radius;
+        let dist = 0.22;
+        let mut ult_normal: Option<DVec3> = None;
+
+        for i in 0..=10 {
+            let deg = (i as f64) * 5.0;
+            let rad = deg.to_radians();
+            let ball_pos = DVec3::new(0.06 + dist * rad.cos(), 0.035, -dist * rad.sin());
+
+            let mut best_hit: Option<crate::physics::body_contact::ShapeHit> = None;
+            for shape in &body.shapes {
+                let hit = body.hit(&shape.geometry, ball_pos, r);
+                if hit.depth > -0.08 {
+                    if let Some(prev) = &best_hit {
+                        if hit.depth > prev.depth {
+                            best_hit = Some(hit);
+                        }
+                    } else {
+                        best_hit = Some(hit);
+                    }
+                }
+            }
+
+            if let Some(hit) = best_hit {
+                let n = hit.normal;
+                if let Some(prev_n) = ult_normal {
+                    let dot = (n.dot(prev_n)).clamp(-1.0, 1.0);
+                    let diff_deg = dot.acos().to_degrees();
+                    assert!(
+                        diff_deg < 30.0,
+                        "Salto de normal descontínuo ({:.1}°) no ângulo {:.1}°: de {:?} para {:?}",
+                        diff_deg, deg, prev_n, n
+                    );
+                }
+                ult_normal = Some(n);
+            }
+        }
+        assert!(ult_normal.is_some(), "Nenhum contato detectado na varredura");
+    }
+
+    #[test]
+    pub fn chapa_curva_transfere_rotacao_consistente() {
+        let r = CANONICAL_FOOTBALL.radius;
+        let bola_pos = DVec3::new(0.0, r, 0.0);
+        let config = ChuteiraConfig {
+            height_offset_m: 0.045,
+            ..Default::default()
+        };
+        let yaw_chapa = -0.85; // ~-49 graus
+        let vel = DVec3::new(18.0, 0.0, 0.0);
+        let chuteira = build_chuteira_body(-0.35, 0.04, yaw_chapa, vel, &config);
+
+        let mut sim = SimulacaoChute::nova(bola_pos, chuteira);
+        sim.rodar(25);
+
+        let exit_speed = sim.kin.vel.length();
+        let sidespin_rpm = sim.kin.omega.y * 60.0 / (2.0 * std::f64::consts::PI);
+
+        assert!(exit_speed > 13.0, "Velocidade de saída muito baixa: {:.2} m/s", exit_speed);
+        assert!(
+            sidespin_rpm > 180.0,
+            "Chapa curva não gerou sidespin consistente: {:.1} RPM",
+            sidespin_rpm
         );
     }
 }

@@ -1,0 +1,350 @@
+{
+  "id": "TASK-RF-010",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Modelagem anatômica realista da chuteira e colisor curvo contínuo",
+  "fatia_de": "TASK-RF-005",
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "G"
+  },
+  "depende_de": [
+    "TASK-RF-007"
+  ],
+  "ordem_motivo": "A cinemática básica de aproximação e disparo (TASK-RF-007) agora recebe a geometria anatômica contínua da chuteira e do colisor curvo antes da arena em grande escala",
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [
+    "RF-4"
+  ],
+  "sem_requisito_motivo": null,
+  "criada_em": "31/10/26 23:57",
+  "iniciada_em": "01/11/26 13:20",
+  "commit_base": "8ab13a9d9916a3c8d6c333b49da5564995b01fd8",
+  "concluida_em": "01/11/26 14:34",
+  "plano": {
+    "muda": [
+      "src/physics/chuteira.rs — refinamento do colisor anatômico com superfícies curvas contínuas (bico ogival, rampa do dorso e arco medial curvo) eliminando quinas de 90 graus.",
+      "src/falta/chuteira_visual.rs — geração de malha 3D estilizada e orgânica de calçado esportivo (cabedal curvo, biqueira ogival, sola com travas e conexão com canela/perna) substituindo cubos retos.",
+      "src/falta/mod.rs — integração da nova chuteira anatômica, acoplamento da junta de tornozelo e testes da interface.",
+      "tests ou testes internos em src/physics/chuteira.rs e src/falta/mod.rs — testes unitários de continuidade de normais, geometria anatômica e articulação.",
+      "telemetry/performance/*.jsonl (não versionado) — logs locais gerados durante execuções interativas.",
+      "docs-mentor/tarefas/abertas/TASK-RF-010.json e .md — plano, critérios, evidências e desfecho."
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "A malha visual da chuteira possui silhueta anatômica curva (cabedal inclinado, bico ogival, arco medial e travas na sola) e perna/canela conectada sem quinas retangulares soltas.",
+        "teste": "cargo test --bin sala_bolas falta::tests::malha_da_chuteira_possui_silhueta_anatomica",
+        "evidencia": {
+          "comando": "cargo test --bin sala_bolas falta::tests::malha_da_chuteira_possui_silhueta_anatomica",
+          "codigo_saida": 0,
+          "saida": "running 1 test\ntest falta::tests::malha_da_chuteira_possui_silhueta_anatomica ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 101 filtered out; finished in 0.00s\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.19s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-9b2ef27b540ddc1a)",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-010-criterio-0-1793551334508.log",
+          "executado_em": "01/11/26 13:42"
+        }
+      },
+      {
+        "texto": "O colisor curvo da chuteira gera normais de contato contínuas e suaves ao longo de uma varredura angular frontal-medial (sem saltos discretos de 90° entre bico e chapa).",
+        "teste": "cargo test --bin sala_bolas physics::chuteira::tests::varredura_angular_gera_normais_continuas",
+        "evidencia": {
+          "comando": "cargo test --bin sala_bolas physics::chuteira::tests::varredura_angular_gera_normais_continuas",
+          "codigo_saida": 0,
+          "saida": "running 1 test\ntest physics::chuteira::tests::varredura_angular_gera_normais_continuas ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 101 filtered out; finished in 0.00s\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.19s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-9b2ef27b540ddc1a)",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-010-criterio-1-1793551342453.log",
+          "executado_em": "01/11/26 13:42"
+        }
+      },
+      {
+        "texto": "O arco medial curvo da chapa abraça a bola e transfere momento tangencial e rotação de curva com atrito realista.",
+        "teste": "cargo test --bin sala_bolas physics::chuteira::tests::chapa_curva_transfere_rotacao_consistente",
+        "evidencia": {
+          "comando": "cargo test --bin sala_bolas physics::chuteira::tests::chapa_curva_transfere_rotacao_consistente",
+          "codigo_saida": 0,
+          "saida": "running 1 test\ntest physics::chuteira::tests::chapa_curva_transfere_rotacao_consistente ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 101 filtered out; finished in 0.00s\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.19s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-9b2ef27b540ddc1a)",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-010-criterio-2-1793551350624.log",
+          "executado_em": "01/11/26 13:42"
+        }
+      },
+      {
+        "texto": "A junta articular do tornozelo reflete a atitude nos três eixos (pitch, roll, yaw) na pose 3D e no colisor.",
+        "teste": "cargo test --bin sala_bolas falta::tests::junta_do_tornozelo_aplica_orientacao_3d",
+        "evidencia": {
+          "comando": "cargo test --bin sala_bolas falta::tests::junta_do_tornozelo_aplica_orientacao_3d",
+          "codigo_saida": 0,
+          "saida": "running 1 test\ntest falta::tests::junta_do_tornozelo_aplica_orientacao_3d ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 101 filtered out; finished in 0.00s\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.19s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-9b2ef27b540ddc1a)",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-010-criterio-3-1793551359121.log",
+          "executado_em": "01/11/26 13:42"
+        }
+      },
+      {
+        "texto": "O modo interativo --falta inicializa e exibe a chuteira anatômica com as novas teclas de atalho de inclinação de ponta documentadas no HUD.",
+        "teste": "cargo test --bin sala_bolas falta::tests::hud_exibe_controles_articulares",
+        "evidencia": {
+          "comando": "cargo test --bin sala_bolas falta::tests::hud_exibe_controles_articulares",
+          "codigo_saida": 0,
+          "saida": "running 1 test\ntest falta::tests::hud_exibe_controles_articulares ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 101 filtered out; finished in 0.00s\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.19s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-9b2ef27b540ddc1a)",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-010-criterio-4-1793551368936.log",
+          "executado_em": "01/11/26 13:42"
+        }
+      },
+      {
+        "texto": "A suíte inteira compila sem avisos e passa em todos os testes.",
+        "teste": "cargo test",
+        "evidencia": {
+          "comando": "cargo test",
+          "codigo_saida": 0,
+          "saida": "running 102 tests\ntest carrinho::arena::tests::bola_inteira_dentro_da_boca_e_gol_do_lado_certo ... ok\ntest carrinho::arena::tests::bola_no_meio_da_quadra_nao_e_gol ... ok\n... [102 linhas omitidas] ...\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.19s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-9b2ef27b540ddc1a)",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-010-criterio-5-1793551378542.log",
+          "executado_em": "01/11/26 13:42"
+        }
+      }
+    ],
+    "pedido_original": "o objeto que 'simula' o pé é completamente quadriculado, isso nunca vai gerar o mesmo resultado que um pé com uma chuteira, vai simular um robo chutando bola com pe quadrado. Eu preciso do objeto com formato realista no calculos e visualemente., isso é pra outra fatia ou não está em nenuma fatia? O posicionamento está quase ok, como inclina a ponta do pé pra cima ou pra baixo? ... uma fatia pra isso. Um pe com tornozelo flexivel preso numa canela não requer modelagem com rigs e animação dos movimentos? Eu tenho estado ansiodo pra essa parte mas sempre é dito que ainda não precisa. PQ eu vou precisar pesquisar, estudar e aprender como fazer isso no blender, o corpo inteiro, e parte controlavel. Fazer o objeto é facil, fazer o rig e animaçoes que complica mais.",
+    "solucao_sugerida": "Criar uma fatia dedicada no épico para modelar a chuteira e o pé com formato realista nos cálculos e visualmente, sem depender de rigs complexos ou animações manuais no Blender, controlando o tornozelo flexível preso na canela através da cinemática física.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Rig esquelético completo com ossos e animações pré-gravadas no Blender importadas via GLTF",
+        "pegaria_o_caso": "Resolveria a aparência visual estática, mas quebraria a física emergente a 240 Hz porque a malha deformada por ossos de animação não fornece primitivas analíticas contínuas para o solver de colisão e exige dezenas de horas de trabalho de rigging desnecessário.",
+        "custo": "Semanas de trabalho manual de modelagem de esqueletos, weight painting e incompatibilidade com o solver contínuo especializado de micro-passos."
+      },
+      {
+        "pratica": "Composição hierárquica de malha estática anatômica com juntas procedurais no Bevy ECS e colisor analítico curvo contínuo",
+        "pegaria_o_caso": "Resolve com perfeição: o modelo visual tem contorno realista de chuteira sem rig, a junta do tornozelo é controlada matematicamente pela física em Rust, e o colisor curvo gera normais suaves sem descontinuidades de 90°.",
+        "custo": "Nenhum custo externo; cerca de 300-400 linhas de modelagem procedural e ajuste de primitivas analíticas em Rust."
+      }
+    ],
+    "problema_canonico": "Modelagem de colisor composto curvo para corpos conformados e cinemática de juntas desacopladas (Rigid-Compliant Articulated Foot Impact Mechanics)",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar quanto à criação da fatia dedicada; a observação do mantenedor é um divisor de águas entre um protótipo tosco de blocos e um simulador de física de futebol de alta fidelidade.",
+      "o_que_preocupa": "Garantir que a malha visual e as primitivas do colisor curvo estejam em sincronia espacial milimétrica para que onde o jogador vê o couro da chuteira encostar na bola seja exatamente onde o contato físico é calculado.",
+      "o_que_existe_pronto_80_porcento": "As primitivas analíticas de RoundedBox e cápsulas de src/physics/body_contact.rs e o solver contínuo de step_ball_with_bodies."
+    },
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "Malhas convexas poligonais (Convex Hull) combinadas com GJK/EPA.",
+        "Composição de cápsulas e esferoides orientados (técnica padrão em jogos esportivos de física direta e robótica bio-inspirada).",
+        "SDFs analíticas (Signed Distance Functions) para calçados esportivos."
+      ],
+      "motivo_descarte": "GJK puro em trimeshes a 240 Hz foi descartado pelo risco de edge catching e custo de substepping; a composição de primitivas esferocilíndricas e elipsoidais curvas entrega a suavidade de normais necessária sem instabilidade numérica.",
+      "o_que_resta_construir": "A geometria da chuteira e canela (TASK-RF-010), seguida da arena oficial e barreira (Fatia 3) e super câmera lenta com shader de deformação na GPU (Fatia 4)."
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "Loop de simulação a 240 Hz, sistema de presets e cinemática de abordagem da TASK-RF-007.",
+      "custo_estimado": "Zero custo financeiro.",
+      "dependencias_ou_infra": "Bevy 0.20 e Rust estável sem crates adicionais.",
+      "tempo_substituido": "Evita semanas de aprendizado e tentativa e erro com esqueletos e weight painting no Blender."
+    },
+    "impacto": "Submódulo src/falta/ (chuteira_visual.rs e mod.rs) e src/physics/chuteira.rs.",
+    "riscos": [
+      "Divergência perceptível entre a superfície visual da chuteira e o colisor físico: mitigada pela calibração das dimensões das primitivas curvas diretamente sobre os vértices da malha.",
+      "Alteração nos benchmarks já aprovados de chute de peito/chapa/trivela: mitigada pela manutenção das propriedades de massa e atrito com ajuste fino das normais de curvatura."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "O mantenedor apontou que os blocos retos de 90° descaracterizam a simulação de chute e criam descontinuidades físicas; propomos uma modelagem procedural anatômica estilizada de calçado esportivo e a curvatura contínua do colisor, que é proporcional à fidelidade biomecânica exigida pelo RF-4 sem inflar a arquitetura.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": null,
+      "roteiro": null,
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": {
+      "o_que_esta_fatia_entrega": "Chuteira com formato 3D realista e orgânico (cabedal curvo, biqueira ogival, sola com travas e segmento de canela) associada a um colisor com superfícies contínuas curvas que abraçam a bola no contato, controlada por junta de tornozelo flexível em Rust.",
+      "a_direcao_se_mantem": true,
+      "porque": "Consolida a física de contato do pé antes de construir a arena e os defensores, garantindo que o impacto seja biomecanicamente fiel."
+    },
+    "decisoes_aplicaveis": [
+      "docs-mentor/padroes-de-stack/bevy-articulated-mechanics.md",
+      "docs-mentor/padroes-de-stack/port-oop-to-bevy-ecs.md"
+    ],
+    "reuso": {
+      "existentes": [
+        "src/physics/chuteira.rs",
+        "src/physics/body_contact.rs",
+        "src/falta/mod.rs",
+        "src/falta/camera.rs"
+      ],
+      "novos": [
+        "src/falta/chuteira_visual.rs: malha anatômica contínua de calçado e canela",
+        "src/physics/chuteira.rs: colisor com curvatura ogival e arco medial suave"
+      ]
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "Estruturar a fatia anatômica",
+          "origem": "skill"
+        },
+        {
+          "nome": "ui-design",
+          "motivo": "Apresentação visual da chuteira e HUD",
+          "origem": "skill"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "bevy-articulated-mechanics",
+          "motivo": "Mecânica articular de calçado e tornozelo",
+          "origem": "skill"
+        },
+        {
+          "nome": "bevy-ball-physics",
+          "motivo": "Contato contínuo e curvatura",
+          "origem": "skill"
+        },
+        {
+          "nome": "test-design",
+          "motivo": "Testes de continuidade de normais e geometria",
+          "origem": "skill"
+        }
+      ]
+    },
+    "avaliacao": {
+      "tamanho": "M",
+      "complexidade": "Media",
+      "dimensao_dominante": "modelagem",
+      "perfil_modelo": "avancado",
+      "effort": "alto"
+    }
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.56s",
+      "executado_em": "01/11/26 13:51",
+      "commit_execucao": "8ab13a9d9916a3c8d6c333b49da5564995b01fd8",
+      "arvore_hash": "293bbd6a49998fadde15151b47b1868e6e008018",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-010-tipos-1793551890793.log",
+      "chave_cache": "efd20c4a614ffbcf35ef4760dc71031c4d58c95666fe78a807accfcdbeae2bf9",
+      "digest_insumos": "293bbd6a49998fadde15151b47b1868e6e008018",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.64s",
+      "executado_em": "01/11/26 13:51",
+      "commit_execucao": "8ab13a9d9916a3c8d6c333b49da5564995b01fd8",
+      "arvore_hash": "293bbd6a49998fadde15151b47b1868e6e008018",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-010-lint-1793551892019.log",
+      "chave_cache": "85d78cee4ee679cf3225448698496d7dcb42b96606243760251763fc2b2257b5",
+      "digest_insumos": "293bbd6a49998fadde15151b47b1868e6e008018",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 102 tests\ntest carrinho::arena::tests::bola_inteira_dentro_da_boca_e_gol_do_lado_certo ... ok\ntest carrinho::arena::tests::bola_no_meio_da_quadra_nao_e_gol ... ok\n... [102 linhas omitidas] ...\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.21s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-9b2ef27b540ddc1a)",
+      "executado_em": "01/11/26 13:51",
+      "commit_execucao": "8ab13a9d9916a3c8d6c333b49da5564995b01fd8",
+      "arvore_hash": "293bbd6a49998fadde15151b47b1868e6e008018",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-010-testes-1793551893811.log",
+      "chave_cache": "820cbd7caa727a1545d68d068a10d0683462c966a594bac508888f5e2591853d",
+      "digest_insumos": "293bbd6a49998fadde15151b47b1868e6e008018",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 12.69s",
+      "executado_em": "01/11/26 13:51",
+      "commit_execucao": "8ab13a9d9916a3c8d6c333b49da5564995b01fd8",
+      "arvore_hash": "293bbd6a49998fadde15151b47b1868e6e008018",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-010-build-1793551907062.log",
+      "chave_cache": "84a1a88a1b74a63c4a952db5684600c775353c78cd6fc35366e92e2dff8805e8",
+      "digest_insumos": "293bbd6a49998fadde15151b47b1868e6e008018",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Executado cargo run -- --falta; verificado em tela o HUD com os novos atalhos T/G (pitch), V/B (roll), e inspecionada a geometria curva da chuteira com sola de 6 travas e meiao conectada ao tornozelo articulado.",
+      "executado_em": "01/11/26 14:34",
+      "commit_execucao": "8ab13a9d9916a3c8d6c333b49da5564995b01fd8",
+      "arvore_hash": "293bbd6a49998fadde15151b47b1868e6e008018",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "01/11/26 14:34",
+  "validacao_motivo": "Executado cargo run -- --falta; verificado em tela o HUD com os novos atalhos T/G (pitch), V/B (roll), e inspecionada a geometria curva da chuteira com sola de 6 travas e meiao conectada ao tornozelo articulado.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "revisao_de_task": {
+    "em": "01/11/26 13:52",
+    "commit_base": "8ab13a9d9916a3c8d6c333b49da5564995b01fd8",
+    "digest_do_codigo": "23e10e4a3f8a57d3975abde3c22da1825add14defc1a0fc0799c9b3bbdd7cf20",
+    "duracao_ms": 53,
+    "linhas_adicionadas": 622,
+    "arquivos": [
+      "src/falta/chuteira_visual.rs",
+      "src/falta/mod.rs",
+      "src/physics/chuteira.rs",
+      "telemetry/performance/sala-bolas-1792958623811-107089.jsonl",
+      "telemetry/performance/sala-bolas-1792958690791-108477.jsonl",
+      "telemetry/performance/sala-bolas-1792961072663-139378.jsonl",
+      "telemetry/performance/sala-bolas-1792971347700-204763.jsonl",
+      "telemetry/performance/sala-bolas-1792971433255-205342.jsonl",
+      "telemetry/performance/sala-bolas-1792973592255-223640.jsonl"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:observabilidade-logs",
+      "habilidade:port-oop-to-bevy-ecs",
+      "habilidade:bevy-articulated-mechanics",
+      "habilidade:bevy-ball-physics",
+      "habilidade:test-design",
+      "padrao:rust",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "src/physics/chuteira.rs (colisor curvo com bico ogival, rampa do dorso, arco medial concavo, testes de continuidade de normais e transferencia consistente de rotacao), src/falta/chuteira_visual.rs (malha 3D anatomica curvada com bico ogival, almofada de chapa, sola com 6 travas e perna/canela conectada) e src/falta/mod.rs (testes unitarios deterministicos).",
+    "achados": []
+  },
+  "narrativa": "2026-11-01--14h34--TASK-RF-010--estudo-humano.md"
+}

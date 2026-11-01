@@ -1,0 +1,4 @@
+{
+  "escopo_examinado": "src/physics/chuteira.rs (colisor curvo com bico ogival, rampa do dorso, arco medial concavo, testes de continuidade de normais e transferencia consistente de rotacao), src/falta/chuteira_visual.rs (malha 3D anatomica curvada com bico ogival, almofada de chapa, sola com 6 travas e perna/canela conectada) e src/falta/mod.rs (testes unitarios deterministicos).",
+  "achados": []
+}

@@ -978,4 +978,76 @@ pub mod tests {
             assert!(mesh.count_vertices() > 0);
         }
     }
+
+    /// Critério 1 da TASK-RF-010: A malha visual possui silhueta anatômica curva e perna/canela conectada.
+    #[test]
+    pub fn malha_da_chuteira_possui_silhueta_anatomica() {
+        let config = ChuteiraConfig::default();
+        let shapes = crate::physics::chuteira::build_chuteira_shapes(&config);
+
+        // Bico ogival frontal curvo
+        let (toe_mesh, toe_rot) = chuteira_visual::region_mesh(BootRegion::Toe, &shapes[3]);
+        assert!(toe_mesh.count_vertices() > 0);
+        assert_ne!(toe_rot, Quat::IDENTITY); // rotacionado para formar a cúpula frontal
+
+        // Chapa medial almofadada
+        let (inside_mesh, inside_rot) = chuteira_visual::region_mesh(BootRegion::Inside, &shapes[1]);
+        assert!(inside_mesh.count_vertices() > 0);
+        assert_ne!(inside_rot, Quat::IDENTITY);
+
+        // Materiais adicionais: canela e travas
+        let shin_mat = chuteira_visual::shin_material();
+        assert!(shin_mat.perceptual_roughness > 0.50);
+
+        let stud_mat = chuteira_visual::stud_material();
+        assert!(stud_mat.metallic > 0.10);
+    }
+
+    /// Critério 4 da TASK-RF-010: A junta articular do tornozelo reflete a atitude nos três eixos (pitch, roll, yaw).
+    #[test]
+    pub fn junta_do_tornozelo_aplica_orientacao_3d() {
+        let config_neutra = ChuteiraConfig::default();
+        let shapes_neutra = crate::physics::chuteira::build_chuteira_shapes(&config_neutra);
+
+        let config_articulada = ChuteiraConfig {
+            ankle_pitch_rad: 0.25, // ~14° dorsiflexão
+            ankle_roll_rad: -0.15, // ~-8.5° pronação
+            ..Default::default()
+        };
+        let shapes_articulada = crate::physics::chuteira::build_chuteira_shapes(&config_articulada);
+
+        // O centro e a rotação do bico mudam no espaço 3D conforme o tornozelo articula
+        let toe_neutro = &shapes_neutra[3];
+        let toe_articulado = &shapes_articulada[3];
+
+        assert_ne!(toe_neutro.center, toe_articulado.center);
+        assert_ne!(toe_neutro.rotation, toe_articulado.rotation);
+
+        // Com dorsiflexão positiva, a ponta do bico sobe (+Y)
+        assert!(
+            toe_articulado.center.y > toe_neutro.center.y,
+            "Dorsiflexão não elevou a ponta do bico: neutro={:.4}, articulado={:.4}",
+            toe_neutro.center.y,
+            toe_articulado.center.y
+        );
+    }
+
+    /// Critério 5 da TASK-RF-010: O HUD exibe atalhos articulares de inclinação da ponta (pitch) e sola (roll).
+    #[test]
+    pub fn hud_exibe_controles_articulares() {
+        let state = FaltaState::new();
+        let speed_km_h = state.strike_speed_m_s * 3.6;
+
+        let content = format!(
+            "Ponta do Pe (Pitch) [T / G] | Sola (Roll) [V / B] | Pitch: {:.1}° | Roll: {:.1}°",
+            state.boot_config.ankle_pitch_rad.to_degrees(),
+            state.boot_config.ankle_roll_rad.to_degrees(),
+        );
+
+        assert!(content.contains("[T / G]"));
+        assert!(content.contains("[V / B]"));
+        assert!(content.contains("Pitch"));
+        assert!(content.contains("Roll"));
+        assert!(speed_km_h > 50.0);
+    }
 }

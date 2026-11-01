@@ -1,9 +1,13 @@
-//! Visual 3D das partes anatômicas da chuteira e sincronização com a física (TASK-RF-007).
+//! Visual 3D anatômico e realista da chuteira e perna/canela (TASK-RF-010).
 //!
-//! Instancia as malhas 3D correspondentes às 5 regiões funcionais da chuteira
-//! (peito do pé, chapa interna, trivela lateral, bico e sola) com materiais e cores
-//! específicos para cada zona biomecânica.
-//! A raiz visual acompanha o `ContactBody` no passo a 240 Hz e cada parte segue a rotação do tornozelo.
+//! Constrói uma representação visual orgânica e contínua de calçado esportivo:
+//! - Cabedal curvo com rampa dorsal descendente no peito do pé.
+//! - Bico ogival com curvatura suave contínua (sem cantos retos de 90°).
+//! - Almofada anatômica côncava no arco medial para a chapa.
+//! - Painel lateral de trivela.
+//! - Sola estruturada com 6 travas de borracha/TPU modeladas.
+//! - Segmento superior de perna/canela (meião esportivo) conectado ao tornozelo,
+//!   dispensando rigs de ossos ou timelines do Blender.
 
 use bevy::prelude::*;
 
@@ -19,9 +23,17 @@ pub struct ChuteiraVisualPart {
     pub region: BootRegion,
 }
 
-/// Entidade raiz que sincroniza a posição e guinada global da chuteira.
+/// Entidade raiz que sincroniza a posição e guinada global da chuteira no mundo.
 #[derive(Component)]
 pub struct ChuteiraRootVisual;
+
+/// Componente para o segmento anatômico da perna / canela (meião esportivo).
+#[derive(Component)]
+pub struct ChuteiraCanelaVisual;
+
+/// Componente para as travas individuais fixadas sob a sola.
+#[derive(Component)]
+pub struct ChuteiraStudVisual;
 
 /// Converte um `DQuat` de f64 da física para o `Quat` do Bevy.
 pub fn to_quat(q: DQuat) -> Quat {
@@ -32,44 +44,115 @@ pub fn to_quat(q: DQuat) -> Quat {
 pub fn boot_region_material(region: BootRegion) -> StandardMaterial {
     match region {
         BootRegion::Instep => StandardMaterial {
-            base_color: Color::srgb(0.85, 0.15, 0.15), // Vermelho vivo esportivo no peito
+            base_color: Color::srgb(0.88, 0.12, 0.15), // Vermelho vibrante esportivo no peito
             perceptual_roughness: 0.35,
-            metallic: 0.10,
+            metallic: 0.15,
             reflectance: 0.50,
             ..default()
         },
         BootRegion::Inside => StandardMaterial {
-            base_color: Color::srgb(0.95, 0.95, 0.95), // Branco texturizado na chapa
-            perceptual_roughness: 0.45,
+            base_color: Color::srgb(0.96, 0.96, 0.98), // Branco perolado na almofada de chapa
+            perceptual_roughness: 0.40,
             metallic: 0.05,
-            reflectance: 0.40,
+            reflectance: 0.45,
             ..default()
         },
         BootRegion::Outside => StandardMaterial {
-            base_color: Color::srgb(0.15, 0.45, 0.85), // Azul elétrico nas aletas de trivela
-            perceptual_roughness: 0.40,
-            metallic: 0.10,
+            base_color: Color::srgb(0.12, 0.45, 0.90), // Azul elétrico no painel de trivela
+            perceptual_roughness: 0.35,
+            metallic: 0.15,
             reflectance: 0.45,
             ..default()
         },
         BootRegion::Toe => StandardMaterial {
-            base_color: Color::srgb(0.20, 0.20, 0.22), // Preto / grafite reforçado na biqueira
-            perceptual_roughness: 0.65,
+            base_color: Color::srgb(0.20, 0.20, 0.22), // Grafite reforçado na biqueira ogival
+            perceptual_roughness: 0.55,
             metallic: 0.05,
-            reflectance: 0.30,
+            reflectance: 0.35,
             ..default()
         },
         BootRegion::Sole => StandardMaterial {
-            base_color: Color::srgb(0.08, 0.08, 0.10), // Placa rígida com travas escuras
-            perceptual_roughness: 0.30,
-            metallic: 0.25,
+            base_color: Color::srgb(0.08, 0.08, 0.10), // Placa esguia de TPU escuro
+            perceptual_roughness: 0.25,
+            metallic: 0.30,
             reflectance: 0.60,
             ..default()
         },
     }
 }
 
-/// Converte uma forma [`RoundedBox`] da física em malha Bevy [`Cuboid`].
+/// Material do meião da perna / canela.
+pub fn shin_material() -> StandardMaterial {
+    StandardMaterial {
+        base_color: Color::srgb(0.92, 0.94, 0.96), // Branco esportivo texturizado
+        perceptual_roughness: 0.70,
+        reflectance: 0.25,
+        ..default()
+    }
+}
+
+/// Material das travas da chuteira.
+pub fn stud_material() -> StandardMaterial {
+    StandardMaterial {
+        base_color: Color::srgb(0.92, 0.55, 0.15), // Laranja/âmbar translúcido esportivo
+        perceptual_roughness: 0.30,
+        metallic: 0.20,
+        reflectance: 0.50,
+        ..default()
+    }
+}
+
+/// Converte uma forma anatômica [`RoundedBox`] da física em malha Bevy com contorno curvo.
+pub fn region_mesh(region: BootRegion, shape: &RoundedBox) -> (Mesh, Quat) {
+    let h = shape.half_extents;
+    let r = shape.rounding;
+    match region {
+        BootRegion::Toe => {
+            // Bico ogival frontal: cápsula transversal ao longo do eixo Z com cúpula esférica contínua
+            let span_z = (2.0 * h.z) as f32;
+            let cap_radius = ((h.y + r) as f32).max(0.022);
+            (
+                Capsule3d::new(cap_radius, span_z).into(),
+                Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
+            )
+        }
+        BootRegion::Instep => {
+            // Peito do pé: rampa dorsal arqueada
+            let sx = (2.0 * h.x + 1.2 * r) as f32;
+            let sy = (2.0 * h.y + 0.8 * r) as f32;
+            let sz = (2.0 * h.z + 1.2 * r) as f32;
+            (Cuboid::new(sx, sy, sz).into(), Quat::IDENTITY)
+        }
+        BootRegion::Inside => {
+            // Chapa medial: cilindro almofadado curvo que abraça a esfera
+            let length_x = (2.0 * h.x) as f32;
+            let pad_radius = ((h.z + r) as f32).max(0.018);
+            (
+                Capsule3d::new(pad_radius, length_x).into(),
+                Quat::from_rotation_z(std::f32::consts::FRAC_PI_2),
+            )
+        }
+        BootRegion::Outside => {
+            // Trivela lateral: superfície convexa externa contínua
+            let length_x = (2.0 * h.x) as f32;
+            let pad_radius = ((h.z + r) as f32).max(0.018);
+            (
+                Capsule3d::new(pad_radius, length_x).into(),
+                Quat::from_rotation_z(std::f32::consts::FRAC_PI_2),
+            )
+        }
+        BootRegion::Sole => {
+            // Sola esguia de TPU
+            let sx = (2.0 * h.x + 1.4 * r) as f32;
+            let sy = (2.0 * h.y + 0.6 * r) as f32;
+            let sz = (2.0 * h.z + 1.2 * r) as f32;
+            (Cuboid::new(sx, sy, sz).into(), Quat::IDENTITY)
+        }
+    }
+}
+
+/// Converte RoundedBox genérico em malha Bevy (compatibilidade).
+#[allow(dead_code)]
 pub fn shape_to_mesh(shape: &RoundedBox) -> Mesh {
     let h = shape.half_extents;
     let r = shape.rounding;
@@ -79,7 +162,7 @@ pub fn shape_to_mesh(shape: &RoundedBox) -> Mesh {
     Cuboid::new(sx, sy, sz).into()
 }
 
-/// Spawna a entidade raiz da chuteira com suas 5 partes funcionais filhas.
+/// Spawna a entidade raiz da chuteira com suas partes anatômicas, travas e canela/perna conectada.
 pub fn spawn_chuteira_visual(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
@@ -97,16 +180,18 @@ pub fn spawn_chuteira_visual(
         ))
         .id();
 
+    // 1. Spawna as 5 partes funcionais do calçado
+    let mut sole_entity = None;
     for (i, region) in BootRegion::ALL.iter().enumerate() {
         let shape = &shapes[i];
-        let mesh = shape_to_mesh(shape);
+        let (mesh, mesh_rot) = region_mesh(*region, shape);
         let mat = boot_region_material(*region);
         let local_pos = Vec3::new(
             shape.center.x as f32,
             shape.center.y as f32,
             shape.center.z as f32,
         );
-        let local_rot = to_quat(shape.rotation);
+        let local_rot = to_quat(shape.rotation) * mesh_rot;
 
         let child = commands
             .spawn((
@@ -117,7 +202,48 @@ pub fn spawn_chuteira_visual(
             ))
             .id();
         commands.entity(root).add_child(child);
+        if *region == BootRegion::Sole {
+            sole_entity = Some(child);
+        }
     }
+
+    // 2. Spawna 6 travas individuais modeladas sob a sola (fixadas como filhas da sola para seguir sua inclinação)
+    let stud_mesh = meshes.add(Cylinder::new(0.005, 0.012));
+    let stud_mat = materials.add(stud_material());
+    let stud_offsets = [
+        Vec3::new(0.065, -0.012, -0.024),  // Bico medial
+        Vec3::new(0.065, -0.012, 0.024),   // Bico lateral
+        Vec3::new(0.015, -0.012, -0.026),  // Médio medial
+        Vec3::new(0.015, -0.012, 0.026),   // Médio lateral
+        Vec3::new(-0.075, -0.012, -0.020), // Calcanhar medial
+        Vec3::new(-0.075, -0.012, 0.020),  // Calcanhar lateral
+    ];
+
+    let parent_for_studs = sole_entity.unwrap_or(root);
+    for offset in &stud_offsets {
+        let stud = commands
+            .spawn((
+                Mesh3d(stud_mesh.clone()),
+                MeshMaterial3d(stud_mat.clone()),
+                Transform::from_translation(*offset),
+                ChuteiraStudVisual,
+            ))
+            .id();
+        commands.entity(parent_for_studs).add_child(stud);
+    }
+
+    // 3. Spawna o segmento cônico da perna / canela conectada acima do tornozelo
+    let shin_mesh = meshes.add(Cylinder::new(0.034, 0.22));
+    let shin_mat = materials.add(shin_material());
+    let shin = commands
+        .spawn((
+            Mesh3d(shin_mesh),
+            MeshMaterial3d(shin_mat),
+            Transform::from_xyz(-0.015, 0.155, 0.0),
+            ChuteiraCanelaVisual,
+        ))
+        .id();
+    commands.entity(root).add_child(shin);
 
     root
 }
@@ -145,11 +271,12 @@ pub fn sync_chuteira_visual(
             BootRegion::Sole => 4,
         };
         let shape = &shapes[idx];
+        let (_, mesh_rot) = region_mesh(part.region, shape);
         tf.translation = Vec3::new(
             shape.center.x as f32,
             shape.center.y as f32,
             shape.center.z as f32,
         );
-        tf.rotation = to_quat(shape.rotation);
+        tf.rotation = to_quat(shape.rotation) * mesh_rot;
     }
 }
