@@ -91,11 +91,12 @@
       "Câmera lenta dinâmica no contato com telemetria"
     ],
     "tarefas": [
-      "TASK-RF-006"
+      "TASK-RF-006",
+      "TASK-RF-007"
     ],
     "adr": null,
     "criado_em": "31/10/26 20:18",
-    "implementado_em": "31/10/26 21:23",
+    "implementado_em": "31/10/26 23:56",
     "pendente_de_validacao": false
   }
 ]

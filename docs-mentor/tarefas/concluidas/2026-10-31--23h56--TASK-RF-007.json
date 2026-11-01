@@ -1,0 +1,325 @@
+{
+  "id": "TASK-RF-007",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Cinemática do chute e interface de preparação da falta",
+  "fatia_de": "TASK-RF-005",
+  "estado": "concluida",
+  "cerimonia": "Strict",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "G"
+  },
+  "depende_de": [
+    "TASK-RF-006"
+  ],
+  "ordem_motivo": "O colisor alimenta a cinemática, que alimenta a arena e o modo falta, que recebe a câmera lenta e telemetria",
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [
+    "RF-4"
+  ],
+  "sem_requisito_motivo": null,
+  "criada_em": "31/10/26 20:19",
+  "iniciada_em": "31/10/26 22:35",
+  "commit_base": "ff6fe4c4c66f85dbfda756113c599386a0120d0b",
+  "concluida_em": "31/10/26 23:56",
+  "plano": {
+    "muda": [
+      "src/falta/mod.rs (novo) — módulo do modo cobrança de falta com máquina de estados (Preparação, Execução, Voo), presets de chute no teclado (1 a 5), ajustes de mira e velocidade, disparo no Espaço e HUD informativo.",
+      "src/falta/chuteira_visual.rs (novo) — geração de malhas 3D para as 5 regiões funcionais da chuteira e sincronização visual com o colisor físico.",
+      "src/falta/camera.rs (novo) — câmera orbital em 3ª pessoa focada na bola e na chuteira com rotação pelo mouse.",
+      "src/main.rs — declarar mod falta e plugar o argumento de linha de comando --falta para iniciar falta::run().",
+      "src/falta/tests.rs ou testes internos em src/falta/mod.rs — testes unitários verificando presets, transição de estados de disparo, reinício e cálculo de mira.",
+      "telemetry/performance/*.jsonl (não versionado) — logs de sessão locais.",
+      "docs-mentor/tarefas/abertas/TASK-RF-007.json e .md — plano, critérios, evidências e desfecho."
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Os presets rápidos de chute (1=Peito, 2=Chapa, 3=Trivela, 4=Cavadinha, 5=Bico) configuram os parâmetros cinemáticos e ângulos de tornozelo corretos.",
+        "teste": "cargo test --bin sala_bolas falta::tests::presets_configuram_cinematica_correta",
+        "evidencia": {
+          "comando": "cargo test --bin sala_bolas falta::tests::presets_configuram_cinematica_correta",
+          "codigo_saida": 0,
+          "saida": "running 1 test\ntest falta::tests::presets_configuram_cinematica_correta ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 96 filtered out; finished in 0.00s\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.22s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-9b2ef27b540ddc1a)",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-007-criterio-0-1793497601862.log",
+          "executado_em": "31/10/26 22:46"
+        }
+      },
+      {
+        "texto": "O disparo da chuteira a partir da pose de preparação avança o membro e atinge a bola através do solver contínuo a 240 Hz.",
+        "teste": "cargo test --bin sala_bolas falta::tests::disparo_avanca_pe_e_atinge_bola",
+        "evidencia": {
+          "comando": "cargo test --bin sala_bolas falta::tests::disparo_avanca_pe_e_atinge_bola",
+          "codigo_saida": 0,
+          "saida": "running 1 test\ntest falta::tests::disparo_avanca_pe_e_atinge_bola ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 96 filtered out; finished in 0.00s\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.22s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-9b2ef27b540ddc1a)",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-007-criterio-1-1793497607008.log",
+          "executado_em": "31/10/26 22:46"
+        }
+      },
+      {
+        "texto": "A tecla de reinício (R) restaura a bola na marca e o pé na pose de aproximação sem vazamento de estado físico.",
+        "teste": "cargo test --bin sala_bolas falta::tests::reinicio_restaura_bola_e_chuteira",
+        "evidencia": {
+          "comando": "cargo test --bin sala_bolas falta::tests::reinicio_restaura_bola_e_chuteira",
+          "codigo_saida": 0,
+          "saida": "running 1 test\ntest falta::tests::reinicio_restaura_bola_e_chuteira ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 96 filtered out; finished in 0.00s\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.22s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-9b2ef27b540ddc1a)",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-007-criterio-2-1793497612099.log",
+          "executado_em": "31/10/26 22:46"
+        }
+      },
+      {
+        "texto": "O ajuste interativo de mira e atitude do tornozelo altera os offsets de contato e a orientação espacial da chuteira.",
+        "teste": "cargo test --bin sala_bolas falta::tests::modulacao_de_mira_ajusta_offsets_3d",
+        "evidencia": {
+          "comando": "cargo test --bin sala_bolas falta::tests::modulacao_de_mira_ajusta_offsets_3d",
+          "codigo_saida": 0,
+          "saida": "running 1 test\ntest falta::tests::modulacao_de_mira_ajusta_offsets_3d ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 96 filtered out; finished in 0.00s\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.22s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-9b2ef27b540ddc1a)",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-007-criterio-3-1793497616550.log",
+          "executado_em": "31/10/26 22:46"
+        }
+      },
+      {
+        "texto": "As 5 partes anatômicas visuais da chuteira são instanciadas com materiais correspondentes e acompanham a pose física.",
+        "teste": "cargo test --bin sala_bolas falta::tests::visual_da_chuteira_possui_todas_as_partes",
+        "evidencia": {
+          "comando": "cargo test --bin sala_bolas falta::tests::visual_da_chuteira_possui_todas_as_partes",
+          "codigo_saida": 0,
+          "saida": "running 1 test\ntest falta::tests::visual_da_chuteira_possui_todas_as_partes ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 96 filtered out; finished in 0.00s\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.23s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-9b2ef27b540ddc1a)",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-007-criterio-4-1793497621256.log",
+          "executado_em": "31/10/26 22:47"
+        }
+      },
+      {
+        "texto": "A suíte inteira compila sem warnings e passa em todos os testes.",
+        "teste": "cargo test",
+        "evidencia": {
+          "comando": "cargo test",
+          "codigo_saida": 0,
+          "saida": "running 97 tests\ntest carrinho::arena::tests::bola_inteira_dentro_da_boca_e_gol_do_lado_certo ... ok\ntest carrinho::arena::tests::bola_no_meio_da_quadra_nao_e_gol ... ok\n... [97 linhas omitidas] ...\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.21s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-9b2ef27b540ddc1a)",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-007-criterio-5-1793497626622.log",
+          "executado_em": "31/10/26 22:47"
+        }
+      }
+    ],
+    "impacto": "Adiciona o modo jogável de cobrança de falta via `cargo run -- --falta`, sem afetar o modo carrinho ou a sala de simulação principal.",
+    "riscos": [
+      "Transição brusca de pose entre preparação e impacto: mitigada pelo cálculo de trajetória de aproximação suave até o ponto de impacto.",
+      "Perda de foco da câmera quando a bola decola: mitigada pela câmera com modo de acompanhamento suave."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "A criação do submódulo src/falta/ é proporcional porque isola a lógica de jogo, câmeras e HUD de falta sem inflar main.rs ou carrinho/, reutilizando diretamente src/physics/chuteira.rs e o solver contínuo.",
+    "decisoes_aplicaveis": [
+      "docs-mentor/padroes-de-stack/bevy-articulated-mechanics.md — Mecânica articular e desacoplamento de calçado",
+      "docs-mentor/padroes-de-stack/port-oop-to-bevy-ecs.md — Arquitetura de sistemas e recursos do Bevy ECS",
+      "ADR 2026-10-26--contato-da-bola-com-corpos-rigidos — Contato contínuo com corpos rígidos móveis"
+    ],
+    "reuso": {
+      "existentes": [
+        "src/physics/chuteira.rs: ChuteiraConfig, build_chuteira_body, build_chuteira_shapes, BootRegion",
+        "src/physics/body_contact.rs: ContactBody, ContactBodies, RoundedBox",
+        "src/physics/solver.rs: step_ball_with_bodies",
+        "src/carrinho/camera.rs: padrão de câmera orbital suave no Bevy"
+      ],
+      "novos": [
+        "src/falta/mod.rs: FaltaState, FaltaPhase, FaltaPreset, sistemas de entrada e disparo",
+        "src/falta/chuteira_visual.rs: ChuteiraVisualPlugin, instanciação e sincronização de malhas",
+        "src/falta/camera.rs: FaltaCameraPlugin"
+      ]
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "Estruturar a fatia interativa em ondas sucessivas",
+          "origem": "skill"
+        },
+        {
+          "nome": "ui-design",
+          "motivo": "Projetar os controles, presets e feedback no HUD",
+          "origem": "skill"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "port-oop-to-bevy-ecs",
+          "motivo": "Estruturação de componentes, recursos e sistemas no Bevy 0.20",
+          "origem": "skill"
+        },
+        {
+          "nome": "bevy-articulated-mechanics",
+          "motivo": "Controle cinemático e desacoplamento articular da perna",
+          "origem": "skill"
+        },
+        {
+          "nome": "test-design",
+          "motivo": "Testes determinísticos de máquina de estados e cinemática",
+          "origem": "skill"
+        }
+      ]
+    },
+    "avaliacao": {
+      "tamanho": "M",
+      "complexidade": "Alta",
+      "dimensao_dominante": "acoplamento",
+      "perfil_modelo": "avancado",
+      "effort": "alto"
+    },
+    "composicao": {
+      "o_que_esta_fatia_entrega": "Modo jogável interativo de falta com visual 3D da chuteira, controles no teclado para mira/ângulos/força, presets rápidos (peito, chapa, trivela, cavadinha) e disparo no Espaço para testar jogando em tempo real.",
+      "a_direcao_se_mantem": true,
+      "porque": "Usa o colisor e os materiais da Fatia 1 e viabiliza o teste interativo humano antes da construção do estádio/barreira da Fatia 3."
+    },
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "Sistemas de pênalti/falta estilo arcade/futebol clássico (FIFA, PES/eFootball) com barras de força e curvas pré-animadas.",
+        "Sistemas de física direta com apontador 3D (ex: Rocket League, Pro Foosball) onde a geometria do implemento atua no choque.",
+        "Controles articulados desacoplados estilo QWOP com atalhos de presets."
+      ],
+      "motivo_descarte": "Animações pré-gravadas e curvas embutidas descartadas pela ADR de física emergente; a abordagem adotada permite controle paramétrico dos graus de liberdade e disparo contínuo sobre o solver a 240 Hz.",
+      "o_que_resta_construir": "Campo aberto oficial com barreira e traves (Fatia 3) e super câmera lenta acoplada a shader WGSL (Fatia 4)."
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "Física do colisor de chuteira em f64 da Fatia 1 e padrões de câmera/renderização do modo carrinho.",
+      "custo_estimado": "Sem custo financeiro; cerca de 500-600 linhas novas em Rust no submódulo src/falta/.",
+      "dependencias_ou_infra": "Nenhuma dependência nova; Bevy 0.20 e ECS padrão.",
+      "tempo_substituido": "Reaproveitar o loop do Bevy e o padrão do carrinho reduz o tempo de desenvolvimento para menos de 1 hora."
+    }
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 1.16s",
+      "executado_em": "31/10/26 22:47",
+      "commit_execucao": "ff6fe4c4c66f85dbfda756113c599386a0120d0b",
+      "arvore_hash": "59ade7b944b0bd43efb8cf748bd87f9c18bc82fe",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-007-tipos-1793497636516.log",
+      "chave_cache": "971c4687b687d28ab1cd6318f74dc6580077c5f23dbda1c0bd0a65008de99674",
+      "digest_insumos": "59ade7b944b0bd43efb8cf748bd87f9c18bc82fe",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.59s",
+      "executado_em": "31/10/26 22:47",
+      "commit_execucao": "ff6fe4c4c66f85dbfda756113c599386a0120d0b",
+      "arvore_hash": "59ade7b944b0bd43efb8cf748bd87f9c18bc82fe",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-007-lint-1793497637752.log",
+      "chave_cache": "be926efc1061930e24df8cade5c3f2fd329101acf37ab1f12cd9e972c98b4e1e",
+      "digest_insumos": "59ade7b944b0bd43efb8cf748bd87f9c18bc82fe",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 97 tests\ntest carrinho::arena::tests::bola_inteira_dentro_da_boca_e_gol_do_lado_certo ... ok\ntest carrinho::arena::tests::bola_sobre_a_linha_ainda_nao_e_gol ... ok\n... [97 linhas omitidas] ...\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.22s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-9b2ef27b540ddc1a)",
+      "executado_em": "31/10/26 22:47",
+      "commit_execucao": "ff6fe4c4c66f85dbfda756113c599386a0120d0b",
+      "arvore_hash": "59ade7b944b0bd43efb8cf748bd87f9c18bc82fe",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-007-testes-1793497639632.log",
+      "chave_cache": "a60e004dba006bb66631125c1b855964e6312782ae99c160b9679c85ddcc0c09",
+      "digest_insumos": "59ade7b944b0bd43efb8cf748bd87f9c18bc82fe",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 11.24s",
+      "executado_em": "31/10/26 22:47",
+      "commit_execucao": "ff6fe4c4c66f85dbfda756113c599386a0120d0b",
+      "arvore_hash": "59ade7b944b0bd43efb8cf748bd87f9c18bc82fe",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-007-build-1793497651466.log",
+      "chave_cache": "21331ac9b6533b514d0f1ba114f59b34f3cf2c9fe691e7cf326e249ea3fb8dd5",
+      "digest_insumos": "59ade7b944b0bd43efb8cf748bd87f9c18bc82fe",
+      "vermelho_dispensado": null
+    }
+  },
+  "achados": [],
+  "validacao": "nao_requer",
+  "validado_em": null,
+  "validacao_motivo": "Perfil enxuto: validação manual aconselhada, sem bloqueio para esta mudança.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-10-31--23h56--TASK-RF-007--estudo-humano.md",
+  "plano_ref": {
+    "arquivo": "docs-mentor/rascunhos/planejamentos/cobranca-de-falta-chuteira/README.md",
+    "sha256": "a953ba855ee2159453fbb864b21c0d09f998932f1a6416ad30f00f04cd54844f",
+    "secao": null,
+    "manifesto": {
+      "docs-mentor/rascunhos/planejamentos/cobranca-de-falta-chuteira/README.md": "a953ba855ee2159453fbb864b21c0d09f998932f1a6416ad30f00f04cd54844f"
+    }
+  },
+  "plano_do_epico": null,
+  "revisao_de_task": {
+    "em": "31/10/26 22:48",
+    "commit_base": "ff6fe4c4c66f85dbfda756113c599386a0120d0b",
+    "digest_do_codigo": "6f3952e6ac6a8dd5ed2e26c66a156370d8a283fd96c201b53ed30f93c5cfba31",
+    "duracao_ms": 32,
+    "linhas_adicionadas": 1522,
+    "arquivos": [
+      "src/falta/camera.rs",
+      "src/falta/chuteira_visual.rs",
+      "src/falta/mod.rs",
+      "src/main.rs",
+      "telemetry/performance/sala-bolas-1792958623811-107089.jsonl",
+      "telemetry/performance/sala-bolas-1792958690791-108477.jsonl",
+      "telemetry/performance/sala-bolas-1792961072663-139378.jsonl",
+      "telemetry/performance/sala-bolas-1792971347700-204763.jsonl",
+      "telemetry/performance/sala-bolas-1792971433255-205342.jsonl",
+      "telemetry/performance/sala-bolas-1792973592255-223640.jsonl"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:observabilidade-logs",
+      "habilidade:bevy-procedural-shaders",
+      "habilidade:port-oop-to-bevy-ecs",
+      "habilidade:bevy-articulated-mechanics",
+      "habilidade:test-design",
+      "padrao:rust",
+      "padrao:bevy",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Módulos criados src/falta/mod.rs, src/falta/chuteira_visual.rs, src/falta/camera.rs e integracao com CLI em src/main.rs. Verificacao de arquitetura ECS Bevy 0.20, desacoplamento visual/fisico, presets biomecanicos e testes unitarios deterministicos.",
+    "achados": []
+  }
+}

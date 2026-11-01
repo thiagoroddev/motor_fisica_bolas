@@ -1,5 +1,6 @@
 pub mod physics;
 mod carrinho;
+mod falta;
 mod performance_telemetry;
 
 use std::collections::VecDeque;
@@ -290,6 +291,8 @@ fn main() {
         println!("      Inicia o simulador 3D diretamente com a bola especificada.");
         println!("  --carrinho");
         println!("      Abre a bancada de impacto: quadra de futsal com gols e carrinho RC dirigivel.");
+        println!("  --falta");
+        println!("      Abre o modo cobranca de falta com chuteira anatomica, mira 3D e fisica continua.");
         println!("  Sem argumentos: Inicia a interface grafica interativa 3D Bevy.");
         println!("Atalhos interativos no teclado para IA e Usuarios:");
         println!("  [F11] Dispara a bateria de calibracao de IA e salva o relatorio.");
@@ -300,6 +303,11 @@ fn main() {
 
     if args.iter().any(|a| a == "--carrinho") {
         carrinho::run();
+        return;
+    }
+
+    if args.iter().any(|a| a == "--falta") {
+        falta::run();
         return;
     }
 

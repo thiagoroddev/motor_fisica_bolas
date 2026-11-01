@@ -1,0 +1,4 @@
+{
+  "escopo_examinado": "Módulos criados src/falta/mod.rs, src/falta/chuteira_visual.rs, src/falta/camera.rs e integracao com CLI em src/main.rs. Verificacao de arquitetura ECS Bevy 0.20, desacoplamento visual/fisico, presets biomecanicos e testes unitarios deterministicos.",
+  "achados": []
+}
