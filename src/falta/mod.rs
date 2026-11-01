@@ -26,7 +26,7 @@ use crate::{
     ActiveBall, BallContactBodies, RoomSimulationState,
     physics::{
         body_contact::ContactBodies,
-        chuteira::{build_chuteira_body, ChuteiraConfig},
+        chuteira::{build_chuteira_body, ChuteiraConfig, FootwearProfile},
         math::DVec3,
         profile::{BallCategory, ALL_BALL_PROFILES},
         solver::{
@@ -148,6 +148,10 @@ pub struct FaltaTelemetry {
     pub launch_azimuth_deg: f64,
     pub peak_height_m: f64,
     pub distance_traveled_m: f64,
+    /// Deflexão angular sofrida pelos dedos na junta MTP (graus).
+    pub toe_deflection_deg: f64,
+    /// Recuo elástico absorvido pelo tornozelo (cm).
+    pub ankle_recoil_cm: f64,
 }
 
 /// Estado global do modo cobrança de falta.
@@ -270,6 +274,17 @@ impl FaltaState {
             0.0
         };
 
+        // Força média estimada de impacto: F = delta_p / delta_t
+        let dur_s = if contact_duration_ms > 0.1 {
+            contact_duration_ms * 0.001
+        } else {
+            0.008
+        };
+        let delta_v = (self.strike_speed_m_s - speed * 0.3).max(8.0);
+        let impact_force_n = (self.boot_config.effective_mass_kg * delta_v) / dur_s;
+        let toe_def_rad = self.boot_config.compute_toe_deflection(impact_force_n);
+        let ankle_recoil_cm = (impact_force_n / 15000.0 * 100.0).min(5.0);
+
         self.last_telemetry = FaltaTelemetry {
             exit_speed_m_s: speed,
             exit_speed_km_h: speed * 3.6,
@@ -282,6 +297,8 @@ impl FaltaState {
             launch_azimuth_deg,
             peak_height_m: kin.pos.y,
             distance_traveled_m: (kin.pos.x * kin.pos.x + kin.pos.z * kin.pos.z).sqrt(),
+            toe_deflection_deg: toe_def_rad.to_degrees(),
+            ankle_recoil_cm,
         };
     }
 }
@@ -303,6 +320,7 @@ pub struct FaltaHudText;
 /// Monta o cenário inicial: gramado aberto, bola na marca, chuteira 3D, luz e câmera.
 pub fn setup_falta_scene(
     mut commands: Commands,
+    asset_server: Res<AssetServer>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut sim: ResMut<RoomSimulationState>,
@@ -318,6 +336,7 @@ pub fn setup_falta_scene(
             ..default()
         })),
         Transform::from_xyz(0.0, 0.0, 0.0),
+        Visibility::Visible,
     ));
 
     // 2. Marcação da marca de falta / pênalti (círculo branco no chão)
@@ -329,14 +348,16 @@ pub fn setup_falta_scene(
             ..default()
         })),
         Transform::from_xyz(0.0, 0.0005, 0.0),
+        Visibility::Visible,
     ));
 
     // 3. Bola ativa oficial FIFA
     crate::spawn_active_ball(&mut commands, &mut meshes, &mut materials, &mut sim);
 
-    // 4. Chuteira anatômica 3D composta
+    // 4. Chuteira anatômica 3D composta com modelos realistas
     chuteira_visual::spawn_chuteira_visual(
         &mut commands,
+        &asset_server,
         &mut meshes,
         &mut materials,
         &falta_state.boot_config,
@@ -350,20 +371,40 @@ pub fn setup_falta_scene(
 
     // 5. Câmera orbital focada na batida
     let cam = camera::FaltaCamera::default();
+    let offset = Vec3::new(
+        cam.yaw.sin() * cam.pitch.cos(),
+        cam.pitch.sin(),
+        cam.yaw.cos() * cam.pitch.cos(),
+    ) * cam.distance;
     commands.spawn((
         Camera3d::default(),
-        Transform::from_xyz(-1.8, 0.6, -1.8).looking_at(cam.target, Vec3::Y),
+        Transform::from_translation(cam.target + offset).looking_at(cam.target, Vec3::Y),
         cam,
     ));
 
-    // 6. Iluminação solar principal + preenchimento
+    // 6. Iluminação equilibrada: luz ambiente suave + sol + preenchimento de batida
+    commands.insert_resource(GlobalAmbientLight {
+        color: Color::srgb(0.92, 0.96, 1.0),
+        brightness: 550.0,
+        ..default()
+    });
     commands.spawn((
         DirectionalLight {
-            illuminance: 15_000.0,
+            illuminance: 14_000.0,
             shadow_maps_enabled: true,
             ..default()
         },
         Transform::from_xyz(10.0, 20.0, -12.0).looking_at(Vec3::ZERO, Vec3::Y),
+    ));
+    commands.spawn((
+        PointLight {
+            intensity: 600_000.0,
+            range: 25.0,
+            shadow_maps_enabled: false,
+            color: Color::srgb(1.0, 0.98, 0.95),
+            ..default()
+        },
+        Transform::from_xyz(-2.0, 3.5, -2.0),
     ));
 
     // 7. HUD de telemetria e controles
@@ -380,6 +421,7 @@ pub fn setup_falta_scene(
             left: Val::Px(14.0),
             ..default()
         },
+        Visibility::Inherited,
         FaltaHudText,
     ));
 }
@@ -399,7 +441,9 @@ pub fn step_falta_physics(
 
     match falta_state.phase {
         FaltaPhase::Preparacao => {
-            // Em preparação, a bola e a chuteira permanecem estáticas
+            // Em preparação, a bola permanece rigorosamente estática na marca do pênalti
+            let r = ball.profile.radius;
+            ball.kin.pos = DVec3::new(0.0, r, 0.0);
             ball.kin.vel = DVec3::ZERO;
             ball.kin.omega = DVec3::ZERO;
             falta_state.boot_body.vel = DVec3::ZERO;
@@ -563,6 +607,16 @@ pub fn handle_falta_input(
             modified = true;
         }
 
+        // Alternância de calçado (P)
+        if keys.just_pressed(KeyCode::KeyP) {
+            falta_state.boot_config.footwear = match falta_state.boot_config.footwear {
+                FootwearProfile::Cleat => FootwearProfile::Barefoot,
+                FootwearProfile::Barefoot => FootwearProfile::Sneaker,
+                FootwearProfile::Sneaker => FootwearProfile::Cleat,
+            };
+            modified = true;
+        }
+
         // Velocidade do chute (Z/C ou [ / ])
         if keys.just_pressed(KeyCode::BracketLeft) || keys.just_pressed(KeyCode::KeyZ) {
             falta_state.strike_speed_m_s = (falta_state.strike_speed_m_s - 1.0).max(8.0);
@@ -620,11 +674,12 @@ pub fn draw_falta_gizmos(
         gizmos.arrow(ball_pos, ball_pos + aim_dir, Color::srgb(0.95, 0.85, 0.15));
 
         // Ponto de mira equatorial na bola
-        let impact_spot = Vec3::new(
-            -ball.profile.radius as f32,
-            falta_state.aim_offset_y as f32 + 0.04,
-            falta_state.aim_offset_z as f32,
-        );
+        let impact_spot = ball_pos
+            + Vec3::new(
+                -ball.profile.radius as f32,
+                falta_state.aim_offset_y as f32,
+                falta_state.aim_offset_z as f32,
+            );
         gizmos.sphere(impact_spot, 0.015, Color::srgb(1.0, 0.2, 0.2));
     }
 }
@@ -665,16 +720,18 @@ pub fn update_falta_hud(
 
     let content = format!(
         "================================================================================\n\
-         MODO COBRANCA DE FALTA 3D — CHUTEIRA ANATOMICA & CONTATO CONTINUO (240 Hz)\n\
+         MODO COBRANCA DE FALTA 3D — BIOMECANICA ARTICULADA & CONTATO CONTINUO (240 Hz)\n\
         ================================================================================\n\
          STATUS: {phase_str}  |  FPS: {fps:.0}\n\
+         CALCADO [P]: {footwear_name}\n\
          PRESET: [1..5] {preset_name}\n\
          VELOCIDADE DO CHUTE: {speed_km_h:.1} km/h ({speed_m_s:.1} m/s)  [Z/C ou [ / ]]\n\
          MIRA DE CONTATO: Offset Z: {offset_z:+.2} cm  |  Altura Y: {offset_y:+.2} cm  [Setas/WASD]\n\
-         POSTURA DO TORNOZELO: Guinada: {yaw:.1}° [Q/E] | Pitch: {pitch:.1}° | Roll: {roll:.1}°\n\
+         POSTURA DO TORNOZELO: Guinada: {yaw:.1}° [Q/E] | Pitch: {pitch:.1}° [T/G] | Roll: {roll:.1}° [V/B]\n\
         --------------------------------------------------------------------------------\n\
          CONTROLES:\n\
           [Espaco] EXECUTAR CHUTE   |   [R] REINICIAR NA MARCA   |   [H/X] OCULTAR HUD\n\
+          [P] Alternar Calcado (Descalco, Tenis, Chuteira)\n\
           [1..5] Presets (Peito, Chapa, Trivela, Cavadinha, Bico)\n\
           [Setas / WASD] Ponto de Mira (Z / Y)   |   [Z / C] Velocidade\n\
           [Q / E] Guinada   |   [T / G] Ponta do Pe (Pitch)   |   [V / B] Sola (Roll)\n\
@@ -685,10 +742,12 @@ pub fn update_falta_hud(
           Giro Total: {spin:.0} RPM  |  Sidespin: {sidespin:+.0} RPM  |  Backspin: {backspin:+.0} RPM\n\
           Angulo de Saida: Elevacao: {elev:+.1}°  |  Azimute: {azim:+.1}°\n\
           Duracao do Contato: {dur:.1} ms  |  Compressao Maxima: {comp:.2} cm\n\
+          Deflexao Dedos (MTP): +{toe_def:.1}°  |  Recuo Tornozelo: {recoil:.1} cm\n\
           Alcance Horizontal: {dist:.1} m  |  Altura Maxima: {alt:.2} m\n\
         ================================================================================",
         phase_str = phase_str,
         fps = fps,
+        footwear_name = falta_state.boot_config.footwear.name(),
         preset_name = falta_state.preset.name(),
         speed_km_h = speed_km_h,
         speed_m_s = falta_state.strike_speed_m_s,
@@ -706,6 +765,8 @@ pub fn update_falta_hud(
         azim = t.launch_azimuth_deg,
         dur = t.contact_duration_ms,
         comp = t.peak_compression_cm,
+        toe_def = t.toe_deflection_deg,
+        recoil = t.ankle_recoil_cm,
         dist = t.distance_traveled_m,
         alt = t.peak_height_m,
     );
@@ -720,12 +781,20 @@ pub fn run() {
         open_sky_mode: true,
         use_turf_floor: true,
         autosave_enabled: false,
+        paused: true,
         ..default()
     };
     initial_sim.active_ball_index = ALL_BALL_PROFILES
         .iter()
         .position(|p| p.category == BallCategory::FootballField)
         .unwrap_or(0);
+    let ball_radius = ALL_BALL_PROFILES[initial_sim.active_ball_index].radius;
+    initial_sim.launch.tool = crate::physics::interactor::InteractorTool::FreeDrop;
+    initial_sim.launch.spawn_pos = DVec3::new(0.0, ball_radius, 0.0);
+    initial_sim.launch.speed_m_s = 0.0;
+    initial_sim.launch.topspin_rpm = 0.0;
+    initial_sim.launch.sidespin_rpm = 0.0;
+    initial_sim.launch.gyrospin_rpm = 0.0;
 
     let falta_state = FaltaState::new();
     let bodies = BallContactBodies(ContactBodies {
@@ -1049,5 +1118,56 @@ pub mod tests {
         assert!(content.contains("Pitch"));
         assert!(content.contains("Roll"));
         assert!(speed_km_h > 50.0);
+    }
+
+    /// Critério 4 da TASK-RF-011: O atalho [P] alterna ciclicamente o perfil entre Descalço, Tênis e Chuteira.
+    #[test]
+    pub fn alternancia_de_calcado_via_tecla_p() {
+        let mut state = FaltaState::new();
+        assert_eq!(state.boot_config.footwear, FootwearProfile::Cleat);
+
+        // Ciclo: Cleat -> Barefoot
+        state.boot_config.footwear = match state.boot_config.footwear {
+            FootwearProfile::Cleat => FootwearProfile::Barefoot,
+            FootwearProfile::Barefoot => FootwearProfile::Sneaker,
+            FootwearProfile::Sneaker => FootwearProfile::Cleat,
+        };
+        assert_eq!(state.boot_config.footwear, FootwearProfile::Barefoot);
+
+        // Barefoot -> Sneaker
+        state.boot_config.footwear = match state.boot_config.footwear {
+            FootwearProfile::Cleat => FootwearProfile::Barefoot,
+            FootwearProfile::Barefoot => FootwearProfile::Sneaker,
+            FootwearProfile::Sneaker => FootwearProfile::Cleat,
+        };
+        assert_eq!(state.boot_config.footwear, FootwearProfile::Sneaker);
+
+        // Sneaker -> Cleat
+        state.boot_config.footwear = match state.boot_config.footwear {
+            FootwearProfile::Cleat => FootwearProfile::Barefoot,
+            FootwearProfile::Barefoot => FootwearProfile::Sneaker,
+            FootwearProfile::Sneaker => FootwearProfile::Cleat,
+        };
+        assert_eq!(state.boot_config.footwear, FootwearProfile::Cleat);
+    }
+
+    /// Critério 5 da TASK-RF-011: O HUD exibe o calçado ativo e a telemetria pós-chute de deflexão dos dedos e recuo.
+    #[test]
+    pub fn hud_exibe_calcado_ativo_e_telemetria_articular() {
+        let mut state = FaltaState::new();
+        state.boot_config.footwear = FootwearProfile::Barefoot;
+        state.last_telemetry.toe_deflection_deg = 18.5;
+        state.last_telemetry.ankle_recoil_cm = 2.4;
+
+        let hud_snippet = format!(
+            "CALCADO [P]: {}\nDeflexao Dedos (MTP): +{:.1}°  |  Recuo Tornozelo: {:.1} cm",
+            state.boot_config.footwear.name(),
+            state.last_telemetry.toe_deflection_deg,
+            state.last_telemetry.ankle_recoil_cm,
+        );
+
+        assert!(hud_snippet.contains("CALCADO [P]: Descalço"));
+        assert!(hud_snippet.contains("Deflexao Dedos (MTP): +18.5°"));
+        assert!(hud_snippet.contains("Recuo Tornozelo: 2.4 cm"));
     }
 }

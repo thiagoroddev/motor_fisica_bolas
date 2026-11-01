@@ -110,6 +110,136 @@ impl BootRegion {
     }
 }
 
+// ============================================================================
+// 2. PERFIL DE CALÇADO E BIOMECÂNICA DA JUNTA MTP
+// ============================================================================
+
+/// Modalidade e camada de calçado ativo sobre o membro biomecânico.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum FootwearProfile {
+    #[default]
+    Cleat,    // Chuteira esportiva: chassi rígido de TPU com travas e bloqueio de hiperextensão
+    Sneaker,  // Tênis: entressola macia de EVA e solado de borracha contínua
+    Barefoot, // Descalço: pele, coxim plantar e ossos com dedos livres e complacência elástica
+}
+
+impl FootwearProfile {
+    pub const ALL: [Self; 3] = [Self::Barefoot, Self::Sneaker, Self::Cleat];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Barefoot => "Descalço (Pé Humano)",
+            Self::Sneaker => "Tênis (EVA e Borracha)",
+            Self::Cleat => "Chuteira (TPU com Travas)",
+        }
+    }
+
+    /// Rigidez angular da junta metatarsofalângica (MTP) em N*m/rad.
+    pub fn mtp_stiffness(self) -> f64 {
+        match self {
+            Self::Barefoot => 14.0,   // Fáscia plantar e tendões extensores dos dedos flexíveis
+            Self::Sneaker => 75.0,    // Entressola de borracha vulcanizada e EVA
+            Self::Cleat => 500.0,     // Placa rígida longitudinal de TPU/carbono
+        }
+    }
+
+    /// Limite máximo anatômico de deflexão dos dedos (radianos).
+    pub fn max_toe_deflection_rad(self) -> f64 {
+        match self {
+            Self::Barefoot => 0.80, // ~45.8° (hiperextensão dos dedos)
+            Self::Sneaker => 0.35,  // ~20.0° (amortecimento da palmilha)
+            Self::Cleat => 0.05,    // ~2.8° (bloqueio rígido de proteção)
+        }
+    }
+
+    /// Coeficiente de amortecimento da junta MTP (N*m*s/rad).
+    pub fn mtp_damping(self) -> f64 {
+        match self {
+            Self::Barefoot => 0.65,
+            Self::Sneaker => 2.50,
+            Self::Cleat => 8.00,
+        }
+    }
+
+    /// Propriedade de superfície e contato físico adaptada ao calçado ativo.
+    pub fn region_material(self, region: BootRegion) -> SurfaceMaterial {
+        match self {
+            Self::Cleat => region.material(),
+            Self::Sneaker => match region {
+                BootRegion::Sole => SurfaceMaterial {
+                    name: "tenis_sola",
+                    cor_retention: 0.55,
+                    mu_static: 0.80,
+                    mu_kinetic: 0.65,
+                    tangential_retention: 0.80,
+                    rolling_resistance_mult: 1.0,
+                },
+                BootRegion::Toe => SurfaceMaterial {
+                    name: "tenis_bico",
+                    cor_retention: 0.60,
+                    mu_static: 0.68,
+                    mu_kinetic: 0.56,
+                    tangential_retention: 0.85,
+                    rolling_resistance_mult: 1.0,
+                },
+                BootRegion::Instep => SurfaceMaterial {
+                    name: "tenis_peito",
+                    cor_retention: 0.62,
+                    mu_static: 0.65,
+                    mu_kinetic: 0.54,
+                    tangential_retention: 0.88,
+                    rolling_resistance_mult: 1.0,
+                },
+                _ => SurfaceMaterial {
+                    name: "tenis_lateral",
+                    cor_retention: 0.58,
+                    mu_static: 0.70,
+                    mu_kinetic: 0.58,
+                    tangential_retention: 0.85,
+                    rolling_resistance_mult: 1.0,
+                },
+            },
+            Self::Barefoot => match region {
+                BootRegion::Toe => SurfaceMaterial {
+                    // Dedos e tecido mole descalço dissipam energia mecânica
+                    name: "descalco_dedos",
+                    cor_retention: 0.46,
+                    mu_static: 0.78,
+                    mu_kinetic: 0.68,
+                    tangential_retention: 0.75,
+                    rolling_resistance_mult: 1.0,
+                },
+                BootRegion::Sole => SurfaceMaterial {
+                    // Coxim plantar carnoso altamente viscoelástico
+                    name: "descalco_coxim",
+                    cor_retention: 0.42,
+                    mu_static: 0.82,
+                    mu_kinetic: 0.72,
+                    tangential_retention: 0.70,
+                    rolling_resistance_mult: 1.0,
+                },
+                BootRegion::Instep => SurfaceMaterial {
+                    // Pele sobre osso metatarsal
+                    name: "descalco_peito",
+                    cor_retention: 0.52,
+                    mu_static: 0.75,
+                    mu_kinetic: 0.65,
+                    tangential_retention: 0.80,
+                    rolling_resistance_mult: 1.0,
+                },
+                _ => SurfaceMaterial {
+                    name: "descalco_pele",
+                    cor_retention: 0.50,
+                    mu_static: 0.75,
+                    mu_kinetic: 0.65,
+                    tangential_retention: 0.80,
+                    rolling_resistance_mult: 1.0,
+                },
+            },
+        }
+    }
+}
+
 /// Parâmetros de configuração do calçado e da biomecânica da perna.
 #[derive(Debug, Clone)]
 pub struct ChuteiraConfig {
@@ -125,6 +255,10 @@ pub struct ChuteiraConfig {
     pub height_offset_m: f64,
     /// Escala de proporção anatômica (1.0 = adulto padrão tamanho 41/42 BR).
     pub scale: f64,
+    /// Modalidade de calçado ativo (Descalço, Tênis, Chuteira).
+    pub footwear: FootwearProfile,
+    /// Deflexão angular dos dedos do pé na junta metatarsofalângica (MTP) em radianos.
+    pub toe_deflection_rad: f64,
 }
 
 impl Default for ChuteiraConfig {
@@ -136,7 +270,21 @@ impl Default for ChuteiraConfig {
             ankle_roll_rad: 0.0,
             height_offset_m: 0.0,
             scale: 1.0,
+            footwear: FootwearProfile::Cleat,
+            toe_deflection_rad: 0.0,
         }
+    }
+}
+
+impl ChuteiraConfig {
+    /// Calcula e aplica a deflexão elástica resultante da junta MTP ao receber uma força de impacto frontal (N).
+    pub fn compute_toe_deflection(&mut self, impact_force_n: f64) -> f64 {
+        let lever_arm_m = 0.035 * self.scale;
+        let torque = impact_force_n.abs() * lever_arm_m;
+        let stiffness = self.footwear.mtp_stiffness();
+        let target_deflection = (torque / stiffness).clamp(0.0, self.footwear.max_toe_deflection_rad());
+        self.toe_deflection_rad = target_deflection;
+        target_deflection
     }
 }
 
@@ -160,7 +308,7 @@ pub fn build_chuteira_shapes(config: &ChuteiraConfig) -> [RoundedBox; 5] {
         rotation: ankle_rot * instep_base_rot,
         half_extents: DVec3::new(0.050 * s, 0.012 * s, 0.032 * s),
         rounding: 0.020 * s,
-        material: SURFACE_BOOT_INSTEP,
+        material: config.footwear.region_material(BootRegion::Instep),
     };
 
     // 2. Chapa medial (Inside): arco medial côncavo/convexo curvo que abraça a bola esférica
@@ -172,7 +320,7 @@ pub fn build_chuteira_shapes(config: &ChuteiraConfig) -> [RoundedBox; 5] {
         rotation: ankle_rot * inside_base_rot,
         half_extents: DVec3::new(0.058 * s, 0.020 * s, 0.008 * s),
         rounding: 0.020 * s,
-        material: SURFACE_BOOT_INSIDE,
+        material: config.footwear.region_material(BootRegion::Inside),
     };
 
     // 3. Trivela lateral (Outside): perfil curvo externo para batidas de corte e efeito inverso
@@ -184,18 +332,21 @@ pub fn build_chuteira_shapes(config: &ChuteiraConfig) -> [RoundedBox; 5] {
         rotation: ankle_rot * outside_base_rot,
         half_extents: DVec3::new(0.054 * s, 0.020 * s, 0.008 * s),
         rounding: 0.020 * s,
-        material: SURFACE_BOOT_OUTSIDE,
+        material: config.footwear.region_material(BootRegion::Outside),
     };
 
-    // 4. Bico (Toe): ogiva curva contínua na biqueira frontal com arredondamento dominante
-    let toe_base_center = DVec3::new(0.122 * s, 0.030 * s + config.height_offset_m, -0.005 * s);
+    // 4. Bico / Dedos do pé (Toe): articulado na junta metatarsofalângica (MTP) com rotação em torno de Z
+    let mtp_pivot_base = DVec3::new(0.095 * s, 0.030 * s + config.height_offset_m, -0.005 * s);
+    let toe_local_offset = DVec3::new(0.027 * s, 0.0, 0.0);
+    let mtp_rot = DQuat::from_rotation_z(config.toe_deflection_rad);
+    let toe_center = ankle_rot.mul_vec3(mtp_pivot_base + mtp_rot.mul_vec3(toe_local_offset));
     let toe = RoundedBox {
         name: "bico",
-        center: ankle_rot.mul_vec3(toe_base_center),
-        rotation: ankle_rot,
+        center: toe_center,
+        rotation: ankle_rot * mtp_rot,
         half_extents: DVec3::new(0.010 * s, 0.012 * s, 0.022 * s),
         rounding: 0.024 * s, // raio generoso gerando superfície ogival suave
-        material: SURFACE_BOOT_TOE,
+        material: config.footwear.region_material(BootRegion::Toe),
     };
 
     // 5. Sola (Sole): face inferior de suporte com perfil curvilíneo esguio
@@ -206,7 +357,7 @@ pub fn build_chuteira_shapes(config: &ChuteiraConfig) -> [RoundedBox; 5] {
         rotation: ankle_rot,
         half_extents: DVec3::new(0.118 * s, 0.004 * s, 0.038 * s),
         rounding: 0.010 * s,
-        material: SURFACE_BOOT_SOLE,
+        material: config.footwear.region_material(BootRegion::Sole),
     };
 
     [instep, inside, outside, toe, sole]
@@ -506,5 +657,104 @@ pub mod tests {
             "Chapa curva não gerou sidespin consistente: {:.1} RPM",
             sidespin_rpm
         );
+    }
+
+    /// Critério 1 da TASK-RF-011: A articulação MTP responde dinamicamente à carga mecânica em função do calçado.
+    #[test]
+    pub fn articulacao_mtp_responde_a_carga_mecanica() {
+        let mut cfg_barefoot = ChuteiraConfig {
+            footwear: FootwearProfile::Barefoot,
+            ..Default::default()
+        };
+        let mut cfg_sneaker = ChuteiraConfig {
+            footwear: FootwearProfile::Sneaker,
+            ..Default::default()
+        };
+        let mut cfg_cleat = ChuteiraConfig {
+            footwear: FootwearProfile::Cleat,
+            ..Default::default()
+        };
+
+        let forca_impacto_n = 1200.0;
+        let def_barefoot = cfg_barefoot.compute_toe_deflection(forca_impacto_n);
+        let def_sneaker = cfg_sneaker.compute_toe_deflection(forca_impacto_n);
+        let def_cleat = cfg_cleat.compute_toe_deflection(forca_impacto_n);
+
+        // Descalço: dedos dobram fortemente (> 15°)
+        assert!(
+            def_barefoot.to_degrees() > 15.0,
+            "Dedos descalços deveriam dobrar sob 1200 N: deflexão = {:.1}°",
+            def_barefoot.to_degrees()
+        );
+        // Tênis: entressola de EVA amortece e permite flexão intermediária
+        assert!(
+            def_sneaker < def_barefoot && def_sneaker.to_degrees() > 5.0,
+            "Tênis não teve deflexão intermediária: {:.1}°",
+            def_sneaker.to_degrees()
+        );
+        // Chuteira: placa rígida bloqueia hiperextensão (< 3°)
+        assert!(
+            def_cleat.to_degrees() < 3.0,
+            "Chuteira não bloqueou a dobra dos dedos: {:.1}°",
+            def_cleat.to_degrees()
+        );
+    }
+
+    /// Critério 2 da TASK-RF-011: Chute de bico descalço flexiona dedos e reduz velocidade de saída.
+    #[test]
+    pub fn chute_descalco_de_bico_flexiona_dedos_e_reduz_velocidade() {
+        let r = CANONICAL_FOOTBALL.radius;
+        let bola_pos = DVec3::new(0.0, r, 0.0);
+
+        // 1. Chuteira de bico com placa rígida
+        let mut cfg_cleat = ChuteiraConfig {
+            footwear: FootwearProfile::Cleat,
+            height_offset_m: 0.015,
+            ..Default::default()
+        };
+        cfg_cleat.compute_toe_deflection(1500.0);
+        let chuteira = build_chuteira_body(-0.16, 0.0, 0.0, DVec3::new(20.0, 0.0, 0.0), &cfg_cleat);
+        let mut sim_cleat = SimulacaoChute::nova(bola_pos, chuteira);
+        sim_cleat.rodar(18);
+        let v_cleat = sim_cleat.kin.vel.length();
+
+        // 2. Chute descalço de bico: dedos dobram e absorvem energia
+        let mut cfg_barefoot = ChuteiraConfig {
+            footwear: FootwearProfile::Barefoot,
+            height_offset_m: 0.015,
+            ..Default::default()
+        };
+        cfg_barefoot.compute_toe_deflection(1500.0);
+        assert!(cfg_barefoot.toe_deflection_rad.to_degrees() > 10.0);
+        let pe_descalco = build_chuteira_body(-0.16, 0.0, 0.0, DVec3::new(20.0, 0.0, 0.0), &cfg_barefoot);
+        let mut sim_barefoot = SimulacaoChute::nova(bola_pos, pe_descalco);
+        sim_barefoot.rodar(18);
+        let v_barefoot = sim_barefoot.kin.vel.length();
+
+        assert!(
+            v_barefoot < v_cleat,
+            "Chute descalço não reduziu a velocidade comparado à chuteira: barefoot={:.2} m/s, cleat={:.2} m/s",
+            v_barefoot, v_cleat
+        );
+        assert!(v_cleat - v_barefoot > 1.0, "Diferença mecânica insuficiente entre descalço e chuteira: delta={:.2} m/s", v_cleat - v_barefoot);
+    }
+
+    /// Critério 3 da TASK-RF-011: Perfil de calçado diferencia restituição e amortecimento.
+    #[test]
+    pub fn perfil_de_calcado_diferencia_restituicao_e_amortecimento() {
+        let mat_cleat = FootwearProfile::Cleat.region_material(BootRegion::Toe);
+        let mat_sneaker = FootwearProfile::Sneaker.region_material(BootRegion::Toe);
+        let mat_barefoot = FootwearProfile::Barefoot.region_material(BootRegion::Toe);
+
+        // Hierarquia de restituição
+        assert!(mat_cleat.cor_retention > mat_sneaker.cor_retention);
+        assert!(mat_sneaker.cor_retention > mat_barefoot.cor_retention);
+
+        // Hierarquia de rigidez MTP
+        assert!(FootwearProfile::Cleat.mtp_stiffness() > FootwearProfile::Sneaker.mtp_stiffness());
+        assert!(FootwearProfile::Sneaker.mtp_stiffness() > FootwearProfile::Barefoot.mtp_stiffness());
+
+        // Amortecimento tecidual: descalço permite máxima deflexão anatômica
+        assert!(FootwearProfile::Barefoot.max_toe_deflection_rad() > FootwearProfile::Cleat.max_toe_deflection_rad());
     }
 }

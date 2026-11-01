@@ -24,7 +24,7 @@ pub struct FaltaCamera {
 impl Default for FaltaCamera {
     fn default() -> Self {
         Self {
-            target: Vec3::new(0.0, 0.15, 0.0),
+            target: Vec3::new(-0.17, 0.15, 0.0),
             yaw: -2.35, // Visão diagonal aproximada por trás e pelo lado do batedor
             pitch: 0.28,
             distance: 1.60,

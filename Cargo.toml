@@ -8,4 +8,4 @@ rust-version = "1.97.1"
 description = "Motor de Física de Bolas Unificado (Arquitetura Bevy ECS / f64 + Sala Fechada 3D)"
 
 [dependencies]
-bevy = "0.20.0"
+bevy = { version = "0.20.0", features = ["jpeg"] }

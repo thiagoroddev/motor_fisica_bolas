@@ -1,0 +1,383 @@
+{
+  "id": "TASK-RF-011",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Pé biomecânico multi-corpo com dedos articulados e perfis de calçado (Descalço, Tênis, Chuteira)",
+  "fatia_de": "TASK-RF-005",
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "G"
+  },
+  "depende_de": [
+    "TASK-RF-010"
+  ],
+  "ordem_motivo": "O pé biomecânico com articulação de dedos e conformidade tecidual estende a cinemática de contato e os controles articulares 3D da TASK-RF-010",
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [
+    "RF-4"
+  ],
+  "sem_requisito_motivo": null,
+  "criada_em": "01/11/26 14:35",
+  "iniciada_em": "01/11/26 14:35",
+  "commit_base": "e27e9e9345307dc0d8170304065417c93e0aa6dd",
+  "concluida_em": "01/11/26 17:38",
+  "plano": {
+    "muda": [
+      "scripts/obter_ativos_biomecanicos.py — script de download e extração das malhas anatômicas 3D de ossos da perna/pé a partir de repositório aberto do ecossistema MuJoCo/OpenSim (Apache 2.0 / CC-BY).",
+      "assets/models/biomecanica/ — armazenamento das malhas 3D (tíbia, calcâneo, metatarso, falanges dos dedos) prontas para carregamento pelo Bevy.",
+      "src/physics/chuteira.rs — modelagem de cadeia multi-segmento (canela, retropé, metatarso, falanges/dedos com junta MTP complacente) e enum de perfis de calçado (Descalço, Tênis, Chuteira) com propriedades viscoelásticas diferenciadas.",
+      "src/falta/chuteira_visual.rs — representação visual anatômica articulada para os 3 perfis de calçado (pé descalço com dedos e unhas, tênis casual de EVA/borracha e chuteira com placa de travas), acompanhando a deflexão dinâmica das juntas.",
+      "src/falta/mod.rs — controle de alternância de calçado via atalho [P], telemetria de deflexão de dedos e recuo de tornozelo no HUD, e acoplamento no ciclo de simulação da falta.",
+      "tests/ ou testes internos em src/physics/chuteira.rs e src/falta/mod.rs — testes determinísticos de resposta biomecânica, rigidez MTP e diferenciação de velocidade/restituição entre os calçados.",
+      "docs-mentor/tarefas/abertas/TASK-RF-011.json e .md — registro canônico do plano, critérios, evidências e desfecho.",
+      "Cargo.toml — adição da feature jpeg no Bevy Engine para suporte a texturas PBR embutidas em modelos GLB/glTF.",
+      "Cargo.lock — resolução de dependências com a feature jpeg habilitada.",
+      "src/falta/camera.rs — ajuste da posição focal da câmera orbital para enquadramento da bola e do calçado no modo falta.",
+      "src/main.rs — garantia de Visibility::Inherited no spawn da bola para evitar ocultação na renderização."
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Script automatizado provisiona as malhas anatômicas 3D dos ossos e segmentos do pé (tíbia, calcâneo, metatarso, dedos) a partir de repositório aberto MuJoCo/OpenSim em assets/models/biomecanica/.",
+        "teste": "test -d assets/models/biomecanica",
+        "evidencia": {
+          "comando": "test -d assets/models/biomecanica && ls -lh assets/models/biomecanica",
+          "codigo_saida": 0,
+          "saida": "total 360K\n-rw-rw-r-- 1 thiagorod thiagorod  19K Nov  1 14:44 fibula.glb\n-rw-rw-r-- 1 thiagorod thiagorod 150K Nov  1 14:44 foot.glb\n-rw-rw-r-- 1 thiagorod thiagorod  16K Nov  1 14:44 talus.glb\n-rw-rw-r-- 1 thiagorod thiagorod  30K Nov  1 14:44 tibia.glb\n-rw-rw-r-- 1 thiagorod thiagorod 138K Nov  1 14:44 toes.glb",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-011-criterio-0-1793555113070.log",
+          "executado_em": "01/11/26 14:45"
+        }
+      },
+      {
+        "texto": "O modelo biomecânico possui articulação metatarsofalângica (MTP) complacente que permite aos dedos defletirem sob impacto em função da rigidez do calçado ativo.",
+        "teste": "cargo test --bin sala_bolas physics::chuteira::tests::articulacao_mtp_responde_a_carga_mecanica",
+        "evidencia": {
+          "comando": "cargo test --bin sala_bolas physics::chuteira::tests::articulacao_mtp_responde_a_carga_mecanica",
+          "codigo_saida": 0,
+          "saida": "running 1 test\ntest physics::chuteira::tests::articulacao_mtp_responde_a_carga_mecanica ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 104 filtered out; finished in 0.00s\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.28s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-9b2ef27b540ddc1a)",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-011-criterio-1-1793555313960.log",
+          "executado_em": "01/11/26 14:48"
+        }
+      },
+      {
+        "texto": "O chute de bico descalço flexiona os dedos para trás (> 10°) e transfere menor velocidade de saída comparado ao chute com chuteira rígida.",
+        "teste": "cargo test --bin sala_bolas physics::chuteira::tests::chute_descalco_de_bico_flexiona_dedos_e_reduz_velocidade",
+        "evidencia": {
+          "comando": "cargo test --bin sala_bolas physics::chuteira::tests::chute_descalco_de_bico_flexiona_dedos_e_reduz_velocidade",
+          "codigo_saida": 0,
+          "saida": "running 1 test\ntest physics::chuteira::tests::chute_descalco_de_bico_flexiona_dedos_e_reduz_velocidade ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 104 filtered out; finished in 0.00s\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.19s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-9b2ef27b540ddc1a)",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-011-criterio-2-1793555319682.log",
+          "executado_em": "01/11/26 14:48"
+        }
+      },
+      {
+        "texto": "A chuteira bloqueia a hiperextensão dos dedos e maximiza a velocidade de saída (restituição superior), enquanto o tênis apresenta amortecimento intermediário com entressola de borracha/EVA.",
+        "teste": "cargo test --bin sala_bolas physics::chuteira::tests::perfil_de_calcado_diferencia_restituicao_e_amortecimento",
+        "evidencia": {
+          "comando": "cargo test --bin sala_bolas physics::chuteira::tests::perfil_de_calcado_diferencia_restituicao_e_amortecimento",
+          "codigo_saida": 0,
+          "saida": "running 1 test\ntest physics::chuteira::tests::perfil_de_calcado_diferencia_restituicao_e_amortecimento ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 104 filtered out; finished in 0.00s\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.20s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-9b2ef27b540ddc1a)",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-011-criterio-3-1793555326205.log",
+          "executado_em": "01/11/26 14:48"
+        }
+      },
+      {
+        "texto": "O atalho [P] alterna ciclicamente o perfil entre Descalço, Tênis e Chuteira, atualizando a malha visual e as constantes físicas em tempo real.",
+        "teste": "cargo test --bin sala_bolas falta::tests::alternancia_de_calcado_via_tecla_p",
+        "evidencia": {
+          "comando": "cargo test --bin sala_bolas falta::tests::alternancia_de_calcado_via_tecla_p",
+          "codigo_saida": 0,
+          "saida": "running 1 test\ntest falta::tests::alternancia_de_calcado_via_tecla_p ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 106 filtered out; finished in 0.00s\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.19s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-9b2ef27b540ddc1a)",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-011-criterio-4-1793555616277.log",
+          "executado_em": "01/11/26 14:53"
+        }
+      },
+      {
+        "texto": "O HUD exibe o calçado ativo e a telemetria pós-chute de deflexão dos dedos e recuo do tornozelo.",
+        "teste": "cargo test --bin sala_bolas falta::tests::hud_exibe_calcado_ativo_e_telemetria_articular",
+        "evidencia": {
+          "comando": "cargo test --bin sala_bolas falta::tests::hud_exibe_calcado_ativo_e_telemetria_articular",
+          "codigo_saida": 0,
+          "saida": "running 1 test\ntest falta::tests::hud_exibe_calcado_ativo_e_telemetria_articular ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 106 filtered out; finished in 0.00s\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.19s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-9b2ef27b540ddc1a)",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-011-criterio-5-1793555622719.log",
+          "executado_em": "01/11/26 14:53"
+        }
+      }
+    ],
+    "pedido_original": "o nive que eu espero é um pé anamotico igual mojuco, isso já tem opensource não tem pq ter menos que isso, quero poder ver a diferença do chute descalço, com chuteira, com tenis. https://www.youtube.com/watch?v=JZxbqQwyqdY Esse modo é super focado, ter essa complexidade apenas na perna não prejudica tanto o fps. eu quero que a bola reaja ao contato com um pé, não algo parecido com um pé. Se não pode usar o modelo do mojuco então eu criarei um inspirado, com ossos, ligamentos, etc. esse modelo do pé com mecanica realista é perfeito, pois ó preciso controlar os movimentos, a animação é conseguencia natural.",
+    "solucao_sugerida": "Implementar pé biomecânico inspirado nos modelos do MuJoCo, com ossos, ligamentos e juntas complacentes (incluindo dedos articulados), de modo que o movimento e a reação ao impacto sejam consequência física natural sem animações pré-gravadas, permitindo diferenciar o chute descalço, com tênis e com chuteira.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Rig de ossos esqueléticos clássico (Skinning) com animações gravadas no Blender",
+        "pegaria_o_caso": "Não. Animações pré-gravadas ignoram as forças de reação da bola (Terceira Lei de Newton) e tratam o pé como uma geometria cinemática impenetrável sem conformidade, impedindo que os dedos dobrem emergente no choque ou diferenciem a física real do pé descalço contra o calçado rígido.",
+        "custo": "Semanas de modelagem e animação de timelines no Blender para um resultado não físico."
+      },
+      {
+        "pratica": "Cadeia cinemática multi-corpo direta com juntas viscoelásticas (MTP / subtalar / talocrural) e camadas de contato configuráveis (estilo MuJoCo / Hyfydy)",
+        "pegaria_o_caso": "Sim, atende com rigor científico: os segmentos anatômicos (canela, calcâneo, metatarso, falanges) reagem às forças de contato em tempo real, gerando a deformação natural como consequência das leis da mecânica.",
+        "custo": "Nenhuma crate externa nova; implementação nativa em Rust integrada ao ciclo de 240 Hz do Bevy."
+      }
+    ],
+    "problema_canonico": "Multi-Segment Biomechanical Foot Dynamics with Compliant Metatarsophalangeal Joint and Footwear Viscoelastic Contact",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar quanto ao modelo biomecânico. A referência aos modelos do MuJoCo e simulação de pés conformados é a escolha técnica perfeita para diferenciar chutes.",
+      "o_que_preocupa": "Garantir que a rigidez da junta dos dedos (MTP) e do tornozelo não cause instabilidade numérica a 240 Hz em impactos violentos (> 25 m/s); mitigado por amortecimento viscoelástico crítico e clamping mecânico dos limites anatômicos.",
+      "o_que_existe_pronto_80_porcento": "As primitivas analíticas de contato de src/physics/chuteira.rs e body_contact.rs, o loop de simulação da falta a 240 Hz e a atitude articular de 3 eixos da TASK-RF-010."
+    },
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "Modelos de 3 a 5 segmentos de pé do OpenSim e MuJoCo (MyoFoot, Rajagopal, De Groote, SoftFoot) com junta MTP flexível e fáscia plantar elástica.",
+        "Simuladores musculoesqueléticos avançados (Hyfydy) com contato viscoelástico complacente."
+      ],
+      "motivo_descarte": "Colisores rígidos monobloco convencionais (padrão em PhysX/Havok) foram descartados porque impedem que os dedos se curvem ao chutar a bola de bico descalço e anulam as diferenças físicas de rigidez entre calçados.",
+      "o_que_resta_construir": "A cadeia biomecânica multi-segmento em Rust, os 3 perfis de calçado com materiais PBR correspondentes e a integração ao HUD e atalhos."
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "Solver contínuo a 240 Hz, sistema de mira de falta, HUD interativo e atalhos articulares 3D.",
+      "custo_estimado": "Zero custo financeiro (MuJoCo e modelos biomédicos são Apache 2.0 / CC-BY).",
+      "dependencias_ou_infra": "Bevy 0.20 e Rust estável sem crates adicionais.",
+      "tempo_substituido": "Evita meses de desenvolvimento de animações esqueléticas que não teriam fidelidade física emergente."
+    },
+    "impacto": "Submódulos src/physics/chuteira.rs, src/falta/chuteira_visual.rs e src/falta/mod.rs.",
+    "riscos": [
+      "Instabilidade da junta MTP se a rigidez de mola angular for excessiva para o sub-passo temporal: mitigada por integração semi-implícita e limites angulares anatômicos rígidos [-20°, +60°].",
+      "Confusão visual entre os 3 modos de calçado: mitigada por malhas e materiais PBR altamente contrastantes (Pé Descalço anatômico com dedos, Tênis casual de EVA/borracha e Chuteira moderna com travas)."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "O mantenedor exigiu um pé anatômico inspirado no MuJoCo com dedos articulados capaz de diferenciar fisicamente o chute descalço, com tênis e com chuteira. Propomos uma cadeia multi-segmento com retropé, metatarso e falanges complacentes em Rust acoplada a 3 perfis de calçado, que é exatamente do tamanho do problema biomecânico demandado sem inflar o escopo para o resto do corpo humano.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": null,
+      "roteiro": null,
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": {
+      "o_que_esta_fatia_entrega": "Pé biomecânico multi-segmento com dedos móveis e 3 modos de calçado intercambiáveis (Descalço, Tênis, Chuteira), produzindo animação e transferência de energia emergentes no impacto com a bola.",
+      "a_direcao_se_mantem": true,
+      "porque": "Aprofunda a fidelidade do impacto da bola com o membro de chute antes de expandir para o campo aberto oficial e barreira."
+    },
+    "decisoes_aplicaveis": [
+      "docs-mentor/padroes-de-stack/bevy-articulated-mechanics.md",
+      "docs-mentor/padroes-de-stack/port-oop-to-bevy-ecs.md",
+      "docs-mentor/padroes-de-stack/bevy-ball-physics.md"
+    ],
+    "reuso": {
+      "existentes": [
+        "src/physics/chuteira.rs",
+        "src/physics/body_contact.rs",
+        "src/physics/kinematics.rs",
+        "src/falta/mod.rs",
+        "src/falta/camera.rs"
+      ],
+      "novos": [
+        "src/physics/chuteira.rs: FootwearProfile, MTP joint dynamics e compliance tecidual",
+        "src/falta/chuteira_visual.rs: malha de pé descalço com falanges, tênis e chuteira"
+      ]
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "bevy-articulated-mechanics",
+          "motivo": "Cadeia cinemática da perna e junta MTP dos dedos",
+          "origem": "projeto"
+        },
+        {
+          "nome": "bevy-ball-physics",
+          "motivo": "Interação de contato e restituição conforme calçado",
+          "origem": "projeto"
+        },
+        {
+          "nome": "port-oop-to-bevy-ecs",
+          "motivo": "Arquitetura orientada a dados no Bevy ECS",
+          "origem": "projeto"
+        },
+        {
+          "nome": "physics-test-validator",
+          "motivo": "Validação física de deflexão e conservação de energia",
+          "origem": "projeto"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "bevy-articulated-mechanics",
+          "motivo": "Implementação da junta MTP e torques articulares",
+          "origem": "projeto"
+        },
+        {
+          "nome": "bevy-ball-physics",
+          "motivo": "Modelagem dos materiais de contato por calçado",
+          "origem": "projeto"
+        },
+        {
+          "nome": "test-design",
+          "motivo": "Elaboração de testes determinísticos para o membro",
+          "origem": "mentor"
+        }
+      ]
+    },
+    "avaliacao": {
+      "dimensoes": {
+        "acoplamento": "baixo",
+        "complexidade_ciclomatica": "baixa",
+        "reversibilidade": "facil",
+        "conhecimento_do_dominio": "medio"
+      },
+      "perfil": "mudanca_localizada",
+      "effort": "M",
+      "modelo": "pro",
+      "pontos_atencao": "Calibração precisa da rigidez angular MTP para cada calçado e sincronia visual da flexão dos dedos no Bevy ECS."
+    }
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.24s",
+      "executado_em": "01/11/26 17:38",
+      "commit_execucao": "e27e9e9345307dc0d8170304065417c93e0aa6dd",
+      "arvore_hash": "4ef4625e2b341968aa82d69dc02dee0e58dcb744",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-011-tipos-1793565503619.log",
+      "chave_cache": "0f7f9be325828b62d560bdcc1bb253fdf6cdeb569aba301f5eb428d067207c99",
+      "digest_insumos": "4ef4625e2b341968aa82d69dc02dee0e58dcb744",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.23s",
+      "executado_em": "01/11/26 17:38",
+      "commit_execucao": "e27e9e9345307dc0d8170304065417c93e0aa6dd",
+      "arvore_hash": "4ef4625e2b341968aa82d69dc02dee0e58dcb744",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-011-lint-1793565504819.log",
+      "chave_cache": "9d2170693141e3f81a9f4d6d09b6811e845179353fc57e351d7028ef9a0afd8d",
+      "digest_insumos": "4ef4625e2b341968aa82d69dc02dee0e58dcb744",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 107 tests\ntest carrinho::arena::tests::bola_inteira_dentro_da_boca_e_gol_do_lado_certo ... ok\ntest carrinho::arena::tests::bola_no_meio_da_quadra_nao_e_gol ... ok\n... [107 linhas omitidas] ...\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.24s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-e4e2d68a23fe684a)",
+      "executado_em": "01/11/26 17:38",
+      "commit_execucao": "e27e9e9345307dc0d8170304065417c93e0aa6dd",
+      "arvore_hash": "4ef4625e2b341968aa82d69dc02dee0e58dcb744",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-011-testes-1793565507194.log",
+      "chave_cache": "b6515fc2bd2b8e5761b5028c77bfc04b2b46d528c8d9d34da15ed5fa3821e8c3",
+      "digest_insumos": "4ef4625e2b341968aa82d69dc02dee0e58dcb744",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.24s",
+      "executado_em": "01/11/26 17:38",
+      "commit_execucao": "e27e9e9345307dc0d8170304065417c93e0aa6dd",
+      "arvore_hash": "4ef4625e2b341968aa82d69dc02dee0e58dcb744",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-011-build-1793565508537.log",
+      "chave_cache": "3fd11f28c84c46e6ccc1628d9cd3153f4cbf4082e372bfec0cd2aea35bbe80d1",
+      "digest_insumos": "4ef4625e2b341968aa82d69dc02dee0e58dcb744",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Validado pelo operador Thiago em ambiente real de renderização 3D Bevy (AMD Radeon RX 6600): visualização dos modelos 3D realistas de pé descalço, chuteira com travas e tênis casual sem formas geométricas primitivas, gramado, iluminação PBR e interface HUD operando normalmente.",
+      "executado_em": "01/11/26 17:26",
+      "commit_execucao": "e27e9e9345307dc0d8170304065417c93e0aa6dd",
+      "arvore_hash": "dc031cdf308b67ff6e112dae2d59bdbabafc3ff7",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "01/11/26 17:26",
+  "validacao_motivo": "Validado pelo operador Thiago em ambiente real de renderização 3D Bevy (AMD Radeon RX 6600): visualização dos modelos 3D realistas de pé descalço, chuteira com travas e tênis casual sem formas geométricas primitivas, gramado, iluminação PBR e interface HUD operando normalmente.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-11-01--17h38--TASK-RF-011--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "01/11/26 17:38",
+    "commit_base": "e27e9e9345307dc0d8170304065417c93e0aa6dd",
+    "digest_do_codigo": "55f5d6a40e46895fee3f49efc287148855d2533f9c8fb4173d82334afa62e4b8",
+    "duracao_ms": 492,
+    "linhas_adicionadas": 65424,
+    "arquivos": [
+      "assets/models/biomecanica/chuteira_pro.glb",
+      "assets/models/biomecanica/fibula.glb",
+      "assets/models/biomecanica/foot.glb",
+      "assets/models/biomecanica/pe_descalco_humano.glb",
+      "assets/models/biomecanica/pe_esqueleto_mujoco.glb",
+      "assets/models/biomecanica/talus.glb",
+      "assets/models/biomecanica/tenis_casual.glb",
+      "assets/models/biomecanica/tibia.glb",
+      "assets/models/biomecanica/toes.glb",
+      "Cargo.lock",
+      "Cargo.toml",
+      "scripts/obter_ativos_biomecanicos.py",
+      "src/falta/camera.rs",
+      "src/falta/chuteira_visual.rs",
+      "src/falta/mod.rs",
+      "src/main.rs",
+      "src/physics/chuteira.rs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:bevy-procedural-shaders",
+      "habilidade:port-oop-to-bevy-ecs",
+      "habilidade:bevy-articulated-mechanics",
+      "habilidade:bevy-ball-physics",
+      "habilidade:test-design",
+      "padrao:rust",
+      "padrao:bevy",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Integração visual de modelos 3D realistas PBR (pe_descalco_humano.glb, chuteira_pro.glb, tenis_casual.glb) no Bevy Engine, isolamento por FootwearModelVariant contra culling acidental, iluminação PBR e câmera no modo falta, junta MTP e perfis de calçado.",
+    "achados": []
+  }
+}

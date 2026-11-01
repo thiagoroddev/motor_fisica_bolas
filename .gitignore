@@ -2,3 +2,10 @@ node_modules/
 
 # Logs e saidas temporarias do mentor
 .mentor-saidas/
+
+# Arquivos intermediarios de download 3D
+assets_src/
+myo_sim_stl/
+
+# Telemetria de sessoes locais
+telemetry/performance/sala-bolas-*.jsonl

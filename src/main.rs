@@ -654,6 +654,7 @@ pub fn spawn_active_ball(
                 gpu_deform,
             },
             BallVisualBody,
+            Visibility::Inherited,
         ))
         .id();
 
@@ -669,6 +670,7 @@ pub fn spawn_active_ball(
                 MeshMaterial3d(initial_seams.clone()),
                 Transform::from_rotation(q),
                 BallVisualSeams,
+                Visibility::Inherited,
             ))
             .id();
         commands.entity(ball_entity).add_child(child);
@@ -689,6 +691,7 @@ pub fn spawn_active_ball(
                 MeshMaterial3d(initial_seams.clone()),
                 Transform::from_translation(offset),
                 BallVisualSeams,
+                Visibility::Inherited,
             ))
             .id();
         commands.entity(ball_entity).add_child(child);

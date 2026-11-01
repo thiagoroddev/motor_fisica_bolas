@@ -1,0 +1,4 @@
+{
+  "escopo_examinado": "Integração visual de modelos 3D realistas PBR (pe_descalco_humano.glb, chuteira_pro.glb, tenis_casual.glb) no Bevy Engine, isolamento por FootwearModelVariant contra culling acidental, iluminação PBR e câmera no modo falta, junta MTP e perfis de calçado.",
+  "achados": []
+}

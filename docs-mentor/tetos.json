@@ -1,0 +1,10 @@
+{
+  "_leia": "Excecoes de teto do projeto sobrepostas a .mentor/tetos.json.",
+  "excecoes": [
+    {
+      "caminho": "docs-mentor/tarefas/concluidas/2026-10-25--16h49--TASK-SPIKE-001--estudo-humano.md",
+      "teto": 130000,
+      "motivo": "Estudo aprofundado inicial de física, mecânicas e estado da arte da simulação (TASK-SPIKE-001)."
+    }
+  ]
+}
