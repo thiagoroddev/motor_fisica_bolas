@@ -115,11 +115,12 @@
       "Impacto do chute integrado ao solver aerodinâmico a 240 Hz"
     ],
     "tarefas": [
-      "TASK-RF-013"
+      "TASK-RF-013",
+      "TASK-RF-014"
     ],
     "adr": null,
     "criado_em": "01/11/26 19:40",
-    "implementado_em": "01/11/26 22:14",
+    "implementado_em": "02/11/26 20:40",
     "pendente_de_validacao": false
   }
 ]

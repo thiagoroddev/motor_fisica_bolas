@@ -1,0 +1,4 @@
+{
+  "escopo_examinado": "Implementação da cinemática do esqueleto MyoSim, controle dos 7 eixos articulares, renderização procedural de ossos e sincronização Bevy ECS em src/biomecanica/ e src/main.rs.",
+  "achados": []
+}

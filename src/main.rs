@@ -1,4 +1,5 @@
 pub mod physics;
+pub mod biomecanica;
 mod carrinho;
 mod falta;
 mod performance_telemetry;
@@ -308,6 +309,11 @@ fn main() {
 
     if args.iter().any(|a| a == "--falta") {
         falta::run();
+        return;
+    }
+
+    if args.iter().any(|a| a == "--biomecanica") {
+        biomecanica::run();
         return;
     }
 

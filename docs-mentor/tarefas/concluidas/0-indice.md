@@ -4,10 +4,11 @@
 
 Historico completo por mes: [2026-11](./0-indice-2026-11.md) · [2026-10](./0-indice-2026-10.md)
 
-As 21 mais recentes, da mais nova para a mais antiga.
+As 22 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
+| 02/11/26 20:40 | [`TASK-RF-014`](./2026-11-02--20h40--TASK-RF-014--estudo-humano.md) | RF | Esqueleto MyoSim, cinemática no Bevy e controle dos 7 eixos articulados | 2/5 de TASK-RF-012 | concluida | aprovado |
 | 01/11/26 22:14 | [`TASK-RF-013`](./2026-11-01--22h14--TASK-RF-013--estudo-humano.md) | RF | Infraestrutura MuJoCo, dependências e assets biomecânicos MyoSim | 1/5 de TASK-RF-012 | concluida | aprovado |
 | 01/11/26 17:38 | [`TASK-RF-011`](./2026-11-01--17h38--TASK-RF-011--estudo-humano.md) | RF | Pé biomecânico multi-corpo com dedos articulados e perfis de calçado (Descalço, Tênis, Chuteira) | 6/6 de TASK-RF-005 | concluida | aprovado |
 | 01/11/26 14:34 | [`TASK-RF-010`](./2026-11-01--14h34--TASK-RF-010--estudo-humano.md) | RF | Modelagem anatômica realista da chuteira e colisor curvo contínuo | 5/6 de TASK-RF-005 | concluida | aprovado |

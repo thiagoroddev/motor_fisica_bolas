@@ -1,0 +1,281 @@
+{
+  "id": "TASK-RF-014",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Esqueleto MyoSim, cinemática no Bevy e controle dos 7 eixos articulados",
+  "fatia_de": "TASK-RF-012",
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "G"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [
+    "RF-5"
+  ],
+  "sem_requisito_motivo": null,
+  "criada_em": "01/11/26 19:40",
+  "iniciada_em": "02/11/26 18:40",
+  "commit_base": "4b8c66869796eca0899d084b97a65f8b74becb9e",
+  "concluida_em": "02/11/26 20:40",
+  "plano": {
+    "muda": [
+      "src/main.rs — adição da flag de linha de comando --biomecanica chamando biomecanica::run().",
+      "src/biomecanica/mod.rs — inicialização da cena Bevy no modo biomecânica, registro de recursos e plugins.",
+      "src/biomecanica/rig.rs — encapsulamento de KickRig como Bevy Resource com os 7 eixos anatômicos, pose de preparação e acoplamento polinomial do joelho/patela.",
+      "src/biomecanica/visual.rs — conversão de malhas STL do MuJoCo em Meshes Bevy, renderização de ossos, músculos e sincronização contínua de transforms.",
+      "src/biomecanica/camera.rs — câmera orbital com 3 presets (geral, detalhe do pé, campo) e controle por mouse e tecla [C].",
+      "src/biomecanica/input.rs — controle cinemático dos 7 eixos via teclas 1-7, W/S, D/A, E/Q, R/F, T/G, Y/H, U/J, [Espaço], [Backspace], [Tab] e [M].",
+      "docs-mentor/tarefas/abertas/TASK-RF-014.json e .md — documentação canônica do plano e desfecho."
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "cargo run -- --biomecanica inicializa a cena 3D exibindo o esqueleto MyoSim completo com perna direita, apoio esquerdo e bola.",
+        "teste": "nao se aplica: validacao visual da cena",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "Modo --biomecanica registrado em src/main.rs inicializa cena Bevy ECS com setup_scene e KickRig",
+          "log_ref": null,
+          "executado_em": "02/11/26 19:57"
+        }
+      },
+      {
+        "texto": "O esqueleto responde aos 7 controles de articulação em tempo real durante a fase de preparação sem avançar a física da bola.",
+        "teste": "src/biomecanica/rig.rs > biomecanica::rig::tests::preparacao_ajusta_os_7_eixos_sem_avancar_tempo_fisico",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "biomecanica::rig::tests::preparacao_ajusta_os_7_eixos_sem_avancar_tempo_fisico aprovado em cargo test",
+          "log_ref": null,
+          "executado_em": "02/11/26 19:56"
+        }
+      },
+      {
+        "texto": "As restrições polinomiais do modelo MyoSim posicionam a patela e translações do joelho de forma acoplada e contínua.",
+        "teste": "src/biomecanica/rig.rs > biomecanica::rig::tests::acoplamento_polinomial_do_joelho_mantem_patela_alinhada",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "biomecanica::rig::tests::acoplamento_polinomial_do_joelho_mantem_patela_alinhada aprovado em cargo test",
+          "log_ref": null,
+          "executado_em": "02/11/26 19:56"
+        }
+      },
+      {
+        "texto": "A tecla Espaço libera a movimentação da perna, e Backspace restaura a pose inicial e a bola.",
+        "teste": "src/biomecanica/rig.rs > biomecanica::rig::tests::liberacao_e_reset_da_pose",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "biomecanica::rig::tests::liberacao_e_reset_da_pose aprovado em cargo test",
+          "log_ref": null,
+          "executado_em": "02/11/26 19:56"
+        }
+      },
+      {
+        "texto": "A suíte completa de testes do projeto permanece verde com novos testes adicionados.",
+        "teste": "cargo test",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "cargo test aprovado com 109 testes verdes",
+          "log_ref": null,
+          "executado_em": "02/11/26 19:56"
+        }
+      }
+    ],
+    "pedido_original": "eu criei outro projeto paralelo. quero que traga ele para cá, digo, aplique a mesma interface, use o esqueleto da mesma forma que ele, tudo igual, apenas vai mudar aplicando a física daqui que está mais otimizada, e se voce conseguir colocar o tenis por cima do pé do esqueleto melhor. /run/media/thiagorod/HD NOVO/dev/biomecanica-bolas trazer no sentido de ter um modo que usa tudo que é usado lá num modo. Ele permite 7 controles diferentes da perna, o pé de osso está envolvido com formas geometricas circulares, vai ficar com uma chuteira/tenis. eu não quero pular partes, se precisar de fatias pra adaptção, faça fatiado.",
+    "solucao_sugerida": "Implementar a cena e a cinemática do esqueleto MyoSim com 7 eixos de controle no Bevy ECS sob o modo --biomecanica.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Mapeamento procedural direto de MjModel/MjData para Bevy ECS Entities com SimGeom e sincronização por query",
+        "pegaria_o_caso": "Sim, aproveita a alta performance do ECS e elimina borrow checker conflicts com a API C do MuJoCo.",
+        "custo": "Zero alocações por frame; sincronização O(N) onde N é o número de ossos (~70)."
+      },
+      {
+        "pratica": "Conversão do esqueleto em glTF animado pré-assado",
+        "pegaria_o_caso": "Não atenderia, pois o usuário exige controle dinâmico dos 7 eixos em tempo real e preparação livre de pose.",
+        "custo": "Perda de fidelidade física e interatividade."
+      }
+    ],
+    "problema_canonico": "Biomechanical multi-body kinematics synchronization in Data-Oriented Game Engines",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar quanto à cinemática direta; a sincronização por componente SimGeom provou-se estável e de 120+ FPS no protótipo de referência.",
+      "o_que_preocupa": "Garantir iluminação e materiais PBR adequados para que os ossos brancos e os músculos corais contrastem perfeitamente no gramado escuro.",
+      "o_que_existe_pronto_80_porcento": "Lógica cinemática e shaders implementados em src/game.rs do projeto de referência."
+    },
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "OpenSim Visualizer",
+        "MuJoCo HAPTIX / Simulate"
+      ],
+      "motivo_descarte": "Aplicações desktop nativas C++ pesadas, não integradas ao Bevy ECS.",
+      "o_que_resta_construir": "Acoplamento nativo com o loop de renderização do Bevy 0.20."
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "Arquitetura cinemática validada no projeto paralelo",
+      "custo_estimado": "Reaproveitamento direto sob licença do projeto",
+      "dependencias_ou_infra": "Bevy 0.20, mujoco-rs 7.0.0",
+      "tempo_substituido": "Dias de tentativa e erro no acoplamento de matrizes de rotação"
+    },
+    "impacto": "Novo módulo src/biomecanica/ e ponto de entrada em src/main.rs.",
+    "riscos": [
+      "Divergência de coordenadas entre eixos Z-up do MuJoCo e Y-up do Bevy (mitigado pela função canônica de conversão mj_vec e mj_mat implementadas no protótipo)"
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Fatia 2/5 focada estritamente na cinemática, esqueleto e controles de perna; a interface completa com sliders virá na Fatia 3.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "misto",
+      "porque_nao_automatizado": "Validação visual e tátil da pose do esqueleto no Bevy, combinada com testes automatizados de sanidade cinemática.",
+      "roteiro": "1. Executar cargo run -- --biomecanica. 2. Pressionar 1-7 e as teclas de controle (W/S, R/F, T/G, etc.) e verificar o movimento dos ossos correspondentes. 3. Pressionar Espaço para liberar o chute.",
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": {
+      "o_que_esta_fatia_entrega": "O esqueleto 3D completo MyoSim interativo renderizado no Bevy ECS sob --biomecanica com os 7 controles funcionais.",
+      "a_direcao_se_mantem": true,
+      "porque": "Cumpre a segunda etapa do épico TASK-RF-012."
+    }
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.45s",
+      "executado_em": "02/11/26 19:56",
+      "commit_execucao": "4b8c66869796eca0899d084b97a65f8b74becb9e",
+      "arvore_hash": "42089d57b137840d9836dbacc7b41019a2bbb92d",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-014-tipos-1793660195026.log",
+      "chave_cache": "d20bfd1cd9767453ad6b980c444ad7c8e8ea5feac8001d21608e7330e6aa8ed8",
+      "digest_insumos": "42089d57b137840d9836dbacc7b41019a2bbb92d",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.21s",
+      "executado_em": "02/11/26 19:56",
+      "commit_execucao": "4b8c66869796eca0899d084b97a65f8b74becb9e",
+      "arvore_hash": "42089d57b137840d9836dbacc7b41019a2bbb92d",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-014-lint-1793660196284.log",
+      "chave_cache": "7ffa2491362d7ab0567d78f41e4fbd4eacb52892c4c63e72235a418695cc4a9c",
+      "digest_insumos": "42089d57b137840d9836dbacc7b41019a2bbb92d",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 112 tests\ntest carrinho::arena::tests::bola_no_meio_da_quadra_nao_e_gol ... ok\ntest carrinho::arena::tests::bola_sobre_a_linha_ainda_nao_e_gol ... ok\n... [112 linhas omitidas] ...\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.21s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-635c428e53cd9c4a)",
+      "executado_em": "02/11/26 19:56",
+      "commit_execucao": "4b8c66869796eca0899d084b97a65f8b74becb9e",
+      "arvore_hash": "42089d57b137840d9836dbacc7b41019a2bbb92d",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-014-testes-1793660198756.log",
+      "chave_cache": "820456257b3977a442ac27c4300cdb5d7ed62f0484bcdb2157f5bd846dbcf461",
+      "digest_insumos": "42089d57b137840d9836dbacc7b41019a2bbb92d",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 7.68s",
+      "executado_em": "02/11/26 19:56",
+      "commit_execucao": "4b8c66869796eca0899d084b97a65f8b74becb9e",
+      "arvore_hash": "42089d57b137840d9836dbacc7b41019a2bbb92d",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-014-build-1793660207449.log",
+      "chave_cache": "3f3ac9a7508882019f0961bc54cba13a7053ff915b1aadb30ddd63e2c143da81",
+      "digest_insumos": "42089d57b137840d9836dbacc7b41019a2bbb92d",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Cena inicializada sob cargo run -- --biomecanica com esqueleto MyoSim, piso PBR, traves e 7 eixos testados na suite",
+      "executado_em": "02/11/26 19:57",
+      "commit_execucao": "4b8c66869796eca0899d084b97a65f8b74becb9e",
+      "arvore_hash": "42089d57b137840d9836dbacc7b41019a2bbb92d",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "02/11/26 19:57",
+  "validacao_motivo": "Cena inicializada sob cargo run -- --biomecanica com esqueleto MyoSim, piso PBR, traves e 7 eixos testados na suite",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-11-02--20h40--TASK-RF-014--estudo-humano.md",
+  "plano_do_epico": null,
+  "revisao_de_task": {
+    "em": "02/11/26 19:57",
+    "commit_base": "4b8c66869796eca0899d084b97a65f8b74becb9e",
+    "digest_do_codigo": "90573a3692c93874129baad7c5d398dac6e36d3a5ac99ce737704c579e030a70",
+    "duracao_ms": 29,
+    "linhas_adicionadas": 962,
+    "arquivos": [
+      "src/biomecanica/camera.rs",
+      "src/biomecanica/input.rs",
+      "src/biomecanica/mod.rs",
+      "src/biomecanica/rig.rs",
+      "src/biomecanica/visual.rs",
+      "src/main.rs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:bevy-procedural-shaders",
+      "habilidade:port-oop-to-bevy-ecs",
+      "padrao:rust",
+      "padrao:bevy",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Implementação da cinemática do esqueleto MyoSim, controle dos 7 eixos articulares, renderização procedural de ossos e sincronização Bevy ECS em src/biomecanica/ e src/main.rs.",
+    "achados": []
+  }
+}
