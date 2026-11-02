@@ -3685,6 +3685,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "mujoco-rs"
+version = "7.0.0+mj-3.17.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5bddac2d7f3b6f9cb06368f2b2cb9a6508f1f09c07a8c94b82661c74cef6fdd3"
+dependencies = [
+ "bytemuck",
+ "log",
+ "paste",
+ "pkg-config",
+]
+
+[[package]]
 name = "mutants"
 version = "0.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4368,6 +4380,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "paste"
+version = "1.0.15"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "57c0d7b74b563b49d38dae00a0c37d4d6de9b432382b2892f0574ddcae73fd0a"
+
+[[package]]
 name = "percent-encoding"
 version = "2.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4778,6 +4796,7 @@ name = "sala_bolas"
 version = "0.1.0"
 dependencies = [
  "bevy",
+ "mujoco-rs",
 ]
 
 [[package]]

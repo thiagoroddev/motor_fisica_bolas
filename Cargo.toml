@@ -9,3 +9,4 @@ description = "Motor de Física de Bolas Unificado (Arquitetura Bevy ECS / f64 +
 
 [dependencies]
 bevy = { version = "0.20.0", features = ["jpeg"] }
+mujoco-rs = "=7.0.0"

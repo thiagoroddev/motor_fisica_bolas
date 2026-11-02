@@ -100,5 +100,26 @@
     "criado_em": "31/10/26 20:18",
     "implementado_em": "01/11/26 17:38",
     "pendente_de_validacao": false
+  },
+  {
+    "id": "RF-5",
+    "tipo": "RF",
+    "enunciado": "Modo estúdio biomecânico MyoSim com perna multi-articulada de 7 eixos, calçado 3D e física aerodinâmica",
+    "historia": null,
+    "prioridade": "importante",
+    "status": "implementado",
+    "criterios_aceite": [
+      "Ambiente de simulação biomecânica com esqueleto MyoSim e músculos",
+      "Sete controles articulados com preparação de pose e modos assistido e manual",
+      "Pé calçado com modelo 3D de chuteira ou tênis sobre os ossos",
+      "Impacto do chute integrado ao solver aerodinâmico a 240 Hz"
+    ],
+    "tarefas": [
+      "TASK-RF-013"
+    ],
+    "adr": null,
+    "criado_em": "01/11/26 19:40",
+    "implementado_em": "01/11/26 22:14",
+    "pendente_de_validacao": false
   }
 ]

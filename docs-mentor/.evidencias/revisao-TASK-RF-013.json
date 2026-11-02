@@ -1,0 +1,4 @@
+{
+  "escopo_examinado": "Integração do MuJoCo 3.17.0 e mujoco-rs v7.0.0, configuração de rpath e [env] no .cargo/config.toml, importação do modelo MJCF free_kick.xml e malhas STL do MyoSim em assets/, carregamento determinístico e testes unitários de fumaça em physics::biomecanica.",
+  "achados": []
+}

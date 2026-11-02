@@ -1,4 +1,5 @@
 pub mod ai_calibration;
+pub mod biomecanica;
 pub mod body_contact;
 pub mod chuteira;
 pub mod implements;

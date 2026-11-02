@@ -1,5 +1,8 @@
 [build]
 target-dir = "../bevy/target"
+rustflags = [
+    "-C", "link-arg=-Wl,-rpath,/home/thiagorod/repositorios/meus/motor_fisica_bolas/vendor/mujoco-3.17.0/lib",
+]
 
 # Debug rápido sem perder a recompilação rápida: dependências (Bevy, Avian, Rapier)
 # otimizadas e o código do projeto com otimização leve. Vale para o produto e para
@@ -12,3 +15,6 @@ opt-level = 1
 [profile.dev.package."*"]
 opt-level = 3
 debug = "line-tables-only"
+
+[env]
+MUJOCO_DYNAMIC_LINK_DIR = { value = "vendor/mujoco-3.17.0/lib", relative = true }
