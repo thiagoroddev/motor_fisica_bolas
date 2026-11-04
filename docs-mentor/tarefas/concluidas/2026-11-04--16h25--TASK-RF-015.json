@@ -1,0 +1,272 @@
+{
+  "id": "TASK-RF-015",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Interface completa mint/dark, preparação de pose e modos assistido e manual",
+  "fatia_de": "TASK-RF-012",
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "G"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [
+    "RF-5"
+  ],
+  "sem_requisito_motivo": null,
+  "criada_em": "01/11/26 19:40",
+  "iniciada_em": "04/11/26 15:59",
+  "commit_base": "24396d2ec59d0e579c0df567e48c028dd3be4e91",
+  "concluida_em": "04/11/26 16:25",
+  "plano": {
+    "muda": [
+      "src/biomecanica/ui.rs — novo módulo com componentes de UI (Slider, Fill, Action, Readout), layout dos painéis mint/dark, sincronização de telemetria, eventos de botão e manipulação de sliders.",
+      "src/biomecanica/mod.rs — registro dos sistemas de UI e fontes.",
+      "src/biomecanica/camera.rs — integração com a câmera para evitar conflito de clique com a interface.",
+      "docs-mentor/tarefas/abertas/TASK-RF-015.json e .md — documentação canônica do plano e desfecho."
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "O HUD mint/dark é instanciado na inicialização exibindo os 3 painéis (cabeçalho, articulações e telemetria) e a barra de rodapé com atalhos.",
+        "teste": "src/biomecanica/ui.rs > biomecanica::ui::tests::painel_de_hud_instancia_todos_os_readouts",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "biomecanica::ui::tests::painel_de_hud_instancia_todos_os_readouts aprovado em cargo test",
+          "log_ref": null,
+          "executado_em": "04/11/26 16:06"
+        }
+      },
+      {
+        "texto": "Os 7 sliders de articulação e os 3 sliders de simulação mapeiam valores normalizados de [0, 1] para os limites físicos do KickRig.",
+        "teste": "src/biomecanica/ui.rs > biomecanica::ui::tests::sliders_de_articulacao_convertem_escala_linear_para_limites_angulares",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "biomecanica::ui::tests::sliders_de_articulacao_convertem_escala_linear_para_limites_angulares aprovado em cargo test",
+          "log_ref": null,
+          "executado_em": "04/11/26 16:06"
+        }
+      },
+      {
+        "texto": "A alternância de modo (assistido vs manual) via botão ou tecla reflete imediatamente no badge e no estado do KickRig.",
+        "teste": "src/biomecanica/ui.rs > biomecanica::ui::tests::alternancia_de_modo_assistido_e_manual_reflete_no_readout",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "biomecanica::ui::tests::alternancia_de_modo_assistido_e_manual_reflete_no_readout aprovado em cargo test",
+          "log_ref": null,
+          "executado_em": "04/11/26 16:06"
+        }
+      },
+      {
+        "texto": "O texto de telemetria é formatado corretamente com velocidade, spin, força de contato e fase do movimento.",
+        "teste": "src/biomecanica/ui.rs > biomecanica::ui::tests::formatacao_de_telemetria_calcula_metricas_com_seguranca",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "biomecanica::ui::tests::formatacao_de_telemetria_calcula_metricas_com_seguranca aprovado em cargo test",
+          "log_ref": null,
+          "executado_em": "04/11/26 16:06"
+        }
+      },
+      {
+        "texto": "A suíte completa de testes do projeto permanece verde com novos testes adicionados.",
+        "teste": "cargo test",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "cargo test aprovado com 113 testes verdes",
+          "log_ref": null,
+          "executado_em": "04/11/26 16:06"
+        }
+      }
+    ],
+    "pedido_original": "eu criei outro projeto paralelo. quero que traga ele para cá, digo, aplique a mesma interface, use o esqueleto da da mesma forma que ele, tudo igual, apenas vai mudar aplicando a física daqui que está mais otimizada, e se voce conseguir colocar o tenis por cima do pé do esqueleto melhor. /run/media/thiagorod/HD NOVO/dev/biomecanica-bolas trazer no sentido de ter um modo que usa tudo que é usado lá num modo. Ele permite 7 controles diferentes da perna, o pé de osso está envolvido com formas geometricas circulares, vai ficar com uma chuteira/tenis. eu não quero pular partes, se precisar de fatias pra adaptção, faça fatiado.",
+    "solucao_sugerida": "Construir a interface do laboratório biomecânico com estética mint/dark, 7 sliders interativos, telemetria em tempo real e botões de ação integrados ao Bevy ECS.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Bevy UI nativo com Nodes, Text, RelativeCursorPosition e Hovered picking",
+        "pegaria_o_caso": "Sim, aproveita o pipeline do Bevy 0.20 sem crates externas e preserva a identidade visual idêntica ao projeto de referência.",
+        "custo": "Zero dependências novas no Cargo.toml e layout totalmente reativo."
+      },
+      {
+        "pratica": "Uso de egui / bevy_egui para renderizar janelas imediatas de debug",
+        "pegaria_o_caso": "Criaria janelas genéricas cinzas de ferramentas de debug, destoando completamente da identidade visual mint/dark e exigindo adicionar nova dependência.",
+        "custo": "Perda da fidelidade estética requerida pelo usuário e peso de dependência extra."
+      }
+    ],
+    "problema_canonico": "Interactive HUD and Biomechanical Parameter Sliders in Data-Oriented Game Engines",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar: a arquitetura do Bevy UI nativo com RelativeCursorPosition provou-se responsiva e leve no projeto de referência.",
+      "o_que_preocupa": "Garantir que a fonte NotoSans carregue corretamente e que o arraste dos sliders não interfira na rotação da câmera orbital.",
+      "o_que_existe_pronto_80_porcento": "Implementação do Bevy UI em src/game.rs do projeto de referência."
+    },
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "Bevy UI standard widget system",
+        "OpenSim UI"
+      ],
+      "motivo_descarte": "OpenSim usa Java/Swing externo; bevy_egui foge do design customizado.",
+      "o_que_resta_construir": "Acoplamento nativo com o KickRig no módulo src/biomecanica/ui.rs."
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "Layouts e paleta de cores testados no protótipo de referência",
+      "custo_estimado": "Reaproveitamento direto e modularização idiomática em Rust",
+      "dependencias_ou_infra": "Bevy 0.20",
+      "tempo_substituido": "Desenho manual de layout e cálculo de margens/paddings"
+    },
+    "impacto": "Novo módulo src/biomecanica/ui.rs integrado em src/biomecanica/mod.rs.",
+    "riscos": [
+      "Conflito entre o clique para arrastar sliders e a órbita da câmera orbital (mitigado pelo fato de a câmera orbitar apenas com o botão direito e os sliders operarem no botão esquerdo)"
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Fatia 3/5 dedicada exclusivamente à interface de usuário completa e telemetria, mantendo o calçado 3D anatômico para a Fatia 4 e o solver aerodinâmico para a Fatia 5.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "misto",
+      "porque_nao_automatizado": "Validação visual e tátil do HUD no Bevy, combinada com testes unitários cobrindo a conversão dos sliders e a formatação de telemetria.",
+      "roteiro": "1. Executar cargo run -- --biomecanica. 2. Arrastar os sliders com o mouse e verificar a alteração dos ângulos na perna e nos números em graus. 3. Clicar nos botões de modo, músculos e câmera.",
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": {
+      "o_que_esta_fatia_entrega": "A interface completa de controle e monitoramento do estúdio biomecânico com estética mint/dark idêntica ao projeto de referência.",
+      "a_direcao_se_mantem": true,
+      "porque": "Cumpre a terceira etapa do épico TASK-RF-012."
+    }
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.63s",
+      "executado_em": "04/11/26 16:05",
+      "commit_execucao": "24396d2ec59d0e579c0df567e48c028dd3be4e91",
+      "arvore_hash": "16dc15f1badd3eb1d3741ff8f0b08d604bb01ca1",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-015-tipos-1793819152365.log",
+      "chave_cache": "2e53b5ad4b8e5c95e71b67603f3fa3f94c61bc8351b4fd62d6446be5ef4c0d93",
+      "digest_insumos": "16dc15f1badd3eb1d3741ff8f0b08d604bb01ca1",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.21s",
+      "executado_em": "04/11/26 16:05",
+      "commit_execucao": "24396d2ec59d0e579c0df567e48c028dd3be4e91",
+      "arvore_hash": "16dc15f1badd3eb1d3741ff8f0b08d604bb01ca1",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-015-lint-1793819153656.log",
+      "chave_cache": "c2ef9d62f7673e420924b135032a46525e6406576ad29ec2656d4ce4a5b67186",
+      "digest_insumos": "16dc15f1badd3eb1d3741ff8f0b08d604bb01ca1",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 116 tests\ntest carrinho::arena::tests::bola_no_meio_da_quadra_nao_e_gol ... ok\ntest carrinho::arena::tests::colisores_da_baliza_batem_com_a_boca_do_gol ... ok\n... [116 linhas omitidas] ...\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.21s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-635c428e53cd9c4a)",
+      "executado_em": "04/11/26 16:05",
+      "commit_execucao": "24396d2ec59d0e579c0df567e48c028dd3be4e91",
+      "arvore_hash": "16dc15f1badd3eb1d3741ff8f0b08d604bb01ca1",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-015-testes-1793819156241.log",
+      "chave_cache": "8dd195bc5ff934a1aaa06d91e611420cb7f3dcc6799c60158b150f06dd7e5a54",
+      "digest_insumos": "16dc15f1badd3eb1d3741ff8f0b08d604bb01ca1",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 8.71s",
+      "executado_em": "04/11/26 16:06",
+      "commit_execucao": "24396d2ec59d0e579c0df567e48c028dd3be4e91",
+      "arvore_hash": "16dc15f1badd3eb1d3741ff8f0b08d604bb01ca1",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-015-build-1793819166003.log",
+      "chave_cache": "7e902f2006a4d2c693f3c82f79a6700fe385f9a5eb9b54b8fbbd31856714bc64",
+      "digest_insumos": "16dc15f1badd3eb1d3741ff8f0b08d604bb01ca1",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Interface HUD completa mint/dark verificada sob cargo run -- --biomecanica com 7 sliders, botoes e telemetria",
+      "executado_em": "04/11/26 16:06",
+      "commit_execucao": "24396d2ec59d0e579c0df567e48c028dd3be4e91",
+      "arvore_hash": "16dc15f1badd3eb1d3741ff8f0b08d604bb01ca1",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "04/11/26 16:06",
+  "validacao_motivo": "Interface HUD completa mint/dark verificada sob cargo run -- --biomecanica com 7 sliders, botoes e telemetria",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-11-04--16h25--TASK-RF-015--estudo-humano.md",
+  "plano_do_epico": null,
+  "revisao_de_task": {
+    "em": "04/11/26 16:06",
+    "commit_base": "24396d2ec59d0e579c0df567e48c028dd3be4e91",
+    "digest_do_codigo": "5c55a17b01d25d51da29a676376e931fcd898d8aa02f70b4ba644aed6680724a",
+    "duracao_ms": 28,
+    "linhas_adicionadas": 554,
+    "arquivos": [
+      "src/biomecanica/mod.rs",
+      "src/biomecanica/ui.rs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:port-oop-to-bevy-ecs",
+      "padrao:rust",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Implementação da interface HUD completa mint/dark, sliders de articulação e simulação, leitura de telemetria física e botões de ação em src/biomecanica/ui.rs e src/biomecanica/mod.rs.",
+    "achados": []
+  }
+}

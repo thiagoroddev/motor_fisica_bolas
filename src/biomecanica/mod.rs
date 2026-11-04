@@ -3,12 +3,14 @@
 pub mod camera;
 pub mod input;
 pub mod rig;
+pub mod ui;
 pub mod visual;
 
 use bevy::prelude::*;
 use camera::{orbit_camera, ViewState};
 use input::{keyboard, simulate};
 use rig::KickRig;
+use ui::{buttons, set_ui_font, setup_ui, sliders, update_ui};
 use visual::{draw_annotations, setup_scene, sync_geometry};
 
 pub fn run() {
@@ -30,15 +32,19 @@ pub fn run() {
                     ..default()
                 }),
         )
-        .add_systems(Startup, setup_scene)
+        .add_systems(Startup, (setup_scene, setup_ui))
         .add_systems(
             Update,
             (
                 keyboard,
+                set_ui_font,
+                buttons,
+                sliders,
                 simulate,
                 sync_geometry,
                 orbit_camera,
                 draw_annotations,
+                update_ui,
             )
                 .chain(),
         )

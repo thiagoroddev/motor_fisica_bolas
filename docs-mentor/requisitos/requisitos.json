@@ -116,11 +116,12 @@
     ],
     "tarefas": [
       "TASK-RF-013",
-      "TASK-RF-014"
+      "TASK-RF-014",
+      "TASK-RF-015"
     ],
     "adr": null,
     "criado_em": "01/11/26 19:40",
-    "implementado_em": "02/11/26 20:40",
+    "implementado_em": "04/11/26 16:25",
     "pendente_de_validacao": false
   }
 ]
