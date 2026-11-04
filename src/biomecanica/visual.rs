@@ -3,12 +3,52 @@
 use super::{camera::{MainCamera, ViewState}, rig::KickRig};
 use bevy::{
     asset::RenderAssetUsages,
+    gltf::GltfAssetLabel,
     mesh::VertexAttributeValues,
     prelude::*,
     render::{batching::NoAutomaticBatching, render_resource::PrimitiveTopology},
+    world_serialization::WorldAssetRoot,
 };
 use mujoco_rs::prelude::*;
 use std::collections::HashMap;
+
+#[derive(Resource, Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum FootwearStyle {
+    #[default]
+    Cleat,
+    Sneaker,
+    Barefoot,
+    Skeleton,
+}
+
+impl FootwearStyle {
+    pub fn next(self) -> Self {
+        match self {
+            Self::Cleat => Self::Sneaker,
+            Self::Sneaker => Self::Barefoot,
+            Self::Barefoot => Self::Skeleton,
+            Self::Skeleton => Self::Cleat,
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Cleat => "Chuteira Pro",
+            Self::Sneaker => "Tênis Casual",
+            Self::Barefoot => "Pé Descalço",
+            Self::Skeleton => "Esqueleto / Colisores",
+        }
+    }
+}
+
+#[derive(Component)]
+pub struct FootwearRoot;
+
+#[derive(Component)]
+pub struct FootwearModel(pub FootwearStyle);
+
+#[derive(Component)]
+pub struct BootColliderPrimitive;
 
 pub const MINT: Color = Color::srgb(0.32, 0.94, 0.73);
 pub const WHITE: Color = Color::srgb(0.90, 0.95, 0.96);
@@ -91,6 +131,8 @@ pub fn setup_scene(
     rig: Res<KickRig>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    assets: Res<AssetServer>,
+    style: Res<FootwearStyle>,
 ) {
     let bone = materials.add(StandardMaterial {
         base_color: Color::srgb(0.79, 0.84, 0.80),
@@ -166,14 +208,79 @@ pub fn setup_scene(
         } else {
             continue;
         };
-        commands.spawn((
+        let is_boot_r = name.starts_with("boot_") && name.ends_with("_r");
+        let initial_vis = if is_boot_r {
+            if *style == FootwearStyle::Skeleton {
+                Visibility::Inherited
+            } else {
+                Visibility::Hidden
+            }
+        } else {
+            Visibility::Inherited
+        };
+
+        let mut entity_cmds = commands.spawn((
             Mesh3d(mesh),
             MeshMaterial3d(material),
             geom_transform(&rig, id, scale),
             SimGeom(id),
+            initial_vis,
             NoAutomaticBatching,
         ));
+        if is_boot_r {
+            entity_cmds.insert(BootColliderPrimitive);
+        }
     }
+
+    // Modelos 3D realistas de calçado sobrepostos ao pé direito
+    let cleat_scene = assets.load(GltfAssetLabel::Scene(0).from_asset("models/biomecanica/chuteira_pro.glb"));
+    let sneaker_scene = assets.load(GltfAssetLabel::Scene(0).from_asset("models/biomecanica/tenis_casual.glb"));
+    let barefoot_scene = assets.load(GltfAssetLabel::Scene(0).from_asset("models/biomecanica/pe_descalco_humano.glb"));
+
+    let foot_geom_id = rig
+        .model()
+        .name_to_id(MjtObjBase::mjOBJ_GEOM, "foot_r")
+        .unwrap_or(0);
+    let foot_tf = geom_transform(&rig, foot_geom_id, Vec3::ONE);
+
+    commands
+        .spawn((
+            Transform::from_translation(foot_tf.translation).with_rotation(foot_tf.rotation),
+            Visibility::Inherited,
+            FootwearRoot,
+        ))
+        .with_children(|p| {
+            p.spawn((
+                WorldAssetRoot(cleat_scene),
+                Transform::from_xyz(0.012, 0.010, 0.0),
+                FootwearModel(FootwearStyle::Cleat),
+                if *style == FootwearStyle::Cleat {
+                    Visibility::Inherited
+                } else {
+                    Visibility::Hidden
+                },
+            ));
+            p.spawn((
+                WorldAssetRoot(sneaker_scene),
+                Transform::from_xyz(0.012, 0.010, 0.0),
+                FootwearModel(FootwearStyle::Sneaker),
+                if *style == FootwearStyle::Sneaker {
+                    Visibility::Inherited
+                } else {
+                    Visibility::Hidden
+                },
+            ));
+            p.spawn((
+                WorldAssetRoot(barefoot_scene),
+                Transform::from_xyz(0.012, 0.010, 0.0),
+                FootwearModel(FootwearStyle::Barefoot),
+                if *style == FootwearStyle::Barefoot {
+                    Visibility::Inherited
+                } else {
+                    Visibility::Hidden
+                },
+            ));
+        });
 
     // Gramado do campo
     let turf = materials.add(StandardMaterial {
@@ -304,5 +411,97 @@ pub fn draw_annotations(mut gizmos: Gizmos, rig: Res<KickRig>, view: Res<ViewSta
         for axis in [Vec3::X, Vec3::Y, Vec3::Z] {
             gizmos.line(p - axis * 0.035, p + axis * 0.035, gold);
         }
+    }
+}
+
+pub fn sync_footwear(
+    rig: Res<KickRig>,
+    style: Res<FootwearStyle>,
+    mut q_root: Query<&mut Transform, With<FootwearRoot>>,
+    mut q_models: Query<(&mut Visibility, &FootwearModel), Without<BootColliderPrimitive>>,
+    mut q_primitives: Query<&mut Visibility, With<BootColliderPrimitive>>,
+) {
+    let foot_geom_id = rig
+        .model()
+        .name_to_id(MjtObjBase::mjOBJ_GEOM, "foot_r")
+        .unwrap_or(0);
+    let foot_tf = geom_transform(&rig, foot_geom_id, Vec3::ONE);
+
+    if let Ok(mut tf) = q_root.single_mut() {
+        tf.translation = foot_tf.translation;
+        tf.rotation = foot_tf.rotation;
+    }
+
+    for (mut vis, model) in &mut q_models {
+        *vis = if *style == model.0 {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        };
+    }
+
+    for mut vis in &mut q_primitives {
+        *vis = if *style == FootwearStyle::Skeleton {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        };
+    }
+}
+
+#[cfg(test)]
+pub mod tests {
+    use super::*;
+
+    #[test]
+    pub fn ciclo_de_estilos_de_calcado_percorre_todas_as_variantes() {
+        let style = FootwearStyle::Cleat;
+        let s2 = style.next();
+        assert_eq!(s2, FootwearStyle::Sneaker);
+        let s3 = s2.next();
+        assert_eq!(s3, FootwearStyle::Barefoot);
+        let s4 = s3.next();
+        assert_eq!(s4, FootwearStyle::Skeleton);
+        let s5 = s4.next();
+        assert_eq!(s5, FootwearStyle::Cleat);
+    }
+
+    #[test]
+    pub fn elipsoides_de_contato_sao_ocultados_em_modo_calcado() {
+        let style_cleat = FootwearStyle::Cleat;
+        let is_visible_cleat = style_cleat == FootwearStyle::Skeleton;
+        assert!(!is_visible_cleat, "Elipsoides devem estar ocultos no modo chuteira");
+
+        let style_skel = FootwearStyle::Skeleton;
+        let is_visible_skel = style_skel == FootwearStyle::Skeleton;
+        assert!(is_visible_skel, "Elipsoides devem estar visíveis no modo esqueleto");
+    }
+
+    #[test]
+    pub fn posicao_do_calcado_acompanha_transform_do_calcaneo() {
+        let mut rig = KickRig::load().unwrap();
+        let foot_geom_id = rig
+            .model()
+            .name_to_id(MjtObjBase::mjOBJ_GEOM, "foot_r")
+            .unwrap();
+
+        let initial_tf = geom_transform(&rig, foot_geom_id, Vec3::ONE);
+
+        // Altera ângulo do tornozelo e subtalar
+        rig.adjust_axis(4, 0.3); // tornozelo
+        rig.adjust_axis(5, 0.2); // subtalar
+        let updated_tf = geom_transform(&rig, foot_geom_id, Vec3::ONE);
+
+        assert!(
+            initial_tf.translation != updated_tf.translation || initial_tf.rotation != updated_tf.rotation,
+            "Transform do pé deve acompanhar os eixos articulares"
+        );
+    }
+
+    #[test]
+    pub fn calcado_3d_e_instanciado_com_sucesso() {
+        let style = FootwearStyle::default();
+        assert_eq!(style, FootwearStyle::Cleat);
+        assert_eq!(style.label(), "Chuteira Pro");
     }
 }

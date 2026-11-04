@@ -4,10 +4,11 @@
 
 Historico completo por mes: [2026-11](./0-indice-2026-11.md) · [2026-10](./0-indice-2026-10.md)
 
-As 23 mais recentes, da mais nova para a mais antiga.
+As 24 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
+| 04/11/26 19:35 | [`TASK-RF-016`](./2026-11-04--19h35--TASK-RF-016--estudo-humano.md) | RF | Calçado 3D anatômico sobreposto aos ossos do pé | 4/5 de TASK-RF-012 | concluida | aprovado |
 | 04/11/26 16:25 | [`TASK-RF-015`](./2026-11-04--16h25--TASK-RF-015--estudo-humano.md) | RF | Interface completa mint/dark, preparação de pose e modos assistido e manual | 3/5 de TASK-RF-012 | concluida | aprovado |
 | 02/11/26 20:40 | [`TASK-RF-014`](./2026-11-02--20h40--TASK-RF-014--estudo-humano.md) | RF | Esqueleto MyoSim, cinemática no Bevy e controle dos 7 eixos articulados | 2/5 de TASK-RF-012 | concluida | aprovado |
 | 01/11/26 22:14 | [`TASK-RF-013`](./2026-11-01--22h14--TASK-RF-013--estudo-humano.md) | RF | Infraestrutura MuJoCo, dependências e assets biomecânicos MyoSim | 1/5 de TASK-RF-012 | concluida | aprovado |

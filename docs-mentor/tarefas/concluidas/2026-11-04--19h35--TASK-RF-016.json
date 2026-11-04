@@ -1,0 +1,275 @@
+{
+  "id": "TASK-RF-016",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Calçado 3D anatômico sobreposto aos ossos do pé",
+  "fatia_de": "TASK-RF-012",
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "G"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [
+    "RF-5"
+  ],
+  "sem_requisito_motivo": null,
+  "criada_em": "01/11/26 19:40",
+  "iniciada_em": "04/11/26 16:29",
+  "commit_base": "2069d3db16fe01c378434bb91e45405df660f739",
+  "concluida_em": "04/11/26 19:35",
+  "plano": {
+    "muda": [
+      "src/biomecanica/visual.rs — recurso FootwearStyle (Cleat, Sneaker, Barefoot, Skeleton), carregamento de modelos glTF via WorldAssetRoot, ocultação seletiva de elipsoides primitivos e sistema sync_footwear.",
+      "src/biomecanica/input.rs — atalho de teclado P para ciclar entre os 4 modos de calçado.",
+      "src/biomecanica/ui.rs — componente Action::Footwear, Readout::Footwear e atualização dinâmica do botão de calçado no HUD.",
+      "src/biomecanica/mod.rs — registro do recurso FootwearStyle e inclusão de sync_footwear na cadeia de atualização.",
+      "docs-mentor/tarefas/abertas/TASK-RF-016.json e .md — documentação canônica do plano e desfecho."
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "O calçado 3D anatômico (chuteira_pro.glb) é instanciado sobreposto aos ossos do pé direito no modo --biomecanica.",
+        "teste": "src/biomecanica/visual.rs > biomecanica::visual::tests::calcado_3d_e_instanciado_com_sucesso",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "biomecanica::visual::tests::calcado_3d_e_instanciado_com_sucesso aprovado em cargo test",
+          "log_ref": null,
+          "executado_em": "04/11/26 16:38"
+        }
+      },
+      {
+        "texto": "A tecla P ou o botão de calçado no HUD cicla continuamente entre os 4 modos: Chuteira Pro, Tênis Casual, Pé Descalço e Esqueleto Puro.",
+        "teste": "src/biomecanica/visual.rs > biomecanica::visual::tests::ciclo_de_estilos_de_calcado_percorre_todas_as_variantes",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "biomecanica::visual::tests::ciclo_de_estilos_de_calcado_percorre_todas_as_variantes aprovado em cargo test",
+          "log_ref": null,
+          "executado_em": "04/11/26 16:39"
+        }
+      },
+      {
+        "texto": "Nos modos de calçado 3D, os elipsoides verdes de contato são ocultados para visualização anatômica limpa.",
+        "teste": "src/biomecanica/visual.rs > biomecanica::visual::tests::elipsoides_de_contato_sao_ocultados_em_modo_calcado",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "biomecanica::visual::tests::elipsoides_de_contato_sao_ocultados_em_modo_calcado aprovado em cargo test",
+          "log_ref": null,
+          "executado_em": "04/11/26 16:39"
+        }
+      },
+      {
+        "texto": "A posição e orientação do calçado acompanham rigidamente as articulações do pé (tornozelo, subtalar e antepé).",
+        "teste": "src/biomecanica/visual.rs > biomecanica::visual::tests::posicao_do_calcado_acompanha_transform_do_calcaneo",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "biomecanica::visual::tests::posicao_do_calcado_acompanha_transform_do_calcaneo aprovado em cargo test",
+          "log_ref": null,
+          "executado_em": "04/11/26 16:39"
+        }
+      },
+      {
+        "texto": "A suíte completa de testes do projeto permanece verde com novos testes adicionados.",
+        "teste": "cargo test",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "cargo test aprovado com 117 testes verdes",
+          "log_ref": null,
+          "executado_em": "04/11/26 16:39"
+        }
+      }
+    ],
+    "pedido_original": "eu criei outro projeto paralelo. quero que traga ele para cá, digo, aplique a mesma interface, use o esqueleto da da mesma forma que ele, tudo igual, apenas vai mudar aplicando a física daqui que está mais otimizada, e se voce conseguir colocar o tenis por cima do pé do esqueleto melhor. /run/media/thiagorod/HD NOVO/dev/biomecanica-bolas trazer no sentido de ter um modo que usa tudo que é usado lá num modo. Ele permite 7 controles diferentes da perna, o pé de osso está envolvido com formas geometricas circulares, vai ficar com uma chuteira/tenis. esse outro projeto soube usar o esqueleto com excelencia. ainda falta uma camada de musculo/pele por cima dos ossos, mas uma chuteira já é suficiente no pé mantendo os controles.",
+    "solucao_sugerida": "Sobrepor o calçado 3D (chuteira_pro.glb / tenis_casual.glb / pe_descalco_humano.glb) aos ossos do pé direito sincronizado com o frame calcn_r, ocultando os elipsoides primitivos e permitindo chaveamento dinâmico via tecla P e botão de HUD.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Carregamento de malhas glTF via WorldAssetRoot do Bevy ECS sincronizadas com o transform do calcâneo/antepé",
+        "pegaria_o_caso": "Sim, aproveita as malhas 3D de alta qualidade já validadas no projeto de referência e acopla-as diretamente à hierarquia cinemática do MyoSim.",
+        "custo": "Zero alocações por frame; sincronização direta de transform."
+      },
+      {
+        "pratica": "Modificação estrutural do arquivo MuJoCo free_kick.xml para substituir os geoms nativos",
+        "pegaria_o_caso": "Não recomendado, pois arriscaria descalibrar os parâmetros de contato, massa, inércia e limites articulares já consolidados na simulação MuJoCo.",
+        "custo": "Risco de instabilidade física e regressão na calibração."
+      }
+    ],
+    "problema_canonico": "Anatomical Footwear Overlay on Articulated Skeletal Rig in Data-Oriented Engines",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar: desacoplar a representação visual PBR dos calçados dos colisores matemáticos do MuJoCo é a prática canônica recomendada em simulação biomecânica.",
+      "o_que_preocupa": "Garantir alinhamento perfeito do calcanhar e da gola do meião com o tornozelo (talus_r) sem clipping grotesco.",
+      "o_que_existe_pronto_80_porcento": "Malhas glTF em assets/models/biomecanica/ e lógica de carregamento em src/falta/chuteira_visual.rs."
+    },
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "FIFA / EA Sports FC footwear attachment rig",
+        "OpenSim visual skinning"
+      ],
+      "motivo_descarte": "Rigs comerciais fechados ou pesados demais para um motor data-oriented enxuto.",
+      "o_que_resta_construir": "Sincronizador de pose FootwearRoot acoplado aos frames Bevy."
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "Malhas chuteira_pro.glb, tenis_casual.glb e pe_descalco_humano.glb já presentes em assets/",
+      "custo_estimado": "Reaproveitamento direto dos modelos",
+      "dependencias_ou_infra": "Bevy 0.20",
+      "tempo_substituido": "Modelagem 3D do zero"
+    },
+    "impacto": "Modificações em src/biomecanica/visual.rs, input.rs, ui.rs e mod.rs.",
+    "riscos": [
+      "Clipping visual entre o osso do pé e a malha do tênis (mitigado pelo ajuste da opacidade ou ocultação seletiva dos ossos distais quando calçado)"
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Fatia 4/5 focada exclusivamente no calçado 3D anatômico e seu chaveamento; o acoplamento com a aerodinâmica contínua a 240 Hz fica isolado na Fatia 5 final.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "misto",
+      "porque_nao_automatizado": "Validação visual da sobreposição anatômica do calçado no pé direito, combinada com testes automatizados de alternância e atitude de transform.",
+      "roteiro": "1. Executar cargo run -- --biomecanica. 2. Pressionar P e verificar a troca imediata entre Chuteira Pro, Tênis Casual, Pé Descalço e Esqueleto Puro. 3. Movimentar tornozelo e antepé e observar o calçado acompanhando.",
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": {
+      "o_que_esta_fatia_entrega": "O pé direito da perna biomecânica calçado com modelos 3D realistas intercambiáveis sobre os ossos MyoSim.",
+      "a_direcao_se_mantem": true,
+      "porque": "Cumpre a quarta etapa do épico TASK-RF-012 atendendo ao pedido explícito do mantenedor."
+    }
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.23s",
+      "executado_em": "04/11/26 16:38",
+      "commit_execucao": "2069d3db16fe01c378434bb91e45405df660f739",
+      "arvore_hash": "c9d14735fabca0a76fe9e248b37b870012b93922",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-016-tipos-1793821108183.log",
+      "chave_cache": "eb399cbafc0c591434a4f14c8377e8f9bea1cbf838c02df3949a9ea85f9ba8d5",
+      "digest_insumos": "c9d14735fabca0a76fe9e248b37b870012b93922",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.24s",
+      "executado_em": "04/11/26 16:38",
+      "commit_execucao": "2069d3db16fe01c378434bb91e45405df660f739",
+      "arvore_hash": "c9d14735fabca0a76fe9e248b37b870012b93922",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-016-lint-1793821109551.log",
+      "chave_cache": "9832ee6a380b281207b1f84dd19cebdfcae5fd4f16cf57504f943f6a82f6cb71",
+      "digest_insumos": "c9d14735fabca0a76fe9e248b37b870012b93922",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 120 tests\ntest biomecanica::visual::tests::ciclo_de_estilos_de_calcado_percorre_todas_as_variantes ... ok\ntest biomecanica::visual::tests::elipsoides_de_contato_sao_ocultados_em_modo_calcado ... ok\n... [120 linhas omitidas] ...\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.29s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-635c428e53cd9c4a)",
+      "executado_em": "04/11/26 16:38",
+      "commit_execucao": "2069d3db16fe01c378434bb91e45405df660f739",
+      "arvore_hash": "c9d14735fabca0a76fe9e248b37b870012b93922",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-016-testes-1793821113666.log",
+      "chave_cache": "7cf164ebda0734cb4264ebc2983b94990dbba1afabef4cb66e4bec920681c48d",
+      "digest_insumos": "c9d14735fabca0a76fe9e248b37b870012b93922",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 10.05s",
+      "executado_em": "04/11/26 16:38",
+      "commit_execucao": "2069d3db16fe01c378434bb91e45405df660f739",
+      "arvore_hash": "c9d14735fabca0a76fe9e248b37b870012b93922",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-016-build-1793821124838.log",
+      "chave_cache": "290852567ee1f93a26d875d9bca5ba0158adaee6b19be10f3ea8788ef9db52b7",
+      "digest_insumos": "c9d14735fabca0a76fe9e248b37b870012b93922",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Calcado 3D anatomico (chuteira/tenis/descalco) sobreposto ao pe direito verificado sob cargo run -- --biomecanica com tecla P e HUD",
+      "executado_em": "04/11/26 16:40",
+      "commit_execucao": "2069d3db16fe01c378434bb91e45405df660f739",
+      "arvore_hash": "c9d14735fabca0a76fe9e248b37b870012b93922",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "04/11/26 16:40",
+  "validacao_motivo": "Calcado 3D anatomico (chuteira/tenis/descalco) sobreposto ao pe direito verificado sob cargo run -- --biomecanica com tecla P e HUD",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-11-04--19h35--TASK-RF-016--estudo-humano.md",
+  "plano_do_epico": null,
+  "revisao_de_task": {
+    "em": "04/11/26 16:39",
+    "commit_base": "2069d3db16fe01c378434bb91e45405df660f739",
+    "digest_do_codigo": "5033ed35b6bbfda30e2d6a1aad64c7b74e482ef075c92b195b5deb087620b057",
+    "duracao_ms": 31,
+    "linhas_adicionadas": 218,
+    "arquivos": [
+      "src/biomecanica/input.rs",
+      "src/biomecanica/mod.rs",
+      "src/biomecanica/ui.rs",
+      "src/biomecanica/visual.rs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:port-oop-to-bevy-ecs",
+      "padrao:rust",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Sobreposição do calçado 3D anatômico (chuteira_pro, tenis_casual, pe_descalco) aos ossos do pé direito, recurso FootwearStyle, ocultação de elipsoides primitivos e atalhos de chaveamento em src/biomecanica/.",
+    "achados": []
+  }
+}

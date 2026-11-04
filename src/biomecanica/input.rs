@@ -1,6 +1,6 @@
 //! Processamento de entradas do usuário e avanço da simulação física.
 
-use super::{camera::ViewState, rig::KickRig};
+use super::{camera::ViewState, rig::KickRig, visual::FootwearStyle};
 use bevy::{app::AppExit, prelude::*};
 
 pub fn keyboard(
@@ -8,6 +8,7 @@ pub fn keyboard(
     time: Res<Time>,
     mut rig: ResMut<KickRig>,
     mut view: ResMut<ViewState>,
+    mut style: ResMut<FootwearStyle>,
     mut exit: MessageWriter<AppExit>,
 ) {
     if keys.just_pressed(KeyCode::Escape) {
@@ -21,6 +22,9 @@ pub fn keyboard(
     }
     if keys.just_pressed(KeyCode::Tab) {
         rig.toggle_mode();
+    }
+    if keys.just_pressed(KeyCode::KeyP) {
+        *style = style.next();
     }
     if keys.just_pressed(KeyCode::KeyN) && !rig.playing {
         rig.single_step();

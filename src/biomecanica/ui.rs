@@ -3,7 +3,7 @@
 use super::{
     camera::ViewState,
     rig::{KickRig, AXIS_LABELS},
-    visual::{MINT, MUTED, PANEL, WHITE},
+    visual::{FootwearStyle, MINT, MUTED, PANEL, WHITE},
 };
 use bevy::{
     picking::hover::Hovered,
@@ -28,6 +28,7 @@ pub enum Action {
     Play,
     Reset,
     Mode,
+    Footwear,
     Muscles,
     Camera,
 }
@@ -42,6 +43,7 @@ pub enum Readout {
     Telemetry,
     Play,
     Mode,
+    Footwear,
     Muscles,
     PreparationHint,
 }
@@ -218,6 +220,7 @@ pub fn setup_ui(mut commands: Commands) {
                 false,
             );
             action(p, Action::Mode, "", Some(Readout::Mode), false);
+            action(p, Action::Footwear, "", Some(Readout::Footwear), false);
         });
 
     // 3. Painel Lateral Direito (Telemetria, Métricas e Câmera)
@@ -285,6 +288,7 @@ pub fn buttons(
     mut query: Query<(&Hovered, &Action, &mut BackgroundColor)>,
     mut rig: ResMut<KickRig>,
     mut view: ResMut<ViewState>,
+    mut style: ResMut<FootwearStyle>,
 ) {
     for (hovered, action, mut background) in &mut query {
         background.0 = if hovered.get() {
@@ -299,6 +303,7 @@ pub fn buttons(
             Action::Play => rig.toggle_playback(),
             Action::Reset => rig.reset(),
             Action::Mode => rig.toggle_mode(),
+            Action::Footwear => *style = style.next(),
             Action::Muscles => view.muscles = !view.muscles,
             Action::Camera => {
                 let next = view.camera + 1;
@@ -348,6 +353,7 @@ pub fn sliders(
 pub fn update_ui(
     rig: Res<KickRig>,
     view: Res<ViewState>,
+    style: Res<FootwearStyle>,
     mut texts: Query<(&Readout, &mut Text, &mut TextColor)>,
     mut fills: Query<(&Fill, &mut Node)>,
 ) {
@@ -393,6 +399,7 @@ pub fn update_ui(
                     "Controle manual   [Tab]".into()
                 }
             }
+            Readout::Footwear => format!("Calçado: {}   [P]", style.label()),
             Readout::Muscles => format!(
                 "{} trajetos musculares   [M]",
                 if view.muscles { "Ocultar" } else { "Mostrar" }
@@ -489,6 +496,7 @@ pub mod tests {
         assert!(readouts.contains(&Readout::Telemetry));
         assert!(readouts.contains(&Readout::Play));
         assert!(readouts.contains(&Readout::Mode));
+        assert!(readouts.contains(&Readout::Footwear));
         assert!(readouts.contains(&Readout::PreparationHint));
     }
 
