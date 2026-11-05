@@ -12,4 +12,3 @@
 | `TASK-RF-005` | Modo cobrança de falta com chuteira anatômica e impacto em câmera lenta | epico, 2 fatias | RF | importante | G/XG | titulo-autossuficiente |
 | `TASK-RF-008` | Arena de falta em campo aberto com barreira e gol oficial | 3/6 de TASK-RF-005 | RF | importante | M/G | titulo-autossuficiente |
 | `TASK-RF-009` | Super câmera lenta dinâmica, deformação na GPU e telemetria | 4/6 de TASK-RF-005 | RF | importante | M/G | titulo-autossuficiente |
-| `TASK-RF-012` | Estúdio biomecânico MyoSim com perna multi-articulada de 7 eixos, calçado 3D e física aerodinâmica | - | RF | importante | G/XG | titulo-autossuficiente |
