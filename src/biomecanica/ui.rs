@@ -2,6 +2,7 @@
 
 use super::{
     camera::ViewState,
+    flight::AerodynamicFlight,
     rig::{KickRig, AXIS_LABELS},
     visual::{FootwearStyle, MINT, MUTED, PANEL, WHITE},
 };
@@ -289,6 +290,7 @@ pub fn buttons(
     mut rig: ResMut<KickRig>,
     mut view: ResMut<ViewState>,
     mut style: ResMut<FootwearStyle>,
+    mut flight: Option<ResMut<AerodynamicFlight>>,
 ) {
     for (hovered, action, mut background) in &mut query {
         background.0 = if hovered.get() {
@@ -301,7 +303,12 @@ pub fn buttons(
         }
         match action {
             Action::Play => rig.toggle_playback(),
-            Action::Reset => rig.reset(),
+            Action::Reset => {
+                rig.reset();
+                if let Some(ref mut f) = flight {
+                    f.reset(rig.ball_position());
+                }
+            }
             Action::Mode => rig.toggle_mode(),
             Action::Footwear => *style = style.next(),
             Action::Muscles => view.muscles = !view.muscles,
@@ -354,6 +361,7 @@ pub fn update_ui(
     rig: Res<KickRig>,
     view: Res<ViewState>,
     style: Res<FootwearStyle>,
+    flight: Option<Res<AerodynamicFlight>>,
     mut texts: Query<(&Readout, &mut Text, &mut TextColor)>,
     mut fills: Query<(&Fill, &mut Node)>,
 ) {
@@ -409,6 +417,9 @@ pub fn update_ui(
                     "Reinicie o chute".into()
                 } else if rig.preparing {
                     "Prepare sua posição".into()
+                } else if flight.as_ref().is_some_and(|f| f.in_flight) {
+                    let regime = flight.as_ref().unwrap().regime().label();
+                    format!("Voo 240 Hz · {}", regime)
                 } else if rig.impact.is_some() {
                     "Contato registrado".into()
                 } else if !rig.playing {
@@ -423,13 +434,21 @@ pub fn update_ui(
             }
             Readout::Telemetry => {
                 let impact = rig.impact.as_ref();
+                let f_ref = flight.as_deref();
+                let rpm = f_ref.map_or(
+                    rig.ball_spin() * 60.0 / (2.0 * std::f64::consts::PI),
+                    |f| f.rpm(),
+                );
+                let dist = f_ref.map_or(0.0, |f| f.distance_traveled);
                 format!(
-                    "TEMPO SIMULADO\n{:.3} s\n\nVELOCIDADE DO PÉ\n{:.2} m/s\n\nVELOCIDADE DA BOLA\n{:.2} m/s  ·  {:.1} km/h\n\nROTAÇÃO DA BOLA\n{:.1} rad/s\n\nFORÇA MÁX. NO CONTATO\n{:.0} N\n\nMOVIMENTO\n{:.0}%  ·  {}",
+                    "TEMPO SIMULADO\n{:.3} s\n\nVELOCIDADE DO PÉ\n{:.2} m/s\n\nVELOCIDADE DA BOLA\n{:.2} m/s  ·  {:.1} km/h\n\nROTAÇÃO DA BOLA\n{:.1} rad/s  ·  {:.0} rpm\n\nDISTÂNCIA DO VOO\n{:.2} m\n\nFORÇA MÁX. NO CONTATO\n{:.0} N\n\nMOVIMENTO\n{:.0}%  ·  {}",
                     rig.elapsed,
                     rig.foot_speed(),
                     rig.ball_speed(),
                     rig.ball_speed() * 3.6,
                     rig.ball_spin(),
+                    rpm,
+                    dist,
                     impact.map_or(0., |i| i.peak_force),
                     rig.phase * 100.,
                     if rig.assisted { "assistido" } else { "manual" }

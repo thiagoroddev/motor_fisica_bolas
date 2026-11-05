@@ -1,6 +1,6 @@
 //! Processamento de entradas do usuário e avanço da simulação física.
 
-use super::{camera::ViewState, rig::KickRig, visual::FootwearStyle};
+use super::{camera::ViewState, flight::AerodynamicFlight, rig::KickRig, visual::FootwearStyle};
 use bevy::{app::AppExit, prelude::*};
 
 pub fn keyboard(
@@ -9,6 +9,7 @@ pub fn keyboard(
     mut rig: ResMut<KickRig>,
     mut view: ResMut<ViewState>,
     mut style: ResMut<FootwearStyle>,
+    mut flight: Option<ResMut<AerodynamicFlight>>,
     mut exit: MessageWriter<AppExit>,
 ) {
     if keys.just_pressed(KeyCode::Escape) {
@@ -16,6 +17,9 @@ pub fn keyboard(
     }
     if keys.just_pressed(KeyCode::Backspace) {
         rig.reset();
+        if let Some(ref mut f) = flight {
+            f.reset(rig.ball_position());
+        }
     }
     if keys.just_pressed(KeyCode::Space) {
         rig.toggle_playback();

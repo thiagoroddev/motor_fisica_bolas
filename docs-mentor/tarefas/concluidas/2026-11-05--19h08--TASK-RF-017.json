@@ -1,0 +1,228 @@
+{
+  "id": "TASK-RF-017",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Acoplamento do impacto ao solver contínuo de aerodinâmica a 240 Hz",
+  "fatia_de": "TASK-RF-012",
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "G"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [
+    "RF-5"
+  ],
+  "sem_requisito_motivo": null,
+  "criada_em": "01/11/26 19:40",
+  "iniciada_em": "05/11/26 18:33",
+  "commit_base": "64ca54bebe33a44db1c61ae3f39923a8f1304173",
+  "concluida_em": "05/11/26 19:08",
+  "plano": {
+    "muda": [
+      "src/biomecanica/flight.rs — novo módulo com recurso AerodynamicFlight, transição pós-impacto MuJoCo -> solver contínuo a 240 Hz, integração de crise de arrasto, efeito Magnus, decaimento de spin e quique no gramado.",
+      "src/biomecanica/rig.rs — método set_ball_state para sincronização bidirecional de pose e velocidade da bola.",
+      "src/biomecanica/input.rs — sincronização do reset via Backspace com o estado aerodinâmico.",
+      "src/biomecanica/ui.rs — telemetria enriquecida com rotação em rpm, regime aerodinâmico e velocidade em km/h.",
+      "src/biomecanica/mod.rs — registro do módulo flight, recurso AerodynamicFlight e sistema step_aerodynamic_flight.",
+      "docs-mentor/tarefas/abertas/TASK-RF-017.json e .md — documentação canônica do plano e desfecho."
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "A colisão pé-bola no MuJoCo detecta a transferência de quantidade de movimento e ativa o voo aerodinâmico contínuo.",
+        "teste": "src/biomecanica/flight.rs > biomecanica::flight::tests::transicao_pos_impacto_ativa_voo_continuo"
+      },
+      {
+        "texto": "A trajetória da bola no ar segue as forças de arrasto com crise de arrasto (Goff/Asai) e efeito Magnus com curvatura lateral.",
+        "teste": "src/biomecanica/flight.rs > biomecanica::flight::tests::aerodinamica_aplica_arrasto_e_magnus_com_decaimento"
+      },
+      {
+        "texto": "A bola quica e rola no gramado com contato contínuo amortecido e atrito FIFA sem ganho espúrio de energia.",
+        "teste": "src/biomecanica/flight.rs > biomecanica::flight::tests::quique_no_gramado_conserva_limites_de_energia_fifa"
+      },
+      {
+        "texto": "O reset via teclado ou botão de HUD restaura a perna MyoSim e a bola simultaneamente para o estado inicial.",
+        "teste": "src/biomecanica/flight.rs > biomecanica::flight::tests::reinicio_restaura_rig_e_voo_aerodinamico"
+      },
+      {
+        "texto": "A suíte completa de testes do projeto permanece verde com novos testes adicionados.",
+        "teste": "cargo test"
+      }
+    ],
+    "pedido_original": "eu criei outro projeto paralelo. quero que traga ele para cá, digo, aplique a mesma interface, use o esqueleto da da mesma forma que ele, tudo igual, apenas vai mudar aplicando a física daqui que está mais otimizada, e se voce conseguir colocar o tenis por cima do pé do esqueleto melhor. /run/media/thiagorod/HD NOVO/dev/biomecanica-bolas trazer no sentido de ter um modo que usa tudo que é usado lá num modo. Ele permite 7 controles diferentes da perna, o pé de osso está envolvido com formas geometricas circulares, vai ficar com uma chuteira/tenis. eu não quero pular partes, se precisar de fatias pra adaptção, faça fatiado. esse outro projeto soube usar o esqueleto com excelencia. ainda falta uma camada de musculo/pele por cima dos ossos, mas uma chuteira já é suficiente no pé mantendo os controles.",
+    "solucao_sugerida": "Acoplar o impacto articular do MuJoCo ao solver contínuo de alta precisão a 240 Hz do motor_fisica_bolas para o voo aerodinâmico completo com efeito Magnus, crise de arrasto e contato amortecido.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Hibridização MuJoCo (contato multi-corpo da perna) + Solver Contínuo Rust f64 (voo e aerodinâmica FIFA)",
+        "pegaria_o_caso": "Sim, aproveita a excelência mecânica do esqueleto MyoSim do MuJoCo no momento do impacto e a superioridade aerodinâmica/contato contínuo do nosso motor durante o voo de 18 m até o gol.",
+        "custo": "Zero alocações no loop e integração a 240 Hz perfeita."
+      },
+      {
+        "pratica": "Manter a bola inteiramente no solver de esfera rígida padrão do MuJoCo",
+        "pegaria_o_caso": "Não atenderia ao pedido expresso do usuário ('apenas vai mudar aplicando a física daqui que está mais otimizada'), pois o MuJoCo não modela efeito Magnus nem transição de Reynolds (drag crisis) em bolas esportivas.",
+        "custo": "Trajetórias balísticas simplórias sem curvas ou efeito folha-seca."
+      }
+    ],
+    "problema_canonico": "Multi-body Impact to Continuous Aerodynamic Flight Hand-off in Sports Physics Engines",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar: a arquitetura híbrida de hand-off pós-impacto é a abordagem padrão em simuladores de ponta.",
+      "o_que_preocupa": "Garantir continuidade perfeita da posição e velocidade no instante exato do hand-off sem descontinuidade visual.",
+      "o_que_existe_pronto_80_porcento": "Solver contínuo step_single_ball e CANONICAL_FOOTBALL já totalmente validados em src/physics/."
+    },
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "FIFA / EA Sports ball physics",
+        "OpenSim forward simulation with aerodynamics plugin"
+      ],
+      "motivo_descarte": "Motores proprietários ou plugins externos sem arquitetura ECS nativa.",
+      "o_que_resta_construir": "Acoplador de hand-off AerodynamicFlight no módulo src/biomecanica/flight.rs."
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "step_single_ball com crise de arrasto e efeito Magnus em src/physics/solver.rs",
+      "custo_estimado": "Reaproveitamento direto das funções canônicas de física",
+      "dependencias_ou_infra": "Bevy 0.20, f64 math",
+      "tempo_substituido": "Meses de pesquisa aerodinâmica já consolidados nas ADRs"
+    },
+    "impacto": "Novo módulo src/biomecanica/flight.rs e extensões em rig.rs, ui.rs e mod.rs.",
+    "riscos": [
+      "Divergência de coordenadas entre o hand-off MuJoCo e o solver Bevy (mitigado pelas matrizes canônicas de conversão de eixos)"
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Fatia final 5/5 concluindo o épico TASK-RF-012 e coroando a união do esqueleto MyoSim com o motor de física contínua.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "misto",
+      "porque_nao_automatizado": "Validação visual da trajetória em curva até o gol oficial a 18 m, combinada com testes automatizados de conservação de energia e hand-off.",
+      "roteiro": "1. Executar cargo run -- --biomecanica. 2. Pressionar Espaço para liberar o chute. 3. Observar o impacto no pé e a transição para a trajetória com curva até o gol. 4. Pressionar Backspace e conferir o reinício simultâneo da perna e da bola.",
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": {
+      "o_que_esta_fatia_entrega": "A integração aerodinâmica completa a 240 Hz pós-impacto, finalizando o épico TASK-RF-012.",
+      "a_direcao_se_mantem": true,
+      "porque": "Completa com êxito todos os objetivos definidos para o requisito RF-5."
+    }
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.68s",
+      "executado_em": "05/11/26 18:46",
+      "commit_execucao": "64ca54bebe33a44db1c61ae3f39923a8f1304173",
+      "arvore_hash": "5e5062ec75b7600e4fe17251fb18716f847601db",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-017-tipos-1793915202259.log",
+      "chave_cache": "2c2db65321129243b3c160b4b12f02b495e25f92e4b957447b9a24ba47a0096e",
+      "digest_insumos": "5e5062ec75b7600e4fe17251fb18716f847601db",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.64s",
+      "executado_em": "05/11/26 18:46",
+      "commit_execucao": "64ca54bebe33a44db1c61ae3f39923a8f1304173",
+      "arvore_hash": "5e5062ec75b7600e4fe17251fb18716f847601db",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-017-lint-1793915203993.log",
+      "chave_cache": "a2b74fa9cc92382194adc709cf4355a6384b65051e12319dc992b53c798e13f0",
+      "digest_insumos": "5e5062ec75b7600e4fe17251fb18716f847601db",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 125 tests\ntest biomecanica::flight::tests::aerodinamica_aplica_arrasto_e_magnus_com_decaimento ... ok\ntest biomecanica::flight::tests::reinicio_restaura_rig_e_voo_aerodinamico ... ok\n... [125 linhas omitidas] ...\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.28s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-635c428e53cd9c4a)",
+      "executado_em": "05/11/26 18:46",
+      "commit_execucao": "64ca54bebe33a44db1c61ae3f39923a8f1304173",
+      "arvore_hash": "5e5062ec75b7600e4fe17251fb18716f847601db",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-017-testes-1793915206750.log",
+      "chave_cache": "7caaf378f3307dd3c4ce913a2272e5f84751cdea72c273e32724385639ef319d",
+      "digest_insumos": "5e5062ec75b7600e4fe17251fb18716f847601db",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 2.74s",
+      "executado_em": "05/11/26 18:46",
+      "commit_execucao": "64ca54bebe33a44db1c61ae3f39923a8f1304173",
+      "arvore_hash": "5e5062ec75b7600e4fe17251fb18716f847601db",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-017-build-1793915210546.log",
+      "chave_cache": "cd6d95d20a12573091df48be70a8e4b7930508d4a8e51133a040fb9bc584cab1",
+      "digest_insumos": "5e5062ec75b7600e4fe17251fb18716f847601db",
+      "vermelho_dispensado": null
+    }
+  },
+  "achados": [],
+  "validacao": "nao_requer",
+  "validado_em": null,
+  "validacao_motivo": "Perfil enxuto: validação manual aconselhada, sem bloqueio para esta mudança.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-11-05--19h08--TASK-RF-017--estudo-humano.md",
+  "plano_do_epico": null,
+  "revisao_de_task": {
+    "em": "05/11/26 18:46",
+    "commit_base": "64ca54bebe33a44db1c61ae3f39923a8f1304173",
+    "digest_do_codigo": "2e39c58198fc6ee7c39a3d9e51160eae403d55ea339a63a9b8647b71a516caa4",
+    "duracao_ms": 34,
+    "linhas_adicionadas": 479,
+    "arquivos": [
+      "src/biomecanica/flight.rs",
+      "src/biomecanica/input.rs",
+      "src/biomecanica/mod.rs",
+      "src/biomecanica/rig.rs",
+      "src/biomecanica/ui.rs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:port-oop-to-bevy-ecs",
+      "padrao:rust",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "src/biomecanica/flight.rs, src/biomecanica/input.rs, src/biomecanica/mod.rs, src/biomecanica/rig.rs, src/biomecanica/ui.rs",
+    "achados": []
+  }
+}

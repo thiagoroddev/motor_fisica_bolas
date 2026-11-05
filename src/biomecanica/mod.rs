@@ -1,6 +1,7 @@
 //! Modo de Estúdio Biomecânico MyoSim / MuJoCo com 7 eixos de controle e esqueleto anatômico.
 
 pub mod camera;
+pub mod flight;
 pub mod input;
 pub mod rig;
 pub mod ui;
@@ -8,6 +9,7 @@ pub mod visual;
 
 use bevy::prelude::*;
 use camera::{orbit_camera, ViewState};
+use flight::{step_aerodynamic_flight, AerodynamicFlight};
 use input::{keyboard, simulate};
 use rig::KickRig;
 use ui::{buttons, set_ui_font, setup_ui, sliders, update_ui};
@@ -17,12 +19,14 @@ pub fn run() {
     let rig = KickRig::load().expect("Não foi possível carregar assets/models/free_kick.xml");
     let view = ViewState::default();
     let style = FootwearStyle::default();
+    let flight = AerodynamicFlight::new();
 
     App::new()
         .insert_resource(ClearColor(Color::srgb(0.035, 0.065, 0.08)))
         .insert_resource(rig)
         .insert_resource(view)
         .insert_resource(style)
+        .insert_resource(flight)
         .add_plugins(
             DefaultPlugins
                 .set(WindowPlugin {
@@ -43,6 +47,7 @@ pub fn run() {
                 buttons,
                 sliders,
                 simulate,
+                step_aerodynamic_flight,
                 sync_geometry,
                 sync_footwear,
                 orbit_camera,

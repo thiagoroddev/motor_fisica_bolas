@@ -352,6 +352,30 @@ impl KickRig {
             self.trail.push(self.ball_position());
         }
     }
+
+    pub fn foot_ball_contact_force(&self) -> f64 {
+        let mut max_force = 0.0;
+        for (index, contact) in self.data.contact().iter().enumerate() {
+            let a = contact.geom[0] as usize;
+            let b = contact.geom[1] as usize;
+            if (a == self.ball_geom && self.boot_geoms.contains(&b))
+                || (b == self.ball_geom && self.boot_geoms.contains(&a))
+            {
+                let force = self.data.contact_force(index)[0].max(0.);
+                if force > max_force {
+                    max_force = force;
+                }
+            }
+        }
+        max_force
+    }
+
+    pub fn set_ball_state(&mut self, pos: [f64; 3], vel: [f64; 3], omega: [f64; 3]) {
+        self.data.qpos_mut()[self.ball_qpos..self.ball_qpos + 3].copy_from_slice(&pos);
+        self.data.qvel_mut()[self.ball_dof..self.ball_dof + 3].copy_from_slice(&vel);
+        self.data.qvel_mut()[self.ball_dof + 3..self.ball_dof + 6].copy_from_slice(&omega);
+        self.data.forward();
+    }
 }
 
 fn norm(values: &[f64]) -> f64 {
