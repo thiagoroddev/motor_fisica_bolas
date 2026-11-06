@@ -3,7 +3,7 @@
 use super::{
     camera::ViewState,
     flight::AerodynamicFlight,
-    rig::{KickRig, AXIS_LABELS},
+    rig::{KickRig, AXIS_LABELS, STANCE_LABELS},
     visual::{FootwearStyle, MINT, MUTED, PANEL, WHITE},
 };
 use bevy::{
@@ -16,6 +16,7 @@ use bevy::{
 #[derive(Component, Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Slider {
     Axis(usize),
+    Stance(usize),
     SlowMotion,
     SwingSpeed,
     ControlRate,
@@ -28,6 +29,7 @@ pub struct Fill(pub Slider);
 pub enum Action {
     Play,
     Reset,
+    Preset,
     Mode,
     Footwear,
     Muscles,
@@ -37,6 +39,8 @@ pub enum Action {
 #[derive(Component, Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Readout {
     Axis(usize),
+    Stance(usize),
+    Preset,
     Scale,
     Speed,
     Rate,
@@ -175,7 +179,26 @@ pub fn setup_ui(mut commands: Commands) {
             BackgroundColor(PANEL),
         ))
         .with_children(|p| {
-            label(p, "01   ARTICULAÇÕES", 12., MINT);
+            label(p, "00   POSIÇÃO & POSTURA", 12., MINT);
+            action(p, Action::Preset, "", Some(Readout::Preset), false);
+            for (i, name) in STANCE_LABELS.iter().enumerate() {
+                p.spawn(Node {
+                    flex_direction: FlexDirection::Column,
+                    margin: UiRect::top(px(11)),
+                    flex_shrink: 0.,
+                    ..default()
+                })
+                .with_children(|r| {
+                    value_label(r, Readout::Stance(i), 13., WHITE);
+                    slider(r, Slider::Stance(i));
+                    let _ = name;
+                });
+            }
+            p.spawn(Node {
+                margin: UiRect::top(px(20)),
+                ..default()
+            })
+            .with_children(|r| label(r, "01   ARTICULAÇÕES", 12., MINT));
             label(p, "1-7 selecionam | setas ajustam", 12., MUTED);
             value_label(p, Readout::PreparationHint, 12., MUTED);
             for (i, name) in AXIS_LABELS.iter().enumerate() {
@@ -277,7 +300,7 @@ pub fn setup_ui(mut commands: Commands) {
         .with_children(|p| {
             label(
                 p,
-                "Prepare a pose livremente. ESPAÇO libera o movimento e depois pausa / continua.\n1-7 + setas: eixos    N: passo de 5 ms    TAB: assistido / manual    botão direito + arrastar: câmera    roda: zoom",
+                "Prepare a pose livremente. ESPAÇO libera o movimento e depois pausa / continua.\nV: preset de chute    I/K/O/L: posição    1-7 + setas: eixos    TAB: assistido / manual    botão direito: câmera",
                 13.,
                 WHITE,
             );
@@ -306,6 +329,14 @@ pub fn buttons(
             Action::Reset => {
                 rig.reset();
                 if let Some(ref mut f) = flight {
+                    f.reset(rig.ball_position());
+                }
+            }
+            Action::Preset => {
+                rig.next_preset();
+                if rig.preparing
+                    && let Some(ref mut f) = flight
+                {
                     f.reset(rig.ball_position());
                 }
             }
@@ -349,6 +380,10 @@ pub fn sliders(
                     rig.set_axis(*i, a + (b - a) * x);
                     view.selected = *i;
                 }
+                Slider::Stance(i) => {
+                    let [a, b] = rig.stance_control_range(*i);
+                    rig.set_stance(*i, a + (b - a) * x);
+                }
                 Slider::SlowMotion => rig.time_scale = 0.02 + 0.98 * x * x,
                 Slider::SwingSpeed => rig.swing_speed = 0.25 + 2.75 * x,
                 Slider::ControlRate => rig.control_rate = 10. + 170. * x,
@@ -379,6 +414,15 @@ pub fn update_ui(
                     targets[*i].to_degrees()
                 )
             }
+            Readout::Stance(i) => {
+                let v = rig.stance_control(*i);
+                if *i < 3 {
+                    format!("{}   {:+.0} cm", STANCE_LABELS[*i], v * 100.0)
+                } else {
+                    format!("{}   {:+.1}°", STANCE_LABELS[*i], v.to_degrees())
+                }
+            }
+            Readout::Preset => format!("Preset: {}   [V]", rig.preset.label()),
             Readout::Scale => format!(
                 "Câmera lenta                         {:.2}×",
                 rig.time_scale
@@ -469,6 +513,10 @@ pub fn update_ui(
                 let [a, b] = rig.axis_control_range(*i);
                 (rig.axis_control(*i) - a) / (b - a)
             }
+            Slider::Stance(i) => {
+                let [a, b] = rig.stance_control_range(*i);
+                (rig.stance_control(*i) - a) / (b - a)
+            }
             Slider::SlowMotion => ((rig.time_scale - 0.02) / 0.98).sqrt(),
             Slider::SwingSpeed => (rig.swing_speed - 0.25) / 2.75,
             Slider::ControlRate => (rig.control_rate - 10.) / 170.,
@@ -505,7 +553,9 @@ pub mod tests {
             .copied()
             .collect();
 
-        // 7 eixos + Scale + Speed + Rate + Status + Telemetry + Play + Mode + Muscles + PreparationHint = 16 readouts
+        assert!(readouts.contains(&Readout::Preset));
+        assert!(readouts.contains(&Readout::Stance(0)));
+        assert!(readouts.contains(&Readout::Stance(4)));
         assert!(readouts.contains(&Readout::Axis(0)));
         assert!(readouts.contains(&Readout::Axis(6)));
         assert!(readouts.contains(&Readout::Scale));

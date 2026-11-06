@@ -1,0 +1,274 @@
+{
+  "id": "TASK-RF-018",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Posicionamento inicial controlável do esqueleto e presets de poses de chute com inclinação corporal no modo biomecânica",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": "completo",
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "M"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "RF-5",
+  "requisitos": [
+    "RF-5"
+  ],
+  "sem_requisito_motivo": null,
+  "criada_em": "06/11/26 13:58",
+  "iniciada_em": "06/11/26 13:58",
+  "commit_base": "52d39e0d363fe0647d212f172cc0e62f65d4a357",
+  "concluida_em": "06/11/26 16:17",
+  "plano": {
+    "muda": [
+      "assets/models/free_kick.xml — definir quat não-identidade nos corpos estáticos (Full Body, femur_l, tibia_l, talus_l, patella_l, humerus_l, ulna_l, humerus_r, ulna_r) para desativar a otimização estática mjSAMEFRAME_ROOT/mjSAMEFRAME_BODY do compilador MuJoCo e permitir rotação postural em tempo de execução.",
+      "src/biomecanica/rig.rs — substituir MjData<Arc<MjModel>> por MjData<Box<MjModel>> (ModelTypeMut seguro), adicionar controle 3D de posição inicial (body_offset), inclinação corporal (body_lean: roll coronal e pitch sagital) e postura atlética de chute na perna de apoio esquerda (femur_l, tibia_l, talus_l, patella_l) e nos braços de equilíbrio (humerus_l, ulna_l, humerus_r, ulna_r), além de KickPreset com 5 presets biomecânicos.",
+      "src/biomecanica/ui.rs — adicionar seção de controles e sliders de Posição & Postura do Corpo (Slider::Stance, Readout::Stance) e botão seletor de Preset de Chute (Action::Preset, Readout::Preset) no painel lateral.",
+      "src/biomecanica/input.rs — adicionar atalho de teclado [V] para alternar presets de pose de chute e atalhos para ajuste contínuo do posicionamento e inclinação corporal.",
+      "docs-mentor/tarefas/abertas/TASK-RF-018.json e .md — registro canônico do plano técnico e narrativa da tarefa."
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "O posicionamento inicial 3D do esqueleto (avanço Y, passada lateral X e altura do quadril Z) e a inclinação corporal (roll lateral e pitch anteroposterior) atualizam a cinemática global do esqueleto e do pé em tempo real na preparação sem avançar o cronômetro.",
+        "teste": "src/biomecanica/rig.rs > biomecanica::rig::tests::posicionamento_e_inclinacao_corporal_deslocam_esqueleto_e_pe"
+      },
+      {
+        "texto": "A seleção e alternância entre os 5 presets de chute (Peito do Pé, Chapa Colocada, Trivela, Cavadinha e Neutra) aplica simultaneamente a posição inicial, a inclinação característica e os ângulos de armação (ready_pose) e terminação (follow_pose).",
+        "teste": "src/biomecanica/rig.rs > biomecanica::rig::tests::presets_de_chute_aplicam_pose_inclinacao_e_posicao"
+      },
+      {
+        "texto": "O reinício do chute (reset) preserva o preset ativo, o posicionamento e a inclinação corporal configurados pelo operador.",
+        "teste": "src/biomecanica/rig.rs > biomecanica::rig::tests::reset_preserva_posicionamento_e_preset_configurados"
+      },
+      {
+        "texto": "O painel de HUD instancia os readouts e sliders de posicionamento/postura corporal e o seletor de preset de chute.",
+        "teste": "src/biomecanica/ui.rs > biomecanica::ui::tests::painel_de_hud_instancia_todos_os_readouts"
+      }
+    ],
+    "pedido_original": "crie uma tarefa pra poder planejar a implementação de: ajustar o posicionamento incial (onde o boneco está), e também a pose inical no boneco(com presets de poses de chute).\n\npois o a posição inical não está tão perto da bola quanto eu gostaria, mas é melhor que isso seja controlavel, e a poso inicial é completamente sem nenhuma inclincação caracteristica de um chute.\n\nA proxima tafefa vai consistir em voce IA, descobrir poses e configurações que gerem um bom chute, comprovando que é possivel fazer um gol realistico.",
+    "solucao_sugerida": "Implementar controles ajustáveis para o posicionamento inicial do esqueleto em relação à bola, controles de inclinação corporal característica de chute e presets de poses iniciais de chute no modo biomecânica, além de deixar registrada a próxima tarefa para descoberta/calibração por IA de configurações que gerem um gol realista.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Mutação direta e segura de body_pos e body_quat da raiz corporal (Full Body) via MjData<Box<MjModel>> (ModelTypeMut) combinada com presets biomecânicos parametrizados (ready_pose, follow_pose, body_offset, body_lean)",
+        "pegaria_o_caso": "Sim. Move e inclina todo o esqueleto MyoSim (pelve, tronco, perna de apoio, perna de chute e linhas de ação muscular) como um sistema biomecânico coeso sem alterar o número de graus de liberdade (nq/nv) nem quebrar o keyframe do MuJoCo.",
+        "custo": "Baixo: zero código unsafe, zero alteração estrutural no XML e atualização imediata via data.forward()."
+      },
+      {
+        "pratica": "Adicionar 6 juntas livres (freejoint ou 3 slide + 3 hinge) na raiz Full Body dentro de assets/models/free_kick.xml",
+        "pegaria_o_caso": "Parcialmente, mas faria o esqueleto inteiro desabar sob a gravidade durante data.step() caso não houvesse atuadores de equilíbrio de corpo inteiro ou restrições de solda dinâmicas.",
+        "custo": "Alto risco de instabilidade numérica e invalidação do vetor qpos do keyframe original."
+      }
+    ],
+    "problema_canonico": "Kinematic Root Placement, Postural Lean Control, and Keyframe Pose Presets in Articulated Biomechanical Simulation (Lees et al., 2010)",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar: além de controlar a posição X/Y/Z e os 7 eixos da perna, incluiremos o controle explícito da inclinação corporal (roll lateral sobre a perna de apoio e pitch anteroposterior do tronco), pois a biomecânica do chute exige inclinação pélvica/troncular de 12° a 20° para liberar o quadril e alinhar o pé com o centro da bola.",
+      "o_que_preocupa": "Garantir que o reset (Backspace) não descarte o posicionamento, a inclinação ou o preset que o usuário acabou de ajustar.",
+      "o_que_existe_pronto_80_porcento": "Trait ModelTypeMut para Box<MjModel> em mujoco-rs 7.0.0 permitindo mutação segura de body_pos_mut e body_quat_mut em tempo de execução."
+    },
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "OpenSim Static Pose & Pelvis Root Offset Controls",
+        "MuJoCo ModelTypeMut Runtime Body Frame Manipulation"
+      ],
+      "motivo_descarte": "Uso direto da API nativa segura de mujoco-rs já integrada ao projeto.",
+      "o_que_resta_construir": "Estruturas KickPreset, parâmetros de postura corporal (body_offset, body_lean) em KickRig e sliders/botões correspondentes no HUD Bevy."
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "Infraestrutura de sliders, readouts e preparação em tempo real em src/biomecanica/rig.rs e src/biomecanica/ui.rs",
+      "custo_estimado": "Extensão localizada em 3 arquivos do módulo src/biomecanica/",
+      "dependencias_ou_infra": "Nenhuma dependência externa adicional",
+      "tempo_substituido": "Evita reescrever o XML de 3.300 linhas ou recalcular keyframes externos"
+    },
+    "impacto": "Módulos src/biomecanica/rig.rs, src/biomecanica/ui.rs e src/biomecanica/input.rs.",
+    "riscos": [
+      "Ao reiniciar o keyframe no MuJoCo, data.reset_keyframe(0) restaura qpos mas mantém body_pos/body_quat do modelo; por isso, reset() deve reaplicar apply_body_transform() e os ângulos do preset ativo de forma determinística."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram posicionamento inicial controlável do boneco e pose inicial com inclinação característica e presets de chute; propomos controles de posição 3D (X, Y, Z) + inclinação corporal (roll e pitch) na raiz Full Body e 5 presets biomecânicos de chute em KickRig com sliders no HUD, sem tocar no solver de física nem adicionar dependências.",
+    "decisoes_aplicaveis": [
+      {
+        "id": "DIR-ADR-003-01",
+        "como_aplica": "Mantém intocado o hand-off pós-impacto para o solver contínuo da bola."
+      }
+    ],
+    "reuso": [
+      {
+        "Artefato": "src/biomecanica/rig.rs (KickRig::preview_preparation)",
+        "Decisão": "estender",
+        "Justificativa": "Centralizar a aplicação do posicionamento/inclinação corporal (apply_body_transform) e dos presets junto à reconstrução polinomial do joelho."
+      },
+      {
+        "Artefato": "src/biomecanica/ui.rs (slider, action, value_label)",
+        "Decisão": "reusar",
+        "Justificativa": "Reaproveitar os widgets nativos do painel lateral com rolagem vertical para expor o seletor de preset e os 5 sliders de posição/inclinação."
+      }
+    ],
+    "habilidades_execucao": [
+      "bevy-articulated-mechanics",
+      "port-oop-to-bevy-ecs",
+      "test-design"
+    ],
+    "avaliacao": {
+      "planejamento": {
+        "ambiguidade": "baixa",
+        "Novidade": "baixa",
+        "risco_arquitetural": "baixo",
+        "superficie_integracao": "pequena",
+        "perfil_recomendado": "padrao",
+        "effort_recomendado": "medio"
+      },
+      "execucao": {
+        "ambiguidade": "baixa",
+        "Novidade": "baixa",
+        "risco_arquitetural": "baixo",
+        "superficie_integracao": "pequena",
+        "perfil_recomendado": "padrao",
+        "effort_recomendado": "medio"
+      }
+    },
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "misto",
+      "porque_nao_automatizado": "A postura biomecânica, a inclinação do tronco/pelve e a proximidade visual do pé em relação à bola exigem inspeção visual na cena 3D além dos testes automatizados de cinemática.",
+      "roteiro": "1. Executar cargo run -- --biomecanica. 2. Observar a nova postura padrão (Peito do Pé · Potência) já posicionada mais próxima da bola e com inclinação lateral característica. 3. Pressionar [V] ou clicar no botão de Preset para alternar entre Peito do Pé, Chapa Colocada, Trivela, Cavadinha e Neutra. 4. Ajustar os sliders de Posição & Postura (Avanço, Lateral, Altura, Inclinação Lateral e Tronco) e verificar o deslocamento e inclinação do esqueleto em tempo real. 5. Liberar o chute com [Espaço] e reiniciar com [Backspace], verificando que a posição e o preset são preservados.",
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 1.79s",
+      "executado_em": "06/11/26 16:04",
+      "commit_execucao": "52d39e0d363fe0647d212f172cc0e62f65d4a357",
+      "arvore_hash": "283f582b4bb2fdfe1dee9bc0a3d5dd0885e9ef70",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-018-tipos-1793991842098.log",
+      "chave_cache": "8099eb8583e8c9ec08927b7befd0828a90d449f2c66f68aeb62c2cbcdce69a2e",
+      "digest_insumos": "283f582b4bb2fdfe1dee9bc0a3d5dd0885e9ef70",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 1.32s",
+      "executado_em": "06/11/26 16:04",
+      "commit_execucao": "52d39e0d363fe0647d212f172cc0e62f65d4a357",
+      "arvore_hash": "283f582b4bb2fdfe1dee9bc0a3d5dd0885e9ef70",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-018-lint-1793991844598.log",
+      "chave_cache": "df77e558af6e8eb108e3c8e9f093ab1f398252254cd2fd83ab3a63f197ced346",
+      "digest_insumos": "283f582b4bb2fdfe1dee9bc0a3d5dd0885e9ef70",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 129 tests\ntest biomecanica::flight::tests::aerodinamica_aplica_arrasto_e_magnus_com_decaimento ... ok\ntest biomecanica::flight::tests::reinicio_restaura_rig_e_voo_aerodinamico ... ok\n... [130 linhas omitidas] ...\n   Compiling sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `test` profile [optimized + debuginfo] target(s) in 3.94s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-635c428e53cd9c4a)",
+      "executado_em": "06/11/26 16:04",
+      "commit_execucao": "52d39e0d363fe0647d212f172cc0e62f65d4a357",
+      "arvore_hash": "283f582b4bb2fdfe1dee9bc0a3d5dd0885e9ef70",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-018-testes-1793991861506.log",
+      "chave_cache": "58e54fa8cb39e278f16d6f6dedb5e47a17ddf9859bffd847744dffa7be5f39c5",
+      "digest_insumos": "283f582b4bb2fdfe1dee9bc0a3d5dd0885e9ef70",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 7.56s",
+      "executado_em": "06/11/26 16:04",
+      "commit_execucao": "52d39e0d363fe0647d212f172cc0e62f65d4a357",
+      "arvore_hash": "283f582b4bb2fdfe1dee9bc0a3d5dd0885e9ef70",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-018-build-1793991870276.log",
+      "chave_cache": "ac22bdc88a7bfa045b97b889294ae9a798ac422198f3adbbba9adbb4769f94f8",
+      "digest_insumos": "283f582b4bb2fdfe1dee9bc0a3d5dd0885e9ef70",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Validado em cena 3D (cargo run -- --biomecanica): posicionamento inicial controlável do esqueleto (X/Y/Z), inclinação corporal (roll/pitch), postura atlética da perna de apoio esquerda e braços fletidos em contrabalanço, além de alternância entre os 5 presets de chute.",
+      "executado_em": "06/11/26 16:16",
+      "commit_execucao": "52d39e0d363fe0647d212f172cc0e62f65d4a357",
+      "arvore_hash": "283f582b4bb2fdfe1dee9bc0a3d5dd0885e9ef70",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "06/11/26 16:16",
+  "validacao_motivo": "Validado em cena 3D (cargo run -- --biomecanica): posicionamento inicial controlável do esqueleto (X/Y/Z), inclinação corporal (roll/pitch), postura atlética da perna de apoio esquerda e braços fletidos em contrabalanço, além de alternância entre os 5 presets de chute.",
+  "tarefas_geradas": [
+    "TASK-RF-019"
+  ],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-11-06--16h17--TASK-RF-018--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "06/11/26 16:16",
+    "commit_base": "52d39e0d363fe0647d212f172cc0e62f65d4a357",
+    "digest_do_codigo": "3a80ba8ec84d055093494cd1050a3e70f22daf82a1daa1134ac85378d8455150",
+    "duracao_ms": 35,
+    "linhas_adicionadas": 504,
+    "arquivos": [
+      "assets/models/free_kick.xml",
+      "src/biomecanica/input.rs",
+      "src/biomecanica/rig.rs",
+      "src/biomecanica/ui.rs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:port-oop-to-bevy-ecs",
+      "padrao:rust",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "assets/models/free_kick.xml, src/biomecanica/rig.rs, src/biomecanica/ui.rs, src/biomecanica/input.rs",
+    "achados": []
+  }
+}

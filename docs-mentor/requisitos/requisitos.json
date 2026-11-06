@@ -121,11 +121,12 @@
       "TASK-RF-016",
       "TASK-RF-017",
       "TASK-RF-012",
-      "TASK-CHORE-006"
+      "TASK-CHORE-006",
+      "TASK-RF-018"
     ],
     "adr": null,
     "criado_em": "01/11/26 19:40",
-    "implementado_em": "05/11/26 19:09",
+    "implementado_em": "06/11/26 16:17",
     "pendente_de_validacao": false
   }
 ]

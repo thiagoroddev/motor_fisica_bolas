@@ -245,7 +245,7 @@
   <worldbody>
     <geom name="floor" size="0 0 0.125" type="plane" group="2" friction="1 0.1 0.1" rgba="0.8 0.9 0.8 1" material="MatPlane" contype="0" conaffinity="0" />
     <light castshadow="false" pos="0 0 10.3" cutoff="1000" diffuse="1.5 1.5 1.5" specular="0.1 0.1 0.1" type="directional" />
-    <body name="Full Body" pos="-0.025 0.1 1">
+    <body name="Full Body" pos="-0.025 0.1 1" quat="0.99999988 0.0003 0.0003 0.0003">
       <site name="torso_root_attach" size="0.01" />
       <body name="sacrum" childclass="myotorso" quat="0.5 0.5 -0.5 -0.5">
         <inertial pos="0 0 0" quat="0.707107 0 0 0.707107" mass="7.486" diaginertia="0.08 0.075 0.03" />
@@ -1056,7 +1056,7 @@
                                         <inertial pos="0 0 0" mass="0.001" diaginertia="1 1 1" />
                                         <body name="humphant1_r">
                                           <inertial pos="0 0 0" mass="0.001" diaginertia="1 1 1" />
-                                          <body name="humerus_r">
+                                          <body name="humerus_r" quat="0.99999988 0.0003 0.0003 0.0003">
                                             <inertial pos="0.018064 -0.140141 -0.012746" quat="0.407851 0.343714 -0.567755 0.627034" mass="1.99757" diaginertia="0.0128576 0.0121576 0.00239265" />
                                             <geom name="humerus_r" pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="humerus_r" contype="0" conaffinity="0" />
                                             <geom name="humerus_coll_r" class="myoarm_coll" size="0.042 0.14" pos="0 -0.13 0" quat="0.707107 0.707107 0 0" material="MatSkin" contype="0" conaffinity="0" />
@@ -1223,7 +1223,7 @@
                                             <site name="Bicep_marker_r" class="myoarm_marker" pos="0.01591 -0.181 -0.00553" />
                                             <site name="Elbow_Lateral_marker_r" class="myoarm_marker" pos="0.00509 -0.2806 0.02884" />
                                             <site name="Elbow_Medial_marker_r" class="myoarm_marker" pos="-0.00407 -0.2844 -0.05408" />
-                                            <body name="ulna_r" childclass="myoarm_elbow" pos="0.0061 -0.2904 -0.0123">
+                                            <body name="ulna_r" childclass="myoarm_elbow" pos="0.0061 -0.2904 -0.0123" quat="0.99999988 0.0003 0.0003 0.0003">
                                               <inertial pos="0.00971783 -0.0959509 0.024286" quat="0.792048 0.609078 0.0156735 0.0379256" mass="1.1053" diaginertia="0.00543663 0.00523521 0.001" />
                                               <geom name="ulna_r" pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="ulna_r" contype="0" conaffinity="0" />
                                               <geom name="PQ2_cylinder" class="myoarm_wrap" size="0.007 0.05" pos="-0.0012 -0.2092 0.0428" quat="0.540392 0.481982 -0.422482 0.545141" type="cylinder" contype="0" conaffinity="0" />
@@ -1809,7 +1809,7 @@
                                         <inertial pos="0 0 0" mass="0.001" diaginertia="1 1 1" />
                                         <body name="humphant1_l">
                                           <inertial pos="0 0 0" mass="0.001" diaginertia="1 1 1" />
-                                          <body name="humerus_l">
+                                          <body name="humerus_l" quat="0.99999988 0.0003 0.0003 0.0003">
                                             <inertial pos="0.018064 -0.140141 0.012746" quat="0.407851 -0.343714 0.567755 0.627034" mass="1.99757" diaginertia="0.0128576 0.0121576 0.00239265" />
                                             <geom name="humerus_l" pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="humerus_l" contype="0" conaffinity="0" />
                                             <geom name="humerus_coll_l" class="myoarm_coll" size="0.042 0.14" pos="0 -0.13 0" quat="0.707107 -0.707107 0 0" contype="0" conaffinity="0" />
@@ -1976,7 +1976,7 @@
                                             <site name="Bicep_marker_l" class="myoarm_marker" pos="0.01591 -0.181 0.00553" />
                                             <site name="Elbow_Lateral_marker_l" class="myoarm_marker" pos="0.00509 -0.2806 -0.02884" />
                                             <site name="Elbow_Medial_marker_l" class="myoarm_marker" pos="-0.00407 -0.2844 0.05408" />
-                                            <body name="ulna_l" childclass="myoarm_elbow" pos="0.0061 -0.2904 0.0123">
+                                            <body name="ulna_l" childclass="myoarm_elbow" pos="0.0061 -0.2904 0.0123" quat="0.99999988 0.0003 0.0003 0.0003">
                                               <inertial pos="0.00971783 -0.0959509 -0.024286" quat="0.792048 -0.609078 -0.0156735 0.0379256" mass="1.1053" diaginertia="0.00543663 0.00523521 0.001" />
                                               <geom name="ulna_l" pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="ulna_l" contype="0" conaffinity="0" />
                                               <geom name="PQ2_cylinder_l" class="myoarm_wrap" size="0.007 0.05" pos="-0.0012 -0.2092 -0.0428" quat="0.540392 -0.481982 0.422482 0.545141" type="cylinder" contype="0" conaffinity="0" />
@@ -2819,7 +2819,7 @@
                 <site name="vasmed-P4_r" pos="0.005 0.0025 -0.0085" />
               </body>
             </body>
-            <body name="femur_l" pos="-0.056276 -0.07849 -0.07726">
+            <body name="femur_l" pos="-0.056276 -0.07849 -0.07726" quat="0.99999988 0.0003 0.0003 0.0003">
               <inertial pos="0 -0.195 0.0005" quat="0.7062 -0.708013 0 0" mass="8.4" diaginertia="0.1694 0.1694 0.0245269" />
               <geom name="femur1_col_l" class="myolegs_coll" size="0.08 0.100031" pos="0 -0.1 -0.0175" quat="0.698215 -0.715888 0 0" mass="0" contype="0" conaffinity="0" />
               <geom name="femur2_col_l" class="myolegs_coll" size="0.067 0.0951315" pos="0 -0.295 -0.01" quat="0.688274 -0.725451 0 0" mass="0" contype="0" conaffinity="0" />
@@ -2885,7 +2885,7 @@
               <site name="AMmid_at_femshaft_site_addmagMid_l" pos="-0.0100694 -0.108641 -0.0230602" />
               <site name="AMdist_at_femshaft_site_addmagDist_l" pos="0.0146959 -0.298529 -0.0158276" />
               <site name="AMisch_at_condyles_site_addmagIsch_l" pos="-0.0360341 -0.49032 0.0446456" />
-              <body name="tibia_l" pos="-4.6e-07 -0.404425 0.00126526">
+              <body name="tibia_l" pos="-4.6e-07 -0.404425 0.00126526" quat="0.99999988 0.0003 0.0003 0.0003">
                 <inertial pos="-0.005 -0.175 -0.0025" quat="0.712137 -0.701754 0.0200501 0" mass="3.8" diaginertia="0.0771589 0.0771589 0.00690387" />
                 <geom name="tibia1_col_l" class="myolegs_coll" size="0.056 0.0701895" pos="-0.005 -0.07 -0.00125" quat="0.713375 -0.699001 0.0499287 0" mass="0" contype="0" conaffinity="0" />
                 <geom name="tibia2_col_l" class="myolegs_coll" size="0.048 0.105007" pos="-0.01 -0.245 -0.00375" quat="0.711303 -0.702886 0 0" mass="0" contype="0" conaffinity="0" />
@@ -2948,7 +2948,7 @@
                 <site name="SM_at_condyles_site_semimem_l" pos="-0.0387876 -0.035171 0.0182577" />
                 <site name="ST_at_condyles_site_semiten_l" pos="-0.0428471 -0.0468901 0.0181631" />
                 <site name="BF_at_gastroc_site_bfsh_l" pos="-0.0687049 -0.0256284 -0.0426731" />
-                <body name="talus_l" pos="-0.01 -0.4 0">
+                <body name="talus_l" pos="-0.01 -0.4 0" quat="0.99999988 0.0003 0.0003 0.0003">
                   <geom name="talus_l" quat="1 0 0 0" type="mesh" mesh="l_talus" contype="0" conaffinity="0" />
                   <site name="ankle_l" class="myolegs_marker" />
                   <site name="AJC_l" />
@@ -3007,7 +3007,7 @@
                   </body>
                 </body>
               </body>
-              <body name="patella_l" pos="-0.00809 -0.40796 0">
+              <body name="patella_l" pos="-0.00809 -0.40796 0" quat="0.99999988 0.0003 0.0003 0.0003">
                 <geom name="patella_l" quat="1 0 0 0" type="mesh" mesh="l_patella" contype="0" conaffinity="0" />
                 <site name="recfem-P2_l" pos="0.01 0.049 -0.0007" />
                 <site name="recfem-P3_l" pos="0.0121 0.0437 0.001" />

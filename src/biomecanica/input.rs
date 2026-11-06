@@ -30,6 +30,14 @@ pub fn keyboard(
     if keys.just_pressed(KeyCode::KeyP) {
         *style = style.next();
     }
+    if keys.just_pressed(KeyCode::KeyV) {
+        rig.next_preset();
+        if rig.preparing
+            && let Some(ref mut f) = flight
+        {
+            f.reset(rig.ball_position());
+        }
+    }
     if keys.just_pressed(KeyCode::KeyN) && !rig.playing {
         rig.single_step();
     }
@@ -86,6 +94,12 @@ pub fn keyboard(
         let direction = i32::from(keys.pressed(*positive)) - i32::from(keys.pressed(*negative));
         rig.adjust_axis(i, direction as f64 * rate);
     }
+
+    let pos_rate = 0.25 * dt;
+    let forward_dir = i32::from(keys.pressed(KeyCode::KeyK)) - i32::from(keys.pressed(KeyCode::KeyI));
+    rig.adjust_stance(0, forward_dir as f64 * pos_rate);
+    let lateral_dir = i32::from(keys.pressed(KeyCode::KeyL)) - i32::from(keys.pressed(KeyCode::KeyO));
+    rig.adjust_stance(1, lateral_dir as f64 * pos_rate);
 
     if keys.pressed(KeyCode::BracketLeft) {
         rig.time_scale = (rig.time_scale - dt * 0.15).max(0.02);
