@@ -407,7 +407,7 @@ pub fn update_ui(
                     "Controle manual   [Tab]".into()
                 }
             }
-            Readout::Footwear => format!("Calçado: {}   [P]", style.label()),
+            Readout::Footwear => format!("Visual do pé: {}   [P]", style.label()),
             Readout::Muscles => format!(
                 "{} trajetos musculares   [M]",
                 if view.muscles { "Ocultar" } else { "Mostrar" }
@@ -570,5 +570,13 @@ pub mod tests {
         assert!(telemetry_str.contains("TEMPO SIMULADO"));
         assert!(telemetry_str.contains("VELOCIDADE DA BOLA"));
         assert!(telemetry_str.contains("assistido"));
+    }
+
+    #[test]
+    pub fn alternancia_de_visualizacao_do_calcado_reflete_no_readout() {
+        let style = FootwearStyle::default();
+        assert_eq!(style.label(), "Chuteira Anatômica");
+        let next_style = style.next();
+        assert_eq!(next_style.label(), "Esqueleto Puro");
     }
 }

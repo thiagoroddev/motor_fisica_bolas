@@ -13,7 +13,7 @@ use flight::{step_aerodynamic_flight, AerodynamicFlight};
 use input::{keyboard, simulate};
 use rig::KickRig;
 use ui::{buttons, set_ui_font, setup_ui, sliders, update_ui};
-use visual::{draw_annotations, setup_scene, sync_footwear, sync_geometry, FootwearStyle};
+use visual::{draw_annotations, setup_scene, sync_geometry, update_footwear_visibility, FootwearStyle};
 
 pub fn run() {
     let rig = KickRig::load().expect("Não foi possível carregar assets/models/free_kick.xml");
@@ -49,7 +49,7 @@ pub fn run() {
                 simulate,
                 step_aerodynamic_flight,
                 sync_geometry,
-                sync_footwear,
+                update_footwear_visibility,
                 orbit_camera,
                 draw_annotations,
                 update_ui,

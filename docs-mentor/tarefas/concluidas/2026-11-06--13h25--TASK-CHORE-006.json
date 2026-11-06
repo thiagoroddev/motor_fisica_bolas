@@ -1,0 +1,205 @@
+{
+  "id": "TASK-CHORE-006",
+  "revisao_incremental_requerida": false,
+  "tipo": "CHORE",
+  "titulo": "Remover calçado 3D e canela espúria no modo biomecânica restaurando anatomia fiel",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "M"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [
+    "RF-5"
+  ],
+  "sem_requisito_motivo": null,
+  "criada_em": "06/11/26 12:49",
+  "iniciada_em": "06/11/26 12:49",
+  "commit_base": "02cb4866ed91a9f4b62fd04b14b35c607b88eea5",
+  "concluida_em": "06/11/26 13:25",
+  "plano": {
+    "muda": [
+      "src/biomecanica/visual.rs — remoção dos modelos GLTF externos desarticulados e da canela cilíndrica cinza espúria, restaurando os ossos anatômicos destacados e as formas funcionais da chuteira que dobram com os dedos.",
+      "src/biomecanica/ui.rs — ajuste do readout e ação de calçado para alternar entre Chuteira Anatômica e Esqueleto Puro.",
+      "src/biomecanica/mod.rs — remoção do sistema sync_footwear da cadeia de execução do Bevy.",
+      "src/main.rs — tolerância a sufixos na flag CLI --biomecanica e documentação na ajuda.",
+      "docs-mentor/tarefas/abertas/TASK-CHORE-006.json e .md — documentação canônica do plano e desfecho."
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "O modelo visual GLTF externo com cilindro cinza (canela) e sapato deslocado é completamente removido da cena 3D.",
+        "teste": "src/biomecanica/visual.rs > biomecanica::visual::tests::calcado_externo_e_canela_espuria_sao_removidos_da_cena"
+      },
+      {
+        "texto": "As formas funcionais anatômicas da chuteira no pé direito acompanham as articulações do calcâneo e dedos sem flutuar ao lado.",
+        "teste": "src/biomecanica/visual.rs > biomecanica::visual::tests::formas_funcionais_da_chuteira_articulam_com_o_pe"
+      },
+      {
+        "texto": "A alternância de modo via tecla P ou botão de HUD alterna a visibilidade das formas de calçado sem quebrar o estado do rig.",
+        "teste": "src/biomecanica/ui.rs > biomecanica::ui::tests::alternancia_de_visualizacao_do_calcado_reflete_no_readout"
+      },
+      {
+        "texto": "A suíte completa de testes unitários permanece 100% verde e o linter clippy passa sem advertências.",
+        "teste": "cargo test"
+      }
+    ],
+    "pedido_original": "o sapato está ao lado do pé, se não consegue colocar como se estivesse calçando o sapato, remova o sapato (e a 'canela') -> 1 (Remoção limpa)",
+    "solucao_sugerida": "Remover o sapato GLB e o cilindro cinza de 'canela', restaurando a fidelidade anatômica do esqueleto MyoSim do projeto original.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Remoção do asset externo desacoplado e restauração das geometrias anatômicas do esqueleto",
+        "pegaria_o_caso": "Sim, elimina a deformação visual, remove a canela artificial que colidia com a tíbia e restaura a articulação completa dos dedos.",
+        "custo": "Nenhum, simplifica a base de código e elimina overhead de rendering de nós desnecessários."
+      },
+      {
+        "pratica": "Rigging/Skinning de malha de sapato sobre os 3 ossos do pé",
+        "pegaria_o_caso": "Exigiria rig com pesos de vértice para deformação de metatarsos, desnecessário para o propósito de simulação biomecânica.",
+        "custo": "Alto custo de modelagem 3D externa para ganho marginal."
+      }
+    ],
+    "problema_canonico": "Anatomical Multi-body Skeleton Mesh Cleanup & Uncoupled Asset Removal",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar: a remoção limpa do sapato torto e da canela espúria é a decisão mais correta e elegante.",
+      "o_que_preocupa": "Garantir que a alternância visual no HUD e tecla P continue fluida e sem quebrar os testes existentes.",
+      "o_que_existe_pronto_80_porcento": "As geometrias funcionais boot_heel_r, boot_instep_r e boot_toe_r já existem e estão acopladas diretamente no MuJoCo."
+    },
+    "impacto": "Módulos src/biomecanica/visual.rs, ui.rs, mod.rs e main.rs.",
+    "riscos": [
+      "Nenhum risco técnico identificado; trata-se de simplificação e limpeza visual."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram para remover o sapato flutuante e a canela cinza; propomos a limpeza direta do nó desacoplado mantendo a anatomia nativa funcional.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": null,
+      "roteiro": null,
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 1.34s",
+      "executado_em": "06/11/26 12:56",
+      "commit_execucao": "02cb4866ed91a9f4b62fd04b14b35c607b88eea5",
+      "arvore_hash": "1a9dd289f45cadc9b418d94633149c3fdb7b21d8",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-CHORE-006-tipos-1793980574271.log",
+      "chave_cache": "e558d85f8201540ece997a513dee9fca2911b4b97ebe4e7885f3d221e95c4a3f",
+      "digest_insumos": "1a9dd289f45cadc9b418d94633149c3fdb7b21d8",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.21s",
+      "executado_em": "06/11/26 12:56",
+      "commit_execucao": "02cb4866ed91a9f4b62fd04b14b35c607b88eea5",
+      "arvore_hash": "cd57eb587458336377b3a301cb5b33b7e0a23cbd",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-CHORE-006-lint-1793980575573.log",
+      "chave_cache": "9bf3e7dd28fb327e63f03ea9af26ac956a4ecd66ccbc9d581653f4665ab7b75b",
+      "digest_insumos": "cd57eb587458336377b3a301cb5b33b7e0a23cbd",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 126 tests\ntest biomecanica::flight::tests::aerodinamica_aplica_arrasto_e_magnus_com_decaimento ... ok\ntest biomecanica::flight::tests::quique_no_gramado_conserva_limites_de_energia_fifa ... ok\n... [126 linhas omitidas] ...\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.21s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-635c428e53cd9c4a)",
+      "executado_em": "06/11/26 12:56",
+      "commit_execucao": "02cb4866ed91a9f4b62fd04b14b35c607b88eea5",
+      "arvore_hash": "cd57eb587458336377b3a301cb5b33b7e0a23cbd",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-CHORE-006-testes-1793980578619.log",
+      "chave_cache": "23856811e7f5a33b1708d4c78e918d94c9c8f513b936bdba7f90da39fedffbac",
+      "digest_insumos": "cd57eb587458336377b3a301cb5b33b7e0a23cbd",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 9.54s",
+      "executado_em": "06/11/26 12:56",
+      "commit_execucao": "02cb4866ed91a9f4b62fd04b14b35c607b88eea5",
+      "arvore_hash": "cd57eb587458336377b3a301cb5b33b7e0a23cbd",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-CHORE-006-build-1793980589236.log",
+      "chave_cache": "36169034d493a6b272432a37e23f907b096a093f8201913f0d31616f09f01c90",
+      "digest_insumos": "cd57eb587458336377b3a301cb5b33b7e0a23cbd",
+      "vermelho_dispensado": null
+    }
+  },
+  "achados": [],
+  "validacao": "nao_requer",
+  "validado_em": null,
+  "validacao_motivo": "Perfil enxuto: validação manual aconselhada, sem bloqueio para esta mudança.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-11-06--13h25--TASK-CHORE-006--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "06/11/26 12:57",
+    "commit_base": "02cb4866ed91a9f4b62fd04b14b35c607b88eea5",
+    "digest_do_codigo": "f0e12da5d197a8c6f99abc0ed57fb9d6c7457e951e2a432b9febe6e055438b38",
+    "duracao_ms": 34,
+    "linhas_adicionadas": 49,
+    "arquivos": [
+      "src/biomecanica/mod.rs",
+      "src/biomecanica/ui.rs",
+      "src/biomecanica/visual.rs",
+      "src/main.rs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:bevy-procedural-shaders",
+      "habilidade:port-oop-to-bevy-ecs",
+      "padrao:rust",
+      "padrao:bevy",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "src/biomecanica/visual.rs, src/biomecanica/ui.rs, src/biomecanica/mod.rs, src/main.rs",
+    "achados": []
+  }
+}

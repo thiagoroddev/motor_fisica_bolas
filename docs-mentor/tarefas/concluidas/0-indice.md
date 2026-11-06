@@ -4,10 +4,11 @@
 
 Historico completo por mes: [2026-11](./0-indice-2026-11.md) · [2026-10](./0-indice-2026-10.md)
 
-As 26 mais recentes, da mais nova para a mais antiga.
+As 27 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
+| 06/11/26 13:25 | [`TASK-CHORE-006`](./2026-11-06--13h25--TASK-CHORE-006--estudo-humano.md) | CHORE | Remover calçado 3D e canela espúria no modo biomecânica restaurando anatomia fiel | - | concluida | nao_requer |
 | 05/11/26 19:09 | [`TASK-RF-012`](./2026-11-05--19h09--TASK-RF-012--estudo-humano.md) | RF | Estúdio biomecânico MyoSim com perna multi-articulada de 7 eixos, calçado 3D e física aerodinâmica | - | concluida | nao_requer |
 | 05/11/26 19:08 | [`TASK-RF-017`](./2026-11-05--19h08--TASK-RF-017--estudo-humano.md) | RF | Acoplamento do impacto ao solver contínuo de aerodinâmica a 240 Hz | 5/5 de TASK-RF-012 | concluida | nao_requer |
 | 04/11/26 19:35 | [`TASK-RF-016`](./2026-11-04--19h35--TASK-RF-016--estudo-humano.md) | RF | Calçado 3D anatômico sobreposto aos ossos do pé | 4/5 de TASK-RF-012 | concluida | aprovado |

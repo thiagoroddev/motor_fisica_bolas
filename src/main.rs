@@ -294,6 +294,8 @@ fn main() {
         println!("      Abre a bancada de impacto: quadra de futsal com gols e carrinho RC dirigivel.");
         println!("  --falta");
         println!("      Abre o modo cobranca de falta com chuteira anatomica, mira 3D e fisica continua.");
+        println!("  --biomecanica");
+        println!("      Abre o laboratorio de chutes com esqueleto MyoSim, perna multi-articulada e calcado 3D.");
         println!("  Sem argumentos: Inicia a interface grafica interativa 3D Bevy.");
         println!("Atalhos interativos no teclado para IA e Usuarios:");
         println!("  [F11] Dispara a bateria de calibracao de IA e salva o relatorio.");
@@ -312,7 +314,7 @@ fn main() {
         return;
     }
 
-    if args.iter().any(|a| a == "--biomecanica") {
+    if args.iter().any(|a| a.starts_with("--biomecanica")) {
         biomecanica::run();
         return;
     }
