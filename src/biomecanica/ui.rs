@@ -2,7 +2,7 @@
 
 use super::{
     camera::ViewState,
-    flight::AerodynamicFlight,
+    flight::{AerodynamicFlight, GoalOutcome},
     rig::{KickRig, AXIS_LABELS, STANCE_LABELS},
     visual::{FootwearStyle, MINT, MUTED, PANEL, WHITE},
 };
@@ -45,6 +45,7 @@ pub enum Readout {
     Speed,
     Rate,
     Status,
+    GoalStatus,
     Telemetry,
     Play,
     Mode,
@@ -81,9 +82,9 @@ pub fn slider(parent: &mut ChildSpawnerCommands, kind: Slider) {
         .spawn((
             Node {
                 width: percent(100),
-                height: px(12),
-                border_radius: BorderRadius::all(px(6)),
-                margin: UiRect::top(px(7)),
+                height: px(9),
+                border_radius: BorderRadius::all(px(5)),
+                margin: UiRect::top(px(4)),
                 ..default()
             },
             BackgroundColor(Color::srgb(0.11, 0.18, 0.20)),
@@ -95,7 +96,7 @@ pub fn slider(parent: &mut ChildSpawnerCommands, kind: Slider) {
                 Node {
                     width: percent(50),
                     height: percent(100),
-                    border_radius: BorderRadius::all(px(6)),
+                    border_radius: BorderRadius::all(px(5)),
                     ..default()
                 },
                 BackgroundColor(MINT),
@@ -118,8 +119,8 @@ pub fn action(
             kind,
             Node {
                 width: percent(100),
-                padding: UiRect::axes(px(10), px(9)),
-                margin: UiRect::top(px(7)),
+                padding: UiRect::axes(px(10), px(6)),
+                margin: UiRect::top(px(5)),
                 border_radius: BorderRadius::all(px(5)),
                 justify_content: JustifyContent::Center,
                 ..default()
@@ -132,9 +133,9 @@ pub fn action(
         ))
         .with_children(|p| {
             if let Some(tag) = readout {
-                value_label(p, tag, 14., WHITE);
+                value_label(p, tag, 13., WHITE);
             } else {
-                label(p, title, 14., WHITE);
+                label(p, title, 13., WHITE);
             }
         });
 }
@@ -144,81 +145,94 @@ pub fn setup_ui(mut commands: Commands) {
     commands
         .spawn(Node {
             position_type: PositionType::Absolute,
-            left: px(24),
-            top: px(22),
+            left: px(20),
+            top: px(16),
             flex_direction: FlexDirection::Column,
-            row_gap: px(5),
+            row_gap: px(3),
             ..default()
         })
         .with_children(|p| {
-            label(p, "BIOMECÂNICA  /  LAB 01", 12., MINT);
-            label(p, "O chute, sob seu controle.", 29., WHITE);
+            label(p, "BIOMECÂNICA  /  LAB 01", 11., MINT);
+            label(p, "O chute, sob seu controle.", 23., WHITE);
             label(
                 p,
                 "Perna direita · anatomia MyoSim · contato físico MuJoCo",
-                14.,
+                12.,
                 MUTED,
             );
         });
 
-    // 2. Painel Lateral Esquerdo (Articulações, Sliders e Controles de Simulação)
+    // 2. Painel Lateral Esquerdo (Posição, Postura e Articulações)
     commands
         .spawn((
             Node {
                 position_type: PositionType::Absolute,
                 left: px(20),
-                top: px(116),
-                bottom: px(18),
-                width: px(316),
-                padding: UiRect::all(px(18)),
+                top: px(86),
+                width: px(304),
+                padding: UiRect::all(px(14)),
                 flex_direction: FlexDirection::Column,
                 border_radius: BorderRadius::all(px(10)),
-                overflow: Overflow::scroll_y(),
                 ..default()
             },
             BackgroundColor(PANEL),
         ))
         .with_children(|p| {
-            label(p, "00   POSIÇÃO & POSTURA", 12., MINT);
+            label(p, "00   POSIÇÃO & POSTURA", 11., MINT);
             action(p, Action::Preset, "", Some(Readout::Preset), false);
             for (i, name) in STANCE_LABELS.iter().enumerate() {
                 p.spawn(Node {
                     flex_direction: FlexDirection::Column,
-                    margin: UiRect::top(px(11)),
+                    margin: UiRect::top(px(7)),
                     flex_shrink: 0.,
                     ..default()
                 })
                 .with_children(|r| {
-                    value_label(r, Readout::Stance(i), 13., WHITE);
+                    value_label(r, Readout::Stance(i), 12., WHITE);
                     slider(r, Slider::Stance(i));
                     let _ = name;
                 });
             }
             p.spawn(Node {
-                margin: UiRect::top(px(20)),
+                margin: UiRect::top(px(14)),
                 ..default()
             })
-            .with_children(|r| label(r, "01   ARTICULAÇÕES", 12., MINT));
-            label(p, "1-7 selecionam | setas ajustam", 12., MUTED);
-            value_label(p, Readout::PreparationHint, 12., MUTED);
+            .with_children(|r| label(r, "01   ARTICULAÇÕES", 11., MINT));
+            label(p, "1-7 selecionam | setas ajustam", 11., MUTED);
+            value_label(p, Readout::PreparationHint, 11., MUTED);
             for (i, name) in AXIS_LABELS.iter().enumerate() {
                 p.spawn(Node {
                     flex_direction: FlexDirection::Column,
-                    margin: UiRect::top(px(13)),
+                    margin: UiRect::top(px(7)),
                     flex_shrink: 0.,
                     ..default()
                 })
                 .with_children(|r| {
-                    value_label(r, Readout::Axis(i), 13., WHITE);
+                    value_label(r, Readout::Axis(i), 12., WHITE);
                     slider(r, Slider::Axis(i));
                     let _ = name;
                 });
             }
-            p.spawn(Node {
-                margin: UiRect::top(px(22)),
+        });
+
+    // 3. Painel Lateral Direito (Tempo & Movimento + Leitura do Chute)
+    commands
+        .spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                right: px(20),
+                top: px(16),
+                width: px(284),
+                padding: UiRect::all(px(14)),
+                flex_direction: FlexDirection::Column,
+                row_gap: px(6),
+                border_radius: BorderRadius::all(px(10)),
                 ..default()
-            })
-            .with_children(|r| label(r, "02   TEMPO & MOVIMENTO", 12., MINT));
+            },
+            BackgroundColor(PANEL),
+        ))
+        .with_children(|p| {
+            label(p, "02   TEMPO & MOVIMENTO", 11., MINT);
             for (tag, kind) in [
                 (Readout::Scale, Slider::SlowMotion),
                 (Readout::Speed, Slider::SwingSpeed),
@@ -226,12 +240,12 @@ pub fn setup_ui(mut commands: Commands) {
             ] {
                 p.spawn(Node {
                     flex_direction: FlexDirection::Column,
-                    margin: UiRect::top(px(13)),
+                    margin: UiRect::top(px(4)),
                     flex_shrink: 0.,
                     ..default()
                 })
                 .with_children(|r| {
-                    value_label(r, tag, 13., WHITE);
+                    value_label(r, tag, 12., WHITE);
                     slider(r, kind);
                 });
             }
@@ -245,39 +259,20 @@ pub fn setup_ui(mut commands: Commands) {
             );
             action(p, Action::Mode, "", Some(Readout::Mode), false);
             action(p, Action::Footwear, "", Some(Readout::Footwear), false);
-        });
 
-    // 3. Painel Lateral Direito (Telemetria, Métricas e Câmera)
-    commands
-        .spawn((
-            Node {
-                position_type: PositionType::Absolute,
-                right: px(20),
-                top: px(116),
-                width: px(238),
-                padding: UiRect::all(px(18)),
-                flex_direction: FlexDirection::Column,
-                row_gap: px(12),
-                border_radius: BorderRadius::all(px(10)),
+            p.spawn(Node {
+                margin: UiRect::top(px(8)),
                 ..default()
-            },
-            BackgroundColor(PANEL),
-        ))
-        .with_children(|p| {
-            label(p, "03   LEITURA DO CHUTE", 12., MINT);
-            value_label(p, Readout::Status, 21., WHITE);
-            value_label(p, Readout::Telemetry, 14., MUTED);
+            })
+            .with_children(|r| label(r, "03   LEITURA DO CHUTE", 11., MINT));
+            value_label(p, Readout::Status, 17., WHITE);
+            value_label(p, Readout::GoalStatus, 13., MINT);
+            value_label(p, Readout::Telemetry, 12., MUTED);
             action(p, Action::Muscles, "", Some(Readout::Muscles), false);
             action(p, Action::Camera, "Trocar câmera   [C]", None, false);
             label(
                 p,
-                "Verde: perna controlada\nCoral: trajetos musculares\nÂmbar: contato com a bola",
-                12.,
-                MUTED,
-            );
-            label(
-                p,
-                "As linhas musculares são\nanatômicas. O controle usa\nservos com torque limitado.",
+                "Verde: perna · Coral: músculos · Âmbar: impacto",
                 11.,
                 MUTED,
             );
@@ -288,10 +283,10 @@ pub fn setup_ui(mut commands: Commands) {
         .spawn((
             Node {
                 position_type: PositionType::Absolute,
-                left: px(356),
-                right: px(20),
-                bottom: px(18),
-                padding: UiRect::all(px(16)),
+                left: px(340),
+                right: px(320),
+                bottom: px(14),
+                padding: UiRect::axes(px(14), px(10)),
                 border_radius: BorderRadius::all(px(8)),
                 ..default()
             },
@@ -300,8 +295,8 @@ pub fn setup_ui(mut commands: Commands) {
         .with_children(|p| {
             label(
                 p,
-                "Prepare a pose livremente. ESPAÇO libera o movimento e depois pausa / continua.\nV: preset de chute    I/K/O/L: posição    1-7 + setas: eixos    TAB: assistido / manual    botão direito: câmera",
-                13.,
+                "ESPAÇO: liberar / pausar    BACKSPACE: reiniciar    V: preset    [ / ]: câmera lenta    - / =: vel. perna\nI/K/O/L: posição    1-7 + setas: eixos    TAB: assistido / manual    P: calçado    C: câmera    Botão direito: girar",
+                12.,
                 WHITE,
             );
         });
@@ -424,15 +419,16 @@ pub fn update_ui(
             }
             Readout::Preset => format!("Preset: {}   [V]", rig.preset.label()),
             Readout::Scale => format!(
-                "Câmera lenta                         {:.2}×",
-                rig.time_scale
+                "Câmera lenta [/]   {:.2}× ({:.0}%)",
+                rig.time_scale,
+                rig.time_scale * 100.0
             ),
             Readout::Speed => format!(
-                "Velocidade da perna                 {:.2}×",
+                "Velocidade da perna [-/=]   {:.2}×",
                 rig.swing_speed
             ),
             Readout::Rate => format!(
-                "Ajuste dos eixos                       {:.0}°/s",
+                "Ajuste dos eixos   {:.0}°/s",
                 rig.control_rate
             ),
             Readout::Play => {
@@ -476,6 +472,25 @@ pub fn update_ui(
                     "Preparando o impacto".into()
                 }
             }
+            Readout::GoalStatus => {
+                if let Some(f) = flight.as_deref() {
+                    if !f.in_flight && matches!(f.goal_outcome, GoalOutcome::Pending) {
+                        color.0 = MUTED;
+                        "Alvo (18 m): Aguardando chute".into()
+                    } else {
+                        color.0 = match f.goal_outcome {
+                            GoalOutcome::Scored { .. } => MINT,
+                            GoalOutcome::HitWoodwork { .. } => Color::srgb(1.0, 0.75, 0.25),
+                            GoalOutcome::Missed { .. } => Color::srgb(0.95, 0.42, 0.36),
+                            GoalOutcome::Pending => WHITE,
+                        };
+                        f.goal_outcome.label()
+                    }
+                } else {
+                    color.0 = MUTED;
+                    "Alvo (18 m): Aguardando chute".into()
+                }
+            }
             Readout::Telemetry => {
                 let impact = rig.impact.as_ref();
                 let f_ref = flight.as_deref();
@@ -485,7 +500,7 @@ pub fn update_ui(
                 );
                 let dist = f_ref.map_or(0.0, |f| f.distance_traveled);
                 format!(
-                    "TEMPO SIMULADO\n{:.3} s\n\nVELOCIDADE DO PÉ\n{:.2} m/s\n\nVELOCIDADE DA BOLA\n{:.2} m/s  ·  {:.1} km/h\n\nROTAÇÃO DA BOLA\n{:.1} rad/s  ·  {:.0} rpm\n\nDISTÂNCIA DO VOO\n{:.2} m\n\nFORÇA MÁX. NO CONTATO\n{:.0} N\n\nMOVIMENTO\n{:.0}%  ·  {}",
+                    "Tempo simulado: {:.3} s\nVelocidade do pé: {:.2} m/s\nVelocidade da bola: {:.2} m/s ({:.1} km/h)\nRotação da bola: {:.1} rad/s ({:.0} rpm)\nDistância do voo: {:.2} m\nForça máx. contato: {:.0} N\nMovimento: {:.0}% · {}",
                     rig.elapsed,
                     rig.foot_speed(),
                     rig.ball_speed(),
@@ -562,6 +577,7 @@ pub mod tests {
         assert!(readouts.contains(&Readout::Speed));
         assert!(readouts.contains(&Readout::Rate));
         assert!(readouts.contains(&Readout::Status));
+        assert!(readouts.contains(&Readout::GoalStatus));
         assert!(readouts.contains(&Readout::Telemetry));
         assert!(readouts.contains(&Readout::Play));
         assert!(readouts.contains(&Readout::Mode));

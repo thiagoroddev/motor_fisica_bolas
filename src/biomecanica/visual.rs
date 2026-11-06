@@ -1,9 +1,13 @@
 //! Renderização 3D procedural dos ossos, músculos e cena no Bevy ECS.
 
-use super::{camera::{MainCamera, ViewState}, rig::KickRig};
+use super::{
+    camera::{MainCamera, ViewState},
+    flight::AerodynamicFlight,
+    rig::KickRig,
+};
+use crate::physics::profile::CANONICAL_FOOTBALL;
 use bevy::{
     asset::RenderAssetUsages,
-    mesh::VertexAttributeValues,
     prelude::*,
     render::{batching::NoAutomaticBatching, render_resource::PrimitiveTopology},
 };
@@ -44,6 +48,12 @@ pub const PANEL: Color = Color::srgba(0.025, 0.052, 0.067, 0.97);
 #[derive(Component)]
 pub struct SimGeom(pub usize);
 
+#[derive(Component)]
+pub struct OfficialFootballVisual;
+
+#[derive(Component)]
+pub struct OfficialFootballSeams;
+
 pub fn mj_vec(p: [f64; 3]) -> Vec3 {
     Vec3::new(p[0] as f32, p[2] as f32, -p[1] as f32)
 }
@@ -80,36 +90,83 @@ pub fn bone_mesh(model: &MjModel, id: usize) -> Mesh {
     .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
 }
 
-pub fn football_mesh() -> Mesh {
-    let mut mesh = Sphere::new(0.11).mesh().ico(4).unwrap();
-    let phi = (1. + 5_f32.sqrt()) / 2.;
-    let mut directions = Vec::new();
-    for a in [-1., 1.] {
-        for b in [-phi, phi] {
-            directions.extend([
-                Vec3::new(0., a, b).normalize(),
-                Vec3::new(a, b, 0.).normalize(),
-                Vec3::new(b, 0., a).normalize(),
-            ]);
-        }
+/// Instancia a bola oficial de futebol do modo normal (`CANONICAL_FOOTBALL`) com a mesma
+/// hierarquia visual de gomos pentagonais, anéis de costura e materiais PBR.
+pub fn spawn_official_football_entity(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    materials: &mut Assets<StandardMaterial>,
+    initial_transform: Transform,
+    geom_id: usize,
+) -> Entity {
+    let r = CANONICAL_FOOTBALL.radius as f32;
+    let football_body = materials.add(StandardMaterial {
+        base_color: Color::srgb(0.96, 0.96, 0.94),
+        perceptual_roughness: 0.35,
+        reflectance: 0.5,
+        ..default()
+    });
+    let football_seams = materials.add(StandardMaterial {
+        base_color: Color::srgb(0.08, 0.09, 0.11),
+        perceptual_roughness: 0.45,
+        ..default()
+    });
+
+    let seam_ring_mesh = meshes.add(Torus::new(r * 0.985, r * 0.018));
+    let pentagon_patch_mesh = meshes.add(Sphere::new(r * 0.34));
+
+    let ball_entity = commands
+        .spawn((
+            Mesh3d(meshes.add(Sphere::new(r).mesh().ico(5).unwrap())),
+            MeshMaterial3d(football_body),
+            initial_transform,
+            SimGeom(geom_id),
+            OfficialFootballVisual,
+            Visibility::Inherited,
+            NoAutomaticBatching,
+        ))
+        .id();
+
+    let band_rotations = [
+        Quat::IDENTITY,
+        Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
+        Quat::from_rotation_z(std::f32::consts::FRAC_PI_2),
+    ];
+    for q in band_rotations {
+        let child = commands
+            .spawn((
+                Mesh3d(seam_ring_mesh.clone()),
+                MeshMaterial3d(football_seams.clone()),
+                Transform::from_rotation(q),
+                OfficialFootballSeams,
+                Visibility::Inherited,
+            ))
+            .id();
+        commands.entity(ball_entity).add_child(child);
     }
-    let Some(VertexAttributeValues::Float32x3(vertices)) = mesh.attribute(Mesh::ATTRIBUTE_POSITION)
-    else {
-        unreachable!()
-    };
-    let colors: Vec<[f32; 4]> = vertices
-        .iter()
-        .map(|v| {
-            let direction = Vec3::from_array(*v).normalize();
-            if directions.iter().any(|d| d.dot(direction) > 0.945) {
-                [0.015, 0.03, 0.04, 1.]
-            } else {
-                [0.93, 0.96, 0.90, 1.]
-            }
-        })
-        .collect();
-    mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors);
-    mesh
+
+    let patch_offsets = [
+        Vec3::new(0.0, r * 0.72, 0.0),
+        Vec3::new(0.0, -r * 0.72, 0.0),
+        Vec3::new(r * 0.72, 0.0, 0.0),
+        Vec3::new(-r * 0.72, 0.0, 0.0),
+        Vec3::new(0.0, 0.0, r * 0.72),
+        Vec3::new(0.0, 0.0, -r * 0.72),
+    ];
+    for offset in patch_offsets {
+        let child = commands
+            .spawn((
+                Mesh3d(pentagon_patch_mesh.clone()),
+                MeshMaterial3d(football_seams.clone()),
+                Transform::from_translation(offset),
+                OfficialFootballSeams,
+                Visibility::Inherited,
+            ))
+            .id();
+        commands.entity(ball_entity).add_child(child);
+    }
+
+    ball_entity
 }
 
 pub fn setup_scene(
@@ -135,13 +192,7 @@ pub fn setup_scene(
         ..default()
     });
     let left_boot = materials.add(Color::srgb(0.055, 0.09, 0.12));
-    let football = materials.add(StandardMaterial {
-        base_color: Color::WHITE,
-        perceptual_roughness: 0.65,
-        ..default()
-    });
     let ellipsoid = meshes.add(Sphere::new(1.).mesh().uv(24, 16));
-    let ball = meshes.add(football_mesh());
     let mut cache = HashMap::new();
 
     for id in 0..rig.model().ngeom() as usize {
@@ -149,6 +200,16 @@ pub fn setup_scene(
             .model()
             .id_to_name(MjtObjBase::mjOBJ_GEOM, id)
             .unwrap_or("");
+        if name == "football" {
+            spawn_official_football_entity(
+                &mut commands,
+                &mut meshes,
+                &mut materials,
+                geom_transform(&rig, id, Vec3::ONE),
+                id,
+            );
+            continue;
+        }
         let body = rig.model().geom_bodyid()[id] as usize;
         let body_name = rig
             .model()
@@ -188,8 +249,6 @@ pub fn setup_scene(
                 },
                 Vec3::from_array(rig.model().geom_size()[id].map(|x| x as f32)),
             )
-        } else if name == "football" {
-            (ball.clone(), football.clone(), Vec3::ONE)
         } else {
             continue;
         };
@@ -294,9 +353,39 @@ pub fn setup_scene(
     ));
 }
 
-pub fn sync_geometry(rig: Res<KickRig>, mut geoms: Query<(&SimGeom, &mut Transform)>) {
-    for (SimGeom(id), mut transform) in &mut geoms {
-        *transform = geom_transform(&rig, *id, transform.scale);
+pub fn sync_geometry(
+    rig: Res<KickRig>,
+    flight: Option<Res<AerodynamicFlight>>,
+    mut geoms: Query<(&SimGeom, Option<&OfficialFootballVisual>, &mut Transform)>,
+) {
+    for (SimGeom(id), is_football, mut transform) in &mut geoms {
+        if is_football.is_some()
+            && let Some(f) = flight.as_deref()
+            && f.in_flight
+        {
+            transform.translation = Vec3::new(
+                f.kin.pos.x as f32,
+                f.kin.pos.y as f32,
+                f.kin.pos.z as f32,
+            );
+            transform.rotation = Quat::from_xyzw(
+                f.kin.rot.x as f32,
+                f.kin.rot.y as f32,
+                f.kin.rot.z as f32,
+                f.kin.rot.w as f32,
+            );
+            if f.gpu_deform.active_count > 0 {
+                let h = f.gpu_deform.contact_planes[0][3];
+                let r = CANONICAL_FOOTBALL.radius as f32;
+                let ratio = (h / r).clamp(0.65, 1.0);
+                let bulge = 1.0 + (1.0 - ratio) * 0.48;
+                transform.scale = Vec3::new(bulge, ratio, bulge);
+            } else {
+                transform.scale = Vec3::ONE;
+            }
+        } else {
+            *transform = geom_transform(&rig, *id, transform.scale);
+        }
     }
 }
 
@@ -400,6 +489,37 @@ pub mod tests {
         assert!(
             initial_tf.translation != updated_tf.translation || initial_tf.rotation != updated_tf.rotation,
             "A ponta da chuteira deve articular organicamente com o antepé"
+        );
+    }
+
+    #[test]
+    pub fn bola_oficial_do_modo_normal_instancia_gomos_e_costuras() {
+        let mut app = App::new();
+        app.init_resource::<Assets<Mesh>>();
+        app.init_resource::<Assets<StandardMaterial>>();
+        app.add_systems(
+            Startup,
+            |mut commands: Commands,
+             mut meshes: ResMut<Assets<Mesh>>,
+             mut materials: ResMut<Assets<StandardMaterial>>| {
+                spawn_official_football_entity(
+                    &mut commands,
+                    &mut meshes,
+                    &mut materials,
+                    Transform::from_xyz(-0.11, 0.111, 0.27),
+                    0,
+                );
+            },
+        );
+        app.update();
+
+        let world = app.world_mut();
+        let body_count = world.query::<&OfficialFootballVisual>().iter(world).count();
+        let seams_count = world.query::<&OfficialFootballSeams>().iter(world).count();
+        assert_eq!(body_count, 1, "Deve existir exatamente 1 corpo principal da bola oficial");
+        assert_eq!(
+            seams_count, 9,
+            "A bola oficial do modo normal deve possuir 3 anéis de costura + 6 gomos pentagonais (9 filhos)"
         );
     }
 

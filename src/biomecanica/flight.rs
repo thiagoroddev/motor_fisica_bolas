@@ -22,6 +22,60 @@ use crate::physics::{
 
 pub const FIXED_HZ: f64 = 240.0;
 pub const FIXED_DT: f64 = 1.0 / FIXED_HZ;
+pub const SUBSTEPS: usize = 4;
+
+pub const GOAL_LINE_Z: f64 = 18.0;
+pub const GOAL_HALF_WIDTH: f64 = 3.66;
+pub const GOAL_HEIGHT: f64 = 2.44;
+pub const GOAL_POST_RADIUS: f64 = 0.04;
+
+/// Desfecho espacial do chute no plano do gol oficial FIFA (`z = 18.0 m`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum GoalOutcome {
+    /// Bola ainda em preparação ou em voo rumo à linha de fundo (`z < 18.0 m`).
+    Pending,
+    /// Bola cruzou integralmente por dentro da boca da baliza (`|x| <= 3.55 m`, `0.11 <= y <= 2.33 m`).
+    Scored {
+        cross_x: f64,
+        cross_y: f64,
+        entry_speed: f64,
+        lateral_curve_m: f64,
+    },
+    /// Bola atingiu as traves laterais ou o travessão superior.
+    HitWoodwork { cross_x: f64, cross_y: f64 },
+    /// Bola saiu pela linha de fundo fora do gol ou parou antes da linha.
+    Missed { cross_x: f64, cross_y: f64 },
+}
+
+impl GoalOutcome {
+    pub fn is_scored(&self) -> bool {
+        matches!(self, Self::Scored { .. })
+    }
+
+    pub fn label(&self) -> String {
+        match *self {
+            Self::Pending => "Em andamento...".into(),
+            Self::Scored {
+                cross_x,
+                cross_y,
+                entry_speed,
+                lateral_curve_m,
+            } => format!(
+                "GOL! ({:+.2}m, {:.2}m) · {:.0} km/h · curva {:+.2}m",
+                cross_x,
+                cross_y,
+                entry_speed * 3.6,
+                lateral_curve_m
+            ),
+            Self::HitWoodwork { cross_x, cross_y } => {
+                format!("NA TRAVE! ({:+.2}m, {:.2}m)", cross_x, cross_y)
+            }
+            Self::Missed { cross_x, cross_y } => {
+                format!("PARA FORA ({:+.2}m, {:.2}m)", cross_x, cross_y)
+            }
+        }
+    }
+}
 
 /// Converte um vetor do sistema de coordenadas do MuJoCo para o Bevy.
 ///
@@ -84,10 +138,16 @@ pub struct AerodynamicFlight {
     pub distance_traveled: f64,
     /// Posição inicial no momento do impacto (Bevy DVec3).
     pub initial_pos: DVec3,
+    /// Velocidade linear inicial no momento do hand-off (Bevy DVec3).
+    pub initial_vel: DVec3,
     /// Tempo total acumulado em voo aerodinâmico livre (s).
     pub flight_time: f64,
+    /// Desfecho registrado ao cruzar o plano do gol (`z = 18.0 m`).
+    pub goal_outcome: GoalOutcome,
     /// Acumulador de tempo para subpassos fixos a 240 Hz.
     accumulator: f64,
+    /// Contador de passos para alimentação limpa da trilha 3D.
+    trail_step: usize,
     /// Flag indicando se o hand-off inicial pós-impacto já foi executado.
     pub handover_done: bool,
 }
@@ -120,8 +180,11 @@ impl AerodynamicFlight {
             max_speed: 0.0,
             distance_traveled: 0.0,
             initial_pos: kin.pos,
+            initial_vel: DVec3::ZERO,
             flight_time: 0.0,
+            goal_outcome: GoalOutcome::Pending,
             accumulator: 0.0,
+            trail_step: 0,
             handover_done: false,
         }
     }
@@ -139,8 +202,11 @@ impl AerodynamicFlight {
         self.max_speed = 0.0;
         self.distance_traveled = 0.0;
         self.initial_pos = bevy_pos;
+        self.initial_vel = DVec3::ZERO;
         self.flight_time = 0.0;
+        self.goal_outcome = GoalOutcome::Pending;
         self.accumulator = 0.0;
+        self.trail_step = 0;
     }
 
     /// Rotação atual em rotações por minuto (RPM).
@@ -160,26 +226,78 @@ impl AerodynamicFlight {
         }
     }
 
-    /// Avança a integração física contínua por um intervalo de tempo em segundos.
+    /// Avança a integração física contínua por um intervalo de tempo em segundos,
+    /// utilizando exatamente a física oficial (`step_single_ball` a 240 Hz com 4 substeps) do modo normal.
     pub fn advance(&mut self, dt: f64, profile: &BallProfile) {
         if !self.in_flight {
             return;
         }
 
+        let sub_dt = FIXED_DT / (SUBSTEPS as f64);
         self.accumulator += dt.clamp(0.0, 0.2);
         while self.accumulator + 1e-12 >= FIXED_DT {
-            step_single_ball(
-                profile,
-                &mut self.kin,
-                &mut self.condition,
-                &mut self.gpu_deform,
-                &self.planes,
-                &self.env,
-                FIXED_DT,
-                true,
-            );
+            let prev_pos = self.kin.pos;
+            for _ in 0..SUBSTEPS {
+                step_single_ball(
+                    profile,
+                    &mut self.kin,
+                    &mut self.condition,
+                    &mut self.gpu_deform,
+                    &self.planes,
+                    &self.env,
+                    sub_dt,
+                    true,
+                );
+            }
             self.flight_time += FIXED_DT;
             self.accumulator -= FIXED_DT;
+
+            if matches!(self.goal_outcome, GoalOutcome::Pending) {
+                if prev_pos.z < GOAL_LINE_Z && self.kin.pos.z >= GOAL_LINE_Z {
+                    let dz = (self.kin.pos.z - prev_pos.z).max(1e-9);
+                    let alpha = ((GOAL_LINE_Z - prev_pos.z) / dz).clamp(0.0, 1.0);
+                    let cross_x = prev_pos.x + alpha * (self.kin.pos.x - prev_pos.x);
+                    let cross_y = prev_pos.y + alpha * (self.kin.pos.y - prev_pos.y);
+                    let entry_speed = self.kin.vel.length();
+                    let straight_x = if self.initial_vel.z.abs() > 1e-3 {
+                        self.initial_pos.x
+                            + (GOAL_LINE_Z - self.initial_pos.z)
+                                * (self.initial_vel.x / self.initial_vel.z)
+                    } else {
+                        self.initial_pos.x
+                    };
+                    let lateral_curve_m = cross_x - straight_x;
+                    let r_ball = profile.radius;
+                    let inner_half_w = GOAL_HALF_WIDTH - r_ball;
+                    let inner_max_y = GOAL_HEIGHT - r_ball;
+                    let outer_half_w = GOAL_HALF_WIDTH + GOAL_POST_RADIUS + r_ball;
+                    let outer_max_y = GOAL_HEIGHT + GOAL_POST_RADIUS + r_ball;
+
+                    if cross_x.abs() <= inner_half_w
+                        && cross_y >= r_ball
+                        && cross_y <= inner_max_y
+                    {
+                        self.goal_outcome = GoalOutcome::Scored {
+                            cross_x,
+                            cross_y,
+                            entry_speed,
+                            lateral_curve_m,
+                        };
+                    } else if cross_x.abs() <= outer_half_w
+                        && cross_y >= 0.0
+                        && cross_y <= outer_max_y
+                    {
+                        self.goal_outcome = GoalOutcome::HitWoodwork { cross_x, cross_y };
+                    } else {
+                        self.goal_outcome = GoalOutcome::Missed { cross_x, cross_y };
+                    }
+                } else if self.flight_time > 0.6 && self.kin.vel.z <= 0.2 {
+                    self.goal_outcome = GoalOutcome::Missed {
+                        cross_x: self.kin.pos.x,
+                        cross_y: self.kin.pos.y,
+                    };
+                }
+            }
         }
 
         let speed = self.kin.vel.length();
@@ -188,13 +306,12 @@ impl AerodynamicFlight {
     }
 }
 
-/// Sistema Bevy que coordena o ciclo de vida do voo aerodinâmico e o hand-off do MuJoCo.
-pub fn step_aerodynamic_flight(
-    time: Res<Time>,
-    mut rig: ResMut<KickRig>,
-    mut flight: ResMut<AerodynamicFlight>,
+/// Realiza o avanço acoplado entre `KickRig` e `AerodynamicFlight` por um intervalo `sim_dt` (s).
+pub fn step_coupled_kick_and_flight(
+    rig: &mut KickRig,
+    flight: &mut AerodynamicFlight,
+    sim_dt: f64,
 ) {
-    // Se a simulação do rig estiver resetada ou parada em preparação
     if !rig.playing {
         if rig.preparing && flight.in_flight {
             flight.reset(rig.ball_position());
@@ -202,14 +319,12 @@ pub fn step_aerodynamic_flight(
         return;
     }
 
-    // 1. Detecção da separação pé-bola e realização do hand-off
+    // 1. Detecção da separação pé-bola e realização do hand-off para a física oficial a 240 Hz
     if !flight.in_flight {
         let impact_occurred = rig.impact.is_some();
         let contact_force = rig.foot_ball_contact_force();
         let ball_speed = rig.ball_speed();
 
-        // O hand-off ocorre quando o impacto começou, a bola ganhou velocidade
-        // e a força de contato com o pé zerou/diminuiu significativamente
         if impact_occurred && ball_speed > 0.8 && (contact_force < 0.1 || rig.phase >= 0.85) {
             let pos_bevy = mujoco_to_bevy(rig.ball_position());
             let vel_bevy = mujoco_to_bevy(rig.ball_velocity());
@@ -217,27 +332,72 @@ pub fn step_aerodynamic_flight(
 
             flight.in_flight = true;
             flight.handover_done = true;
+            rig.ball_in_external_flight = true;
             flight.kin = BallKinematics::new(pos_bevy, vel_bevy, omega_bevy);
             flight.launch_speed = vel_bevy.length();
             flight.launch_spin = omega_bevy.length();
             flight.max_speed = flight.launch_speed;
             flight.initial_pos = pos_bevy;
+            flight.initial_vel = vel_bevy;
             flight.flight_time = 0.0;
+            flight.goal_outcome = GoalOutcome::Pending;
             flight.accumulator = 0.0;
+            flight.trail_step = 0;
         }
     }
 
-    // 2. Integração contínua e retro-alimentação ao MuJoCo
+    // 2. Integração contínua a 240 Hz (4 substeps de 1/960 s) e retro-alimentação ao MuJoCo
     if flight.in_flight {
-        let sim_dt = time.delta_secs_f64().clamp(0.0, 0.1) * rig.time_scale;
         flight.advance(sim_dt, &CANONICAL_FOOTBALL);
 
-        // Atualiza a bola no MuJoCo para sincronizar visuais, malha e rastro de gizmos
         let pos_mj = bevy_to_mujoco(flight.kin.pos);
         let vel_mj = bevy_to_mujoco(flight.kin.vel);
         let omega_mj = bevy_to_mujoco(flight.kin.omega);
         rig.set_ball_state(pos_mj, vel_mj, omega_mj);
+
+        flight.trail_step += 1;
+        if rig.trail.len() < 4000
+            && rig
+                .trail
+                .last()
+                .is_none_or(|last| {
+                    let dx = pos_mj[0] - last[0];
+                    let dy = pos_mj[1] - last[1];
+                    let dz = pos_mj[2] - last[2];
+                    dx * dx + dy * dy + dz * dz > 0.0025
+                })
+        {
+            rig.trail.push(pos_mj);
+        }
     }
+}
+
+/// Simula um chute completo desde a liberação até cruzar a linha do gol (`z = 18.0 m`) ou parar.
+pub fn simulate_kick_to_goal(rig: &mut KickRig, flight: &mut AerodynamicFlight) -> GoalOutcome {
+    rig.time_scale = 1.0;
+    if rig.preparing {
+        rig.toggle_playback();
+    }
+    let dt = FIXED_DT;
+    let max_steps = (3.2 * FIXED_HZ) as usize;
+    for _ in 0..max_steps {
+        rig.advance(dt);
+        step_coupled_kick_and_flight(rig, flight, dt);
+        if !matches!(flight.goal_outcome, GoalOutcome::Pending) {
+            break;
+        }
+    }
+    flight.goal_outcome
+}
+
+/// Sistema Bevy que coordena o ciclo de vida do voo aerodinâmico e o hand-off do MuJoCo.
+pub fn step_aerodynamic_flight(
+    time: Res<Time>,
+    mut rig: ResMut<KickRig>,
+    mut flight: ResMut<AerodynamicFlight>,
+) {
+    let sim_dt = time.delta_secs_f64().clamp(0.0, 0.1) * rig.time_scale;
+    step_coupled_kick_and_flight(&mut rig, &mut flight, sim_dt);
 }
 
 #[cfg(test)]
@@ -420,5 +580,173 @@ pub mod tests {
         assert!(reached_flight, "Deveria alcançar a transição para voo aerodinâmico livre");
         assert!(flight.in_flight);
         assert!(flight.launch_speed > 0.0);
+    }
+
+    #[test]
+    pub fn todos_os_presets_de_chute_convertem_gol_realista() {
+        use crate::biomecanica::rig::KickPreset;
+
+        let mut rig = KickRig::load().unwrap();
+        let mut flight = AerodynamicFlight::new();
+
+        for preset in [
+            KickPreset::InstepDrive,
+            KickPreset::InsideCurve,
+            KickPreset::OutsideCurl,
+            KickPreset::ChipLoft,
+        ] {
+            rig.apply_preset(preset);
+            rig.reset();
+            flight.reset(rig.ball_position());
+
+            let outcome = simulate_kick_to_goal(&mut rig, &mut flight);
+            assert!(
+                outcome.is_scored(),
+                "Preset {:?} deveria converter gol realista em z = 18.0 m, mas obteve {:?}",
+                preset,
+                outcome
+            );
+
+            let GoalOutcome::Scored {
+                cross_x,
+                cross_y,
+                entry_speed,
+                ..
+            } = outcome
+            else {
+                unreachable!()
+            };
+
+            let r_ball = CANONICAL_FOOTBALL.radius;
+            assert!(
+                cross_x.abs() <= GOAL_HALF_WIDTH - r_ball,
+                "Preset {:?} cruzou fora da largura útil do gol: x = {:.3} m",
+                preset,
+                cross_x
+            );
+            assert!(
+                cross_y >= r_ball && cross_y <= GOAL_HEIGHT - r_ball,
+                "Preset {:?} cruzou fora da altura útil do gol: y = {:.3} m",
+                preset,
+                cross_y
+            );
+            assert!(
+                flight.launch_speed >= 20.0 && flight.launch_speed <= 32.0,
+                "Preset {:?} deve ter velocidade de lançamento realista (20-32 m/s), obteve {:.2} m/s",
+                preset,
+                flight.launch_speed
+            );
+            assert!(
+                entry_speed >= 14.0,
+                "Preset {:?} deve entrar no gol com velocidade firme (>= 14 m/s), obteve {:.2} m/s",
+                preset,
+                entry_speed
+            );
+            assert_eq!(
+                flight.condition.completed_bounce_count, 0,
+                "Preset {:?} deve entrar diretamente na baliza em voo aéreo limpo (0 quiques antes da linha)",
+                preset
+            );
+        }
+    }
+
+    #[test]
+    pub fn presets_produzem_assinaturas_aerodinamicas_distintas_no_gol() {
+        use crate::biomecanica::rig::KickPreset;
+
+        let mut rig = KickRig::load().unwrap();
+        let mut flight = AerodynamicFlight::new();
+
+        let mut run_preset = |preset: KickPreset| -> (AerodynamicFlight, GoalOutcome) {
+            rig.apply_preset(preset);
+            rig.reset();
+            flight.reset(rig.ball_position());
+            let outcome = simulate_kick_to_goal(&mut rig, &mut flight);
+            (flight.clone(), outcome)
+        };
+
+        let (f_instep, out_instep) = run_preset(KickPreset::InstepDrive);
+        let (f_inside, out_inside) = run_preset(KickPreset::InsideCurve);
+        let (f_outside, out_outside) = run_preset(KickPreset::OutsideCurl);
+        let (f_chip, out_chip) = run_preset(KickPreset::ChipLoft);
+
+        let GoalOutcome::Scored {
+            cross_x: x_instep,
+            entry_speed: v_instep,
+            ..
+        } = out_instep
+        else {
+            panic!("InstepDrive falhou: {:?}", out_instep);
+        };
+        let GoalOutcome::Scored {
+            cross_x: x_inside,
+            lateral_curve_m: curve_inside,
+            ..
+        } = out_inside
+        else {
+            panic!("InsideCurve falhou: {:?}", out_inside);
+        };
+        let GoalOutcome::Scored {
+            cross_x: x_outside,
+            lateral_curve_m: curve_outside,
+            ..
+        } = out_outside
+        else {
+            panic!("OutsideCurl falhou: {:?}", out_outside);
+        };
+        let GoalOutcome::Scored {
+            cross_y: y_chip, ..
+        } = out_chip
+        else {
+            panic!("ChipLoft falhou: {:?}", out_chip);
+        };
+
+        // 1. InstepDrive: regime supercrítico de alta potência (> 26 m/s) e tiro centralizado
+        assert!(
+            f_instep.launch_speed > 26.0,
+            "InstepDrive deve atingir alta potência (> 26 m/s), obteve {:.2} m/s",
+            f_instep.launch_speed
+        );
+        assert_eq!(f_instep.regime(), AerodynamicRegime::Supercritical);
+        assert!(
+            v_instep > 19.5 && x_instep.abs() < 0.5,
+            "InstepDrive deve entrar rápido ({:.1} m/s) e próximo ao centro (x={:.2} m)",
+            v_instep,
+            x_instep
+        );
+
+        // 2. InsideCurve (Chapa) vs OutsideCurl (Trivela): sidespins e curvas Magnus opostas
+        assert!(
+            f_inside.kin.omega.y > 10.0 && curve_inside > 0.50,
+            "InsideCurve deve ter sidespin positivo ({:.1} rad/s) e curva Magnus positiva ({:+.2} m)",
+            f_inside.kin.omega.y,
+            curve_inside
+        );
+        assert!(
+            f_outside.kin.omega.y < -10.0 && curve_outside < -0.40,
+            "OutsideCurl deve ter sidespin negativo ({:.1} rad/s) e curva Magnus negativa ({:+.2} m)",
+            f_outside.kin.omega.y,
+            curve_outside
+        );
+        assert!(
+            x_inside > 0.8 && x_outside < -1.0,
+            "InsideCurve (x={:+.2} m) e OutsideCurl (x={:+.2} m) devem finalizar em lados opostos do gol",
+            x_inside,
+            x_outside
+        );
+
+        // 3. ChipLoft (Cavadinha): maior velocidade vertical inicial e entrada alta sob o travessão
+        assert!(
+            f_chip.initial_vel.y > 8.5
+                && f_chip.initial_vel.y > f_inside.initial_vel.y
+                && f_chip.initial_vel.y > f_outside.initial_vel.y,
+            "ChipLoft deve ter a maior componente vertical de lançamento (vy0 = {:.2} m/s)",
+            f_chip.initial_vel.y
+        );
+        assert!(
+            y_chip > 1.50,
+            "ChipLoft deve cruzar em arco elevado sob o travessão (y = {:.2} m)",
+            y_chip
+        );
     }
 }

@@ -80,30 +80,30 @@ impl KickPreset {
     pub fn parameters(self) -> ([f64; 3], [f64; 2], [f64; 7], [f64; 7]) {
         match self {
             Self::InstepDrive => (
-                [-0.04, -0.08, 0.00],
-                [0.22, -0.14],
-                [-0.42, -0.14, 0.0, 1.15, -0.25, 0.0, 0.0],
-                [0.98, -0.14, 0.0, 0.10, -0.18, 0.0, 0.0],
+                [0.008, 0.020, 0.00],
+                [0.14, -0.10],
+                [-0.45, -0.06, 0.0, 1.25, -0.25, 0.0, 0.0],
+                [0.85, -0.04, 0.0, 0.08, -0.15, 0.0, 0.0],
             ),
             Self::InsideCurve => (
-                [-0.06, -0.07, 0.00],
-                [0.26, -0.12],
-                [-0.36, -0.18, -0.35, 1.05, -0.05, 0.18, 0.05],
-                [0.95, -0.12, -0.32, 0.14, -0.02, 0.16, 0.05],
+                [-0.030, -0.020, 0.00],
+                [0.18, -0.10],
+                [-0.44, -0.08, -0.24, 1.22, -0.12, 0.16, 0.04],
+                [0.86, -0.03, -0.18, 0.10, -0.06, 0.14, 0.04],
             ),
             Self::OutsideCurl => (
-                [0.01, -0.08, 0.00],
-                [0.16, -0.12],
-                [-0.40, -0.06, 0.28, 1.15, -0.28, -0.20, -0.08],
-                [0.96, -0.10, 0.24, 0.12, -0.22, -0.16, -0.06],
+                [0.062, 0.010, 0.00],
+                [0.12, -0.10],
+                [-0.44, -0.05, 0.22, 1.24, -0.24, -0.16, -0.06],
+                [0.86, -0.07, 0.18, 0.08, -0.16, -0.14, -0.04],
             ),
             Self::ChipLoft => (
-                [-0.04, -0.10, -0.01],
-                [0.20, -0.18],
-                [-0.34, -0.14, -0.08, 1.18, 0.16, 0.06, 0.20],
-                [0.92, -0.12, -0.06, 0.14, 0.20, 0.06, 0.20],
+                [0.014, -0.100, -0.020],
+                [0.14, -0.14],
+                [-0.40, -0.06, 0.0, 1.24, 0.16, 0.0, 0.20],
+                [0.88, -0.04, 0.0, 0.10, 0.22, 0.0, 0.22],
             ),
-            Self::NeutralOriginal => ([0.0, 0.0, 0.0], [0.12, -0.08], READY, FOLLOW),
+            Self::NeutralOriginal => ([0.0, 0.0, 0.0], [0.0, 0.0], READY, FOLLOW),
         }
     }
 }
@@ -191,9 +191,10 @@ pub struct KickRig {
     pub ulna_r_id: usize,
     pub ball_qpos: usize,
     ball_dof: usize,
-    ball_geom: usize,
+    pub ball_geom: usize,
     boot_geoms: Vec<usize>,
     pub instep_geom: usize,
+    pub ball_in_external_flight: bool,
     trail_tick: usize,
 }
 
@@ -293,6 +294,7 @@ impl KickRig {
             ball_geom,
             boot_geoms,
             instep_geom,
+            ball_in_external_flight: false,
             trail_tick: 0,
         };
         rig.reset();
@@ -429,6 +431,7 @@ impl KickRig {
         self.accumulator = 0.;
         self.playing = false;
         self.preparing = true;
+        self.ball_in_external_flight = false;
         self.impact = None;
         self.fault = None;
         self.trail.clear();
@@ -484,8 +487,9 @@ impl KickRig {
 
     pub fn base_targets(&self) -> [f64; 7] {
         let t = self.phase.clamp(0., 1.);
-        let hip = t * t * (3. - 2. * t);
-        let knee_t = ((t - 0.12) / 0.80).clamp(0., 1.);
+        let hip_t = (t / 0.82).clamp(0., 1.);
+        let hip = hip_t * hip_t * (3. - 2. * hip_t);
+        let knee_t = ((t - 0.14) / 0.68).clamp(0., 1.);
         let knee = knee_t * knee_t * (3. - 2. * knee_t);
         std::array::from_fn(|i| {
             self.ready_pose[i]
@@ -602,12 +606,27 @@ impl KickRig {
         if self.fault.is_some() {
             return;
         }
+        if self.ball_in_external_flight && self.phase >= 1.0 {
+            return;
+        }
         self.preparing = false;
+        let saved_ball_qpos: [f64; 7] = self.data.qpos()[self.ball_qpos..self.ball_qpos + 7]
+            .try_into()
+            .unwrap();
+        let saved_ball_qvel: [f64; 6] = self.data.qvel()[self.ball_dof..self.ball_dof + 6]
+            .try_into()
+            .unwrap();
         let targets = self.targets();
         self.data.ctrl_mut().copy_from_slice(&targets);
         self.data.step();
+        if self.ball_in_external_flight {
+            self.data.qpos_mut()[self.ball_qpos..self.ball_qpos + 7]
+                .copy_from_slice(&saved_ball_qpos);
+            self.data.qvel_mut()[self.ball_dof..self.ball_dof + 6]
+                .copy_from_slice(&saved_ball_qvel);
+        }
         self.elapsed += DT;
-        self.phase = (self.phase + DT * self.swing_speed / 0.55).min(1.);
+        self.phase = (self.phase + DT * self.swing_speed / 0.22).min(1.);
         if !self
             .data
             .qpos()
@@ -620,29 +639,31 @@ impl KickRig {
                 Some("Simulação interrompida: estado numérico inválido. Reinicie o chute.".into());
             return;
         }
-        for (index, contact) in self.data.contact().iter().enumerate() {
-            let a = contact.geom[0] as usize;
-            let b = contact.geom[1] as usize;
-            if (a == self.ball_geom && self.boot_geoms.contains(&b))
-                || (b == self.ball_geom && self.boot_geoms.contains(&a))
-            {
-                let force = self.data.contact_force(index)[0].max(0.);
-                if force > 0.1 {
-                    let speed = self.ball_speed();
-                    let spin = self.ball_spin();
-                    let impact = self.impact.get_or_insert(Impact {
-                        position: contact.pos,
-                        ..Default::default()
-                    });
-                    impact.peak_force = impact.peak_force.max(force);
-                    impact.ball_speed = impact.ball_speed.max(speed);
-                    impact.spin = impact.spin.max(spin);
+        if !self.ball_in_external_flight {
+            for (index, contact) in self.data.contact().iter().enumerate() {
+                let a = contact.geom[0] as usize;
+                let b = contact.geom[1] as usize;
+                if (a == self.ball_geom && self.boot_geoms.contains(&b))
+                    || (b == self.ball_geom && self.boot_geoms.contains(&a))
+                {
+                    let force = self.data.contact_force(index)[0].max(0.);
+                    if force > 0.1 {
+                        let speed = self.ball_speed();
+                        let spin = self.ball_spin();
+                        let impact = self.impact.get_or_insert(Impact {
+                            position: contact.pos,
+                            ..Default::default()
+                        });
+                        impact.peak_force = impact.peak_force.max(force);
+                        impact.ball_speed = impact.ball_speed.max(speed);
+                        impact.spin = impact.spin.max(spin);
+                    }
                 }
             }
-        }
-        self.trail_tick += 1;
-        if self.trail_tick.is_multiple_of(10) && self.trail.len() < 4000 {
-            self.trail.push(self.ball_position());
+            self.trail_tick += 1;
+            if self.trail_tick.is_multiple_of(10) && self.trail.len() < 4000 {
+                self.trail.push(self.ball_position());
+            }
         }
     }
 

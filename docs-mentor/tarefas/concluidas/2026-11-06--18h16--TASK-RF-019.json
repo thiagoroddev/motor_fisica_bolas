@@ -1,0 +1,247 @@
+{
+  "id": "TASK-RF-019",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Descoberta e calibração por IA de poses e configurações biomecânicas de chute para gol realista",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": "completo",
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "M"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "RF-5",
+  "requisitos": [
+    "RF-5"
+  ],
+  "sem_requisito_motivo": null,
+  "criada_em": "06/11/26 13:58",
+  "iniciada_em": "06/11/26 16:17",
+  "commit_base": "040409ae29475dcec795002633089e642e3fa957",
+  "concluida_em": "06/11/26 18:16",
+  "plano": {
+    "muda": [
+      "assets/models/free_kick.xml — calibrar ganhos PD (kp/kv), limites de torque articular (forcerange) dos atuadores da perna direita, parâmetros viscoelásticos de contato (solref/friction) e momento de inércia de casca oca pressurizada (I = 0.61 * m * R^2 = 0.00317383 kg·m^2) de CANONICAL_FOOTBALL.",
+      "src/biomecanica/visual.rs — substituir a malha legada da bola de referência (football_mesh) pela hierarquia oficial da bola de futebol do modo normal (spawn_official_football_entity com CANONICAL_FOOTBALL.radius, Sphere ico(5), 3 anéis Torus de costura e 6 pentágonos Sphere, rotação 3D e deformação viscoelástica gpu_deform).",
+      "src/biomecanica/rig.rs — calibrar a duração do chicote proximal-distal (whip timing), sincronizar o rastro (trail) durante o voo aerodinâmico e atualizar os 4 presets de chute (InstepDrive, InsideCurve, OutsideCurl, ChipLoft) com poses e posicionamentos descobertos por otimização biomecânica que convertem gols reais a 18 m.",
+      "src/biomecanica/flight.rs — igualar a sub-integração de AerodynamicFlight ao modo normal (240 Hz com 4 substeps de 1/960 s sobre CANONICAL_FOOTBALL e SURFACE_NATURAL_TURF), implementar detector formal de travessia do plano do gol FIFA (z = 18.0 m, |x| <= 3.66 m, y <= 2.44 m) com telemetria do resultado (GoalOutcome) e eliminar conflito de dupla integração MuJoCo/Bevy durante o voo livre.",
+      "src/biomecanica/ui.rs — exibir o veredito de resultado do chute/gol (Readout::GoalStatus) no card de leitura do chute do painel lateral.",
+      "docs-mentor/tarefas/abertas/TASK-RF-019.json e .md — registro canônico do plano técnico e narrativa da tarefa."
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Os 4 presets biomecânicos de chute (InstepDrive, InsideCurve, OutsideCurl e ChipLoft) disparam a bola com velocidade e ângulo de lançamento realistas e convertem gols válidos cruzando o plano oficial da trave (z = 18.0 m, |x| <= 3.55 m, 0.11 <= y <= 2.33 m).",
+        "teste": "src/biomecanica/flight.rs > biomecanica::flight::tests::todos_os_presets_de_chute_convertem_gol_realista"
+      },
+      {
+        "texto": "Os presets de efeito (InsideCurve e OutsideCurl) produzem deflexões laterais Magnus de sinais opostos durante o voo até o gol, e o preset de potência (InstepDrive) atinge regime supercrítico de Reynolds (> 20 m/s).",
+        "teste": "src/biomecanica/flight.rs > biomecanica::flight::tests::presets_produzem_assinaturas_aerodinamicas_distintas_no_gol"
+      },
+      {
+        "texto": "A bola instanciada no modo biomecânica utiliza exatamente a aparência oficial (esfera icosaédrica subdividida, 3 anéis toroidais de costura e 6 gomos pentagonais) e a física oficial (CANONICAL_FOOTBALL com 4 substeps de 1/960 s a 240 Hz) da bola de futebol do modo normal.",
+        "teste": "src/biomecanica/visual.rs > biomecanica::visual::tests::bola_oficial_do_modo_normal_instancia_gomos_e_costuras"
+      },
+      {
+        "texto": "O detector de resultado do chute (GoalOutcome) classifica corretamente chutes que entram no gol, batem na trave ou saem pela linha de fundo, expondo o resultado no HUD.",
+        "teste": "src/biomecanica/ui.rs > biomecanica::ui::tests::painel_de_hud_instancia_todos_os_readouts"
+      }
+    ],
+    "pedido_original": "A proxima tafefa vai consistir em voce IA, descobrir poses e configurações que gerem um bom chute, comprovando que é possivel fazer um gol realistico.",
+    "solucao_sugerida": "Descobrir e calibrar por IA poses, posicionamentos e configurações biomecânicas de chute no modo biomecânica que gerem um chute realista e comprovem por simulação e testes que a bola entra no gol oficial.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Calibração biomecânica do chicote proximal-distal e impedância dos atuadores MuJoCo combinada com busca/otimização numérica sobre o acoplamento completo MuJoCo -> AerodynamicFlight (240 Hz) até o gol em z = 18 m",
+        "pegaria_o_caso": "Sim. Resolve a limitação física real do modelo (frenagem viscosa excessiva kv nos atuadores de posição e duração lenta de swing de 0.55 s) e encontra poses anatomicamente válidas onde o impacto do pé gera 22-28 m/s e converte gols reais nos 4 estilos de chute.",
+        "custo": "Baixo e determinístico: validado diretamente em testes automatizados sobre o motor real."
+      },
+      {
+        "pratica": "Injetar velocidade artificial na bola após o impacto ignorando a transferência de momento do pé no MuJoCo",
+        "pegaria_o_caso": "Não. Violaria o propósito do laboratório biomecânico, pois a trajetória deixaria de refletir a cinemática e o ponto de contato do pé.",
+        "custo": "Inaceitável para fidelidade física."
+      }
+    ],
+    "problema_canonico": "Biomechanical Trajectory Optimization & Proximal-to-Distal Whip Calibration in Ballistic Kicking (Putnam, 1993; Lees et al., 2010)",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar quanto ao objetivo. Na investigação técnica identificamos que apenas variar os ângulos iniciais com o atuador antigo não bastaria porque o ganho derivativo kv=48 no MuJoCo freava a velocidade angular da perna em ~6 m/s e porque rig.advance() continuava rodando data.step() sobre a bola durante o voo livre aerodinâmico. Corrigiremos ambos junto com a calibração das poses.",
+      "o_que_preocupa": "Garantir que o aumento de velocidade angular da perna mantenha estabilidade numérica total no solver Newton do MuJoCo (dt = 0.001 s) sem gerar forças de contato espúrias.",
+      "o_que_existe_pronto_80_porcento": "Integração AerodynamicFlight a 240 Hz com crise de arrasto de Reynolds e efeito Magnus (src/biomecanica/flight.rs) e sistema de presets/postura (src/biomecanica/rig.rs)."
+    },
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "Proximal-to-Distal Kinetic Link Whip Sequence (Putnam, 1993; Nunome et al., 2006)",
+        "MuJoCo Elastic Contact & Actuator Impedance Calibration"
+      ],
+      "motivo_descarte": "Não aplicável — calibraremos diretamente o modelo MyoSim/MuJoCo e o solver aerodinâmico do projeto.",
+      "o_que_resta_construir": "Calibração dos parâmetros de atuador/contato e curva de fase do chute, detector de gol em z = 18.0 m e atualização dos 4 presets com configurações comprovadas de gol."
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "KickRig com 5 presets, controle de posição/inclinação 3D e AerodynamicFlight a 240 Hz",
+      "custo_estimado": "Ajuste focado em 4 arquivos existentes (free_kick.xml, rig.rs, flight.rs, ui.rs)",
+      "dependencias_ou_infra": "Zero dependências novas",
+      "tempo_substituido": "Evita ajuste manual por tentativa e erro pelo usuário na interface"
+    },
+    "impacto": "Módulos assets/models/free_kick.xml, src/biomecanica/rig.rs, src/biomecanica/flight.rs e src/biomecanica/ui.rs.",
+    "riscos": [
+      "Durante o voo aerodinâmico (flight.in_flight == true), cada chamada subsequente a rig.step() executava data.step() no MuJoCo antes de step_aerodynamic_flight sobrescrever o estado da bola, amortecendo a velocidade nos subpassos intermediários; sincronizaremos o estado ou congelaremos a integração duplicada da bola após o hand-off."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram que a IA descubra poses e configurações que gerem um bom chute e comprovem um gol realista; propomos calibrar a biomecânica balística do chute, adicionar a detecção formal de gol na trave oficial (z = 18 m) e validar em teste automatizado que todos os 4 presets de chute convertem gols realistas com suas respectivas assinaturas aerodinâmicas.",
+    "decisoes_aplicaveis": [
+      {
+        "id": "DIR-ADR-003-01",
+        "como_aplica": "Garante que após o hand-off pé-bola a trajetória até o gol em z = 18 m seja governada exclusivamente pelo solver aerodinâmico contínuo a 240 Hz."
+      }
+    ],
+    "reuso": [
+      {
+        "Artefato": "src/biomecanica/flight.rs (AerodynamicFlight)",
+        "Decisão": "estender",
+        "Justificativa": "Adicionar detecção de cruzamento da linha do gol (GoalOutcome) e helper de simulação completa de chute + voo para calibração e testes."
+      },
+      {
+        "Artefato": "src/biomecanica/rig.rs (KickPreset, KickRig)",
+        "Decisão": "estender",
+        "Justificativa": "Incorporar os parâmetros calibrados de posição, inclinação e ângulos articulares nos presets de chute."
+      }
+    ],
+    "habilidades_execucao": [
+      "bevy-articulated-mechanics",
+      "bevy-ball-physics",
+      "physics-test-validator",
+      "test-design"
+    ],
+    "avaliacao": {
+      "planejamento": {
+        "ambiguidade": "baixa",
+        "Novidade": "baixa",
+        "risco_arquitetural": "baixo",
+        "superficie_integracao": "pequena",
+        "perfil_recomendado": "padrao",
+        "effort_recomendado": "medio"
+      },
+      "execucao": {
+        "ambiguidade": "baixa",
+        "Novidade": "baixa",
+        "risco_arquitetural": "baixo",
+        "superficie_integracao": "pequena",
+        "perfil_recomendado": "padrao",
+        "effort_recomendado": "medio"
+      }
+    },
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "misto",
+      "porque_nao_automatizado": "Além da comprovação matemática nos testes de integração de que a bola cruza a trave oficial (z = 18 m) nos 4 presets, a visualização 3D do voo e da entrada da bola no gol no modo biomecânica apoia a inspeção humana.",
+      "roteiro": "1. Executar cargo run -- --biomecanica. 2. Pressionar [Espaço] no preset padrão (Peito do Pé · Potência) e observar o chute balístico, a trajetória em arco supercrítico até o gol a 18 m e o status 'GOL!' no painel direito. 3. Reiniciar ([Backspace]), alternar com [V] para Chapa Colocada, Trivela e Cavadinha, disparar com [Espaço] e observar a curva lateral Magnus e a entrada da bola no gol em cada modalidade.",
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 2.77s",
+      "executado_em": "06/11/26 17:55",
+      "commit_execucao": "040409ae29475dcec795002633089e642e3fa957",
+      "arvore_hash": "992404db5e23ef4f7bdba778b90c004cd09128c5",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-019-tipos-1793998514615.log",
+      "chave_cache": "e4f1c10de28c9c8df71cfebe62e91f10d7ae678eac9e458e099b2f2875aadf75",
+      "digest_insumos": "992404db5e23ef4f7bdba778b90c004cd09128c5",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 1.32s",
+      "executado_em": "06/11/26 17:55",
+      "commit_execucao": "040409ae29475dcec795002633089e642e3fa957",
+      "arvore_hash": "992404db5e23ef4f7bdba778b90c004cd09128c5",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-019-lint-1793998517215.log",
+      "chave_cache": "3dd48742cd2843d99b63628b6b783f00419790037591bc7ea3ccfea91861dde1",
+      "digest_insumos": "992404db5e23ef4f7bdba778b90c004cd09128c5",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 132 tests\ntest biomecanica::flight::tests::aerodinamica_aplica_arrasto_e_magnus_com_decaimento ... ok\ntest biomecanica::flight::tests::reinicio_restaura_rig_e_voo_aerodinamico ... ok\n... [133 linhas omitidas] ...\n   Compiling sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `test` profile [optimized + debuginfo] target(s) in 6.16s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-635c428e53cd9c4a)",
+      "executado_em": "06/11/26 17:55",
+      "commit_execucao": "040409ae29475dcec795002633089e642e3fa957",
+      "arvore_hash": "992404db5e23ef4f7bdba778b90c004cd09128c5",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-019-testes-1793998530775.log",
+      "chave_cache": "92d53b32a78ab44fb7f7533c63e06bb38d2753fe45bb6cfb7552a84f618a4bff",
+      "digest_insumos": "992404db5e23ef4f7bdba778b90c004cd09128c5",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 5.42s",
+      "executado_em": "06/11/26 17:55",
+      "commit_execucao": "040409ae29475dcec795002633089e642e3fa957",
+      "arvore_hash": "992404db5e23ef4f7bdba778b90c004cd09128c5",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-019-build-1793998537431.log",
+      "chave_cache": "5291ec609e33b282b11ee8df8fe5211aa857965a8987e47bc6e50f0416061abe",
+      "digest_insumos": "992404db5e23ef4f7bdba778b90c004cd09128c5",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Validado visual e funcionalmente pelo operador no modo biomecanica",
+      "executado_em": "06/11/26 18:15",
+      "commit_execucao": "040409ae29475dcec795002633089e642e3fa957",
+      "arvore_hash": "992404db5e23ef4f7bdba778b90c004cd09128c5",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "06/11/26 18:15",
+  "validacao_motivo": "Validado visual e funcionalmente pelo operador no modo biomecanica",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-11-06--18h16--TASK-RF-019--estudo-humano.md"
+}
