@@ -123,10 +123,12 @@ pub fn keyboard(
         rig.time_scale = (rig.time_scale + dt * 0.15).min(1.);
     }
     if keys.pressed(KeyCode::Minus) {
-        rig.swing_speed = (rig.swing_speed - dt).max(0.25);
+        let next = (rig.swing_speed - dt * 0.45).max(0.25);
+        rig.set_swing_speed(next);
     }
     if keys.pressed(KeyCode::Equal) {
-        rig.swing_speed = (rig.swing_speed + dt).min(3.);
+        let next = (rig.swing_speed + dt * 0.45).min(1.50);
+        rig.set_swing_speed(next);
     }
 }
 

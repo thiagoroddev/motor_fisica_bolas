@@ -4,10 +4,11 @@
 
 Historico completo por mes: [2026-11](./0-indice-2026-11.md) · [2026-10](./0-indice-2026-10.md)
 
-As 30 mais recentes, da mais nova para a mais antiga.
+As 31 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
+| 07/11/26 02:33 | [`TASK-RF-021`](./2026-11-07--02h33--TASK-RF-021--estudo-humano.md) | RF | Contato viscoelastico realista pe-bola com deformacao 3D e mira verde de impacto | - | concluida | aprovado |
 | 06/11/26 22:52 | [`TASK-RF-020`](./2026-11-06--22h52--TASK-RF-020--estudo-humano.md) | RF | Persistência de postura customizada e arsenal de poses de chute pessoais | - | concluida | aprovado |
 | 06/11/26 18:16 | [`TASK-RF-019`](./2026-11-06--18h16--TASK-RF-019--estudo-humano.md) | RF | Descoberta e calibração por IA de poses e configurações biomecânicas de chute para gol realista | - | concluida | aprovado |
 | 06/11/26 16:17 | [`TASK-RF-018`](./2026-11-06--16h17--TASK-RF-018--estudo-humano.md) | RF | Posicionamento inicial controlável do esqueleto e presets de poses de chute com inclinação corporal no modo biomecânica | - | concluida | aprovado |

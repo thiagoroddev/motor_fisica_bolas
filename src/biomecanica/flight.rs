@@ -322,13 +322,19 @@ pub fn step_coupled_kick_and_flight(
     // 1. Detecção da separação pé-bola e realização do hand-off para a física oficial a 240 Hz
     if !flight.in_flight {
         let impact_occurred = rig.impact.is_some();
-        let contact_force = rig.foot_ball_contact_force();
         let ball_speed = rig.ball_speed();
 
-        if impact_occurred && ball_speed > 0.8 && (contact_force < 0.1 || rig.phase >= 0.85) {
-            let pos_bevy = mujoco_to_bevy(rig.ball_position());
+        if impact_occurred
+            && ball_speed > 0.8
+            && (!rig.is_foot_in_contact_with_ball() || rig.phase >= 0.85)
+        {
+            let mut pos_bevy = mujoco_to_bevy(rig.ball_position());
             let vel_bevy = mujoco_to_bevy(rig.ball_velocity());
             let omega_bevy = mujoco_to_bevy(rig.ball_angular_velocity());
+
+            if vel_bevy.y > 0.2 && pos_bevy.y < CANONICAL_FOOTBALL.radius + 2e-4 {
+                pos_bevy.y = CANONICAL_FOOTBALL.radius + 2e-4;
+            }
 
             flight.in_flight = true;
             flight.handover_done = true;

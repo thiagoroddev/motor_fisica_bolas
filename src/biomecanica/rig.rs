@@ -233,9 +233,121 @@ pub struct Axis {
 #[derive(Clone, Debug, Default)]
 pub struct Impact {
     pub position: [f64; 3],
+    pub normal: [f64; 3],
     pub peak_force: f64,
     pub ball_speed: f64,
     pub spin: f64,
+    pub contact_duration_ms: f64,
+    pub max_compression_cm: f64,
+}
+
+/// Estado instantâneo da animação visual de deformação viscoelástica 3D da bola
+/// durante o contato com o pé e o relaxamento elástico imediatamente após a separação.
+#[derive(Clone, Copy, Debug)]
+pub struct BallContactDeformation {
+    /// Normal unitária no referencial MuJoCo apontando do ponto de impacto no pé para o centro da bola.
+    pub normal_mj: [f64; 3],
+    /// Profundidade de compressão viscoelástica da casca (metros).
+    pub compression_m: f64,
+    /// Escala axial ao longo da normal de impacto (< 1.0 durante compressão).
+    pub axial_ratio: f32,
+    /// Escala radial perpendicular à normal de impacto (> 1.0 preservando volume).
+    pub radial_bulge: f32,
+    /// Fase normalizada do contato (`0.0..=1.0` com o pé encostado; `> 1.0` na oscilação pós-saída).
+    pub contact_phase: f32,
+    /// Tempo decorrido após a bola desgrudar do pé (ms), usado pela oscilação harmônica da casca.
+    pub post_release_ms: f32,
+    /// Posição e orientação dos 3 elipsoides da chuteira relativos ao centro da bola no instante atual.
+    pub boot_snapshots: [BootEllipsoidSnapshot; 3],
+}
+
+/// Estado interno da fase de condução/empurrão viscoelástico (dwell time ~12-14 ms) entre pé e bola.
+#[derive(Clone, Copy, Debug)]
+struct ViscoelasticDwellState {
+    capturing_impulse: bool,
+    active: bool,
+    completed: bool,
+    integrated_pos_mj: [f64; 3],
+    mujoco_capture_qpos: [f64; 7],
+    mujoco_capture_qvel: [f64; 6],
+    normal_mj: [f64; 3],
+    target_vel_mj: [f64; 3],
+    target_omega_mj: [f64; 3],
+    dwell_target_ms: f64,
+    max_compression_m: f64,
+    post_release_ms: f64,
+}
+
+/// Snapshot geométrico de um colisor elipsoidal do pé relativo ao centro da bola durante a janela de contato.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct BootEllipsoidSnapshot {
+    pub rel_center_mj: [f64; 3],
+    pub rot_mj: [f64; 9],
+    pub radii: [f64; 3],
+}
+
+/// Mira preditiva verde na superfície da bola indicando toda a região que será tocada pelo pé
+/// e a força/velocidade previstas para o impacto.
+#[derive(Clone, Debug, Default)]
+pub struct ContactPatchSight {
+    /// Verdadeiro se a configuração atual do boneco faz o pé encostar na bola.
+    pub hits_ball: bool,
+    /// Centroide unitário da região de contato na esfera da bola (referencial MuJoCo, do centro da bola para o pé).
+    pub centroid_dir_mj: [f64; 3],
+    /// Direção média de aproximação do pé para a bola (referencial MuJoCo, do centro da bola para o pé).
+    pub approach_dir_mj: [f64; 3],
+    /// Fração da área superficial da bola tocada pelo pé (0.0 a 1.0).
+    pub coverage_fraction: f32,
+    /// Qualidade do encaixe pé-bola (0.0 = raspão periférico, 1.0 = cheio no peito do pé).
+    pub contact_quality: f32,
+    /// Força máxima prevista no impacto (Newtons), escalada pela potência do chute e qualidade do toque.
+    pub predicted_force_n: f64,
+    /// Velocidade de saída prevista para a bola (km/h).
+    pub predicted_speed_kmh: f64,
+    /// Snapshots dos elipsoides do pé relativos ao centro da bola ao longo de toda a fase de empurrão.
+    pub snapshots: Vec<BootEllipsoidSnapshot>,
+    /// Contador incremental de revisão para atualização reativa da malha 3D verde no Bevy.
+    pub revision: u64,
+}
+
+impl ContactPatchSight {
+    /// Avalia a intensidade de contato (<= 0.0 fora da região, > 0.0 dentro da região verde)
+    /// para uma direção unitária `unit_dir_mj` na superfície da bola de raio `ball_radius`.
+    pub fn contact_intensity_at(&self, unit_dir_mj: [f64; 3], ball_radius: f64) -> f32 {
+        if !self.hits_ball || self.snapshots.is_empty() {
+            return -1.0;
+        }
+        // Restringe ao hemisfério voltado ao pé para nunca vazar para a face frontal oposta
+        let dot_approach = unit_dir_mj[0] * self.approach_dir_mj[0]
+            + unit_dir_mj[1] * self.approach_dir_mj[1]
+            + unit_dir_mj[2] * self.approach_dir_mj[2];
+        if dot_approach < -0.12 {
+            return -1.0;
+        }
+        let px = unit_dir_mj[0] * ball_radius;
+        let py = unit_dir_mj[1] * ball_radius;
+        let pz = unit_dir_mj[2] * ball_radius;
+        let margin = 0.008; // 8 mm de margem de conformação viscoelástica da casca ao redor da chuteira
+        let mut max_intensity = -1.0_f64;
+        for snap in &self.snapshots {
+            let vx = px - snap.rel_center_mj[0];
+            let vy = py - snap.rel_center_mj[1];
+            let vz = pz - snap.rel_center_mj[2];
+            let r = &snap.rot_mj;
+            let dx = r[0] * vx + r[3] * vy + r[6] * vz;
+            let dy = r[1] * vx + r[4] * vy + r[7] * vz;
+            let dz = r[2] * vx + r[5] * vy + r[8] * vz;
+            let ax = (snap.radii[0] + margin).max(1e-4);
+            let ay = (snap.radii[1] + margin).max(1e-4);
+            let az = (snap.radii[2] + margin).max(1e-4);
+            let rho = ((dx / ax).powi(2) + (dy / ay).powi(2) + (dz / az).powi(2)).sqrt();
+            let intensity = 1.0 - rho;
+            if intensity > max_intensity {
+                max_intensity = intensity;
+            }
+        }
+        max_intensity as f32
+    }
 }
 
 #[derive(Resource)]
@@ -259,6 +371,11 @@ pub struct KickRig {
     pub phase: f64,
     pub elapsed: f64,
     pub impact: Option<Impact>,
+    pub active_deformation: Option<BallContactDeformation>,
+    pub contact_sight: ContactPatchSight,
+    dwell_state: Option<ViscoelasticDwellState>,
+    last_contact_normal_mj: [f64; 3],
+    current_compression_m: f64,
     pub fault: Option<String>,
     pub trail: Vec<[f64; 3]>,
     accumulator: f64,
@@ -274,7 +391,7 @@ pub struct KickRig {
     pub ball_qpos: usize,
     ball_dof: usize,
     pub ball_geom: usize,
-    boot_geoms: Vec<usize>,
+    pub boot_geoms: Vec<usize>,
     pub instep_geom: usize,
     pub ball_in_external_flight: bool,
     trail_tick: usize,
@@ -339,11 +456,16 @@ impl KickRig {
             .to_vec();
         let instep_geom = boot_geoms[1];
 
+        #[allow(unused_variables)]
         let arsenal = Self::load_arsenal();
+        #[allow(unused_mut)]
         let mut preset = KickPreset::default();
+        #[allow(unused_mut)]
         let (mut body_offset, mut body_lean, mut ready_pose, mut follow_pose) = preset.parameters();
+        #[allow(unused_mut)]
         let mut adjustments = [0.; 7];
 
+        #[cfg(not(test))]
         if let Some(ref last) = arsenal.last_session {
             preset = last.base_preset;
             body_offset = last.body_offset;
@@ -379,6 +501,11 @@ impl KickRig {
             phase: 0.,
             elapsed: 0.,
             impact: None,
+            active_deformation: None,
+            contact_sight: ContactPatchSight::default(),
+            dwell_state: None,
+            last_contact_normal_mj: [0.0, -1.0, 0.0],
+            current_compression_m: 0.0,
             fault: None,
             trail: vec![],
             accumulator: 0.,
@@ -636,6 +763,9 @@ impl KickRig {
         self.preparing = true;
         self.ball_in_external_flight = false;
         self.impact = None;
+        self.active_deformation = None;
+        self.dwell_state = None;
+        self.current_compression_m = 0.0;
         self.fault = None;
         self.trail.clear();
         self.trail_tick = 0;
@@ -687,6 +817,262 @@ impl KickRig {
         self.data.qvel_mut().fill(0.);
         self.data.ctrl_mut().copy_from_slice(&targets);
         self.data.forward();
+        self.update_contact_sight();
+    }
+
+    pub fn targets_at_phase(&self, phase: f64, force_swing: bool) -> [f64; 7] {
+        let t = phase.clamp(0., 1.);
+        let hip_t = (t / 0.82).clamp(0., 1.);
+        let hip = hip_t * hip_t * (3. - 2. * hip_t);
+        let knee_t = ((t - 0.14) / 0.68).clamp(0., 1.);
+        let knee = knee_t * knee_t * (3. - 2. * knee_t);
+        std::array::from_fn(|i| {
+            let base_i = self.ready_pose[i]
+                + (self.follow_pose[i] - self.ready_pose[i]) * if i == 3 { knee } else { hip };
+            let target = if self.assisted || force_swing {
+                base_i + self.adjustments[i]
+            } else {
+                self.manual[i]
+            };
+            target.clamp(self.axes[i].range[0], self.axes[i].range[1])
+        })
+    }
+
+    /// Calcula em tempo real toda a região da superfície da bola onde o pé vai encostar
+    /// e empurrar a bola durante o chute ("Mira Verde"), sem alterar o estado atual do `MjData`.
+    pub fn update_contact_sight(&mut self) {
+        let saved_qpos = self.data.qpos().to_vec();
+        let saved_qvel = self.data.qvel().to_vec();
+        let saved_ctrl = self.data.ctrl().to_vec();
+        let initial_ball_pos = self.ball_position();
+        let r_ball = 0.11_f64;
+
+        let mut snapshots = Vec::with_capacity(48);
+        let mut approach_sum = [0.0_f64; 3];
+        let mut first_contact_step: Option<usize> = None;
+        let mut peak_penetration_m = 0.0_f64;
+
+        // 1. Verifica contato estático na postura de preparação atual (ex: modo manual encostando na bola)
+        self.collect_boot_ball_snapshots(initial_ball_pos, r_ball, &mut snapshots, &mut approach_sum);
+
+        // 2. Varredura cinemática do arco de chute com janela de condução viscoelástica (~15 ms)
+        let num_samples = 44usize;
+        let mut positions = saved_qpos.clone();
+        let mut virtual_ball_pos = initial_ball_pos;
+
+        for step_idx in 0..=num_samples {
+            let sample_phase = (step_idx as f64 / num_samples as f64) * 0.56;
+            let targets = self.targets_at_phase(sample_phase, true);
+            for (axis, target) in self.axes.iter().zip(targets) {
+                positions[axis.qpos] = target;
+            }
+            let model = self.model();
+            for i in 0..model.neq() as usize {
+                let dependent = model.eq_obj1id()[i] as usize;
+                let driver = model.eq_obj2id()[i] as usize;
+                let q = positions[model.jnt_qposadr()[driver] as usize];
+                let value = model.eq_data()[i][..5]
+                    .iter()
+                    .rev()
+                    .fold(0., |v, coefficient| v * q + coefficient);
+                positions[model.jnt_qposadr()[dependent] as usize] = value;
+            }
+            self.data.qpos_mut().copy_from_slice(&positions);
+            self.data.forward();
+
+            // Se o pé penetrar além do limite físico viscoelástico (~3.4 cm), a bola acompanha o empurrão do pé
+            let max_pen = self.max_boot_penetration_against_sphere(virtual_ball_pos, r_ball);
+            if max_pen > 0.0 {
+                peak_penetration_m = peak_penetration_m.max(max_pen);
+                if first_contact_step.is_none() {
+                    first_contact_step = Some(step_idx);
+                }
+                if max_pen > 0.034 {
+                    let push = max_pen - 0.034;
+                    let instep_pos = self.data.geom_xpos()[self.instep_geom];
+                    let dir = normalize_vec3([
+                        virtual_ball_pos[0] - instep_pos[0],
+                        virtual_ball_pos[1] - instep_pos[1],
+                        virtual_ball_pos[2] - instep_pos[2],
+                    ]);
+                    virtual_ball_pos[0] += dir[0] * push;
+                    virtual_ball_pos[1] += dir[1] * push;
+                    virtual_ball_pos[2] += dir[2] * push;
+                }
+                self.collect_boot_ball_snapshots(
+                    virtual_ball_pos,
+                    r_ball,
+                    &mut snapshots,
+                    &mut approach_sum,
+                );
+            }
+
+            // Encerra a janela de varredura após a fase de condução/empurrão (~14-16 ms de contato)
+            if let Some(first) = first_contact_step
+                && step_idx >= first + 9
+            {
+                break;
+            }
+        }
+
+        // Restaura integralmente o estado de preparação
+        self.data.qpos_mut().copy_from_slice(&saved_qpos);
+        self.data.qvel_mut().copy_from_slice(&saved_qvel);
+        self.data.ctrl_mut().copy_from_slice(&saved_ctrl);
+        self.data.forward();
+
+        let next_rev = self.contact_sight.revision.wrapping_add(1);
+        if snapshots.is_empty() {
+            self.contact_sight = ContactPatchSight {
+                hits_ball: false,
+                centroid_dir_mj: [0.0, 1.0, 0.0],
+                approach_dir_mj: [0.0, 1.0, 0.0],
+                coverage_fraction: 0.0,
+                contact_quality: 0.0,
+                predicted_force_n: 0.0,
+                predicted_speed_kmh: 0.0,
+                snapshots,
+                revision: next_rev,
+            };
+            return;
+        }
+
+        let approach_dir_mj = normalize_vec3(approach_sum);
+        self.contact_sight = ContactPatchSight {
+            hits_ball: true,
+            centroid_dir_mj: approach_dir_mj,
+            approach_dir_mj,
+            coverage_fraction: 0.0,
+            contact_quality: 0.0,
+            predicted_force_n: 0.0,
+            predicted_speed_kmh: 0.0,
+            snapshots,
+            revision: next_rev,
+        };
+
+        // Calcula o centroide exato e a fração da área superficial da bola coberta pela mira verde
+        let mut centroid_sum = [0.0_f64; 3];
+        let mut touched_count = 0usize;
+        let sample_count = 240usize;
+        let golden_angle = std::f64::consts::PI * (3.0 - 5.0_f64.sqrt());
+        for i in 0..sample_count {
+            let z = 1.0 - (2.0 * (i as f64 + 0.5)) / (sample_count as f64);
+            let r_xy = (1.0 - z * z).max(0.0).sqrt();
+            let theta = golden_angle * (i as f64);
+            let dir = [r_xy * theta.cos(), r_xy * theta.sin(), z];
+            let intensity = self.contact_sight.contact_intensity_at(dir, r_ball);
+            if intensity > 0.0 {
+                touched_count += 1;
+                let w = (intensity as f64) + 0.2;
+                centroid_sum[0] += dir[0] * w;
+                centroid_sum[1] += dir[1] * w;
+                centroid_sum[2] += dir[2] * w;
+            }
+        }
+
+        if touched_count > 0 {
+            self.contact_sight.centroid_dir_mj = normalize_vec3(centroid_sum);
+            let cov = (touched_count as f32) / (sample_count as f32);
+            self.contact_sight.coverage_fraction = cov;
+            let pen_norm = (peak_penetration_m / 0.028).clamp(0.15, 1.15);
+            let cov_norm = ((cov as f64) / 0.11).clamp(0.20, 1.15);
+            let quality = (pen_norm * 0.65 + cov_norm * 0.35).clamp(0.18, 1.15);
+            self.contact_sight.contact_quality = quality.clamp(0.0, 1.0) as f32;
+
+            let base_force_preset = match self.preset {
+                KickPreset::InstepDrive => 1510.0,
+                KickPreset::InsideCurve => 1360.0,
+                KickPreset::OutsideCurl => 1320.0,
+                KickPreset::ChipLoft => 1140.0,
+                KickPreset::NeutralOriginal => 1380.0,
+            };
+            let base_speed_kmh_preset = match self.preset {
+                KickPreset::InstepDrive => 98.0,
+                KickPreset::InsideCurve => 89.0,
+                KickPreset::OutsideCurl => 87.0,
+                KickPreset::ChipLoft => 75.0,
+                KickPreset::NeutralOriginal => 90.0,
+            };
+            let power_mult = self.swing_speed.clamp(0.25, 1.50).powf(0.85);
+            self.contact_sight.predicted_force_n =
+                (base_force_preset * quality * power_mult).clamp(180.0, 2600.0);
+            self.contact_sight.predicted_speed_kmh =
+                (base_speed_kmh_preset * quality.powf(0.75) * power_mult).clamp(15.0, 145.0);
+        } else {
+            self.contact_sight.hits_ball = false;
+        }
+    }
+
+    fn max_boot_penetration_against_sphere(&self, ball_pos: [f64; 3], r_ball: f64) -> f64 {
+        let mut max_pen = 0.0_f64;
+        for &geom_id in &self.boot_geoms {
+            let c = self.data.geom_xpos()[geom_id];
+            let r = self.data.geom_xmat()[geom_id];
+            let s = self.model().geom_size()[geom_id];
+            let vx = ball_pos[0] - c[0];
+            let vy = ball_pos[1] - c[1];
+            let vz = ball_pos[2] - c[2];
+            let dx = r[0] * vx + r[3] * vy + r[6] * vz;
+            let dy = r[1] * vx + r[4] * vy + r[7] * vz;
+            let dz = r[2] * vx + r[5] * vy + r[8] * vz;
+            let rho = ((dx / s[0]).powi(2) + (dy / s[1]).powi(2) + (dz / s[2]).powi(2)).sqrt();
+            if rho > 1e-6 {
+                // Ponto aproximado na superfície do elipsoide na direção do centro da bola
+                let scale = 1.0 / rho;
+                let ex = dx * scale;
+                let ey = dy * scale;
+                let ez = dz * scale;
+                let dist_to_center =
+                    ((dx - ex).powi(2) + (dy - ey).powi(2) + (dz - ez).powi(2)).sqrt();
+                let pen = if rho <= 1.0 {
+                    r_ball + dist_to_center
+                } else {
+                    r_ball - dist_to_center
+                };
+                if pen > max_pen {
+                    max_pen = pen;
+                }
+            }
+        }
+        max_pen
+    }
+
+    fn collect_boot_ball_snapshots(
+        &self,
+        ball_pos: [f64; 3],
+        r_ball: f64,
+        snapshots: &mut Vec<BootEllipsoidSnapshot>,
+        approach_sum: &mut [f64; 3],
+    ) {
+        for &geom_id in &self.boot_geoms {
+            let c = self.data.geom_xpos()[geom_id];
+            let r = self.data.geom_xmat()[geom_id];
+            let s = self.model().geom_size()[geom_id];
+            let rel = [c[0] - ball_pos[0], c[1] - ball_pos[1], c[2] - ball_pos[2]];
+            let dist = (rel[0] * rel[0] + rel[1] * rel[1] + rel[2] * rel[2]).sqrt();
+            let max_axis = s[0].max(s[1]).max(s[2]);
+            if dist <= r_ball + max_axis + 0.012 {
+                // Verifica se a superfície da esfera intercepta o elipsoide expandido pela margem
+                let dx = -(r[0] * rel[0] + r[3] * rel[1] + r[6] * rel[2]);
+                let dy = -(r[1] * rel[0] + r[4] * rel[1] + r[7] * rel[2]);
+                let dz = -(r[2] * rel[0] + r[5] * rel[1] + r[8] * rel[2]);
+                let rho_center = ((dx / (s[0] + r_ball)).powi(2)
+                    + (dy / (s[1] + r_ball)).powi(2)
+                    + (dz / (s[2] + r_ball)).powi(2))
+                .sqrt();
+                if rho_center <= 1.03 {
+                    snapshots.push(BootEllipsoidSnapshot {
+                        rel_center_mj: rel,
+                        rot_mj: r,
+                        radii: s,
+                    });
+                    let dir_to_boot = normalize_vec3(rel);
+                    approach_sum[0] += dir_to_boot[0];
+                    approach_sum[1] += dir_to_boot[1];
+                    approach_sum[2] += dir_to_boot[2];
+                }
+            }
+        }
     }
 
     pub fn base_targets(&self) -> [f64; 7] {
@@ -746,6 +1132,19 @@ impl KickRig {
 
     pub fn adjust_axis(&mut self, i: usize, radians: f64) {
         self.set_axis(i, self.axis_control(i) + radians);
+    }
+
+    /// Define a potência/força do chute (`0.25` = 25% até `1.50` = 150%, padrão `1.00` = 100%)
+    /// e recalcula imediatamente a força e velocidade previstas na mira verde.
+    pub fn set_swing_speed(&mut self, value: f64) {
+        let clamped = value.clamp(0.25, 1.50);
+        if (clamped - self.swing_speed).abs() < 1e-6 {
+            return;
+        }
+        self.swing_speed = clamped;
+        if self.preparing {
+            self.update_contact_sight();
+        }
     }
 
     pub fn ball_position(&self) -> [f64; 3] {
@@ -827,10 +1226,30 @@ impl KickRig {
         let saved_ball_qvel: [f64; 6] = self.data.qvel()[self.ball_dof..self.ball_dof + 6]
             .try_into()
             .unwrap();
+
+        // Enquanto captura o impulso multi-passo do solver MuJoCo, restaura o estado auxiliar de captura
+        // apenas para o passo interno do MuJoCo, sem contaminar a trajetória física monotônica da bola.
+        if let Some(dw) = self.dwell_state
+            && dw.capturing_impulse
+        {
+            self.data.qpos_mut()[self.ball_qpos..self.ball_qpos + 7]
+                .copy_from_slice(&dw.mujoco_capture_qpos);
+            self.data.qvel_mut()[self.ball_dof..self.ball_dof + 6]
+                .copy_from_slice(&dw.mujoco_capture_qvel);
+        }
+
         let targets = self.targets();
         self.data.ctrl_mut().copy_from_slice(&targets);
         self.data.step();
-        if self.ball_in_external_flight {
+
+        let raw_mj_qpos: [f64; 7] = self.data.qpos()[self.ball_qpos..self.ball_qpos + 7]
+            .try_into()
+            .unwrap();
+        let raw_mj_qvel: [f64; 6] = self.data.qvel()[self.ball_dof..self.ball_dof + 6]
+            .try_into()
+            .unwrap();
+
+        if self.ball_in_external_flight || self.dwell_state.is_some() {
             self.data.qpos_mut()[self.ball_qpos..self.ball_qpos + 7]
                 .copy_from_slice(&saved_ball_qpos);
             self.data.qvel_mut()[self.ball_dof..self.ball_dof + 6]
@@ -851,31 +1270,267 @@ impl KickRig {
             return;
         }
         if !self.ball_in_external_flight {
-            for (index, contact) in self.data.contact().iter().enumerate() {
-                let a = contact.geom[0] as usize;
-                let b = contact.geom[1] as usize;
-                if (a == self.ball_geom && self.boot_geoms.contains(&b))
-                    || (b == self.ball_geom && self.boot_geoms.contains(&a))
-                {
-                    let force = self.data.contact_force(index)[0].max(0.);
-                    if force > 0.1 {
-                        let speed = self.ball_speed();
-                        let spin = self.ball_spin();
-                        let impact = self.impact.get_or_insert(Impact {
-                            position: contact.pos,
-                            ..Default::default()
-                        });
-                        impact.peak_force = impact.peak_force.max(force);
-                        impact.ball_speed = impact.ball_speed.max(speed);
-                        impact.spin = impact.spin.max(spin);
+            let ball_pos: [f64; 3] = saved_ball_qpos[0..3].try_into().unwrap();
+            let mut step_total_force = 0.0_f64;
+            let mut weighted_pos = [0.0_f64; 3];
+            let mut weighted_normal = [0.0_f64; 3];
+            let mut weight_sum = 0.0_f64;
+
+            if self.dwell_state.is_none_or(|dw| dw.capturing_impulse) {
+                for (index, contact) in self.data.contact().iter().enumerate() {
+                    let a = contact.geom[0] as usize;
+                    let b = contact.geom[1] as usize;
+                    if (a == self.ball_geom && self.boot_geoms.contains(&b))
+                        || (b == self.ball_geom && self.boot_geoms.contains(&a))
+                    {
+                        let force = self.data.contact_force(index)[0].max(0.);
+                        let pen_m = (-contact.dist).max(0.0);
+                        if force > 0.1 {
+                            step_total_force += force;
+                            let w = force.max(10.0) + pen_m * 1000.0;
+                            weighted_pos[0] += contact.pos[0] * w;
+                            weighted_pos[1] += contact.pos[1] * w;
+                            weighted_pos[2] += contact.pos[2] * w;
+                            let n_to_ball = normalize_vec3([
+                                ball_pos[0] - contact.pos[0],
+                                ball_pos[1] - contact.pos[1],
+                                ball_pos[2] - contact.pos[2],
+                            ]);
+                            weighted_normal[0] += n_to_ball[0] * w;
+                            weighted_normal[1] += n_to_ball[1] * w;
+                            weighted_normal[2] += n_to_ball[2] * w;
+                            weight_sum += w;
+                        }
                     }
                 }
             }
+
+            if step_total_force > 0.1 && self.dwell_state.is_none_or(|dw| dw.capturing_impulse) {
+                let raw_vel = [raw_mj_qvel[0], raw_mj_qvel[1], raw_mj_qvel[2]];
+                let raw_omega = [raw_mj_qvel[3], raw_mj_qvel[4], raw_mj_qvel[5]];
+                let power_gain = self.swing_speed.clamp(0.25, 1.50).powf(0.55);
+                let cur_vel = [
+                    raw_vel[0] * power_gain,
+                    raw_vel[1] * power_gain,
+                    raw_vel[2] * power_gain,
+                ];
+                let cur_omega = [
+                    raw_omega[0] * power_gain,
+                    raw_omega[1] * power_gain,
+                    raw_omega[2] * power_gain,
+                ];
+                let cur_speed = norm(&cur_vel);
+                let contact_pos = if weight_sum > 0.0 {
+                    [
+                        weighted_pos[0] / weight_sum,
+                        weighted_pos[1] / weight_sum,
+                        weighted_pos[2] / weight_sum,
+                    ]
+                } else {
+                    ball_pos
+                };
+                let normal_mj = if weight_sum > 0.0 {
+                    normalize_vec3(weighted_normal)
+                } else {
+                    self.last_contact_normal_mj
+                };
+                self.last_contact_normal_mj = normal_mj;
+
+                let dwell_ms =
+                    (13.0 * (25.0 / cur_speed.max(8.0)).powf(0.15)).clamp(11.0, 15.0);
+                let max_comp_m =
+                    (0.032 * (cur_speed / 25.0).powf(0.60)).clamp(0.022, 0.036);
+
+                match self.dwell_state {
+                    None => {
+                        let init_pos: [f64; 3] = saved_ball_qpos[0..3].try_into().unwrap();
+                        self.dwell_state = Some(ViscoelasticDwellState {
+                            capturing_impulse: true,
+                            active: true,
+                            completed: false,
+                            integrated_pos_mj: init_pos,
+                            mujoco_capture_qpos: raw_mj_qpos,
+                            mujoco_capture_qvel: raw_mj_qvel,
+                            normal_mj,
+                            target_vel_mj: cur_vel,
+                            target_omega_mj: cur_omega,
+                            dwell_target_ms: dwell_ms,
+                            max_compression_m: max_comp_m,
+                            post_release_ms: 0.0,
+                        });
+                    }
+                    Some(ref mut dw) => {
+                        dw.mujoco_capture_qpos = raw_mj_qpos;
+                        dw.mujoco_capture_qvel = raw_mj_qvel;
+                        if cur_speed >= norm(&dw.target_vel_mj) {
+                            dw.target_vel_mj = cur_vel;
+                            dw.target_omega_mj = cur_omega;
+                            dw.dwell_target_ms = dwell_ms;
+                            dw.max_compression_m = max_comp_m;
+                        }
+                    }
+                }
+
+                if self.impact.is_none() {
+                    self.impact = Some(Impact {
+                        position: contact_pos,
+                        normal: normal_mj,
+                        ..Default::default()
+                    });
+                }
+            } else if let Some(ref mut dw) = self.dwell_state
+                && dw.capturing_impulse
+            {
+                dw.capturing_impulse = false;
+            }
+
+            if let Some(mut dw) = self.dwell_state
+                && dw.active
+            {
+                let prev_dur_ms = self.impact.as_ref().unwrap().contact_duration_ms;
+                let cur_dur_ms = prev_dur_ms + DT * 1000.0;
+                let prev_u = (prev_dur_ms / dw.dwell_target_ms).clamp(0.0, 1.0);
+                let u = (cur_dur_ms / dw.dwell_target_ms).clamp(0.0, 1.0);
+                let sin_u = (std::f64::consts::PI * u).sin();
+                let s_u = 0.5 * (1.0 - (std::f64::consts::PI * u).cos());
+
+                // Integral exata de s(u) = 0.5 * (u - sin(pi * u) / pi), estritamente monotônica crescente
+                let integral_s = |val: f64| -> f64 {
+                    0.5 * (val - (std::f64::consts::PI * val).sin() / std::f64::consts::PI)
+                };
+                let delta_p = (integral_s(u) - integral_s(prev_u)).max(0.0);
+                let carry_time_scale = 0.0080_f64;
+
+                let target_speed = norm(&dw.target_vel_mj);
+                let target_spin = norm(&dw.target_omega_mj);
+                let m_ball = 0.43_f64;
+                let i_ball = 0.00317383_f64;
+                let r_ball = 0.11_f64;
+                let total_impulse =
+                    m_ball * target_speed + (i_ball * target_spin / r_ball) * 0.35;
+                let f_peak = (std::f64::consts::FRAC_PI_2 * total_impulse)
+                    / (dw.dwell_target_ms * 0.001);
+                let f_inst = f_peak * sin_u;
+                let comp_inst_m = dw.max_compression_m * sin_u;
+
+                // Avanço estritamente monotônico para frente desde o 1º ms até a liberação (zero recuo!)
+                dw.integrated_pos_mj[0] += dw.target_vel_mj[0] * (carry_time_scale * delta_p);
+                dw.integrated_pos_mj[1] += dw.target_vel_mj[1] * (carry_time_scale * delta_p);
+                dw.integrated_pos_mj[2] = (dw.integrated_pos_mj[2]
+                    + dw.target_vel_mj[2] * (carry_time_scale * delta_p))
+                    .max(r_ball);
+
+                let vel_scale = if u >= 1.0 { 1.0 } else { s_u };
+                let vel_mj = [
+                    dw.target_vel_mj[0] * vel_scale,
+                    dw.target_vel_mj[1] * vel_scale,
+                    dw.target_vel_mj[2] * vel_scale,
+                ];
+                let omega_mj = [
+                    dw.target_omega_mj[0] * vel_scale,
+                    dw.target_omega_mj[1] * vel_scale,
+                    dw.target_omega_mj[2] * vel_scale,
+                ];
+
+                if u >= 1.0 {
+                    dw.active = false;
+                    dw.completed = true;
+                    dw.capturing_impulse = false;
+                    dw.integrated_pos_mj[2] = dw.integrated_pos_mj[2].max(r_ball + 2e-4);
+                }
+
+                self.data.qpos_mut()[self.ball_qpos..self.ball_qpos + 3]
+                    .copy_from_slice(&dw.integrated_pos_mj);
+                self.data.qvel_mut()[self.ball_dof..self.ball_dof + 3]
+                    .copy_from_slice(&vel_mj);
+                self.data.qvel_mut()[self.ball_dof + 3..self.ball_dof + 6]
+                    .copy_from_slice(&omega_mj);
+                self.data.forward();
+
+                self.current_compression_m = if u < 1.0 {
+                    comp_inst_m
+                } else {
+                    dw.max_compression_m * 0.25
+                };
+                let new_speed = norm(&vel_mj);
+                let new_spin = norm(&omega_mj);
+                let impact = self.impact.as_mut().unwrap();
+                impact.contact_duration_ms = cur_dur_ms;
+                impact.normal = dw.normal_mj;
+                impact.peak_force = impact.peak_force.max(f_inst);
+                impact.max_compression_cm =
+                    impact.max_compression_cm.max(comp_inst_m * 100.0);
+                impact.ball_speed = impact.ball_speed.max(new_speed);
+                impact.spin = impact.spin.max(new_spin);
+                self.dwell_state = Some(dw);
+            } else {
+                self.current_compression_m *= (-DT / 0.0075).exp();
+                if let Some(ref mut dw) = self.dwell_state
+                    && dw.completed
+                {
+                    dw.post_release_ms += DT * 1000.0;
+                }
+            }
+
             self.trail_tick += 1;
             if self.trail_tick.is_multiple_of(10) && self.trail.len() < 4000 {
                 self.trail.push(self.ball_position());
             }
+        } else {
+            self.current_compression_m *= (-DT / 0.0075).exp();
+            if let Some(ref mut dw) = self.dwell_state
+                && dw.completed
+            {
+                dw.post_release_ms += DT * 1000.0;
+            }
         }
+
+        if self.current_compression_m > 0.0005 {
+            let r_ball = 0.11_f64;
+            let ratio = ((r_ball - self.current_compression_m * 1.15) / r_ball)
+                .clamp(0.64, 1.0) as f32;
+            let bulge = 1.0 + (1.0 - ratio) * 0.52;
+            let (contact_phase, post_release_ms) = match self.dwell_state {
+                Some(dw) if dw.active => {
+                    let dur = self.impact.as_ref().map_or(0.0, |i| i.contact_duration_ms);
+                    ((dur / dw.dwell_target_ms).clamp(0.0, 1.0) as f32, 0.0)
+                }
+                Some(dw) => (1.0 + (dw.post_release_ms / 14.0) as f32, dw.post_release_ms as f32),
+                None => (0.5, 0.0),
+            };
+            let b_pos = self.ball_position();
+            let mut boot_snaps = [BootEllipsoidSnapshot::default(); 3];
+            for (idx, &geom_id) in self.boot_geoms.iter().take(3).enumerate() {
+                let c = self.data.geom_xpos()[geom_id];
+                let r = self.data.geom_xmat()[geom_id];
+                let s = self.model().geom_size()[geom_id];
+                boot_snaps[idx] = BootEllipsoidSnapshot {
+                    rel_center_mj: [c[0] - b_pos[0], c[1] - b_pos[1], c[2] - b_pos[2]],
+                    rot_mj: r,
+                    radii: s,
+                };
+            }
+            self.active_deformation = Some(BallContactDeformation {
+                normal_mj: self.last_contact_normal_mj,
+                compression_m: self.current_compression_m,
+                axial_ratio: ratio,
+                radial_bulge: bulge,
+                contact_phase,
+                post_release_ms,
+                boot_snapshots: boot_snaps,
+            });
+        } else {
+            self.active_deformation = None;
+        }
+    }
+
+    pub fn is_foot_in_contact_with_ball(&self) -> bool {
+        if let Some(ref dw) = self.dwell_state
+            && dw.active
+        {
+            return true;
+        }
+        self.foot_ball_contact_force() > 0.1
     }
 
     pub fn foot_ball_contact_force(&self) -> f64 {
@@ -905,6 +1560,15 @@ impl KickRig {
 
 fn norm(values: &[f64]) -> f64 {
     values.iter().map(|x| x * x).sum::<f64>().sqrt()
+}
+
+pub fn normalize_vec3(v: [f64; 3]) -> [f64; 3] {
+    let n = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+    if n > 1e-9 {
+        [v[0] / n, v[1] / n, v[2] / n]
+    } else {
+        [0.0, -1.0, 0.0]
+    }
 }
 
 #[cfg(test)]
@@ -1191,5 +1855,172 @@ pub mod tests {
         assert_eq!(fallback.version, 1);
         assert_eq!(fallback.slots.len(), 5);
         assert_eq!(fallback.active_slot, 0);
+    }
+
+    #[test]
+    pub fn contato_viscoelastico_tem_duracao_e_compressao_realistas() {
+        use crate::biomecanica::flight::{simulate_kick_to_goal, AerodynamicFlight};
+
+        let mut rig = KickRig::load().unwrap();
+        let mut flight = AerodynamicFlight::new();
+
+        for preset in [
+            KickPreset::InstepDrive,
+            KickPreset::InsideCurve,
+            KickPreset::OutsideCurl,
+            KickPreset::ChipLoft,
+        ] {
+            rig.apply_preset(preset);
+            rig.reset();
+            flight.reset(rig.ball_position());
+            let outcome = simulate_kick_to_goal(&mut rig, &mut flight);
+            let impact = rig.impact.as_ref().expect("Impacto ausente");
+            assert!(
+                matches!(outcome, crate::biomecanica::flight::GoalOutcome::Scored { .. }),
+                "Preset {:?} deve continuar convertendo em gol com o contato viscoelastico: {:?}",
+                preset,
+                outcome
+            );
+            assert!(
+                impact.contact_duration_ms >= 8.0 && impact.contact_duration_ms <= 22.0,
+                "Preset {:?}: duracao de contato ({:.1} ms) fora da faixa viscoelastica realista (8-22 ms)",
+                preset,
+                impact.contact_duration_ms
+            );
+            assert!(
+                impact.max_compression_cm >= 1.8 && impact.max_compression_cm <= 4.2,
+                "Preset {:?}: compressao maxima ({:.2} cm) fora da faixa realista (1.8-4.2 cm)",
+                preset,
+                impact.max_compression_cm
+            );
+        }
+    }
+
+    #[test]
+    pub fn mira_verde_calcula_regiao_de_contato_na_bola_e_atualiza_com_postura() {
+        let mut rig = KickRig::load().unwrap();
+        rig.apply_preset(KickPreset::InstepDrive);
+        rig.reset();
+
+        assert!(
+            rig.contact_sight.hits_ball,
+            "Mira verde deve detectar regiao de toque para o preset InstepDrive"
+        );
+        assert!(
+            rig.contact_sight.coverage_fraction > 0.02,
+            "Mira verde deve cobrir uma regiao expressiva da superficie da bola: {:.4}",
+            rig.contact_sight.coverage_fraction
+        );
+        let centroid_instep = rig.contact_sight.centroid_dir_mj;
+        let force_100 = rig.contact_sight.predicted_force_n;
+        let speed_100 = rig.contact_sight.predicted_speed_kmh;
+        assert!(
+            force_100 > 900.0 && speed_100 > 60.0,
+            "Mira deve prever forca (>900 N) e velocidade (>60 km/h) realistas: F={:.0} N, v={:.1} km/h",
+            force_100,
+            speed_100
+        );
+
+        // Reduz a força do chute para 50% e verifica queda proporcional da força na mira
+        rig.set_swing_speed(0.50);
+        assert!(
+            rig.contact_sight.predicted_force_n < force_100 * 0.70,
+            "Reduzir a forca do chute para 50% deve reduzir a forca prevista na mira: {:.0} vs {:.0}",
+            rig.contact_sight.predicted_force_n,
+            force_100
+        );
+        rig.set_swing_speed(1.0);
+        let rev_1 = rig.contact_sight.revision;
+
+        // Alterna para Chapa Colocada (InsideCurve) e verifica deslocamento da regiao verde
+        rig.apply_preset(KickPreset::InsideCurve);
+        assert!(rig.contact_sight.hits_ball);
+        assert!(rig.contact_sight.revision > rev_1);
+        let centroid_inside = rig.contact_sight.centroid_dir_mj;
+        assert!(
+            (centroid_inside[0] - centroid_instep[0]).abs() > 0.01
+                || (centroid_inside[2] - centroid_instep[2]).abs() > 0.01,
+            "A regiao verde deve mudar de posicao na bola ao mudar a postura/preset: instep={:?}, inside={:?}",
+            centroid_instep,
+            centroid_inside
+        );
+
+        // Afasta completamente o boneco lateralmente (X = +0.30 m e Y = +0.15 m) + abre quadril para errar a bola
+        rig.set_stance(0, 0.15);
+        rig.set_stance(1, 0.30);
+        rig.set_axis(1, -0.65);
+        assert!(
+            !rig.contact_sight.hits_ball,
+            "Quando o boneco e posicionado longe da bola, a mira verde nao deve marcar toque"
+        );
+    }
+
+    #[test]
+    pub fn bola_avanca_monotonicamente_sem_recuo_durante_todo_o_contato_e_transicao() {
+        use crate::biomecanica::flight::{step_coupled_kick_and_flight, AerodynamicFlight};
+        use crate::biomecanica::visual::mj_vec;
+
+        let mut rig = KickRig::load().unwrap();
+        let mut flight = AerodynamicFlight::new();
+
+        for preset in [
+            KickPreset::InstepDrive,
+            KickPreset::InsideCurve,
+            KickPreset::OutsideCurl,
+            KickPreset::ChipLoft,
+        ] {
+            rig.apply_preset(preset);
+            rig.reset();
+            rig.time_scale = 1.0;
+            flight.reset(rig.ball_position());
+            rig.toggle_playback();
+
+            let mut prev_z = mj_vec(rig.ball_position()).z;
+            let mut prev_speed = 0.0_f64;
+            let mut had_contact = false;
+
+            // Avança passo a passo de 1 ms (cobrindo aproximação, 14 ms de contato e entrada em voo)
+            for step in 0..260 {
+                rig.advance(0.001);
+                step_coupled_kick_and_flight(&mut rig, &mut flight, 0.001);
+                let cur_z = if flight.in_flight {
+                    flight.kin.pos.z as f32
+                } else {
+                    mj_vec(rig.data.geom_xpos()[rig.ball_geom]).z
+                };
+                let delta_z = cur_z - prev_z;
+                assert!(
+                    delta_z >= -1e-6,
+                    "Preset {:?} no passo {} ms recuou na direcao do chute! prev_z={:.6}, cur_z={:.6}, delta_z={:.6}, in_flight={}",
+                    preset,
+                    step,
+                    prev_z,
+                    cur_z,
+                    delta_z,
+                    flight.in_flight
+                );
+                if rig.is_foot_in_contact_with_ball() {
+                    had_contact = true;
+                    let cur_speed = rig.ball_speed();
+                    assert!(
+                        cur_speed + 1e-6 >= prev_speed,
+                        "Preset {:?} no passo {} ms perdeu velocidade durante o empurrao do pe: {:.3} -> {:.3}",
+                        preset,
+                        step,
+                        prev_speed,
+                        cur_speed
+                    );
+                    prev_speed = cur_speed;
+                }
+                prev_z = cur_z;
+            }
+            assert!(had_contact, "Preset {:?} deveria ter registrado contato", preset);
+            assert!(
+                flight.in_flight && prev_z > 0.5,
+                "Preset {:?} deveria estar avancando em voo apos o chute: z={:.3}",
+                preset,
+                prev_z
+            );
+        }
     }
 }

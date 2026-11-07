@@ -1,0 +1,253 @@
+{
+  "id": "TASK-RF-021",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Contato viscoelastico realista pe-bola com deformacao 3D e mira verde de impacto",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "M"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "RF-5",
+  "requisitos": [
+    "RF-5"
+  ],
+  "sem_requisito_motivo": null,
+  "criada_em": "06/11/26 23:34",
+  "iniciada_em": "06/11/26 23:34",
+  "commit_base": "8f60df98e7cb2fd720f73afb6195595318123a07",
+  "concluida_em": "07/11/26 02:33",
+  "plano": {
+    "muda": [
+      "assets/models/free_kick.xml - calibrar impedancia viscoelastica solref e solimp da bola e das primitivas do pe para tempo de contato realista (~10-15 ms) e compressao de casca (~2.5-3.5 cm)",
+      "src/biomecanica/rig.rs - rastrear duracao do contato (ms), compressao maxima (cm), normal/profundidade de deformacao instantanea e calcular a regiao predita de contato e a forca/velocidade previstas na bola (mira verde) durante a preparacao",
+      "src/biomecanica/input.rs - vincular atalhos - e = ao controle explicito de forca do chute com atualizacao imediata da mira verde",
+      "src/biomecanica/flight.rs - aguardar o termino completo da fase viscoelastica de contato pe-bola (!rig.is_foot_in_contact_with_ball()) antes de transferir para o solver aerodinamico externo",
+      "src/biomecanica/visual.rs - aplicar deformacao viscoelastica 3D unilateral localizada apenas na regiao onde o pe pressiona a bola (mantendo a frente esferica) e renderizar a mira verde com indicador graduado de forca",
+      "src/biomecanica/ui.rs - exibir controle explicito de forca do chute [-/=], leitura de forca prevista na mira e telemetria de tempo de contato (ms) e compressao maxima (cm) no painel direito",
+      "docs/DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura/conciliacao_fisica_e_animacao_impacto.md - documentacao tecnica da conciliacao entre fisica monotonica e animacao visual unilateral de impacto",
+      "assets/data/biomecanica_arsenal.json - atualizacao de sessao durante validacao no laboratorio biomecanico",
+      "Cargo.lock - atualizacao automatica de manifesto se tocado pelo build"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "O contato pe-bola dura entre 8 ms e 18 ms (fase de empurrao visivel em camera lenta) com forca de pico realista (~1500-3500 N) e compressao da casca (~2.0-4.0 cm), mantendo os 4 presets marcando gol em z = 18 m",
+        "teste": "src/biomecanica/rig.rs > tests::contato_viscoelastico_tem_duracao_e_compressao_realistas"
+      },
+      {
+        "texto": "A bola apresenta deformacao visual 3D direcional (achatamento ao longo da normal do chute + abaulamento equatorial) durante a janela de contato pe-bola em camera lenta",
+        "teste": "src/biomecanica/visual.rs > tests::deformacao_direcional_da_bola_ativa_durante_contato_pe_bola"
+      },
+      {
+        "texto": "Durante a preparacao e ao mover a postura ou articulacoes do boneco, a bola exibe em cor verde toda a regiao predita onde o pe vai encostar e empurrar a bola",
+        "teste": "src/biomecanica/rig.rs > tests::mira_verde_calcula_regiao_de_contato_na_bola_e_atualiza_com_postura"
+      }
+    ],
+    "pedido_original": "veja se é possivel ter um contato do pé com a bola mais realista. eu vi em camera lenta e o tempo de contato me parece irrealista muito rápido sem ser o tempo que o é empurra a bola, a bola não se deforma , o pé só encosta num pequeno local como se a pola fosse de pedra. Se não for ainda, analise se é possível criando os recursos necessarios. independente disso, vou querer que implemente um tipo de 'mira', conforme eu for mexendo o boneco, na pora aparece em cor verde onde o pé vai encostar, marcando toda a região que será tocada em verde.",
+    "solucao_sugerida": "Aumentar o tempo de contato pe-bola para que o pe empurre e deforme a bola de forma visivel em camera lenta (em vez de colisao rigida de pedra), e implementar uma mira verde na superficie da bola marcando toda a regiao onde o pe vai encostar conforme o boneco e ajustado.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Impedancia viscoelastica progressiva no MuJoCo (solref + solimp com largura de transicao de ~3.8 cm) combinada a deformacao elipsoidal orientada pela normal de contato 3D e varredura cinematica preditiva do arco de chute para projetar o patch verde na esfera",
+        "pegaria_o_caso": "Sim: reproduz a fisica real de casca pressurizada FIFA (~10-15 ms de dwell time, 2.5-3.5 cm de deflexao e ~2000-3000 N de pico), deforma visualmente a malha 3D na direcao exata do chute e projeta em tempo real na superficie da bola toda a mancha verde varrida pelo pe.",
+        "custo": "Baixo/Medio: inteiramente contido em free_kick.xml, rig.rs, visual.rs e ui.rs, sem novas dependencias."
+      },
+      {
+        "pratica": "Simulacao por Elementos Finitos (FEM / malha tetraedrica deformavel no MuJoCo flexcomp)",
+        "pegaria_o_caso": "Sim para a deformacao, mas elevaria o custo por passo em ~50x, quebraria o hand-off limpo para o solver aerodinamico de 240 Hz e nao resolveria sozinho a mira preditiva verde.",
+        "custo": "Alto e desnecessario para uma esfera pressurizada cuja deformacao macroscopica segue compressao axial + expansão radial de volume quase constante."
+      }
+    ],
+    "problema_canonico": "Compliant Viscoelastic Impact Mechanics (Soft-Shell Dwell Time & Directional Contact Patch Projection)",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar: a percepcao do usuario em camera lenta foi cirurgica. O XML estava com solref='0.004 0.18' e solimp default (1 mm), gerando um choque de pedra de 2 ms e 21.000 N sem nenhuma deformacao visual durante o chute.",
+      "o_que_preocupa": "Ao amaciar a impedancia do contato no MuJoCo (aumentando o tempo de contato de 2 ms para ~12 ms), a transferencia de momento muda ligeiramente; por isso recalibraremos os parametros se necessario para garantir que os 4 presets continuem marcando gol em z = 18 m.",
+      "o_que_existe_pronto_80_porcento": "O modelo analitico de solver viscoelastico do proprio MuJoCo (solref/solimp) mais a malha icosaedrica oficial em visual.rs e a cinematica direta do KickRig."
+    },
+    "impacto": "assets/models/free_kick.xml, src/biomecanica/rig.rs, src/biomecanica/visual.rs e src/biomecanica/ui.rs",
+    "riscos": [
+      "Alterar solref/solimp modifica a dinamica de lancamento; mitigado por teste automatizado verificando tanto a janela de contato (8-18 ms) quanto a conversao de gol nos 4 presets."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram contato pe-bola realista com fase de empurrao, deformacao da bola e mira verde na superficie da bola; proponho calibrar solref/solimp no XML, adicionar deformacao direcional 3D no contato e projetar a mancha verde preditiva por varredura cinematica, porque resolve os dois problemas com precisao fisica e zero dependencias externas.",
+    "decisoes_aplicaveis": [
+      {
+        "id": "DIR-ADR-003-01",
+        "como_cumpre": "O contato durante o swing biomecanico ocorre continuamente nos sub-passos de 1 kHz do MuJoCo com transicao suave para o voo aerodinamico externo apos a separacao."
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        "src/biomecanica/rig.rs (KickRig, step de 1 kHz, leitura de contatos MuJoCo data.contact())",
+        "src/biomecanica/visual.rs (OfficialFootballVisual, sync_geometry, draw_annotations)",
+        "docs-mentor/padroes-de-stack/bevy-ball-physics.md (invariantes fisicas de impacto e deformacao de bola pressurizada)"
+      ],
+      "novos": [
+        {
+          "artefato": "Preditor de regiao de contato (ContactPatchSight) e deformador direcional 3D em src/biomecanica/rig.rs e src/biomecanica/visual.rs",
+          "motivo": "Necessarios para projetar na superficie da bola a regiao verde onde o pe vai tocar e para deformar a malha 3D na direcao da normal do chute."
+        }
+      ]
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "Estruturacao de descoberta, avaliacao de merito tecnico e criterios de aceite verificaveis.",
+          "origem": ".agents/skills/planejamento/SKILL.md"
+        },
+        {
+          "nome": "consistencia-do-projeto",
+          "motivo": "Verificacao das diretrizes arquiteturais vigentes de contato continuo.",
+          "origem": ".agents/skills/consistencia-do-projeto/SKILL.md"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "bevy-ball-physics",
+          "motivo": "Calibracao fisica do tempo de residencia (dwell time ~10-15 ms), forca de pico e deformacao viscoelastica da casca pressurizada.",
+          "origem": ".agents/skills/bevy-ball-physics/SKILL.md"
+        },
+        {
+          "nome": "bevy-articulated-mechanics",
+          "motivo": "Cinematica articular da perna e transferencia de momento excêntrico pe-bola.",
+          "origem": ".agents/skills/bevy-articulated-mechanics/SKILL.md"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "M",
+        "complexidade": "Moderada",
+        "dimensao_dominante": "profundidade_raciocinio",
+        "modelo_recomendado": "geral",
+        "effort_recomendado": "medio",
+        "justificativa": "Exige diagnostico preciso dos parametros solref/solimp do MuJoCo e desenho da projecao geometrica da mira verde na esfera."
+      },
+      "execucao": {
+        "tamanho": "M",
+        "complexidade": "Alta",
+        "dimensao_dominante": "profundidade_raciocinio",
+        "modelo_recomendado": "avancado",
+        "effort_recomendado": "alto",
+        "justificativa": "Requer calibrar a impedancia viscoelastica sem perder a precisao dos 4 presets de gol, orientar a deformacao 3D pela normal de impacto e calcular a mancha verde na superficie da bola em tempo real."
+      }
+    },
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": null,
+      "roteiro": null,
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.43s",
+      "executado_em": "07/11/26 02:31",
+      "commit_execucao": "8f60df98e7cb2fd720f73afb6195595318123a07",
+      "arvore_hash": "ea6f6bf560959a09c84d2e4d414d1690178c22fa",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-021-tipos-1794029510049.log",
+      "chave_cache": "6e71943e6b97adb59a5c5441e6c4baaf5b24ca17156e4689d712b7e8d425695b",
+      "digest_insumos": "ea6f6bf560959a09c84d2e4d414d1690178c22fa",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.22s",
+      "executado_em": "07/11/26 02:31",
+      "commit_execucao": "8f60df98e7cb2fd720f73afb6195595318123a07",
+      "arvore_hash": "ea6f6bf560959a09c84d2e4d414d1690178c22fa",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-021-lint-1794029511409.log",
+      "chave_cache": "8959b3bb8f31d5e9d8a96d11610ff99acea7ff68614d79b457fe07f350efd710",
+      "digest_insumos": "ea6f6bf560959a09c84d2e4d414d1690178c22fa",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 140 tests\ntest biomecanica::flight::tests::aerodinamica_aplica_arrasto_e_magnus_com_decaimento ... ok\ntest biomecanica::flight::tests::quique_no_gramado_conserva_limites_de_energia_fifa ... ok\n... [140 linhas omitidas] ...\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.23s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-7c31e239163c21fd)",
+      "executado_em": "07/11/26 02:31",
+      "commit_execucao": "8f60df98e7cb2fd720f73afb6195595318123a07",
+      "arvore_hash": "ea6f6bf560959a09c84d2e4d414d1690178c22fa",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-021-testes-1794029516539.log",
+      "chave_cache": "a93cd93dc71cfcdb78e6bb261254cb4682183cd908c474570e87a7fef3585d3d",
+      "digest_insumos": "ea6f6bf560959a09c84d2e4d414d1690178c22fa",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.20s",
+      "executado_em": "07/11/26 02:31",
+      "commit_execucao": "8f60df98e7cb2fd720f73afb6195595318123a07",
+      "arvore_hash": "ea6f6bf560959a09c84d2e4d414d1690178c22fa",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-021-build-1794029517821.log",
+      "chave_cache": "2dc4b1c329be26a046b39ccef86d6147450df409fcb62cd6adca95f62418d5a4",
+      "digest_insumos": "ea6f6bf560959a09c84d2e4d414d1690178c22fa",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Validado pelo usuario em camera lenta (0.02x): mira verde com indicador de forca, deformacao unilateral localizada e movimento monotonico da bola.",
+      "executado_em": "07/11/26 02:32",
+      "commit_execucao": "8f60df98e7cb2fd720f73afb6195595318123a07",
+      "arvore_hash": "ea6f6bf560959a09c84d2e4d414d1690178c22fa",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "07/11/26 02:32",
+  "validacao_motivo": "Validado pelo usuario em camera lenta (0.02x): mira verde com indicador de forca, deformacao unilateral localizada e movimento monotonico da bola.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-11-07--02h33--TASK-RF-021--estudo-humano.md"
+}

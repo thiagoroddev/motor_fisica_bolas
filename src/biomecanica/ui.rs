@@ -308,7 +308,7 @@ pub fn setup_ui(mut commands: Commands) {
             action(p, Action::Camera, "Trocar câmera   [C]", None, false);
             label(
                 p,
-                "Verde: perna · Coral: músculos · Âmbar: impacto",
+                "Verde na bola: mira do toque · Coral: músculos · Âmbar: impacto",
                 11.,
                 MUTED,
             );
@@ -331,7 +331,7 @@ pub fn setup_ui(mut commands: Commands) {
         .with_children(|p| {
             label(
                 p,
-                "ESPAÇO: liberar / pausar    BACKSPACE: reiniciar    V: preset    F5: salvar pose    F6: arsenal\nShift+Bksp: restaurar fábrica    [ / ]: câmera lenta    - / =: vel. perna    TAB: modo    C: câmera",
+                "ESPAÇO: liberar / pausar    BACKSPACE: reiniciar    V: preset    F5: salvar pose    F6: arsenal\nShift+Bksp: restaurar fábrica    [ / ]: câmera lenta    - / =: força do chute    TAB: modo    C: câmera",
                 12.,
                 WHITE,
             );
@@ -429,7 +429,7 @@ pub fn sliders(
                     rig.set_stance(*i, a + (b - a) * x);
                 }
                 Slider::SlowMotion => rig.time_scale = 0.02 + 0.98 * x * x,
-                Slider::SwingSpeed => rig.swing_speed = 0.25 + 2.75 * x,
+                Slider::SwingSpeed => rig.set_swing_speed(0.25 + 1.25 * x),
                 Slider::ControlRate => rig.control_rate = 10. + 170. * x,
             }
         }
@@ -489,10 +489,17 @@ pub fn update_ui(
                 rig.time_scale,
                 rig.time_scale * 100.0
             ),
-            Readout::Speed => format!(
-                "Velocidade da perna [-/=]   {:.2}×",
-                rig.swing_speed
-            ),
+            Readout::Speed => {
+                if rig.contact_sight.hits_ball {
+                    format!(
+                        "Força do chute [-/=]   {:.0}% (~{:.0} N)",
+                        rig.swing_speed * 100.0,
+                        rig.contact_sight.predicted_force_n
+                    )
+                } else {
+                    format!("Força do chute [-/=]   {:.0}%", rig.swing_speed * 100.0)
+                }
+            }
             Readout::Rate => format!(
                 "Ajuste dos eixos   {:.0}°/s",
                 rig.control_rate
@@ -539,10 +546,31 @@ pub fn update_ui(
                 }
             }
             Readout::GoalStatus => {
-                if let Some(f) = flight.as_deref() {
+                if rig.preparing {
+                    if rig.contact_sight.hits_ball {
+                        color.0 = MINT;
+                        format!(
+                            "Mira: ~{:.0} N · saída ~{:.0} km/h (Força {:.0}%)",
+                            rig.contact_sight.predicted_force_n,
+                            rig.contact_sight.predicted_speed_kmh,
+                            rig.swing_speed * 100.0
+                        )
+                    } else {
+                        color.0 = Color::srgb(0.95, 0.42, 0.36);
+                        "Mira fora da bola (0 N · ajuste a postura)".into()
+                    }
+                } else if let Some(f) = flight.as_deref() {
                     if !f.in_flight && matches!(f.goal_outcome, GoalOutcome::Pending) {
-                        color.0 = MUTED;
-                        "Alvo (18 m): Aguardando chute".into()
+                        if let Some(imp) = rig.impact.as_ref() {
+                            color.0 = WHITE;
+                            format!(
+                                "Contato: {:.0} N · {:.1} cm ({:.1} ms)",
+                                imp.peak_force, imp.max_compression_cm, imp.contact_duration_ms
+                            )
+                        } else {
+                            color.0 = MUTED;
+                            "Alvo (18 m): Em movimento...".into()
+                        }
                     } else {
                         color.0 = match f.goal_outcome {
                             GoalOutcome::Scored { .. } => MINT,
@@ -566,7 +594,7 @@ pub fn update_ui(
                 );
                 let dist = f_ref.map_or(0.0, |f| f.distance_traveled);
                 format!(
-                    "Tempo simulado: {:.3} s\nVelocidade do pé: {:.2} m/s\nVelocidade da bola: {:.2} m/s ({:.1} km/h)\nRotação da bola: {:.1} rad/s ({:.0} rpm)\nDistância do voo: {:.2} m\nForça máx. contato: {:.0} N\nMovimento: {:.0}% · {}",
+                    "Tempo simulado: {:.3} s\nVelocidade do pé: {:.2} m/s\nVelocidade da bola: {:.2} m/s ({:.1} km/h)\nRotação da bola: {:.1} rad/s ({:.0} rpm)\nDistância do voo: {:.2} m\nTempo de contato: {:.1} ms\nCompressão máx.: {:.1} cm\nForça máx. contato: {:.0} N\nMovimento: {:.0}% · {}",
                     rig.elapsed,
                     rig.foot_speed(),
                     rig.ball_speed(),
@@ -574,6 +602,8 @@ pub fn update_ui(
                     rig.ball_spin(),
                     rpm,
                     dist,
+                    impact.map_or(0., |i| i.contact_duration_ms),
+                    impact.map_or(0., |i| i.max_compression_cm),
                     impact.map_or(0., |i| i.peak_force),
                     rig.phase * 100.,
                     if rig.assisted { "assistido" } else { "manual" }
@@ -599,7 +629,7 @@ pub fn update_ui(
                 (rig.stance_control(*i) - a) / (b - a)
             }
             Slider::SlowMotion => ((rig.time_scale - 0.02) / 0.98).sqrt(),
-            Slider::SwingSpeed => (rig.swing_speed - 0.25) / 2.75,
+            Slider::SwingSpeed => (rig.swing_speed - 0.25) / 1.25,
             Slider::ControlRate => (rig.control_rate - 10.) / 170.,
         };
         node.width = percent((fraction.clamp(0.0, 1.0) * 100.) as f32);
