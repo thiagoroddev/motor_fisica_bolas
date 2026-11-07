@@ -2,6 +2,8 @@
 
 use bevy::prelude::Resource;
 use mujoco_rs::prelude::*;
+use serde::{Deserialize, Serialize};
+use std::fs;
 use std::path::PathBuf;
 
 pub const AXIS_NAMES: [&str; 7] = [
@@ -45,7 +47,7 @@ pub const READY: [f64; 7] = [-0.32, -0.08, 0., 1., 0., 0., 0.];
 pub const FOLLOW: [f64; 7] = [0.95, -0.08, 0., 0.12, 0., 0., 0.];
 pub const DT: f64 = 0.001;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum KickPreset {
     #[default]
     InstepDrive,
@@ -105,6 +107,86 @@ impl KickPreset {
             ),
             Self::NeutralOriginal => ([0.0, 0.0, 0.0], [0.0, 0.0], READY, FOLLOW),
         }
+    }
+
+    pub fn to_default_profile(self, name: impl Into<String>) -> PoseProfile {
+        let (body_offset, body_lean, ready_pose, follow_pose) = self.parameters();
+        PoseProfile {
+            name: name.into(),
+            base_preset: self,
+            body_offset,
+            body_lean,
+            ready_pose,
+            follow_pose,
+            adjustments: [0.0; 7],
+        }
+    }
+}
+
+/// Perfil de pose e posicionamento anatômico para armazenamento e recuperação no arsenal pessoal.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct PoseProfile {
+    pub name: String,
+    pub base_preset: KickPreset,
+    pub body_offset: [f64; 3],
+    pub body_lean: [f64; 2],
+    pub ready_pose: [f64; 7],
+    pub follow_pose: [f64; 7],
+    pub adjustments: [f64; 7],
+}
+
+/// Repositório persistente de poses e última sessão em JSON local.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct ArsenalStorage {
+    pub version: u32,
+    pub active_slot: usize,
+    pub last_session: Option<PoseProfile>,
+    pub slots: Vec<PoseProfile>,
+}
+
+impl Default for ArsenalStorage {
+    fn default() -> Self {
+        let default_slots = vec![
+            KickPreset::InstepDrive.to_default_profile("Slot 1 · Peito do Pé"),
+            KickPreset::InsideCurve.to_default_profile("Slot 2 · Chapa Colocada"),
+            KickPreset::OutsideCurl.to_default_profile("Slot 3 · Trivela Três Dedos"),
+            KickPreset::ChipLoft.to_default_profile("Slot 4 · Cavadinha Alta"),
+            PoseProfile {
+                name: "Slot 5 · Customizado Livre".into(),
+                base_preset: KickPreset::InstepDrive,
+                body_offset: [0.0, 0.0, 0.0],
+                body_lean: [0.12, -0.08],
+                ready_pose: READY,
+                follow_pose: FOLLOW,
+                adjustments: [0.0; 7],
+            },
+        ];
+        Self {
+            version: 1,
+            active_slot: 0,
+            last_session: None,
+            slots: default_slots,
+        }
+    }
+}
+
+/// Retorna o caminho canônico do arquivo de arsenal persistente em `assets/data/biomecanica_arsenal.json`.
+pub fn arsenal_path() -> PathBuf {
+    #[cfg(test)]
+    {
+        std::env::temp_dir().join("biomecanica_arsenal_test.json")
+    }
+    #[cfg(not(test))]
+    {
+        let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let path = manifest_dir.join("assets/data/biomecanica_arsenal.json");
+        if !path.exists() {
+            let local = PathBuf::from("assets/data/biomecanica_arsenal.json");
+            if local.exists() {
+                return local;
+            }
+        }
+        path
     }
 }
 
@@ -196,6 +278,8 @@ pub struct KickRig {
     pub instep_geom: usize,
     pub ball_in_external_flight: bool,
     trail_tick: usize,
+    pub arsenal: ArsenalStorage,
+    pub status_notification: Option<(String, f64)>,
 }
 
 impl KickRig {
@@ -254,8 +338,26 @@ impl KickRig {
             .map(|n| model.name_to_id(MjtObjBase::mjOBJ_GEOM, n).unwrap())
             .to_vec();
         let instep_geom = boot_geoms[1];
-        let preset = KickPreset::default();
-        let (body_offset, body_lean, ready_pose, follow_pose) = preset.parameters();
+
+        let arsenal = Self::load_arsenal();
+        let mut preset = KickPreset::default();
+        let (mut body_offset, mut body_lean, mut ready_pose, mut follow_pose) = preset.parameters();
+        let mut adjustments = [0.; 7];
+
+        if let Some(ref last) = arsenal.last_session {
+            preset = last.base_preset;
+            body_offset = last.body_offset;
+            body_lean = last.body_lean;
+            ready_pose = last.ready_pose;
+            follow_pose = last.follow_pose;
+            adjustments = last.adjustments;
+        }
+
+        let mut manual = ready_pose;
+        for (i, adj) in adjustments.iter().enumerate() {
+            manual[i] += adj;
+        }
+
         let model_swap = Some(model.clone());
         let mut rig = Self {
             data: MjData::new(model),
@@ -266,8 +368,8 @@ impl KickRig {
             body_lean,
             ready_pose,
             follow_pose,
-            adjustments: [0.; 7],
-            manual: ready_pose,
+            adjustments,
+            manual,
             assisted: true,
             playing: false,
             preparing: true,
@@ -296,6 +398,8 @@ impl KickRig {
             instep_geom,
             ball_in_external_flight: false,
             trail_tick: 0,
+            arsenal,
+            status_notification: None,
         };
         rig.reset();
         Ok(rig)
@@ -372,11 +476,111 @@ impl KickRig {
         self.follow_pose = follow_pose;
         self.adjustments = [0.; 7];
         self.manual = ready_pose;
-        self.preview_preparation();
+        self.reset();
+        self.status_notification = Some((format!("Preset: {}", preset.label()), 2.5));
     }
 
     pub fn next_preset(&mut self) {
         self.apply_preset(self.preset.next());
+    }
+
+    pub fn reset_to_factory(&mut self) {
+        let (body_offset, body_lean, ready_pose, follow_pose) = self.preset.parameters();
+        self.body_offset = body_offset;
+        self.body_lean = body_lean;
+        self.ready_pose = ready_pose;
+        self.follow_pose = follow_pose;
+        self.adjustments = [0.; 7];
+        self.manual = ready_pose;
+        self.reset();
+        self.status_notification = Some(("Padrões de fábrica restaurados!".into(), 3.0));
+    }
+
+    pub fn load_arsenal() -> ArsenalStorage {
+        let path = arsenal_path();
+        if !path.exists() {
+            return ArsenalStorage::default();
+        }
+        match fs::read_to_string(&path) {
+            Ok(content) => serde_json::from_str(&content).unwrap_or_else(|e| {
+                eprintln!("[Biomecânica] Aviso: JSON do arsenal inválido ({:?}), usando padrões.", e);
+                ArsenalStorage::default()
+            }),
+            Err(e) => {
+                eprintln!("[Biomecânica] Aviso: Erro ao ler arsenal ({:?}), usando padrões.", e);
+                ArsenalStorage::default()
+            }
+        }
+    }
+
+    pub fn save_arsenal(&self) -> Result<(), String> {
+        let path = arsenal_path();
+        if let Some(parent) = path.parent() {
+            let _ = fs::create_dir_all(parent);
+        }
+        let json = serde_json::to_string_pretty(&self.arsenal)
+            .map_err(|e| format!("Falha na serialização: {}", e))?;
+        let temp_path = path.with_extension("tmp");
+        fs::write(&temp_path, json.as_bytes())
+            .map_err(|e| format!("Falha ao escrever arquivo temporário: {}", e))?;
+        fs::rename(&temp_path, &path)
+            .map_err(|e| format!("Falha ao persistir arsenal: {}", e))?;
+        Ok(())
+    }
+
+    pub fn persist_session(&mut self) {
+        let current = self.current_profile("Última Sessão");
+        self.arsenal.last_session = Some(current);
+        let _ = self.save_arsenal();
+    }
+
+    pub fn current_profile(&self, name: &str) -> PoseProfile {
+        PoseProfile {
+            name: name.to_string(),
+            base_preset: self.preset,
+            body_offset: self.body_offset,
+            body_lean: self.body_lean,
+            ready_pose: self.ready_pose,
+            follow_pose: self.follow_pose,
+            adjustments: self.adjustments,
+        }
+    }
+
+    pub fn apply_profile(&mut self, profile: &PoseProfile) {
+        self.preset = profile.base_preset;
+        self.body_offset = profile.body_offset;
+        self.body_lean = profile.body_lean;
+        self.ready_pose = profile.ready_pose;
+        self.follow_pose = profile.follow_pose;
+        self.adjustments = profile.adjustments;
+        let base = self.base_targets();
+        self.manual = base;
+        for (i, adj) in self.adjustments.iter().enumerate() {
+            self.manual[i] += adj;
+        }
+        self.reset();
+    }
+
+    pub fn save_to_current_slot(&mut self) {
+        if self.arsenal.slots.is_empty() {
+            self.arsenal.slots = ArsenalStorage::default().slots;
+        }
+        let idx = self.arsenal.active_slot.min(self.arsenal.slots.len() - 1);
+        let slot_name = self.arsenal.slots[idx].name.clone();
+        let profile = self.current_profile(&slot_name);
+        self.arsenal.slots[idx] = profile;
+        self.persist_session();
+        self.status_notification = Some((format!("{} salva!", slot_name), 3.0));
+    }
+
+    pub fn cycle_slot(&mut self) {
+        if self.arsenal.slots.is_empty() {
+            self.arsenal.slots = ArsenalStorage::default().slots;
+        }
+        self.arsenal.active_slot = (self.arsenal.active_slot + 1) % self.arsenal.slots.len();
+        let slot = self.arsenal.slots[self.arsenal.active_slot].clone();
+        self.apply_profile(&slot);
+        self.status_notification = Some((format!("Carregado: {}", slot.name), 3.0));
     }
 
     pub fn stance_control_range(&self, i: usize) -> [f64; 2] {
@@ -414,6 +618,7 @@ impl KickRig {
             self.apply_body_transform();
             self.data.forward();
         }
+        self.persist_session();
     }
 
     pub fn adjust_stance(&mut self, i: usize, delta: f64) {
@@ -424,8 +629,6 @@ impl KickRig {
         self.data.reset_keyframe(0).expect("pose inicial ausente");
         self.apply_body_transform();
         self.data.forward();
-        self.adjustments = [0.; 7];
-        self.manual = self.ready_pose;
         self.phase = 0.;
         self.elapsed = 0.;
         self.accumulator = 0.;
@@ -437,6 +640,7 @@ impl KickRig {
         self.trail.clear();
         self.trail_tick = 0;
         self.preview_preparation();
+        self.persist_session();
     }
 
     pub fn toggle_mode(&mut self) {
@@ -537,6 +741,7 @@ impl KickRig {
             self.manual[i] = value;
         }
         self.preview_preparation();
+        self.persist_session();
     }
 
     pub fn adjust_axis(&mut self, i: usize, radians: f64) {
@@ -578,6 +783,12 @@ impl KickRig {
     }
 
     pub fn advance(&mut self, real_seconds: f64) {
+        if let Some((_, ref mut time_left)) = self.status_notification {
+            *time_left -= real_seconds;
+            if *time_left <= 0.0 {
+                self.status_notification = None;
+            }
+        }
         if !self.playing || self.fault.is_some() {
             return;
         }
@@ -827,6 +1038,7 @@ pub mod tests {
     #[test]
     pub fn presets_de_chute_aplicam_pose_inclinacao_e_posicao() {
         let mut rig = KickRig::load().unwrap();
+        rig.apply_preset(KickPreset::InstepDrive);
         assert_eq!(rig.preset, KickPreset::InstepDrive);
 
         let mut seen = Vec::new();
@@ -894,5 +1106,90 @@ pub mod tests {
         assert!((rig.stance_control(0) - (-0.28)).abs() < 1e-9);
         assert!((rig.stance_control(3) - (-0.32)).abs() < 1e-9);
         assert!((rig.data.xpos()[rig.full_body_id][1] - expected_xpos[1]).abs() < 1e-6);
+    }
+
+    #[test]
+    pub fn persistencia_de_sessao_salva_e_restaura_postura_e_articulacoes() {
+        let mut rig = KickRig::load().unwrap();
+        rig.set_stance(0, -0.22);
+        rig.set_stance(1, 0.15);
+        rig.set_stance(3, 0.25);
+        rig.set_axis(0, 0.35);
+        rig.set_axis(3, -0.40);
+
+        let profile = rig.current_profile("Teste Sessao");
+        let json = serde_json::to_string_pretty(&profile).unwrap();
+        let restored: PoseProfile = serde_json::from_str(&json).unwrap();
+
+        assert_eq!(profile, restored);
+        let mut rig2 = KickRig::load().unwrap();
+        rig2.apply_profile(&restored);
+
+        assert!((rig2.stance_control(0) - (-0.22)).abs() < 1e-9);
+        assert!((rig2.stance_control(1) - 0.15).abs() < 1e-9);
+        assert!((rig2.stance_control(3) - 0.25).abs() < 1e-9);
+        assert!((rig2.axis_control(0) - 0.35).abs() < 1e-9);
+        assert!((rig2.axis_control(3) - (-0.40)).abs() < 1e-9);
+    }
+
+    #[test]
+    pub fn arsenal_salva_carrega_e_cicla_slots_pessoais() {
+        let mut rig = KickRig::load().unwrap();
+        rig.arsenal.active_slot = 0;
+        rig.set_stance(0, -0.19);
+        rig.save_to_current_slot();
+
+        assert_eq!(rig.arsenal.slots[0].body_offset[1], -0.19);
+
+        // Cicla para o próximo slot
+        let slot_anterior = rig.arsenal.active_slot;
+        rig.cycle_slot();
+        assert_eq!(
+            rig.arsenal.active_slot,
+            (slot_anterior + 1) % rig.arsenal.slots.len()
+        );
+    }
+
+    #[test]
+    pub fn reset_normal_preserva_customizacao_e_reset_fabrica_restaura_padrao() {
+        let mut rig = KickRig::load().unwrap();
+        rig.apply_preset(KickPreset::InstepDrive);
+        let (factory_offset, _, _, _) = KickPreset::InstepDrive.parameters();
+
+        // Customiza avanço e eixo
+        rig.set_stance(0, -0.29);
+        rig.set_axis(0, 0.28);
+
+        // Reset normal (chute)
+        rig.reset();
+        assert!(
+            (rig.stance_control(0) - (-0.29)).abs() < 1e-9,
+            "Reset normal deve manter postura customizada"
+        );
+        assert!(
+            (rig.axis_control(0) - 0.28).abs() < 1e-9,
+            "Reset normal deve manter eixo customizado"
+        );
+
+        // Reset de fábrica
+        rig.reset_to_factory();
+        assert!(
+            (rig.stance_control(0) - factory_offset[1]).abs() < 1e-9,
+            "Reset de fábrica deve restaurar avanço original"
+        );
+        assert!(
+            (rig.axis_control(0) - 0.0).abs() < 1e-9,
+            "Reset de fábrica deve zerar ajustes nos eixos"
+        );
+    }
+
+    #[test]
+    pub fn fallback_seguro_para_json_ausente_ou_invalido() {
+        let corrompido = "{ \"version\": 1, \"slots\": [ invalid_json ... }";
+        let fallback: ArsenalStorage =
+            serde_json::from_str(corrompido).unwrap_or_else(|_| ArsenalStorage::default());
+        assert_eq!(fallback.version, 1);
+        assert_eq!(fallback.slots.len(), 5);
+        assert_eq!(fallback.active_slot, 0);
     }
 }

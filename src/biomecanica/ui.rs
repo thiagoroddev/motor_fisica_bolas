@@ -30,6 +30,9 @@ pub enum Action {
     Play,
     Reset,
     Preset,
+    SavePose,
+    LoadArsenal,
+    ResetFactory,
     Mode,
     Footwear,
     Muscles,
@@ -41,6 +44,8 @@ pub enum Readout {
     Axis(usize),
     Stance(usize),
     Preset,
+    ArsenalSlot,
+    Notification,
     Scale,
     Speed,
     Rate,
@@ -180,6 +185,37 @@ pub fn setup_ui(mut commands: Commands) {
         .with_children(|p| {
             label(p, "00   POSIÇÃO & POSTURA", 11., MINT);
             action(p, Action::Preset, "", Some(Readout::Preset), false);
+            p.spawn(Node {
+                flex_direction: FlexDirection::Row,
+                column_gap: px(6),
+                margin: UiRect::top(px(4)),
+                ..default()
+            })
+            .with_children(|row| {
+                row.spawn(Node {
+                    flex_grow: 1.0,
+                    ..default()
+                })
+                .with_children(|c| {
+                    action(c, Action::SavePose, "Salvar [F5]", None, false);
+                });
+                row.spawn(Node {
+                    flex_grow: 1.0,
+                    ..default()
+                })
+                .with_children(|c| {
+                    action(c, Action::LoadArsenal, "", Some(Readout::ArsenalSlot), false);
+                });
+            });
+            action(
+                p,
+                Action::ResetFactory,
+                "Restaurar Fábrica   [Shift+Bksp]",
+                None,
+                false,
+            );
+            value_label(p, Readout::Notification, 11., Color::srgb(0.95, 0.82, 0.30));
+
             for (i, name) in STANCE_LABELS.iter().enumerate() {
                 p.spawn(Node {
                     flex_direction: FlexDirection::Column,
@@ -295,7 +331,7 @@ pub fn setup_ui(mut commands: Commands) {
         .with_children(|p| {
             label(
                 p,
-                "ESPAÇO: liberar / pausar    BACKSPACE: reiniciar    V: preset    [ / ]: câmera lenta    - / =: vel. perna\nI/K/O/L: posição    1-7 + setas: eixos    TAB: assistido / manual    P: calçado    C: câmera    Botão direito: girar",
+                "ESPAÇO: liberar / pausar    BACKSPACE: reiniciar    V: preset    F5: salvar pose    F6: arsenal\nShift+Bksp: restaurar fábrica    [ / ]: câmera lenta    - / =: vel. perna    TAB: modo    C: câmera",
                 12.,
                 WHITE,
             );
@@ -332,6 +368,19 @@ pub fn buttons(
                 if rig.preparing
                     && let Some(ref mut f) = flight
                 {
+                    f.reset(rig.ball_position());
+                }
+            }
+            Action::SavePose => rig.save_to_current_slot(),
+            Action::LoadArsenal => {
+                rig.cycle_slot();
+                if let Some(ref mut f) = flight {
+                    f.reset(rig.ball_position());
+                }
+            }
+            Action::ResetFactory => {
+                rig.reset_to_factory();
+                if let Some(ref mut f) = flight {
                     f.reset(rig.ball_position());
                 }
             }
@@ -418,6 +467,23 @@ pub fn update_ui(
                 }
             }
             Readout::Preset => format!("Preset: {}   [V]", rig.preset.label()),
+            Readout::ArsenalSlot => {
+                let slot_idx = rig.arsenal.active_slot;
+                let name = rig
+                    .arsenal
+                    .slots
+                    .get(slot_idx)
+                    .map(|s| s.name.as_str())
+                    .unwrap_or("Slot 1");
+                format!("Arsenal: {}   [F6]", name)
+            }
+            Readout::Notification => {
+                if let Some((ref msg, _)) = rig.status_notification {
+                    msg.clone()
+                } else {
+                    "".into()
+                }
+            }
             Readout::Scale => format!(
                 "Câmera lenta [/]   {:.2}× ({:.0}%)",
                 rig.time_scale,
@@ -569,6 +635,8 @@ pub mod tests {
             .collect();
 
         assert!(readouts.contains(&Readout::Preset));
+        assert!(readouts.contains(&Readout::ArsenalSlot));
+        assert!(readouts.contains(&Readout::Notification));
         assert!(readouts.contains(&Readout::Stance(0)));
         assert!(readouts.contains(&Readout::Stance(4)));
         assert!(readouts.contains(&Readout::Axis(0)));

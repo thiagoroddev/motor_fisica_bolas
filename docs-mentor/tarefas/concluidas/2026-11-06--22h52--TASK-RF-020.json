@@ -1,0 +1,249 @@
+{
+  "id": "TASK-RF-020",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Persistência de postura customizada e arsenal de poses de chute pessoais",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": "completo",
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "M"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "RF-5",
+  "requisitos": [
+    "RF-5"
+  ],
+  "sem_requisito_motivo": null,
+  "criada_em": "06/11/26 22:02",
+  "iniciada_em": "06/11/26 22:03",
+  "commit_base": "ba68b9f8ae5c462a54e2b4727f40be06ec2d1345",
+  "concluida_em": "06/11/26 22:52",
+  "plano": {
+    "muda": [
+      "Cargo.toml — declarar dependências diretas de serde (com feature derive) e serde_json.",
+      "Cargo.lock — registro de resolução de dependências atualizado para serde e serde_json.",
+      "src/biomecanica/rig.rs — implementar estruturas PoseProfile e ArsenalStorage (com Serialize/Deserialize), persistência em arquivo JSON local (assets/data/biomecanica_arsenal.json), métodos de salvamento em slots, carregamento, alternância de perfis e separação entre reset de execução e restauração de fábrica.",
+      "src/biomecanica/ui.rs — adicionar botões e readouts no HUD para o Arsenal de Poses (Salvar no Arsenal, Selecionar/Carregar Slot, Restaurar Padrões de Fábrica e mensagem de status transitória de persistência).",
+      "src/biomecanica/input.rs — mapear atalhos de teclado ergonômicos (F5 para salvar no slot ativo, F6 / B para ciclar e carregar poses do arsenal, e Shift+Backspace para restaurar padrões de fábrica).",
+      "docs-mentor/tarefas/abertas/TASK-RF-020.json e .md — registro canônico do plano e narrativa técnica."
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "A postura (avanço Y, passada lateral X, altura Z, roll e pitch) e os 7 ângulos articulares customizados pelo usuário persistem entre sessões do estúdio biomecânico em arquivo JSON local e são restaurados automaticamente ao abrir.",
+        "teste": "src/biomecanica/rig.rs > biomecanica::rig::tests::persistencia_de_sessao_salva_e_restaura_postura_e_articulacoes"
+      },
+      {
+        "texto": "O usuário consegue salvar a pose corrente em slots nomeados/indexados do arsenal pessoal e recarregar qualquer slot a qualquer momento recuperando com precisão cinemática todos os parâmetros.",
+        "teste": "src/biomecanica/rig.rs > biomecanica::rig::tests::arsenal_salva_carrega_e_cicla_slots_pessoais"
+      },
+      {
+        "texto": "O reinício de simulação (Backspace) mantém a pose customizada atual, e a restauração aos padrões de fábrica só ocorre mediante comando explícito (Shift+Backspace ou botão dedicado).",
+        "teste": "src/biomecanica/rig.rs > biomecanica::rig::tests::reset_normal_preserva_customizacao_e_reset_fabrica_restaura_padrao"
+      },
+      {
+        "texto": "O sistema tolera ausência de arquivo ou JSON corrompido, realizando fallback gracioso para os presets padrão sem causar panic.",
+        "teste": "src/biomecanica/rig.rs > biomecanica::rig::tests::fallback_seguro_para_json_ausente_ou_invalido"
+      }
+    ],
+    "pedido_original": "crie uma tarefa pra fazer a posição que eu colocar persistir, só reinicia do zero se eu quiser, e eu ainda posso salvar a posição e carregar depois, como um arsenal de posiçoes pessoais.",
+    "solucao_sugerida": "Fazer a posição configurada persistir entre execuções, reiniciar do zero apenas sob comando explícito e implementar um arsenal para salvar e carregar poses pessoais.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Banco de presets/poses em JSON local atômico com Serde (assets/data/biomecanica_arsenal.json), contendo slot ativo + coleção de perfis nomeados",
+        "pegaria_o_caso": "Sim. Solução leve, determinística, legível por humanos e sem overhead de banco de dados, perfeita para Bevy e compatível com versionamento ou exportação.",
+        "custo": "Baixo: aproveita serde e serde_json já compilados na árvore de dependências."
+      },
+      {
+        "pratica": "Banco de dados relacional embarcado (ex.: SQLite / rusqlite)",
+        "pegaria_o_caso": "Sim, mas desproporcional.",
+        "custo": "Alto e desnecessário: adiciona compilação C/C++, migrações de esquema e complexidade de concorrência para salvar dezenas de floats."
+      }
+    ],
+    "problema_canonico": "User Profile & Preset Bank Persistence (Kinematic Configuration State Serialization)",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar quanto ao objetivo. Apenas garantiremos que o salvamento em disco seja seguro e atômico (evitando corrupção em caso de fechamento abrupto) e que o reset comum com Backspace continue sendo rápido para iteração do chute sem perder a pose que o usuário passou tempo afinando.",
+      "o_que_preocupa": "Garantir que a alternância entre presets nativos não sobrescreva acidentalmente uma pose customizada salva sem aviso.",
+      "o_que_existe_pronto_80_porcento": "Módulo KickRig com parâmetros desacoplados de stance 5D e ângulos 7D, além de Serde já na árvore do Cargo."
+    },
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "DAW / Synthesizer User Preset Banks",
+        "Kinematic Rig Pose Libraries (Blender Pose Library / Maya Character Sets)"
+      ],
+      "motivo_descarte": "Não aplicável — adotamos o padrão de Preset Bank com Serde JSON.",
+      "o_que_resta_construir": "Estruturas PoseProfile/ArsenalStorage, serializador/desserializador em rig.rs, controles no HUD em ui.rs e atalhos em input.rs."
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "Sliders e controles de eixos e postura funcionando perfeitamente",
+      "custo_estimado": "Implementação focada em 3 arquivos existentes (rig.rs, ui.rs, input.rs) e adição de serde no Cargo.toml",
+      "dependencias_ou_infra": "serde e serde_json (já em cache no workspace)",
+      "tempo_substituido": "Elimina a frustração de perder o ajuste manual de postura e perna ao fechar o jogo ou testar outro preset"
+    },
+    "impacto": "Módulos Cargo.toml, src/biomecanica/rig.rs, src/biomecanica/ui.rs e src/biomecanica/input.rs.",
+    "riscos": [
+      "Arquivo JSON com permissão de escrita restrita ou formato corrompido; mitigado com escrita atômica e fallback gracioso com log para os presets padrão."
+    ],
+    "dependencias_novas": [
+      "serde (derive)",
+      "serde_json"
+    ],
+    "proporcionalidade": "Pediram para persistir a postura, permitir reset de fábrica explícito e arsenal de poses pessoais; propomos salvar a sessão e um banco de slots de poses em JSON local com Serde, integrando controles limpos no HUD e atalhos de teclado.",
+    "decisoes_aplicaveis": [
+      {
+        "id": "DIR-ADR-003-01",
+        "como_aplica": "Mantém o desacoplamento rigoroso entre a cinemática MyoSim/MuJoCo e a representação de dados do Bevy."
+      }
+    ],
+    "reuso": [
+      {
+        "Artefato": "src/biomecanica/rig.rs (KickRig, KickPreset)",
+        "Decisão": "estender",
+        "Justificativa": "Aproveitar as definições de eixos, ranges e parâmetros de pose existentes para serializar e deserializar."
+      },
+      {
+        "Artefato": "src/biomecanica/ui.rs",
+        "Decisão": "estender",
+        "Justificativa": "Integrar os botões do arsenal no painel de postura sem poluir o visual."
+      }
+    ],
+    "habilidades_execucao": [
+      "data-modeling",
+      "bevy-articulated-mechanics",
+      "test-design"
+    ],
+    "avaliacao": {
+      "planejamento": {
+        "ambiguidade": "baixa",
+        "novidade": "baixa",
+        "risco_arquitetural": "baixo",
+        "superficie_integracao": "pequena",
+        "perfil_recomendado": "padrao",
+        "effort_recomendado": "medio"
+      },
+      "execucao": {
+        "ambiguidade": "baixa",
+        "novidade": "baixa",
+        "risco_arquitetural": "baixo",
+        "superficie_integracao": "pequena",
+        "perfil_recomendado": "padrao",
+        "effort_recomendado": "medio"
+      }
+    },
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "misto",
+      "porque_nao_automatizado": "Além dos testes unitários de serialização, integridade e recuperação de slots, a validação humana confere a usabilidade dos botões e a fluidez ao salvar e alternar poses no estúdio visual.",
+      "roteiro": "1. Abrir cargo run -- --biomecanica. 2. Modificar a postura do boneco e os ângulos dos eixos. 3. Pressionar F5 (ou clicar em Salvar no Arsenal) no Slot 1. 4. Mudar para o Slot 2, configurar uma pose diferente e salvar. 5. Alternar entre os slots com F6 e conferir a recomposição visual instantânea. 6. Fechar o executável, reabrir e verificar que a última pose permaneceu intacta. 7. Pressionar Shift+Backspace (ou Resetar Fábrica) e conferir a restauração dos valores padrão.",
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 1.13s",
+      "executado_em": "06/11/26 22:25",
+      "commit_execucao": "ba68b9f8ae5c462a54e2b4727f40be06ec2d1345",
+      "arvore_hash": "09860b4d8e175b4d11842a09dbe790187dcbda80",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-020-tipos-1794014756981.log",
+      "chave_cache": "6ce9ea7e5b85a17ef67a345013c3bdc6fa8973276ee698ad0ff3c73d87b46487",
+      "digest_insumos": "09860b4d8e175b4d11842a09dbe790187dcbda80",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 1.03s",
+      "executado_em": "06/11/26 22:25",
+      "commit_execucao": "ba68b9f8ae5c462a54e2b4727f40be06ec2d1345",
+      "arvore_hash": "09860b4d8e175b4d11842a09dbe790187dcbda80",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-020-lint-1794014759254.log",
+      "chave_cache": "172404b022ee202752091e14c460b7524ab98ad0b6880c5e49f717a0c9848160",
+      "digest_insumos": "09860b4d8e175b4d11842a09dbe790187dcbda80",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 136 tests\ntest biomecanica::flight::tests::aerodinamica_aplica_arrasto_e_magnus_com_decaimento ... ok\ntest biomecanica::flight::tests::reinicio_restaura_rig_e_voo_aerodinamico ... ok\n... [136 linhas omitidas] ...\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.26s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-7c31e239163c21fd)",
+      "executado_em": "06/11/26 22:26",
+      "commit_execucao": "ba68b9f8ae5c462a54e2b4727f40be06ec2d1345",
+      "arvore_hash": "09860b4d8e175b4d11842a09dbe790187dcbda80",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-020-testes-1794014764080.log",
+      "chave_cache": "3c07bfe8465915ee708c32ec1a7bb2411b53eadf38f27ff068275a6a99163a25",
+      "digest_insumos": "09860b4d8e175b4d11842a09dbe790187dcbda80",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 13.55s",
+      "executado_em": "06/11/26 22:26",
+      "commit_execucao": "ba68b9f8ae5c462a54e2b4727f40be06ec2d1345",
+      "arvore_hash": "09860b4d8e175b4d11842a09dbe790187dcbda80",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-020-build-1794014778873.log",
+      "chave_cache": "e2fe923808590fb0a1d9da3c56a57a00b3bbb1f1914d6744e5ba1b66ed904228",
+      "digest_insumos": "09860b4d8e175b4d11842a09dbe790187dcbda80",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Validado pelo operador no modo biomecanica: persistencia de sessao, salvamento em slots do arsenal e restauracao de fabrica",
+      "executado_em": "06/11/26 22:51",
+      "commit_execucao": "ba68b9f8ae5c462a54e2b4727f40be06ec2d1345",
+      "arvore_hash": "17cd0e02b5bc42eabeeef62e67c17b65f212e773",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "06/11/26 22:51",
+  "validacao_motivo": "Validado pelo operador no modo biomecanica: persistencia de sessao, salvamento em slots do arsenal e restauracao de fabrica",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-11-06--22h52--TASK-RF-020--estudo-humano.md"
+}

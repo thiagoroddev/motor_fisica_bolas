@@ -16,7 +16,22 @@ pub fn keyboard(
         exit.write(AppExit::Success);
     }
     if keys.just_pressed(KeyCode::Backspace) {
-        rig.reset();
+        if keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight) {
+            rig.reset_to_factory();
+        } else {
+            rig.reset();
+        }
+        if let Some(ref mut f) = flight {
+            f.reset(rig.ball_position());
+        }
+    }
+    if keys.just_pressed(KeyCode::F5)
+        || (keys.pressed(KeyCode::ControlLeft) && keys.just_pressed(KeyCode::KeyS))
+    {
+        rig.save_to_current_slot();
+    }
+    if keys.just_pressed(KeyCode::F6) || keys.just_pressed(KeyCode::KeyB) {
+        rig.cycle_slot();
         if let Some(ref mut f) = flight {
             f.reset(rig.ball_position());
         }
