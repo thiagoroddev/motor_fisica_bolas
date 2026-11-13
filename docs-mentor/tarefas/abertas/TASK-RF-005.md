@@ -73,3 +73,7 @@ Rascunho de planejamento registrado sob `docs-mentor/rascunhos/planejamentos/cob
 Aguardando aprovação explícita do mantenedor para formalizar o requisito e o cadastro do épico e fatias via Mentor CLI.
 
 <!-- mentor:plano:fim -->
+
+## Nota para a fatia 3 (TASK-RF-008) · 12/11/26
+
+A TASK-RF-022 (modo `--desafio`) já construiu boa parte do cenário desta fatia: gol oficial de 7,32 × 2,44 m com traves e travessão físicos, rede que segura a bola, barreira de quatro bonecos a 9,15 m, linhas da área e gramado listrado. As medidas estão em `src/desafio/regras.rs` e os corpos de contato e o cenário em `src/desafio/campo.rs` (`Arena`, `montar_cenario`). No replanejamento da fatia, avaliar reaproveitar esses dois arquivos em vez de criar outra arena; a bola lá fica a 20 m, e o épico fala em 22 m.

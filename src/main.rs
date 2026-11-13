@@ -1,6 +1,7 @@
 pub mod physics;
 pub mod biomecanica;
 mod carrinho;
+mod desafio;
 mod falta;
 mod performance_telemetry;
 
@@ -292,6 +293,8 @@ fn main() {
         println!("      Inicia o simulador 3D diretamente com a bola especificada.");
         println!("  --carrinho");
         println!("      Abre a bancada de impacto: quadra de futsal com gols e carrinho RC dirigivel.");
+        println!("  --desafio");
+        println!("      Abre o desafio da falta: por fora da barreira, no angulo, com a bola de futebol de campo.");
         println!("  --falta");
         println!("      Abre o modo cobranca de falta com chuteira anatomica, mira 3D e fisica continua.");
         println!("  --biomecanica");
@@ -306,6 +309,11 @@ fn main() {
 
     if args.iter().any(|a| a == "--carrinho") {
         carrinho::run();
+        return;
+    }
+
+    if args.iter().any(|a| a == "--desafio") {
+        desafio::run();
         return;
     }
 

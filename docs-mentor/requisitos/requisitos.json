@@ -131,5 +131,27 @@
     "criado_em": "01/11/26 19:40",
     "implementado_em": "07/11/26 02:33",
     "pendente_de_validacao": false
+  },
+  {
+    "id": "RF-6",
+    "tipo": "RF",
+    "enunciado": "Modo desafio da falta: cobrar por fora da barreira e acertar o ângulo com a bola de futebol de campo",
+    "historia": null,
+    "prioridade": "importante",
+    "status": "implementado",
+    "criterios_aceite": [
+      "cargo run -- --desafio abre o modo com gol oficial, barreira a 9,15 m e alvo no ângulo da trave de perto",
+      "o jogador ajusta direção, altura, força e efeito e a bola voa sob o solver próprio, sem alteração em src/physics",
+      "o desafio tem solução por fora da barreira e não tem solução sem efeito, provado por teste",
+      "cada cobrança recebe um desfecho (ângulo por fora, ângulo por cima, gol, trave, barreira, fora) e estrelas pelo número de tentativas",
+      "a prévia mostra só os primeiros 6 m e coincide com o voo real"
+    ],
+    "tarefas": [
+      "TASK-RF-022"
+    ],
+    "adr": null,
+    "criado_em": "12/11/26 12:02",
+    "implementado_em": "12/11/26 21:24",
+    "pendente_de_validacao": false
   }
 ]

@@ -1,0 +1,499 @@
+{
+  "id": "TASK-RF-022",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Modo desafio da falta por fora da barreira no ângulo",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "G"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "RF-6",
+  "requisitos": [
+    "RF-6"
+  ],
+  "sem_requisito_motivo": null,
+  "criada_em": "12/11/26 12:02",
+  "iniciada_em": "12/11/26 12:02",
+  "commit_base": "72bd15d04c771c3e5feaf0957b911a36394343ba",
+  "concluida_em": "12/11/26 21:24",
+  "plano": {
+    "muda": [
+      "src/desafio/mod.rs - novo: run(), fases Mira/Voo/Resultado, recurso do desafio, ligacao dos sistemas e passo de fisica a 240 Hz pelo passo fixo das regras",
+      "src/desafio/regras.rs - novo, sem Bevy: geometria do desafio, Cobranca, passo fixo, simular, previa, classificar, Desfecho, estrelas e os testes unitarios",
+      "src/desafio/campo.rs - novo: corpos de contato (traves, travessao, paineis da rede, barreira) e cenario visual (gramado listrado, linhas, gol, bonecos, alvo, ceu, cerca viva e arvores)",
+      "src/desafio/controle.rs - novo: teclado para a Cobranca, disparo, repeticao, pausa e troca de camera",
+      "src/desafio/camera.rs - novo: cameras atras da bola e atras do gol e acompanhamento do voo",
+      "src/desafio/hud.rs - novo: painel de direcao, altura, forca e efeito, tentativas, estrelas e faixa de resultado",
+      "src/desafio/efeitos.rs - novo: previa parcial, rastro colorido pela rotacao, fantasmas, marcas de cruzamento, pulso do alvo e rede que estufa",
+      "src/main.rs - mod desafio, flag --desafio e linha do --help",
+      "README.md - secao 4.2 com o modo e as teclas"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "cargo run -- --desafio abre o modo e --help o lista; o modo roda sem janela do chute ao resultado.",
+        "teste": "src/desafio/mod.rs > tests::modo_roda_sem_janela_e_conclui_a_cobranca_de_referencia; cargo run -- --help | grep -- --desafio",
+        "evidencia": {
+          "comando": "cargo run -q -- --help | grep -A1 -- --desafio && cargo test -q --bin sala_bolas desafio::tests::modo_roda_sem_janela 2>&1 | grep 'test result'",
+          "codigo_saida": 0,
+          "saida": "--desafio\n      Abre o desafio da falta: por fora da barreira, no angulo, com a bola de futebol de campo.\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 151 filtered out; finished in 0.04s",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-022-criterio-0-1794527041437.log",
+          "executado_em": "12/11/26 20:44"
+        }
+      },
+      {
+        "texto": "Numa grade de direcao, altura e forca, nenhuma cobranca com 0 rpm da o desfecho objetivo.",
+        "teste": "src/desafio/regras.rs > tests::sem_efeito_nao_ha_solucao",
+        "evidencia": {
+          "comando": "cargo test --bin sala_bolas desafio::regras::tests::sem_efeito_nao_ha_solucao 2>&1 | grep -E '^test |test result'",
+          "codigo_saida": 0,
+          "saida": "test desafio::regras::tests::sem_efeito_nao_ha_solucao ... ok\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 151 filtered out; finished in 1.44s",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-022-criterio-1-1794527043336.log",
+          "executado_em": "12/11/26 20:44"
+        }
+      },
+      {
+        "texto": "A cobranca de referencia cumpre o objetivo e continua cumprindo com +-0,25 grau de direcao e de altura.",
+        "teste": "src/desafio/regras.rs > tests::existe_solucao_por_fora_no_angulo",
+        "evidencia": {
+          "comando": "cargo test --bin sala_bolas desafio::regras::tests::existe_solucao_por_fora_no_angulo 2>&1 | grep -E '^test |test result'",
+          "codigo_saida": 0,
+          "saida": "test desafio::regras::tests::existe_solucao_por_fora_no_angulo ... ok\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 151 filtered out; finished in 0.09s",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-022-criterio-2-1794527043909.log",
+          "executado_em": "12/11/26 20:44"
+        }
+      },
+      {
+        "texto": "Ha um caso de referencia para barreira, angulo por cima, gol, trave e fora.",
+        "teste": "src/desafio/regras.rs > tests::cada_desfecho_tem_um_caso",
+        "evidencia": {
+          "comando": "cargo test --bin sala_bolas desafio::regras::tests::cada_desfecho_tem_um_caso 2>&1 | grep -E '^test |test result'",
+          "codigo_saida": 0,
+          "saida": "test desafio::regras::tests::cada_desfecho_tem_um_caso ... ok\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 151 filtered out; finished in 0.69s",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-022-criterio-3-1794527045049.log",
+          "executado_em": "12/11/26 20:44"
+        }
+      },
+      {
+        "texto": "A mesma cobranca da o mesmo cruzamento, bit a bit.",
+        "teste": "src/desafio/regras.rs > tests::simulacao_e_deterministica",
+        "evidencia": {
+          "comando": "cargo test --bin sala_bolas desafio::regras::tests::simulacao_e_deterministica 2>&1 | grep -E '^test |test result'",
+          "codigo_saida": 0,
+          "saida": "test desafio::regras::tests::simulacao_e_deterministica ... ok\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 151 filtered out; finished in 0.04s",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-022-criterio-4-1794527045541.log",
+          "executado_em": "12/11/26 20:44"
+        }
+      },
+      {
+        "texto": "Os pontos da previa sao os do voo real nos primeiros 6 m.",
+        "teste": "src/desafio/regras.rs > tests::previa_coincide_com_o_voo",
+        "evidencia": {
+          "comando": "cargo test --bin sala_bolas desafio::regras::tests::previa_coincide_com_o_voo 2>&1 | grep -E '^test |test result'",
+          "codigo_saida": 0,
+          "saida": "test desafio::regras::tests::previa_coincide_com_o_voo ... ok\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 151 filtered out; finished in 0.00s",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-022-criterio-5-1794527046005.log",
+          "executado_em": "12/11/26 20:44"
+        }
+      },
+      {
+        "texto": "A bola que entra a 25 m/s termina parada dentro do gol.",
+        "teste": "src/desafio/regras.rs > tests::rede_segura_a_bola",
+        "evidencia": {
+          "comando": "cargo test --bin sala_bolas desafio::regras::tests::rede_segura_a_bola 2>&1 | grep -E '^test |test result'",
+          "codigo_saida": 0,
+          "saida": "test desafio::regras::tests::rede_segura_a_bola ... ok\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 151 filtered out; finished in 0.55s",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-022-criterio-6-1794527047008.log",
+          "executado_em": "12/11/26 20:44"
+        }
+      },
+      {
+        "texto": "Estrelas pelo numero de tentativas: 3 ate a terceira, 2 ate a sexta, 1 depois.",
+        "teste": "src/desafio/regras.rs > tests::estrelas_por_tentativas",
+        "evidencia": {
+          "comando": "cargo test --bin sala_bolas desafio::regras::tests::estrelas_por_tentativas 2>&1 | grep -E '^test |test result'",
+          "codigo_saida": 0,
+          "saida": "test desafio::regras::tests::estrelas_por_tentativas ... ok\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 151 filtered out; finished in 0.00s",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-022-criterio-7-1794527047458.log",
+          "executado_em": "12/11/26 20:44"
+        }
+      },
+      {
+        "texto": "Gates declarados (cargo check, cargo clippy -- -D warnings, cargo test, cargo build) verdes.",
+        "teste": "node mentor.mjs task gates TASK-RF-022"
+      },
+      {
+        "texto": "Nenhum arquivo de src/physics muda.",
+        "teste": "git diff --stat 72bd15d -- src/physics (saida vazia)",
+        "evidencia": {
+          "comando": "git status --short -- src/physics | wc -l && git diff --stat 72bd15d -- src/physics | wc -l",
+          "codigo_saida": 0,
+          "saida": "0\n0",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-022-criterio-9-1794527047685.log",
+          "executado_em": "12/11/26 20:44"
+        }
+      }
+    ],
+    "impacto": "Modo novo e isolado em src/desafio; os modos atuais e o solver nao mudam; src/main.rs ganha uma flag.",
+    "riscos": [
+      "API do Bevy 0.20 para bloom, neblina, HDR e UI: conferida no fonte do registro local do Cargo durante a execucao.",
+      "Bola atravessar a rede: paineis espessos para fora e o teste rede_segura_a_bola.",
+      "Dificuldade: a janela de 1,6 a 2,5 graus pode frustrar; os fantasmas e o erro em texto reduzem, e a posicao da barreira e uma constante.",
+      "Sobreposicao com a TASK-RF-008: a arena fica publica em desafio::campo e o achado e anotado naquela tarefa.",
+      "Terceira definicao de gol (carrinho/arena.rs, biomecanica/flight.rs e esta): consolidar fica fora desta tarefa.",
+      "Tamanho: ordem de corte rede que estufa, depois bloom e neblina, depois a segunda camera."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram um desafio de falta divertido de jogar; proponho um modo com 7 arquivos novos, 2 editados, um requisito e uma tarefa. E do tamanho do pedido porque um modo jogavel precisa de regra, cenario, controle, camera, HUD e retorno visual, e separar por responsabilidade mantem a regra testavel sem abrir janela. Nao entram: estrutura para varias fases, gravacao de recordes, som, goleiro, outras posicoes de falta e mudancas no solver.",
+    "decisoes_aplicaveis": [
+      {
+        "id": "DIR-ADR-003-01",
+        "como_cumpre": "Traves, rede e barreira sao ContactBody::fixed no step_ball_with_bodies; o lancamento define o estado inicial da bola e nao e colisao, entao a excecao do golpe instantaneo nao e usada."
+      },
+      {
+        "id": "DIR-ADR-004-01",
+        "como_cumpre": "Nao se aplica: o modo nao tem implemento com atuador."
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        "src/main.rs (ActiveBall, spawn_active_ball, interpolate_ball_visuals, BallContactBodies, RoomSimulationState)",
+        "src/physics/solver.rs (step_ball_with_bodies, CollisionPlane::flat_ground, SURFACE_NATURAL_TURF)",
+        "src/physics/interactor.rs (BallLaunchConfig em DirectLaunch)",
+        "src/physics/body_contact.rs (RoundedBox, ContactBody::fixed, SURFACE_GOAL_POST, SURFACE_RUBBER)",
+        "src/carrinho/arena.rs (padrao das traves como capsulas)",
+        "src/biomecanica/flight.rs (ideia de desfecho por cruzamento do plano do gol)",
+        "docs-mentor/padroes-de-stack/port-oop-to-bevy-ecs.md"
+      ],
+      "novos": [
+        {
+          "artefato": "src/desafio/ (mod, regras, campo, controle, camera, hud, efeitos)",
+          "motivo": "Um modo jogavel precisa de regra, cenario, controle, camera, HUD e retorno visual; nenhum modo existente tem objetivo, pontuacao ou gol oficial com barreira."
+        }
+      ]
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "Descoberta, merito tecnico e criterios verificaveis.",
+          "origem": ".agents/skills/planejamento/SKILL.md"
+        },
+        {
+          "nome": "consistencia-do-projeto",
+          "motivo": "Diretrizes vigentes do contato bola-corpo.",
+          "origem": ".agents/skills/consistencia-do-projeto/SKILL.md"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "port-oop-to-bevy-ecs",
+          "motivo": "Recursos, componentes e sistemas do modo.",
+          "origem": ".agents/skills/port-oop-to-bevy-ecs/SKILL.md"
+        },
+        {
+          "nome": "test-design",
+          "motivo": "Testes discriminatorios da regra, TDD.",
+          "origem": ".agents/skills/test-design/SKILL.md"
+        },
+        {
+          "nome": "physics-test-validator",
+          "motivo": "Prova de que o desafio tem solucao e teste headless do modo.",
+          "origem": ".agents/skills/physics-test-validator/SKILL.md"
+        },
+        {
+          "nome": "ui-design",
+          "motivo": "HUD de jogo e seus estados.",
+          "origem": ".agents/skills/ui-design/SKILL.md"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "M",
+        "complexidade": "Moderada",
+        "dimensao_dominante": "incerteza",
+        "modelo_recomendado": "geral",
+        "effort_recomendado": "medio",
+        "justificativa": "A viabilidade do desafio era incerta e foi resolvida pela sonda headless."
+      },
+      "execucao": {
+        "tamanho": "G",
+        "complexidade": "Alta",
+        "dimensao_dominante": "validacao_discriminatoria",
+        "modelo_recomendado": "avancado",
+        "effort_recomendado": "alto",
+        "justificativa": "Visual e sensacao de jogo so se conferem a olho; a regra e coberta por testes."
+      }
+    },
+    "pedido_original": "faça alguma melhoria visual ou de mecanica que deixe mais divertigo e legal de jogar. [...] criando mais um modo usando outros anteriores melhorados ou um novo com o motor de fisica de bolas sempre incluido pq é o principal -- Falta por fora da barreira, no ângulo. Apenas esse, usando a fisica da bola de futebol de campo.",
+    "solucao_sugerida": "Um desafio unico: cobrar a falta com a bola de futebol de campo, passar por fora da barreira e acertar o angulo.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Lancamento parametrico (direcao, altura, forca e efeito), como nos jogos de bola parada e de golfe",
+        "pegaria_o_caso": "Sim: a sonda do planejamento achou 1.127 solucoes em 66.150 cobrancas, nenhuma sem efeito.",
+        "custo": "Baixo: reusa BallLaunchConfig em DirectLaunch. Escolhida."
+      },
+      {
+        "pratica": "Chute pela chuteira anatomica do --falta, por contato continuo",
+        "pegaria_o_caso": "Em tese, com mais fidelidade do pe; a mira hoje e fixa em +X e o envelope de saida nao foi medido para este cenario.",
+        "custo": "Alto. Evolucao futura; a arena daqui serve a TASK-RF-008."
+      },
+      {
+        "pratica": "Golpe excentrico instantaneo (apply_articulated_strike)",
+        "pegaria_o_caso": "Nao bem: desvio de 0,3 R gera 1.100 a 1.200 rpm, o dobro de uma falta real, e nao muda a direcao de saida.",
+        "custo": "Medio. Descartada; a ADR do contato trata o golpe como excecao legada."
+      },
+      {
+        "pratica": "Motor de terceiros (Avian, Rapier) para bola, gol e barreira",
+        "pegaria_o_caso": "Nao: perderia a aerodinamica calibrada.",
+        "custo": "Alto. Descartada pela DIR-ADR-003-01."
+      }
+    ],
+    "problema_canonico": "Balistica externa de esfera com rotacao (efeito Magnus); no desenho de jogo, o laco mirar, disparar, observar e ajustar dos jogos de artilharia",
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "bevy_hanabi (particulas na GPU, MIT/Apache-2.0)",
+        "bevy_tweening (animacao por interpolacao, MIT/Apache-2.0)",
+        "bevy_egui (HUD imediato, MIT)",
+        "Avian ou Rapier (corpo rigido generico, MIT/Apache-2.0)"
+      ],
+      "motivo_descarte": "As tres primeiras cobririam so partes pequenas do acabamento e a compatibilidade delas com o Bevy 0.20 nao foi verificada; Avian e Rapier perderiam a aerodinamica calibrada da bola e sao vetados pela DIR-ADR-003-01.",
+      "o_que_resta_construir": "Regra do desafio, cenario, controle, camera, HUD e retorno visual: quase tudo, mesmo adotando as bibliotecas de acabamento."
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "Dentro do projeto, o lancador (BallLaunchConfig) e o contato com corpos (step_ball_with_bodies) ja fazem cerca de metade do modo; fora dele, nada que traga a fisica da bola.",
+      "custo_estimado": "Uma tarefa de esforco G para IA, sem dependencia nova.",
+      "dependencias_ou_infra": "Nenhuma: so o Bevy 0.20 ja resolvido no Cargo.lock.",
+      "tempo_substituido": "Perto de zero semanas: as bibliotecas de acabamento nao substituem o que precisa ser construido."
+    },
+    "discordancia": {
+      "o_que_faria_diferente": "Nada no escopo escolhido.",
+      "o_que_preocupa": "E o quinto modo e a terceira definicao de gol no codigo; o epico da falta fica parcialmente sobreposto; um desafio unico tem vida curta depois de resolvido.",
+      "o_que_existe_pronto_80_porcento": "Nada fora do projeto. Dentro dele, o lancador e o contato com corpos ja fazem cerca de metade do modo."
+    },
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "prototipo",
+      "meio": "testes unitarios da regra, teste headless do modo e validacao manual sugerida",
+      "o_teste_cobre": "Existencia de solucao, ausencia de solucao sem efeito, cada desfecho, determinismo, previa igual ao voo, rede e estrelas; o modo do chute ao resultado sem janela.",
+      "por_que_nao_basta": "Aparencia, leitura da curva, dificuldade e conforto da camera so se avaliam na janela.",
+      "porque_nao_automatizado": "Exige o julgamento visual e o controle do mantenedor.",
+      "roteiro": null,
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null
+  },
+  "gates": {
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": "12/11/26 12:24",
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 152 tests\ntest biomecanica::flight::tests::reinicio_restaura_rig_e_voo_aerodinamico ... ok\ntest biomecanica::flight::tests::aerodinamica_aplica_arrasto_e_magnus_com_decaimento ... ok\n... [152 linhas omitidas] ...\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.22s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-7c31e239163c21fd)",
+      "executado_em": "12/11/26 20:46",
+      "commit_execucao": "72bd15d04c771c3e5feaf0957b911a36394343ba",
+      "arvore_hash": "01a966876b31fc7dd88f63193744ab9b07ef579a",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-022-testes-1794527191648.log",
+      "chave_cache": "65921b7e5f9bce8a4c6239b314f6b1d43db8e5bd6ffbaaa780367b399f0042d3",
+      "digest_insumos": "01a966876b31fc7dd88f63193744ab9b07ef579a",
+      "vermelho_dispensado": null
+    },
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 1.00s",
+      "executado_em": "12/11/26 20:46",
+      "commit_execucao": "72bd15d04c771c3e5feaf0957b911a36394343ba",
+      "arvore_hash": "01a966876b31fc7dd88f63193744ab9b07ef579a",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-022-tipos-1794527184923.log",
+      "chave_cache": "805efbb9c7396fb44fe114f3e9d5ad21c2b08e7df9b03b7e0eb92dfd729937fc",
+      "digest_insumos": "01a966876b31fc7dd88f63193744ab9b07ef579a",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.23s",
+      "executado_em": "12/11/26 20:46",
+      "commit_execucao": "72bd15d04c771c3e5feaf0957b911a36394343ba",
+      "arvore_hash": "01a966876b31fc7dd88f63193744ab9b07ef579a",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-022-lint-1794527186322.log",
+      "chave_cache": "3cbb5d2edf9d6c490bbf86c1fa27e647b1eba5a6d11a1aed8a4d57067a721123",
+      "digest_insumos": "01a966876b31fc7dd88f63193744ab9b07ef579a",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 5.96s",
+      "executado_em": "12/11/26 20:46",
+      "commit_execucao": "72bd15d04c771c3e5feaf0957b911a36394343ba",
+      "arvore_hash": "01a966876b31fc7dd88f63193744ab9b07ef579a",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-022-build-1794527198685.log",
+      "chave_cache": "869ff70ad093b289b7b20bc5a5d69603e58a02bbfb7946d4808083afe40bc253",
+      "digest_insumos": "01a966876b31fc7dd88f63193744ab9b07ef579a",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor em 12/11/26, depois de rodar cargo run -- --desafio na versao final (sem camera lenta, fundo refeito, acentos corrigidos): \"Testei, pode fechar\". Na primeira rodada ele tinha pedido a retirada da camera lenta e a troca do fundo, ambas atendidas.",
+      "executado_em": "12/11/26 21:24",
+      "commit_execucao": "72bd15d04c771c3e5feaf0957b911a36394343ba",
+      "arvore_hash": "d9393cea8764546554a99a18a63dbbc99d7e7af2",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [
+    {
+      "classe": 4,
+      "descricao": "src/physics/solver.rs: o ganho por amassamento de ContactSpring::force poe o COR efetivo em cerca de 0,30 em impacto forte, qualquer que seja o SurfaceMaterial; o material promete escalar a restituicao e nao consegue modelar superficie que absorve.",
+      "destino": "descartado",
+      "ref": "Relatado ao mantenedor no desfecho da TASK-RF-022; sem tarefa porque corrigir muda o solver calibrado e a decisao e dele. O modo contornou com a rede que cede."
+    },
+    {
+      "classe": 4,
+      "descricao": "SURFACE_NATURAL_TURF: a bola rola desacelerando cerca de 0,3 m/s2; por estimativa sem fonte conferida, o teste de rolagem da FIFA daria perto de 1 m/s2 em grama natural.",
+      "destino": "descartado",
+      "ref": "Indicio nao confirmado, relatado ao mantenedor no desfecho da TASK-RF-022; conferir a fonte antes de virar tarefa de calibracao."
+    }
+  ],
+  "validacao": "aprovado",
+  "validado_em": "12/11/26 21:24",
+  "validacao_motivo": "Mantenedor em 12/11/26, depois de rodar cargo run -- --desafio na versao final (sem camera lenta, fundo refeito, acentos corrigidos): \"Testei, pode fechar\". Na primeira rodada ele tinha pedido a retirada da camera lenta e a troca do fundo, ambas atendidas.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-11-12--21h24--TASK-RF-022--estudo-humano.md",
+  "plano_ref": {
+    "arquivo": "docs-mentor/rascunhos/planejamentos/2026-11-12--desafio-da-falta-por-fora-da-barreira.md",
+    "sha256": "35491727047183e6777f7e5ac757a0a50883da7c7f833431ca34d4a2cae2944a",
+    "secao": null,
+    "manifesto": {
+      "docs-mentor/rascunhos/planejamentos/2026-11-12--desafio-da-falta-por-fora-da-barreira.md": "35491727047183e6777f7e5ac757a0a50883da7c7f833431ca34d4a2cae2944a"
+    }
+  },
+  "revisao_de_task": {
+    "em": "12/11/26 20:46",
+    "commit_base": "72bd15d04c771c3e5feaf0957b911a36394343ba",
+    "digest_do_codigo": "4e08f6a772926dc2ebb241024bd81d9b27006d87325d5d8c376264ffe920da55",
+    "duracao_ms": 34,
+    "linhas_adicionadas": 2731,
+    "arquivos": [
+      "src/desafio/camera.rs",
+      "src/desafio/campo.rs",
+      "src/desafio/controle.rs",
+      "src/desafio/efeitos.rs",
+      "src/desafio/hud.rs",
+      "src/desafio/mod.rs",
+      "src/desafio/regras.rs",
+      "src/main.rs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:bevy-procedural-shaders",
+      "habilidade:port-oop-to-bevy-ecs",
+      "habilidade:test-design",
+      "habilidade:physics-test-validator",
+      "habilidade:ui-design",
+      "padrao:rust",
+      "padrao:bevy",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Os 7 arquivos de src/desafio e as 3 edicoes de src/main.rs, contra as habilidades port-oop-to-bevy-ecs, test-design, physics-test-validator e ui-design e os padroes rust, bevy e port-oop-to-bevy-ecs. Dois achados foram corrigidos antes deste registro: voltar_a_mira reconstruia o Desafio inteiro por Default e alocava uma Arena so para descartar (agora zera os quatro campos da rodada); o bolso da rede se desfazia no primeiro subpasso sem contato, e bola e rede se soltam por instantes entre um tranco e outro (agora so conta como fuga a bola a mais de 0,5 m do fundo). Nao conferido: lint mecanico nas linhas novas, porque contexto.revisao_de_task.lint_json nao esta declarado; aparencia e sensacao de jogo, que dependem do mantenedor na janela.",
+    "achados": [
+      {
+        "nivel": "observacao",
+        "arquivo": "src/desafio/mod.rs",
+        "linha": 202,
+        "problema": "O modo reusa crate::biomecanica::ui::set_ui_font para carregar a fonte com acentos, o que faz o desafio depender de um modulo de outro modo.",
+        "sugestao": "Mover set_ui_font para um modulo compartilhado quando um terceiro modo precisar dela.",
+        "destino": "descartar",
+        "motivo": "Mover a funcao agora exige editar o modo biomecanica, fora do plano.muda desta tarefa; duplicar seria pior que a dependencia."
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "src/desafio/campo.rs",
+        "linha": 40,
+        "problema": "Massa, rigidez e amortecimento da rede e o material dela sao hipoteses sem medicao; o plano dizia que o modo nao acrescentava parametro fisico.",
+        "sugestao": "Calibrar contra video de bola na rede quando houver pesquisa do modo, como os coeficientes bola-objeto do carrinho.",
+        "destino": "descartar",
+        "motivo": "Sem a rede cedendo o criterio de aceite 7 nao fecha (painel fixo devolve 30% da velocidade); a hipotese esta declarada no codigo, no README e no desfecho, como as de body_contact.rs."
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "src/desafio/regras.rs",
+        "linha": 52,
+        "problema": "E a terceira definicao de gol no codigo, ao lado de carrinho/arena.rs e biomecanica/flight.rs.",
+        "sugestao": "Consolidar quando a TASK-RF-008 for replanejada, reaproveitando desafio::campo.",
+        "destino": "descartar",
+        "motivo": "Risco declarado no plano aprovado; consolidar exige refatorar dois modos e foi anotado na TASK-RF-008."
+      }
+    ]
+  },
+  "memoria_operacional": {
+    "resultado": "Modo --desafio em src/desafio: falta a 20 m, barreira de bonecos a 9,15 m e alvo no ângulo da trave de perto, com lançamento direto (direção, altura, força, efeito), prévia de 6 m, rastro das 3 últimas cobranças, desfecho e estrelas. Sem câmera lenta, a pedido do mantenedor. 149 testes passam e os 4 gates declarados estão aprovados; src/physics não mudou.",
+    "aprendizados": [
+      "ContactSpring::force soma um ganho por amassamento que põe o COR efetivo em cerca de 0,30 em impacto forte, qualquer que seja o SurfaceMaterial: superfície que absorve precisa ser um corpo que cede, não um material.",
+      "No contato com corpos o atrito efetivo é a média com o da bola e não há resistência ao rolamento: para parar a bola é preciso uma segunda superfície.",
+      "O ruído de esteira usa o gerador da BallCondition e execute_on_ball não o reinicia: para repetir um voo, recrie a condição com a mesma semente.",
+      "A fonte padrão do Bevy 0.20 não tem acentos; biomecanica::ui::set_ui_font carrega a Noto Sans de assets/fonts.",
+      "No Bevy 0.20 a esfera UV tem os polos em Z e as faces laterais do Cuboid mapeiam a textura de pé.",
+      "Para conferir o visual sem o mantenedor, um sistema temporário com Screenshot::primary_window e save_to_disk funciona, mas a janela rouba o foco do teclado dele."
+    ],
+    "limites_conhecidos": [
+      "Massa, rigidez e amortecimento da rede e o material dela são hipóteses sem medição.",
+      "O teto da rede é fixo, porque os corpos do solver só andam no plano do piso.",
+      "Sensação do teclado, dificuldade e taxa de quadros não foram medidas.",
+      "É a terceira definição de gol no código; a TASK-RF-008 pode reaproveitar desafio::campo.",
+      "Sem som, sem recordes em disco, sem goleiro e com uma única posição de falta."
+    ]
+  }
+}
