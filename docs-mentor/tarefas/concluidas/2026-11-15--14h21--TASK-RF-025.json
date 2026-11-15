@@ -1,0 +1,404 @@
+{
+  "id": "TASK-RF-025",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Bola de sorteio no código, sozinha, com ficha técnica de auditoria",
+  "fatia_de": "TASK-RF-023",
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "M"
+  },
+  "depende_de": [
+    "TASK-RF-024"
+  ],
+  "ordem_motivo": "Os dados da bola (F1) alimentam o perfil (F2) e a pesquisa de contato (F3); o contato entre bolas (F4) precisa do perfil e da lei de contato; a calibração (F5) precisa do contato; o globo (F6) precisa do contato calibrado; as demonstrações (F7) usam o modo pronto.",
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "RF-7",
+  "requisitos": [
+    "RF-7"
+  ],
+  "sem_requisito_motivo": null,
+  "criada_em": "15/11/26 07:07",
+  "iniciada_em": "15/11/26 13:53",
+  "commit_base": "c2d51b145bcfd633e077d95ee3a3ea0a4ff1ca10",
+  "concluida_em": "15/11/26 14:21",
+  "plano": {
+    "muda": [
+      "src/physics/profile.rs - variante BallCategory::LotteryDraw, LOTTERY_DRAW_COR_LUT, LOTTERY_DRAW_CD_LUT, CANONICAL_LOTTERY_DRAW com os valores do arquivo 3 da F1 (§8 do arquivo 4) e registro em ALL_BALL_PROFILES",
+      "src/physics/ai_calibration.rs - braços LotteryDraw nos testes da suíte headless: queda de 2 m (rebote 1,28 m [1,19 a 1,42], contato 3,2 ms [2,4 a 3,6], compressão 0,69 cm [0,52 a 0,77]); câmara fria com o mesmo rebote (bola não pressurizada, como a Super Ball); queda de 10 m pela tabela de restituição; Magnus e rolamento com alvos derivados do próprio modelo, declarados como tal; plano de rolamento rígido",
+      "src/physics/mod.rs - teste test_lottery_draw_normative_drop_and_ai_suite com os alvos da F1 e score da suíte de pelo menos 85%",
+      "src/physics/solver.rs - (acrescentado na execução, aprovado pelo mantenedor em 15/11/2026, opção 1) BallCondition::from_profile zera squash_impulse_boost só para BallCategory::LotteryDraw: borracha maciça sem catapulta pneumática; as outras bolas seguem com 0.48",
+      "src/main.rs - import, flags --bola-sorteio e --lottery-ball (benchmark e simulador 3D), slug lottery_draw, materiais visuais, índice 9 na troca de bola [B]/[0], limites de telemetria de ápice, faixa na régua de queda e texto de ajuda",
+      "README.md - introdução, comandos, tecla [B]/[0] e coluna da bola de sorteio na tabela comparativa",
+      "telemetry/ai_calibration_report_lottery_draw.json - novo: relatório da suíte headless da bola de sorteio, versionado como os das outras bolas",
+      "telemetry/ai_calibration_report.json - atualizado pelo benchmark (último relatório gerado, como nas outras bolas)",
+      "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/10 - Bola de Sorteio.md - novo: síntese canônica que referencia o dossiê da F1, sem copiar tabelas",
+      "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Ficha técnica e auditoria no código - Bola de Sorteio.md - novo, escrito por último: valores exatos de CANONICAL_LOTTERY_DRAW, tabelas, fórmulas comuns e peculiares e guia de ajuste, espelhando o código",
+      "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Alteraçoes feitas.md - novo: resumo executivo, arquivos, resultados da suíte e comandos",
+      "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/0_Indice.md - registrar a bola de sorteio como item 10",
+      "docs-mentor/rascunhos/planejamentos/2026-11-15--simulador-de-sorteio-de-alta-fidelidade.md - Estado atual e Histórico; reregistrar o plano",
+      "docs-mentor/tarefas/abertas/TASK-RF-025.md - narrativa da tarefa (plano integral e desfecho)"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "O teste da categoria passa.",
+        "teste": "cargo test test_lottery_draw_normative_drop_and_ai_suite",
+        "evidencia": {
+          "comando": "cargo test test_lottery_draw_normative_drop_and_ai_suite",
+          "codigo_saida": 0,
+          "saida": "running 1 test\ntest physics::tests::test_lottery_draw_normative_drop_and_ai_suite ... ok\n\n... [6 linhas omitidas] ...\nwarning: `sala_bolas` (bin \"sala_bolas\" test) generated 1 warning\n    Finished `test` profile [optimized + debuginfo] target(s) in 1.20s\n     Running unittests src\\main.rs (../bevy/target\\debug\\build\\sala_bolas/b82b3a5e596395c2\\out\\sala_bolas-b82b3a5e596395c2.exe)",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-025-criterio-0-1794762592293.log",
+          "executado_em": "15/11/26 14:09"
+        }
+      },
+      {
+        "texto": "A suíte headless da bola de sorteio sai com CALIBRATED_FIFA_PASS, score de pelo menos 90% e todos os ensaios aprovados.",
+        "teste": "cargo run -q -- --benchmark --bola-sorteio && node -e \"const r=require('./telemetry/ai_calibration_report_lottery_draw.json');const ok=r.status==='CALIBRATED_FIFA_PASS'&&r.overall_score_pct>=90&&r.passed_tests===r.total_tests;console.log(r.status,r.overall_score_pct+'%',r.passed_tests+'/'+r.total_tests);process.exit(ok?0:1)\"",
+        "evidencia": {
+          "comando": "cargo run -q -- --benchmark --bola-sorteio && node -e \"const r=require('./telemetry/ai_calibration_report_lottery_draw.json');const ok=r.status==='CALIBRATED_FIFA_PASS'&&r.overall_score_pct>=90&&r.passed_tests===r.total_tests;console.log(r.status,r.overall_score_pct+'%',r.passed_tests+'/'+r.total_tests);process.exit(ok?0:1)\"",
+          "codigo_saida": 0,
+          "saida": "================================================================================\n           RELATORIO DE CALIBRACAO FISICA PARA AGENTES DE IA\n================================================================================\n... [16 linhas omitidas] ...\nwarning: linker stdout: LINK : warning LNK4044: opção não reconhecida '/Wl,-rpath,/home/thiagorod/repositorios/meus/motor_fisica_bolas/vendor/mujoco-3.17.0/lib'; ignorada\n  |\n  = note: `#[warn(linker_messages)]` on by default",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-025-criterio-1-1794762595065.log",
+          "executado_em": "15/11/26 14:09"
+        }
+      },
+      {
+        "texto": "A documentação tripartite existe e a ficha técnica cita os 22 campos de BallProfile.",
+        "teste": "node -e \"const fs=require('fs');const t=String.fromCharCode(96);const m=fs.readFileSync('src/physics/profile.rs','utf8').match(/pub struct BallProfile \\{([\\s\\S]*?)\\n\\}/)[1];const c=[...m.matchAll(/pub (\\w+):/g)].map(x=>x[1]);const base='docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio';const req=['10 - Bola de Sorteio.md','Ficha técnica e auditoria no código - Bola de Sorteio.md','Alteraçoes feitas.md'];const falta=req.filter(f=>!fs.existsSync(base+'/'+f));const d=fs.existsSync('docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Ficha técnica e auditoria no código - Bola de Sorteio.md')?fs.readFileSync('docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Ficha técnica e auditoria no código - Bola de Sorteio.md','utf8'):'';const sem=c.filter(k=>!d.includes(t+k+t));const tudo=[...falta.map(f=>'arquivo '+f),...sem];console.log(tudo.length?'FALTA: '+tudo.join(', '):'OK: tripartite e '+c.length+' campos na ficha');process.exit(tudo.length?1:0)\"",
+        "evidencia": {
+          "comando": "node -e \"const fs=require('fs');const t=String.fromCharCode(96);const m=fs.readFileSync('src/physics/profile.rs','utf8').match(/pub struct BallProfile \\{([\\s\\S]*?)\\n\\}/)[1];const c=[...m.matchAll(/pub (\\w+):/g)].map(x=>x[1]);const base='docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio';const req=['10 - Bola de Sorteio.md','Ficha técnica e auditoria no código - Bola de Sorteio.md','Alteraçoes feitas.md'];const falta=req.filter(f=>!fs.existsSync(base+'/'+f));const d=fs.existsSync('docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Ficha técnica e auditoria no código - Bola de Sorteio.md')?fs.readFileSync('docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Ficha técnica e auditoria no código - Bola de Sorteio.md','utf8'):'';const sem=c.filter(k=>!d.includes(t+k+t));const tudo=[...falta.map(f=>'arquivo '+f),...sem];console.log(tudo.length?'FALTA: '+tudo.join(', '):'OK: tripartite e '+c.length+' campos na ficha');process.exit(tudo.length?1:0)\"",
+          "codigo_saida": 0,
+          "saida": "OK: tripartite e 22 campos na ficha",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-025-criterio-2-1794762595971.log",
+          "executado_em": "15/11/26 14:09"
+        }
+      },
+      {
+        "texto": "A suíte inteira de testes passa, sem regressão das outras bolas.",
+        "teste": "cargo test",
+        "evidencia": {
+          "comando": "cargo test",
+          "codigo_saida": 0,
+          "saida": "running 153 tests\ntest biomecanica::flight::tests::aerodinamica_aplica_arrasto_e_magnus_com_decaimento ... ok\ntest biomecanica::flight::tests::reinicio_restaura_rig_e_voo_aerodinamico ... ok\n... [158 linhas omitidas] ...\nwarning: `sala_bolas` (bin \"sala_bolas\" test) generated 1 warning\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.77s\n     Running unittests src\\main.rs (../bevy/target\\debug\\build\\sala_bolas/b82b3a5e596395c2\\out\\sala_bolas-b82b3a5e596395c2.exe)",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-025-criterio-3-1794762603559.log",
+          "executado_em": "15/11/26 14:10"
+        }
+      },
+      {
+        "texto": "O verificar do mentor aprova e o plano do épico continua íntegro.",
+        "teste": "node mentor.mjs verificar",
+        "evidencia": {
+          "comando": "node mentor.mjs verificar",
+          "codigo_saida": 0,
+          "saida": "APROVADO. Cinco familias: marcadores, tetos de texto, integridade referencial (ponteiros, links e inventario de regras), carregamento (nucleo no AGENTS.md e copias das skills) e diretrizes arquiteturais (ADRs).",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-025-criterio-4-1794762606667.log",
+          "executado_em": "15/11/26 14:10"
+        }
+      },
+      {
+        "texto": "No simulador 3D, a bola de sorteio aparece com 50 mm, cores próprias e quique coerente com o rebote de cerca de 1,28 m na queda de 2 m, pela flag --bola-sorteio e pela troca [B]/[0]; os valores do perfil ficam dentro das faixas do arquivo 3 da F1, e qualquer ajuste de calibração aparece em Alteraçoes feitas.md.",
+        "teste": "revisão manual do mantenedor (roteiro em meio_de_validacao)"
+      }
+    ],
+    "impacto": "Acrescenta uma bola ao motor e ao simulador 3D; muda arquivos de física, a interface e o README. As outras bolas e os modos existentes não mudam de comportamento; a suíte inteira prova isso.",
+    "riscos": [
+      "Enum novo em BallCategory obriga a atualizar todo match exaustivo; o compilador aponta cada um.",
+      "Ensaios sem norma: câmara fria, Magnus e rolamento não têm alvo medido para esta bola; os alvos são derivados do modelo e declarados como tal, para não fingir validação.",
+      "Calibração pode pedir um valor fora das faixas da F1 para passar na suíte; nesse caso, paro e apresento a objeção antes de mudar a faixa.",
+      "soft_limit_m e damping_ratio_ref não são lidos pelo solver (achado da F1); entram por padrão, sem efeito.",
+      "O benchmark sobrescreve o relatório genérico telemetry/ai_calibration_report.json; ele está declarado no plano.",
+      "No fechamento, o mentor marca o RF-7 como implementado (defeito conhecido); será corrigido de novo, com autorização."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "O pedido é a bola no código antes do contato entre bolas. Proponho exatamente o inventário fechado do ball-lifecycle-engineer (perfil, suíte, teste, interface, README e documentação tripartite), sem tocar no solver. Não entram: contato bola–bola (F4), globo e modo --sorteio (F6), textura com números nas bolas e calibração contra acrílico (F5).",
+    "pedido_original": "Depois pode-se criar a bola no codigo, só depois desenvover a fisica de contato entre bolas geral e especifico dessa.",
+    "solucao_sugerida": "Criar a bola de sorteio no código, sozinha, a partir da ficha de dados da F1 (arquivo 3 do dossiê), seguindo o ciclo de vida de bolas do projeto; a ficha técnica de auditoria vem por último (decisão D1 do épico).",
+    "problema_canonico": "Instanciar um perfil paramétrico novo num motor de corpo rígido com contato viscoelástico (esfera elastomérica maciça) e calibrá-lo contra alvos declarados, sem norma de federação, mantendo a regressão das outras bolas.",
+    "decisoes_aplicaveis": [
+      {
+        "id": "D1 do épico TASK-RF-023",
+        "como_cumpre": "A ficha técnica de auditoria é escrita por último, espelhando o código validado."
+      },
+      {
+        "id": "D2 do épico TASK-RF-023",
+        "como_cumpre": "A flag da bola é --bola-sorteio; --sorteio fica reservada para o modo do globo na F6."
+      },
+      {
+        "id": "DIR-ADR-003-01",
+        "como_cumpre": "A bola usa só o solver próprio e os modelos que ele já tem; nenhuma dependência nova."
+      },
+      {
+        "id": "Contrato entre fatias do épico",
+        "como_cumpre": "Perfil canônico no padrão CANONICAL_*, f64 e SI; o nome da constante é CANONICAL_LOTTERY_DRAW."
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        "src/physics/profile.rs (CANONICAL_SUPERBALL como modelo de esfera maciça; NonPressurized, ElastomerPowerLaw, SpeedLUT, ExponentialSaturation, ExponentialTimeConstant)",
+        "src/physics/ai_calibration.rs (estrutura da suíte e braços da Super Ball)",
+        "src/physics/mod.rs (test_superball_normative_drop_and_ai_suite como modelo)",
+        "docs/Pesquisas/pesquisas-estruturadas/pesquisa-bolas/bola-de-sorteio/3. Síntese em uma única bola de sorteio.md e o arquivo 4 do dossiê (valores, faixas, alvos e o esboço do perfil)",
+        "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/7 - Super Ball/ (modelo da estrutura tripartite)"
+      ],
+      "novos": [
+        "Pasta docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/: é uma bola nova, e o ciclo de vida exige a estrutura tripartite.",
+        "telemetry/ai_calibration_report_lottery_draw.json: cada bola tem o seu relatório versionado."
+      ]
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "Descoberta, mérito e critérios verificáveis da fatia.",
+          "origem": ".agents/skills/planejamento/SKILL.md"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "ball-lifecycle-engineer",
+          "motivo": "Ciclo da bola: inventário fechado de arquivos, calibração e ficha por último.",
+          "origem": ".agents/skills/ball-lifecycle-engineer/SKILL.md"
+        },
+        {
+          "nome": "bevy-ball-physics",
+          "motivo": "Perfil, modelos do solver e materiais no Bevy.",
+          "origem": ".agents/skills/bevy-ball-physics/SKILL.md"
+        },
+        {
+          "nome": "physics-test-validator",
+          "motivo": "Testes de queda e suíte headless com alvos declarados.",
+          "origem": ".agents/skills/physics-test-validator/SKILL.md"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "P",
+        "complexidade": "Baixa",
+        "dimensao_dominante": "acoplamento",
+        "modelo_recomendado": "geral",
+        "effort_recomendado": "medio",
+        "justificativa": "O inventário de arquivos é fechado e há nove bolas como modelo; os valores vêm da F1."
+      },
+      "execucao": {
+        "tamanho": "M",
+        "complexidade": "Moderada",
+        "dimensao_dominante": "validacao_discriminatoria",
+        "modelo_recomendado": "geral",
+        "effort_recomendado": "medio",
+        "justificativa": "Mexe em cinco arquivos de código e na documentação; a parte incerta é calibrar a suíte dentro das faixas da F1 e definir alvos honestos para os ensaios sem norma."
+      }
+    },
+    "alternativas_profissionais": [
+      {
+        "pratica": "Seguir o inventário fechado do ball-lifecycle-engineer, como nas nove bolas existentes",
+        "pegaria_o_caso": "Sim: o motor já tem todos os modelos de que a bola precisa (F1, arquivo 4).",
+        "custo": "Médio: cinco arquivos de código, três documentos e o relatório."
+      },
+      {
+        "pratica": "Criar a bola só no perfil e no teste, deixando interface, README e documentação para depois",
+        "pegaria_o_caso": "Em parte: a física fica pronta, mas a bola não aparece no 3D e o padrão do projeto fica incompleto.",
+        "custo": "Baixo agora, com dívida; descartada porque o ciclo da bola exige o conjunto."
+      }
+    ],
+    "discordancia": {
+      "o_que_faria_diferente": "Nada estrutural; acrescentaria depois a textura com números nas bolas, que fica para a F6 ou F7.",
+      "o_que_preocupa": "Três ensaios da suíte não têm alvo medido para esta bola; o risco é a suíte aprovar o que o próprio modelo define. Por isso esses alvos ficam declarados como derivados.",
+      "o_que_existe_pronto_80_porcento": "O esboço completo do perfil está no arquivo 4 da F1, e a Super Ball dá o modelo de cada arquivo."
+    },
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "automatizado e manual",
+      "meio": "teste da categoria, suíte headless com relatório, suíte inteira de testes, gates do mentor e verificação visual no simulador 3D",
+      "o_teste_cobre": "queda de 2 m, contato, compressão, queda de 10 m e regressão das outras bolas; presença da documentação tripartite",
+      "por_que_nao_basta": "os ensaios de Magnus, câmara fria e rolamento têm alvos derivados do modelo, e a aparência só se vê no 3D",
+      "porque_nao_automatizado": "a aparência e a coerência visual do quique dependem de olhar a cena",
+      "roteiro": [
+        "Rodar cargo run -- --bola-sorteio e conferir tamanho, cores e quique da bola na sala",
+        "Trocar de bola com [B] ou [0] até a bola de sorteio e voltar, conferindo que as outras não mudaram",
+        "Ler o relatório telemetry/ai_calibration_report_lottery_draw.json e a ficha técnica"
+      ],
+      "artefato": "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Ficha técnica e auditoria no código - Bola de Sorteio.md",
+      "casos": null
+    },
+    "composicao": {
+      "o_que_esta_fatia_entrega": "Bola de sorteio no motor e no simulador 3D (BallCategory::LotteryDraw, CANONICAL_LOTTERY_DRAW com os valores da F1, flag --bola-sorteio), suíte headless 8/8 a 95,1%, teste da categoria e documentação tripartite com a ficha técnica por último.",
+      "a_direcao_se_mantem": true,
+      "porque": "A bola coube nos modelos que o solver já tem, com uma peculiaridade aprovada (catapulta por amassamento zerada para borracha maciça). O perfil canônico está pronto para o contato entre bolas da F4 e para a calibração da F5, como o contrato entre fatias prevê."
+    }
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (E:\\dev\\repositorios\\projetos-pessoais\\motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 27.50s",
+      "executado_em": "15/11/26 14:10",
+      "commit_execucao": "c2d51b145bcfd633e077d95ee3a3ea0a4ff1ca10",
+      "arvore_hash": "5f45475b809817ac8f4831d3244745f82678b0e8",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-025-tipos-1794762648154.log",
+      "chave_cache": "5403198e9d2cc729b3229c22e2f7b0d346f391dbc3897f708bf22d2b9147d44d",
+      "digest_insumos": "5f45475b809817ac8f4831d3244745f82678b0e8",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (E:\\dev\\repositorios\\projetos-pessoais\\motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 9.46s",
+      "executado_em": "15/11/26 14:11",
+      "commit_execucao": "c2d51b145bcfd633e077d95ee3a3ea0a4ff1ca10",
+      "arvore_hash": "5f45475b809817ac8f4831d3244745f82678b0e8",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-025-lint-1794762662984.log",
+      "chave_cache": "fd4c34acce9bd8f4651e4c9663b53a89aeebbf23f14af48d92ce7c9c97a5a01e",
+      "digest_insumos": "5f45475b809817ac8f4831d3244745f82678b0e8",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 153 tests\ntest biomecanica::flight::tests::aerodinamica_aplica_arrasto_e_magnus_com_decaimento ... ok\ntest biomecanica::flight::tests::reinicio_restaura_rig_e_voo_aerodinamico ... ok\n... [158 linhas omitidas] ...\nwarning: `sala_bolas` (bin \"sala_bolas\" test) generated 1 warning\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.92s\n     Running unittests src\\main.rs (../bevy/target\\debug\\build\\sala_bolas/b82b3a5e596395c2\\out\\sala_bolas-b82b3a5e596395c2.exe)",
+      "executado_em": "15/11/26 14:11",
+      "commit_execucao": "c2d51b145bcfd633e077d95ee3a3ea0a4ff1ca10",
+      "arvore_hash": "5f45475b809817ac8f4831d3244745f82678b0e8",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-025-testes-1794762674252.log",
+      "chave_cache": "e241136eaa0c12e820bde17a988b1d0f5b43b9b3813aef20bde528fd156bb349",
+      "digest_insumos": "5f45475b809817ac8f4831d3244745f82678b0e8",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "warning: linker stdout: LINK : warning LNK4044: opção não reconhecida '/Wl,-rpath,/home/thiagorod/repositorios/meus/motor_fisica_bolas/vendor/mujoco-3.17.0/lib'; ignorada\n  |\n  = note: `#[warn(linker_messages)]` on by default\n\nwarning: `sala_bolas` (bin \"sala_bolas\") generated 1 warning\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.74s",
+      "executado_em": "15/11/26 14:11",
+      "commit_execucao": "c2d51b145bcfd633e077d95ee3a3ea0a4ff1ca10",
+      "arvore_hash": "5f45475b809817ac8f4831d3244745f82678b0e8",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-025-build-1794762679885.log",
+      "chave_cache": "c9f0dfc3222ba62a2ffe313087955a12c746a9b5b83b33aa9576a1e7a09ae03c",
+      "digest_insumos": "5f45475b809817ac8f4831d3244745f82678b0e8",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor abriu o simulador 3D com --bola-sorteio em 15/11/2026, conferiu tamanho, cores e quique da bola de sorteio na sala, e aprovou a entrega (suite headless 8/8 a 95,1%, 150 testes e gates aprovados).",
+      "executado_em": "15/11/26 14:15",
+      "commit_execucao": "c2d51b145bcfd633e077d95ee3a3ea0a4ff1ca10",
+      "arvore_hash": "346100cf30800f74d73cb216f028b67e1653b430",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "15/11/26 14:15",
+  "validacao_motivo": "Mantenedor abriu o simulador 3D com --bola-sorteio em 15/11/2026, conferiu tamanho, cores e quique da bola de sorteio na sala, e aprovou a entrega (suite headless 8/8 a 95,1%, 150 testes e gates aprovados).",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-11-15--14h21--TASK-RF-025--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "15/11/26 14:21",
+    "commit_base": "c2d51b145bcfd633e077d95ee3a3ea0a4ff1ca10",
+    "digest_do_codigo": "ff96b69eea22eb60204f32fd6c8a9f49854d576d9fe43988e708a25466e7c02d",
+    "duracao_ms": 186,
+    "linhas_adicionadas": 305,
+    "arquivos": [
+      "src/main.rs",
+      "src/physics/ai_calibration.rs",
+      "src/physics/mod.rs",
+      "src/physics/profile.rs",
+      "src/physics/solver.rs",
+      "telemetry/ai_calibration_report_lottery_draw.json",
+      "telemetry/ai_calibration_report.json"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:observabilidade-logs",
+      "habilidade:bevy-ball-physics",
+      "habilidade:bevy-procedural-shaders",
+      "habilidade:physics-test-validator",
+      "habilidade:port-oop-to-bevy-ecs",
+      "habilidade:ball-lifecycle-engineer",
+      "padrao:rust",
+      "padrao:bevy",
+      "padrao:bevy-ball-physics",
+      "padrao:physics-test-validator",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Diff da TASK-RF-025 em src/physics/profile.rs (variante, tabelas e CANONICAL_LOTTERY_DRAW), src/physics/solver.rs (squash_impulse_boost em BallCondition::from_profile), src/physics/ai_calibration.rs (bracos LotteryDraw), src/physics/mod.rs (teste da categoria) e src/main.rs (flags, materiais, troca de bola e limites). Habilidades carregadas: ball-lifecycle-engineer, bevy-ball-physics e physics-test-validator. O lint (clippy -D warnings) passou no gate; nao ha dado pessoal no diff.",
+    "achados": [
+      {
+        "nivel": "recomendacao",
+        "arquivo": "src/physics/solver.rs",
+        "linha": 145,
+        "problema": "O ganho de catapulta por amassamento passou a depender de um match por categoria dentro do solver generico (BallCategory::LotteryDraw => 0.0). Isso e uma propriedade fisica da bola, mas fica escondida no solver, longe do perfil, e cada nova bola macica precisara de outro braco ali.",
+        "sugestao": "Levar o ganho para o perfil (campo em BallProfile ou derivado de PneumaticModel) na tarefa que revisar os modelos pneumaticos aplicados as bolas macicas, ja registrada em Achados do epico.",
+        "destino": "divida",
+        "motivo": null
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "src/main.rs",
+        "linha": 1361,
+        "problema": "A faixa de rebote da bola de sorteio (1.19..1.42 m) aparece em quatro lugares: ai_calibration.rs, mod.rs e dois match de main.rs (telemetria e regua). E o mesmo padrao das outras nove bolas, mas uma mudanca de alvo exige editar os quatro.",
+        "sugestao": "Centralizar as faixas por categoria numa tabela unica consultada pela suite, pelo teste e pela interface, numa tarefa propria que trate todas as bolas.",
+        "destino": "divida",
+        "motivo": null
+      }
+    ]
+  },
+  "memoria_operacional": {
+    "resultado": "Bola de sorteio no motor (BallCategory::LotteryDraw, CANONICAL_LOTTERY_DRAW) com valores da F1, suíte headless 8/8 a 95,1%, flag --bola-sorteio e documentação tripartite com ficha técnica por último.",
+    "aprendizados": [
+      "O solver aplica a todas as bolas a catapulta por amassamento (squash_impulse_boost 0.48) e o endurecimento progressivo; para a bola de sorteio, a catapulta foi zerada.",
+      "O ensaio de câmara fria isola a tabela de restituição do contato contínuo e serve de diagnóstico.",
+      "Alvos sem medição (Magnus, rolamento) ficam declarados como derivados do modelo."
+    ],
+    "limites_conhecidos": [
+      "Valores dinâmicos continuam hipóteses ancoradas da F1; contato bola–bola e bola–acrílico ficam para F4 e F5.",
+      "Super Ball, golfe e beisebol continuam com os modelos pneumáticos aplicados."
+    ]
+  }
+}

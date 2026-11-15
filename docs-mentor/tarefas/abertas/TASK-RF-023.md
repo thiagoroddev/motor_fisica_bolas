@@ -1,7 +1,7 @@
 # TASK-RF-023 · Simulador de sorteio de alta fidelidade com globo giratório e bolas de borracha maciça
 
 Plano de referencia: docs-mentor/rascunhos/planejamentos/2026-11-15--simulador-de-sorteio-de-alta-fidelidade.md
-<!-- mentor:plano:inicio sha256="b9344c168008193d1107878b80f1984b23482a78754fa02dbbcc277b31531e80" -->
+<!-- mentor:plano:inicio sha256="56d8dbecc4359ca69f1a7fefa395267e56b3dab38d038695b7540f1fd601e355" -->
 
 # Simulador de sorteio de alta fidelidade
 
@@ -45,7 +45,13 @@ Qualquer janela ou IA que retomar o trabalho:
   - nenhum valor do perfil mudou.
 - **Validação manual da F1 aprovada em 15/11/2026:** o mantenedor aprovou o arquivo 3 como base da F2.
 - **F1 concluída em 15/11/2026 (Portão 2).** O push é um ato separado.
-- **F3 (`TASK-RF-026`) concluída em 15/11/2026 (Portão 2).** Próximo passo: a F2 (`TASK-RF-025`, bola no código), que agora pode rodar nesta máquina. A F4 depende da F2 e da F3, e o plano da F4 precisa antes da resposta à P2 (tempo real).
+- **F3 (`TASK-RF-026`) concluída em 15/11/2026 (Portão 2).**
+- **F2 (`TASK-RF-025`) concluída em 15/11/2026 (Portão 2):**
+  - `CANONICAL_LOTTERY_DRAW` no código, com a flag `--bola-sorteio` e a suíte headless em 8/8 a 95,1%;
+  - 150 testes passando e os gates check, clippy, test e build aprovados;
+  - documentação tripartite em `docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/`;
+  - validação manual aprovada pelo mantenedor no 3D.
+- **Próximo passo depois da F2:** a F4 depende da F2 e da F3, e o plano da F4 precisa antes da resposta à P2 (tempo real).
 - **Resultado da pesquisa da F3 (15/11/2026, validação manual aprovada):**
   - **Contato entre bolas (Pesquisa 12):** Hertz com grandezas do par, mola tangencial com histórico e limite de Coulomb, rolamento e pivô, e regra de combinação por par, dentro da D3. Os testes de Chung e Ooi (1, 7, 8 e 9) são a validação da F4.
   - **Globo (modo Sorteio):** a Stresa tem esfera transparente parada, de 700 mm, em pé, com duas peças coaxiais de barras radiais girando em sentidos opostos num eixo horizontal (patente US6145836A da Ryo-Catteau). A captura é por gravidade: alçapão no fundo, tubo e rampa. As máquinas das transmissões da Caixa têm esse desenho.
@@ -59,7 +65,7 @@ Qualquer janela ou IA que retomar o trabalho:
 |---|---|---|
 | Épico | `TASK-RF-023` | aberto, na reserva |
 | F1 · Dossiê de pesquisa da bola de sorteio | `TASK-RF-024` | concluída em 15/11/2026 |
-| F2 · Bola de sorteio no código | `TASK-RF-025` | aguardando F1 |
+| F2 · Bola de sorteio no código | `TASK-RF-025` | concluída em 15/11/2026 |
 | F3 · Inventário e pesquisa de contato entre bolas | `TASK-RF-026` | concluída em 15/11/2026 |
 | F4 · Contato bola–bola geral no solver | `TASK-RF-027` | aguardando F2 e F3 |
 | F5 · Calibração do contato da bola de sorteio | `TASK-RF-028` | aguardando F4 |
@@ -287,6 +293,11 @@ Efeito borboleta (dois globos com uma bola deslocada 1 nm), repetição exata po
 - **Requisito contradito pelo código:** o contexto declara a meta de portabilidade "Rust puro com Bevy sem bindings nativos externos em C/C++", mas `mujoco-rs` é um binding de C. A decidir fora deste épico.
 - **`target/` versionado:** 141 arquivos de saída de compilação estão no Git.
 - **Mentor e nomes de arquivo acentuados (achado da F1, 15/11/2026):** o `task finalizar` compara a saída do Git com o `plano.muda`. Com `core.quotepath` ligado (padrão do Git), nomes com acento saem escapados em octal, o mentor troca as barras invertidas, e os arquivos declarados aparecem como "fora do plano.muda". Contorno usado: `core.quotepath=false` só no comando, por variável de ambiente. Correção a fazer em `.mentor/` (ler o Git com `-z` ou com `core.quotepath=false`).
+- **Modelos pneumáticos aplicados a todas as bolas (achado da F2, 15/11/2026):**
+  - o solver aplica a todas as bolas a catapulta por amassamento (`squash_impulse_boost` 0,48, em `BallCondition::from_profile`) e o endurecimento progressivo (`1 + 1,6 s + 4,5 s²`), os dois pensados para bolas de ar;
+  - na F2, a catapulta foi zerada só para a bola de sorteio, com aprovação do mantenedor;
+  - Super Ball, golfe e beisebol, maciças, continuam com os dois efeitos e com os alvos calibrados assim;
+  - revisar isso é escopo de outra tarefa.
 - **Mentor marca o requisito como implementado ao fechar uma fatia (achado da F1, 15/11/2026):** em `.mentor/scripts/cmd-tarefa.ts`, o fechamento de qualquer tarefa do tipo RF, RN ou RNF põe o requisito vinculado em `implementado`, mesmo quando ela é fatia de um épico aberto. Ao fechar a TASK-RF-024 (só a pesquisa), o RF-7 ficou como implementado. Correção a fazer em `.mentor/`: só marcar quando a tarefa não for fatia, ou quando o épico fechar.
 
 ## Decisões aplicáveis
@@ -358,6 +369,14 @@ O registro do plano dá versão e revisão SHA-256, e `node mentor.mjs plano sta
 | 15/11/2026 | mantenedor e Claude Opus 5.5 | O mantenedor passou o link do caderno; o Claude abriu as citações no Chrome dele. As tabelas de atrito e as afirmações novas sobre bolas de sorteio vêm de relatórios gerados pelo próprio caderno, então continuam fora. O dado da lacrosse vem da tese de Cermik (2017), foi conferido e entrou como medição (0,82 constante de 0,8 a 3,6 m/s). Regra nova no roteiro: excluir os relatórios gerados antes de perguntar ao caderno |
 | 15/11/2026 | mantenedor e Claude Opus 5.5 | Rodada 3: o mantenedor trouxe respostas de outras IAs com busca na web. Entraram, depois de conferidos: a ND049-19 lida inteira (130 ± 20 lbf), a Pierce-Roberts (borracha natural, 2 in, ±0,25 g) e a medição de borracha contra vidro liso (μ cinético de 0,90 a 1,40). Nenhum valor do perfil mudou; o par com policarbonato continua com a F5 |
 | 15/11/2026 | mantenedor | Revisou e aprovou o arquivo 3 (síntese) como base da F2; validação manual da TASK-RF-024 registrada no mentor. O ensaio caseiro antes da F5 segue a decidir |
+| 15/11/2026 | mantenedor e Claude Opus 5.5 | Portão 2 da F2: TASK-RF-025 concluída. A revisão leve registrou dois achados como dívida (ganho por categoria no solver; faixas de rebote repetidas). Mesmos contornos: `core.quotepath=false` e, com autorização, RF-7 de volta para pendente |
+| 15/11/2026 | mantenedor | Aprovou a bola de sorteio no simulador 3D; validação manual da TASK-RF-025 registrada no mentor |
+| 15/11/2026 | mantenedor e Claude Opus 5.5 | F2 executada depois de aprovada no Portão 1:
+- a primeira rodada da suíte mostrou o bônus de catapulta inflando a restituição da bola macia;
+- o mantenedor escolheu zerá-lo só para a bola de sorteio ("cada bola tem sua peculiaridade"), e o `solver.rs` entrou no escopo;
+- resultado: suíte 8/8 a 95,1%, 150 testes e gates aprovados, documentação tripartite com a ficha por último;
+- aguarda a validação manual |
+| 15/11/2026 | mantenedor e Claude Opus 5.5 | Push da F3 feito. Plano individual da F2 (`TASK-RF-025`) gravado no JSON da tarefa e apresentado no Portão 1: inventário fechado do `ball-lifecycle-engineer`, flag `--bola-sorteio`, relatório `lottery_draw` e ficha técnica por último |
 | 15/11/2026 | mantenedor e Claude Opus 5.5 | Portão 2 da F3: TASK-RF-026 concluída no mentor, com os quatro gates de código aprovados de verdade. Mesmos contornos da F1: `core.quotepath=false` e, com autorização do mantenedor, RF-7 de volta para pendente |
 | 15/11/2026 | mantenedor | Aprovou a pesquisa da F3 como base da F4 e da F6; validação manual da TASK-RF-026 registrada no mentor |
 | 15/11/2026 | mantenedor e Claude Opus 5.5 | Pesquisa da F3 entregue: Pesquisa 12 (contato entre bolas) e modo Sorteio (globo Stresa). O mecanismo veio da patente US6145836A e das fotos do fabricante. As máquinas da Caixa foram observadas nos vídeos que o mantenedor enviou: transmissões oficiais de 15/11/2026 e da Mega da Virada 2022, e vídeos de terceiros. Achados: parede provavelmente de acrílico; barras girando em 3D exigem técnica nova na F6. Aguarda a validação manual |

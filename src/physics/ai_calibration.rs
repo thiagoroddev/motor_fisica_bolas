@@ -186,6 +186,7 @@ pub fn run_ai_calibration_suite(profile: &BallProfile) -> AiCalibrationReport {
         BallCategory::Volleyball => (1.15, 1.00, 1.25, "Rebote FIVB Vôlei 2.00m (Norma 1.00..1.25m)"),
         BallCategory::Baseball => (0.71, 0.62, 0.80, "Rebote Oficial Beisebol 2.00m (0.62..0.80m)"),
         BallCategory::SuperBall => (1.51, 1.40, 1.65, "Rebote Super Ball 2.00m (Norma 1.40..1.65m)"),
+        BallCategory::LotteryDraw => (1.28, 1.19, 1.42, "Rebote Bola de Sorteio 2.00m (alvo sintetizado F1: 1.19..1.42m, sem norma)"),
     };
     let h1_passed = peak_rebound_2m >= h1_min && peak_rebound_2m <= h1_max;
     let h1_err = ((peak_rebound_2m - h1_nominal) / h1_nominal).abs() * 100.0;
@@ -225,6 +226,7 @@ pub fn run_ai_calibration_suite(profile: &BallProfile) -> AiCalibrationReport {
         BallCategory::Volleyball => (10.0, 8.5, 12.0),
         BallCategory::Baseball => (1.35, 0.90, 1.60),
         BallCategory::SuperBall => (3.30, 2.20, 4.50),
+        BallCategory::LotteryDraw => (3.20, 2.40, 3.60), // Hertz 50..60 Shore A, tres relacoes dureza-modulo (F1)
     };
     let tc_ms = cond_2m.last_contact_duration * 1000.0;
     let tc_passed = tc_ms >= tc_min && tc_ms <= tc_max;
@@ -252,6 +254,7 @@ pub fn run_ai_calibration_suite(profile: &BallProfile) -> AiCalibrationReport {
         BallCategory::Volleyball => (1.50, 1.10, 2.20),
         BallCategory::Baseball => (0.15, 0.08, 0.25),
         BallCategory::SuperBall => (0.52, 0.30, 0.65),
+        BallCategory::LotteryDraw => (0.69, 0.52, 0.77), // Hertz 50..60 Shore A (F1)
     };
     let comp_cm = cond_2m.last_max_compression * 100.0;
     let comp_passed = comp_cm >= comp_min && comp_cm <= comp_max;
@@ -287,6 +290,7 @@ pub fn run_ai_calibration_suite(profile: &BallProfile) -> AiCalibrationReport {
         BallCategory::Volleyball => (1.02, 0.90, 1.15, "Rebote Camara Fria 5°C (Vôlei Pressurizado)"),
         BallCategory::Baseball => (0.71, 0.62, 0.80, "Rebote Camara Fria 5°C (Beisebol Solido Estavel)"),
         BallCategory::SuperBall => (1.51, 1.35, 1.65, "Rebote Camara Fria 5°C (Super Ball Solido Estavel)"),
+        BallCategory::LotteryDraw => (1.28, 1.19, 1.42, "Rebote Camara Fria 5°C (Bola de Sorteio Solida: motor sem efeito termico)"),
     };
     let cold_passed = h_cold >= h_cold_min
         && h_cold <= h_cold_max
@@ -294,6 +298,7 @@ pub fn run_ai_calibration_suite(profile: &BallProfile) -> AiCalibrationReport {
             || profile.category == BallCategory::Golf
             || profile.category == BallCategory::Baseball
             || profile.category == BallCategory::SuperBall
+            || profile.category == BallCategory::LotteryDraw
         {
             true
         } else {
@@ -350,6 +355,7 @@ pub fn run_ai_calibration_suite(profile: &BallProfile) -> AiCalibrationReport {
         BallCategory::Volleyball => (4.60, 3.60, 5.60, 220.0, 420.0, 750.0),
         BallCategory::Baseball => (3.35, 2.60, 4.20, 800.0, 2400.0, 3500.0),
         BallCategory::SuperBall => (6.80, 5.50, 7.80, 700.0, 1800.0, 3500.0),
+        BallCategory::LotteryDraw => (5.30, 4.40, 6.00, 1000.0, 1900.0, 3200.0), // F1: COR ~0.73 a 14 m/s; pico ~1240 N (~1900 g)
     };
     let h10_passed = peak_rebound_10m >= h10_min && peak_rebound_10m <= h10_max;
     metrics.push(CalibrationMetric {
@@ -417,6 +423,7 @@ pub fn run_ai_calibration_suite(profile: &BallProfile) -> AiCalibrationReport {
         BallCategory::Volleyball => (1.85, 1.10, 2.80),
         BallCategory::Baseball => (0.55, 0.40, 1.20),
         BallCategory::SuperBall => (0.42, 0.25, 0.70),
+        BallCategory::LotteryDraw => (0.34, 0.20, 0.57), // Alvo derivado do proprio modelo (Magnus igual a Super Ball, hipotese F1); sem medicao
     };
     let curve_passed = curve_x >= curve_min && curve_x <= curve_max;
     metrics.push(CalibrationMetric {
@@ -454,7 +461,8 @@ pub fn run_ai_calibration_suite(profile: &BallProfile) -> AiCalibrationReport {
         | BallCategory::Tennis
         | BallCategory::Volleyball
         | BallCategory::Baseball
-        | BallCategory::SuperBall => &concrete_plane,
+        | BallCategory::SuperBall
+        | BallCategory::LotteryDraw => &concrete_plane,
     };
 
     let mut roll_steps = 0;
@@ -482,6 +490,7 @@ pub fn run_ai_calibration_suite(profile: &BallProfile) -> AiCalibrationReport {
         BallCategory::Volleyball => (36.0, 26.0, 46.0, "Distancia Parada Taraflex Passe 10m/s"),
         BallCategory::Baseball => (58.0, 42.0, 75.0, "Distancia Parada Solo Rigido Passe 10m/s"),
         BallCategory::SuperBall => (75.0, 50.0, 110.0, "Distancia Parada Solo Rigido Passe 10m/s"),
+        BallCategory::LotteryDraw => (98.0, 80.0, 120.0, "Distancia Parada Solo Rigido Passe 10m/s (alvo derivado do modelo, C_rr 0,0026..0,0035)"),
     };
     let roll_passed = stop_dist >= roll_min && stop_dist <= roll_max;
     metrics.push(CalibrationMetric {

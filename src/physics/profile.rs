@@ -15,6 +15,7 @@ pub enum BallCategory {
     Volleyball,    // Bola de Vôlei Indoor Oficial (FIVB Size 5)
     Baseball,      // Beisebol Oficial (MLB / NCAA / WBSC)
     SuperBall,     // Super Ball Oficial (Elastômero Maciço Zectron / Polibutadieno)
+    LotteryDraw,   // Bola de Sorteio (Borracha Natural Maciça, 50 mm / 66 g, globo da Caixa)
 }
 
 /// Modelo Termo-Pneumático
@@ -906,6 +907,82 @@ pub const CANONICAL_SUPERBALL: BallProfile = BallProfile {
     low_spin_wake: LowSpinWakeModel::None,
 };
 
+// ============================================================================
+// 11. CONSTANTES CANÔNICAS DA BOLA DE SORTEIO (BORRACHA NATURAL MACIÇA)
+//     Síntese da F1 (TASK-RF-024): 50 mm / 66 g, densidade 1,008 g/cm3 (Caixa).
+//     Fonte: docs/Pesquisas/pesquisas-estruturadas/pesquisa-bolas/bola-de-sorteio/
+//     Não há norma de federação: os valores dinâmicos são hipóteses ancoradas.
+// ============================================================================
+
+/// Curva de Restituição Normal COR(v_n) da bola de sorteio (F1, arquivo 3, §2):
+/// - Baixa velocidade: 0,850 (borracha natural, resiliência de 70 a 75%; lacrosse mede 0,82 constante de 0,8 a 3,6 m/s)
+/// - Queda de 2,00 m (6,26 m/s): 0,800 -> rebote de cerca de 1,28 m
+/// - 27 m/s: 0,650 (meio da faixa normativa da lacrosse, NOCSAE ND049-19: 0,60 a 0,70 a 26,8 m/s)
+pub const LOTTERY_DRAW_COR_LUT: &[(f64, f64)] = &[
+    (0.0,  0.850), // Limite de baixa velocidade (borracha natural)
+    (1.0,  0.850), // Toques leves no globo
+    (2.0,  0.845), // Queda de cerca de 20 cm
+    (3.0,  0.835), // Queda de cerca de 46 cm (máximo típico no globo de 700 mm)
+    (4.5,  0.820),
+    (6.26, 0.800), // Drop test de 2,00 m -> rebote de cerca de 1,28 m
+    (10.0, 0.760), // Queda de cerca de 5 m
+    (15.0, 0.720),
+    (20.0, 0.690),
+    (27.0, 0.650), // Meio da faixa normativa da lacrosse a 26,8 m/s
+];
+
+/// Curva de Arrasto CD(v) da bola de sorteio: esfera lisa subcrítica (correlação de Morrison 2013; F1, arquivo 3, §4)
+pub const LOTTERY_DRAW_CD_LUT: &[(f64, f64)] = &[
+    (0.0,  0.45),
+    (1.0,  0.41), // Re = 3.326
+    (2.0,  0.40), // Re = 6.652
+    (3.0,  0.39), // Re = 9.978
+    (6.0,  0.39), // Re = 19.956
+    (10.0, 0.40), // Re = 33.260
+    (20.0, 0.41), // Re = 66.519
+];
+
+/// Perfil Físico Canônico da Bola de Sorteio (borracha natural maciça, 50 mm, 66 g)
+pub const CANONICAL_LOTTERY_DRAW: BallProfile = BallProfile {
+    category: BallCategory::LotteryDraw,
+    name: "Bola de Sorteio (Borracha Natural Maciça, 50 mm)",
+    mass: 0.066,                        // 66 g (declarado pela Caixa)
+    radius: 0.025,                      // R = 25 mm (D = 50 mm, declarado pela Caixa)
+    area: PI * 0.025 * 0.025,           // 0.0019635 m^2
+    inertia_factor: 0.400,              // Esfera maciça homogênea (hipótese; números vulcanizados ou impressos têm massa desprezível)
+    inertia: 0.400 * 0.066 * 0.025 * 0.025, // 1.65e-5 kg.m^2
+    cor_vs_speed: LOTTERY_DRAW_COR_LUT,
+    sleep_velocity_threshold: 0.03,     // Limiar de repouso no solo (decisão de projeto, igual à Super Ball)
+    typical_contact_time: 0.0035,       // 3,5 ms (Hertz a 55 Shore A: 3,2 ms a 6,26 m/s; 3,7 ms a 3 m/s)
+    max_visual_compression: 0.0070,     // 7,0 mm (Hertz a 55 Shore A na queda de 2 m: 6,85 mm)
+    static_friction_base: 1.00,         // Borracha contra borracha (hipótese do lado baixo; vidro liso mede 1,2 a 1,6)
+    kinetic_friction_base: 0.85,        // Borracha contra borracha (hipótese; borracha de pneu em vidro liso mede 0,90 a 1,40)
+    tangential_restitution: 0.30,       // Topo da faixa de bolas que agarram, +0,1 a +0,3 (Cross 2008)
+    rolling_resistance_base: 0.003,     // Histerese (Greenwood, Minshall e Tabor): 0,0026 a 0,0035
+    axial_spin_decay_ground: 40.0,      // rad/s^2 multiplicado pelo mu_k da superfície (torque de pivô de Hertz)
+    pneumatic: PneumaticModel::NonPressurized, // Esfera maciça, sem câmara
+    deformation: DeformationModel::ElastomerPowerLaw {
+        k_ref: 52_700.0,                // Hertz a 55 Shore A (E* = 3,96 MPa) avaliado em 4 mm
+        delta_ref: 0.004,               // 4,0 mm de deformação de referência
+        exponent: 1.5,                  // Expoente de Hertz (esfera contra plano); faixa de calibração de 1,3 a 2,5
+        soft_limit_m: 0.0075,           // Logo acima da deformação na queda de 2 m (não lido pelo solver)
+        hard_limit_m: 0.0130,           // Deformação de Hertz na queda de 10 m (13,0 mm), para não truncar o ensaio
+        damping_ratio_ref: 0.071,       // Equivalente linear de e = 0,80 (não lido pelo solver)
+    },
+    drag: DragModel::SpeedLUT {
+        lut: LOTTERY_DRAW_CD_LUT,
+        spin_drag_slope: 0.10,          // Hipótese (igual à Super Ball, também esfera lisa)
+    },
+    magnus: MagnusModel::ExponentialSaturation {
+        cl_max: 0.28,                   // Hipótese (igual à Super Ball); desprezível no globo
+        s_char: 0.20,
+    },
+    spin_decay_air: SpinDecayModel::ExponentialTimeConstant {
+        tau_sec: 20.0,                  // Hipótese (igual à Super Ball)
+    },
+    low_spin_wake: LowSpinWakeModel::None, // Esfera lisa, sem costura
+};
+
 /// Catálogo Canônico com todas as bolas integradas no motor
 pub const ALL_BALL_PROFILES: &[&BallProfile] = &[
     &CANONICAL_FOOTBALL,
@@ -917,6 +994,7 @@ pub const ALL_BALL_PROFILES: &[&BallProfile] = &[
     &CANONICAL_VOLLEYBALL,
     &CANONICAL_BASEBALL,
     &CANONICAL_SUPERBALL,
+    &CANONICAL_LOTTERY_DRAW,
 ];
 
 

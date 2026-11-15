@@ -504,6 +504,35 @@ mod tests {
         assert_eq!(profile.mass, 0.0495);
         assert_eq!(profile.radius, 0.0235);
     }
+
+    /// 15. TESTE DA BOLA DE SORTEIO (sem norma de federação; alvos sintetizados na F1, TASK-RF-024):
+    /// rebote de 1.19..1.42 m na queda de 2.0 m, contato de 2.4..3.6 ms, R = 25 mm, M = 66 g.
+    #[test]
+    fn test_lottery_draw_normative_drop_and_ai_suite() {
+        let profile = &CANONICAL_LOTTERY_DRAW;
+        let report = run_ai_calibration_suite(profile);
+        report.print_ai_summary();
+        assert!(
+            report.overall_score_pct >= 85.0,
+            "Score geral de calibração para a bola de sorteio deve ser >= 85%, obtido {:.1}%",
+            report.overall_score_pct
+        );
+        let m_rebound = report.metrics.iter().find(|m| m.id == "fifa_2m_rebound").unwrap();
+        assert!(
+            m_rebound.measured_value >= 1.19 && m_rebound.measured_value <= 1.42,
+            "Rebote da bola de sorteio em queda de 2.0m deve ficar entre 1.19m e 1.42m: {:.4} m",
+            m_rebound.measured_value
+        );
+        let m_contact = report.metrics.iter().find(|m| m.id == "fifa_2m_contact_time").unwrap();
+        assert!(
+            m_contact.measured_value >= 2.4 && m_contact.measured_value <= 3.6,
+            "Tempo de contato da bola de sorteio na queda de 2.0m deve ficar entre 2.4 e 3.6 ms: {:.3} ms",
+            m_contact.measured_value
+        );
+        assert_eq!(profile.mass, 0.066);
+        assert_eq!(profile.radius, 0.025);
+        assert!(matches!(profile.pneumatic, PneumaticModel::NonPressurized));
+    }
 }
 
 

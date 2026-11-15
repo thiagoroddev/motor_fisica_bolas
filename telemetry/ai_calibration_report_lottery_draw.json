@@ -1,0 +1,108 @@
+{
+"ball_name": "Bola de Sorteio (Borracha Natural Maciça, 50 mm)",
+"status": "CALIBRATED_FIFA_PASS",
+"overall_score_pct": 95.10,
+"total_tests": 8,
+"passed_tests": 8,
+"metrics": [
+{
+"id": "fifa_2m_rebound",
+"description": "Rebote Bola de Sorteio 2.00m (alvo sintetizado F1: 1.19..1.42m, sem norma)",
+"target_nominal": 1.2800,
+"tolerance_min": 1.1900,
+"tolerance_max": 1.4200,
+"measured": 1.2485,
+"unit": "m",
+"passed": true,
+"error_pct": 2.46,
+"weight": 25.0
+},
+{
+"id": "fifa_2m_contact_time",
+"description": "Tempo de Contato Contínuo 2m",
+"target_nominal": 3.2000,
+"tolerance_min": 2.4000,
+"tolerance_max": 3.6000,
+"measured": 3.0673,
+"unit": "ms",
+"passed": true,
+"error_pct": 4.15,
+"weight": 15.0
+},
+{
+"id": "fifa_2m_compression",
+"description": "Compressao Maxima na Queda 2m",
+"target_nominal": 0.6900,
+"tolerance_min": 0.5200,
+"tolerance_max": 0.7700,
+"measured": 0.5931,
+"unit": "cm",
+"passed": true,
+"error_pct": 14.05,
+"weight": 10.0
+},
+{
+"id": "fifa_cold_5c_rebound",
+"description": "Rebote Camara Fria 5°C (Bola de Sorteio Solida: motor sem efeito termico)",
+"target_nominal": 1.2800,
+"tolerance_min": 1.1900,
+"tolerance_max": 1.4200,
+"measured": 1.2799,
+"unit": "m",
+"passed": true,
+"error_pct": 0.01,
+"weight": 10.0
+},
+{
+"id": "high_drop_10m_rebound",
+"description": "Rebote em Queda Alta 10m",
+"target_nominal": 5.3000,
+"tolerance_min": 4.4000,
+"tolerance_max": 6.0000,
+"measured": 4.8156,
+"unit": "m",
+"passed": true,
+"error_pct": 9.14,
+"weight": 15.0
+},
+{
+"id": "high_drop_10m_peak_accel",
+"description": "Pico de Aceleracao na Volta (10m)",
+"target_nominal": 1900.0000,
+"tolerance_min": 1000.0000,
+"tolerance_max": 3200.0000,
+"measured": 2977.8606,
+"unit": "G",
+"passed": true,
+"error_pct": 56.73,
+"weight": 10.0
+},
+{
+"id": "magnus_curve_22m",
+"description": "Desvio Lateral Curva Magnus a 22m",
+"target_nominal": 0.3400,
+"tolerance_min": 0.2000,
+"tolerance_max": 0.5700,
+"measured": 0.3362,
+"unit": "m",
+"passed": true,
+"error_pct": 1.10,
+"weight": 15.0
+},
+{
+"id": "turf_stopping_distance",
+"description": "Distancia Parada Solo Rigido Passe 10m/s (alvo derivado do modelo, C_rr 0,0026..0,0035)",
+"target_nominal": 98.0000,
+"tolerance_min": 80.0000,
+"tolerance_max": 120.0000,
+"measured": 98.5016,
+"unit": "m",
+"passed": true,
+"error_pct": 0.51,
+"weight": 10.0
+}
+],
+"suggestions_for_ai": [
+
+]
+}

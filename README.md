@@ -10,6 +10,7 @@ Atualmente suporta sete modalidades canônicas oficiais completas com alternânc
 - **Bola #5: Golfe Oficial Competitivo** (`CANONICAL_GOLF` — USGA / R&A Multi-layer Solid, $45,6\text{ g}$, $R=2,135\text{ cm}$)
 - **Bola #8: Futsal Oficial** (`CANONICAL_FUTSAL` — FIFA Quality Pro Size 4 / CBFS Adulto, $420\text{ g}$, $R=10,03\text{ cm}`)
 - **Bola #9: Vôlei Indoor Oficial** (`CANONICAL_VOLLEYBALL` — FIVB Size 5, $270\text{ g}$, $R=10,5\text{ cm}$)
+- **Bola #10: Bola de Sorteio** (`CANONICAL_LOTTERY_DRAW` — borracha natural maciça do globo da Caixa, $66\text{ g}$, $R=2,5\text{ cm}$; sem norma de federação, alvos sintetizados na pesquisa da `TASK-RF-024`)
 
 ---
 
@@ -33,6 +34,7 @@ cargo run -- --benchmark --ping-pong
 cargo run -- --benchmark --basquete
 cargo run -- --benchmark --futsal
 cargo run -- --benchmark --campo
+cargo run -- --benchmark --bola-sorteio
 ```
 
 > **Nota sobre compilação rápida:** O arquivo `.cargo/config.toml` já aponta para `../bevy/target`, reutilizando o cache do Bevy instalado na pasta vizinha. Recompilações após editar parâmetros levam apenas **~1 a 3 segundos**.
@@ -78,7 +80,7 @@ Quando uma bola cai de uma altura grande ($10\text{ m}$ a $50\text{ m}$) e o imp
 
 | Tecla | Ação |
 | :--- | :--- |
-| **`B`** ou **`0`** | **Alternar Bola (Campo $\to$ Futsal $\to$ Basquete $\to$ Ping-Pong $\to$ Golfe $\to$ Tênis $\to$ Vôlei $\to$ Beisebol $\to$ SuperBall):** Troca física, massa, raio ($11\text{cm} \to 10\text{cm} \to 12\text{cm} \to 2\text{cm} \to 2,135\text{cm} \to 3,35\text{cm} \to 10,5\text{cm} \to 3,64\text{cm} \to 2,35\text{cm}$), cores e materiais visuais dinamicamente |
+| **`B`** ou **`0`** | **Alternar Bola (Campo $\to$ Futsal $\to$ Basquete $\to$ Ping-Pong $\to$ Golfe $\to$ Tênis $\to$ Vôlei $\to$ Beisebol $\to$ SuperBall $\to$ Sorteio):** Troca física, massa, raio ($11\text{cm} \to 10\text{cm} \to 12\text{cm} \to 2\text{cm} \to 2,135\text{cm} \to 3,35\text{cm} \to 10,5\text{cm} \to 3,64\text{cm} \to 2,35\text{cm} \to 2,5\text{cm}$), cores e materiais visuais dinamicamente |
 | **`9`** | Alternar **Tamanho da Sala** ($3\times 3\text{ m}$ vs $6\times 8\text{ m}$) |
 | **`ESPAÇO`** | **Soltar / Lançar** a bola (ou relançar imediatamente) |
 | **`R`** | **Resetar** a bola na posição de mira (pausa e exibe a linha tracejada ciano de previsão) |
@@ -179,25 +181,25 @@ Um desafio só: cobrar a falta **por fora da barreira e acertar o ângulo**, com
 
 **Física.** A cobrança é um lançamento direto (`BallLaunchConfig` em `DirectLaunch`): direção, altura, velocidade e giro lateral iniciais; daí em diante o voo é o do solver, com arrasto, Magnus e esteira. Traves, travessão e bonecos são corpos fixos no contato contínuo (`step_ball_with_bodies`). A rede é um corpo leve que a bola arrasta, segurado por mola e amortecedor, com um bolso que fecha em volta da bola: num painel fixo a bola devolveria cerca de 30% da velocidade por conta própria. Massa, rigidez e amortecimento da rede e o material dela **não têm medição publicada** e são hipóteses a calibrar (`src/desafio/campo.rs`). A regra, a prévia e os testes usam o mesmo passo fixo de 1/240 s (`src/desafio/regras.rs`), por isso a prévia coincide com o voo.
 
-## 5. Comparativo Físico Canônico: Campo vs Futsal vs Basquete vs Ping-Pong vs Golfe vs Tênis vs Vôlei vs Beisebol vs Super Ball
+## 5. Comparativo Físico Canônico: Campo vs Futsal vs Basquete vs Ping-Pong vs Golfe vs Tênis vs Vôlei vs Beisebol vs Super Ball vs Bola de Sorteio
 
-| Propriedade Física | Futebol de Campo (Size 5) | Futsal Oficial (Size 4) | Basquete Oficial (Size 7) | Tênis de Mesa / Ping-Pong (ITTF 40+) | Golfe Oficial (USGA / R&A) | Tênis de Campo (ITF Type 2) | Vôlei Indoor Oficial (FIVB Size 5) | Beisebol Oficial (MLB / NCAA / WBSC) | Super Ball Oficial (Zectron® / Polibutadieno) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Massa ($m$)** | $430\text{ g}$ ($0,430\text{ kg}$) | $420\text{ g}$ ($0,420\text{ kg}$) | $600\text{ g}$ ($0,600\text{ kg}$) | $2,70\text{ g}$ ($0,0027\text{ kg}$) | $45,6\text{ g}$ ($0,0456\text{ kg}$) | $57,7\text{ g}$ ($0,0577\text{ kg}$) | $270\text{ g}$ ($0,270\text{ kg}$) | $145\text{ g}$ ($0,145\text{ kg}$) | $49,5\text{ g}$ ($0,0495\text{ kg}$) |
-| **Raio ($R$) e Circunferência** | $11,0\text{ cm}$ ($C = 69,1\text{ cm}$) | $10,03\text{ cm}$ ($C = 63,0\text{ cm}$) | $12,0\text{ cm}$ ($C = 75,4\text{ cm}$) | $2,00\text{ cm}$ ($C = 12,57\text{ cm}$) | $2,135\text{ cm}$ ($C = 13,41\text{ cm}$) | $3,35\text{ cm}$ ($C = 21,05\text{ cm}$) | $10,5\text{ cm}$ ($C = 66,0\text{ cm}$) | $3,64\text{ cm}$ ($C = 22,87\text{ cm}$) | $2,35\text{ cm}$ ($C = 14,77\text{ cm}$) |
-| **Rebote Queda 2m (c/ Ar)** | **$1,35\text{--}1,55\text{ m}$** | **$0,55\text{--}0,65\text{ m}$** | **$1,05\text{--}1,25\text{ m}$** | **$0,95\text{--}1,20\text{ m}$** ($1,04\text{ m}$) | **$1,30\text{--}1,45\text{ m}$** ($1,37\text{ m}$) | **$1,00\text{--}1,20\text{ m}$** ($1,15\text{ m}$) | **$1,00\text{--}1,25\text{ m}$** ($1,15\text{ m}$) | **$0,62\text{--}0,80\text{ m}$** ($0,70\text{ m}$) | **$1,40\text{--}1,65\text{ m}$** ($1,57\text{ m}$) |
-| **Duração do Choque ($t_c$)** | $\approx 9,5\text{ ms}$ | $\approx 10,6\text{--}12,1\text{ ms}$ | $\approx 10,5\text{--}11,5\text{ ms}$ | $\approx 0,67\text{--}0,70\text{ ms}$ | $\approx 0,45\text{--}0,55\text{ ms}$ ($0,50\text{ ms}$) | $\approx 5,0\text{--}6,0\text{ ms}$ ($5,39\text{ ms}$) | $\approx 8,5\text{--}12,0\text{ ms}$ ($10,99\text{ ms}$) | $\approx 1,0\text{--}1,5\text{ ms}$ ($1,40\text{ ms}$) | $\approx 2,2\text{--}4,5\text{ ms}$ ($2,75\text{ ms}$) |
-| **Rigidez / Deformação ($k$)** | $195.000\text{ N/m}^{1,38}$ | $245.000\text{ N/m}^{1,34}$ | $185.000\text{ N/m}^{1,30}$ | $60.000\text{ N/m}$ (Casca oca) | $1.850.000\text{ N/m}$ (Núcleo sólido) | $62.000\text{ N/m}^{1,30}$ (Membrana borracha) | $68.000\text{ N/m}^{1,30}$ (Membrana laminada) | $1.200.000\text{ N/m}$ (Núcleo enrolado) | $45.000\text{ N/m}^{1,32}$ (Elastômero maciço) |
-| **Pressão Nominal ($P$)** | $0,90\text{ bar}$ ($13,1\text{ psi}$) | $0,70\text{ bar}$ ($10,1\text{ psi}$) | $0,55\text{ bar}$ ($8,0\text{ psi}$) | Não pressurizada | Não pressurizada | $0,83\text{ bar}$ ($12,0\text{ psi}$) | $0,31\text{ bar}$ ($4,50\text{ psi}$) | Não pressurizada | Não pressurizada |
-| **Coeficiente de Rolamento ($C_{rr}$)** | $0,008$ (liso) / $0,050$ (grama) | $0,032$ (quadra indoor) | $0,025$ (parquet de madeira) | $0,005$ (mesa ITTF) | $0,005$ (liso) / $0,120$ (green) | $0,028$ (hard court) / $0,055$ (saibro) | $0,020$ (taraflex/piso poliesportivo) | $0,026$ (infield/concreto) | $0,012$ (concreto rígido) |
-| **Cores e Visual 3D** | Branco c/ gomos pretos | Amarelo vibrante c/ azul | Laranja/terracota c/ canais pretos | Branco opaco fosco ITTF | Branco pérola PBR c/ covinhas | Amarelo fluorescente c/ costura | Azul royal c/ amarelo Mikasa V200W | Couro branco c/ costuras vermelhas | Magenta vibrante glossy Wham-O |
+| Propriedade Física | Futebol de Campo (Size 5) | Futsal Oficial (Size 4) | Basquete Oficial (Size 7) | Tênis de Mesa / Ping-Pong (ITTF 40+) | Golfe Oficial (USGA / R&A) | Tênis de Campo (ITF Type 2) | Vôlei Indoor Oficial (FIVB Size 5) | Beisebol Oficial (MLB / NCAA / WBSC) | Super Ball Oficial (Zectron® / Polibutadieno) | Bola de Sorteio (borracha natural maciça) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Massa ($m$)** | $430\text{ g}$ ($0,430\text{ kg}$) | $420\text{ g}$ ($0,420\text{ kg}$) | $600\text{ g}$ ($0,600\text{ kg}$) | $2,70\text{ g}$ ($0,0027\text{ kg}$) | $45,6\text{ g}$ ($0,0456\text{ kg}$) | $57,7\text{ g}$ ($0,0577\text{ kg}$) | $270\text{ g}$ ($0,270\text{ kg}$) | $145\text{ g}$ ($0,145\text{ kg}$) | $49,5\text{ g}$ ($0,0495\text{ kg}$) | $66\text{ g}$ ($0,066\text{ kg}$) |
+| **Raio ($R$) e Circunferência** | $11,0\text{ cm}$ ($C = 69,1\text{ cm}$) | $10,03\text{ cm}$ ($C = 63,0\text{ cm}$) | $12,0\text{ cm}$ ($C = 75,4\text{ cm}$) | $2,00\text{ cm}$ ($C = 12,57\text{ cm}$) | $2,135\text{ cm}$ ($C = 13,41\text{ cm}$) | $3,35\text{ cm}$ ($C = 21,05\text{ cm}$) | $10,5\text{ cm}$ ($C = 66,0\text{ cm}$) | $3,64\text{ cm}$ ($C = 22,87\text{ cm}$) | $2,35\text{ cm}$ ($C = 14,77\text{ cm}$) | $2,5\text{ cm}$ ($D = 50\text{ mm}$) |
+| **Rebote Queda 2m (c/ Ar)** | **$1,35\text{--}1,55\text{ m}$** | **$0,55\text{--}0,65\text{ m}$** | **$1,05\text{--}1,25\text{ m}$** | **$0,95\text{--}1,20\text{ m}$** ($1,04\text{ m}$) | **$1,30\text{--}1,45\text{ m}$** ($1,37\text{ m}$) | **$1,00\text{--}1,20\text{ m}$** ($1,15\text{ m}$) | **$1,00\text{--}1,25\text{ m}$** ($1,15\text{ m}$) | **$0,62\text{--}0,80\text{ m}$** ($0,70\text{ m}$) | **$1,40\text{--}1,65\text{ m}$** ($1,57\text{ m}$) | **$1,25\text{ m}$** (alvo sintetizado $1,19\text{--}1,42\text{ m}$) |
+| **Duração do Choque ($t_c$)** | $\approx 9,5\text{ ms}$ | $\approx 10,6\text{--}12,1\text{ ms}$ | $\approx 10,5\text{--}11,5\text{ ms}$ | $\approx 0,67\text{--}0,70\text{ ms}$ | $\approx 0,45\text{--}0,55\text{ ms}$ ($0,50\text{ ms}$) | $\approx 5,0\text{--}6,0\text{ ms}$ ($5,39\text{ ms}$) | $\approx 8,5\text{--}12,0\text{ ms}$ ($10,99\text{ ms}$) | $\approx 1,0\text{--}1,5\text{ ms}$ ($1,40\text{ ms}$) | $\approx 2,2\text{--}4,5\text{ ms}$ ($2,75\text{ ms}$) | $\approx 3,1\text{ ms}$ |
+| **Rigidez / Deformação ($k$)** | $195.000\text{ N/m}^{1,38}$ | $245.000\text{ N/m}^{1,34}$ | $185.000\text{ N/m}^{1,30}$ | $60.000\text{ N/m}$ (Casca oca) | $1.850.000\text{ N/m}$ (Núcleo sólido) | $62.000\text{ N/m}^{1,30}$ (Membrana borracha) | $68.000\text{ N/m}^{1,30}$ (Membrana laminada) | $1.200.000\text{ N/m}$ (Núcleo enrolado) | $45.000\text{ N/m}^{1,32}$ (Elastômero maciço) | $52.700\text{ N/m}$ em $4\text{ mm}$, expoente $1,5$ (Hertz) |
+| **Pressão Nominal ($P$)** | $0,90\text{ bar}$ ($13,1\text{ psi}$) | $0,70\text{ bar}$ ($10,1\text{ psi}$) | $0,55\text{ bar}$ ($8,0\text{ psi}$) | Não pressurizada | Não pressurizada | $0,83\text{ bar}$ ($12,0\text{ psi}$) | $0,31\text{ bar}$ ($4,50\text{ psi}$) | Não pressurizada | Não pressurizada | Não pressurizada (maciça) |
+| **Coeficiente de Rolamento ($C_{rr}$)** | $0,008$ (liso) / $0,050$ (grama) | $0,032$ (quadra indoor) | $0,025$ (parquet de madeira) | $0,005$ (mesa ITTF) | $0,005$ (liso) / $0,120$ (green) | $0,028$ (hard court) / $0,055$ (saibro) | $0,020$ (taraflex/piso poliesportivo) | $0,026$ (infield/concreto) | $0,012$ (concreto rígido) | $0,003$ (histerese) |
+| **Cores e Visual 3D** | Branco c/ gomos pretos | Amarelo vibrante c/ azul | Laranja/terracota c/ canais pretos | Branco opaco fosco ITTF | Branco pérola PBR c/ covinhas | Amarelo fluorescente c/ costura | Azul royal c/ amarelo Mikasa V200W | Couro branco c/ costuras vermelhas | Magenta vibrante glossy Wham-O | Amarelo-laranja c/ números escuros |
 
 ---
 
 ## 6. Onde Editar os Valores Definitivos no Código
 
 Depois de encontrar no teclado (`F1..F6`) o comportamento idêntico aos vídeos:
-- **[`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs):** Contém as constantes e tabelas `CANONICAL_FOOTBALL`, `CANONICAL_FUTSAL`, `CANONICAL_BASKETBALL`, `CANONICAL_TABLE_TENNIS`, `CANONICAL_GOLF`, `CANONICAL_TENNIS`, `CANONICAL_VOLLEYBALL`, `CANONICAL_BASEBALL`, `CANONICAL_SUPERBALL`, e as respectivas LUTs de COR e arrasto.
+- **[`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs):** Contém as constantes e tabelas `CANONICAL_FOOTBALL`, `CANONICAL_FUTSAL`, `CANONICAL_BASKETBALL`, `CANONICAL_TABLE_TENNIS`, `CANONICAL_GOLF`, `CANONICAL_TENNIS`, `CANONICAL_VOLLEYBALL`, `CANONICAL_BASEBALL`, `CANONICAL_SUPERBALL`, `CANONICAL_LOTTERY_DRAW`, e as respectivas LUTs de COR e arrasto.
 - **[`src/physics/solver.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/solver.rs):** Contém todas as equações de aerodinâmica (`evaluate_aerodynamics`), colisão oblíqua e impulso (`resolve_oblique_impact`), contato contínuo viscoelástico (`resolve_continuous_contact`) e rolamento (`step_ground_rolling_and_sleep`).
 - **[`src/physics/interactor.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/interactor.rs):** Contém as propriedades de interação de Adulto/Criança, partes do pé, raquete e taco.
 

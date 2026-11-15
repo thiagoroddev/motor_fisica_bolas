@@ -142,7 +142,13 @@ impl BallCondition {
             cor_scale: 1.0,
             high_speed_cor_loss_scale: 1.0,
             drag_scale: 1.0,
-            squash_impulse_boost: 0.48,
+            // A bola de sorteio é borracha maciça: não tem a catapulta pneumática que o ganho por
+            // amassamento representa, e a tabela de restituição dela já é a restituição da bola
+            // (TASK-RF-025). As outras bolas seguem calibradas com o ganho de 0.48.
+            squash_impulse_boost: match profile.category {
+                BallCategory::LotteryDraw => 0.0,
+                _ => 0.48,
+            },
             contacts: [PlaneContact::default(); MAX_PLANE_CONTACTS],
             contact_count: 0,
             chain_peak_approach_speed: 0.0,

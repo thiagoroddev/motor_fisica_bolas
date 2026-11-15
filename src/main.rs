@@ -18,7 +18,7 @@ use physics::{
     profile::{
         BallCategory, BallProfile, ALL_BALL_PROFILES, CANONICAL_BASKETBALL, CANONICAL_FOOTBALL,
         CANONICAL_FUTSAL, CANONICAL_GOLF, CANONICAL_TABLE_TENNIS, CANONICAL_TENNIS,
-        CANONICAL_VOLLEYBALL, CANONICAL_BASEBALL, CANONICAL_SUPERBALL,
+        CANONICAL_VOLLEYBALL, CANONICAL_BASEBALL, CANONICAL_SUPERBALL, CANONICAL_LOTTERY_DRAW,
     },
     solver::{
         compute_effective_cor, evaluate_aerodynamics, interpolate_render_transform, step_ball_with_bodies,
@@ -236,6 +236,7 @@ fn main() {
         let is_volleyball = args.iter().any(|a| a == "--volleyball" || a == "--volei" || a == "--voley");
         let is_baseball = args.iter().any(|a| a == "--baseball" || a == "--beisebol");
         let is_superball = args.iter().any(|a| a == "--superball" || a == "--super-ball");
+        let is_lottery_draw = args.iter().any(|a| a == "--bola-sorteio" || a == "--lottery-ball");
         let profiles_to_run: Vec<&BallProfile> = if is_futsal {
             vec![&CANONICAL_FUTSAL]
         } else if is_field {
@@ -254,6 +255,8 @@ fn main() {
             vec![&CANONICAL_BASEBALL]
         } else if is_superball {
             vec![&CANONICAL_SUPERBALL]
+        } else if is_lottery_draw {
+            vec![&CANONICAL_LOTTERY_DRAW]
         } else {
             ALL_BALL_PROFILES.to_vec()
         };
@@ -271,6 +274,7 @@ fn main() {
                 BallCategory::Volleyball => "volleyball",
                 BallCategory::Baseball => "baseball",
                 BallCategory::SuperBall => "superball",
+                BallCategory::LotteryDraw => "lottery_draw",
             };
             let path = format!("telemetry/ai_calibration_report_{}.json", safe_slug);
             let _ = report.save_report(&path);
@@ -289,7 +293,7 @@ fn main() {
         println!("  --benchmark, --calibrate, --headless, --ai-eval");
         println!("      Executa a bateria de calibracao automatizada em alta velocidade (100% headless, sem janela 3D)");
         println!("      Gera o relatorio completo em stdout e salva em telemetry/ai_calibration_report.json.");
-        println!("  --campo, --futsal, --basquete, --ping-pong, --golfe, --tenis, --volei, --beisebol, --superball");
+        println!("  --campo, --futsal, --basquete, --ping-pong, --golfe, --tenis, --volei, --beisebol, --superball, --bola-sorteio");
         println!("      Inicia o simulador 3D diretamente com a bola especificada.");
         println!("  --carrinho");
         println!("      Abre a bancada de impacto: quadra de futsal com gols e carrinho RC dirigivel.");
@@ -344,6 +348,8 @@ fn main() {
         initial_sim.active_ball_index = 7;
     } else if args.iter().any(|a| a == "--superball" || a == "--super-ball") {
         initial_sim.active_ball_index = 8;
+    } else if args.iter().any(|a| a == "--bola-sorteio" || a == "--lottery-ball") {
+        initial_sim.active_ball_index = 9;
     }
 
     let mut app = App::new();
@@ -421,6 +427,8 @@ pub struct BallVisualMaterials {
     pub baseball_seams: Handle<StandardMaterial>,
     pub superball_body: Handle<StandardMaterial>,
     pub superball_accent: Handle<StandardMaterial>,
+    pub lottery_body: Handle<StandardMaterial>,
+    pub lottery_accent: Handle<StandardMaterial>,
 }
 
 fn setup_scene(
@@ -618,6 +626,18 @@ pub fn spawn_active_ball(
         reflectance: 0.50,
         ..default()
     });
+    let lottery_body = materials.add(StandardMaterial {
+        base_color: Color::srgb(0.95, 0.70, 0.12), // Borracha natural colorida (amarelo-laranja das bolas de sorteio)
+        perceptual_roughness: 0.45,                // Borracha vulcanizada semifosca com selante
+        reflectance: 0.40,
+        ..default()
+    });
+    let lottery_accent = materials.add(StandardMaterial {
+        base_color: Color::srgb(0.08, 0.10, 0.28), // Tinta escura dos números impressos
+        perceptual_roughness: 0.55,
+        reflectance: 0.30,
+        ..default()
+    });
     let visual_mats_res = BallVisualMaterials {
         football_body,
         football_seams,
@@ -637,6 +657,8 @@ pub fn spawn_active_ball(
         baseball_seams,
         superball_body,
         superball_accent,
+        lottery_body,
+        lottery_accent,
     };
 
     let (initial_body, initial_seams) = match profile.category {
@@ -649,6 +671,7 @@ pub fn spawn_active_ball(
         BallCategory::Volleyball => (&visual_mats_res.volleyball_body, &visual_mats_res.volleyball_panels),
         BallCategory::Baseball => (&visual_mats_res.baseball_body, &visual_mats_res.baseball_seams),
         BallCategory::SuperBall => (&visual_mats_res.superball_body, &visual_mats_res.superball_accent),
+        BallCategory::LotteryDraw => (&visual_mats_res.lottery_body, &visual_mats_res.lottery_accent),
     };
     let initial_body = initial_body.clone();
     let initial_seams = initial_seams.clone();
@@ -756,6 +779,7 @@ fn handle_calibration_inputs(
                 BallCategory::Volleyball => (&mats.volleyball_body, &mats.volleyball_panels),
                 BallCategory::Baseball => (&mats.baseball_body, &mats.baseball_seams),
                 BallCategory::SuperBall => (&mats.superball_body, &mats.superball_accent),
+                BallCategory::LotteryDraw => (&mats.lottery_body, &mats.lottery_accent),
             };
             for mut m in &mut q_body_mat {
                 m.0 = body_mat.clone();
@@ -1359,6 +1383,7 @@ fn step_physics_fixed(
                 BallCategory::Volleyball => (1.00, 1.25),
                 BallCategory::Baseball => (0.62, 0.80),
                 BallCategory::SuperBall => (1.40, 1.65),
+                BallCategory::LotteryDraw => (1.19, 1.42),
             };
             let fifa_pass = if sim.bounce_count == 1 && (1.95..=2.05).contains(&drop_h) {
                 apex_h >= target_min && apex_h <= target_max
@@ -1516,6 +1541,7 @@ fn draw_room_and_trajectory_gizmos(
         BallCategory::Volleyball => (1.00, 1.25),
         BallCategory::Baseball => (0.62, 0.80),
         BallCategory::SuperBall => (1.40, 1.65),
+        BallCategory::LotteryDraw => (1.19, 1.42),
     };
     gizmos.line(
         Vec3::new(ruler_x - 0.18, target_min, spawn_z),

@@ -14,6 +14,7 @@
 > - [x] **7. Superball (`superball`)** — *Análise completa dos 4 documentos padronizados integrada.*
 > - [x] **8. Futsal (`futsal`)** — *Análise completa dos 7 documentos (5 principais + 2 em `outros/`) integrada.*
 > - [x] **9. Vôlei Indoor (`Volei indoor`)** — *Análise completa dos 9 documentos (5 principais + 4 em `outros/`) integrada.*
+> - [x] **10. Bola de Sorteio (`bola-de-sorteio`)** — *Dossiê de 4 arquivos da TASK-RF-024 integrado; implementada na TASK-RF-025 (`CANONICAL_LOTTERY_DRAW`), sem norma de federação.*
 > - [x] **(nao feito). Softbol (`sofball`)** — *Síntese canônica e funções (`3.` e `4.`) integradas na Parte III.*
 >    [x] *(Perdido)*. Vôlei de Praia (`Volei de praia`)** — *Síntese canônica e funções (`3.` e `4.`) integradas na Parte III.*
 
