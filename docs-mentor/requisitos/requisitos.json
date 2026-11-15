@@ -169,7 +169,8 @@
       "os modos e testes existentes continuam passando"
     ],
     "tarefas": [
-      "TASK-RF-024"
+      "TASK-RF-024",
+      "TASK-RF-026"
     ],
     "adr": null,
     "criado_em": "15/11/26 07:07",

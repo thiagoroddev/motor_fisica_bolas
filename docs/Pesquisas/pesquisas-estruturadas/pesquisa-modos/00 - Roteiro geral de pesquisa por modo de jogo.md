@@ -17,6 +17,7 @@ O motor físico geral será definido depois que os modos previstos tiverem pesqu
 | Controle livre do corpo inteiro | Locomoção e orientação de um humanoide com contatos físicos contínuos | No futebol de campo, inclui chute de bico, trivela e colocado, além de puxar, empurrar e dar socos. É um modo distinto do chute focado. |
 | Sandbox | Experimentar movimentos e impactos sem uma modalidade esportiva | Superball. |
 | Obstáculos, futuro | Deslocar um humanoide por obstáculos e impactos de lançadores | Maratonas em arenas; pesquisa própria quando o modo entrar no escopo. |
+| Demonstração física, sem jogador | O operador só liga a mistura e a captura | Sorteio: globo de referência Stresa da Ryo-Catteau com as 60 bolas da Caixa; muitas bolas em contato ao mesmo tempo. Pasta `Sorteio/` (acrescentado em 15/11/2026). |
 
 Esses são grupos de controle, não uma afirmação de que todos usam a mesma mecânica. Cenários como falta, pênalti e escanteio são variações dentro do modo focado de futebol; devem ganhar casos de pesquisa e validação próprios quando os contatos mudarem.
 

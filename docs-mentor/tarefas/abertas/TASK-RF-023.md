@@ -1,7 +1,7 @@
 # TASK-RF-023 · Simulador de sorteio de alta fidelidade com globo giratório e bolas de borracha maciça
 
 Plano de referencia: docs-mentor/rascunhos/planejamentos/2026-11-15--simulador-de-sorteio-de-alta-fidelidade.md
-<!-- mentor:plano:inicio sha256="093f2fdbd275b82c8113c4265589790089738ecb36a9c8177124ebce728fb3f7" -->
+<!-- mentor:plano:inicio sha256="b9344c168008193d1107878b80f1984b23482a78754fa02dbbcc277b31531e80" -->
 
 # Simulador de sorteio de alta fidelidade
 
@@ -45,7 +45,12 @@ Qualquer janela ou IA que retomar o trabalho:
   - nenhum valor do perfil mudou.
 - **Validação manual da F1 aprovada em 15/11/2026:** o mantenedor aprovou o arquivo 3 como base da F2.
 - **F1 concluída em 15/11/2026 (Portão 2).** O push é um ato separado.
-- **Próximo passo:** a F2 (`TASK-RF-025`) e a F3 (`TASK-RF-026`), que podem correr em paralelo, cada uma com o próprio plano no Portão 1.
+- **F3 (`TASK-RF-026`) concluída em 15/11/2026 (Portão 2).** Próximo passo: a F2 (`TASK-RF-025`, bola no código), que agora pode rodar nesta máquina. A F4 depende da F2 e da F3, e o plano da F4 precisa antes da resposta à P2 (tempo real).
+- **Resultado da pesquisa da F3 (15/11/2026, validação manual aprovada):**
+  - **Contato entre bolas (Pesquisa 12):** Hertz com grandezas do par, mola tangencial com histórico e limite de Coulomb, rolamento e pivô, e regra de combinação por par, dentro da D3. Os testes de Chung e Ooi (1, 7, 8 e 9) são a validação da F4.
+  - **Globo (modo Sorteio):** a Stresa tem esfera transparente parada, de 700 mm, em pé, com duas peças coaxiais de barras radiais girando em sentidos opostos num eixo horizontal (patente US6145836A da Ryo-Catteau). A captura é por gravidade: alçapão no fundo, tubo e rampa. As máquinas das transmissões da Caixa têm esse desenho.
+  - **Velocidades:** as bolas formam uma camada de cerca de 8 cm no fundo, e os impactos ficam abaixo de cerca de 3,6 m/s.
+  - **Parede:** provavelmente de acrílico (PMMA), não de policarbonato.
 - **Decisão pendente do mantenedor:** fazer ou não o ensaio caseiro antes da F5 (queda filmada, plano inclinado e rolamento).
 - **Em aberto:** as perguntas P2 a P4, cada uma antes da fatia indicada nela.
 - **Nenhum código alterado.**
@@ -55,7 +60,7 @@ Qualquer janela ou IA que retomar o trabalho:
 | Épico | `TASK-RF-023` | aberto, na reserva |
 | F1 · Dossiê de pesquisa da bola de sorteio | `TASK-RF-024` | concluída em 15/11/2026 |
 | F2 · Bola de sorteio no código | `TASK-RF-025` | aguardando F1 |
-| F3 · Inventário e pesquisa de contato entre bolas | `TASK-RF-026` | aguardando F1 |
+| F3 · Inventário e pesquisa de contato entre bolas | `TASK-RF-026` | concluída em 15/11/2026 |
 | F4 · Contato bola–bola geral no solver | `TASK-RF-027` | aguardando F2 e F3 |
 | F5 · Calibração do contato da bola de sorteio | `TASK-RF-028` | aguardando F4 |
 | F6 · Globo giratório e modo `--sorteio` | `TASK-RF-029` | aguardando F5 |
@@ -129,7 +134,7 @@ Rever a direção antes de seguir para a F5 se, na F4:
 - **Unidades e precisão:** SI, física em `f64`, `f32` só na interpolação visual; nenhum `Vec` alocado no laço de subpassos (decisões irreversíveis do contexto).
 - **Passo:** 240 Hz com 4 subpassos, como os outros modos; micro-passos de contato na ordem de 20 µs, como hoje em `integrate_contacts`.
 - **Bola:** perfil canônico no padrão `CANONICAL_*`, com variante em `BallCategory`; o nome é definido no plano da F2.
-- **Globo:** casca esférica de policarbonato girando em torno de um eixo horizontal. Diâmetro, rotação, tempo de mistura e captura são parâmetros, não constantes escondidas.
+- **Globo (mudado em 15/11/2026 pela resposta à P3, aprovado no Portão 1 da F3):** o modelo de referência é a Stresa da Ryo-Catteau, com esfera de 700 mm, sistema de mistura de rotação reversa dupla e até 100 bolas. Ela recebe as 60 bolas de 66 g e 50 mm da Caixa, combinação que é decisão de projeto. O mecanismo exato sai da F3. Diâmetro, rotações, tempo de mistura e captura são parâmetros, não constantes escondidas. Antes da mudança, o contrato previa uma casca esférica de policarbonato girando num eixo horizontal só.
 - **Física só no solver próprio** (DIR-ADR-003-01). Nenhuma dependência nova sem aprovação própria.
 - **Telemetria mínima:** energia total, momento linear e angular, contatos por passo, tempo de CPU por segundo simulado e bolas capturadas.
 - **Modos existentes intactos:** todo teste atual continua passando em todas as fatias.
@@ -231,7 +236,11 @@ Segue o inventário do `ball-lifecycle-engineer`: perfil em `profile.rs`, suíte
 
 Primeiro confere o que já existe; só pesquisa o que faltar.
 - **Já existe:** Pesquisa 3 (Hertz esfera–esfera e Hunt–Crossley), P51 e P52 (duas bolas alinhadas: Cross 2007; Berdeni, Champneys e Szalai 2015), Pesquisa 6 (combinação de materiais), Pesquisa 10 (CCD) e Pesquisa 11 (passo e estabilidade).
+  - *Correção feita no inventário da F3 (15/11/2026):* a P51 e a P52 estão em `pesquisas-iniciais-racunhos/temas-pesquisa/`. Elas tratam de Kajiyama (2019), teoria com e = 1, e da falta de dados reais de bolas empilhadas. As referências Cross 2007 e Berdeni et al. não aparecem nelas.
+  - A Pesquisa 10 tem só a pergunta; a resposta está vazia.
+  - A mola tangencial de Mindlin com limite de Coulomb está em `01_fisica_inicial/05_atrito_spin_rolamento.md`.
 - **Lacunas prováveis:** atrito tangencial entre duas esferas que giram; vários contatos simultâneos e pilhas em repouso; parâmetros borracha–borracha; regimes do tambor rotativo pelo número de Froude (rolamento, cascata, catarata, centrifugação); mistura e captura.
+- **Com a Stresa (P3):** a F3 também levanta o mecanismo de rotação reversa dupla, a geometria, as rotações, a captura e a compatibilidade com bolas de 50 mm, em patentes, vídeos e documentação.
 - **Onde vai:** a física geral em `pesquisa-fisica-geral/`, como a próxima pesquisa numerada; o globo e a captura em `pesquisa-modos/Sorteio/`, conforme a decisão de 21/10/2026 sobre pesquisas por modo de jogo.
 - **Saída:** a lei de contato escolhida e os casos de validação com dados experimentais para a F4.
 
@@ -247,13 +256,13 @@ Passo de cena para N bolas; contato contínuo esfera–esfera com atrito, giro e
 
 ### F5 · Calibração do contato da bola de sorteio
 
-Bola de sorteio contra bola de sorteio e contra policarbonato, com os dados da F1 e da F3, e atualização da ficha técnica e do registro de alterações da bola.
+Bola de sorteio contra bola de sorteio e contra policarbonato, com os dados da F1 e da F3, e atualização da ficha técnica e do registro de alterações da bola. *Achado da F3 (15/11/2026): a parede da Stresa é provavelmente de acrílico (PMMA), como a da Myosotis do mesmo fabricante; a F5 calibra contra acrílico, salvo dado em contrário.*
 
 **Esforço preliminar H/IA:** M/M.
 
 ### F6 · Globo giratório e modo `--sorteio`
 
-Casca esférica interna (forma côncava nova), giro em torno de eixo horizontal (corpo cinemático em 3D, além dos corpos planos de hoje), mecanismo de captura, câmera, HUD e telemetria. Pode precisar ser dividida em duas tarefas.
+Casca esférica interna (forma côncava nova) e o mecanismo de rotação reversa dupla da Stresa, conforme a F3 (corpos cinemáticos em 3D, além dos corpos planos de hoje), mecanismo de captura, modelo 3D do globo (Blender por script, exportado em glTF), câmera, HUD e telemetria. Pode precisar ser dividida em duas tarefas. *Até 15/11/2026, a descrição previa giro em torno de um eixo horizontal só; mudou com a P3.*
 
 **Esforço preliminar H/IA:** G/G.
 
@@ -268,9 +277,10 @@ Efeito borboleta (dois globos com uma bola deslocada 1 nm), repetição exata po
 - **Custo de CPU:** contato quase permanente com micro-passos de 20 µs. Medir na F4 antes de investir no globo.
 - **Pilhas instáveis:** tremor e ganho de energia são o defeito clássico do contato por penalidade; os testes da F4 prendem isso.
 - **Dados da bola:** quase nada é medido; muitos parâmetros vão nascer como hipótese a calibrar.
-- **Parede fina do globo (achado da F1, rodada 2):** contra uma parede fina de policarbonato, parte da energia do impacto vira vibração da parede (teoria de Zener). A restituição contra o globo pode então ser menor que contra plano rígido. A F5 decide se modela isso ou se mede.
+- **Parede fina do globo (achado da F1, rodada 2):** contra uma parede fina de policarbonato, parte da energia do impacto vira vibração da parede (teoria de Zener). A restituição contra o globo pode então ser menor que contra plano rígido. A F5 decide se modela isso ou se mede. *A F3 indica parede de acrílico com espessura desconhecida; o risco continua aberto.*
+- **Corpos girando em 3D (achado da F3):** as barras da Stresa giram num eixo horizontal, e o motor hoje só move corpos no plano do piso. A F6 precisa de corpos cinemáticos que giram em 3D e de contato esfera–cápsula; é parte do motivo pelo qual a F6 pode ser dividida.
 - **Regressão:** a F4 mexe em `solver.rs` (3.219 linhas), que serve a todos os modos. O caminho de uma bola fica intacto e a suíte inteira roda.
-- **Ambiente:** sem Rust na máquina Windows usada em 15/11/2026; as fatias com código rodam onde o projeto compila.
+- **Ambiente:** sem Rust na máquina Windows usada em 15/11/2026; as fatias com código rodam onde o projeto compila. *Atualização de 15/11/2026:* Rust 1.100 (MSVC), Build Tools 2022 e MuJoCo 3.17.0 para Windows foram instalados nessa máquina. O projeto compila, 149 testes passam (3 ignorados) e a janela 3D roda. O `-Wl,-rpath` de Linux do `.cargo/config.toml` só gera o aviso LNK4044.
 
 ## Achados fora do escopo (AGENTS.md §6)
 
@@ -320,7 +330,7 @@ Efeito borboleta (dois globos com uma bola deslocada 1 nm), repetição exata po
 
 1. **P1:** respondida em 15/11/2026: D1 a D5 aprovadas.
 2. **P2:** assistir em tempo real é requisito, ou câmera lenta e pré-cálculo bastam? Precisa de resposta antes do plano da F4.
-3. **P3:** o globo de referência é o da Caixa (dados parciais, tirados de vídeos), um modelo de fabricante como a Stresa (esfera de 700 mm, rotação reversa dupla) ou um globo genérico parametrizado? Precisa de resposta antes do plano da F3.
+3. **P3:** respondida em 15/11/2026: o globo de referência é a **Stresa da Ryo-Catteau** (esfera de 700 mm, rotação reversa dupla, até 100 bolas). Isso muda o contrato do globo, que previa um eixo horizontal só; a mudança está proposta no plano da F3 (`TASK-RF-026`) e só entra no contrato depois do Portão 1.
 4. **P4:** modelar o ar dentro do globo? O efeito deve ser pequeno a velocidades de 1 a 3 m/s, e o motor já tem o modelo. Precisa de resposta antes do plano da F6.
 
 ## Cadastro no mentor
@@ -348,6 +358,11 @@ O registro do plano dá versão e revisão SHA-256, e `node mentor.mjs plano sta
 | 15/11/2026 | mantenedor e Claude Opus 5.5 | O mantenedor passou o link do caderno; o Claude abriu as citações no Chrome dele. As tabelas de atrito e as afirmações novas sobre bolas de sorteio vêm de relatórios gerados pelo próprio caderno, então continuam fora. O dado da lacrosse vem da tese de Cermik (2017), foi conferido e entrou como medição (0,82 constante de 0,8 a 3,6 m/s). Regra nova no roteiro: excluir os relatórios gerados antes de perguntar ao caderno |
 | 15/11/2026 | mantenedor e Claude Opus 5.5 | Rodada 3: o mantenedor trouxe respostas de outras IAs com busca na web. Entraram, depois de conferidos: a ND049-19 lida inteira (130 ± 20 lbf), a Pierce-Roberts (borracha natural, 2 in, ±0,25 g) e a medição de borracha contra vidro liso (μ cinético de 0,90 a 1,40). Nenhum valor do perfil mudou; o par com policarbonato continua com a F5 |
 | 15/11/2026 | mantenedor | Revisou e aprovou o arquivo 3 (síntese) como base da F2; validação manual da TASK-RF-024 registrada no mentor. O ensaio caseiro antes da F5 segue a decidir |
+| 15/11/2026 | mantenedor e Claude Opus 5.5 | Portão 2 da F3: TASK-RF-026 concluída no mentor, com os quatro gates de código aprovados de verdade. Mesmos contornos da F1: `core.quotepath=false` e, com autorização do mantenedor, RF-7 de volta para pendente |
+| 15/11/2026 | mantenedor | Aprovou a pesquisa da F3 como base da F4 e da F6; validação manual da TASK-RF-026 registrada no mentor |
+| 15/11/2026 | mantenedor e Claude Opus 5.5 | Pesquisa da F3 entregue: Pesquisa 12 (contato entre bolas) e modo Sorteio (globo Stresa). O mecanismo veio da patente US6145836A e das fotos do fabricante. As máquinas da Caixa foram observadas nos vídeos que o mantenedor enviou: transmissões oficiais de 15/11/2026 e da Mega da Virada 2022, e vídeos de terceiros. Achados: parede provavelmente de acrílico; barras girando em 3D exigem técnica nova na F6. Aguarda a validação manual |
+| 15/11/2026 | mantenedor e Claude Opus 5.5 | Ambiente Windows preparado a pedido do mantenedor (Rust, Build Tools, MuJoCo para Windows; Blender 5.2 já instalado). O mantenedor aprovou o plano da F3 no Portão 1; a TASK-RF-026 foi iniciada. O contrato do globo e as descrições da F3 e da F6 passaram a refletir a Stresa, e o inventário da F3 foi corrigido (P51, P52 e Pesquisa 10) |
+| 15/11/2026 | mantenedor e Claude Opus 5.5 | P3 respondida: globo de referência é a Stresa. Plano individual da F3 (`TASK-RF-026`) gravado no JSON da tarefa e apresentado no Portão 1; ele propõe a mudança do contrato do globo |
 | 15/11/2026 | mantenedor e Claude Opus 5.5 | Portão 2 da F1: TASK-RF-024 concluída no mentor. O fechamento esbarrou em dois defeitos do mentor, registrados em Achados: nomes acentuados e requisito marcado como implementado ao fechar uma fatia. Com autorização do mantenedor, o RF-7 voltou para pendente |
 
 ## Destino

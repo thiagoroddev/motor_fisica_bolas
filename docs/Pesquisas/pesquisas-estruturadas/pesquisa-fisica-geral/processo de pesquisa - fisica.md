@@ -385,6 +385,12 @@ Para um jogo tipo Besiege eu começaria estudando fortemente:
 
 Os métodos de time-stepping para dinâmica de corpos rígidos existem justamente para lidar de maneira estável com contatos, impactos e atrito, inclusive múltiplos contatos. [ScienceDirect](https://www.sciencedirect.com/science/article/pii/S0045782598003806?utm_source=chatgpt.com)
 
+### 12. Contato entre bolas
+
+Acrescentada em 15/11/2026 pela `TASK-RF-026` (F3 do épico do simulador de sorteio). Pasta: `Pesquisa 12. Contato entre bolas/`, com pergunta e resposta.
+
+Trata o contato entre duas bolas que se deformam: força normal, mola tangencial e troca de giro, resistência ao rolamento e ao pivô entre bolas, muitos contatos ao mesmo tempo e pilhas em repouso, combinação de dois perfis, casos de validação (testes de referência de Chung e Ooi, 2011) e detecção. Responde em parte aos itens 11 ("Múltiplos contatos e solver") e 12 ("Validação experimental do motor") da ordem recomendada abaixo.
+
 ---
 
 ## Eu transformaria isso em pesquisas próprias

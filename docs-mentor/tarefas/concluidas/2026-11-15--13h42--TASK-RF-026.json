@@ -1,0 +1,375 @@
+{
+  "id": "TASK-RF-026",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Inventário e pesquisa de contato entre bolas e do globo de sorteio",
+  "fatia_de": "TASK-RF-023",
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "G"
+  },
+  "depende_de": [
+    "TASK-RF-024"
+  ],
+  "ordem_motivo": "Os dados da bola (F1) alimentam o perfil (F2) e a pesquisa de contato (F3); o contato entre bolas (F4) precisa do perfil e da lei de contato; a calibração (F5) precisa do contato; o globo (F6) precisa do contato calibrado; as demonstrações (F7) usam o modo pronto.",
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "RF-7",
+  "requisitos": [
+    "RF-7"
+  ],
+  "sem_requisito_motivo": null,
+  "criada_em": "15/11/26 07:07",
+  "iniciada_em": "15/11/26 13:12",
+  "commit_base": "9569bddef1ec5b637147ba54c112a992bebbba2a",
+  "concluida_em": "15/11/26 13:42",
+  "plano": {
+    "muda": [
+      "docs/Pesquisas/pesquisas-estruturadas/pesquisa-fisica-geral/Pesquisa 12. Contato entre bolas/Pergunta - Contato entre bolas.md - novo: inventário do que o projeto já sustenta sobre contato entre bolas (06_bola_contra_bola, Pesquisas 3, 5, 6 e 11, Mindlin em 05_atrito_spin_rolamento, P51 e P52) e as perguntas focadas G1 a G7 sobre o que falta",
+      "docs/Pesquisas/pesquisas-estruturadas/pesquisa-fisica-geral/Pesquisa 12. Contato entre bolas/Resposta - Contato entre bolas.md - novo: achados com fonte direta para G1 a G7, lei de contato recomendada para a F4 (normal, tangencial, giro e rolamento, combinação de dois perfis), casos de validação com números de referência e matriz de suficiência",
+      "docs/Pesquisas/pesquisas-estruturadas/pesquisa-fisica-geral/processo de pesquisa - fisica.md - registrar a Pesquisa 12 no índice das pesquisas de física geral",
+      "docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Sorteio/00 - Roteiro de pesquisa do modo Sorteio.md - novo: roteiro do modo Sorteio (cenário, corpos, contatos, fronteira com a pesquisa da bola) e inventário das perguntas S1 a S7, com motivo, decisão sustentada, dependência e estado",
+      "docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Sorteio/01 - Globo Stresa, mistura e captura.md - novo: o globo Stresa no modelo de pesquisa por modo (seções 1 a 7): mecanismo de rotação reversa dupla, geometria e material, rotações e tempos, regime granular e velocidades de impacto, captura, contato com a parede, e síntese com matriz de suficiência para a F4 e a F6",
+      "docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/00 - Índice de interações físicas por modo.md - acrescentar o modo Sorteio",
+      "docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/00 - Roteiro geral de pesquisa por modo de jogo.md - acrescentar o modo Sorteio à visão dos modos identificados",
+      "docs-mentor/rascunhos/planejamentos/2026-11-15--simulador-de-sorteio-de-alta-fidelidade.md - P3 respondida; contrato do globo e descrições da F3 e da F6 ajustados à Stresa; Estado atual e Histórico; reregistrar o plano",
+      "docs-mentor/tarefas/abertas/TASK-RF-026.md - narrativa da tarefa (esqueleto do task iniciar, plano integral e desfecho)"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "A pergunta e a resposta da Pesquisa 12 existem e tratam as sete perguntas G1 a G7.",
+        "teste": "node -e \"const fs=require('fs');const fs2=['docs/Pesquisas/pesquisas-estruturadas/pesquisa-fisica-geral/Pesquisa 12. Contato entre bolas/Pergunta - Contato entre bolas.md','docs/Pesquisas/pesquisas-estruturadas/pesquisa-fisica-geral/Pesquisa 12. Contato entre bolas/Resposta - Contato entre bolas.md'];const ids=['G1','G2','G3','G4','G5','G6','G7'];let falta=[];for(const f of fs2){if(!fs.existsSync(f)){falta.push('arquivo '+f);continue}const d=fs.readFileSync(f,'utf8');for(const i of ids)if(!d.includes(i))falta.push(i+' em '+f)}console.log(falta.length?'FALTA: '+falta.join('; '):'OK: G1 a G7 na pergunta e na resposta');process.exit(falta.length?1:0)\"",
+        "evidencia": {
+          "comando": "node -e \"const fs=require('fs');const fs2=['docs/Pesquisas/pesquisas-estruturadas/pesquisa-fisica-geral/Pesquisa 12. Contato entre bolas/Pergunta - Contato entre bolas.md','docs/Pesquisas/pesquisas-estruturadas/pesquisa-fisica-geral/Pesquisa 12. Contato entre bolas/Resposta - Contato entre bolas.md'];const ids=['G1','G2','G3','G4','G5','G6','G7'];let falta=[];for(const f of fs2){if(!fs.existsSync(f)){falta.push('arquivo '+f);continue}const d=fs.readFileSync(f,'utf8');for(const i of ids)if(!d.includes(i))falta.push(i+' em '+f)}console.log(falta.length?'FALTA: '+falta.join('; '):'OK: G1 a G7 na pergunta e na resposta');process.exit(falta.length?1:0)\"",
+          "codigo_saida": 0,
+          "saida": "OK: G1 a G7 na pergunta e na resposta",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-026-criterio-0-1794760509721.log",
+          "executado_em": "15/11/26 13:35"
+        }
+      },
+      {
+        "texto": "O roteiro do modo Sorteio lista as perguntas S1 a S7, e o arquivo do globo tem as seções 1 a 7 do modelo de pesquisa por modo.",
+        "teste": "node -e \"const fs=require('fs');const r='docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Sorteio/00 - Roteiro de pesquisa do modo Sorteio.md',g='docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Sorteio/01 - Globo Stresa, mistura e captura.md';let falta=[];if(!fs.existsSync(r))falta.push('roteiro');else{const d=fs.readFileSync(r,'utf8');for(const i of ['S1','S2','S3','S4','S5','S6','S7'])if(!d.includes(i))falta.push(i)}if(!fs.existsSync(g))falta.push('globo');else{const d=fs.readFileSync(g,'utf8');for(let n=1;n<=7;n++)if(!new RegExp('^## '+n+'\\\\.','m').test(d))falta.push('secao '+n)}console.log(falta.length?'FALTA: '+falta.join('; '):'OK: roteiro S1 a S7 e secoes 1 a 7 do globo');process.exit(falta.length?1:0)\"",
+        "evidencia": {
+          "comando": "node -e \"const fs=require('fs');const r='docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Sorteio/00 - Roteiro de pesquisa do modo Sorteio.md',g='docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Sorteio/01 - Globo Stresa, mistura e captura.md';let falta=[];if(!fs.existsSync(r))falta.push('roteiro');else{const d=fs.readFileSync(r,'utf8');for(const i of ['S1','S2','S3','S4','S5','S6','S7'])if(!d.includes(i))falta.push(i)}if(!fs.existsSync(g))falta.push('globo');else{const d=fs.readFileSync(g,'utf8');for(let n=1;n<=7;n++)if(!new RegExp('^## '+n+'\\\\.','m').test(d))falta.push('secao '+n)}console.log(falta.length?'FALTA: '+falta.join('; '):'OK: roteiro S1 a S7 e secoes 1 a 7 do globo');process.exit(falta.length?1:0)\"",
+          "codigo_saida": 0,
+          "saida": "OK: roteiro S1 a S7 e secoes 1 a 7 do globo",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-026-criterio-1-1794760510701.log",
+          "executado_em": "15/11/26 13:35"
+        }
+      },
+      {
+        "texto": "Nenhum arquivo novo tem dois-pontos no nome.",
+        "teste": "node -e \"const fs=require('fs');const p=require('path');const dirs=['docs/Pesquisas/pesquisas-estruturadas/pesquisa-fisica-geral/Pesquisa 12. Contato entre bolas','docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Sorteio'];let ruins=[];for(const d of dirs){if(!fs.existsSync(d)){ruins.push('sem pasta '+d);continue}for(const f of fs.readdirSync(d))if(f.includes(':'))ruins.push(p.join(d,f))}console.log(ruins.length?'RUIM: '+ruins.join('; '):'OK: nenhum nome com dois-pontos');process.exit(ruins.length?1:0)\"",
+        "evidencia": {
+          "comando": "node -e \"const fs=require('fs');const p=require('path');const dirs=['docs/Pesquisas/pesquisas-estruturadas/pesquisa-fisica-geral/Pesquisa 12. Contato entre bolas','docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Sorteio'];let ruins=[];for(const d of dirs){if(!fs.existsSync(d)){ruins.push('sem pasta '+d);continue}for(const f of fs.readdirSync(d))if(f.includes(':'))ruins.push(p.join(d,f))}console.log(ruins.length?'RUIM: '+ruins.join('; '):'OK: nenhum nome com dois-pontos');process.exit(ruins.length?1:0)\"",
+          "codigo_saida": 0,
+          "saida": "OK: nenhum nome com dois-pontos",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-026-criterio-2-1794760511626.log",
+          "executado_em": "15/11/26 13:35"
+        }
+      },
+      {
+        "texto": "Nenhum arquivo de código ou de build muda.",
+        "teste": "git diff --stat --exit-code -- src Cargo.toml Cargo.lock",
+        "evidencia": {
+          "comando": "git diff --stat --exit-code -- src Cargo.toml Cargo.lock",
+          "codigo_saida": 0,
+          "saida": "",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-026-criterio-3-1794760512736.log",
+          "executado_em": "15/11/26 13:35"
+        }
+      },
+      {
+        "texto": "O verificar do mentor aprova e o plano do épico continua íntegro.",
+        "teste": "node mentor.mjs verificar",
+        "evidencia": {
+          "comando": "node mentor.mjs verificar",
+          "codigo_saida": 0,
+          "saida": "APROVADO. Cinco familias: marcadores, tetos de texto, integridade referencial (ponteiros, links e inventario de regras), carregamento (nucleo no AGENTS.md e copias das skills) e diretrizes arquiteturais (ADRs).",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-026-criterio-4-1794760514692.log",
+          "executado_em": "15/11/26 13:35"
+        }
+      },
+      {
+        "texto": "A resposta da Pesquisa 12 recomenda a lei de contato da F4 item a item, com fonte e situação, e traz ao menos três casos de validação com números de referência; o arquivo do globo descreve o mecanismo da Stresa com a situação de cada dado (fabricante, patente, observado em vídeo, hipótese), estima as velocidades de impacto no globo e termina com a matriz de suficiência e o veredito para a F4 e a F6.",
+        "teste": "revisão manual do mantenedor (roteiro em meio_de_validacao)"
+      }
+    ],
+    "impacto": "Só documentação de pesquisa em docs/Pesquisas/ e o ajuste do plano do épico; nenhum modo, teste ou arquivo de código muda. O contrato do épico passa a ter a Stresa como globo de referência, o que pode aumentar a F6.",
+    "riscos": [
+      "A Stresa tem quase nada público: a página do fabricante só diz esfera de 700 mm, rotação reversa dupla e até 100 bolas. Se patentes e vídeos não esclarecerem o mecanismo, ele fica como hipótese declarada, e a F6 pode precisar de dados que só o fabricante tem.",
+      "Mudança de contrato do épico: a F6 deixa de ser um globo girando num eixo horizontal e passa a ser o mecanismo da Stresa, possivelmente com duas partes girando em sentidos opostos. A F3 dirá o tamanho; se a F6 crescer além de G, ela se divide.",
+      "Combinação Stresa com bolas da Caixa (60 bolas de 66 g e 50 mm): a compatibilidade da máquina com bolas de 50 mm e com 60 bolas precisa ser confirmada; se não houver dado, fica como decisão de projeto declarada.",
+      "Relatórios gerados por IA e páginas que repetem outras não contam como fonte (lição da F1): só entram números conferidos no original.",
+      "A pesquisa pode mostrar que o contato por penalidade (D3) tem problema com muitos contatos simultâneos; se acontecer, a objeção vem antes da F4, não depois."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "O pedido é pesquisar o contato entre bolas antes do código, só no que faltar, e agora com a Stresa como globo. Proponho duas linhas de pesquisa, sem código: a física geral do contato (Pesquisa 12, sobre a base que já existe) e o modo Sorteio (roteiro e o arquivo do globo). Não entram: código (F4 e F6), calibração (F5), estatística de sorteios reais, o ar dentro do globo (P4, antes da F6) e o requisito de tempo real (P2, antes da F4).",
+    "pedido_original": "Só depois desenvolver a física de contato entre bolas geral e específico dessa, pesquisando antes se o que tem não for suficiente. (Pergunta P3 do épico, respondida em 15/11/2026: o globo de referência é a Stresa da Ryo-Catteau.)",
+    "solucao_sugerida": "Pesquisar antes do código, e só o que o projeto ainda não tem, o contato entre bolas e o globo de sorteio; o globo de referência é a Stresa (esfera de 700 mm, rotação reversa dupla, até 100 bolas).",
+    "problema_canonico": "Lei de contato de esferas macias no método dos elementos discretos (DEM: Hertz com amortecimento, mola tangencial de Mindlin com limite de Coulomb, resistência ao rolamento) validada por casos de referência; e escoamento granular num misturador rotativo (tambor rotativo, regimes pelo número de Froude), aqui o mecanismo de rotação reversa dupla da Stresa.",
+    "decisoes_aplicaveis": [
+      {
+        "id": "2026-10-21--organizacao-das-pesquisas-por-modo-de-jogo",
+        "como_cumpre": "A física geral do contato vai para pesquisa-fisica-geral/ como Pesquisa 12; o globo e a captura vão para pesquisa-modos/Sorteio/."
+      },
+      {
+        "id": "D3 do épico TASK-RF-023",
+        "como_cumpre": "A lei recomendada fica na família da penalidade viscoelástica contínua; qualquer evidência contra vira objeção antes da F4."
+      },
+      {
+        "id": "D4 do épico TASK-RF-023",
+        "como_cumpre": "A Pesquisa 12 trata o contato geral entre dois perfis quaisquer (G5); o caso da bola de sorteio fica para a calibração da F5."
+      },
+      {
+        "id": "DIR-ADR-003-01",
+        "como_cumpre": "Não se aplica a código nesta fatia; as recomendações excluem Rapier e Avian como autoridade física, e códigos DEM prontos servem só de referência."
+      },
+      {
+        "id": "Contrato entre fatias do épico",
+        "como_cumpre": "As recomendações respeitam SI, f64, passo de 240 Hz com 4 subpassos e micro-passos de cerca de 20 µs; o contrato do globo é ajustado à Stresa nesta fatia."
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        "docs/Pesquisas/pesquisas-estruturadas/01_fisica_inicial/06_bola_contra_bola.md (geometria, grandezas efetivas, restituição emergente, troca de giro, detecção e casos de validação)",
+        "docs/Pesquisas/pesquisas-estruturadas/01_fisica_inicial/05_atrito_spin_rolamento.md (mola tangencial de Mindlin com limite de Coulomb; k_t/k_n = 2/3 confirmado)",
+        "docs/Pesquisas/pesquisas-estruturadas/pesquisa-fisica-geral/ (Pesquisa 3: Hertz, Kelvin–Voigt, Hunt–Crossley, Lankarani–Nikravesh; Pesquisa 6: combinação de materiais; Pesquisa 11: passo e estabilidade)",
+        "docs/Pesquisas/pesquisas-iniciais-racunhos/temas-pesquisa/P51.md e P52.md (bolas alinhadas; Kajiyama 2019 com e = 1)",
+        "docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/01 - Modelo de pesquisa por modo de jogo.md (estrutura do arquivo do globo)",
+        "docs/Pesquisas/pesquisas-estruturadas/pesquisa-bolas/bola-de-sorteio/ (dados da bola; o modo referencia, não copia)",
+        "src/physics/solver.rs (analytical_toi_sphere_sphere existente e não chamado; integrate_contacts; regra de combinação bola–superfície pela média)"
+      ],
+      "novos": [
+        "Pasta pesquisa-fisica-geral/Pesquisa 12. Contato entre bolas/ no padrão pergunta e resposta das outras pesquisas gerais: o contato entre bolas não tem pesquisa própria; 06_bola_contra_bola é um resumo inicial sem fontes por item.",
+        "Pasta pesquisa-modos/Sorteio/: o modo não existe; a decisão de 2026-10-21 manda o globo e a captura para pesquisa-modos/."
+      ]
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "Descoberta, mérito e critérios verificáveis da fatia.",
+          "origem": ".agents/skills/planejamento/SKILL.md"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "pesquisa-tecnica-de-jogos",
+          "motivo": "Roteiro versionado, inventário de perguntas, uma frente por vez, classificação da evidência e veredito de suficiência.",
+          "origem": ".agents/skills/pesquisa-tecnica-de-jogos/SKILL.md"
+        },
+        {
+          "nome": "physics-test-validator",
+          "motivo": "Derivar das fontes os casos de validação da F4 (conservação, benchmarks, cenários reproduzíveis).",
+          "origem": ".agents/skills/physics-test-validator/SKILL.md"
+        },
+        {
+          "nome": "bevy-ball-physics",
+          "motivo": "Confrontar a lei recomendada com o solver atual (integrate_contacts, micro-passos, combinação de materiais).",
+          "origem": ".agents/skills/bevy-ball-physics/SKILL.md"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "M",
+        "complexidade": "Moderada",
+        "dimensao_dominante": "incerteza",
+        "modelo_recomendado": "geral",
+        "effort_recomendado": "medio",
+        "justificativa": "O inventário mostrou o que já existe; a incerteza é o mecanismo da Stresa, quase sem dado público."
+      },
+      "execucao": {
+        "tamanho": "G",
+        "complexidade": "Alta",
+        "dimensao_dominante": "incerteza",
+        "modelo_recomendado": "avancado",
+        "effort_recomendado": "alto",
+        "justificativa": "Duas linhas independentes (contato e globo), com a Stresa dependendo de patentes e vídeos; a lei de contato exige comparar modelos DEM e derivar casos de validação."
+      }
+    },
+    "alternativas_profissionais": [
+      {
+        "pratica": "Pesquisar só o que falta sobre a base existente, em duas linhas: física geral do contato (Pesquisa 12) e modo Sorteio (globo Stresa)",
+        "pegaria_o_caso": "Sim: aproveita Hertz, Hunt–Crossley, Mindlin e a combinação de materiais já pesquisados e foca nas lacunas (tangencial entre esferas que giram, muitos contatos, validação, Stresa).",
+        "custo": "Médio a grande: quatro arquivos novos e três índices, sem código."
+      },
+      {
+        "pratica": "Adotar direto o modelo DEM padrão (Hertz–Mindlin como em LIGGGHTS e MercuryDPM) sem pesquisa própria",
+        "pegaria_o_caso": "Em parte: dá a lei de contato, mas não os casos de validação com números nem o globo Stresa.",
+        "custo": "Baixo; usado como referência dentro da primeira alternativa."
+      },
+      {
+        "pratica": "Pedir a especificação da Stresa à Ryo-Catteau",
+        "pegaria_o_caso": "Melhor fonte para o mecanismo, a geometria e a captura; resposta incerta e lenta.",
+        "custo": "Baixo; ato do mantenedor, pode correr em paralelo a esta fatia."
+      },
+      {
+        "pratica": "Globo genérico girando num eixo horizontal (proposta original do épico)",
+        "pegaria_o_caso": "Mais simples e bem documentado na literatura de tambores rotativos, mas não é a Stresa.",
+        "custo": "Baixo; descartado pela resposta do mantenedor à P3."
+      }
+    ],
+    "discordancia": {
+      "o_que_faria_diferente": "Dividiria a F3 em duas fatias paralelas (contato geral e globo Stresa), porque são independentes; mantive uma só para não mexer na estrutura do épico, e a divisão fica disponível se a execução crescer.",
+      "o_que_preocupa": "A Stresa pode não ter documentação pública suficiente; nesse caso, o globo simulado será uma interpretação declarada do mecanismo, não uma réplica.",
+      "o_que_existe_pronto_80_porcento": "O contato normal (Hertz e Hunt–Crossley), a mola tangencial de Mindlin e a combinação de materiais já estão pesquisados; falta juntar para o par de bolas, com validação."
+    },
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "documental",
+      "meio": "checagens automáticas de presença (G1 a G7, S1 a S7, seções do globo, nomes sem dois-pontos), verificar do mentor e revisão humana da resposta da Pesquisa 12 e do arquivo do globo",
+      "o_teste_cobre": "presença das perguntas e seções, integridade dos documentos e do plano do épico, e ausência de mudança em código",
+      "por_que_nao_basta": "não julga se a lei recomendada é a certa, se os casos de validação são bons nem se o mecanismo da Stresa foi bem interpretado",
+      "porque_nao_automatizado": "a escolha entre modelos e a qualidade da evidência são julgamento humano; a correção física só a F4 e a F5 verificam em teste",
+      "roteiro": [
+        "Abrir a resposta da Pesquisa 12 e conferir a lei de contato recomendada item a item, com fonte e situação",
+        "Conferir os casos de validação: cada um com cenário, números de referência e fonte",
+        "Abrir o arquivo do globo e conferir o mecanismo da Stresa e a situação de cada dado",
+        "Ler as matrizes de suficiência e aprovar ou não o veredito para a F4 e a F6, e a mudança de contrato do globo"
+      ],
+      "artefato": "docs/Pesquisas/pesquisas-estruturadas/pesquisa-fisica-geral/Pesquisa 12. Contato entre bolas/Resposta - Contato entre bolas.md",
+      "casos": null
+    },
+    "composicao": {
+      "o_que_esta_fatia_entrega": "Pesquisa 12 (lei de contato entre bolas recomendada para a F4, com os testes de Chung e Ooi e a matriz de suficiência) e o modo Sorteio (globo Stresa: mecanismo pela patente e pelas máquinas da Caixa, velocidades, captura e matriz para a F4 e a F6).",
+      "a_direcao_se_mantem": true,
+      "porque": "A lei de contato cabe na D3 sem dependência nova. A Stresa mudou o contrato do globo, mudança aprovada no Portão 1, mas não a ordem das fatias. A F6 ganha corpos girando em 3D e pode precisar de divisão, como o épico já previa."
+    },
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "LIGGGHTS (modelo granular de Hertz–Mindlin com histórico tangencial; restituição e atrito por par de tipos; GPL-2.0)",
+        "Yade (DEM, GPL-2.0)",
+        "MercuryDPM (DEM, BSD-3-Clause)",
+        "Testes de referência de Chung e Ooi (2011) para verificar códigos DEM no nível do impacto"
+      ],
+      "motivo_descarte": "Os códigos DEM prontos não entram no motor (D3 do épico e DIR-ADR-003-01: física só no solver próprio). Servem de referência da lei de contato e da validação.",
+      "o_que_resta_construir": "Aplicar a lei de Hertz–Mindlin ao par de bolas do motor, com os modelos que ele já tem, e levantar o globo Stresa (mecanismo, velocidades, captura), que nenhuma implementação pronta cobre."
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "06_bola_contra_bola, 05_atrito_spin_rolamento e as Pesquisas 3, 6 e 11 cobriam a maior parte do contato. Para a Stresa só havia três linhas na página do fabricante.",
+      "custo_estimado": "Uma sessão de pesquisa, sem custo financeiro.",
+      "dependencias_ou_infra": "Nenhuma dependência nova; navegador para patentes, fotos do fabricante e vídeos da Caixa.",
+      "tempo_substituido": "Evita que a F4 e a F6 descubram a lei de contato e o mecanismo do globo durante o código, quando mudar de direção custa mais."
+    }
+  },
+  "gates": {
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor revisou em 15/11/2026 a resposta da Pesquisa 12 (lei de contato recomendada para a F4, casos de validacao de Chung e Ooi, matriz de suficiencia) e o arquivo do globo Stresa (mecanismo pela patente US6145836A e pelas maquinas da Caixa, velocidades, captura, matriz para F4 e F6). Aprovou a pesquisa como base da F4 e da F6.",
+      "executado_em": "15/11/26 13:37",
+      "commit_execucao": "9569bddef1ec5b637147ba54c112a992bebbba2a",
+      "arvore_hash": "25293543da112745563450af11c6ea4b8baa369a",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    },
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking windows-link v0.2.1\n    Checking cfg-if v1.0.5\n    Checking foldhash v0.2.0\n... [315 linhas omitidas] ...\n    Checking bevy v0.20.0\n    Checking sala_bolas v0.1.0 (E:\\dev\\repositorios\\projetos-pessoais\\motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 1m 59s",
+      "executado_em": "15/11/26 13:37",
+      "commit_execucao": "9569bddef1ec5b637147ba54c112a992bebbba2a",
+      "arvore_hash": "25293543da112745563450af11c6ea4b8baa369a",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-026-tipos-1794760671172.log",
+      "chave_cache": "c6f0ea13200668dace77e83e39cf90d5929ce4ba4cf74ee38a3b94135f15fe69",
+      "digest_insumos": "25293543da112745563450af11c6ea4b8baa369a",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (E:\\dev\\repositorios\\projetos-pessoais\\motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 4.87s",
+      "executado_em": "15/11/26 13:38",
+      "commit_execucao": "9569bddef1ec5b637147ba54c112a992bebbba2a",
+      "arvore_hash": "25293543da112745563450af11c6ea4b8baa369a",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-026-lint-1794760694394.log",
+      "chave_cache": "e983b6ee6d9fc9a678463c0aa828eb00786ee44d5c5e0c129a34847da5f0a696",
+      "digest_insumos": "25293543da112745563450af11c6ea4b8baa369a",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 152 tests\ntest biomecanica::flight::tests::aerodinamica_aplica_arrasto_e_magnus_com_decaimento ... ok\ntest biomecanica::flight::tests::reinicio_restaura_rig_e_voo_aerodinamico ... ok\n... [157 linhas omitidas] ...\nwarning: `sala_bolas` (bin \"sala_bolas\" test) generated 1 warning\n    Finished `test` profile [optimized + debuginfo] target(s) in 1.03s\n     Running unittests src\\main.rs (../bevy/target\\debug\\build\\sala_bolas/b82b3a5e596395c2\\out\\sala_bolas-b82b3a5e596395c2.exe)",
+      "executado_em": "15/11/26 13:38",
+      "commit_execucao": "9569bddef1ec5b637147ba54c112a992bebbba2a",
+      "arvore_hash": "25293543da112745563450af11c6ea4b8baa369a",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-026-testes-1794760706654.log",
+      "chave_cache": "3f77cf068afad2b043f7622b02f54d456efcd1301bbdbf253fabb62e3fd3e89a",
+      "digest_insumos": "25293543da112745563450af11c6ea4b8baa369a",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "warning: linker stdout: LINK : warning LNK4044: opção não reconhecida '/Wl,-rpath,/home/thiagorod/repositorios/meus/motor_fisica_bolas/vendor/mujoco-3.17.0/lib'; ignorada\n  |\n  = note: `#[warn(linker_messages)]` on by default\n\nwarning: `sala_bolas` (bin \"sala_bolas\") generated 1 warning\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.96s",
+      "executado_em": "15/11/26 13:38",
+      "commit_execucao": "9569bddef1ec5b637147ba54c112a992bebbba2a",
+      "arvore_hash": "76d8bb4af9e4c8e22d38e51dd8188678fb921ccc",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": "Insumos modificados durante a execucao: cache desabilitado",
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-026-build-1794760712851.log",
+      "chave_cache": null,
+      "digest_insumos": "76d8bb4af9e4c8e22d38e51dd8188678fb921ccc",
+      "vermelho_dispensado": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "15/11/26 13:37",
+  "validacao_motivo": "Mantenedor revisou em 15/11/2026 a resposta da Pesquisa 12 (lei de contato recomendada para a F4, casos de validacao de Chung e Ooi, matriz de suficiencia) e o arquivo do globo Stresa (mecanismo pela patente US6145836A e pelas maquinas da Caixa, velocidades, captura, matriz para F4 e F6). Aprovou a pesquisa como base da F4 e da F6.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-11-15--13h42--TASK-RF-026--estudo-humano.md",
+  "memoria_operacional": {
+    "resultado": "Pesquisa da F3: Pesquisa 12 (contato entre bolas: Hertz do par, mola tangencial com limite de Coulomb, rolamento e pivô, combinação por par, testes de Chung e Ooi) e modo Sorteio (globo Stresa da Ryo-Catteau: esfera parada de 700 mm com duas peças coaxiais de barras girando em sentidos opostos, captura por gravidade).",
+    "aprendizados": [
+      "A Caixa usa máquinas com o desenho da Stresa; os vídeos oficiais em 1080p e as fotos do fabricante são a referência visual.",
+      "A parede da Stresa é provavelmente de acrílico (PMMA), não de policarbonato.",
+      "Rotação das barras não é pública; calibrar pela altura das bolas e pelo tempo entre capturas em vídeo.",
+      "Barras girando em 3D são técnica nova para o motor (F6)."
+    ],
+    "limites_conhecidos": [
+      "Rotações nominais, espessura da parede e dimensões das barras desconhecidas.",
+      "Números esperados dos testes de Chung e Ooi e escolha do modelo de rolamento dependem de ler os artigos na F4."
+    ]
+  }
+}
