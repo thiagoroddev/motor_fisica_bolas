@@ -1,4 +1,4 @@
-use std::ops::{Add, AddAssign, Mul, Neg, Sub, SubAssign};
+use std::ops::{Add, AddAssign, Mul, MulAssign, Neg, Sub, SubAssign};
 
 /// Vetor 3D em precisão dupla (`f64`) para o solver interno de física (`FixedUpdate`).
 /// Possui a mesma API de `bevy::math::DVec3`.
@@ -115,6 +115,15 @@ impl Mul<f64> for DVec3 {
     #[inline]
     fn mul(self, rhs: f64) -> Self {
         Self::new(self.x * rhs, self.y * rhs, self.z * rhs)
+    }
+}
+
+impl MulAssign<f64> for DVec3 {
+    #[inline]
+    fn mul_assign(&mut self, rhs: f64) {
+        self.x *= rhs;
+        self.y *= rhs;
+        self.z *= rhs;
     }
 }
 

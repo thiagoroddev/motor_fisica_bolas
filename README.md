@@ -35,7 +35,12 @@ cargo run -- --benchmark --basquete
 cargo run -- --benchmark --futsal
 cargo run -- --benchmark --campo
 cargo run -- --benchmark --bola-sorteio
+
+# Medir a CPU do contato entre bolas (60 bolas de sorteio numa caixa agitada, 10 s simulados):
+cargo run --release -- --benchmark-contato
 ```
+
+> **Contato entre bolas (TASK-RF-027):** o passo de cena (`src/physics/scene.rs`) junta em ilhas as bolas em contato ou ao alcance no subpasso e integra cada ilha em micro-passos, com a lei do par de `src/physics/ball_contact.rs` (Hertz composto, atrito com histórico, freio de rolamento e de pivô). A bola isolada segue o passo de uma bola, sem mudança. O benchmark grava `telemetry/benchmark_contato.json`; a decisão está na ADR `docs-mentor/decisoes/2026-11-15--contato-entre-bolas-no-passo-de-cena.md` (DIR-ADR-005-01).
 
 > **Nota sobre compilação rápida:** O arquivo `.cargo/config.toml` já aponta para `../bevy/target`, reutilizando o cache do Bevy instalado na pasta vizinha. Recompilações após editar parâmetros levam apenas **~1 a 3 segundos**.
 
@@ -202,6 +207,7 @@ Depois de encontrar no teclado (`F1..F6`) o comportamento idêntico aos vídeos:
 - **[`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs):** Contém as constantes e tabelas `CANONICAL_FOOTBALL`, `CANONICAL_FUTSAL`, `CANONICAL_BASKETBALL`, `CANONICAL_TABLE_TENNIS`, `CANONICAL_GOLF`, `CANONICAL_TENNIS`, `CANONICAL_VOLLEYBALL`, `CANONICAL_BASEBALL`, `CANONICAL_SUPERBALL`, `CANONICAL_LOTTERY_DRAW`, e as respectivas LUTs de COR e arrasto.
 - **[`src/physics/solver.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/solver.rs):** Contém todas as equações de aerodinâmica (`evaluate_aerodynamics`), colisão oblíqua e impulso (`resolve_oblique_impact`), contato contínuo viscoelástico (`resolve_continuous_contact`) e rolamento (`step_ground_rolling_and_sleep`).
 - **[`src/physics/interactor.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/interactor.rs):** Contém as propriedades de interação de Adulto/Criança, partes do pé, raquete e taco.
+- **`src/physics/ball_contact.rs` e `src/physics/scene.rs`:** Contêm a lei de contato entre bolas (`PairSpring`, `tangential_spring_force`, `rolling_and_pivot_torque`) e o passo de cena com ilhas e repouso por grupo (`BallScene`). As constantes da mola tangencial ficam no topo de `ball_contact.rs`.
 
 ---
 

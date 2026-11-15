@@ -1,0 +1,449 @@
+{
+  "id": "TASK-RF-027",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Contato bola–bola geral no solver, com passo de cena para várias bolas",
+  "fatia_de": "TASK-RF-023",
+  "estado": "concluida",
+  "cerimonia": "Strict",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "G",
+    "ia": "G"
+  },
+  "depende_de": [
+    "TASK-RF-025",
+    "TASK-RF-026"
+  ],
+  "ordem_motivo": "Os dados da bola (F1) alimentam o perfil (F2) e a pesquisa de contato (F3); o contato entre bolas (F4) precisa do perfil e da lei de contato; a calibração (F5) precisa do contato; o globo (F6) precisa do contato calibrado; as demonstrações (F7) usam o modo pronto.",
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "RF-7",
+  "requisitos": [
+    "RF-7"
+  ],
+  "sem_requisito_motivo": null,
+  "criada_em": "15/11/26 07:07",
+  "iniciada_em": "15/11/26 16:01",
+  "commit_base": "e9a8c86490ea67e831f1882e38ecdc8647354f5f",
+  "concluida_em": "15/11/26 20:04",
+  "plano": {
+    "muda": [
+      "docs-mentor/decisoes/2026-11-15--contato-entre-bolas-no-passo-de-cena.md - nova ADR (DIR-ADR-005-01), estendendo a DIR-ADR-003-01: passo de cena para N bolas; contato contínuo esfera–esfera por penalidade nos mesmos micro-passos, com reação igual e oposta e estado tangencial por par em memória fixa; bola isolada segue o caminho atual",
+      "src/physics/ball_contact.rs - novo: estado por par (deslocamento tangencial, contato ativo, maior deformação), força normal de Hertz com R*, E* e m* do par a partir da lei de potência dos perfis, restituição do par (tabela do perfil para perfis iguais; regra física da energia por bola para perfis diferentes) aplicada pelo mesmo modelo de duas fases do contato com plano, mola tangencial com limite de Coulomb, torques de rolamento e pivô limitados, regras de combinação de atrito por par",
+      "src/physics/scene.rs - novo: BallScene com capacidade fixa (até 100 bolas), fase larga de todos os pares por subpasso, ilhas de bolas em contato ou ao alcance, bolas isoladas pelo step_single_ball de hoje, ilhas integradas em micro-passos com planos e pares, repouso por grupo, telemetria (energia total, momento linear e angular, contatos por passo, tempo de CPU) e o benchmark de CPU; micro-passo adaptativo para ilhas lentas só se a medição pedir",
+      "src/physics/solver.rs - extrair do integrate_contacts a avaliação de força e o fechamento do contato com plano por bola, para o laço de cena reaproveitar, sem mudar o comportamento de uma bola sozinha",
+      "src/physics/mod.rs - registrar os módulos ball_contact e scene (os testes de cena ficaram em scene.rs, para o filtro cargo test scene)",
+      "src/main.rs - flag headless --benchmark-contato: 60 bolas de sorteio numa caixa, 10 s simulados com chutes aleatórios de agitação, grava telemetry/benchmark_contato.json com a razão entre tempo de CPU e tempo simulado",
+      "telemetry/benchmark_contato.json - novo: resultado do benchmark de CPU",
+      "README.md - comando do benchmark de contato e nota do passo de cena",
+      "docs/DOC IMPLEMENTADO - SINTEZE/4 - Sinteze motor e formulas/Catálogo Geral de Fórmulas do Motor de Física.md - seção do contato entre bolas (fórmulas implementadas), escrita depois do código",
+      "docs-mentor/rascunhos/planejamentos/2026-11-15--simulador-de-sorteio-de-alta-fidelidade.md - Estado atual, Histórico, P2 já respondida; reregistrar o plano",
+      "docs-mentor/tarefas/abertas/TASK-RF-027.md - narrativa da tarefa (plano integral e desfecho)",
+      "src/physics/math.rs - MulAssign<f64> no DVec3, usado pela mola tangencial (escopo descoberto na execução)",
+      ".agents/skills/.mentor-skills.json - regenerado pelo node mentor.mjs gerar depois da ADR nova",
+      ".agents/skills/consistencia-do-projeto/SKILL.md - regenerado pelo node mentor.mjs gerar com a DIR-ADR-005-01",
+      ".claude/skills/.mentor-skills.json - regenerado pelo node mentor.mjs gerar depois da ADR nova",
+      ".claude/skills/consistencia-do-projeto/SKILL.md - regenerado pelo node mentor.mjs gerar com a DIR-ADR-005-01"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Os testes de cena passam: impacto normal elástico de duas esferas (velocidades, tempo de contato e deformação máxima a menos de 5% da solução de Hertz), varredura de restituição (erro de até 0,02), impacto oblíquo simétrico com giro (velocidade tangencial final nula), esferas de tamanhos diferentes, conservação do momento em varredura aleatória, energia que nunca cresce, pêndulo de Newton, pilha em repouso por 60 s sem deriva acima de 1 mm e determinismo bit a bit.",
+        "teste": "cargo test scene",
+        "evidencia": {
+          "comando": "cargo test scene",
+          "codigo_saida": 0,
+          "saida": "running 13 tests\ntest physics::scene::tests::scene_esferas_de_tamanhos_diferentes ... ok\ntest physics::scene::tests::scene_hertz_impacto_normal_de_duas_esferas_iguais ... ok\n... [13 linhas omitidas] ...\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.78s\n     Running unittests src\\main.rs (../bevy/target\\debug\\build\\sala_bolas/b82b3a5e596395c2\\out\\sala_bolas-b82b3a5e596395c2.exe)",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-027-criterio-0-1794783046124.log",
+          "executado_em": "15/11/26 19:50"
+        }
+      },
+      {
+        "texto": "A suíte inteira passa, e o caminho de uma bola sozinha não muda (todas as bolas e modos existentes).",
+        "teste": "cargo test",
+        "evidencia": {
+          "comando": "cargo test",
+          "codigo_saida": 0,
+          "saida": "running 166 tests\ntest biomecanica::flight::tests::reinicio_restaura_rig_e_voo_aerodinamico ... ok\ntest biomecanica::flight::tests::aerodinamica_aplica_arrasto_e_magnus_com_decaimento ... ok\n... [166 linhas omitidas] ...\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.86s\n     Running unittests src\\main.rs (../bevy/target\\debug\\build\\sala_bolas/b82b3a5e596395c2\\out\\sala_bolas-b82b3a5e596395c2.exe)",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-027-criterio-1-1794783054342.log",
+          "executado_em": "15/11/26 19:50"
+        }
+      },
+      {
+        "texto": "Com 60 bolas de sorteio, o benchmark em release gasta no máximo 0,5 s de CPU por segundo simulado (tempo real com folga para a renderização).",
+        "teste": "cargo run --release -q -- --benchmark-contato && node -e \"const r=require('./telemetry/benchmark_contato.json');const ok=r.razao_cpu_por_tempo_simulado<=0.5&&r.bolas===60;console.log('bolas',r.bolas,'razao',r.razao_cpu_por_tempo_simulado);process.exit(ok?0:1)\"",
+        "evidencia": {
+          "comando": "cargo run --release -q -- --benchmark-contato && node -e \"const r=require('./telemetry/benchmark_contato.json');const ok=r.razao_cpu_por_tempo_simulado<=0.5&&r.bolas===60;console.log('bolas',r.bolas,'razao',r.razao_cpu_por_tempo_simulado);process.exit(ok?0:1)\"",
+          "codigo_saida": 0,
+          "saida": "[CONTATO] 60 bolas, 10.0 s simulados em 3.307 s de CPU (release): razao 0.331 (orcamento 0.50), 40.2 pares em contato por passo\n[CONTATO] relatorio salvo em telemetry/benchmark_contato.json\nbolas 60 razao 0.33070977",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-027-criterio-2-1794783218438.log",
+          "executado_em": "15/11/26 19:53"
+        }
+      },
+      {
+        "texto": "A ADR existe com a diretriz DIR-ADR-005-01, ligada à DIR-ADR-003-01.",
+        "teste": "node -e \"const fs=require('fs');const f='docs-mentor/decisoes/2026-11-15--contato-entre-bolas-no-passo-de-cena.md';if(!fs.existsSync(f)){console.log('sem ADR');process.exit(1)}const d=fs.readFileSync(f,'utf8');const ok=d.includes('DIR-ADR-005-01')&&d.includes('DIR-ADR-003-01')&&/## Decisão/.test(d);console.log(ok?'OK: ADR com DIR-ADR-005-01':'ADR incompleta');process.exit(ok?0:1)\"",
+        "evidencia": {
+          "comando": "node -e \"const fs=require('fs');const f='docs-mentor/decisoes/2026-11-15--contato-entre-bolas-no-passo-de-cena.md';if(!fs.existsSync(f)){console.log('sem ADR');process.exit(1)}const d=fs.readFileSync(f,'utf8');const ok=d.includes('DIR-ADR-005-01')&&d.includes('DIR-ADR-003-01')&&/## Decisão/.test(d);console.log(ok?'OK: ADR com DIR-ADR-005-01':'ADR incompleta');process.exit(ok?0:1)\"",
+          "codigo_saida": 0,
+          "saida": "OK: ADR com DIR-ADR-005-01",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-027-criterio-3-1794780170933.log",
+          "executado_em": "15/11/26 19:02"
+        }
+      },
+      {
+        "texto": "O verificar do mentor aprova e o plano do épico continua íntegro.",
+        "teste": "node mentor.mjs verificar",
+        "evidencia": {
+          "comando": "node mentor.mjs verificar",
+          "codigo_saida": 0,
+          "saida": "APROVADO. Cinco familias: marcadores, tetos de texto, integridade referencial (ponteiros, links e inventario de regras), carregamento (nucleo no AGENTS.md e copias das skills) e diretrizes arquiteturais (ADRs).",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-027-criterio-4-1794783794820.log",
+          "executado_em": "15/11/26 20:03"
+        }
+      },
+      {
+        "texto": "O mantenedor revisa a ADR e o relatório do benchmark de contato, e confere que os modos existentes seguem iguais no 3D.",
+        "teste": "revisão manual do mantenedor (roteiro em meio_de_validacao)"
+      }
+    ],
+    "impacto": "Mudança de arquitetura no solver (3.200 linhas, servindo a todos os modos): o passo deixa de ser só por bola e ganha um passo de cena. O caminho de uma bola sozinha fica intacto, provado pela suíte inteira. Nenhum modo existente passa a usar o passo de cena nesta fatia; o modo --sorteio (F6) será o primeiro. Nenhuma dependência nova.",
+    "riscos": [
+      "Extrair a força de plano do integrate_contacts pode mudar uma bola sozinha; a suíte inteira e as suítes headless das dez bolas são a rede de proteção.",
+      "Custo de CPU: com contatos permanentes na camada de bolas, micro-passos de 20 µs podem não caber no tempo real. A F4 mede primeiro; se passar do orçamento, aplica o micro-passo adaptativo para ilhas lentas (planejado aqui). Se ainda não couber, paro e apresento as opções antes de reduzir fidelidade ou usar pré-cálculo (P2).",
+      "Pilhas em repouso podem tremer ou escorregar devagar no contato por penalidade; o teste da pilha de 60 s prende isso, e a mola tangencial de G2 é a defesa.",
+      "Determinismo: a ordem dos pares e das ilhas precisa ser fixa (por índice), sem coleções de ordem variável.",
+      "Memória por par: até 4.950 pares para 100 bolas, em arranjo fixo alocado na criação da cena, nunca no laço de subpassos.",
+      "Restituição do par em perfis diferentes não tem medição; a regra física fica declarada como hipótese.",
+      "No fechamento, o mentor marca o RF-7 como implementado (defeito conhecido); será corrigido de novo, com autorização."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "O pedido é o contato entre bolas, geral e para qualquer perfil, em tempo real. Proponho o passo de cena com ilhas de contato, dentro da D3, sem tocar no caminho de uma bola e sem interface nova além de um benchmark headless. Não entram: o globo, as barras girando e o modo --sorteio (F6), a calibração do par de borracha (F5), a grade espacial para mais de 100 bolas e a câmera lenta do modo (F6, que reaproveita o padrão dos outros modos).",
+    "pedido_original": "Só depois desenvolver a física de contato entre bolas geral e específico dessa. (P2, 15/11/2026: assistir em tempo real é requisito, com câmera lenta opcional como nos outros modos.)",
+    "solucao_sugerida": "Contato bola–bola geral no solver próprio, para qualquer par de perfis, dentro da D3 (penalidade viscoelástica contínua) e da lei recomendada pela Pesquisa 12, rodando em tempo real com 60 bolas.",
+    "problema_canonico": "Método dos elementos discretos macio (DEM): contato esfera–esfera por penalidade (Hertz com amortecimento casado à restituição, mola tangencial de Mindlin com limite de Coulomb, resistência ao rolamento) integrado em micro-passos, com detecção de pares, ilhas de contato e orçamento de tempo real.",
+    "decisoes_aplicaveis": [
+      {
+        "id": "D3 do épico TASK-RF-023",
+        "como_cumpre": "Contato bola–bola por penalidade viscoelástica contínua, nos mesmos micro-passos, com reação igual e oposta; vira ADR em cerimônia Strict."
+      },
+      {
+        "id": "D4 do épico TASK-RF-023",
+        "como_cumpre": "A lei serve a qualquer par de perfis (E*, R*, m* do par; restituição e atrito por par); a calibração específica fica para a F5."
+      },
+      {
+        "id": "D5 do épico TASK-RF-023",
+        "como_cumpre": "Ordem fixa de pares e ilhas e nenhuma fonte de aleatoriedade sem semente; teste de determinismo bit a bit."
+      },
+      {
+        "id": "DIR-ADR-003-01",
+        "como_cumpre": "Mesma regra do contato bola–corpo: contato contínuo do solver próprio com reação nos mesmos micro-passos; a nova ADR estende a diretriz às bolas."
+      },
+      {
+        "id": "Contrato entre fatias do épico",
+        "como_cumpre": "f64 e SI, 240 Hz com 4 subpassos, micro-passos de cerca de 20 µs e nenhum Vec alocado no laço de subpassos."
+      },
+      {
+        "id": "P2 do épico (15/11/2026)",
+        "como_cumpre": "Tempo real é requisito: o benchmark de CPU com 60 bolas é critério de aceite."
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        "src/physics/solver.rs: integrate_contacts e a janela de corpos (BodyWindow) como padrão de micro-passos conjuntos; ContactSpring e o modelo de duas fases; compute_effective_cor; analytical_toi_sphere_sphere; SpatialHashGrid (para depois de 100 bolas)",
+        "src/physics/body_contact.rs: padrão de reação igual e oposta nos mesmos meios micro-passos",
+        "docs/Pesquisas/pesquisas-estruturadas/pesquisa-fisica-geral/Pesquisa 12. Contato entre bolas/Resposta - Contato entre bolas.md: lei de contato, regras de combinação e casos de validação",
+        "docs/Pesquisas/pesquisas-estruturadas/01_fisica_inicial/06_bola_contra_bola.md e 05_atrito_spin_rolamento.md",
+        "src/physics/profile.rs: CANONICAL_LOTTERY_DRAW como bola do benchmark"
+      ],
+      "novos": [
+        "src/physics/ball_contact.rs: a lei do par não existe; separar do solver mantém o solver legível e testável.",
+        "src/physics/scene.rs: o passo de cena não existe; os modos existentes continuam com o passo por bola.",
+        "docs-mentor/decisoes/2026-11-15--contato-entre-bolas-no-passo-de-cena.md: exigida pela D3 e pela cerimônia Strict."
+      ]
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "Descoberta, mérito e critérios verificáveis da fatia.",
+          "origem": ".agents/skills/planejamento/SKILL.md"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "bevy-ball-physics",
+          "motivo": "Solver, micro-passos, contato contínuo e ECS.",
+          "origem": ".agents/skills/bevy-ball-physics/SKILL.md"
+        },
+        {
+          "nome": "physics-test-validator",
+          "motivo": "Testes de conservação, Hertz analítico, pilha e determinismo.",
+          "origem": ".agents/skills/physics-test-validator/SKILL.md"
+        },
+        {
+          "nome": "test-design",
+          "motivo": "TDD: testes de cena escritos e vistos falhando antes da implementação.",
+          "origem": ".agents/skills/test-design/SKILL.md"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "M",
+        "complexidade": "Alta",
+        "dimensao_dominante": "acoplamento",
+        "modelo_recomendado": "avancado",
+        "effort_recomendado": "alto",
+        "justificativa": "Mudança de arquitetura num solver que serve a todos os modos, com requisito de tempo real."
+      },
+      "execucao": {
+        "tamanho": "G",
+        "complexidade": "Alta",
+        "dimensao_dominante": "validacao_discriminatoria",
+        "modelo_recomendado": "avancado",
+        "effort_recomendado": "alto",
+        "justificativa": "Refatorar o integrate_contacts sem mudar uma bola, provar conservação, estabilidade de pilha e determinismo, e caber no orçamento de CPU."
+      }
+    },
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "LIGGGHTS (Hertz–Mindlin com histórico tangencial por par, GPL-2.0)",
+        "MercuryDPM (DEM, BSD-3-Clause)",
+        "Yade (DEM, GPL-2.0)",
+        "Project Chrono, módulo DEM (BSD-3-Clause)",
+        "Rapier e Avian (corpo rígido com impulsos, Apache-2.0 e MIT)"
+      ],
+      "motivo_descarte": "DIR-ADR-003-01 e D3: a física da bola fica só no solver próprio, com tempo de contato emergente; os códigos DEM servem de referência da lei e dos testes, e Rapier e Avian fixariam o tempo de contato e criariam duas autoridades sobre a bola.",
+      "o_que_resta_construir": "Integrar o contato esfera–esfera e as ilhas de contato no laço de micro-passos que o solver já tem, com os perfis do motor e o orçamento de tempo real."
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "O laço de micro-passos com planos e corpos, o modelo de duas fases, o TOI esfera–esfera, a grade espacial e a lei de contato da Pesquisa 12.",
+      "custo_estimado": "Uma fatia grande de código (G/G), sem custo financeiro.",
+      "dependencias_ou_infra": "Nenhuma dependência nova; build release para o benchmark.",
+      "tempo_substituido": "Sem esta fatia, o globo (F6) não teria bolas interagindo, que é o centro do simulador."
+    },
+    "alternativas_profissionais": [
+      {
+        "pratica": "Ilhas de contato: só as bolas em contato ou ao alcance entram em micro-passos conjuntos; as isoladas seguem o passo atual",
+        "pegaria_o_caso": "Sim: preserva o caminho de uma bola e paga micro-passos só onde há contato.",
+        "custo": "Grande: módulo de cena, lei do par e refatoração do integrate_contacts."
+      },
+      {
+        "pratica": "Micro-passos globais para todas as bolas o tempo todo",
+        "pegaria_o_caso": "Sim, mais simples, mas paga 20 µs para bolas em voo livre.",
+        "custo": "Menor em código, maior em CPU; descartada por causa do tempo real."
+      },
+      {
+        "pratica": "Impulsos sequenciais entre bolas (estilo Box2D e Bullet)",
+        "pegaria_o_caso": "Não: fixa o tempo de contato, contra a D3.",
+        "custo": "Baixo; descartada pela D3."
+      },
+      {
+        "pratica": "Biblioteca DEM ou Rapier/Avian para as bolas",
+        "pegaria_o_caso": "Em parte, mas viola a DIR-ADR-003-01.",
+        "custo": "Dependência nova e duas autoridades; descartada."
+      }
+    ],
+    "discordancia": {
+      "o_que_faria_diferente": "Mediria o custo de CPU com uma versão mínima (só força normal) antes de escrever a mola tangencial, para saber cedo se o micro-passo adaptativo será necessário. Está no roteiro de execução.",
+      "o_que_preocupa": "A camada de 60 bolas em contato permanente é o pior caso para micro-passos fixos de 20 µs; o tempo real depende da otimização das ilhas lentas.",
+      "o_que_existe_pronto_80_porcento": "O laço de micro-passos com corpos (DIR-ADR-003-01) já faz quase tudo para um par; falta generalizar para N bolas e para o par."
+    },
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "automatizado e manual",
+      "meio": "testes de cena com soluções analíticas e invariantes, suíte inteira, benchmark de CPU em release, gates do mentor e revisão humana da ADR e do relatório",
+      "o_teste_cobre": "lei do par contra Hertz, conservação, energia, pilha, determinismo, regressão de todos os modos e orçamento de tempo real",
+      "por_que_nao_basta": "não mostra o comportamento coletivo no globo, que só a F6 terá",
+      "porque_nao_automatizado": "a decisão de arquitetura e a leitura do custo de CPU pedem julgamento humano",
+      "roteiro": [
+        "Ler a ADR e conferir a decisão, as alternativas e as consequências",
+        "Rodar cargo run --release -- --benchmark-contato e ler telemetry/benchmark_contato.json",
+        "Abrir o simulador 3D e conferir que as bolas e modos existentes seguem iguais"
+      ],
+      "artefato": "docs-mentor/decisoes/2026-11-15--contato-entre-bolas-no-passo-de-cena.md",
+      "casos": null
+    },
+    "composicao": {
+      "o_que_esta_fatia_entrega": "Contato entre bolas no solver próprio: passo de cena com ilhas (src/physics/scene.rs), lei do par com Hertz composto, restituição por bola, atrito com histórico e freio de rolamento e pivô (src/physics/ball_contact.rs), ADR DIR-ADR-005-01, 13 testes de cena contra Hertz, Coulomb, momento, energia, pilha e determinismo, e o benchmark --benchmark-contato: 60 bolas a 0,306–0,346 s de CPU por segundo simulado, contra 0,5.",
+      "a_direcao_se_mantem": true,
+      "porque": "Os sinais de desvio do épico não apareceram: a pilha ficou estável (0,0066 mm em 10 s sem repouso), o custo coube no tempo real da P2 sem o micro-passo adaptativo, e a bola sozinha e todos os modos seguem iguais (comparação bit a bit e suíte inteira). A F5 calibra o par de borracha e a parede sobre essa lei; a F6 monta o globo sobre a cena."
+    }
+  },
+  "gates": {
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": "15/11/26 18:08",
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 166 tests\ntest biomecanica::flight::tests::aerodinamica_aplica_arrasto_e_magnus_com_decaimento ... ok\ntest biomecanica::flight::tests::reinicio_restaura_rig_e_voo_aerodinamico ... ok\n... [166 linhas omitidas] ...\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 1.02s\n     Running unittests src\\main.rs (../bevy/target\\debug\\build\\sala_bolas/b82b3a5e596395c2\\out\\sala_bolas-b82b3a5e596395c2.exe)",
+      "executado_em": "15/11/26 19:50",
+      "commit_execucao": "e9a8c86490ea67e831f1882e38ecdc8647354f5f",
+      "arvore_hash": "6840ef6a3b4549972e4c1e0aed627398b4193cac",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-027-testes-1794783036139.log",
+      "chave_cache": "64b45a5f3bbf237e96baf0043ba39f3f23c56d4ce5ab1822a7233cf46620e5e7",
+      "digest_insumos": "6840ef6a3b4549972e4c1e0aed627398b4193cac",
+      "vermelho_dispensado": null
+    },
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 1.00s",
+      "executado_em": "15/11/26 19:49",
+      "commit_execucao": "e9a8c86490ea67e831f1882e38ecdc8647354f5f",
+      "arvore_hash": "6840ef6a3b4549972e4c1e0aed627398b4193cac",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-027-tipos-1794782995032.log",
+      "chave_cache": "ecabc38ed6ae4025f79f10a9c728102e6b42dd8a0d6fc2bfe9a8b90f4a72d376",
+      "digest_insumos": "6840ef6a3b4549972e4c1e0aed627398b4193cac",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (E:\\dev\\repositorios\\projetos-pessoais\\motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 17.93s",
+      "executado_em": "15/11/26 19:50",
+      "commit_execucao": "e9a8c86490ea67e831f1882e38ecdc8647354f5f",
+      "arvore_hash": "6840ef6a3b4549972e4c1e0aed627398b4193cac",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-027-lint-1794783020516.log",
+      "chave_cache": "2e148c023084cba803eda633d1da142b5ad5424caff3c8d7eb973b2b6221aa2e",
+      "digest_insumos": "6840ef6a3b4549972e4c1e0aed627398b4193cac",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.77s",
+      "executado_em": "15/11/26 19:50",
+      "commit_execucao": "e9a8c86490ea67e831f1882e38ecdc8647354f5f",
+      "arvore_hash": "6840ef6a3b4549972e4c1e0aed627398b4193cac",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-027-build-1794783041219.log",
+      "chave_cache": "a39945a2751ff848c7456aaeefcbe030182d646568ec190c8cffab52b879ed9b",
+      "digest_insumos": "6840ef6a3b4549972e4c1e0aed627398b4193cac",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor, 15/11/2026: rodou cargo run --release -- --benchmark-contato no proprio terminal e obteve razao 0,346 (orcamento 0,50), 40,2 pares em contato por passo e o relatorio salvo em telemetry/benchmark_contato.json; depois, perguntado se os modos existentes seguem iguais no 3D (roteiro: ADR, benchmark e cargo run), respondeu 'Aprovo a F4'.",
+      "executado_em": "15/11/26 20:02",
+      "commit_execucao": "e9a8c86490ea67e831f1882e38ecdc8647354f5f",
+      "arvore_hash": "93bb97b841c6236a19c012e499cf18c9e84c61ce",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "15/11/26 20:02",
+  "validacao_motivo": "Mantenedor, 15/11/2026: rodou cargo run --release -- --benchmark-contato no proprio terminal e obteve razao 0,346 (orcamento 0,50), 40,2 pares em contato por passo e o relatorio salvo em telemetry/benchmark_contato.json; depois, perguntado se os modos existentes seguem iguais no 3D (roteiro: ADR, benchmark e cargo run), respondeu 'Aprovo a F4'.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-11-15--20h04--TASK-RF-027--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "15/11/26 20:04",
+    "commit_base": "e9a8c86490ea67e831f1882e38ecdc8647354f5f",
+    "digest_do_codigo": "883bc0d17da4c26be2de496ad4fa872ef8e4790cc13802a49e079c47341f1d9e",
+    "duracao_ms": 208,
+    "linhas_adicionadas": 1870,
+    "arquivos": [
+      "src/main.rs",
+      "src/physics/ball_contact.rs",
+      "src/physics/math.rs",
+      "src/physics/mod.rs",
+      "src/physics/scene.rs",
+      "src/physics/solver.rs",
+      "telemetry/benchmark_contato.json"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:observabilidade-logs",
+      "habilidade:bevy-ball-physics",
+      "habilidade:bevy-procedural-shaders",
+      "habilidade:port-oop-to-bevy-ecs",
+      "habilidade:physics-test-validator",
+      "habilidade:test-design",
+      "padrao:rust",
+      "padrao:bevy",
+      "padrao:bevy-ball-physics",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Diff da TASK-RF-027: src/physics/ball_contact.rs (novo: lei do par, mola tangencial, freio de rolamento e pivô), src/physics/scene.rs (novo: BallScene, fase larga, ilhas, micro-passos, repouso por grupo, benchmark e 13 testes), src/physics/solver.rs (extração de return_restitution e das funções de plano, plane_scene_friction, campos novos de PlaneContact, derive de ContactSpring), src/physics/math.rs (MulAssign), src/physics/mod.rs (módulos) e src/main.rs (flag --benchmark-contato). Habilidades carregadas: bevy-ball-physics e physics-test-validator. Um achado corrigido antes do registro: dois geradores xorshift idênticos em scene.rs viraram um só. O lint (clippy -D warnings) passou; não há dado pessoal no diff.",
+    "achados": [
+      {
+        "nivel": "recomendacao",
+        "arquivo": "src/physics/scene.rs",
+        "linha": 252,
+        "problema": "A fase larga testa todos os pares em até 4 passadas por subpasso (O(n²)). Com 100 bolas são 4.950 pares por passada; acima disso o custo cresce rápido.",
+        "sugestao": "Usar a SpatialHashGrid que o solver já tem quando a cena passar de 100 bolas.",
+        "destino": "divida",
+        "motivo": "Fora do escopo da F4 (até 100 bolas, como no plano); limite declarado na ADR DIR-ADR-005-01."
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "src/physics/scene.rs",
+        "linha": 302,
+        "problema": "O leito agitado vira quase uma ilha só (56 de 60 bolas em média), e a ilha inteira usa o micro-passo da bola mais rápida (64 por subpasso).",
+        "sugestao": "Se a F6 (globo e barras) apertar o orçamento, aplicar primeiro o micro-passo adaptativo previsto no plano, por ilha ou por grupo de velocidade.",
+        "destino": "divida",
+        "motivo": "A medição atual cabe com folga (0,306 a 0,331 s de CPU por segundo simulado contra 0,5); a F6 mede de novo com o globo."
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "src/physics/ball_contact.rs",
+        "linha": 126,
+        "problema": "Para perfis com expoentes diferentes, o par usa a média de n, e a constante K mistura flexibilidades de dimensões diferentes. É aproximação; só n = 1,5 tem teste contra Hertz.",
+        "sugestao": "Quando algum modo misturar perfis de leis diferentes, testar o par contra uma solução de referência (ou tabelar a lei em série) antes de usar.",
+        "destino": "divida",
+        "motivo": "Nenhum modo mistura perfis hoje; o sorteio só tem bolas iguais. Declarado no Bloco III do catálogo (C2)."
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "src/physics/solver.rs",
+        "linha": 1860,
+        "problema": "A bola dentro de uma ilha usa no plano o atrito com histórico e o freio de rolamento da cena; a bola isolada usa o atrito por velocidade de sempre. Uma bola que entra e sai de ilhas alterna as duas leis.",
+        "sugestao": "Unificar as duas leis quando a calibração de todas as bolas puder ser refeita com o atrito com histórico.",
+        "destino": "divida",
+        "motivo": "Unificar agora mudaria a bola sozinha, que está calibrada com o atrito por velocidade e precisa ficar igual (critério 1). A diferença está declarada na ADR."
+      }
+    ]
+  }
+}

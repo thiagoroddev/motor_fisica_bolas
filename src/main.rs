@@ -225,6 +225,28 @@ impl Default for OrbitCamera {
 fn main() {
     let args: Vec<String> = std::env::args().collect();
 
+    // Benchmark de CPU do contato entre bolas (TASK-RF-027), headless.
+    if args.iter().any(|a| a == "--benchmark-contato") {
+        let report = physics::scene::run_contact_benchmark();
+        println!(
+            "[CONTATO] {} bolas, {:.1} s simulados em {:.3} s de CPU ({}): razao {:.3} (orcamento {:.2}), {:.1} pares em contato por passo",
+            report.bolas,
+            report.tempo_simulado_s,
+            report.tempo_cpu_s,
+            report.compilacao,
+            report.razao_cpu_por_tempo_simulado,
+            report.orcamento_razao,
+            report.media_de_pares_em_contato
+        );
+        let path = "telemetry/benchmark_contato.json";
+        match serde_json::to_string_pretty(&report).map(|json| std::fs::write(path, json + "\n")) {
+            Ok(Ok(())) => println!("[CONTATO] relatorio salvo em {path}"),
+            Ok(Err(e)) => eprintln!("[CONTATO] falha ao gravar {path}: {e}"),
+            Err(e) => eprintln!("[CONTATO] falha ao serializar o relatorio: {e}"),
+        }
+        return;
+    }
+
     // Modo Headless / Bateria de Testes para Agentes de IA (sem abrir janela gráfica)
     if args.iter().any(|a| a == "--benchmark" || a == "--calibrate" || a == "--headless" || a == "--ai-eval") {
         let is_futsal = args.iter().any(|a| a == "--futsal");
@@ -293,6 +315,9 @@ fn main() {
         println!("  --benchmark, --calibrate, --headless, --ai-eval");
         println!("      Executa a bateria de calibracao automatizada em alta velocidade (100% headless, sem janela 3D)");
         println!("      Gera o relatorio completo em stdout e salva em telemetry/ai_calibration_report.json.");
+        println!("  --benchmark-contato");
+        println!("      Mede a CPU do contato entre bolas: 60 bolas de sorteio numa caixa agitada, 10 s simulados.");
+        println!("      Salva telemetry/benchmark_contato.json (rode com --release).");
         println!("  --campo, --futsal, --basquete, --ping-pong, --golfe, --tenis, --volei, --beisebol, --superball, --bola-sorteio");
         println!("      Inicia o simulador 3D diretamente com a bola especificada.");
         println!("  --carrinho");

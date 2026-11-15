@@ -25,6 +25,11 @@ Em caso de dúvida ou necessidade de aprofundamento de contexto e alternativas c
 - **Regra**: Implementos do carrinho movem as juntas por atuador cinemático (limite de curso e velocidade máxima, sem ceder ao impacto); a reação vai para o corpo do carrinho e todo impacto registra o trabalho do atuador.
 - **Exceções**: Membros que precisam amortecer o impacto (perna do épico do chute) usam juntas dinâmicas em decisão própria.
 
+### DIR-ADR-005-01 · Contato entre bolas no passo de cena do solver próprio
+- **ADR de origem**: `2026-11-15--contato-entre-bolas-no-passo-de-cena`
+- **Alcance**: `src/physics (scene.rs, ball_contact.rs e o contato com planos do solver)`
+- **Regra**: Contato entre bolas usa o passo de cena do solver próprio: pares por penalidade viscoelástica integrados nos mesmos micro-passos dos planos, com força igual e oposta nas duas bolas; a bola isolada segue o step_single_ball sem mudança; nenhuma engine nem impulso extra aplica força entre bolas. Estende a DIR-ADR-003-01 (contato bola–corpo) às bolas.
+
 ## Decisões Legadas em Linguagem Natural
 
 ⚠️ Os seguintes arquivos de ADR não possuem bloco estruturado `mentor:diretrizes` (extração pendente) e dependem de consulta direta ao texto original:

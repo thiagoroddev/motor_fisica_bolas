@@ -1,0 +1,33 @@
+{
+  "tarefa": "TASK-RF-027",
+  "bola": "Bola de Sorteio (Borracha Natural Maciça, 50 mm)",
+  "bolas": 60,
+  "caixa_m": [
+    0.25,
+    0.6,
+    0.25
+  ],
+  "passo_s": 0.004166666666666667,
+  "tempo_simulado_s": 10.0,
+  "tempo_cpu_s": 3.4564561,
+  "razao_cpu_por_tempo_simulado": 0.34564561,
+  "orcamento_razao": 0.5,
+  "dentro_do_orcamento": true,
+  "compilacao": "release",
+  "repouso_por_grupo": false,
+  "chutes": 600,
+  "velocidade_dos_chutes_m_s": [
+    1.0,
+    3.6
+  ],
+  "media_de_pares_em_contato": 40.22375,
+  "maximo_de_pares_em_contato": 71,
+  "media_de_pares_candidatos": 152.1825,
+  "media_de_bolas_em_ilhas": 56.23083333333334,
+  "media_de_ilhas": 1.295,
+  "micro_passos_por_segundo_simulado": 19891.2,
+  "sobreposicao_maxima_entre_bolas_mm": 4.840033714976675,
+  "bolas_fora_da_caixa": 0,
+  "energia_cinetica_final_j": 0.20203238383492905,
+  "observacao": "Tempo de CPU de um núcleo, só o laço da física; a razão mede quanto do tempo real a física consome."
+}

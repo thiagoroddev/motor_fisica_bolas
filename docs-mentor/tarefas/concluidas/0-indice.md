@@ -4,10 +4,11 @@
 
 Historico completo por mes: [2026-11](./0-indice-2026-11.md) · [2026-10](./0-indice-2026-10.md)
 
-As 35 mais recentes, da mais nova para a mais antiga.
+As 36 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
+| 15/11/26 20:04 | [`TASK-RF-027`](./2026-11-15--20h04--TASK-RF-027--estudo-humano.md) | RF | Contato bola–bola geral no solver, com passo de cena para várias bolas | 4/7 de TASK-RF-023 | concluida | aprovado |
 | 15/11/26 14:21 | [`TASK-RF-025`](./2026-11-15--14h21--TASK-RF-025--estudo-humano.md) | RF | Bola de sorteio no código, sozinha, com ficha técnica de auditoria | 2/7 de TASK-RF-023 | concluida | aprovado |
 | 15/11/26 13:42 | [`TASK-RF-026`](./2026-11-15--13h42--TASK-RF-026--estudo-humano.md) | RF | Inventário e pesquisa de contato entre bolas e do globo de sorteio | 3/7 de TASK-RF-023 | concluida | aprovado |
 | 15/11/26 12:06 | [`TASK-RF-024`](./2026-11-15--12h06--TASK-RF-024--estudo-humano.md) | RF | Dossiê de pesquisa da bola de sorteio | 1/7 de TASK-RF-023 | concluida | aprovado |

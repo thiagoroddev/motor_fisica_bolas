@@ -1,4 +1,5 @@
 pub mod ai_calibration;
+pub mod ball_contact;
 pub mod biomecanica;
 pub mod body_contact;
 pub mod chuteira;
@@ -7,6 +8,7 @@ pub mod interactor;
 pub mod math;
 pub mod profile;
 pub mod rc_car;
+pub mod scene;
 pub mod solver;
 pub mod telemetry;
 

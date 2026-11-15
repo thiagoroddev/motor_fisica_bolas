@@ -46,7 +46,11 @@ Qualquer janela ou IA que retomar o trabalho:
   - 150 testes passando e os gates check, clippy, test e build aprovados;
   - documentação tripartite em `docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/`;
   - validação manual aprovada pelo mantenedor no 3D.
-- **Próximo passo depois da F2:** a F4 depende da F2 e da F3, e o plano da F4 precisa antes da resposta à P2 (tempo real).
+- **F4 (`TASK-RF-027`) implementada em 15/11/2026, com a validação manual aprovada pelo mantenedor; aguarda o Portão 2:**
+  - passo de cena com ilhas de contato (`src/physics/scene.rs`) e lei do par (`src/physics/ball_contact.rs`), na ADR DIR-ADR-005-01;
+  - 13 testes de cena, vistos falhando antes, contra Hertz, Coulomb, restituição, momento, energia, pêndulo de Newton, pilha e determinismo; 163 testes na suíte;
+  - a bola sozinha não mudou: o teste compara bit a bit;
+  - benchmark de CPU em release, com 60 bolas num leito de 2 a 3 camadas agitado e sem repouso: de 0,306 a 0,346 s de CPU por segundo simulado, contra 0,5. A P2 (tempo real) cabe sem o micro-passo adaptativo.
 - **Resultado da pesquisa da F3 (15/11/2026, validação manual aprovada):**
   - **Contato entre bolas (Pesquisa 12):** Hertz com grandezas do par, mola tangencial com histórico e limite de Coulomb, rolamento e pivô, e regra de combinação por par, dentro da D3. Os testes de Chung e Ooi (1, 7, 8 e 9) são a validação da F4.
   - **Globo (modo Sorteio):** a Stresa tem esfera transparente parada, de 700 mm, em pé, com duas peças coaxiais de barras radiais girando em sentidos opostos num eixo horizontal (patente US6145836A da Ryo-Catteau). A captura é por gravidade: alçapão no fundo, tubo e rampa. As máquinas das transmissões da Caixa têm esse desenho.
@@ -62,7 +66,7 @@ Qualquer janela ou IA que retomar o trabalho:
 | F1 · Dossiê de pesquisa da bola de sorteio | `TASK-RF-024` | concluída em 15/11/2026 |
 | F2 · Bola de sorteio no código | `TASK-RF-025` | concluída em 15/11/2026 |
 | F3 · Inventário e pesquisa de contato entre bolas | `TASK-RF-026` | concluída em 15/11/2026 |
-| F4 · Contato bola–bola geral no solver | `TASK-RF-027` | aguardando F2 e F3 |
+| F4 · Contato bola–bola geral no solver | `TASK-RF-027` | implementada e validada; aguarda Portão 2 |
 | F5 · Calibração do contato da bola de sorteio | `TASK-RF-028` | aguardando F4 |
 | F6 · Globo giratório e modo `--sorteio` | `TASK-RF-029` | aguardando F5 |
 | F7 · Demonstrações | `TASK-RF-030` | aguardando F6 |
@@ -335,7 +339,7 @@ Efeito borboleta (dois globos com uma bola deslocada 1 nm), repetição exata po
 ## Perguntas em aberto para o mantenedor
 
 1. **P1:** respondida em 15/11/2026: D1 a D5 aprovadas.
-2. **P2:** assistir em tempo real é requisito, ou câmera lenta e pré-cálculo bastam? Precisa de resposta antes do plano da F4.
+2. **P2:** respondida em 15/11/2026: **assistir em tempo real é requisito**, com a opção de ativar câmera lenta, como nos outros modos. A F4 mede o custo de CPU com 60 bolas e otimiza o contato até caber no tempo real. Se não couber com fidelidade total, a decisão volta ao mantenedor antes de reduzir fidelidade ou adotar pré-cálculo.
 3. **P3:** respondida em 15/11/2026: o globo de referência é a **Stresa da Ryo-Catteau** (esfera de 700 mm, rotação reversa dupla, até 100 bolas). Isso muda o contrato do globo, que previa um eixo horizontal só; a mudança está proposta no plano da F3 (`TASK-RF-026`) e só entra no contrato depois do Portão 1.
 4. **P4:** modelar o ar dentro do globo? O efeito deve ser pequeno a velocidades de 1 a 3 m/s, e o motor já tem o modelo. Precisa de resposta antes do plano da F6.
 
@@ -364,6 +368,10 @@ O registro do plano dá versão e revisão SHA-256, e `node mentor.mjs plano sta
 | 15/11/2026 | mantenedor e Claude Opus 5.5 | O mantenedor passou o link do caderno; o Claude abriu as citações no Chrome dele. As tabelas de atrito e as afirmações novas sobre bolas de sorteio vêm de relatórios gerados pelo próprio caderno, então continuam fora. O dado da lacrosse vem da tese de Cermik (2017), foi conferido e entrou como medição (0,82 constante de 0,8 a 3,6 m/s). Regra nova no roteiro: excluir os relatórios gerados antes de perguntar ao caderno |
 | 15/11/2026 | mantenedor e Claude Opus 5.5 | Rodada 3: o mantenedor trouxe respostas de outras IAs com busca na web. Entraram, depois de conferidos: a ND049-19 lida inteira (130 ± 20 lbf), a Pierce-Roberts (borracha natural, 2 in, ±0,25 g) e a medição de borracha contra vidro liso (μ cinético de 0,90 a 1,40). Nenhum valor do perfil mudou; o par com policarbonato continua com a F5 |
 | 15/11/2026 | mantenedor | Revisou e aprovou o arquivo 3 (síntese) como base da F2; validação manual da TASK-RF-024 registrada no mentor. O ensaio caseiro antes da F5 segue a decidir |
+| 15/11/2026 | mantenedor e Claude Opus 5.5 | Plano individual da F4 (`TASK-RF-027`, Strict) gravado e apresentado no Portão 1: passo de cena com ilhas de contato, lei do par da Pesquisa 12, ADR DIR-ADR-005-01 e benchmark de CPU com 60 bolas como critério de tempo real |
+| 15/11/2026 | mantenedor | P2 respondida: tempo real é requisito, com câmera lenta opcional como nos outros modos |
+| 15/11/2026 | Claude Opus 5.5 | F4 executada depois de aprovada no Portão 1. Resultados: testes de cena vistos falhando e depois verdes (13), suíte com 163 testes, bola sozinha bit a bit igual e benchmark de 60 bolas a 0,306–0,346 s de CPU por segundo simulado. Correções no caminho: torque do par em duas metades (momento angular) e mola tangencial com a rigidez do pico (pilha). O benchmark passou a usar o leito denso, porque a caixa larga subestimava os contatos. Os gates de debug rodaram num diretório de build separado, porque um link órfão do gate de testes, que estourou os 300 s, travou o `target/debug` |
+| 15/11/2026 | mantenedor | Rodou o benchmark de contato no próprio terminal (razão 0,346, mesmos 40,2 pares em contato), conferiu os modos existentes no 3D e aprovou a F4; validação manual da TASK-RF-027 registrada no mentor |
 | 15/11/2026 | mantenedor e Claude Opus 5.5 | Portão 2 da F2: TASK-RF-025 concluída. A revisão leve registrou dois achados como dívida (ganho por categoria no solver; faixas de rebote repetidas). Mesmos contornos: `core.quotepath=false` e, com autorização, RF-7 de volta para pendente |
 | 15/11/2026 | mantenedor | Aprovou a bola de sorteio no simulador 3D; validação manual da TASK-RF-025 registrada no mentor |
 | 15/11/2026 | mantenedor e Claude Opus 5.5 | F2 executada depois de aprovada no Portão 1:

@@ -119,6 +119,11 @@ pub struct PlaneContact {
     pub max_delta: f64,
     /// Pico de aceleração de retorno na fase de descompressão (em múltiplos de G)
     pub peak_accel_g: f64,
+    /// Força elástica da mola tangencial com histórico, só no passo de cena (TASK-RF-027): a
+    /// bola sozinha usa o atrito por velocidade e deixa este campo em zero.
+    pub tangent_spring_force: DVec3,
+    /// Maior rigidez tangencial deste contato (a mola da cena não amolece na descarga)
+    pub tangent_stiffness: f64,
 }
 
 impl BallCondition {
@@ -1280,13 +1285,14 @@ pub fn step_ground_rolling_and_sleep(
 }
 
 /// Mola não-linear progressiva do contato contínuo, com a rigidez da bola na pressão atual.
-struct ContactSpring {
-    k_eff: f64,
-    exponent: f64,
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct ContactSpring {
+    pub(crate) k_eff: f64,
+    pub(crate) exponent: f64,
 }
 
 impl ContactSpring {
-    fn of(profile: &BallProfile, condition: &BallCondition) -> Self {
+    pub(crate) fn of(profile: &BallProfile, condition: &BallCondition) -> Self {
         let (k_eff, exponent) = match profile.deformation {
             DeformationModel::PneumaticMembrane {
                 k_membrane,
@@ -1326,7 +1332,7 @@ impl ContactSpring {
         clippy::too_many_arguments,
         reason = "estado do contato e da bola que a mola consulta a cada meio micro-passo"
     )]
-    fn force(
+    pub(crate) fn force(
         &self,
         profile: &BallProfile,
         material: &SurfaceMaterial,
@@ -1349,17 +1355,40 @@ impl ContactSpring {
             f_elastic
         } else {
             // Fase de Retorno / Descompressão (impulso de volta)
-            let e_base = compute_effective_cor(profile, cond, material, v_n_imp);
-            let s_max = (max_delta / profile.radius).clamp(0.0, 0.65);
-            let s_excess = (s_max - 0.14).max(0.0);
-            // Quanto mais a bola amassa (s_max), maior o ganho de restituição e aceleração na volta
-            let squash_gain = cond.squash_impulse_boost * (0.25 * s_max + 1.35 * s_excess);
-            let max_cor_cap =
-                (0.96 + 0.25 * (cond.squash_impulse_boost - 0.35).max(0.0)).clamp(0.10, 1.15);
-            let e_return = (e_base + squash_gain * (1.0 - 0.45 * e_base)).clamp(0.05, max_cor_cap);
+            let e_return = return_restitution(profile, cond, material, v_n_imp, max_delta);
             (e_return * e_return) * f_elastic
         }
     }
+
+    /// Rigidez normal linearizada da mola sob a carga normal `f_normal`: n·F/δ, com δ a
+    /// deformação que a lei de potência pede para essa carga. Usa a carga inteira, suporte
+    /// incluído, porque a bola apoiada no piso tem a deformação real que o suporte representa.
+    pub(crate) fn linear_stiffness_for_load(&self, f_normal: f64) -> f64 {
+        if f_normal <= 0.0 || self.k_eff <= 0.0 {
+            return 0.0;
+        }
+        let delta = (f_normal / self.k_eff).powf(1.0 / self.exponent);
+        self.exponent * f_normal / delta.max(1e-12)
+    }
+}
+
+/// Restituição da fase de retorno: o COR efetivo da bola na velocidade de entrada, mais o ganho
+/// de catapulta por amassamento máximo (`delta_max / R`). Extraída de `ContactSpring::force` para
+/// o contato entre bolas aplicar a mesma regra a cada bola do par (TASK-RF-027).
+pub(crate) fn return_restitution(
+    profile: &BallProfile,
+    cond: &BallCondition,
+    material: &SurfaceMaterial,
+    v_n_imp: f64,
+    max_delta: f64,
+) -> f64 {
+    let e_base = compute_effective_cor(profile, cond, material, v_n_imp);
+    let s_max = (max_delta / profile.radius).clamp(0.0, 0.65);
+    let s_excess = (s_max - 0.14).max(0.0);
+    // Quanto mais a bola amassa (s_max), maior o ganho de restituição e aceleração na volta
+    let squash_gain = cond.squash_impulse_boost * (0.25 * s_max + 1.35 * s_excess);
+    let max_cor_cap = (0.96 + 0.25 * (cond.squash_impulse_boost - 0.35).max(0.0)).clamp(0.10, 1.15);
+    (e_base + squash_gain * (1.0 - 0.45 * e_base)).clamp(0.05, max_cor_cap)
 }
 
 /// Corpos que a janela de micro-passos integra junto com a bola (TASK-RF-003).
@@ -1436,7 +1465,6 @@ fn integrate_contacts(
 
     // Compensação do peso estático normal para que a gravidade não roube energia elástica durante os ~9.5 ms
     let g_vec = env.gravity;
-    let support_force = |n: DVec3| (-g_vec.dot(n)).max(0.0) * profile.mass;
 
     // Massa efetiva tangencial da casca esférica para travamento suave sem oscilação (no-slip clamp)
     let m_eff_t = 1.0 / (1.0 / profile.mass + (profile.radius * profile.radius) / profile.inertia);
@@ -1450,82 +1478,26 @@ fn integrate_contacts(
             release_separated_shapes(profile, kin, w.bodies);
         }
 
-        // Um plano vizinho tocado no meio do contato entra com a penetração deste micro-passo.
-        for (idx, plane) in planes.iter().enumerate() {
-            if count == MAX_PLANE_CONTACTS {
-                break;
-            }
-            let touching = profile.radius - (plane.normal.dot(kin.pos) - plane.offset) > 0.0;
-            if touching && !contacts[..count].iter().any(|c| c.plane_idx == idx) {
-                if count == 0 {
-                    condition.chain_peak_approach_speed = 0.0;
-                }
-                contacts[count] = PlaneContact {
-                    plane_idx: idx,
-                    ..Default::default()
-                };
-                count += 1;
-            }
-        }
+        join_touched_planes(profile, kin, condition, planes, &mut contacts, &mut count);
         if let Some(w) = window.as_mut() {
             join_touched_shapes(profile, kin, w.bodies);
         } else if count == 0 {
             break;
         }
 
-        // As somas começam no primeiro contato: com um plano só, a aritmética é a de um contato
-        // isolado, sem o acréscimo de zeros.
-        let mut f_total_0 = DVec3::ZERO;
-        let mut torque_0 = DVec3::ZERO;
-        for (i, contact) in contacts[..count].iter_mut().enumerate() {
-            let plane = &planes[contact.plane_idx];
-            let n = plane.normal;
-            let current_delta = profile.radius - (n.dot(kin.pos) - plane.offset);
-            let v_n = kin.vel.dot(n);
-
-            if v_n < 0.0 {
-                contact.approach_speed = contact.approach_speed.max(-v_n);
-            }
-            let delta_pos = current_delta.max(0.0);
-            contact.max_delta = contact.max_delta.max(delta_pos);
-
-            let f_spring_0 = spring.force(
-                profile,
-                &plane.material,
-                delta_pos,
-                v_n,
-                contact.max_delta,
-                contact.approach_speed.max(0.1),
-                condition,
-            );
-            let f_normal_0 = f_spring_0 + if delta_pos > 0.0 { support_force(n) } else { 0.0 };
-
-            let accel_g = (f_spring_0 / profile.mass) / 9.80665;
-            contact.peak_accel_g = contact.peak_accel_g.max(accel_g);
-
-            let lever_arm_b = -n * profile.radius;
-            let v_ball_contact = kin.vel + kin.omega.cross(lever_arm_b);
-            let v_rel_t = v_ball_contact - n * v_ball_contact.dot(n);
-            let v_t_mag = v_rel_t.length();
-
-            f_tangent[i] = if v_t_mag > 1e-7 {
-                let t_hat = v_rel_t * (1.0 / v_t_mag);
-                let mu_k = 0.5 * (profile.kinetic_friction_base + plane.material.mu_kinetic);
-                let f_coulomb = mu_k * f_normal_0;
-                let f_noslip = (m_eff_t * v_t_mag) / dt_micro;
-                -t_hat * f_coulomb.min(f_noslip)
-            } else {
-                DVec3::ZERO
-            };
-
-            let f_contact = n * f_normal_0 + f_tangent[i];
-            let torque = lever_arm_b.cross(f_contact);
-            (f_total_0, torque_0) = if i == 0 {
-                (f_contact, torque)
-            } else {
-                (f_total_0 + f_contact, torque_0 + torque)
-            };
-        }
+        let (f_total_0, torque_0) = plane_forces_first_half(
+            profile,
+            kin,
+            condition,
+            planes,
+            &mut contacts[..count],
+            &spring,
+            g_vec,
+            m_eff_t,
+            dt_micro,
+            &mut f_tangent,
+            false,
+        );
         let mut a_0 = f_total_0 * (1.0 / profile.mass) + g_vec;
         let mut alpha_0 = torque_0 * (1.0 / profile.inertia);
         if let Some(w) = window.as_mut() {
@@ -1542,31 +1514,19 @@ fn integrate_contacts(
         kin.rot = kin.rot.integrate_angular_velocity(kin.omega, dt_micro);
 
         // Reavalia força normal na nova posição para fechar o integrador simplético Velocity-Verlet
-        let mut f_total_1 = DVec3::ZERO;
-        for (i, contact) in contacts[..count].iter_mut().enumerate() {
-            let plane = &planes[contact.plane_idx];
-            let n = plane.normal;
-            let delta_1 = (profile.radius - (n.dot(kin.pos) - plane.offset)).max(0.0);
-            contact.max_delta = contact.max_delta.max(delta_1);
-
-            let f_spring_1 = spring.force(
-                profile,
-                &plane.material,
-                delta_1,
-                v_half.dot(n),
-                contact.max_delta,
-                contact.approach_speed.max(0.1),
-                condition,
-            );
-            let f_normal_1 = f_spring_1 + if delta_1 > 0.0 { support_force(n) } else { 0.0 };
-            let accel_g_1 = (f_spring_1 / profile.mass) / 9.80665;
-            contact.peak_accel_g = contact.peak_accel_g.max(accel_g_1);
-
-            let f_contact = n * f_normal_1 + f_tangent[i];
-            f_total_1 = if i == 0 { f_contact } else { f_total_1 + f_contact };
-            contact.timer += dt_micro;
-            gpu_deform.register_contact(n, profile.radius, delta_1);
-        }
+        let f_total_1 = plane_forces_second_half(
+            profile,
+            kin,
+            condition,
+            gpu_deform,
+            planes,
+            &mut contacts[..count],
+            &spring,
+            g_vec,
+            v_half,
+            dt_micro,
+            &f_tangent,
+        );
         let mut a_1 = f_total_1 * (1.0 / profile.mass) + g_vec;
         if let Some(w) = window.as_mut() {
             let force = shape_forces_second_half(
@@ -1814,7 +1774,225 @@ fn shape_forces_second_half(
 }
 
 /// Encerra, mantendo a ordem dos demais, os contatos em que a bola já saiu do plano e se afasta.
-fn release_separated_contacts(
+/// Um plano tocado no meio do contato entra com a penetração deste micro-passo. Extraído do
+/// `integrate_contacts` para o passo de cena reaproveitar (TASK-RF-027).
+pub(crate) fn join_touched_planes(
+    profile: &BallProfile,
+    kin: &BallKinematics,
+    condition: &mut BallCondition,
+    planes: &[CollisionPlane],
+    contacts: &mut [PlaneContact; MAX_PLANE_CONTACTS],
+    count: &mut usize,
+) {
+    for (idx, plane) in planes.iter().enumerate() {
+        if *count == MAX_PLANE_CONTACTS {
+            break;
+        }
+        let touching = profile.radius - (plane.normal.dot(kin.pos) - plane.offset) > 0.0;
+        if touching && !contacts[..*count].iter().any(|c| c.plane_idx == idx) {
+            if *count == 0 {
+                condition.chain_peak_approach_speed = 0.0;
+            }
+            contacts[*count] = PlaneContact {
+                plane_idx: idx,
+                ..Default::default()
+            };
+            *count += 1;
+        }
+    }
+}
+
+/// Primeira metade do micro-passo nos planos em contato: força e torque na bola, e a força
+/// tangencial de cada contato guardada para a segunda metade. As somas começam no primeiro
+/// contato: com um plano só, a aritmética é a de um contato isolado, sem o acréscimo de zeros.
+/// Extraído do `integrate_contacts` (TASK-RF-027).
+#[expect(
+    clippy::too_many_arguments,
+    reason = "estado da bola, planos tocados, mola e constantes do micro-passo, como no laço original"
+)]
+pub(crate) fn plane_forces_first_half(
+    profile: &BallProfile,
+    kin: &BallKinematics,
+    condition: &BallCondition,
+    planes: &[CollisionPlane],
+    contacts: &mut [PlaneContact],
+    spring: &ContactSpring,
+    g_vec: DVec3,
+    m_eff_t: f64,
+    dt_micro: f64,
+    f_tangent: &mut [DVec3; MAX_PLANE_CONTACTS],
+    scene_friction: bool,
+) -> (DVec3, DVec3) {
+    let mut f_total_0 = DVec3::ZERO;
+    let mut torque_0 = DVec3::ZERO;
+    for (i, contact) in contacts.iter_mut().enumerate() {
+        let plane = &planes[contact.plane_idx];
+        let n = plane.normal;
+        let current_delta = profile.radius - (n.dot(kin.pos) - plane.offset);
+        let v_n = kin.vel.dot(n);
+
+        if v_n < 0.0 {
+            contact.approach_speed = contact.approach_speed.max(-v_n);
+        }
+        let delta_pos = current_delta.max(0.0);
+        contact.max_delta = contact.max_delta.max(delta_pos);
+
+        let f_spring_0 = spring.force(
+            profile,
+            &plane.material,
+            delta_pos,
+            v_n,
+            contact.max_delta,
+            contact.approach_speed.max(0.1),
+            condition,
+        );
+        let f_normal_0 = f_spring_0 + if delta_pos > 0.0 { support_force(profile, g_vec, n) } else { 0.0 };
+
+        let accel_g = (f_spring_0 / profile.mass) / 9.80665;
+        contact.peak_accel_g = contact.peak_accel_g.max(accel_g);
+
+        let lever_arm_b = -n * profile.radius;
+        let v_ball_contact = kin.vel + kin.omega.cross(lever_arm_b);
+        let v_rel_t = v_ball_contact - n * v_ball_contact.dot(n);
+        let v_t_mag = v_rel_t.length();
+
+        let mut resistance_torque = DVec3::ZERO;
+        f_tangent[i] = if scene_friction {
+            let (f_t, torque) = plane_scene_friction(
+                profile,
+                kin,
+                &plane.material,
+                contact,
+                spring,
+                n,
+                v_rel_t,
+                f_normal_0,
+                m_eff_t,
+                dt_micro,
+            );
+            resistance_torque = torque;
+            f_t
+        } else if v_t_mag > 1e-7 {
+            let t_hat = v_rel_t * (1.0 / v_t_mag);
+            let mu_k = 0.5 * (profile.kinetic_friction_base + plane.material.mu_kinetic);
+            let f_coulomb = mu_k * f_normal_0;
+            let f_noslip = (m_eff_t * v_t_mag) / dt_micro;
+            -t_hat * f_coulomb.min(f_noslip)
+        } else {
+            DVec3::ZERO
+        };
+
+        let f_contact = n * f_normal_0 + f_tangent[i];
+        let torque = if scene_friction {
+            lever_arm_b.cross(f_contact) + resistance_torque
+        } else {
+            lever_arm_b.cross(f_contact)
+        };
+        (f_total_0, torque_0) = if i == 0 {
+            (f_contact, torque)
+        } else {
+            (f_total_0 + f_contact, torque_0 + torque)
+        };
+    }
+    (f_total_0, torque_0)
+}
+
+/// Atrito do plano no passo de cena (TASK-RF-027): a mesma mola tangencial com histórico e o
+/// mesmo freio de rolamento e de pivô do contato entre bolas. O atrito por velocidade da bola
+/// sozinha não segura carga lateral parada: numa pilha, a bola de baixo empurrada pelas de cima
+/// escorregaria alguns centímetros por minuto. Devolve a força tangencial e o torque de freio.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "estado do contato, mola normal e constantes do micro-passo que a lei tangencial usa"
+)]
+fn plane_scene_friction(
+    profile: &BallProfile,
+    kin: &BallKinematics,
+    material: &SurfaceMaterial,
+    contact: &mut PlaneContact,
+    spring: &ContactSpring,
+    n: DVec3,
+    v_rel_t: DVec3,
+    f_normal: f64,
+    m_eff_t: f64,
+    dt_micro: f64,
+) -> (DVec3, DVec3) {
+    let k_lin = spring.linear_stiffness_for_load(f_normal);
+    let mu_k = 0.5 * (profile.kinetic_friction_base + material.mu_kinetic);
+    let f_t = super::ball_contact::tangential_spring_force(
+        &mut contact.tangent_spring_force,
+        &mut contact.tangent_stiffness,
+        n,
+        v_rel_t,
+        super::ball_contact::KT_SOBRE_KN * k_lin,
+        m_eff_t,
+        mu_k * f_normal,
+        dt_micro,
+    );
+    let delta_eq = if k_lin > 0.0 { spring.exponent * f_normal / k_lin } else { 0.0 };
+    let torque = super::ball_contact::rolling_and_pivot_torque(
+        kin.omega,
+        n,
+        f_normal,
+        profile.rolling_resistance_base * material.rolling_resistance_mult,
+        profile.radius,
+        mu_k,
+        (profile.radius * delta_eq).sqrt(),
+        profile.inertia,
+        dt_micro,
+    );
+    (f_t, torque)
+}
+
+/// Segunda metade do micro-passo nos planos em contato: reavalia a força normal na nova posição
+/// para fechar o Velocity-Verlet, reusa a força tangencial da primeira metade e registra a
+/// deformação visual. Extraído do `integrate_contacts` (TASK-RF-027).
+#[expect(
+    clippy::too_many_arguments,
+    reason = "estado da bola, planos tocados, mola e constantes do micro-passo, como no laço original"
+)]
+pub(crate) fn plane_forces_second_half(
+    profile: &BallProfile,
+    kin: &BallKinematics,
+    condition: &BallCondition,
+    gpu_deform: &mut BallGpuDeformation,
+    planes: &[CollisionPlane],
+    contacts: &mut [PlaneContact],
+    spring: &ContactSpring,
+    g_vec: DVec3,
+    v_half: DVec3,
+    dt_micro: f64,
+    f_tangent: &[DVec3; MAX_PLANE_CONTACTS],
+) -> DVec3 {
+    let mut f_total_1 = DVec3::ZERO;
+    for (i, contact) in contacts.iter_mut().enumerate() {
+        let plane = &planes[contact.plane_idx];
+        let n = plane.normal;
+        let delta_1 = (profile.radius - (n.dot(kin.pos) - plane.offset)).max(0.0);
+        contact.max_delta = contact.max_delta.max(delta_1);
+
+        let f_spring_1 = spring.force(
+            profile,
+            &plane.material,
+            delta_1,
+            v_half.dot(n),
+            contact.max_delta,
+            contact.approach_speed.max(0.1),
+            condition,
+        );
+        let f_normal_1 = f_spring_1 + if delta_1 > 0.0 { support_force(profile, g_vec, n) } else { 0.0 };
+        let accel_g_1 = (f_spring_1 / profile.mass) / 9.80665;
+        contact.peak_accel_g = contact.peak_accel_g.max(accel_g_1);
+
+        let f_contact = n * f_normal_1 + f_tangent[i];
+        f_total_1 = if i == 0 { f_contact } else { f_total_1 + f_contact };
+        contact.timer += dt_micro;
+        gpu_deform.register_contact(n, profile.radius, delta_1);
+    }
+    f_total_1
+}
+
+pub(crate) fn release_separated_contacts(
     profile: &BallProfile,
     kin: &mut BallKinematics,
     condition: &mut BallCondition,

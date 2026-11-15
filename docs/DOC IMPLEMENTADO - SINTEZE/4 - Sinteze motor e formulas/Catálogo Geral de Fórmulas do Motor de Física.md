@@ -32,6 +32,7 @@ Este documento serve como mapa de auditoria e referência rápida do motor de f�
    - [E6. Modelos de Instabilidade de Esteira (Knuckleball / Folha Seca)](#e6-modelos-de-instabilidade-de-esteira-knuckleball--folha-seca)
    - [E7. Modelos de Decaimento de Giro no Ar](#e7-modelos-de-decaimento-de-giro-no-ar)
    - [E8. Elasticidade Tangencial e Reversão de Giro (Grip/Overspin)](#e8-elasticidade-tangencial-e-reversão-de-giro-gripoverspin)
+   - [Bloco III: Contato entre Bolas no Passo de Cena](#bloco-iii-contato-entre-bolas-no-passo-de-cena-task-rf-027-dir-adr-005-01) (C1 a C6)
 4. [Matriz de Incidência de Fórmulas por Categoria de Bola](#4-matriz-de-incidência-de-fórmulas-por-categoria-de-bola)
 
 ---
@@ -331,6 +332,58 @@ Determina a taxa $\frac{d\vec{\omega}}{dt}$ pelo atrito viscoso do ar contra a c
   * **Futebol:** $e_t = 0,35$.
   * **Futsal:** $e_t = 0,25$.
   * **Ping-Pong:** $e_t = 0,15$ (desliza quase sem elasticidade na mesa).
+
+---
+
+## Bloco III: Contato entre Bolas no Passo de Cena (TASK-RF-027, DIR-ADR-005-01)
+
+Valem para qualquer par de bolas da cena (`src/physics/scene.rs` e `src/physics/ball_contact.rs`). A bola isolada não passa por elas: segue o `step_single_ball`, bit a bit igual ao de antes. Fundamento na Pesquisa 12 (`docs/Pesquisas/pesquisas-estruturadas/pesquisa-fisica-geral/Pesquisa 12. Contato entre bolas/`).
+
+### C1. Ilhas de contato e micro-passos da cena
+* **Regra:** o par $(i, j)$ entra na ilha quando está em contato ou quando a folga cabe no subpasso:
+  $$d_{ij} - R_i - R_j < (v_i + v_j)\,\Delta t + g\,\Delta t^2 + 1\text{ mm}$$
+  A velocidade de alcance de cada bola sobe até a maior da ilha, e a busca se repete (até 4 passadas). A ilha roda em micro-passos de $\Delta t / \lceil \Delta t / 20\,\mu s \rceil$ (8 a 64), como o contato com planos.
+* **Integração:** Velocity-Verlet na posição e na velocidade; no giro, o torque da força do par entra em duas metades:
+  $$\vec\omega \mathrel{+}= \frac{\vec\tau_0 + \vec\tau_1}{2I}\Delta t$$
+  Assim, o momento angular orbital mais o de giro se conserva até a terceira ordem do micro-passo.
+* **Nome no Código:** `BallScene::formar_ilhas`, `BallScene::integrar_ilha`.
+* **Classificação:** **Completa** para até 100 bolas (fase larga de todos os pares).
+
+### C2. Força normal do par (Hertz composto, duas fases)
+* **Fórmula Matemática:** cada bola tem a lei calibrada contra plano rígido, $F = k_i\,\delta^{n_i}(1 + 1{,}6s + 4{,}5s^2)$. A flexibilidade de cada uma é $c_i = R_i^{\,n_i-1}/k_i$ (para $n = 1{,}5$, $c_i = 3/(4E^*_i)$), e o par vale:
+  $$K = \frac{R^{*\,(n-1)}}{c_1 + c_2},\quad R^* = \frac{R_1R_2}{R_1+R_2},\quad n = \frac{n_1+n_2}{2}$$
+  $$\delta_i = \delta\,\frac{c_i}{c_1+c_2},\qquad s = \frac{c_1\,\delta_1/R_1 + c_2\,\delta_2/R_2}{c_1+c_2}$$
+  $$F_n = \begin{cases} K\delta^n(1+1{,}6s+4{,}5s^2) & \text{aproximando} \\ e^2\,K\delta^n(1+1{,}6s+4{,}5s^2) & \text{separando}\end{cases}$$
+  Duas bolas iguais dão $K = k/2^n$; com $n = 1{,}5$ é exatamente Hertz com $E^*_{par} = E^*/2$ e $R^* = R/2$.
+* **Nome no Código:** `PairSpring`, `pair_forces_first_half`, `pair_force_second_half`.
+* **Classificação:** **Completa** para $n = 1{,}5$ (Hertz); para os outros expoentes a média de $n$ é aproximação declarada.
+
+### C3. Restituição do par
+* **Fórmula Matemática:** cada bola devolve a fração $e_i^2$ da energia que guardou, e a energia se divide como a deformação:
+  $$e^2 = \frac{c_1 e_1^2 + c_2 e_2^2}{c_1 + c_2}$$
+  com $e_i$ = `return_restitution` (o COR efetivo da bola na velocidade de entrada, mais o ganho por amassamento da parte $\delta_i/R_i$), superfície neutra.
+* **Classificação:** **Completa** para perfis iguais; **hipótese** para perfis diferentes (Pesquisa 12, G5), a calibrar na F5.
+
+### C4. Atrito tangencial com histórico (Mindlin linearizado, Coulomb)
+* **Fórmula Matemática:** mola incremental por par, girada para o plano tangente atual:
+  $$\vec F_{el} \leftarrow \vec F_{el} - k_t\,\vec v_t\,\Delta t_\mu,\qquad k_t = \tfrac{2}{3}\max_{\text{contato}}\frac{dF_n}{d\delta}$$
+  $$\vec F_t = \vec F_{el} - 2\zeta\sqrt{m_t k_t}\,\vec v_t,\qquad \|\vec F_t\| \le \mu F_n,\quad \mu = \tfrac{\mu_1+\mu_2}{2}$$
+  Com $\zeta = 0{,}5$ e $k_t \le m_t(0{,}3/\Delta t_\mu)^2$ (estabilidade). A rigidez acompanha o pico do contato e não desce na descarga: a mola não cria energia e não perde força com a vibração mínima da pilha em repouso.
+* **Nos planos, dentro da ilha:** a mesma mola, com $k_n$ tirado da carga normal inteira (suporte incluído): $\delta_{eq} = (F_n/k)^{1/n}$, $k_n = nF_n/\delta_{eq}$. A bola sozinha mantém o atrito por velocidade de U11.
+* **Nome no Código:** `tangential_spring_force`, `plane_scene_friction`.
+* **Classificação:** **Completa** (Cundall–Strack/Mindlin com a rigidez do pico).
+
+### C5. Freio de rolamento e de pivô
+* **Fórmula Matemática:** sobre o giro relativo $\vec\omega_{rel}$, decomposto em rolamento (no plano tangente) e pivô (na normal):
+  $$\tau_{rol} = c_{rr}F_nR^*,\qquad \tau_{piv} = \tfrac{3\pi}{16}\mu F_n a,\quad a = \sqrt{R^*\delta}$$
+  Cada parcela é limitada a $I_{ef}\|\vec\omega\|/\Delta t_\mu$, para nunca inverter o giro. É um binário puro (igual e oposto nas duas bolas).
+* **Nome no Código:** `rolling_and_pivot_torque`.
+* **Classificação:** **Completa** (tipo A de Ai et al. 2011).
+
+### C6. Repouso por grupo
+* **Regra:** a ilha em que toda bola fica abaixo de 0,01 m/s (linear e de giro na superfície) por 0,5 s dorme inteira, com velocidade zerada; acorda quando outra bola chega ao alcance ou é mexida de fora (`BallScene::wake`).
+* **Nome no Código:** `BallScene::atualizar_repouso`.
+* **Classificação:** **Completa**.
 
 ---
 
