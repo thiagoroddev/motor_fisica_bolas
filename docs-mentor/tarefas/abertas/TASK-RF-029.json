@@ -1,0 +1,51 @@
+{
+  "id": "TASK-RF-029",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Globo giratório, captura das bolas e modo --sorteio",
+  "fatia_de": "TASK-RF-023",
+  "estado": "aberta",
+  "cerimonia": "Strict",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "G",
+    "ia": "G"
+  },
+  "depende_de": [
+    "TASK-RF-028"
+  ],
+  "ordem_motivo": "Os dados da bola (F1) alimentam o perfil (F2) e a pesquisa de contato (F3); o contato entre bolas (F4) precisa do perfil e da lei de contato; a calibração (F5) precisa do contato; o globo (F6) precisa do contato calibrado; as demonstrações (F7) usam o modo pronto.",
+  "fila": "reserva",
+  "ordem": null,
+  "origem": "RF-7",
+  "requisitos": [
+    "RF-7"
+  ],
+  "sem_requisito_motivo": null,
+  "criada_em": "15/11/26 07:07",
+  "iniciada_em": null,
+  "commit_base": null,
+  "concluida_em": null,
+  "plano": {
+    "muda": [],
+    "criterios_aceite": [],
+    "impacto": null,
+    "riscos": [],
+    "dependencias_novas": [],
+    "proporcionalidade": null
+  },
+  "gates": {},
+  "achados": [],
+  "validacao": "nao_requer",
+  "validado_em": null,
+  "validacao_motivo": null,
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": null
+}

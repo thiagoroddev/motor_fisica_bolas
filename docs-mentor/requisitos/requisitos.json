@@ -153,5 +153,25 @@
     "criado_em": "12/11/26 12:02",
     "implementado_em": "12/11/26 21:24",
     "pendente_de_validacao": false
+  },
+  {
+    "id": "RF-7",
+    "tipo": "RF",
+    "enunciado": "Simulador de sorteio de alta fidelidade: globo giratório com 60 bolas de borracha maciça sob o solver próprio",
+    "historia": null,
+    "prioridade": "importante",
+    "status": "pendente",
+    "criterios_aceite": [
+      "cargo run -- --sorteio abre um globo giratório com 60 bolas de 66 g e 50 mm que se misturam e são capturadas uma a uma",
+      "o contato entre bolas e com o globo é contínuo e viscoelástico no solver próprio, conserva momento e não cria energia, provado por teste",
+      "a mesma semente repete o sorteio bit a bit na mesma plataforma e no mesmo binário",
+      "a bola de sorteio tem dossiê de pesquisa, perfil canônico e ficha técnica de auditoria como as outras bolas",
+      "os modos e testes existentes continuam passando"
+    ],
+    "tarefas": [],
+    "adr": null,
+    "criado_em": "15/11/26 07:07",
+    "implementado_em": null,
+    "pendente_de_validacao": false
   }
 ]

@@ -14,5 +14,13 @@
     "sha256": "a953ba855ee2159453fbb864b21c0d09f998932f1a6416ad30f00f04cd54844f",
     "secao": null,
     "registrado_em": "31/10/26"
+  },
+  {
+    "id": "PLAN-2026-11-15--simulador-de-sorte",
+    "titulo": "Simulador de sorteio de alta fidelidade",
+    "arquivo": "docs-mentor/rascunhos/planejamentos/2026-11-15--simulador-de-sorteio-de-alta-fidelidade.md",
+    "sha256": "6f9fe21dc7c708836b284feca38937883638f804737abceb4f3950e92fc61c3a",
+    "secao": null,
+    "registrado_em": "15/11/26"
   }
 ]

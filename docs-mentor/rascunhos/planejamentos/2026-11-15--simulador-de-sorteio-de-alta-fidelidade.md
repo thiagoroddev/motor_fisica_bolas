@@ -1,0 +1,335 @@
+# Simulador de sorteio de alta fidelidade
+
+Rascunho aberto em 15/11/26 06:54.
+
+> Rascunho nao e tarefa: sem gate, sem criterio de aceite, fora da fila.
+> Sai daqui de quatro jeitos: requisito · ADR · tarefa · descartado com uma linha.
+
+## Como usar este arquivo
+
+Este arquivo é a fonte única do épico enquanto ele não estiver cadastrado no mentor. Depois do cadastro, cada fatia ganha o próprio plano individual em `docs-mentor/tarefas/`, e este arquivo continua mandando na direção, nas decisões e na ordem.
+
+Qualquer janela ou IA que retomar o trabalho:
+
+1. Lê o `AGENTS.md` (portões e regra de ouro) e este arquivo inteiro antes de agir.
+2. Confere o **Estado atual** e começa só pela fatia marcada como próxima.
+3. Carrega as habilidades listadas para a fatia (seção Habilidades).
+4. Não pula fatia, não começa fatia sem plano individual aprovado no Portão 1 e não muda decisão aprovada sem nova aprovação.
+5. Ao encerrar a sessão, atualiza o **Estado atual** e acrescenta uma linha no **Histórico de revisões**: o que mudou, por quê e quem (pessoa ou modelo). Nunca reescreve o passado como se o imprevisto tivesse sido previsto.
+6. Separa sempre medição, dado de fabricante, valor derivado e hipótese.
+7. Depois de editar este arquivo, atualiza a revisão registrada no mentor, senão o épico aponta para uma versão velha:
+   `node mentor.mjs plano registrar --arquivo docs-mentor/rascunhos/planejamentos/2026-11-15--simulador-de-sorteio-de-alta-fidelidade.md --titulo "Simulador de sorteio de alta fidelidade"` e
+   `node mentor.mjs task vincular-plano TASK-RF-023 PLAN-2026-11-15--simulador-de-sorte`.
+   Conferência sem alterar nada: `node mentor.mjs plano status PLAN-2026-11-15--simulador-de-sorte`.
+
+## Estado atual
+
+- **Fase:** épico aprovado e cadastrado em 15/11/2026 (decisões D1 a D5); nenhuma fatia em execução.
+- **Próximo passo:** plano individual da F1 (`TASK-RF-024`), apresentado no Portão 1 antes de executar. Para trazê-la ao ciclo: `node mentor.mjs task puxar TASK-RF-024`.
+- **Em aberto:** as perguntas P2 a P4, cada uma antes da fatia indicada nela.
+- **Nenhum código alterado.**
+
+| Fatia | Tarefa | Situação |
+|---|---|---|
+| Épico | `TASK-RF-023` | aberto, na reserva |
+| F1 · Dossiê de pesquisa da bola de sorteio | `TASK-RF-024` | próxima: falta o plano individual |
+| F2 · Bola de sorteio no código | `TASK-RF-025` | aguardando F1 |
+| F3 · Inventário e pesquisa de contato entre bolas | `TASK-RF-026` | aguardando F1 |
+| F4 · Contato bola–bola geral no solver | `TASK-RF-027` | aguardando F2 e F3 |
+| F5 · Calibração do contato da bola de sorteio | `TASK-RF-028` | aguardando F4 |
+| F6 · Globo giratório e modo `--sorteio` | `TASK-RF-029` | aguardando F5 |
+| F7 · Demonstrações | `TASK-RF-030` | aguardando F6 |
+
+## Pedido original
+
+> "primeiro quero criar um simulador alta fidelidade nesse projeto de bolas, do sorteio. Tem que criar um ficha da bola do sorteio, igual as outras tem, em markdown primeiro, com os dados necessários. Depois pode-se criar a bola no codigo, só depois desenvover a fisica de contato entre bolas geral e especifico dessa, pesquisando antes se o que tem não for suficiente."
+
+> "crie um arquivo de planejamento do epico, em markdown, que vai mante a consistencia disso mesmo entra janelas e IAs diferentes."
+
+> "isso não é do projeto da mega sena, vai ajudar, mas é do projeto de fisica de bolas."
+
+## Objetivo
+
+Um modo do motor que simula, em alta fidelidade física, um sorteio por globo giratório com 60 bolas numeradas de borracha maciça: as bolas se misturam, batem umas nas outras e no globo, e uma é capturada por vez. É demonstração, não réplica. O resultado de um sorteio real não pode ser reproduzido, porque o sistema é caótico, mas o mecanismo físico pode.
+
+**Problema canônico:** escoamento granular em tambor rotativo (*rotating drum*), simulado pelo método dos elementos discretos (DEM, Cundall e Strack, 1979), com contato esfera–esfera viscoelástico (Hertz com amortecimento Hunt–Crossley), atrito tangencial com giro e sensibilidade às condições iniciais.
+
+**Fora do escopo deste épico:**
+- o projeto de análise de loterias e qualquer estatística de resultados reais. Ele pode usar o simulador no futuro, mas nenhuma decisão daqui depende dele;
+- versão para navegador (WASM), modelo simplificado para milhares de sorteios em lote e gravação de trajetórias para outros programas;
+- identidade visual da Caixa ou de qualquer loteria real;
+- extração do núcleo `src/physics/` para um crate separado (decisão própria, se um dia for necessária).
+
+## Hipótese do épico
+
+Estender o solver próprio com contato contínuo esfera–esfera entre várias bolas e com uma casca esférica giratória permitirá simular 60 bolas de 66 g e 50 mm se misturando num globo. A simulação deve conservar o momento, não ganhar energia além da tolerância declarada, repetir-se exatamente com a mesma semente e ter custo medido que permita assisti-la.
+
+## Sinal de desvio
+
+Rever a direção antes de seguir para a F5 se, na F4:
+- uma pilha de bolas em repouso não ficar estável (tremor ou ganho de energia) com o passo de 240 Hz × 4 subpassos e os micro-passos de contato;
+- o custo medido para 60 bolas ficar tão alto que nem a câmera lenta torne o modo assistível (o alvo de desempenho é a pergunta P2);
+- algum modo existente mudar de comportamento (qualquer teste atual quebrar).
+
+## Decisões
+
+| ID | Decisão | Estado |
+|---|---|---|
+| D1 | Ordem dos documentos da bola | aprovada em 15/11/2026 |
+| D2 | Onde o simulador vive | aprovada em 15/11/2026 |
+| D3 | Contato bola–bola no solver próprio, por penalidade viscoelástica | aprovada em 15/11/2026; vira ADR na F4 |
+| D4 | Contato geral para qualquer par de perfis; calibração específica para a bola de sorteio | aprovada em 15/11/2026 |
+| D5 | Determinismo por semente na mesma plataforma e no mesmo binário | aprovada em 15/11/2026 |
+
+**D1 · Ordem dos documentos da bola.** O pedido é uma ficha em markdown primeiro, com os dados necessários. O roteiro do projeto (`ball-lifecycle-engineer`) manda criar a *Ficha técnica e auditoria no código* por último, porque a função dela é espelhar o que foi validado no código. As duas coisas se conciliam assim:
+- **Primeiro (F1):** o dossiê de pesquisa em `docs/Pesquisas/pesquisas-estruturadas/pesquisa-bolas/bola-de-sorteio/`, nos quatro arquivos padrão das outras bolas. O arquivo 3 (*Síntese em uma única bola*) é a ficha de dados antes do código: cada campo do perfil com valor, faixa, situação e fonte.
+- **Depois do código (F2):** a estrutura tripartite em `docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/<N> - Bola de Sorteio/`, com a ficha técnica de auditoria por último. `<N>` é o próximo número livre na hora da F2 (hoje seria 10).
+- **Descartado:** escrever a ficha de auditoria antes e reescrevê-la no fim. Ela documentaria valores não validados como se estivessem no código, contra o roteiro.
+
+**D2 · Onde vive.** Modo novo no produto, `cargo run -- --sorteio`, num módulo próprio (`src/sorteio/`) que reaproveita `src/physics/`, como `--carrinho`, `--falta` e `--desafio`.
+- Descartado: laboratório descartável (o simulador é para continuar usando) e binário ou crate separado (exigiria reorganizar o crate, fora do escopo).
+
+**D3 · Contato bola–bola no solver próprio.** Mesma família do contato com planos e corpos: força por penalidade viscoelástica (lei de potência ou Hertz, com amortecimento Hunt–Crossley), atrito de Coulomb regularizado com giro, e reação igual e oposta nas duas bolas nos mesmos micro-passos. É uma mudança de arquitetura, porque o passo deixa de ser por bola e passa a ser da cena inteira. Por isso vira ADR em cerimônia Strict, estendendo a DIR-ADR-003-01.
+
+| Prática | Situação |
+|---|---|
+| Penalidade viscoelástica contínua (DEM "macio") | Recomendada: tempo de contato emergente, igual ao resto do motor |
+| Impulsos sequenciais (estilo Box2D e Bullet) | Descartada: fixa o tempo de contato, que é o diferencial do projeto |
+| Contato rígido com problema de complementaridade (LCP) | Descartada: custo alto e perde a deformação |
+| Rapier ou Avian | Descartada pela DIR-ADR-003-01: duas autoridades sobre a bola |
+| Códigos DEM prontos (LIGGGHTS, Yade, MercuryDPM) | Fora do motor; servem só como referência de validação, se precisar |
+
+**D4 · Geral e específico.** O contato bola–bola funciona para qualquer par de perfis, combinando os materiais como a Pesquisa 6 faz para bola e superfície. A F5 calibra o caso específico: bola de sorteio contra bola de sorteio e contra o globo.
+
+**D5 · Determinismo.** A mesma semente, na mesma plataforma e no mesmo binário, dá o mesmo sorteio bit a bit, provado por teste. Toda aleatoriedade vem de uma semente registrada; o padrão já existe no Xorshift64* de `BallCondition::rng_state`. Igualdade entre plataformas diferentes não é exigida: a compatibilidade declarada do projeto é Linux Ubuntu x86_64.
+
+## Contrato entre fatias
+
+- **Unidades e precisão:** SI, física em `f64`, `f32` só na interpolação visual; nenhum `Vec` alocado no laço de subpassos (decisões irreversíveis do contexto).
+- **Passo:** 240 Hz com 4 subpassos, como os outros modos; micro-passos de contato na ordem de 20 µs, como hoje em `integrate_contacts`.
+- **Bola:** perfil canônico no padrão `CANONICAL_*`, com variante em `BallCategory`; o nome é definido no plano da F2.
+- **Globo:** casca esférica de policarbonato girando em torno de um eixo horizontal. Diâmetro, rotação, tempo de mistura e captura são parâmetros, não constantes escondidas.
+- **Física só no solver próprio** (DIR-ADR-003-01). Nenhuma dependência nova sem aprovação própria.
+- **Telemetria mínima:** energia total, momento linear e angular, contatos por passo, tempo de CPU por segundo simulado e bolas capturadas.
+- **Modos existentes intactos:** todo teste atual continua passando em todas as fatias.
+- **Nomes de arquivo sem `:`**, que o Windows não aceita (ver o commit `2822e30`).
+
+## Dados já levantados sobre a bola
+
+Levantados em 15/11/2026, em notícias e notas da Caixa sobre o globo da Mega-Sena, adotado como referência física. Nenhum destes valores foi medido pelo projeto.
+
+| Dado | Valor | Situação | Fonte |
+|---|---|---|---|
+| Material | borracha maciça | declarado pela Caixa | Times Brasil; Itatiaia; Gazeta SP |
+| Massa | 66 g | declarado, sem tolerância | idem |
+| Diâmetro | 50 mm (R = 25 mm) | declarado, sem tolerância | idem |
+| Densidade | cerca de 1,01 g/cm³ | derivado de massa e diâmetro | cálculo |
+| Área frontal | 1,963 × 10⁻³ m² | derivado | cálculo |
+| Inércia | 1,65 × 10⁻⁵ kg·m² (α = 0,4) | derivado, supondo esfera homogênea | cálculo |
+| Quantidade | 60 bolas, de 01 a 60, num globo único | declarado | globo único desde o concurso 1.140 (31/12/2009); antes, duas esferas |
+| Cores | 10 cores pelo algarismo final, 6 bolas por cor | imprensa, incompleto: finais 2, 3 e 4 sem cor confirmada | NSC Total |
+| Globo | policarbonato | imprensa, a confirmar | Olhar Digital (texto com imagens geradas por IA) |
+| Aferição | periódica, por instituto de metrologia contratado | declarado pela Caixa | Times Brasil |
+
+**Fabricante de referência (Ryo-Catteau, França), enviado pelo mantenedor em 15/11/2026:**
+
+| Dado | Valor | Situação | Fonte |
+|---|---|---|---|
+| Bolas maciças | borracha natural maciça, com números ou símbolos vulcanizados | fabricante | Ryo-Catteau, página de bolas |
+| Bolas compostas | envelope externo de borracha natural maciça, com números vulcanizados | fabricante | idem |
+| Diâmetros oferecidos | 33, 40, 50, 70 e 83 mm; a tabela marca 50 mm como "Multi" e 70 e 83 mm como "Mono", sem definir os termos | fabricante | idem |
+| Certificação | logotipos de Bureau Veritas, World Lottery Association, CIBELA e The European Lotteries, sem norma ou ensaio detalhado | fabricante | idem |
+| Máquina Stresa | esfera de 700 mm, mistura por "rotação reversa dupla", até 100 bolas | fabricante | Ryo-Catteau, página da Stresa |
+
+A página não informa massa, tolerâncias, dureza nem densidade das bolas, nem o mecanismo de captura, a velocidade de rotação ou o tempo de mistura da Stresa. Não há confirmação de que a Caixa use bolas ou máquinas da Ryo-Catteau; a bola maciça de borracha natural de 50 mm é compatível com o que a Caixa declara.
+
+**Desconhecido, a levantar na F1 e na F3:**
+- restituição em função da velocidade, rigidez e tempo de contato;
+- dureza Shore A e composição exata da borracha (o fabricante de referência diz só borracha natural);
+- atrito borracha–borracha e borracha–policarbonato, resistência ao rolamento e frenagem de giro;
+- tolerâncias de fabricação;
+- diâmetro do globo, velocidade e sentido de rotação, tempo de mistura, pás ou relevos internos e mecanismo de captura. Há vídeos de sorteios gravados no canal oficial da Caixa no YouTube.
+
+Fontes:
+- Times Brasil: https://timesbrasil.com.br/brasil/mega-da-virada-caixa-esclarece-o-mito-da-bolinha-mais-leve/
+- Itatiaia: https://www.itatiaia.com.br/brasil/mega-da-virada-bolinhas-do-sorteio-tem-pesos-diferentes-caixa-se-posiciona-sobre-polemica/
+- Gazeta SP: https://www.gazetasp.com.br/cotidiano/mega-da-virada-se-aproxima-e-caixa-alerta-para-fake-news-sobre-loteria/
+- NSC Total: https://www.nsctotal.com.br/?p=7349148
+- Olhar Digital: https://olhardigital.com.br/2026/03/26/curiosidades/a-tecnologia-de-seguranca-que-protege-o-sorteio-da-mega-sena-contra-qualquer-tipo-de-fraude/
+- Método de duas esferas até 2009: https://core.ac.uk/download/230338319.pdf
+- Ryo-Catteau, bolas: https://www.ryo-catteau.com/pt/bolas.htm
+- Ryo-Catteau, máquina Stresa: https://www.ryo-catteau.com/pt/stresa.htm
+
+## Evidência do motor
+
+Avaliação de 15/11/2026, no commit `2822e30`.
+
+- **Núcleo independente do Bevy:** `src/physics/` usa só a biblioteca padrão e a matemática própria em `f64` de `math.rs`. O MuJoCo aparece só em `physics/biomecanica.rs`.
+- **Uma bola por vez:** `step_single_ball` e `step_ball_with_bodies` recebem uma bola, sem acesso às outras. Todos os modos têm uma bola.
+- **Peças sem uso:** `analytical_toi_sphere_sphere` e `SpatialHashGrid` existem em `solver.rs`, mas nada os chama.
+- **Superfícies:** planos infinitos (`CollisionPlane`) e caixas arredondadas convexas (`RoundedBox`). Os corpos só se movem no plano do piso (x, z e guinada). `ShapeMotion` já soma o movimento da superfície no contato.
+- **Contatos por bola:** no máximo 4 com planos (`MAX_PLANE_CONTACTS`).
+- **Micro-passos:** `n_sub = ceil(dt / 20 µs)`, limitado entre 8 e 64, em `integrate_contacts`.
+- **Modelo mais próximo da bola de sorteio:** o perfil `CANONICAL_SUPERBALL` (esfera maciça, `NonPressurized`, `ElastomerPowerLaw`).
+- **Testes:** cerca de 70 no núcleo, incluindo varreduras que provam que nenhuma colisão cria energia.
+- **Desempenho não medido:** o Rust não está instalado no Windows nem no WSL da máquina usada nesta avaliação. Estimativa grosseira: com as bolas quase sempre em contato, 60 bolas × cerca de 50 mil micro-passos por segundo dão perto de 3 milhões de passos de bola por segundo simulado, mais os pares.
+
+## Fatias, planejamento em ondas
+
+A ordem segue o pedido do mantenedor: dados da bola, depois a bola no código, depois o contato entre bolas. Só a F1 está detalhada. As outras são resultados esperados e recebem plano individual, arquivo por arquivo, antes de entrar no ciclo.
+
+Ordem: F1 → (F2 e F3) → F4 → F5 → F6 → F7. F2 e F3 podem correr em paralelo, uma em código e a outra só em pesquisa, seguindo `.mentor/processos/trabalho-paralelo.md`.
+
+### F1 · Dossiê de pesquisa da bola de sorteio
+
+Sem código. Cria a pasta `docs/Pesquisas/pesquisas-estruturadas/pesquisa-bolas/bola-de-sorteio/` no mesmo padrão da `superball/`:
+
+| Arquivo | Conteúdo |
+|---|---|
+| `processo de pesquisa - bola de sorteio.md` | As perguntas de cada etapa, adaptadas do processo da Super Ball, para fazer a qualquer IA ou fonte |
+| `1. Levantamento de características estáticas - bola de sorteio.md` | Bolas de sorteio reais (Caixa e fabricantes como a Ryo-Catteau) e borrachas maciças comparáveis: massa, diâmetro, densidade, composição, dureza Shore A, homogeneidade e inércia |
+| `2. Levantamento de movimento e comportamento físico - bola de sorteio.md` | Ensaios com esferas maciças de borracha de 40 a 60 mm: restituição por velocidade, tempo de contato, rigidez, atrito com borracha e com policarbonato, rolamento e giro |
+| `3. Síntese em uma única bola de sorteio.md` | A ficha de dados antes do código: cada campo de `BallProfile` com valor, faixa, situação e fonte |
+| `4. Funções e variáveis para o motor de física - bola de sorteio.md` | Como cada valor entra nas funções do motor, no formato do arquivo 4 da Super Ball |
+
+**Critérios de aceite:**
+1. Todo campo de `BallProfile` tem valor no arquivo 3, com situação (medido, fabricante, derivado ou hipótese a calibrar) e fonte.
+2. Valores de fabricantes ou tamanhos diferentes não são misturados nem transferidos sem aviso.
+3. As lacunas ficam listadas como perguntas em aberto.
+4. `git diff --stat -- src` vazio.
+
+**Esforço preliminar H/IA:** M/M.
+
+### F2 · Bola de sorteio no código
+
+Segue o inventário do `ball-lifecycle-engineer`: perfil em `profile.rs`, suíte headless em `ai_calibration.rs`, teste em `physics/mod.rs`, material, flag e telemetria em `main.rs`, e o `README.md`. Só a bola sozinha: queda, quique, rolamento e paredes. Como não há norma de federação para bola de sorteio, os alvos dos testes vêm da F1 e são declarados como tal. Termina com a estrutura tripartite, com a ficha técnica de auditoria por último.
+
+**Esforço preliminar H/IA:** M/M.
+
+### F3 · Inventário e pesquisa de contato entre bolas
+
+Primeiro confere o que já existe; só pesquisa o que faltar.
+- **Já existe:** Pesquisa 3 (Hertz esfera–esfera e Hunt–Crossley), P51 e P52 (duas bolas alinhadas: Cross 2007; Berdeni, Champneys e Szalai 2015), Pesquisa 6 (combinação de materiais), Pesquisa 10 (CCD) e Pesquisa 11 (passo e estabilidade).
+- **Lacunas prováveis:** atrito tangencial entre duas esferas que giram; vários contatos simultâneos e pilhas em repouso; parâmetros borracha–borracha; regimes do tambor rotativo pelo número de Froude (rolamento, cascata, catarata, centrifugação); mistura e captura.
+- **Onde vai:** a física geral em `pesquisa-fisica-geral/`, como a próxima pesquisa numerada; o globo e a captura em `pesquisa-modos/Sorteio/`, conforme a decisão de 21/10/2026 sobre pesquisas por modo de jogo.
+- **Saída:** a lei de contato escolhida e os casos de validação com dados experimentais para a F4.
+
+**Esforço preliminar H/IA:** M/M.
+
+### F4 · Contato bola–bola geral no solver
+
+Passo de cena para N bolas; contato contínuo esfera–esfera com atrito, giro e reação nas duas bolas; vários contatos por bola; a ADR da D3. Até cerca de 100 bolas, testar todos os pares basta (1.770 pares para 60 bolas); `SpatialHashGrid` fica para N maior. O caminho de uma bola sozinha não muda.
+
+**Testes esperados:** conservação de momento; varredura sem ganho de energia; duas bolas alinhadas contra os dados da P51; pilha em repouso estável; determinismo bit a bit; custo de CPU medido com 60 bolas.
+
+**Esforço preliminar H/IA:** G/G.
+
+### F5 · Calibração do contato da bola de sorteio
+
+Bola de sorteio contra bola de sorteio e contra policarbonato, com os dados da F1 e da F3, e atualização da ficha técnica e do registro de alterações da bola.
+
+**Esforço preliminar H/IA:** M/M.
+
+### F6 · Globo giratório e modo `--sorteio`
+
+Casca esférica interna (forma côncava nova), giro em torno de eixo horizontal (corpo cinemático em 3D, além dos corpos planos de hoje), mecanismo de captura, câmera, HUD e telemetria. Pode precisar ser dividida em duas tarefas.
+
+**Esforço preliminar H/IA:** G/G.
+
+### F7 · Demonstrações
+
+Efeito borboleta (dois globos com uma bola deslocada 1 nm), repetição exata por semente, bola com massa alterada e tempo de mistura até a uniformidade.
+
+**Esforço preliminar H/IA:** M/M.
+
+## Riscos
+
+- **Custo de CPU:** contato quase permanente com micro-passos de 20 µs. Medir na F4 antes de investir no globo.
+- **Pilhas instáveis:** tremor e ganho de energia são o defeito clássico do contato por penalidade; os testes da F4 prendem isso.
+- **Dados da bola:** quase nada é medido; muitos parâmetros vão nascer como hipótese a calibrar.
+- **Regressão:** a F4 mexe em `solver.rs` (3.219 linhas), que serve a todos os modos. O caminho de uma bola fica intacto e a suíte inteira roda.
+- **Ambiente:** sem Rust na máquina Windows usada em 15/11/2026; as fatias com código rodam onde o projeto compila.
+
+## Achados fora do escopo (AGENTS.md §6)
+
+- **Requisito contradito pelo código:** o contexto declara a meta de portabilidade "Rust puro com Bevy sem bindings nativos externos em C/C++", mas `mujoco-rs` é um binding de C. A decidir fora deste épico.
+- **`target/` versionado:** 141 arquivos de saída de compilação estão no Git.
+
+## Decisões aplicáveis
+
+- **DIR-ADR-003-01** (contato no solver próprio): cumprida, e estendida pela ADR da D3.
+- **Pesquisas por modo de jogo** (21/10/2026): o dossiê da bola fica em `pesquisa-bolas/`; o globo e a captura, em `pesquisa-modos/Sorteio/`.
+- **Bevy 0.20 estável:** sem crates novas.
+- **Decisões irreversíveis do contexto:** física em `f64`; nenhum `Vec` alocado no laço de subpassos.
+
+## Reuso
+
+- **Existentes:** `step_ball_with_bodies`, `integrate_contacts`, `ShapeMotion`, `RoundedBox`, `ContactBody`, `analytical_toi_sphere_sphere`, `SpatialHashGrid`, o modelo `ElastomerPowerLaw` do `CANONICAL_SUPERBALL`, a suíte de `ai_calibration.rs`, as varreduras de energia de `solver.rs`, o padrão dos modos `--carrinho`, `--falta` e `--desafio`, e o processo de pesquisa da `superball/`.
+- **Novos:** a pasta de pesquisa da bola (F1), o perfil (F2), a pesquisa de contato e a de modo (F3), a ADR e o passo de cena (F4) e o módulo `src/sorteio/` (F6).
+
+## Habilidades
+
+| Fatia | Habilidades |
+|---|---|
+| F1, F3 | `pesquisa-tecnica-de-jogos` |
+| F2, F5 | `ball-lifecycle-engineer`, `bevy-ball-physics`, `physics-test-validator` |
+| F4 | `bevy-ball-physics`, `physics-test-validator`, `test-design` |
+| F6 | `port-oop-to-bevy-ecs`, `bevy-ball-physics`, `ui-design` |
+| Planejamento de cada fatia | `planejamento` |
+
+## Avaliação do épico
+
+| | Tamanho | Complexidade | Dimensão dominante | Perfil | Effort |
+|---|---|---|---|---|---|
+| Planejamento | G | Alta | incerteza (dados da bola e do globo) | avançado | alto |
+| Execução | XG, dividido em 7 fatias | Muito alta | profundidade de raciocínio (contato multi-corpo estável) | avançado | alto |
+
+**Proporcionalidade:** pediram a ficha da bola, a bola no código, o contato entre bolas e um arquivo de planejamento. Proponho este rascunho e um épico de 7 fatias, das quais só a F1 está detalhada. É do tamanho do pedido porque o objetivo declarado é o simulador completo; F6 e F7 aparecem só como resultado esperado, sem autorização de execução.
+
+## Discordância
+
+- **O que eu faria diferente:** a ordem "ficha primeiro", ajustada na D1; e medir o custo do contato com 60 bolas logo no início da F4, antes de qualquer trabalho visual.
+- **O que me preocupa:** a troca do passo por bola pelo passo de cena em `solver.rs`, e a falta de dados medidos da bola de sorteio.
+- **O que existe pronto que faz 80% disso:** códigos DEM como LIGGGHTS, Yade e MercuryDPM simulam tambores rotativos com milhares de esferas. Não servem aqui porque ficam fora do motor e do contato viscoelástico calibrado, que é o objetivo do projeto.
+
+## Perguntas em aberto para o mantenedor
+
+1. **P1:** respondida em 15/11/2026: D1 a D5 aprovadas.
+2. **P2:** assistir em tempo real é requisito, ou câmera lenta e pré-cálculo bastam? Precisa de resposta antes do plano da F4.
+3. **P3:** o globo de referência é o da Caixa (dados parciais, tirados de vídeos), um modelo de fabricante como a Stresa (esfera de 700 mm, rotação reversa dupla) ou um globo genérico parametrizado? Precisa de resposta antes do plano da F3.
+4. **P4:** modelar o ar dentro do globo? O efeito deve ser pequeno a velocidades de 1 a 3 m/s, e o motor já tem o modelo. Precisa de resposta antes do plano da F6.
+
+## Cadastro no mentor
+
+Feito em 15/11/2026, depois da aprovação:
+- requisito `RF-7` (`node mentor.mjs req nova`);
+- épico `TASK-RF-023`, cerimônia Strict (`task nova`);
+- fatias `TASK-RF-024` a `TASK-RF-030` (`task nova --fatia-de TASK-RF-023`), com o esforço e as dependências da seção Fatias; F4 e F6 em cerimônia Strict, as demais Standard;
+- este arquivo como plano (`node mentor.mjs plano registrar`).
+
+O registro do plano dá versão e revisão SHA-256, e `node mentor.mjs plano status` mostra o andamento sem alterar arquivos. Registrar não autoriza executar: cada fatia passa pelo Portão 1 com o próprio plano.
+
+## Histórico de revisões
+
+| Data | Quem | O que mudou |
+|---|---|---|
+| 15/11/2026 | Claude Opus 5.5, a pedido do mantenedor | Rascunho criado a partir da conversa e da avaliação do motor |
+| 15/11/2026 | mantenedor | Aprovou as decisões D1 a D5 |
+| 15/11/2026 | Claude Opus 5.5 | Acrescentou os dados da Ryo-Catteau enviados pelo mantenedor (bolas maciças de borracha natural de 50 mm e máquina Stresa); cadastrou RF-7, o épico TASK-RF-023 e as fatias TASK-RF-024 a TASK-RF-030; registrou o plano |
+
+## Destino
+
+Virou épico com sete fatias no mentor em 15/11/2026, ligado ao requisito `RF-7`:
+
+| Tarefa | Papel | Esforço H/IA | Cerimônia | Depende de |
+|---|---|---|---|---|
+| `TASK-RF-023` | Épico (não se executa) | G/G | Strict | — |
+| `TASK-RF-024` | F1 · Dossiê de pesquisa da bola de sorteio | M/M | Standard | — |
+| `TASK-RF-025` | F2 · Bola de sorteio no código, sozinha, com ficha técnica de auditoria | M/M | Standard | `TASK-RF-024` |
+| `TASK-RF-026` | F3 · Inventário e pesquisa de contato entre bolas e do globo de sorteio | M/M | Standard | `TASK-RF-024` |
+| `TASK-RF-027` | F4 · Contato bola–bola geral no solver, com passo de cena para várias bolas | G/G | Strict | `TASK-RF-025`, `TASK-RF-026` |
+| `TASK-RF-028` | F5 · Calibração do contato da bola de sorteio com outras bolas e com o globo | M/M | Standard | `TASK-RF-027` |
+| `TASK-RF-029` | F6 · Globo giratório, captura das bolas e modo `--sorteio` | G/G | Strict | `TASK-RF-028` |
+| `TASK-RF-030` | F7 · Demonstrações do sorteio: efeito borboleta, repetição por semente e bola alterada | M/M | Standard | `TASK-RF-029` |
+
+Próximo passo: plano individual da `TASK-RF-024`, apresentado no Portão 1 antes de executar.
