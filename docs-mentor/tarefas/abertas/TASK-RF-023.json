@@ -48,10 +48,32 @@
   "narrativa": null,
   "plano_ref": {
     "arquivo": "docs-mentor/rascunhos/planejamentos/2026-11-15--simulador-de-sorteio-de-alta-fidelidade.md",
-    "sha256": "6f9fe21dc7c708836b284feca38937883638f804737abceb4f3950e92fc61c3a",
+    "sha256": "093f2fdbd275b82c8113c4265589790089738ecb36a9c8177124ebce728fb3f7",
     "secao": null,
     "manifesto": {
-      "docs-mentor/rascunhos/planejamentos/2026-11-15--simulador-de-sorteio-de-alta-fidelidade.md": "6f9fe21dc7c708836b284feca38937883638f804737abceb4f3950e92fc61c3a"
+      "docs-mentor/rascunhos/planejamentos/2026-11-15--simulador-de-sorteio-de-alta-fidelidade.md": "093f2fdbd275b82c8113c4265589790089738ecb36a9c8177124ebce728fb3f7"
+    }
+  },
+  "plano_do_epico": {
+    "objetivo": "Modo do motor que simula em alta fidelidade um sorteio por globo giratório com 60 bolas numeradas de borracha maciça: mistura, colisões entre bolas e com o globo, e captura de uma bola por vez. Demonstração do mecanismo físico, não réplica de sorteios reais.",
+    "problema_canonico": "Escoamento granular em tambor rotativo (rotating drum) pelo método dos elementos discretos (DEM, Cundall e Strack 1979), com contato esfera-esfera viscoelástico (Hertz com Hunt-Crossley), atrito tangencial com giro e sensibilidade às condições iniciais.",
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "LIGGGHTS (DEM, GPL-2.0)",
+        "Yade (DEM, GPL-2.0)",
+        "MercuryDPM (DEM, BSD-3-Clause)",
+        "Rapier e Avian (corpo rígido para jogos, Apache-2.0 e MIT)"
+      ],
+      "motivo_descarte": "Os códigos DEM ficam fora do motor e do contato viscoelástico calibrado, que é o objetivo do projeto; Rapier e Avian criariam duas autoridades sobre a bola (DIR-ADR-003-01). Os códigos DEM podem servir só como referência de validação.",
+      "o_que_resta_construir": "Contato esfera-esfera multi-corpo no solver próprio, casca esférica giratória, captura e o modo --sorteio."
+    },
+    "hipotese": "Estender o solver próprio com contato contínuo esfera-esfera entre várias bolas e uma casca esférica giratória permite simular 60 bolas de 66 g e 50 mm se misturando num globo, conservando momento, sem ganho de energia além da tolerância, com repetição exata por semente e custo medido que permita assistir.",
+    "sinal_de_desvio": "Na F4 (TASK-RF-027): pilha de bolas em repouso instável (tremor ou ganho de energia) a 240 Hz x 4 subpassos com micro-passos de contato; custo com 60 bolas que nem a câmera lenta torne assistível; ou qualquer teste existente quebrar.",
+    "contrato_entre_fatias": {
+      "forma": "Perfil canônico da bola de sorteio em BallProfile (F2) e contato esfera-esfera no passo de cena do solver (F4), em f64 e SI, a 240 Hz x 4 subpassos com micro-passos de ~20 us; toda aleatoriedade vem de semente registrada.",
+      "tipo": "codigo",
+      "onde_vive": "src/physics (perfil e solver) e src/sorteio (modo)",
+      "fatia_que_cria": "TASK-RF-025 (perfil) e TASK-RF-027 (contato entre bolas)"
     }
   }
 }

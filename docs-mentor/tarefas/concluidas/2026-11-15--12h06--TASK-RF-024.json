@@ -1,0 +1,302 @@
+{
+  "id": "TASK-RF-024",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Dossiê de pesquisa da bola de sorteio",
+  "fatia_de": "TASK-RF-023",
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "M"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "RF-7",
+  "requisitos": [
+    "RF-7"
+  ],
+  "sem_requisito_motivo": null,
+  "criada_em": "15/11/26 07:07",
+  "iniciada_em": "15/11/26 07:30",
+  "commit_base": "2e4a66a5e47842f2e239eb191fad27718ddc89a5",
+  "concluida_em": "15/11/26 12:06",
+  "plano": {
+    "muda": [
+      "docs/Pesquisas/pesquisas-estruturadas/pesquisa-bolas/bola-de-sorteio/processo de pesquisa - bola de sorteio.md - novo: escopo, decisões a sustentar e inventário de perguntas com motivo, decisão sustentada, dependência, destino e estado",
+      "docs/Pesquisas/pesquisas-estruturadas/pesquisa-bolas/bola-de-sorteio/1. Levantamento de características estáticas - bola de sorteio.md - novo: amostras reais e borrachas comparáveis (massa, diâmetro, densidade, composição, Shore A, homogeneidade, inércia, acabamento)",
+      "docs/Pesquisas/pesquisas-estruturadas/pesquisa-bolas/bola-de-sorteio/2. Levantamento de movimento e comportamento físico - bola de sorteio.md - novo: restituição por velocidade, tempo de contato, rigidez, atrito com borracha e policarbonato, restituição tangencial, rolamento, giro e aerodinâmica",
+      "docs/Pesquisas/pesquisas-estruturadas/pesquisa-bolas/bola-de-sorteio/3. Síntese em uma única bola de sorteio.md - novo: a ficha de dados antes do código, uma linha por campo de BallProfile com valor, faixa, situação e fonte, e a matriz de suficiência",
+      "docs/Pesquisas/pesquisas-estruturadas/pesquisa-bolas/bola-de-sorteio/4. Funções e variáveis para o motor de física - bola de sorteio.md - novo: como cada valor entra nos modelos do solver, no formato do arquivo 4 da Super Ball",
+      "docs/Pesquisas/pesquisas-estruturadas/pesquisa-bolas/bola-de-sorteio/Resposta - rodada 2 - NotebookLM.md - novo (acrescentado na execução, a pedido do mantenedor): respostas brutas da rodada 2 do NotebookLM, com aviso no topo de que não são fonte",
+      "docs-mentor/rascunhos/planejamentos/2026-11-15--simulador-de-sorteio-de-alta-fidelidade.md - atualizar Estado atual e Histórico; reregistrar o plano (o mentor atualiza docs-mentor/planos.json e docs-mentor/tarefas/abertas/TASK-RF-023.md)",
+      "docs-mentor/tarefas/abertas/TASK-RF-024.md - narrativa da tarefa (esqueleto do task iniciar, plano integral e desfecho)"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "O arquivo 3 tem uma linha para cada um dos 22 campos de BallProfile, com o nome do campo entre crases.",
+        "teste": "node -e \"const fs=require('fs');const t=String.fromCharCode(96);const m=fs.readFileSync('src/physics/profile.rs','utf8').match(/pub struct BallProfile \\{([\\s\\S]*?)\\n\\}/)[1];const c=[...m.matchAll(/pub (\\w+):/g)].map(x=>x[1]);const f='docs/Pesquisas/pesquisas-estruturadas/pesquisa-bolas/bola-de-sorteio/3. Síntese em uma única bola de sorteio.md';const d=fs.existsSync(f)?fs.readFileSync(f,'utf8'):'';const falta=c.filter(k=>!d.includes(t+k+t));console.log(falta.length?'FALTA '+falta.length+' de '+c.length+': '+falta.join(', '):'OK: '+c.length+' campos');process.exit(falta.length?1:0)\"",
+        "evidencia": {
+          "comando": "node -e \"const fs=require('fs');const t=String.fromCharCode(96);const m=fs.readFileSync('src/physics/profile.rs','utf8').match(/pub struct BallProfile \\{([\\s\\S]*?)\\n\\}/)[1];const c=[...m.matchAll(/pub (\\w+):/g)].map(x=>x[1]);const f='docs/Pesquisas/pesquisas-estruturadas/pesquisa-bolas/bola-de-sorteio/3. Síntese em uma única bola de sorteio.md';const d=fs.existsSync(f)?fs.readFileSync(f,'utf8'):'';const falta=c.filter(k=>!d.includes(t+k+t));console.log(falta.length?'FALTA '+falta.length+' de '+c.length+': '+falta.join(', '):'OK: '+c.length+' campos');process.exit(falta.length?1:0)\"",
+          "codigo_saida": 0,
+          "saida": "OK: 22 campos",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-024-criterio-0-1794739479800.log",
+          "executado_em": "15/11/26 07:44"
+        }
+      },
+      {
+        "texto": "Cada valor do arquivo 3 traz faixa ou incerteza, situação (medido, fabricante, normativo, derivado, hipótese a calibrar ou desconhecido) e fonte direta; valores de amostras, fabricantes ou tamanhos diferentes não são misturados nem tirados em média sem aviso.",
+        "teste": "validação manual: o mantenedor revisa a tabela do arquivo 3"
+      },
+      {
+        "texto": "O processo de pesquisa lista todas as perguntas com motivo, decisão sustentada, estado e link para a resposta; cada pergunta está respondida ou registrada como lacuna.",
+        "teste": "validação manual: o mantenedor revisa o processo de pesquisa"
+      },
+      {
+        "texto": "O arquivo 3 termina com a matriz de suficiência da skill pesquisa-tecnica-de-jogos e um veredito para começar a F2, com cada lacuna classificada como bloqueadora ou não bloqueadora e a próxima pergunta focada.",
+        "teste": "validação manual: o mantenedor revisa a matriz e o veredito"
+      },
+      {
+        "texto": "Nenhum arquivo de código ou de build muda.",
+        "teste": "git diff --stat -- src Cargo.toml Cargo.lock (saída vazia)",
+        "evidencia": {
+          "comando": "git diff --stat --exit-code -- src Cargo.toml Cargo.lock",
+          "codigo_saida": 0,
+          "saida": "",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-024-criterio-4-1794739480779.log",
+          "executado_em": "15/11/26 07:44"
+        }
+      },
+      {
+        "texto": "O mentor aprova a documentação e o plano do épico continua vigente e íntegro.",
+        "teste": "node mentor.mjs verificar && node mentor.mjs plano status PLAN-2026-11-15--simulador-de-sorte",
+        "evidencia": {
+          "comando": "node mentor.mjs verificar && node mentor.mjs plano status PLAN-2026-11-15--simulador-de-sorte",
+          "codigo_saida": 0,
+          "saida": "APROVADO. Cinco familias: marcadores, tetos de texto, integridade referencial (ponteiros, links e inventario de regras), carregamento (nucleo no AGENTS.md e copias das skills) e diretrizes arquiteturais (ADRs).\nSTATUS DE PLANOS (1):\n\n... [5 linhas omitidas] ...\n      - [ABERTA] TASK-RF-023: \"Simulador de sorteio de alta fidelidade com globo giratório e bolas de borracha maciça\" (reserva) · critérios: 0/0 · revisão: ok\n\n(Consulta derivada somente-leitura. O registro de planos e tarefas não implica aprovação humana de execução.)",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-024-criterio-5-1794739553847.log",
+          "executado_em": "15/11/26 07:45"
+        }
+      }
+    ],
+    "impacto": "Só documentação de pesquisa nova em docs/Pesquisas/; nenhum modo, teste ou arquivo de código muda.",
+    "riscos": [
+      "Poucos dados medidos da bola de sorteio: muitos campos vão nascer como hipótese a calibrar, e o veredito de suficiência diz isso explicitamente.",
+      "Borrachas diferentes: a Super Ball (polibutadieno) é bem mais elástica que borracha natural comum; nenhum valor dela é transferido sem aviso.",
+      "Faixa de velocidades: as tabelas cobrem de 0 a cerca de 6 m/s por hipótese, com o drop test de 2 m como ponto comum às outras bolas, até a F3 estimar as velocidades no globo.",
+      "Fontes secundárias e respostas de modelos de IA não contam como fonte direta.",
+      "Nomes de arquivo com ':' quebram o clone no Windows; nenhum nome novo leva ':'."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram uma ficha da bola em markdown antes do código; proponho os cinco arquivos de pesquisa no padrão das outras bolas, sem código. É do tamanho do pedido porque o roteiro do projeto exige o processo de pesquisa e as quatro etapas, e o arquivo 3 é a própria ficha pedida. Não entram: globo e captura (F3), contato entre bolas (F3), perfil no código (F2) e ensaio físico próprio.",
+    "decisoes_aplicaveis": [
+      {
+        "id": "2026-10-21--organizacao-das-pesquisas-por-modo-de-jogo",
+        "como_cumpre": "O dossiê da bola fica em pesquisa-bolas/bola-de-sorteio/; globo e captura ficam para pesquisa-modos/Sorteio/ na F3."
+      },
+      {
+        "id": "D1 do épico TASK-RF-023",
+        "como_cumpre": "A ficha de dados é o arquivo 3 do dossiê; a ficha técnica de auditoria só nasce depois do código, na F2."
+      },
+      {
+        "id": "DIR-ADR-003-01",
+        "como_cumpre": "Não se aplica: a fatia não tem código."
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        "docs/Pesquisas/pesquisas-estruturadas/pesquisa-bolas/superball/ (processo e os quatro arquivos: mesma estrutura e mesmo modelo de esfera maciça)",
+        "src/physics/profile.rs (BallProfile, para a lista de campos, e CANONICAL_SUPERBALL, como modelo mais próximo)",
+        "docs/Pesquisas/pesquisas-estruturadas/pesquisa-fisica-geral/ (Pesquisas 2, 3, 4, 6, 7 e 8: restituição, Hertz, rolamento, materiais, aerodinâmica e spin decay)",
+        "docs-mentor/rascunhos/planejamentos/2026-11-15--simulador-de-sorteio-de-alta-fidelidade.md (dados já levantados da Caixa e da Ryo-Catteau)"
+      ],
+      "novos": [
+        "Pasta pesquisa-bolas/bola-de-sorteio/ com os cinco arquivos: é uma categoria nova de bola, e o roteiro do projeto exige essa estrutura."
+      ]
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "Descoberta, mérito e critérios verificáveis da fatia.",
+          "origem": ".agents/skills/planejamento/SKILL.md"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "pesquisa-tecnica-de-jogos",
+          "motivo": "Roteiro versionado, inventário de perguntas, classificação da evidência e veredito de suficiência.",
+          "origem": ".agents/skills/pesquisa-tecnica-de-jogos/SKILL.md"
+        },
+        {
+          "nome": "ball-lifecycle-engineer",
+          "motivo": "Passo 1 do ciclo da bola e hierarquia de fontes.",
+          "origem": ".agents/skills/ball-lifecycle-engineer/SKILL.md"
+        },
+        {
+          "nome": "bevy-ball-physics",
+          "motivo": "Mapear os valores para os modelos do solver no arquivo 4.",
+          "origem": ".agents/skills/bevy-ball-physics/SKILL.md"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "M",
+        "complexidade": "Moderada",
+        "dimensao_dominante": "incerteza",
+        "modelo_recomendado": "geral",
+        "effort_recomendado": "medio",
+        "justificativa": "O formato está definido pela Super Ball; a incerteza é quanto dado medido existe."
+      },
+      "execucao": {
+        "tamanho": "M",
+        "complexidade": "Alta",
+        "dimensao_dominante": "incerteza",
+        "modelo_recomendado": "avancado",
+        "effort_recomendado": "alto",
+        "justificativa": "Dados escassos e de borrachas diferentes exigem separar evidência de hipótese com cuidado e manter a origem de cada valor."
+      }
+    },
+    "pedido_original": "Tem que criar um ficha da bola do sorteio, igual as outras tem, em markdown primeiro, com os dados necessários. Depois pode-se criar a bola no codigo, só depois desenvover a fisica de contato entre bolas geral e especifico dessa, pesquisando antes se o que tem não for suficiente.",
+    "solucao_sugerida": "Uma ficha da bola do sorteio em markdown, criada antes do código, com os dados necessários, no padrão das outras bolas.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Pesquisa documental em quatro etapas (levantamento estático, comportamento dinâmico, síntese e variáveis do motor), como nas outras bolas",
+        "pegaria_o_caso": "Em parte: massa, diâmetro e material estão declarados; restituição, rigidez e atrito da borracha da bola de sorteio provavelmente não têm medição publicada e sairão como faixas de borrachas comparáveis ou hipóteses a calibrar.",
+        "custo": "Médio: cinco arquivos de pesquisa, sem código nem dependência."
+      },
+      {
+        "pratica": "Caracterização experimental própria de bolas maciças de borracha de 50 mm: massa em balança, restituição pelo vídeo ou pelo som dos quiques, atrito em plano inclinado",
+        "pegaria_o_caso": "Melhor para restituição e atrito, se a borracha da amostra for comparável; não dá tolerâncias de fabricação.",
+        "custo": "Baixo em dinheiro, mas exige comprar amostras e tempo do mantenedor; vira tarefa nova se as lacunas bloqueadoras forem essas."
+      },
+      {
+        "pratica": "Pedir dados ao fabricante (contato da Ryo-Catteau) ou à Caixa pela Lei de Acesso à Informação (contrato e relatórios de aferição)",
+        "pegaria_o_caso": "Daria tolerâncias e talvez dureza; resposta incerta e lenta.",
+        "custo": "Baixo; ato do mantenedor, fora desta fatia."
+      }
+    ],
+    "problema_canonico": "Caracterização de material e identificação de parâmetros de um modelo de contato viscoelástico para esfera elastomérica maciça (restituição dependente da velocidade, contato de Hertz, atrito de Coulomb).",
+    "discordancia": {
+      "o_que_faria_diferente": "Se restituição e atrito ficarem só como hipótese, complementaria com um ensaio caseiro de rebote e atrito em bolas maciças de borracha de 50 mm; não entra nesta fatia.",
+      "o_que_preocupa": "Pouco ou nenhum dado medido da bola de sorteio em si, e o risco de importar valores da Super Ball (polibutadieno) para uma borracha natural comum.",
+      "o_que_existe_pronto_80_porcento": "O dossiê da Super Ball tem a mesma estrutura e o mesmo modelo de esfera maciça; as notas da Caixa e a página da Ryo-Catteau já dão material, massa e diâmetro."
+    },
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "documental",
+      "meio": "checagem automática da cobertura dos 22 campos, verificar do mentor e revisão humana do arquivo 3 e do processo de pesquisa",
+      "o_teste_cobre": "presença de todos os campos de BallProfile, integridade dos documentos e do plano do épico, e ausência de mudança em código",
+      "por_que_nao_basta": "não julga se os valores estão certos nem se a situação de cada um está bem classificada",
+      "porque_nao_automatizado": "a qualidade da evidência e a escolha entre fontes divergentes são julgamento humano; a correção física dos valores só a calibração da F2 verifica",
+      "roteiro": [
+        "Abrir o arquivo 3 e conferir, campo a campo, valor, faixa, situação e fonte",
+        "Conferir que nenhum valor da Super Ball ou de outra borracha foi usado sem aviso",
+        "Ler a matriz de suficiência e aprovar ou não o veredito para a F2"
+      ],
+      "artefato": "docs/Pesquisas/pesquisas-estruturadas/pesquisa-bolas/bola-de-sorteio/3. Síntese em uma única bola de sorteio.md",
+      "casos": null
+    },
+    "composicao": {
+      "o_que_esta_fatia_entrega": "Dossiê de pesquisa da bola de sorteio em docs/Pesquisas/pesquisas-estruturadas/pesquisa-bolas/bola-de-sorteio/: os 22 campos de BallProfile com valor, faixa, situação e fonte (arquivo 3) e o esboço do perfil para a F2 (arquivo 4).",
+      "a_direcao_se_mantem": true,
+      "porque": "Os modelos que o solver já tem (NonPressurized, ElastomerPowerLaw, SpeedLUT) cobrem a bola sem modelo novo, e a lei de potência do motor reproduz o contato de Hertz da bola. As lacunas (atrito com policarbonato e entre bolas, restituição medida da bola real) bloqueiam a F4 e a F5, não a F2, e já estavam previstas para a F3."
+    }
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "NÃO EXECUTADO",
+      "vermelho_em": null,
+      "comando": null,
+      "codigo_saida": null,
+      "saida": null,
+      "executado_em": "15/11/26 07:44",
+      "evidencia_url": null,
+      "motivo": "Fatia so de documentacao de pesquisa: nenhum arquivo de src, Cargo.toml ou Cargo.lock muda (criterio 5, git diff vazio). O Rust nao esta instalado no Windows nem no WSL desta maquina, entao o comando declarado nao roda aqui; o fechamento se sustenta porque nada que o gate checa foi tocado.",
+      "ressalva": null
+    },
+    "lint": {
+      "rotulo": "NÃO EXECUTADO",
+      "vermelho_em": null,
+      "comando": null,
+      "codigo_saida": null,
+      "saida": null,
+      "executado_em": "15/11/26 07:44",
+      "evidencia_url": null,
+      "motivo": "Fatia so de documentacao de pesquisa: nenhum arquivo de src, Cargo.toml ou Cargo.lock muda (criterio 5, git diff vazio). O Rust nao esta instalado no Windows nem no WSL desta maquina, entao o comando declarado nao roda aqui; o fechamento se sustenta porque nada que o gate checa foi tocado.",
+      "ressalva": null
+    },
+    "testes": {
+      "rotulo": "NÃO EXECUTADO",
+      "vermelho_em": null,
+      "comando": null,
+      "codigo_saida": null,
+      "saida": null,
+      "executado_em": "15/11/26 07:44",
+      "evidencia_url": null,
+      "motivo": "Fatia so de documentacao de pesquisa: nenhum arquivo de src, Cargo.toml ou Cargo.lock muda (criterio 5, git diff vazio). O Rust nao esta instalado no Windows nem no WSL desta maquina, entao o comando declarado nao roda aqui; o fechamento se sustenta porque nada que o gate checa foi tocado.",
+      "ressalva": null
+    },
+    "build": {
+      "rotulo": "NÃO EXECUTADO",
+      "vermelho_em": null,
+      "comando": null,
+      "codigo_saida": null,
+      "saida": null,
+      "executado_em": "15/11/26 07:44",
+      "evidencia_url": null,
+      "motivo": "Fatia so de documentacao de pesquisa: nenhum arquivo de src, Cargo.toml ou Cargo.lock muda (criterio 5, git diff vazio). O Rust nao esta instalado no Windows nem no WSL desta maquina, entao o comando declarado nao roda aqui; o fechamento se sustenta porque nada que o gate checa foi tocado.",
+      "ressalva": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor revisou em 15/11/2026 o arquivo 3 (Síntese em uma única bola de sorteio): os 22 campos de BallProfile com valor, faixa, situação e origem; os valores herdados da Super Ball marcados como hipótese; os alvos da suíte headless (seção 5); a matriz de suficiência e o veredito (seções 6 e 7), já com as rodadas 2 (NotebookLM) e 3 (outras IAs) integradas só com dados conferidos. Aprovou o arquivo 3 como base da F2.",
+      "executado_em": "15/11/26 11:42",
+      "commit_execucao": "2e4a66a5e47842f2e239eb191fad27718ddc89a5",
+      "arvore_hash": "f30492c6ce802c8dc801dbfe6537fedfe9b7b30a",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "15/11/26 11:42",
+  "validacao_motivo": "Mantenedor revisou em 15/11/2026 o arquivo 3 (Síntese em uma única bola de sorteio): os 22 campos de BallProfile com valor, faixa, situação e origem; os valores herdados da Super Ball marcados como hipótese; os alvos da suíte headless (seção 5); a matriz de suficiência e o veredito (seções 6 e 7), já com as rodadas 2 (NotebookLM) e 3 (outras IAs) integradas só com dados conferidos. Aprovou o arquivo 3 como base da F2.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-11-15--12h06--TASK-RF-024--estudo-humano.md",
+  "memoria_operacional": {
+    "resultado": "Dossiê da bola de sorteio em pesquisa-bolas/bola-de-sorteio/: perfil sintetizado de esfera maciça de borracha natural de 66 g e 50 mm, com os 22 campos de BallProfile, tabelas de restituição e arrasto, alvos para a suíte headless e esboço do CANONICAL_LOTTERY_DRAW para a F2.",
+    "aprendizados": [
+      "Não há ensaio dinâmico publicado de bola de sorteio; a bola de lacrosse (NOCSAE ND049-19) é a âncora normativa mais próxima de borracha maciça.",
+      "O solver combina o atrito pela média entre bola e superfície; a base da bola de sorteio é a de borracha contra borracha, para servir também ao contato entre bolas.",
+      "ElastomerPowerLaw com k_ref = 52.700 N/m, delta_ref = 4 mm e expoente 1,5 reproduz a constante de Hertz da bola a 55 Shore A.",
+      "soft_limit_m e damping_ratio_ref de ElastomerPowerLaw não são lidos pelo solver.",
+      "Na mesma dureza Shore A, Gent, BS 903 e Qi, Joyce e Boyce dão módulos que diferem até 1,6 vez; a rigidez derivada de dureza herda essa incerteza.",
+      "Respostas do NotebookLM copiadas perdem as citações; só entram no dossiê depois de conferidas no original.",
+      "Relatórios gerados pela função de pesquisa do caderno aparecem como fontes; as tabelas de atrito da rodada 2 saíram de um deles. Excluí-los das fontes marcadas antes de perguntar.",
+      "Bola de lacrosse maciça (63 mm, 146 g) tem restituição constante de 0,82 de 0,8 a 3,6 m/s contra madeira (Cermik 2017)."
+    ],
+    "limites_conhecidos": [
+      "Dureza, restituição, atrito, rolamento e frenagem de giro são hipóteses ancoradas, não medições da bola real.",
+      "Sem medição de atrito de borracha contra policarbonato nem entre duas bolas; bloqueia a F4 e a F5.",
+      "Parede fina do globo pode reduzir a restituição (teoria de Zener); risco registrado para a F5.",
+      "Magnus, decaimento do giro no ar e efeito da temperatura não foram pesquisados."
+    ]
+  }
+}

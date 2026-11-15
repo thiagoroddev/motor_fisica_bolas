@@ -168,7 +168,9 @@
       "a bola de sorteio tem dossiê de pesquisa, perfil canônico e ficha técnica de auditoria como as outras bolas",
       "os modos e testes existentes continuam passando"
     ],
-    "tarefas": [],
+    "tarefas": [
+      "TASK-RF-024"
+    ],
     "adr": null,
     "criado_em": "15/11/26 07:07",
     "implementado_em": null,

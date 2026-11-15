@@ -24,15 +24,31 @@ Qualquer janela ou IA que retomar o trabalho:
 
 ## Estado atual
 
-- **Fase:** épico aprovado e cadastrado em 15/11/2026 (decisões D1 a D5); nenhuma fatia em execução.
-- **Próximo passo:** plano individual da F1 (`TASK-RF-024`), apresentado no Portão 1 antes de executar. Para trazê-la ao ciclo: `node mentor.mjs task puxar TASK-RF-024`.
+- **Fase:** épico aprovado e cadastrado em 15/11/2026 (decisões D1 a D5). A F1 (`TASK-RF-024`) foi executada e concluída em 15/11/2026; o registro está em `docs-mentor/tarefas/concluidas/`.
+- **Quem conduz a F1:** Claude, uma frente de pesquisa por vez, com fonte direta; o roteiro fica em `processo de pesquisa - bola de sorteio.md`, e qualquer frente pode ser refeita em outra IA a partir dele.
+- **Dossiê da F1 pronto em 15/11/2026:** `docs/Pesquisas/pesquisas-estruturadas/pesquisa-bolas/bola-de-sorteio/`, com os 22 campos de `BallProfile` na síntese. Veredito: basta para a F2; atrito entre bolas, atrito com policarbonato e restituição medida da bola real bloqueiam a F4 e a F5.
+- **Rodada 2 da pesquisa (NotebookLM), integrada em 15/11/2026:**
+  - perguntas N1 a N13 e o balanço da conferência em `processo de pesquisa - bola de sorteio.md`; respostas brutas em `Resposta - rodada 2 - NotebookLM.md`;
+  - nenhum valor do perfil mudou; as faixas de rigidez cresceram;
+  - a restituição ganhou duas medições de esferas maciças: lacrosse com 0,82 constante de 0,8 a 3,6 m/s e NBR amortecida;
+  - surgiu um risco para a F5, a parede fina do globo;
+  - o atrito continua sem medição: as tabelas do NotebookLM saíram de um relatório gerado pelo próprio caderno.
+- **Rodada 3 (outras IAs com busca na web), integrada em 15/11/2026:**
+  - a ND049-19 foi lida inteira e confirma 130 ± 20 lbf;
+  - entrou um segundo fabricante de bola de borracha natural de cerca de 50 mm (Pierce-Roberts);
+  - entrou o par medido mais próximo do atrito com o globo: borracha contra vidro liso, μ cinético de 0,90 a 1,40;
+  - nenhum valor do perfil mudou.
+- **Validação manual da F1 aprovada em 15/11/2026:** o mantenedor aprovou o arquivo 3 como base da F2.
+- **F1 concluída em 15/11/2026 (Portão 2).** O push é um ato separado.
+- **Próximo passo:** a F2 (`TASK-RF-025`) e a F3 (`TASK-RF-026`), que podem correr em paralelo, cada uma com o próprio plano no Portão 1.
+- **Decisão pendente do mantenedor:** fazer ou não o ensaio caseiro antes da F5 (queda filmada, plano inclinado e rolamento).
 - **Em aberto:** as perguntas P2 a P4, cada uma antes da fatia indicada nela.
 - **Nenhum código alterado.**
 
 | Fatia | Tarefa | Situação |
 |---|---|---|
 | Épico | `TASK-RF-023` | aberto, na reserva |
-| F1 · Dossiê de pesquisa da bola de sorteio | `TASK-RF-024` | próxima: falta o plano individual |
+| F1 · Dossiê de pesquisa da bola de sorteio | `TASK-RF-024` | concluída em 15/11/2026 |
 | F2 · Bola de sorteio no código | `TASK-RF-025` | aguardando F1 |
 | F3 · Inventário e pesquisa de contato entre bolas | `TASK-RF-026` | aguardando F1 |
 | F4 · Contato bola–bola geral no solver | `TASK-RF-027` | aguardando F2 e F3 |
@@ -247,6 +263,7 @@ Efeito borboleta (dois globos com uma bola deslocada 1 nm), repetição exata po
 - **Custo de CPU:** contato quase permanente com micro-passos de 20 µs. Medir na F4 antes de investir no globo.
 - **Pilhas instáveis:** tremor e ganho de energia são o defeito clássico do contato por penalidade; os testes da F4 prendem isso.
 - **Dados da bola:** quase nada é medido; muitos parâmetros vão nascer como hipótese a calibrar.
+- **Parede fina do globo (achado da F1, rodada 2):** contra uma parede fina de policarbonato, parte da energia do impacto vira vibração da parede (teoria de Zener). A restituição contra o globo pode então ser menor que contra plano rígido. A F5 decide se modela isso ou se mede.
 - **Regressão:** a F4 mexe em `solver.rs` (3.219 linhas), que serve a todos os modos. O caminho de uma bola fica intacto e a suíte inteira roda.
 - **Ambiente:** sem Rust na máquina Windows usada em 15/11/2026; as fatias com código rodam onde o projeto compila.
 
@@ -254,6 +271,8 @@ Efeito borboleta (dois globos com uma bola deslocada 1 nm), repetição exata po
 
 - **Requisito contradito pelo código:** o contexto declara a meta de portabilidade "Rust puro com Bevy sem bindings nativos externos em C/C++", mas `mujoco-rs` é um binding de C. A decidir fora deste épico.
 - **`target/` versionado:** 141 arquivos de saída de compilação estão no Git.
+- **Mentor e nomes de arquivo acentuados (achado da F1, 15/11/2026):** o `task finalizar` compara a saída do Git com o `plano.muda`. Com `core.quotepath` ligado (padrão do Git), nomes com acento saem escapados em octal, o mentor troca as barras invertidas, e os arquivos declarados aparecem como "fora do plano.muda". Contorno usado: `core.quotepath=false` só no comando, por variável de ambiente. Correção a fazer em `.mentor/` (ler o Git com `-z` ou com `core.quotepath=false`).
+- **Mentor marca o requisito como implementado ao fechar uma fatia (achado da F1, 15/11/2026):** em `.mentor/scripts/cmd-tarefa.ts`, o fechamento de qualquer tarefa do tipo RF, RN ou RNF põe o requisito vinculado em `implementado`, mesmo quando ela é fatia de um épico aberto. Ao fechar a TASK-RF-024 (só a pesquisa), o RF-7 ficou como implementado. Correção a fazer em `.mentor/`: só marcar quando a tarefa não for fatia, ou quando o épico fechar.
 
 ## Decisões aplicáveis
 
@@ -316,6 +335,15 @@ O registro do plano dá versão e revisão SHA-256, e `node mentor.mjs plano sta
 | 15/11/2026 | Claude Opus 5.5, a pedido do mantenedor | Rascunho criado a partir da conversa e da avaliação do motor |
 | 15/11/2026 | mantenedor | Aprovou as decisões D1 a D5 |
 | 15/11/2026 | Claude Opus 5.5 | Acrescentou os dados da Ryo-Catteau enviados pelo mantenedor (bolas maciças de borracha natural de 50 mm e máquina Stresa); cadastrou RF-7, o épico TASK-RF-023 e as fatias TASK-RF-024 a TASK-RF-030; registrou o plano |
+| 15/11/2026 | mantenedor | Aprovou o plano individual da F1 e pediu que o Claude conduzisse a pesquisa |
+| 15/11/2026 | Claude Opus 5.5 | Preencheu o `plano_do_epico` do TASK-RF-023; iniciou a TASK-RF-024 |
+| 15/11/2026 | Claude Opus 5.5 | Entregou o dossiê da F1 (processo de pesquisa e arquivos 1 a 4); aguarda a validação manual do mantenedor |
+| 15/11/2026 | mantenedor | Abriu a rodada 2 da pesquisa no NotebookLM para os pontos fracos; perguntas N1 a N13 registradas no roteiro |
+| 15/11/2026 | mantenedor e Claude Opus 5.5 | O mantenedor trouxe as respostas da rodada 2. O Claude conferiu no original as afirmações que poderiam mudar valores e integrou nos arquivos 1 a 4 só as conferidas. Nenhum valor do perfil mudou; as faixas de rigidez cresceram; entrou o risco da parede fina para a F5. Atrito, rolamento e pivô continuam sem medição |
+| 15/11/2026 | mantenedor e Claude Opus 5.5 | O mantenedor passou o link do caderno; o Claude abriu as citações no Chrome dele. As tabelas de atrito e as afirmações novas sobre bolas de sorteio vêm de relatórios gerados pelo próprio caderno, então continuam fora. O dado da lacrosse vem da tese de Cermik (2017), foi conferido e entrou como medição (0,82 constante de 0,8 a 3,6 m/s). Regra nova no roteiro: excluir os relatórios gerados antes de perguntar ao caderno |
+| 15/11/2026 | mantenedor e Claude Opus 5.5 | Rodada 3: o mantenedor trouxe respostas de outras IAs com busca na web. Entraram, depois de conferidos: a ND049-19 lida inteira (130 ± 20 lbf), a Pierce-Roberts (borracha natural, 2 in, ±0,25 g) e a medição de borracha contra vidro liso (μ cinético de 0,90 a 1,40). Nenhum valor do perfil mudou; o par com policarbonato continua com a F5 |
+| 15/11/2026 | mantenedor | Revisou e aprovou o arquivo 3 (síntese) como base da F2; validação manual da TASK-RF-024 registrada no mentor. O ensaio caseiro antes da F5 segue a decidir |
+| 15/11/2026 | mantenedor e Claude Opus 5.5 | Portão 2 da F1: TASK-RF-024 concluída no mentor. O fechamento esbarrou em dois defeitos do mentor, registrados em Achados: nomes acentuados e requisito marcado como implementado ao fechar uma fatia. Com autorização do mantenedor, o RF-7 voltou para pendente |
 
 ## Destino
 
