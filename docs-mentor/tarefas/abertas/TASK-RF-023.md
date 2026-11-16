@@ -1,7 +1,7 @@
 # TASK-RF-023 · Simulador de sorteio de alta fidelidade com globo giratório e bolas de borracha maciça
 
 Plano de referencia: docs-mentor/rascunhos/planejamentos/2026-11-15--simulador-de-sorteio-de-alta-fidelidade.md
-<!-- mentor:plano:inicio sha256="97697b457d283bcefa9f3bdae08655676fccec7e483ac6f83d1d3531ddb9da59" -->
+<!-- mentor:plano:inicio sha256="ad22a4034cf89e828b74742a39337f47f713cd3946d3d736a2b63c853d15389d" -->
 
 # Simulador de sorteio de alta fidelidade
 
@@ -85,6 +85,15 @@ Qualquer janela ou IA que retomar o trabalho:
   - ordem F6a → F6b → F5 → F7;
   - P4 respondida (sem escoamento do ar);
   - micro-passo pelo tempo de contato.
+- **Avaliação do mantenedor depois da F6a (16/11/2026):** a F6a foi aprovada como começo, mas ainda não serve ao objetivo por inteiro.
+  - As bolas devem começar nos tubos e cair no globo ao iniciar.
+  - A estrutura do globo, das hastes e das pás seguiu as fotos só como orientação, e por isso as bolas sobem pouco.
+  - Falta o principal: o buraco e o mecanismo de saída, como na ficha.
+  - O objetivo e os dados de vídeo estão na ficha do mantenedor: `docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Sorteio/03 - Ficha do globo para o modelo 3D funcional.md`.
+- **F6b (`TASK-RF-031`) planejada em 16/11/2026, aguardando o Portão 1:**
+  - documento do plano: `docs-mentor/rascunhos/planejamentos/2026-11-16--f6b-globo-fiel-carga-captura-e-sorteio.md`;
+  - três frentes: globo ajustado às fotos por câmera reconstruída, bolas começando nos tubos, e buraco, comporta, canaleta, bandeja e o ciclo da ficha;
+  - o mantenedor vai continuar numa máquina Linux; as fotos de referência não estão no repositório e precisam ir junto.
 - **Em aberto:**
   - as cores da Caixa e a máquina-alvo dos tempos, ambas na F6b;
   - o ensaio caseiro, antes da F5.
@@ -98,7 +107,7 @@ Qualquer janela ou IA que retomar o trabalho:
 | F4 · Contato bola–bola geral no solver | `TASK-RF-027` | concluída em 15/11/2026 |
 | F5 · Calibração do contato da bola de sorteio | `TASK-RF-028` | depois da F6 (ordem revista em 16/11/2026) |
 | F6a · Globo, rotores e mistura no modo `--sorteio` | `TASK-RF-029` | concluída em 16/11/2026 |
-| F6b · Captura, canaleta e ciclo do sorteio | `TASK-RF-031` | próxima (F6a concluída) |
+| F6b · Globo fiel às fotos, carga, captura, canaleta e ciclo do sorteio | `TASK-RF-031` | em execução: plano salvo, aguardando o Portão 1 |
 | F7 · Demonstrações | `TASK-RF-030` | aguardando F5 |
 
 ## Pedido original
@@ -303,6 +312,8 @@ Casca esférica interna (forma côncava nova) e o mecanismo de rotação reversa
 - *F6a, nesta tarefa: câmara, rotores, mistura e o modo `--sorteio` com o modelo 3D;*
 - *F6b, tarefa nova: saída, comporta, suporte, canal, bandeja, carga pelos tubos, ciclo do sorteio e bolas numeradas.*
 
+*Objetivo da F6b e dados de vídeo: a ficha do mantenedor (`docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Sorteio/03 - Ficha do globo para o modelo 3D funcional.md`). Na avaliação dele (16/11/2026), a geometria das hastes e das pás da F6a precisa seguir as fotos com rigor, por sobreposição, e não só como orientação.*
+
 **Esforço preliminar H/IA:** G/G.
 
 ### F7 · Demonstrações
@@ -417,6 +428,7 @@ O registro do plano dá versão e revisão SHA-256, e `node mentor.mjs plano sta
 - Duas expectativas de teste foram corrigidas pela física: a casca girando arrasta a superfície da bola, não a bola para o lado; e a bola rola no fundo por alguns segundos antes de parar. |
 | 16/11/2026 | mantenedor | Conferiu o modo `--sorteio` no 3D e aprovou a F6a ("Aprovo a F6a"); validação manual da TASK-RF-029 registrada no mentor |
 | 16/11/2026 | mantenedor e Claude Opus 5.5 | Portão 2 da F6a: TASK-RF-029 concluída. Revisão leve com quatro achados (dois para a F5, dois como dívida); RF-7 de volta para pendente, com autorização |
+| 16/11/2026 | mantenedor e Claude Opus 5.5 | Avaliação do mantenedor sobre a F6a (bolas nos tubos, estrutura fiel às fotos, buraco e saída como na ficha); ficha salva como arquivo 03 da pesquisa do modo. Plano da F6b (`TASK-RF-031`) escrito e salvo em documento, a pedido do mantenedor, para continuar no Linux; aguarda o Portão 1 |
 | 15/11/2026 | mantenedor e Claude Opus 5.5 | Portão 2 da F2: TASK-RF-025 concluída. A revisão leve registrou dois achados como dívida (ganho por categoria no solver; faixas de rebote repetidas). Mesmos contornos: `core.quotepath=false` e, com autorização, RF-7 de volta para pendente |
 | 15/11/2026 | mantenedor | Aprovou a bola de sorteio no simulador 3D; validação manual da TASK-RF-025 registrada no mentor |
 | 15/11/2026 | mantenedor e Claude Opus 5.5 | F2 executada depois de aprovada no Portão 1:
@@ -445,7 +457,7 @@ Virou épico com sete fatias no mentor em 15/11/2026, ligado ao requisito `RF-7`
 | `TASK-RF-027` | F4 · Contato bola–bola geral no solver, com passo de cena para várias bolas | G/G | Strict | `TASK-RF-025`, `TASK-RF-026` |
 | `TASK-RF-028` | F5 · Calibração do contato da bola de sorteio com outras bolas e com o globo | M/M | Standard | `TASK-RF-031` (era `TASK-RF-027`) |
 | `TASK-RF-029` | F6a · Globo da Stresa no solver e no 3D: câmara, rotores e mistura no modo `--sorteio` | G/G | Strict | `TASK-RF-027` (era `TASK-RF-028`) |
-| `TASK-RF-031` | F6b · Captura, canaleta e ciclo do sorteio no modo `--sorteio` | G/G | Strict | `TASK-RF-029` |
+| `TASK-RF-031` | F6b · Globo fiel às fotos, carga pelos tubos, captura, canaleta e ciclo do sorteio no modo `--sorteio` | G/G | Strict | `TASK-RF-029` |
 | `TASK-RF-030` | F7 · Demonstrações do sorteio: efeito borboleta, repetição por semente e bola alterada | M/M | Standard | `TASK-RF-028` (era `TASK-RF-029`) |
 
 Ordem revista no Portão 1 da F6a (16/11/2026): F6a → F6b → F5 → F7. A F6 foi dividida, e a `TASK-RF-031` foi criada para a F6b.

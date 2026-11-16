@@ -19,7 +19,15 @@
     "id": "PLAN-2026-11-15--simulador-de-sorte",
     "titulo": "Simulador de sorteio de alta fidelidade",
     "arquivo": "docs-mentor/rascunhos/planejamentos/2026-11-15--simulador-de-sorteio-de-alta-fidelidade.md",
-    "sha256": "97697b457d283bcefa9f3bdae08655676fccec7e483ac6f83d1d3531ddb9da59",
+    "sha256": "ad22a4034cf89e828b74742a39337f47f713cd3946d3d736a2b63c853d15389d",
+    "secao": null,
+    "registrado_em": "16/11/26"
+  },
+  {
+    "id": "PLAN-2026-11-16--f6b-globo-fiel-car",
+    "titulo": "F6b: globo fiel às fotos, carga, captura e sorteio",
+    "arquivo": "docs-mentor/rascunhos/planejamentos/2026-11-16--f6b-globo-fiel-carga-captura-e-sorteio.md",
+    "sha256": "df7fd7bcdfa0eefb6640a41770e03cb9132c8e78de90e3d62ade97fce1ccb098",
     "secao": null,
     "registrado_em": "16/11/26"
   }

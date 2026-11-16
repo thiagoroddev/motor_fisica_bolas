@@ -6,6 +6,9 @@ Arquivo do modo Sorteio. Complementa `01 - Globo Stresa, mistura e captura.md` c
 
 - **Tarefa:** `TASK-RF-029` (F6a do épico `TASK-RF-023`), em 16/11/2026.
 - **Estado:** base da geometria da F6a. Os números estão em `assets/sorteio/globo_stresa.json`, a fonte única da física e do modelo 3D.
+  - *Avaliação do mantenedor (16/11/2026):* as hastes e as pás desta versão seguem as fotos só como orientação.
+  - As medidas por proporção daqui não bastam para a forma das pás e a inclinação das hastes; o próximo passo é sobrepor o modelo às fotos.
+  - O objetivo do modo está em `03 - Ficha do globo para o modelo 3D funcional.md`.
 - **Fontes:** dez fotos enviadas pelo mantenedor em 16/11/2026. As fotos não ficam no repositório, porque são de terceiros.
   - site da Ryo-Catteau: a versão cinza de frente e a máquina inteira;
   - oficina com duas máquinas lado a lado;

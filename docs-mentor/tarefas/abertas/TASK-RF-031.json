@@ -2,9 +2,9 @@
   "id": "TASK-RF-031",
   "revisao_incremental_requerida": false,
   "tipo": "RF",
-  "titulo": "F6b · Captura, canaleta e ciclo do sorteio no modo --sorteio",
+  "titulo": "F6b · Globo fiel às fotos, carga pelos tubos, captura, canaleta e ciclo do sorteio no modo --sorteio",
   "fatia_de": "TASK-RF-023",
-  "estado": "aberta",
+  "estado": "em-execucao",
   "cerimonia": "Strict",
   "perfil": null,
   "valor": "importante",
@@ -17,7 +17,7 @@
     "TASK-RF-029"
   ],
   "ordem_motivo": "A captura usa a câmara, os rotores, a cena com fronteiras cinemáticas e o modo --sorteio da F6a: a saída é um recorte na faixa fixa da casca, a comporta é um corpo cinemático e o ciclo do sorteio lê o ângulo das hastes.",
-  "fila": "reserva",
+  "fila": "ciclo",
   "ordem": null,
   "origem": "RF-7",
   "requisitos": [
@@ -25,20 +25,246 @@
   ],
   "sem_requisito_motivo": null,
   "criada_em": "16/11/26 12:43",
-  "iniciada_em": null,
-  "commit_base": null,
+  "iniciada_em": "16/11/26 14:43",
+  "commit_base": "8fe067adcf96a7f02a1591395e398d76045b2552",
   "concluida_em": null,
   "plano": {
-    "muda": [],
-    "criterios_aceite": [],
-    "impacto": null,
-    "riscos": [],
+    "muda": [
+      "docs-mentor/decisoes/2026-11-16--carga-captura-e-ciclo-do-sorteio.md - nova ADR (DIR-ADR-007-01), estendendo a DIR-ADR-006-01: cilindro interno (tubos), anel de borda (beira do buraco), casca com abertura, peças com perfil de movimento prescrito (travas, comporta, alavanca) e o ciclo do sorteio como máquina de estados determinística fora da física",
+      "src/physics/kinematic.rs - cilindro interno com extremidades abertas, anel de borda, abertura circular na casca, peça com ângulo prescrito no tempo (abre e fecha com velocidade limitada) e rotor com aceleração (ângulo e giro variando dentro do subpasso)",
+      "src/physics/scene.rs - fases larga e de contato com as fronteiras novas; giro variável dos rotores no micro-passo",
+      "src/physics/globe.rs - geometria ajustada às fotos; reservatório de tubos com travas; saída, comporta, suporte, canaleta e bandeja; estado de cada bola (no reservatório, na câmara, em captura, no suporte, na canaleta, na bandeja); telemetria do sorteio; benchmark e testes",
+      "src/physics/sorteio.rs - novo: ciclo do sorteio da ficha (Loading, ReleasingBalls, Mixing, WaitingForAlignment, SlowingForCapture, Capturing, ReturningToNormalSpeed, Finishing, Finished), contagem de voltas, detecção de alinhamento por cruzamento (inclusive na volta de 2π e no sentido do giro), uma bola por ciclo e sorteio sem repetição",
+      "src/physics/mod.rs - registrar sorteio e os testes",
+      "src/sorteio/ - modo: iniciar e refazer o sorteio, HUD com o estado do ciclo e os números sorteados, bolas numeradas (12 marcações por bola, textura gerada por código), câmera lenta e captura de tela já existentes",
+      "src/main.rs - flag --benchmark-sorteio e ajuda",
+      "assets/sorteio/globo_stresa.json - geometria ajustada às fotos, reservatório, saída, comporta, canaleta, bandeja e parâmetros do ciclo (voltas, ângulos, durações, rpm normal e lento)",
+      "ferramentas/blender/globo_stresa.py - modelo novo a partir do JSON (peças da captura, canaleta, bandeja, reservatório com travas) e a montagem de sobreposição às fotos",
+      "ferramentas/blender/ajuste_fotos.py - novo: câmera reconstruída por foto a partir do aro, da esfera e das bolas; render do modelo sobre a foto; erro dos pontos de controle",
+      "telemetry/ajuste_fotos.json - novo: erro por foto e por ponto de controle do ajuste (as fotos ficam fora do repositório)",
+      "telemetry/benchmark_sorteio.json - novo: sorteio completo em release (carga, mistura e 6 capturas)",
+      "docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Sorteio/04 - Ajuste do modelo às fotos.md - novo: fotos usadas (descritas, sem as imagens), câmeras reconstruídas, parâmetros ajustados, erros e o que as fotos não resolvem",
+      "docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Sorteio/02 - Geometria da Stresa medida em fotos.md - medidas substituídas pelas do ajuste, com a origem",
+      "README.md - sorteio completo, teclas e benchmark",
+      "docs/DOC IMPLEMENTADO - SINTEZE/4 - Sinteze motor e formulas/Catálogo Geral de Fórmulas do Motor de Física.md - Bloco V: fronteiras novas e o ciclo do sorteio, escrito depois do código",
+      "docs-mentor/rascunhos/planejamentos/2026-11-15--simulador-de-sorteio-de-alta-fidelidade.md - Estado atual, Histórico e decisões do Portão 1; reregistrar o plano",
+      "docs-mentor/rascunhos/planejamentos/2026-11-16--f6b-globo-fiel-carga-captura-e-sorteio.md - plano da F6b em documento legível (para continuar em outra máquina e por outras IAs)",
+      "docs-mentor/tarefas/abertas/TASK-RF-031.md - narrativa da tarefa"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Os testes do sorteio passam:\n- as 60 bolas assentam nos tubos e, com as travas abertas, todas entram na câmara sem ficar presas;\n- com a comporta fechada, uma bola sobre o buraco não cai; aberta, cai;\n- uma bola por ciclo: a segunda não passa no mesmo ciclo;\n- a abertura acontece no cruzamento do alinhamento (inclusive na volta de 2π), e os dois rotores desaceleram e retomam juntos;\n- a bola capturada vai do suporte à canaleta e para na bandeja, e a captura seguinte acontece com a anterior ainda rolando;\n- um sorteio completo da Mega-Sena dá 6 números sem repetição, todos na bandeja, nenhuma bola fora;\n- determinismo bit a bit por semente.",
+        "teste": "cargo test sorteio"
+      },
+      {
+        "texto": "A suíte inteira passa: a bola sozinha, a cena, o globo da F6a e os outros modos seguem iguais.",
+        "teste": "cargo test"
+      },
+      {
+        "texto": "O modelo ajustado às fotos tem erro de no máximo 3% do diâmetro do aro em cada ponto de controle, em pelo menos 4 fotos de referência (frente, lateral, três quartos e o close da Caixa).",
+        "teste": "node -e \"const r=require('./telemetry/ajuste_fotos.json');const fotos=r.fotos||[];const ok=fotos.length>=4&&fotos.every(f=>f.erro_maximo_relativo<=0.03);console.log('fotos',fotos.length,'pior',Math.max(...fotos.map(f=>f.erro_maximo_relativo)));process.exit(ok?0:1)\""
+      },
+      {
+        "texto": "O sorteio completo em release (carga, mistura e 6 capturas, no passo real do modo) gasta no máximo 0,5 s de CPU por segundo simulado, com 6 bolas sorteadas, sem repetição, nenhuma fora e nenhuma captura com mais de uma bola.",
+        "teste": "cargo run --release -q -- --benchmark-sorteio && node -e \"const r=require('./telemetry/benchmark_sorteio.json');const ok=r.razao_cpu_por_tempo_simulado<=0.5&&r.bolas_sorteadas===6&&r.repetidas===0&&r.bolas_fora===0&&r.capturas_com_mais_de_uma_bola===0;console.log('razao',r.razao_cpu_por_tempo_simulado,'sorteadas',r.bolas_sorteadas,'fora',r.bolas_fora);process.exit(ok?0:1)\""
+      },
+      {
+        "texto": "A ADR existe com a diretriz DIR-ADR-007-01, ligada à DIR-ADR-006-01.",
+        "teste": "node -e \"const fs=require('fs');const f='docs-mentor/decisoes/2026-11-16--carga-captura-e-ciclo-do-sorteio.md';if(!fs.existsSync(f)){console.log('sem ADR');process.exit(1)}const d=fs.readFileSync(f,'utf8');const ok=d.includes('DIR-ADR-007-01')&&d.includes('DIR-ADR-006-01')&&/## Decisão/.test(d);console.log(ok?'OK: ADR com DIR-ADR-007-01':'ADR incompleta');process.exit(ok?0:1)\""
+      },
+      {
+        "texto": "O verificar do mentor aprova e o plano do épico continua íntegro.",
+        "teste": "node mentor.mjs verificar"
+      },
+      {
+        "texto": "O mantenedor abre o modo --sorteio e confere:\n- as bolas caindo dos tubos;\n- a mistura com as bolas subindo como no vídeo;\n- as 6 capturas com a fase lenta e uma bola por vez;\n- a canaleta e a bandeja;\n- os números legíveis;\n- o globo parecido com as fotos.",
+        "teste": "revisão manual do mantenedor (roteiro em meio_de_validacao)"
+      }
+    ],
+    "pedido_original": "Mantenedor, 16/11/2026, depois de aprovar a F6a como começo: \"o modelo que vc fez ainda não está servindo para o objetivo 100%, eu aprovei pq é um começo. as bolinhas devem começar nos tubos, ao iniciar os tubos liberam dentro do globo. A estrutura do globo, hastes e pás está diferente, por isso as bolinhas não sobem tanto, parece que não seguiu a risca as imagens, só usou de orientação basica. E o principal, não tem o buraco e o mecanismo de sair as bolinhas seguindo a ficha.\" Depois: \"faça apenas o planejamento e deixe salvo. vou continuar de outro lugar no linux\" e \"em doc\". A ficha do mantenedor está em docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Sorteio/03 - Ficha do globo para o modelo 3D funcional.md.",
+    "solucao_sugerida": "Levar o globo ao objetivo da ficha, em três frentes, nesta ordem:\n- (A) Fidelidade: sobrepor o modelo às fotos de referência com câmera reconstruída e ajustar hastes, pás, cubo, emenda e posição da saída até as silhuetas coincidirem.\n- (B) Carga: as 60 bolas começam nos 10 tubos do reservatório e caem no globo quando as travas abrem.\n- (C) Captura e sorteio: buraco no fundo da faixa fixa, comporta, suporte de saída, canaleta curva e bandeja, com o ciclo da ficha (contagem de voltas, alinhamento das hastes por cruzamento, desaceleração conjunta, uma bola por ciclo, retomada) e as bolas numeradas.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Ajustar o modelo paramétrico às fotos com câmera reconstruída",
+        "pegaria_o_caso": "Sim: mede o erro e mantém a geometria única da física e do visual.",
+        "custo": "Médio: script de câmera e de sobreposição."
+      },
+      {
+        "pratica": "Modelo gerado por IA de imagem→3D a partir das fotos",
+        "pegaria_o_caso": "Não: sai inteiriço, sem peças separadas para girar, com medidas aproximadas e acrílico ruim, e não serve à física.",
+        "custo": "Créditos e uma conta nova; descartada."
+      },
+      {
+        "pratica": "Blender MCP para ajustar ao vivo",
+        "pegaria_o_caso": "Ajuda a iterar, mas não substitui o ajuste por câmera reconstruída. Opcional, se o mantenedor quiser acompanhar ao vivo.",
+        "custo": "Instalar o complemento e registrar o servidor."
+      },
+      {
+        "pratica": "Captura por teletransporte (a bola sorteada some e reaparece na bandeja)",
+        "pegaria_o_caso": "Não: a ficha pede a bola saindo fisicamente pelo buraco e rolando na canaleta.",
+        "custo": "Baixo; descartada pela ficha."
+      }
+    ],
+    "problema_canonico": "Ajuste de modelo paramétrico a fotos por câmera reconstruída (camera matching, como no fSpy e no Blender), mais uma máquina de estados de captura sobre o DEM com fronteiras cinemáticas: abertura com retenção de uma partícula por ciclo e escoamento por canaleta inclinada.",
+    "discordancia": {
+      "o_que_faria_diferente": "Pediria ao fabricante a ficha técnica da Stresa (contato no site da Ryo-Catteau) antes do ajuste fino. Na falta dela, o ajuste às fotos é o melhor disponível.",
+      "o_que_preocupa": "O mecanismo interno da saída, que nenhuma foto mostra por inteiro, e o tamanho da fatia.",
+      "o_que_existe_pronto_80_porcento": "A cena da F6a com fronteiras já resolve o contato; faltam as formas novas, o ciclo e o ajuste às fotos."
+    },
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "fSpy e o casamento de câmera do Blender: câmera reconstruída a partir de fotos para modelar por cima (GPL)",
+        "LIGGGHTS e EDEM: paredes móveis, válvulas e saídas em simulações de descarga de silos e tambores",
+        "Motores de jogo (Rapier, Avian): sensores e corpos cinemáticos para portas e travas"
+      ],
+      "motivo_descarte": "DIR-ADR-003-01 a 006-01: a física fica no solver próprio. As ferramentas servem de referência de método: câmera reconstruída e válvula como parede móvel.",
+      "o_que_resta_construir": "O ajuste às fotos no fluxo do Blender por script, as fronteiras novas na cena e o ciclo do sorteio."
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "O globo da F6a, a cena com fronteiras, o modelo por script, o modo com câmera lenta e a ficha com o ciclo.",
+      "custo_estimado": "Uma fatia grande (G/G), sem custo financeiro.",
+      "dependencias_ou_infra": "Nenhuma dependência nova. Blender para o modelo e o ajuste; as fotos de referência na máquina de trabalho.",
+      "tempo_substituido": "Sem esta fatia, o modo não sorteia, que é o objetivo da ficha."
+    },
+    "impacto": "O modo --sorteio passa a fazer o sorteio inteiro. A cena ganha fronteiras novas (cilindro interno, anel, abertura e peças com perfil de movimento) e rotores com aceleração. O ciclo do sorteio fica fora da física, como máquina de estados que só muda rpm e comandos das peças. A bola sozinha, a cena da F4 e os outros modos não mudam. Nenhuma dependência nova.",
+    "riscos": [
+      "Fidelidade limitada pelas fotos: sem o CAD do fabricante, a forma das pás e o mecanismo interno da saída podem continuar estimados. O ajuste mede o erro onde dá para medir e o documento 04 diz o que as fotos não resolvem.",
+      "As fotos de referência não estão no repositório (são de terceiros). Na máquina Linux, o mantenedor precisa trazê-las de novo, e o documento do plano lista quais.",
+      "Mecanismo interno da captura desconhecido: segue a ficha (§9), simplificado e configurável.",
+      "Bolas presas na saída, nos tubos ou entre a ponta da haste e a parede: os testes de carga, de uma bola por ciclo e de sorteio completo prendem isso.",
+      "CPU: mais fronteiras (10 tubos, canaleta, bandeja) e bolas paradas na bandeja. O benchmark do sorteio completo mede no passo real; a bandeja pode usar o repouso por grupo.",
+      "Rotores com aceleração mudam a pose dentro do subpasso: o teste de alinhamento por cruzamento e o de determinismo cobrem.",
+      "Escopo grande: se o Portão 1 preferir, divide em F6b (fidelidade, carga, captura, canaleta e ciclo) e F6c (bolas numeradas e acabamento).",
+      "No fechamento, o mentor marca o RF-7 como implementado (defeito conhecido); será corrigido de novo, com autorização."
+    ],
     "dependencias_novas": [],
-    "proporcionalidade": null
+    "proporcionalidade": "O pedido é o globo cumprindo a ficha: bolas começando nos tubos, mistura parecida com o vídeo e a saída das bolas pelo buraco, uma por ciclo, até a bandeja. Esta tarefa cobre exatamente isso: fidelidade às fotos, carga, captura, canaleta, ciclo e numeração. Não entram: a calibração de atrito e restituição contra vídeo (F5), as demonstrações (F7), mais de uma máquina na tela e a identidade visual da Caixa, salvo decisão do Portão 1 sobre as cores.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "automatizado e manual",
+      "meio": "testes do sorteio, suíte inteira, ajuste às fotos com erro medido, benchmark do sorteio completo em release, gates do mentor e revisão humana no 3D",
+      "o_teste_cobre": "carga pelos tubos, buraco e comporta, uma bola por ciclo, alinhamento por cruzamento, canaleta e bandeja, sorteio sem repetição, determinismo, regressão e tempo real",
+      "por_que_nao_basta": "não diz se o globo parece a máquina nem se a mistura lembra o vídeo",
+      "porque_nao_automatizado": "semelhança com as fotos e com o vídeo pede olho humano",
+      "roteiro": [
+        "Rodar cargo run --release -- --sorteio e iniciar o sorteio",
+        "Conferir as bolas caindo dos tubos e misturando",
+        "Conferir as 6 capturas: fase lenta, uma bola por vez, canaleta e bandeja",
+        "Ler os números na bandeja e no HUD",
+        "Comparar o globo com as fotos e a mistura com o vídeo da Caixa",
+        "Ler telemetry/ajuste_fotos.json e telemetry/benchmark_sorteio.json"
+      ],
+      "artefato": "docs-mentor/rascunhos/planejamentos/2026-11-16--f6b-globo-fiel-carga-captura-e-sorteio.md",
+      "casos": null
+    },
+    "composicao": null,
+    "decisoes_aplicaveis": [
+      {
+        "id": "D3 do épico TASK-RF-023",
+        "como_cumpre": "Todo contato (tubos, buraco, comporta, canaleta, bandeja) no solver próprio, por penalidade viscoelástica."
+      },
+      {
+        "id": "D5 do épico TASK-RF-023",
+        "como_cumpre": "O ciclo do sorteio é determinístico (só tempo e ângulos), e as bolas iniciais vêm da semente; teste de determinismo bit a bit."
+      },
+      {
+        "id": "DIR-ADR-004-01",
+        "como_cumpre": "Travas, comporta e alavanca são peças com movimento prescrito, com velocidade limitada, que não cedem ao impacto."
+      },
+      {
+        "id": "DIR-ADR-005-01 e DIR-ADR-006-01",
+        "como_cumpre": "Bolas no passo de cena; peças novas como fronteiras analíticas com a velocidade da superfície; micro-passo pelo tempo de contato."
+      },
+      {
+        "id": "Contrato entre fatias do épico",
+        "como_cumpre": "f64 e SI, 240 Hz com 4 subpassos, micro-passo pelo tempo de contato, semente registrada, nada alocado no laço de subpassos."
+      },
+      {
+        "id": "P2 do épico",
+        "como_cumpre": "Tempo real com câmera lenta: benchmark do sorteio completo como critério."
+      },
+      {
+        "id": "Ficha do mantenedor (arquivo 03)",
+        "como_cumpre": "Ciclo, estados, regra de captura e critérios de pronto da ficha (§9, §10, §14, §16) viram o contrato do modo."
+      },
+      {
+        "id": "Fora do escopo do épico",
+        "como_cumpre": "Identidade visual da Caixa: as cores das bolas dependem da decisão do Portão 1."
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        "src/physics/kinematic.rs, scene.rs e globe.rs (F6a): casca com zonas, janela, rotores, contato com fronteiras, micro-passo pelo tempo de contato, telemetria e benchmark",
+        "src/physics/body_contact.rs: caixa arredondada para canaleta, bandeja, travas e comporta",
+        "src/sorteio/: modo, câmera, interpolação, câmera lenta e captura de tela",
+        "ferramentas/blender/globo_stresa.py e a geometria única em JSON",
+        "docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Sorteio/03 - Ficha do globo para o modelo 3D funcional.md: objetivo, ciclo e tempos de vídeo; docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Sorteio/01 e 02: mecanismo e medidas"
+      ],
+      "novos": [
+        "Cilindro interno, anel de borda, abertura na casca e peça com perfil de movimento: as formas da F6a não descrevem tubos nem buraco.",
+        "src/physics/sorteio.rs: o ciclo do sorteio não existe.",
+        "ferramentas/blender/ajuste_fotos.py: o ajuste às fotos não existe; ele é o que separa \"orientado pelas fotos\" de \"fiel às fotos\".",
+        "docs-mentor/decisoes/2026-11-16--carga-captura-e-ciclo-do-sorteio.md: exigida pela cerimônia Strict."
+      ]
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "Fatia grande, com frentes em ordem e critérios verificáveis.",
+          "origem": ".agents/skills/planejamento/SKILL.md"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "bevy-ball-physics",
+          "motivo": "Fronteiras novas, micro-passos e o modo.",
+          "origem": ".agents/skills/bevy-ball-physics/SKILL.md"
+        },
+        {
+          "nome": "physics-test-validator",
+          "motivo": "Testes de carga, captura, ciclo, canaleta e determinismo.",
+          "origem": ".agents/skills/physics-test-validator/SKILL.md"
+        },
+        {
+          "nome": "test-design",
+          "motivo": "TDD: testes do sorteio vistos falhando antes.",
+          "origem": ".agents/skills/test-design/SKILL.md"
+        },
+        {
+          "nome": "bevy-procedural-shaders",
+          "motivo": "Números nas bolas por textura gerada e o acrílico.",
+          "origem": ".agents/skills/bevy-procedural-shaders/SKILL.md"
+        },
+        {
+          "nome": "ui-design",
+          "motivo": "HUD do sorteio (estado do ciclo e números sorteados).",
+          "origem": ".agents/skills/ui-design/SKILL.md"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "M",
+        "complexidade": "Alta",
+        "dimensao_dominante": "incerteza",
+        "modelo_recomendado": "avancado",
+        "effort_recomendado": "alto",
+        "justificativa": "Mecanismo interno da saída desconhecido, fidelidade dependente de fotos sem CAD e ciclo com várias fases sincronizadas."
+      },
+      "execucao": {
+        "tamanho": "G",
+        "complexidade": "Alta",
+        "dimensao_dominante": "acoplamento",
+        "modelo_recomendado": "avancado",
+        "effort_recomendado": "alto",
+        "justificativa": "Fronteiras novas, ciclo de estados acoplado aos rotores, ajuste às fotos e sorteio completo em tempo real."
+      }
+    }
   },
   "gates": {},
   "achados": [],
-  "validacao": "nao_requer",
+  "validacao": "pendente",
   "validado_em": null,
   "validacao_motivo": null,
   "tarefas_geradas": [],
@@ -47,5 +273,13 @@
   "riscos_aceitos": [],
   "absorvida_por": null,
   "cancelamento_motivo": null,
-  "narrativa": null
+  "narrativa": null,
+  "plano_ref": {
+    "arquivo": "docs-mentor/rascunhos/planejamentos/2026-11-16--f6b-globo-fiel-carga-captura-e-sorteio.md",
+    "sha256": "df7fd7bcdfa0eefb6640a41770e03cb9132c8e78de90e3d62ade97fce1ccb098",
+    "secao": null,
+    "manifesto": {
+      "docs-mentor/rascunhos/planejamentos/2026-11-16--f6b-globo-fiel-carga-captura-e-sorteio.md": "df7fd7bcdfa0eefb6640a41770e03cb9132c8e78de90e3d62ade97fce1ccb098"
+    }
+  }
 }
