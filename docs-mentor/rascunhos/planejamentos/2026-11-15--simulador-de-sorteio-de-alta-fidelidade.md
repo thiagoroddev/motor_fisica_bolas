@@ -46,19 +46,43 @@ Qualquer janela ou IA que retomar o trabalho:
   - 150 testes passando e os gates check, clippy, test e build aprovados;
   - documentação tripartite em `docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/`;
   - validação manual aprovada pelo mantenedor no 3D.
-- **F4 (`TASK-RF-027`) implementada em 15/11/2026, com a validação manual aprovada pelo mantenedor; aguarda o Portão 2:**
+- **F4 (`TASK-RF-027`) concluída em 15/11/2026 (Portão 2, commit `f25789d`, publicado):**
   - passo de cena com ilhas de contato (`src/physics/scene.rs`) e lei do par (`src/physics/ball_contact.rs`), na ADR DIR-ADR-005-01;
   - 13 testes de cena, vistos falhando antes, contra Hertz, Coulomb, restituição, momento, energia, pêndulo de Newton, pilha e determinismo; 163 testes na suíte;
   - a bola sozinha não mudou: o teste compara bit a bit;
   - benchmark de CPU em release, com 60 bolas num leito de 2 a 3 camadas agitado e sem repouso: de 0,306 a 0,346 s de CPU por segundo simulado, contra 0,5. A P2 (tempo real) cabe sem o micro-passo adaptativo.
+  - *Achado de 16/11/2026, no plano da F6:* o benchmark usou passo de cena de 1/240 s (micro-passo de ~65 µs). No passo real dos modos (240 Hz × 4 subpassos), micro-passos fixos de ~20 µs custariam cerca de 3,3 vezes mais. A F6a propõe o micro-passo pelo tempo de contato do perfil e mede no passo real.
+- **F6 planejada antes da F5 (16/11/2026), por decisão do mantenedor:**
+  - o globo roda com parâmetros provisórios, e a F5 calibra depois;
+  - a `TASK-RF-029` passou a depender da F4;
+  - plano da F6a apresentado no Portão 1: câmara, rotores e mistura no modo `--sorteio`, com modelo 3D por script no Blender;
+  - a F6b (captura, canaleta e ciclo do sorteio) vira tarefa nova depois da aprovação.
+- **Estrutura da Stresa confirmada pelo mantenedor (16/11/2026)** e medida em 10 fotos:
+  - faixa da frente fixa, com o aro e a janela;
+  - calota de trás girando, com 4 pás transparentes;
+  - cubo no eixo vindo de trás, com 3 hastes inclinadas girando no sentido oposto;
+  - esfera de ~0,70 m por fora.
+  - Corrige a F3, que punha o cubo na frente e descrevia a esfera inteira parada.
 - **Resultado da pesquisa da F3 (15/11/2026, validação manual aprovada):**
   - **Contato entre bolas (Pesquisa 12):** Hertz com grandezas do par, mola tangencial com histórico e limite de Coulomb, rolamento e pivô, e regra de combinação por par, dentro da D3. Os testes de Chung e Ooi (1, 7, 8 e 9) são a validação da F4.
   - **Globo (modo Sorteio):** a Stresa tem esfera transparente parada, de 700 mm, em pé, com duas peças coaxiais de barras radiais girando em sentidos opostos num eixo horizontal (patente US6145836A da Ryo-Catteau). A captura é por gravidade: alçapão no fundo, tubo e rampa. As máquinas das transmissões da Caixa têm esse desenho.
   - **Velocidades:** as bolas formam uma camada de cerca de 8 cm no fundo, e os impactos ficam abaixo de cerca de 3,6 m/s.
   - **Parede:** provavelmente de acrílico (PMMA), não de policarbonato.
 - **Decisão pendente do mantenedor:** fazer ou não o ensaio caseiro antes da F5 (queda filmada, plano inclinado e rolamento).
-- **Em aberto:** as perguntas P2 a P4, cada uma antes da fatia indicada nela.
-- **Nenhum código alterado.**
+- **F6a (`TASK-RF-029`) concluída em 16/11/2026 (Portão 2), com a validação manual aprovada pelo mantenedor:**
+  - modo `--sorteio`, com o globo no 3D (modelo gerado por script no Blender a partir de `assets/sorteio/globo_stresa.json`);
+  - fronteiras cinemáticas na cena (DIR-ADR-006-01);
+  - 8 testes do globo, vistos falhando antes; 171 testes na suíte;
+  - benchmark no passo real do modo: 0,309 a 0,313 s de CPU por segundo simulado, nenhuma bola fora.
+  - Ficam para a F5: só 6% das bolas acima do centro (o vídeo mostra mais) e bolas prensadas entre a ponta da haste e a parede (folga de ~3,5 cm medida nas fotos).
+- **Portão 1 da F6a aprovado (16/11/2026):**
+  - divisão da F6 (F6b = `TASK-RF-031`);
+  - ordem F6a → F6b → F5 → F7;
+  - P4 respondida (sem escoamento do ar);
+  - micro-passo pelo tempo de contato.
+- **Em aberto:**
+  - as cores da Caixa e a máquina-alvo dos tempos, ambas na F6b;
+  - o ensaio caseiro, antes da F5.
 
 | Fatia | Tarefa | Situação |
 |---|---|---|
@@ -66,10 +90,11 @@ Qualquer janela ou IA que retomar o trabalho:
 | F1 · Dossiê de pesquisa da bola de sorteio | `TASK-RF-024` | concluída em 15/11/2026 |
 | F2 · Bola de sorteio no código | `TASK-RF-025` | concluída em 15/11/2026 |
 | F3 · Inventário e pesquisa de contato entre bolas | `TASK-RF-026` | concluída em 15/11/2026 |
-| F4 · Contato bola–bola geral no solver | `TASK-RF-027` | implementada e validada; aguarda Portão 2 |
-| F5 · Calibração do contato da bola de sorteio | `TASK-RF-028` | aguardando F4 |
-| F6 · Globo giratório e modo `--sorteio` | `TASK-RF-029` | aguardando F5 |
-| F7 · Demonstrações | `TASK-RF-030` | aguardando F6 |
+| F4 · Contato bola–bola geral no solver | `TASK-RF-027` | concluída em 15/11/2026 |
+| F5 · Calibração do contato da bola de sorteio | `TASK-RF-028` | depois da F6 (ordem revista em 16/11/2026) |
+| F6a · Globo, rotores e mistura no modo `--sorteio` | `TASK-RF-029` | concluída em 16/11/2026 |
+| F6b · Captura, canaleta e ciclo do sorteio | `TASK-RF-031` | próxima (F6a concluída) |
+| F7 · Demonstrações | `TASK-RF-030` | aguardando F5 |
 
 ## Pedido original
 
@@ -137,7 +162,7 @@ Rever a direção antes de seguir para a F5 se, na F4:
 ## Contrato entre fatias
 
 - **Unidades e precisão:** SI, física em `f64`, `f32` só na interpolação visual; nenhum `Vec` alocado no laço de subpassos (decisões irreversíveis do contexto).
-- **Passo:** 240 Hz com 4 subpassos, como os outros modos; micro-passos de contato na ordem de 20 µs, como hoje em `integrate_contacts`.
+- **Passo:** 240 Hz com 4 subpassos, como os outros modos. Micro-passos de contato escolhidos pelo tempo de contato do perfil, com pelo menos 50 por contato. *Até 16/11/2026 eram ~20 µs fixos, como em `integrate_contacts`; a mudança foi aprovada no Portão 1 da F6a.*
 - **Bola:** perfil canônico no padrão `CANONICAL_*`, com variante em `BallCategory`; o nome é definido no plano da F2.
 - **Globo (mudado em 15/11/2026 pela resposta à P3, aprovado no Portão 1 da F3):** o modelo de referência é a Stresa da Ryo-Catteau, com esfera de 700 mm, sistema de mistura de rotação reversa dupla e até 100 bolas. Ela recebe as 60 bolas de 66 g e 50 mm da Caixa, combinação que é decisão de projeto. O mecanismo exato sai da F3. Diâmetro, rotações, tempo de mistura e captura são parâmetros, não constantes escondidas. Antes da mudança, o contrato previa uma casca esférica de policarbonato girando num eixo horizontal só.
 - **Física só no solver próprio** (DIR-ADR-003-01). Nenhuma dependência nova sem aprovação própria.
@@ -209,7 +234,7 @@ Avaliação de 15/11/2026, no commit `2822e30`.
 
 A ordem segue o pedido do mantenedor: dados da bola, depois a bola no código, depois o contato entre bolas. Só a F1 está detalhada. As outras são resultados esperados e recebem plano individual, arquivo por arquivo, antes de entrar no ciclo.
 
-Ordem: F1 → (F2 e F3) → F4 → F5 → F6 → F7. F2 e F3 podem correr em paralelo, uma em código e a outra só em pesquisa, seguindo `.mentor/processos/trabalho-paralelo.md`.
+Ordem: F1 → (F2 e F3) → F4 → F5 → F6 → F7. *Revista em 16/11/2026 pelo mantenedor: a F6 vem antes da F5. Proposta no Portão 1 da F6a: F6a → F6b → F5 → F7.* F2 e F3 podem correr em paralelo, uma em código e a outra só em pesquisa, seguindo `.mentor/processos/trabalho-paralelo.md`.
 
 ### F1 · Dossiê de pesquisa da bola de sorteio
 
@@ -268,6 +293,10 @@ Bola de sorteio contra bola de sorteio e contra policarbonato, com os dados da F
 ### F6 · Globo giratório e modo `--sorteio`
 
 Casca esférica interna (forma côncava nova) e o mecanismo de rotação reversa dupla da Stresa, conforme a F3 (corpos cinemáticos em 3D, além dos corpos planos de hoje), mecanismo de captura, modelo 3D do globo (Blender por script, exportado em glTF), câmera, HUD e telemetria. Pode precisar ser dividida em duas tarefas. *Até 15/11/2026, a descrição previa giro em torno de um eixo horizontal só; mudou com a P3.*
+
+*16/11/2026: o plano da `TASK-RF-029` propõe dividir a fatia:*
+- *F6a, nesta tarefa: câmara, rotores, mistura e o modo `--sorteio` com o modelo 3D;*
+- *F6b, tarefa nova: saída, comporta, suporte, canal, bandeja, carga pelos tubos, ciclo do sorteio e bolas numeradas.*
 
 **Esforço preliminar H/IA:** G/G.
 
@@ -341,7 +370,7 @@ Efeito borboleta (dois globos com uma bola deslocada 1 nm), repetição exata po
 1. **P1:** respondida em 15/11/2026: D1 a D5 aprovadas.
 2. **P2:** respondida em 15/11/2026: **assistir em tempo real é requisito**, com a opção de ativar câmera lenta, como nos outros modos. A F4 mede o custo de CPU com 60 bolas e otimiza o contato até caber no tempo real. Se não couber com fidelidade total, a decisão volta ao mantenedor antes de reduzir fidelidade ou adotar pré-cálculo.
 3. **P3:** respondida em 15/11/2026: o globo de referência é a **Stresa da Ryo-Catteau** (esfera de 700 mm, rotação reversa dupla, até 100 bolas). Isso muda o contrato do globo, que previa um eixo horizontal só; a mudança está proposta no plano da F3 (`TASK-RF-026`) e só entra no contrato depois do Portão 1.
-4. **P4:** modelar o ar dentro do globo? O efeito deve ser pequeno a velocidades de 1 a 3 m/s, e o motor já tem o modelo. Precisa de resposta antes do plano da F6.
+4. **P4:** respondida em 16/11/2026, no Portão 1 da F6a: **não modelar o escoamento do ar dentro do globo**. Cada bola mantém o arrasto do motor com o ar parado; o vento que as pás e as hastes fazem fica de fora.
 
 ## Cadastro no mentor
 
@@ -372,6 +401,17 @@ O registro do plano dá versão e revisão SHA-256, e `node mentor.mjs plano sta
 | 15/11/2026 | mantenedor | P2 respondida: tempo real é requisito, com câmera lenta opcional como nos outros modos |
 | 15/11/2026 | Claude Opus 5.5 | F4 executada depois de aprovada no Portão 1. Resultados: testes de cena vistos falhando e depois verdes (13), suíte com 163 testes, bola sozinha bit a bit igual e benchmark de 60 bolas a 0,306–0,346 s de CPU por segundo simulado. Correções no caminho: torque do par em duas metades (momento angular) e mola tangencial com a rigidez do pico (pilha). O benchmark passou a usar o leito denso, porque a caixa larga subestimava os contatos. Os gates de debug rodaram num diretório de build separado, porque um link órfão do gate de testes, que estourou os 300 s, travou o `target/debug` |
 | 15/11/2026 | mantenedor | Rodou o benchmark de contato no próprio terminal (razão 0,346, mesmos 40,2 pares em contato), conferiu os modos existentes no 3D e aprovou a F4; validação manual da TASK-RF-027 registrada no mentor |
+| 15/11/2026 | mantenedor e Claude Opus 5.5 | Portão 2 da F4: TASK-RF-027 concluída (commit `f25789d`, publicado). Revisão leve com quatro achados como dívida; RF-7 de volta para pendente, com autorização |
+| 16/11/2026 | mantenedor e Claude Opus 5.5 | O repositório mudou para o disco F:. O mantenedor trouxe a ficha do globo e 10 fotos, e confirmou a estrutura: 3 hastes presas no centro, girando contra as 4 pás transparentes da calota de trás, que gira. O Claude mediu a máquina nas fotos por proporção. O mantenedor escolheu planejar a F6 antes da F5. Plano da F6a gravado e apresentado no Portão 1, com a divisão da F6, a P4 e o micro-passo pelo tempo de contato |
+| 16/11/2026 | mantenedor | Aprovou o plano da F6a no Portão 1 ("Aprovo"). Isso incluiu a divisão da F6 (F6b criada como `TASK-RF-031`), a ordem F6a → F6b → F5 → F7, a P4 (sem escoamento do ar) e o micro-passo pelo tempo de contato no contrato entre fatias |
+| 16/11/2026 | Claude Opus 5.5 | F6a executada:
+- geometria em JSON único e arquivo de pesquisa 02; correção do arquivo 01;
+- fronteiras cinemáticas (`kinematic.rs`), contato bola–fronteira e micro-passo pelo tempo de contato na cena;
+- montagem do globo, telemetria e benchmark (`globe.rs`); modelo 3D pelo Blender; modo `--sorteio` no Bevy, conferido por captura de tela.
+- Resultados: 8 testes do globo (vermelho registrado antes); 171 na suíte; benchmark de 0,309 a 0,313 no passo real.
+- Duas expectativas de teste foram corrigidas pela física: a casca girando arrasta a superfície da bola, não a bola para o lado; e a bola rola no fundo por alguns segundos antes de parar. |
+| 16/11/2026 | mantenedor | Conferiu o modo `--sorteio` no 3D e aprovou a F6a ("Aprovo a F6a"); validação manual da TASK-RF-029 registrada no mentor |
+| 16/11/2026 | mantenedor e Claude Opus 5.5 | Portão 2 da F6a: TASK-RF-029 concluída. Revisão leve com quatro achados (dois para a F5, dois como dívida); RF-7 de volta para pendente, com autorização |
 | 15/11/2026 | mantenedor e Claude Opus 5.5 | Portão 2 da F2: TASK-RF-025 concluída. A revisão leve registrou dois achados como dívida (ganho por categoria no solver; faixas de rebote repetidas). Mesmos contornos: `core.quotepath=false` e, com autorização, RF-7 de volta para pendente |
 | 15/11/2026 | mantenedor | Aprovou a bola de sorteio no simulador 3D; validação manual da TASK-RF-025 registrada no mentor |
 | 15/11/2026 | mantenedor e Claude Opus 5.5 | F2 executada depois de aprovada no Portão 1:
@@ -398,8 +438,11 @@ Virou épico com sete fatias no mentor em 15/11/2026, ligado ao requisito `RF-7`
 | `TASK-RF-025` | F2 · Bola de sorteio no código, sozinha, com ficha técnica de auditoria | M/M | Standard | `TASK-RF-024` |
 | `TASK-RF-026` | F3 · Inventário e pesquisa de contato entre bolas e do globo de sorteio | M/M | Standard | `TASK-RF-024` |
 | `TASK-RF-027` | F4 · Contato bola–bola geral no solver, com passo de cena para várias bolas | G/G | Strict | `TASK-RF-025`, `TASK-RF-026` |
-| `TASK-RF-028` | F5 · Calibração do contato da bola de sorteio com outras bolas e com o globo | M/M | Standard | `TASK-RF-027` |
-| `TASK-RF-029` | F6 · Globo giratório, captura das bolas e modo `--sorteio` | G/G | Strict | `TASK-RF-028` |
-| `TASK-RF-030` | F7 · Demonstrações do sorteio: efeito borboleta, repetição por semente e bola alterada | M/M | Standard | `TASK-RF-029` |
+| `TASK-RF-028` | F5 · Calibração do contato da bola de sorteio com outras bolas e com o globo | M/M | Standard | `TASK-RF-031` (era `TASK-RF-027`) |
+| `TASK-RF-029` | F6a · Globo da Stresa no solver e no 3D: câmara, rotores e mistura no modo `--sorteio` | G/G | Strict | `TASK-RF-027` (era `TASK-RF-028`) |
+| `TASK-RF-031` | F6b · Captura, canaleta e ciclo do sorteio no modo `--sorteio` | G/G | Strict | `TASK-RF-029` |
+| `TASK-RF-030` | F7 · Demonstrações do sorteio: efeito borboleta, repetição por semente e bola alterada | M/M | Standard | `TASK-RF-028` (era `TASK-RF-029`) |
+
+Ordem revista no Portão 1 da F6a (16/11/2026): F6a → F6b → F5 → F7. A F6 foi dividida, e a `TASK-RF-031` foi criada para a F6b.
 
 Próximo passo: plano individual da `TASK-RF-024`, apresentado no Portão 1 antes de executar.

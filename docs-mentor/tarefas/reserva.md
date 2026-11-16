@@ -13,6 +13,6 @@
 | `TASK-RF-008` | Arena de falta em campo aberto com barreira e gol oficial | 3/6 de TASK-RF-005 | RF | importante | M/G | titulo-autossuficiente |
 | `TASK-RF-009` | Super câmera lenta dinâmica, deformação na GPU e telemetria | 4/6 de TASK-RF-005 | RF | importante | M/G | titulo-autossuficiente |
 | `TASK-RF-023` | Simulador de sorteio de alta fidelidade com globo giratório e bolas de borracha maciça | epico, 3 fatias | RF | importante | G/G | RF-7 |
-| `TASK-RF-028` | Calibração do contato da bola de sorteio com outras bolas e com o globo | 5/7 de TASK-RF-023 | RF | importante | M/M | RF-7 |
-| `TASK-RF-029` | Globo giratório, captura das bolas e modo --sorteio | 6/7 de TASK-RF-023 | RF | importante | G/G | RF-7 |
-| `TASK-RF-030` | Demonstrações do sorteio: efeito borboleta, repetição por semente e bola alterada | 7/7 de TASK-RF-023 | RF | importante | M/M | RF-7 |
+| `TASK-RF-028` | Calibração do contato da bola de sorteio com outras bolas e com o globo | 5/8 de TASK-RF-023 | RF | importante | M/M | RF-7 |
+| `TASK-RF-030` | Demonstrações do sorteio: efeito borboleta, repetição por semente e bola alterada | 7/8 de TASK-RF-023 | RF | importante | M/M | RF-7 |
+| `TASK-RF-031` | F6b · Captura, canaleta e ciclo do sorteio no modo --sorteio | 8/8 de TASK-RF-023 | RF | importante | G/G | RF-7 |

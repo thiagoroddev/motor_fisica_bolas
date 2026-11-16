@@ -14,9 +14,9 @@
     "ia": "M"
   },
   "depende_de": [
-    "TASK-RF-027"
+    "TASK-RF-031"
   ],
-  "ordem_motivo": "Os dados da bola (F1) alimentam o perfil (F2) e a pesquisa de contato (F3); o contato entre bolas (F4) precisa do perfil e da lei de contato; a calibração (F5) precisa do contato; o globo (F6) precisa do contato calibrado; as demonstrações (F7) usam o modo pronto.",
+  "ordem_motivo": "Ordem aprovada no Portão 1 da F6a (16/11/2026): a calibração vem depois do globo completo (F6a e F6b). Ela compara a mistura e o tempo entre capturas do modo --sorteio com os vídeos, e ajusta só parâmetros (pares de material, rotação da calota), sem mudar o código.",
   "fila": "reserva",
   "ordem": null,
   "origem": "RF-7",

@@ -1625,7 +1625,7 @@ fn release_separated_shapes(profile: &BallProfile, kin: &BallKinematics, bodies:
 }
 
 /// Peso que a forma sustenta quando a bola está por cima dela, como no piso.
-fn support_force(profile: &BallProfile, gravity: DVec3, n: DVec3) -> f64 {
+pub(crate) fn support_force(profile: &BallProfile, gravity: DVec3, n: DVec3) -> f64 {
     (-gravity.dot(n)).max(0.0) * profile.mass
 }
 

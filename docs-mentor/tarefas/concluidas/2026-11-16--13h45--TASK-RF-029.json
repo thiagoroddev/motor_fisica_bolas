@@ -1,0 +1,489 @@
+{
+  "id": "TASK-RF-029",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "F6a · Globo da Stresa no solver e no 3D: câmara, rotores e mistura no modo --sorteio",
+  "fatia_de": "TASK-RF-023",
+  "estado": "concluida",
+  "cerimonia": "Strict",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "G",
+    "ia": "G"
+  },
+  "depende_de": [
+    "TASK-RF-027"
+  ],
+  "ordem_motivo": "Ordem revista pelo mantenedor em 16/11/2026: o globo (F6) vem antes da calibração (F5). Ele roda com os parâmetros provisórios da bola de sorteio e de um acrílico declarado como hipótese; a F5 ajusta os números depois, sem mudar o código. A F6 precisa só do contato entre bolas (F4, concluída).",
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "RF-7",
+  "requisitos": [
+    "RF-7"
+  ],
+  "sem_requisito_motivo": null,
+  "criada_em": "15/11/26 07:07",
+  "iniciada_em": "16/11/26 12:37",
+  "commit_base": "f25789d0f98a3ddc0c534aec452648bcf471bf77",
+  "concluida_em": "16/11/26 13:45",
+  "plano": {
+    "muda": [
+      "docs-mentor/decisoes/2026-11-16--globo-com-fronteiras-cinematicas.md - nova ADR (DIR-ADR-006-01), estendendo a DIR-ADR-003-01 e a DIR-ADR-005-01: fronteiras cinemáticas 3D no passo de cena. Casca esférica côncava com zona fixa e zona girando; corpos cinemáticos com pose 3D e formas de caixa arredondada (cápsulas e placas); movimento prescrito, sem reação; mesma mola de duas fases e atrito com histórico. Também registra o micro-passo pelo tempo de contato do perfil",
+      "docs-mentor/decisoes/2026-11-15--contato-entre-bolas-no-passo-de-cena.md - registrar que o benchmark da F4 usou passo de cena de 1/240 s (micro-passo de cerca de 65 µs) e apontar para o micro-passo pelo tempo de contato da DIR-ADR-006-01",
+      "src/physics/kinematic.rs - novo: corpo cinemático 3D (eixo, ângulo, velocidade angular prescrita, pose em quatérnion) com formas de caixa arredondada reaproveitadas do body_contact; velocidade da superfície no ponto de contato; casca esférica côncava (interior), com zona fixa e zona girando separadas por um plano; janela frontal plana",
+      "src/physics/body_contact.rs - expor o cálculo de toque da caixa arredondada como função de geometria pura, para o corpo 3D reaproveitar, sem mudar o modo carrinho",
+      "src/physics/scene.rs - fronteiras cinemáticas na cena: o alcance e as ilhas passam a incluir paredes e corpos; contato bola–superfície nos micro-passos, com a velocidade da superfície; micro-passo escolhido pelo tempo de contato do perfil (pelo menos 50 por contato), no lugar do valor fixo de 20 µs; a bola longe de tudo segue o voo de sempre",
+      "src/physics/globe.rs - novo: montagem da Stresa a partir do JSON de geometria (casca, janela, cubo, 3 hastes e 4 pás), material acrílico provisório declarado como hipótese, rotação dos dois rotores, telemetria do globo (distribuição de alturas, energia, bolas fora da câmara, contatos e CPU), benchmark e testes",
+      "src/physics/mod.rs - registrar kinematic e globe",
+      "src/sorteio/ - novo modo --sorteio no Bevy: cena 3D, câmera orbital, luz, modelo glTF do globo com as peças girando em sincronia com a física, 60 bolas, HUD (rpm de cada rotor, pausa, câmera lenta, semente e reinício), seguindo o padrão dos modos carrinho e desafio",
+      "src/main.rs - flags --sorteio e --benchmark-globo, e texto de ajuda",
+      "assets/sorteio/globo_stresa.json - novo: geometria e parâmetros do globo, fonte única para a física e para o modelo 3D",
+      "ferramentas/blender/globo_stresa.py - novo: script do Blender que gera o modelo do globo a partir do JSON (execução sem janela)",
+      "assets/sorteio/globo_stresa.glb - novo: modelo exportado pelo script",
+      "telemetry/benchmark_globo.json - novo: resultado do benchmark de CPU do globo",
+      "docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Sorteio/02 - Geometria da Stresa medida em fotos.md - novo: medidas por proporção nas 10 fotos, estrutura (o que é fixo e o que gira), correções da F3 e incertezas",
+      "docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Sorteio/01 - Globo Stresa, mistura e captura.md - correção: cubo e hastes vêm de trás; 4 pás na calota que gira; aponta para o arquivo 02",
+      "README.md - modo --sorteio, benchmark do globo e comando do Blender",
+      "docs/DOC IMPLEMENTADO - SINTEZE/4 - Sinteze motor e formulas/Catálogo Geral de Fórmulas do Motor de Física.md - Bloco IV: fronteiras cinemáticas e micro-passo pelo tempo de contato, escrito depois do código",
+      "docs-mentor/rascunhos/planejamentos/2026-11-15--simulador-de-sorteio-de-alta-fidelidade.md - Estado atual, Histórico, ordem nova (F6 antes da F5), divisão da F6, P4 e contrato do micro-passo; reregistrar o plano",
+      "docs-mentor/tarefas/abertas/TASK-RF-029.md - narrativa da tarefa (plano integral e desfecho)",
+      "src/physics/solver.rs - support_force visível no crate, para o contato com fronteiras reusar o suporte do peso do contato com plano (escopo descoberto na execução)",
+      ".agents/skills/.mentor-skills.json - regenerado pelo node mentor.mjs gerar depois da ADR nova",
+      ".agents/skills/consistencia-do-projeto/SKILL.md - regenerado pelo node mentor.mjs gerar com a DIR-ADR-006-01",
+      ".claude/skills/.mentor-skills.json - regenerado pelo node mentor.mjs gerar depois da ADR nova",
+      ".claude/skills/consistencia-do-projeto/SKILL.md - regenerado pelo node mentor.mjs gerar com a DIR-ADR-006-01"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Os testes do globo passam:\n- bola na casca parada assenta no fundo sem atravessar (sobreposição até 1 mm);\n- a casca girando arrasta a bola do fundo no sentido da parede;\n- uma haste cinemática batendo numa bola parada a lança a (1 + e) vezes a velocidade da ponta, a menos de 5%;\n- com o micro-passo pelo tempo de contato, a queda de 2 m da bola de sorteio numa ilha rebate como no passo de uma bola, a menos de 2%;\n- 60 bolas no globo girando por 60 s: nenhuma sai da câmara;\n- com os rotores parados, a energia só cai; girando, a energia cinética fica num patamar (a média dos últimos 10 s fica a menos de 20% da média dos 10 s anteriores);\n- determinismo bit a bit.",
+        "teste": "cargo test globo",
+        "evidencia": {
+          "comando": "cargo test globo",
+          "codigo_saida": 0,
+          "saida": "running 8 tests\ntest physics::globe::tests::globo_micro_passo_reproduz_o_rebote_do_passo_de_uma_bola ... ok\ntest physics::globe::tests::globo_geometria_bate_com_o_json ... ok\n... [8 linhas omitidas] ...\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.72s\n     Running unittests src\\main.rs (../bevy/target\\debug\\build\\sala_bolas/b82b3a5e596395c2\\out\\sala_bolas-b82b3a5e596395c2.exe)",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-029-criterio-0-1794846928886.log",
+          "executado_em": "16/11/26 13:35"
+        }
+      },
+      {
+        "texto": "A suíte inteira passa: a bola sozinha, o passo de cena da F4 e o modo carrinho seguem iguais.",
+        "teste": "cargo test",
+        "evidencia": {
+          "comando": "cargo test",
+          "codigo_saida": 0,
+          "saida": "running 174 tests\ntest biomecanica::flight::tests::aerodinamica_aplica_arrasto_e_magnus_com_decaimento ... ok\ntest biomecanica::flight::tests::quique_no_gramado_conserva_limites_de_energia_fifa ... ok\n... [174 linhas omitidas] ...\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.72s\n     Running unittests src\\main.rs (../bevy/target\\debug\\build\\sala_bolas/b82b3a5e596395c2\\out\\sala_bolas-b82b3a5e596395c2.exe)",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-029-criterio-1-1794846957047.log",
+          "executado_em": "16/11/26 13:35"
+        }
+      },
+      {
+        "texto": "Com 60 bolas no globo girando, no passo real do modo (240 Hz × 4 subpassos), o benchmark em release gasta no máximo 0,5 s de CPU por segundo simulado, sem nenhuma bola fora da câmara.",
+        "teste": "cargo run --release -q -- --benchmark-globo && node -e \"const r=require('./telemetry/benchmark_globo.json');const ok=r.razao_cpu_por_tempo_simulado<=0.5&&r.bolas===60&&r.bolas_fora_da_camara===0;console.log('bolas',r.bolas,'razao',r.razao_cpu_por_tempo_simulado,'fora',r.bolas_fora_da_camara);process.exit(ok?0:1)\"",
+        "evidencia": {
+          "comando": "cargo run --release -q -- --benchmark-globo && node -e \"const r=require('./telemetry/benchmark_globo.json');const ok=r.razao_cpu_por_tempo_simulado<=0.5&&r.bolas===60&&r.bolas_fora_da_camara===0;console.log('bolas',r.bolas,'razao',r.razao_cpu_por_tempo_simulado,'fora',r.bolas_fora_da_camara);process.exit(ok?0:1)\"",
+          "codigo_saida": 0,
+          "saida": "[GLOBO] 60 bolas, 30.0 s simulados em 9.281 s de CPU (release, 240 Hz x 4 subpassos): razao 0.309 (orcamento 0.50), 0 fora da camara, 6% acima do centro\n[GLOBO] relatorio salvo em telemetry/benchmark_globo.json\nbolas 60 razao 0.30935730333333333 fora 0",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-029-criterio-2-1794846969403.log",
+          "executado_em": "16/11/26 13:36"
+        }
+      },
+      {
+        "texto": "A ADR existe com a diretriz DIR-ADR-006-01, ligada à DIR-ADR-003-01 e à DIR-ADR-005-01.",
+        "teste": "node -e \"const fs=require('fs');const f='docs-mentor/decisoes/2026-11-16--globo-com-fronteiras-cinematicas.md';if(!fs.existsSync(f)){console.log('sem ADR');process.exit(1)}const d=fs.readFileSync(f,'utf8');const ok=d.includes('DIR-ADR-006-01')&&d.includes('DIR-ADR-003-01')&&d.includes('DIR-ADR-005-01')&&/## Decisão/.test(d);console.log(ok?'OK: ADR com DIR-ADR-006-01':'ADR incompleta');process.exit(ok?0:1)\"",
+        "evidencia": {
+          "comando": "node -e \"const fs=require('fs');const f='docs-mentor/decisoes/2026-11-16--globo-com-fronteiras-cinematicas.md';if(!fs.existsSync(f)){console.log('sem ADR');process.exit(1)}const d=fs.readFileSync(f,'utf8');const ok=d.includes('DIR-ADR-006-01')&&d.includes('DIR-ADR-003-01')&&d.includes('DIR-ADR-005-01')&&/## Decisão/.test(d);console.log(ok?'OK: ADR com DIR-ADR-006-01':'ADR incompleta');process.exit(ok?0:1)\"",
+          "codigo_saida": 0,
+          "saida": "OK: ADR com DIR-ADR-006-01",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-029-criterio-3-1794846970257.log",
+          "executado_em": "16/11/26 13:36"
+        }
+      },
+      {
+        "texto": "O verificar do mentor aprova e o plano do épico continua íntegro.",
+        "teste": "node mentor.mjs verificar",
+        "evidencia": {
+          "comando": "node mentor.mjs verificar",
+          "codigo_saida": 0,
+          "saida": "APROVADO. Cinco familias: marcadores, tetos de texto, integridade referencial (ponteiros, links e inventario de regras), carregamento (nucleo no AGENTS.md e copias das skills) e diretrizes arquiteturais (ADRs).",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-029-criterio-4-1794847458409.log",
+          "executado_em": "16/11/26 13:44"
+        }
+      },
+      {
+        "texto": "O mantenedor abre o modo --sorteio e confere no 3D:\n- o globo parecido com a Stresa das fotos;\n- a calota com as pás e as hastes girando em sentidos opostos;\n- as bolas misturando como no vídeo da Caixa (leito no fundo, bolas lançadas para o alto);\n- a câmera lenta e o ajuste de rpm funcionando.",
+        "teste": "revisão manual do mantenedor (roteiro em meio_de_validacao)"
+      }
+    ],
+    "pedido_original": "Mantenedor, 16/11/2026: \"obtive dados do globo, para criar o modelo 3D. Me diga o que falta para criar o modelo 3D funcional\"; \"as hastes que eu chamei de pá antes, são 3, elas atrapalham as bolas girando na direção oposta, presas no centro do globo. As pás que fazem parte do globo que gira (que ficam atrás), são 4, transparentes do mesmo material do globo\"; \"essas imagens são as melhores pra ver lateralmente e a parte interna. pode prosseguir com o planejamento\". Do épico (15/11/2026): o globo giratório com 60 bolas misturando, assistido em tempo real com câmera lenta opcional (P2), tendo a Stresa como referência (P3).",
+    "solucao_sugerida": "O globo da Stresa no solver próprio e no 3D, com as 60 bolas misturando em tempo real no modo --sorteio.\n- Câmara: esfera de 0,69 m por dentro, com uma faixa da frente fixa (aro e janela) e a calota de trás girando com 4 pás.\n- Agitador: cubo no eixo, vindo de trás, com 3 hastes inclinadas girando no sentido oposto.\n- Visual: modelo gerado por script no Blender a partir do mesmo arquivo de geometria da física.\n- Fica para a F6b: a captura (saída, comporta, suporte, canal e bandeja), a carga pelos tubos, o ciclo do sorteio e as bolas numeradas.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Fronteiras analíticas (esfera côncava, cápsula, placa) com velocidade prescrita",
+        "pegaria_o_caso": "Sim: sem frestas, toque exato e barato, e reaproveita o toque da caixa arredondada.",
+        "custo": "Médio: corpo cinemático 3D e casca com zonas."
+      },
+      {
+        "pratica": "Malha de triângulos da casca e das pás, como no LIGGGHTS e no EDEM",
+        "pegaria_o_caso": "Sim, com geometria fiel; mas tem frestas entre triângulos e custo maior por bola.",
+        "custo": "Grande; fica para quando uma forma não couber nas analíticas."
+      },
+      {
+        "pratica": "Rapier ou Avian para o globo",
+        "pegaria_o_caso": "Em parte, mas põe duas autoridades sobre a bola e perde o contato calibrado.",
+        "custo": "Dependência nova; descartada pela DIR-ADR-003-01."
+      },
+      {
+        "pratica": "Pré-calcular o sorteio e só reproduzir no 3D",
+        "pegaria_o_caso": "Não: a P2 pede tempo real.",
+        "custo": "Baixo; descartada pela P2."
+      }
+    ],
+    "problema_canonico": "Tambor rotativo com aletas elevadoras (lifters) e agitador contra-rotativo, simulado por DEM macio com fronteiras cinemáticas (paredes e pás com velocidade prescrita), em tempo real.",
+    "discordancia": {
+      "o_que_faria_diferente": "Mediria a rotação da calota de trás num vídeo antes de calibrar. Na F6a ela entra como parâmetro igual e oposto às hastes, e a F5 compara a distribuição de alturas com o vídeo.",
+      "o_que_preocupa": "O orçamento de CPU no passo real do modo e a transparência do acrílico no Bevy.",
+      "o_que_existe_pronto_80_porcento": "A cena da F4 já integra bolas, planos e pares; falta trocar o plano infinito por formas côncavas e móveis."
+    },
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "LIGGGHTS e EDEM: tambores rotativos com paredes em malha móvel e velocidade prescrita (GPL-2.0 e comercial)",
+        "MercuryDPM: paredes analíticas e móveis em DEM (BSD-3-Clause)",
+        "Project Chrono, módulo DEM, com corpos cinemáticos (BSD-3-Clause)",
+        "Rapier e Avian: corpos cinemáticos em motores de jogo (Apache-2.0 e MIT)"
+      ],
+      "motivo_descarte": "DIR-ADR-003-01, DIR-ADR-005-01 e D3: a física da bola fica só no solver próprio, com o contato calibrado. Os códigos DEM servem de referência de método (paredes analíticas com velocidade prescrita).",
+      "o_que_resta_construir": "Formas analíticas côncavas e corpos cinemáticos 3D na cena que o motor já tem, mais o modo e o modelo 3D."
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "A cena com ilhas e a lei do par (F4), o toque da caixa arredondada, o atrito com histórico, o padrão de modo no Bevy e o Blender sem janela.",
+      "custo_estimado": "Uma fatia grande (G/G), sem custo financeiro.",
+      "dependencias_ou_infra": "Nenhuma dependência nova; build release para o benchmark; Blender 5.2 para gerar o modelo.",
+      "tempo_substituido": "Sem esta fatia não há globo nem modelo 3D funcional, que é o pedido."
+    },
+    "impacto": "O passo de cena ganha fronteiras cinemáticas e o micro-passo pelo tempo de contato. Nasce o primeiro modo que usa a cena: --sorteio. O caminho de uma bola sozinha e o modo carrinho não mudam; a suíte inteira prova isso. Nenhuma dependência nova: o Bevy já carrega glTF, e o Blender já está instalado e testado sem janela.",
+    "riscos": [
+      "CPU: no passo real do modo (4 subpassos), micro-passos fixos de 20 µs custariam cerca de 3,3 vezes o benchmark da F4, que mediu com passo de 1/240 s (micro-passo de cerca de 65 µs). O plano escolhe o micro-passo pelo tempo de contato e mede no passo real. Se não couber em 0,5, paro e trago as opções (P2).",
+      "O micro-passo maior pode mudar o rebote calibrado na F2 dentro das ilhas. O teste da queda de 2 m (diferença de até 2% para o passo de uma bola) prende isso.",
+      "Geometria medida por proporção (5 a 10%), ângulo das hastes incerto e rotação da calota não medida: tudo vira parâmetro no JSON; a F5 calibra contra o vídeo.",
+      "Pás curvas viram placas planas na física (no visual continuam curvas). Isso muda pouco onde a bola encosta.",
+      "A folga entre a ponta da haste e a parede (3 a 5 cm) é menor que a bola: uma bola pode ser prensada entre haste e parede. A máquina real tem a mesma geometria. Os testes de energia e de contenção cobrem.",
+      "A transparência do acrílico no Bevy (várias camadas transparentes) pode ordenar mal. Começo com mistura por alfa e material sem escrita de profundidade, e conferimos juntos na validação manual.",
+      "Contato com acrílico sem medição: o material fica provisório e declarado como hipótese até a F5.",
+      "No fechamento, o mentor marca o RF-7 como implementado (defeito conhecido); será corrigido de novo, com autorização."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "O pedido é o modelo 3D funcional do globo. A F6 inteira (globo, mistura, captura, canaleta, ciclo do sorteio e acabamento) é grande demais para uma fatia. Proponho dividir: esta tarefa vira a F6a (câmara, rotores, mistura e o modo --sorteio com o globo no 3D), e a F6b vira uma tarefa nova, criada depois da aprovação. A F6b cobre saída, comporta, suporte, canal, bandeja, carga pelos tubos, ciclo do sorteio sincronizado com as hastes, bolas numeradas e as cores. Não entram aqui: a captura e tudo depois dela, a calibração (F5), mais de 100 bolas e o escoamento do ar (P4).",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "automatizado e manual",
+      "meio": "testes do globo com invariantes e casos analíticos, suíte inteira, benchmark de CPU em release no passo real do modo, gates do mentor e revisão humana no 3D",
+      "o_teste_cobre": "toque nas fronteiras, arrasto da casca, golpe da haste, rebote no micro-passo novo, contenção, energia, determinismo, regressão de todos os modos e orçamento de tempo real",
+      "por_que_nao_basta": "não diz se a mistura parece a da máquina real nem se o modelo parece a Stresa",
+      "porque_nao_automatizado": "semelhança visual com as fotos e com o vídeo pede olho humano",
+      "roteiro": [
+        "Rodar cargo run --release -- --sorteio e olhar o globo de frente e de lado",
+        "Conferir as hastes e a calota com as pás girando em sentidos opostos e as bolas misturando",
+        "Ligar a câmera lenta e mudar o rpm de cada rotor",
+        "Comparar com o close da Caixa (leito no fundo, bolas lançadas para o alto)",
+        "Ler telemetry/benchmark_globo.json"
+      ],
+      "artefato": "docs-mentor/decisoes/2026-11-16--globo-com-fronteiras-cinematicas.md",
+      "casos": null
+    },
+    "composicao": {
+      "o_que_esta_fatia_entrega": "O globo da Stresa funcionando no modo --sorteio: câmara com a faixa da frente fixa e a calota de trás girando com 4 pás, cubo com 3 hastes girando ao contrário e 60 bolas misturando em tempo real. Entram também as fronteiras cinemáticas 3D no passo de cena (DIR-ADR-006-01), o micro-passo pelo tempo de contato, a geometria num JSON único lido pela física e pelo Blender, o modelo glTF por script e 8 testes do globo. O benchmark dá 0,309 a 0,313 de CPU por segundo simulado no passo real.",
+      "a_direcao_se_mantem": true,
+      "porque": "Os sinais de desvio não apareceram: nenhuma bola sai da câmara, a energia fica num patamar, o custo cabe no tempo real da P2 e os modos existentes seguem iguais. O que falta para parecer o vídeo é calibração, não arquitetura: a rotação da calota (só 6% das bolas acima do centro) e a folga da haste. Isso é a F5. A F6b monta a captura sobre a mesma cena e as mesmas fronteiras."
+    },
+    "decisoes_aplicaveis": [
+      {
+        "id": "D3 do épico TASK-RF-023",
+        "como_cumpre": "Contato da bola com casca, pás e hastes por penalidade viscoelástica contínua no solver próprio; vira ADR em cerimônia Strict."
+      },
+      {
+        "id": "D5 do épico TASK-RF-023",
+        "como_cumpre": "Rotores com movimento prescrito e determinístico, bolas iniciais por semente registrada; teste de determinismo bit a bit."
+      },
+      {
+        "id": "DIR-ADR-003-01",
+        "como_cumpre": "Contato com corpos no contato contínuo do solver próprio; os rotores são corpos cinemáticos, sem engine externa."
+      },
+      {
+        "id": "DIR-ADR-004-01",
+        "como_cumpre": "Mesmo princípio dos atuadores cinemáticos: a peça segue o movimento prescrito e não cede ao impacto."
+      },
+      {
+        "id": "DIR-ADR-005-01",
+        "como_cumpre": "As bolas continuam no passo de cena; as fronteiras entram nas mesmas ilhas e micro-passos."
+      },
+      {
+        "id": "Contrato entre fatias do épico",
+        "como_cumpre": "f64 e SI, 240 Hz com 4 subpassos, semente registrada e nada alocado no laço de subpassos. Proposta para o Portão 1: o micro-passo deixa de ser fixo em ~20 µs e passa a sair do tempo de contato do perfil (pelo menos 50 micro-passos por contato)."
+      },
+      {
+        "id": "P2 do épico (15/11/2026)",
+        "como_cumpre": "Tempo real com câmera lenta opcional: benchmark no passo real do modo como critério, e câmera lenta como nos outros modos."
+      },
+      {
+        "id": "P3 do épico (15/11/2026)",
+        "como_cumpre": "Stresa da Ryo-Catteau como referência, com a estrutura confirmada pelo mantenedor em 16/11/2026: 3 hastes contra 4 pás da calota que gira."
+      },
+      {
+        "id": "Fora do escopo do épico",
+        "como_cumpre": "Sem identidade visual da Caixa: na F6a as bolas são neutras; numeração e cores ficam para a F6b, com decisão do mantenedor."
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        "src/physics/scene.rs e src/physics/ball_contact.rs (F4): ilhas, micro-passos, lei do par, repouso por grupo, benchmark",
+        "src/physics/solver.rs: ContactSpring, return_restitution, plane_scene_friction e a mola tangencial com histórico",
+        "src/physics/body_contact.rs: RoundedBox e o cálculo de toque da caixa arredondada (cápsula = caixa de espessura zero arredondada)",
+        "src/carrinho e src/desafio: padrão de modo no Bevy (câmera, HUD, câmera lenta por time_scale, passo fixo de 240 Hz com 4 subpassos)",
+        "src/physics/profile.rs: CANONICAL_LOTTERY_DRAW",
+        "docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Sorteio/01 - Globo Stresa, mistura e captura.md e as 10 fotos medidas em 16/11/2026",
+        "Blender 5.2 sem janela, exportação glTF e render de conferência (testados em 15/11/2026)"
+      ],
+      "novos": [
+        "src/physics/kinematic.rs: o motor só tem corpos que se movem no plano do piso; o globo precisa de giro em eixo horizontal e de parede côncava.",
+        "src/physics/globe.rs e src/sorteio/: o modo não existe.",
+        "assets/sorteio/globo_stresa.json e ferramentas/blender/globo_stresa.py: uma fonte de geometria só, para a física e o visual não divergirem.",
+        "docs-mentor/decisoes/2026-11-16--globo-com-fronteiras-cinematicas.md: exigida pela cerimônia Strict."
+      ]
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "Descoberta, mérito, divisão da fatia e critérios verificáveis.",
+          "origem": ".agents/skills/planejamento/SKILL.md"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "bevy-ball-physics",
+          "motivo": "Solver, micro-passos, contato contínuo e ECS do modo.",
+          "origem": ".agents/skills/bevy-ball-physics/SKILL.md"
+        },
+        {
+          "nome": "physics-test-validator",
+          "motivo": "Testes de contenção, energia, haste contra bola e determinismo.",
+          "origem": ".agents/skills/physics-test-validator/SKILL.md"
+        },
+        {
+          "nome": "test-design",
+          "motivo": "TDD: testes do globo escritos e vistos falhando antes da implementação.",
+          "origem": ".agents/skills/test-design/SKILL.md"
+        },
+        {
+          "nome": "bevy-procedural-shaders",
+          "motivo": "Material do acrílico transparente e ordem de desenho no Bevy.",
+          "origem": ".agents/skills/bevy-procedural-shaders/SKILL.md"
+        },
+        {
+          "nome": "ui-design",
+          "motivo": "HUD do modo (rpm, pausa, câmera lenta).",
+          "origem": ".agents/skills/ui-design/SKILL.md"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "M",
+        "complexidade": "Alta",
+        "dimensao_dominante": "incerteza",
+        "modelo_recomendado": "avancado",
+        "effort_recomendado": "alto",
+        "justificativa": "Geometria tirada de fotos, estrutura confirmada pelo mantenedor e orçamento de CPU que depende do passo real do modo."
+      },
+      "execucao": {
+        "tamanho": "G",
+        "complexidade": "Alta",
+        "dimensao_dominante": "acoplamento",
+        "modelo_recomendado": "avancado",
+        "effort_recomendado": "alto",
+        "justificativa": "Fronteiras novas no solver, primeiro modo com a cena, modelo 3D por script em sincronia com a física e orçamento de tempo real."
+      }
+    }
+  },
+  "gates": {
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": "16/11/26 13:06",
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 174 tests\ntest biomecanica::flight::tests::reinicio_restaura_rig_e_voo_aerodinamico ... ok\ntest biomecanica::flight::tests::quique_no_gramado_conserva_limites_de_energia_fifa ... ok\n... [174 linhas omitidas] ...\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 1.21s\n     Running unittests src\\main.rs (../bevy/target\\debug\\build\\sala_bolas/b82b3a5e596395c2\\out\\sala_bolas-b82b3a5e596395c2.exe)",
+      "executado_em": "16/11/26 13:34",
+      "commit_execucao": "f25789d0f98a3ddc0c534aec452648bcf471bf77",
+      "arvore_hash": "e0954764229a138bf0662ca6e0003b483b9df9af",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-029-testes-1794846898420.log",
+      "chave_cache": "18862f5564c09bf1553689f771b04104ba22447f077db5b4f8c9ad99a64bd4bf",
+      "digest_insumos": "e0954764229a138bf0662ca6e0003b483b9df9af",
+      "vermelho_dispensado": null
+    },
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (F:\\dev\\repos\\projetos-pessoais\\motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 2.75s",
+      "executado_em": "16/11/26 13:34",
+      "commit_execucao": "f25789d0f98a3ddc0c534aec452648bcf471bf77",
+      "arvore_hash": "e0954764229a138bf0662ca6e0003b483b9df9af",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-029-tipos-1794846859443.log",
+      "chave_cache": "4ecf851fa5f46ffa66f5e4ffa9c8ca342dc9bbd8e84900123a6328259f8efc32",
+      "digest_insumos": "e0954764229a138bf0662ca6e0003b483b9df9af",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.88s",
+      "executado_em": "16/11/26 13:34",
+      "commit_execucao": "f25789d0f98a3ddc0c534aec452648bcf471bf77",
+      "arvore_hash": "e0954764229a138bf0662ca6e0003b483b9df9af",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-029-lint-1794846864937.log",
+      "chave_cache": "14d30bc7e81f9f16ecd24b5c5e9c3c9e8d2b96014570209572fd91bb5957eb3d",
+      "digest_insumos": "e0954764229a138bf0662ca6e0003b483b9df9af",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.75s",
+      "executado_em": "16/11/26 13:35",
+      "commit_execucao": "f25789d0f98a3ddc0c534aec452648bcf471bf77",
+      "arvore_hash": "e0954764229a138bf0662ca6e0003b483b9df9af",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-029-build-1794846903040.log",
+      "chave_cache": "b1ccfbcbd5fa309b0e695ca831d091b8797780abd0e52beaae6072bf09cc1e2c",
+      "digest_insumos": "e0954764229a138bf0662ca6e0003b483b9df9af",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor, 16/11/2026: perguntado se o globo no modo --sorteio passou na conferencia (roteiro: cargo run --release -- --sorteio; globo de frente e de lado; calota com 4 pas e cubo com 3 hastes girando em sentidos opostos; bolas misturando; camera lenta, pausa, rpm e reinicio; comparacao com o close da Caixa; telemetry/benchmark_globo.json), respondeu 'Aprovo a F6a'.",
+      "executado_em": "16/11/26 13:43",
+      "commit_execucao": "f25789d0f98a3ddc0c534aec452648bcf471bf77",
+      "arvore_hash": "a0a12696201ebe9903d3242682214fe08cacfddc",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "16/11/26 13:43",
+  "validacao_motivo": "Mantenedor, 16/11/2026: perguntado se o globo no modo --sorteio passou na conferencia (roteiro: cargo run --release -- --sorteio; globo de frente e de lado; calota com 4 pas e cubo com 3 hastes girando em sentidos opostos; bolas misturando; camera lenta, pausa, rpm e reinicio; comparacao com o close da Caixa; telemetry/benchmark_globo.json), respondeu 'Aprovo a F6a'.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-11-16--13h45--TASK-RF-029--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "16/11/26 13:36",
+    "commit_base": "f25789d0f98a3ddc0c534aec452648bcf471bf77",
+    "digest_do_codigo": "339a7efdb420372126dfe9b08398e140499a93298fc77eb83af3b2b363d20598",
+    "duracao_ms": 353,
+    "linhas_adicionadas": 5712,
+    "arquivos": [
+      "assets/sorteio/globo_stresa.glb",
+      "assets/sorteio/globo_stresa.json",
+      "ferramentas/blender/globo_stresa.py",
+      "src/main.rs",
+      "src/physics/body_contact.rs",
+      "src/physics/globe.rs",
+      "src/physics/kinematic.rs",
+      "src/physics/mod.rs",
+      "src/physics/scene.rs",
+      "src/physics/solver.rs",
+      "src/sorteio/mod.rs",
+      "telemetry/benchmark_globo.json"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:observabilidade-logs",
+      "habilidade:bevy-ball-physics",
+      "habilidade:bevy-procedural-shaders",
+      "habilidade:port-oop-to-bevy-ecs",
+      "habilidade:physics-test-validator",
+      "habilidade:test-design",
+      "habilidade:ui-design",
+      "padrao:rust",
+      "padrao:bevy",
+      "padrao:bevy-ball-physics",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Diff da TASK-RF-029 (F6a): src/physics/kinematic.rs (novo: casca esférica com zonas, janela plana, rotor 3D, fase larga das fronteiras), src/physics/globe.rs (novo: configuração do JSON, montagem da Stresa, telemetria, benchmark e 8 testes), src/physics/scene.rs (fronteiras nas ilhas, contato bola–fronteira em duas metades, micro-passo pelo tempo de contato, gerador visível no crate), src/physics/body_contact.rs (toque da caixa arredondada extraído como função pura), src/physics/solver.rs (support_force visível no crate), src/physics/mod.rs, src/sorteio/mod.rs (novo modo Bevy), src/main.rs (flags --sorteio e --benchmark-globo), assets/sorteio/globo_stresa.json e ferramentas/blender/globo_stresa.py. Habilidades carregadas: bevy-ball-physics e physics-test-validator. O lint (clippy -D warnings) passou; não há dado pessoal no diff.",
+    "achados": [
+      {
+        "nivel": "observacao",
+        "arquivo": "assets/sorteio/globo_stresa.json",
+        "linha": 49,
+        "problema": "A folga entre a ponta da haste e a parede (~3,5 cm, medida nas fotos) é menor que a bola de 5 cm. No benchmark, bolas prensadas entre a ponta e a parede chegam a 7,7 mm de penetração, sem escapar nem desequilibrar a energia.",
+        "sugestao": "Conferir a folga e a inclinação das hastes num close em movimento e ajustar ponta_raio_m e ponta_z_m na calibração.",
+        "destino": "tarefa",
+        "motivo": "Medida de vídeo e calibração são o escopo da F5 (TASK-RF-028), que vem depois da F6b."
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "assets/sorteio/globo_stresa.json",
+        "linha": 20,
+        "problema": "Com a rotação da calota igual à das hastes (35,5 rpm, não medida), só 6% das bolas ficam acima do centro; o vídeo da Caixa mostra mais bolas lançadas ao alto.",
+        "sugestao": "Calibrar a rotação da calota, a parede_gira e o material acrílico pela distribuição de alturas medida em quadros do vídeo.",
+        "destino": "tarefa",
+        "motivo": "Calibração contra vídeo é a F5 (TASK-RF-028); a F6a entrega os parâmetros e a métrica no benchmark."
+      },
+      {
+        "nivel": "recomendacao",
+        "arquivo": "src/physics/scene.rs",
+        "linha": 357,
+        "problema": "A fase larga das fronteiras testa todas as formas para cada bola em cada subpasso (11 formas e 60 bolas no globo). Cabe hoje, mas cresce com o número de peças.",
+        "sugestao": "Separar as formas por região (esfera envolvente do rotor inteiro antes das formas) quando um modo tiver muitas peças.",
+        "destino": "divida",
+        "motivo": "O custo atual cabe no orçamento (0,313 no passo real); otimizar sem necessidade complicaria o código."
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "src/physics/globe.rs",
+        "linha": 186,
+        "problema": "As pás curvas do modelo 3D são placas planas na física, e a curvatura muda um pouco onde a bola encosta.",
+        "sugestao": "Se a calibração pedir, representar cada pá por duas ou três placas em sequência, seguindo a curvatura.",
+        "destino": "divida",
+        "motivo": "Aproximação declarada na ADR DIR-ADR-006-01 e no catálogo (K2); só vale a pena se a F5 mostrar diferença na mistura."
+      }
+    ]
+  }
+}

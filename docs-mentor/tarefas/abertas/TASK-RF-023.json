@@ -48,10 +48,10 @@
   "narrativa": null,
   "plano_ref": {
     "arquivo": "docs-mentor/rascunhos/planejamentos/2026-11-15--simulador-de-sorteio-de-alta-fidelidade.md",
-    "sha256": "c4a0fd05eb2c02255255ad7fbd150f1502295a267eb71b57fed6b73b616c4176",
+    "sha256": "97697b457d283bcefa9f3bdae08655676fccec7e483ac6f83d1d3531ddb9da59",
     "secao": null,
     "manifesto": {
-      "docs-mentor/rascunhos/planejamentos/2026-11-15--simulador-de-sorteio-de-alta-fidelidade.md": "c4a0fd05eb2c02255255ad7fbd150f1502295a267eb71b57fed6b73b616c4176"
+      "docs-mentor/rascunhos/planejamentos/2026-11-15--simulador-de-sorteio-de-alta-fidelidade.md": "97697b457d283bcefa9f3bdae08655676fccec7e483ac6f83d1d3531ddb9da59"
     }
   },
   "plano_do_epico": {
@@ -70,7 +70,7 @@
     "hipotese": "Estender o solver próprio com contato contínuo esfera-esfera entre várias bolas e uma casca esférica giratória permite simular 60 bolas de 66 g e 50 mm se misturando num globo, conservando momento, sem ganho de energia além da tolerância, com repetição exata por semente e custo medido que permita assistir.",
     "sinal_de_desvio": "Na F4 (TASK-RF-027): pilha de bolas em repouso instável (tremor ou ganho de energia) a 240 Hz x 4 subpassos com micro-passos de contato; custo com 60 bolas que nem a câmera lenta torne assistível; ou qualquer teste existente quebrar.",
     "contrato_entre_fatias": {
-      "forma": "Perfil canônico da bola de sorteio em BallProfile (F2) e contato esfera-esfera no passo de cena do solver (F4), em f64 e SI, a 240 Hz x 4 subpassos com micro-passos de ~20 us; toda aleatoriedade vem de semente registrada.",
+      "forma": "Perfil canônico da bola de sorteio em BallProfile (F2) e contato esfera-esfera no passo de cena do solver (F4), em f64 e SI, a 240 Hz x 4 subpassos com micro-passos escolhidos pelo tempo de contato do perfil (pelo menos 50 por contato; mudança aprovada no Portão 1 da F6a, 16/11/2026, no lugar dos ~20 us fixos); toda aleatoriedade vem de semente registrada.",
       "tipo": "codigo",
       "onde_vive": "src/physics (perfil e solver) e src/sorteio (modo)",
       "fatia_que_cria": "TASK-RF-025 (perfil) e TASK-RF-027 (contato entre bolas)"

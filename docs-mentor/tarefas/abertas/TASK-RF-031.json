@@ -1,8 +1,8 @@
 {
-  "id": "TASK-RF-029",
+  "id": "TASK-RF-031",
   "revisao_incremental_requerida": false,
   "tipo": "RF",
-  "titulo": "Globo giratório, captura das bolas e modo --sorteio",
+  "titulo": "F6b · Captura, canaleta e ciclo do sorteio no modo --sorteio",
   "fatia_de": "TASK-RF-023",
   "estado": "aberta",
   "cerimonia": "Strict",
@@ -14,9 +14,9 @@
     "ia": "G"
   },
   "depende_de": [
-    "TASK-RF-028"
+    "TASK-RF-029"
   ],
-  "ordem_motivo": "Os dados da bola (F1) alimentam o perfil (F2) e a pesquisa de contato (F3); o contato entre bolas (F4) precisa do perfil e da lei de contato; a calibração (F5) precisa do contato; o globo (F6) precisa do contato calibrado; as demonstrações (F7) usam o modo pronto.",
+  "ordem_motivo": "A captura usa a câmara, os rotores, a cena com fronteiras cinemáticas e o modo --sorteio da F6a: a saída é um recorte na faixa fixa da casca, a comporta é um corpo cinemático e o ciclo do sorteio lê o ângulo das hastes.",
   "fila": "reserva",
   "ordem": null,
   "origem": "RF-7",
@@ -24,7 +24,7 @@
     "RF-7"
   ],
   "sem_requisito_motivo": null,
-  "criada_em": "15/11/26 07:07",
+  "criada_em": "16/11/26 12:43",
   "iniciada_em": null,
   "commit_base": null,
   "concluida_em": null,

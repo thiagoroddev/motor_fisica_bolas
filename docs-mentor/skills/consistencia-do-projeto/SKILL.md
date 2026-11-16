@@ -30,6 +30,11 @@ Em caso de dúvida ou necessidade de aprofundamento de contexto e alternativas c
 - **Alcance**: `src/physics (scene.rs, ball_contact.rs e o contato com planos do solver)`
 - **Regra**: Contato entre bolas usa o passo de cena do solver próprio: pares por penalidade viscoelástica integrados nos mesmos micro-passos dos planos, com força igual e oposta nas duas bolas; a bola isolada segue o step_single_ball sem mudança; nenhuma engine nem impulso extra aplica força entre bolas. Estende a DIR-ADR-003-01 (contato bola–corpo) às bolas.
 
+### DIR-ADR-006-01 · Fronteiras cinemáticas 3D no passo de cena
+- **ADR de origem**: `2026-11-16--globo-com-fronteiras-cinematicas`
+- **Alcance**: `src/physics (kinematic.rs, scene.rs, globe.rs) e o modo src/sorteio`
+- **Regra**: Paredes e peças com movimento prescrito entram na cena como fronteiras analíticas (interior de esfera com zonas, plano fixo, rotor 3D com formas de caixa arredondada). A bola encosta nelas pelo contato contínuo do solver, com a velocidade da superfície no ponto de contato, sem reação na fronteira e sem engine externa. O micro-passo das ilhas sai do tempo de contato do perfil. Estende a DIR-ADR-003-01 (contato bola–corpo) e a DIR-ADR-005-01 (passo de cena).
+
 ## Decisões Legadas em Linguagem Natural
 
 ⚠️ Os seguintes arquivos de ADR não possuem bloco estruturado `mentor:diretrizes` (extração pendente) e dependem de consulta direta ao texto original:

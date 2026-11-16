@@ -87,6 +87,41 @@ pub struct RoundedBox {
     pub material: SurfaceMaterial,
 }
 
+/// Toque de uma bola numa caixa arredondada, tudo no referencial do corpo que carrega a forma:
+/// `ball_local` é o centro da bola nesse referencial. Devolve a normal da forma para a bola, a
+/// penetração (positiva em contato) e o ponto da superfície sob a bola. Geometria pura, usada pelo
+/// corpo plano do carrinho e pelos rotores 3D do globo (TASK-RF-029).
+pub fn rounded_box_hit(shape: &RoundedBox, ball_local: DVec3, ball_radius: f64) -> (DVec3, f64, DVec3) {
+    let local = shape.rotation.conjugate().mul_vec3(ball_local - shape.center);
+    let h = shape.half_extents;
+    let closest = DVec3::new(
+        local.x.clamp(-h.x, h.x),
+        local.y.clamp(-h.y, h.y),
+        local.z.clamp(-h.z, h.z),
+    );
+    let offset = local - closest;
+    let dist = offset.length();
+    let (normal_local, surface_dist) = if dist > 1e-12 {
+        (offset * (1.0 / dist), dist)
+    } else {
+        // Centro da bola dentro da caixa interna: sai pela face mais próxima.
+        let gaps = [h.x - local.x.abs(), h.y - local.y.abs(), h.z - local.z.abs()];
+        let axis = (0..3).min_by(|&a, &b| gaps[a].total_cmp(&gaps[b])).unwrap_or(0);
+        let side = |c: f64| if c < 0.0 { -1.0 } else { 1.0 };
+        let normal = match axis {
+            0 => DVec3::new(side(local.x), 0.0, 0.0),
+            1 => DVec3::new(0.0, side(local.y), 0.0),
+            _ => DVec3::new(0.0, 0.0, side(local.z)),
+        };
+        (normal, -gaps[axis])
+    };
+    (
+        shape.rotation.mul_vec3(normal_local),
+        ball_radius + shape.rounding - surface_dist,
+        shape.center + shape.rotation.mul_vec3(closest + normal_local * shape.rounding),
+    )
+}
+
 /// Onde a bola encosta numa forma.
 #[derive(Debug, Clone, Copy)]
 pub struct ShapeHit {
@@ -251,33 +286,11 @@ impl ContactBody {
 
     /// Onde uma bola de centro `ball_center` e raio `ball_radius` encosta na forma.
     pub fn hit(&self, shape: &RoundedBox, ball_center: DVec3, ball_radius: f64) -> ShapeHit {
-        let local = shape.rotation.conjugate().mul_vec3(self.to_local(ball_center) - shape.center);
-        let h = shape.half_extents;
-        let closest = DVec3::new(
-            local.x.clamp(-h.x, h.x),
-            local.y.clamp(-h.y, h.y),
-            local.z.clamp(-h.z, h.z),
-        );
-        let offset = local - closest;
-        let dist = offset.length();
-        let (normal_local, surface_dist) = if dist > 1e-12 {
-            (offset * (1.0 / dist), dist)
-        } else {
-            // Centro da bola dentro da caixa interna: sai pela face mais próxima.
-            let gaps = [h.x - local.x.abs(), h.y - local.y.abs(), h.z - local.z.abs()];
-            let axis = (0..3).min_by(|&a, &b| gaps[a].total_cmp(&gaps[b])).unwrap_or(0);
-            let side = |c: f64| if c < 0.0 { -1.0 } else { 1.0 };
-            let normal = match axis {
-                0 => DVec3::new(side(local.x), 0.0, 0.0),
-                1 => DVec3::new(0.0, side(local.y), 0.0),
-                _ => DVec3::new(0.0, 0.0, side(local.z)),
-            };
-            (normal, -gaps[axis])
-        };
+        let (normal, depth, point) = rounded_box_hit(shape, self.to_local(ball_center), ball_radius);
         ShapeHit {
-            normal: rotate_y(shape.rotation.mul_vec3(normal_local), self.yaw),
-            depth: ball_radius + shape.rounding - surface_dist,
-            point: self.to_world(shape.center + shape.rotation.mul_vec3(closest + normal_local * shape.rounding)),
+            normal: rotate_y(normal, self.yaw),
+            depth,
+            point: self.to_world(point),
         }
     }
 

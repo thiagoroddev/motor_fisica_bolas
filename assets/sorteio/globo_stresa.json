@@ -1,0 +1,90 @@
+{
+  "versao": 1,
+  "descricao": "Globo inspirado na Stresa da Ryo-Catteau: fonte única da geometria para a física (src/physics/globe.rs) e para o modelo 3D (ferramentas/blender/globo_stresa.py). Unidades SI. Referencial do globo: origem no centro da esfera, y para cima, eixo de giro ao longo de z, frente para +z.",
+  "fonte": "docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Sorteio/02 - Geometria da Stresa medida em fotos.md",
+  "centro_m": [0.0, 0.60, 0.0],
+  "camara": {
+    "raio_interno_m": 0.345,
+    "espessura_parede_m": 0.006,
+    "janela_z_m": 0.076,
+    "emenda_z_m": 0.0,
+    "origem": "690 mm por dentro (fabricante: 700 mm; medido ~710 mm por fora); janela ~0,22 R à frente do centro; emenda perto do plano do centro"
+  },
+  "aro": {
+    "raio_interno_m": 0.30,
+    "raio_externo_m": 0.345,
+    "profundidade_m": 0.03,
+    "origem": "visual; ~600 e ~680 mm na foto frontal oficial"
+  },
+  "calota": {
+    "rpm": 35.5,
+    "sentido": 1,
+    "parede_gira": true,
+    "pas": {
+      "quantidade": 4,
+      "raio_interno_m": 0.04,
+      "z_tras_m": -0.33,
+      "z_frente_m": -0.14,
+      "espessura_m": 0.006,
+      "curvatura_graus": 20.0
+    },
+    "origem": "4 pás transparentes contadas pelo mantenedor; rotação não medida (mesmo módulo das hastes, sentido oposto); forma, altura e posição estimadas, atrás do cubo para não cruzar as hastes; parede_gira segue a leitura do mantenedor (arquivo 02, §1)"
+  },
+  "agitador": {
+    "rpm": 35.5,
+    "sentido": -1,
+    "cubo": {
+      "z_m": -0.10,
+      "raio_m": 0.105,
+      "espessura_m": 0.04
+    },
+    "eixo": {
+      "raio_m": 0.02
+    },
+    "hastes": {
+      "quantidade": 3,
+      "raio_m": 0.004,
+      "base_raio_m": 0.09,
+      "base_z_m": -0.10,
+      "ponta_raio_m": 0.30,
+      "ponta_z_m": 0.04
+    },
+    "origem": "35,5 rpm medido pelo mantenedor; cubo de ~210 mm; 3 hastes de ~8 mm, inclinadas para a frente, com a ponta a ~4 cm da parede"
+  },
+  "materiais": {
+    "acrilico": {
+      "cor_retention": 0.90,
+      "mu_static": 1.00,
+      "mu_kinetic": 0.90,
+      "tangential_retention": 1.00,
+      "rolling_resistance_mult": 1.00,
+      "hipotese": true,
+      "origem": "provisório até a F5: borracha contra vidro liso, μ cinético de 0,90 a 1,40 (dossiê da bola, rodada 3); perda por parede fina não medida"
+    },
+    "aluminio": {
+      "cor_retention": 1.00,
+      "mu_static": 0.40,
+      "mu_kinetic": 0.30,
+      "tangential_retention": 1.00,
+      "rolling_resistance_mult": 1.00,
+      "hipotese": true,
+      "origem": "mesmo par da trave de alumínio do modo carrinho"
+    }
+  },
+  "bolas": {
+    "quantidade": 60,
+    "semente": 2026,
+    "espaco_inicial_m": 0.056
+  },
+  "simulacao": {
+    "hz": 240.0,
+    "subpassos": 4,
+    "micro_passos_por_contato": 50
+  },
+  "visual": {
+    "base": { "largura_m": 0.68, "profundidade_m": 0.55, "altura_m": 0.15 },
+    "colunas": { "raio_m": 0.03, "afastamento_x_m": 0.12 },
+    "acionamento": { "largura_m": 0.16, "altura_m": 0.16, "profundidade_m": 0.22 },
+    "tubos": { "quantidade": 10, "raio_m": 0.029, "altura_m": 0.50, "folga_acima_m": 0.04 }
+  }
+}

@@ -33,6 +33,7 @@ Este documento serve como mapa de auditoria e referência rápida do motor de f�
    - [E7. Modelos de Decaimento de Giro no Ar](#e7-modelos-de-decaimento-de-giro-no-ar)
    - [E8. Elasticidade Tangencial e Reversão de Giro (Grip/Overspin)](#e8-elasticidade-tangencial-e-reversão-de-giro-gripoverspin)
    - [Bloco III: Contato entre Bolas no Passo de Cena](#bloco-iii-contato-entre-bolas-no-passo-de-cena-task-rf-027-dir-adr-005-01) (C1 a C6)
+   - [Bloco IV: Fronteiras Cinemáticas do Globo](#bloco-iv-fronteiras-cinemáticas-do-globo-task-rf-029-dir-adr-006-01) (K1 a K4)
 4. [Matriz de Incidência de Fórmulas por Categoria de Bola](#4-matriz-de-incidência-de-fórmulas-por-categoria-de-bola)
 
 ---
@@ -383,6 +384,42 @@ Valem para qualquer par de bolas da cena (`src/physics/scene.rs` e `src/physics/
 ### C6. Repouso por grupo
 * **Regra:** a ilha em que toda bola fica abaixo de 0,01 m/s (linear e de giro na superfície) por 0,5 s dorme inteira, com velocidade zerada; acorda quando outra bola chega ao alcance ou é mexida de fora (`BallScene::wake`).
 * **Nome no Código:** `BallScene::atualizar_repouso`.
+* **Classificação:** **Completa**.
+
+---
+
+## Bloco IV: Fronteiras Cinemáticas do Globo (TASK-RF-029, DIR-ADR-006-01)
+
+Paredes e peças com movimento prescrito no passo de cena (`src/physics/kinematic.rs`), montadas para o globo da Stresa em `src/physics/globe.rs`, a partir de `assets/sorteio/globo_stresa.json`.
+
+### K1. Casca esférica vista por dentro
+* **Fórmula Matemática:** com $\vec d = \vec x - \vec c$:
+  $$\delta = \|\vec d\| + r - R,\qquad \hat n = -\frac{\vec d}{\|\vec d\|},\qquad \vec p = \vec c + R\,\frac{\vec d}{\|\vec d\|}$$
+  A zona atrás da emenda ($(\vec p - \vec c)\cdot\hat e < z_{emenda}$) gira:
+  $$\vec v_{sup} = \omega_{calota}\,\hat e \times (\vec p - \vec c)$$
+  O resto é fixo. A janela da frente é um plano fixo.
+* **Nome no Código:** `CascaEsferica::toque`, `JanelaPlana::toque`.
+* **Classificação:** **Completa** (forma analítica, sem frestas).
+
+### K2. Rotor 3D com formas de caixa arredondada
+* **Fórmula Matemática:** a pose dentro do subpasso é função do tempo, $q(\tau) = q(\hat e,\ \theta_0 + \omega\tau)$. O toque é o da caixa arredondada no referencial do rotor (`rounded_box_hit`), levado ao mundo por $q(\tau)$, com:
+  $$\vec v_{sup} = \omega\,\hat e \times (\vec p - \vec o)$$
+  Cápsula = caixa com dois semieixos zerados (hastes, cubo e eixo); placa = caixa com espessura zerada (pás).
+* **Nome no Código:** `Rotor::toque`, `rounded_box_hit`.
+* **Classificação:** **Completa**. As pás curvas viram placas planas (aproximação declarada).
+
+### K3. Contato bola–fronteira
+* **Fórmula Matemática:** a mesma mola de duas fases e o mesmo suporte do contato com plano (E3, C4), com a velocidade relativa à superfície:
+  $$v_n = (\vec v - \vec v_{sup})\cdot\hat n,\qquad \vec v_t = \big(\vec v + \vec\omega\times(-r\hat n) - \vec v_{sup}\big)_{\perp}$$
+  O freio de rolamento usa o giro relativo $\vec\omega - \vec\omega_{sup}$. A fronteira não recebe reação.
+* **Nome no Código:** `fronteira_primeira_metade`, `fronteira_segunda_metade` (em `scene.rs`).
+* **Classificação:** **Completa**. O teste da queda de 2 m reproduz o rebote do passo de uma bola: 1,2733 m contra 1,2732 m.
+
+### K4. Micro-passo pelo tempo de contato
+* **Regra:** na ilha, o micro-passo é o menor tempo de contato típico dos perfis dividido por 50:
+  $$n_{sub} = \left\lceil \frac{\Delta t \cdot 50}{t_{contato}} \right\rceil \in [8, 64]$$
+  Para a bola de sorteio, num subpasso de 1/960 s, isso dá 15 micro-passos de ~70 µs. Substitui os ~20 µs fixos (contrato do épico desde o Portão 1 da F6a).
+* **Nome no Código:** `BallScene::integrar_ilha` (`micro_passos_por_contato`).
 * **Classificação:** **Completa**.
 
 ---

@@ -13,18 +13,22 @@
 use super::ball_contact::{
     geometria, pair_force_second_half, pair_forces_first_half, BallRef, PairSpring, PairState,
 };
+use super::ball_contact::{rolling_and_pivot_torque, tangential_spring_force, KT_SOBRE_KN};
+use super::kinematic::{FormaId, Fronteiras, Toque};
 use super::math::DVec3;
 use super::profile::BallProfile;
 use super::solver::{
     evaluate_aerodynamics, join_touched_planes, plane_forces_first_half, plane_forces_second_half,
-    release_separated_contacts, step_single_ball, BallCondition, BallGpuDeformation, BallKinematics,
-    CollisionPlane, ContactSpring, FluidEnvironment, PlaneContact, MAX_PLANE_CONTACTS,
+    release_separated_contacts, step_single_ball, support_force, BallCondition, BallGpuDeformation,
+    BallKinematics, CollisionPlane, ContactSpring, FluidEnvironment, PlaneContact, MAX_PLANE_CONTACTS,
 };
 
 /// Folga além do deslocamento máximo no subpasso para uma bola entrar na ilha de outra (m).
 const MARGEM_DE_ALCANCE: f64 = 1e-3;
 /// Micro-passo nominal do contato contínuo, o mesmo do solver de uma bola (s).
 const MICRO_PASSO_NOMINAL: f64 = 20e-6;
+/// Micro-passos por tempo de contato típico do perfil (contrato do épico desde o Portão 1 da F6a).
+pub const MICRO_PASSOS_POR_CONTATO: usize = 50;
 /// Velocidade (linear, e de giro na superfície) abaixo da qual a bola da ilha conta como parada.
 const LIMIAR_DE_REPOUSO: f64 = 0.01;
 /// Tempo que a ilha inteira precisa ficar parada para dormir (s).
@@ -34,6 +38,33 @@ const TEMPO_PARA_DORMIR: f64 = 0.5;
 const PASSADAS_DE_ALCANCE: usize = 4;
 
 type ContatosDePlano = ([PlaneContact; MAX_PLANE_CONTACTS], usize);
+
+/// Contatos simultâneos de uma bola com fronteiras (casca, janela, pás e hastes).
+const MAX_CONTATOS_FRONTEIRA: usize = 6;
+/// Formas de fronteira ao alcance de uma bola num subpasso (o globo tem 11).
+const MAX_FORMAS_PERTO: usize = 24;
+
+/// Contato contínuo da bola com uma forma de fronteira: o mesmo estado do contato com plano
+/// (compressão, retorno e mola tangencial) e o atrito da primeira metade do micro-passo.
+#[derive(Debug, Clone, Copy)]
+struct ContatoFronteira {
+    forma: FormaId,
+    estado: PlaneContact,
+    f_tangente: DVec3,
+}
+
+impl Default for ContatoFronteira {
+    fn default() -> Self {
+        Self {
+            forma: FormaId::Casca,
+            estado: PlaneContact::default(),
+            f_tangente: DVec3::ZERO,
+        }
+    }
+}
+
+type ContatosDeFronteira = ([ContatoFronteira; MAX_CONTATOS_FRONTEIRA], usize);
+type FormasPerto = ([FormaId; MAX_FORMAS_PERTO], usize);
 
 /// Uma bola da cena: perfil (copiado, para a cena poder misturar perfis), cinemática, condição e
 /// deformação visual.
@@ -54,6 +85,8 @@ pub struct SceneStepStats {
     pub pares_candidatos: usize,
     pub pares_em_contato: usize,
     pub micro_passos: usize,
+    /// Contatos de bolas com fronteiras (casca, janela, pás e hastes) no fim do subpasso
+    pub contatos_com_fronteiras: usize,
 }
 
 pub struct BallScene {
@@ -64,6 +97,10 @@ pub struct BallScene {
     pub allow_sleep: bool,
     /// Contato contínuo viscoelástico das bolas isoladas com os planos (o padrão dos modos)
     pub use_continuous_contact: bool,
+    /// Paredes e peças com movimento prescrito (o globo, TASK-RF-029)
+    pub fronteiras: Fronteiras,
+    /// Micro-passos por tempo de contato do perfil nas ilhas (contrato do épico, Portão 1 da F6a)
+    pub micro_passos_por_contato: usize,
     pub last_stats: SceneStepStats,
     capacity: usize,
     pares: Vec<PairState>,
@@ -89,6 +126,8 @@ pub struct BallScene {
     torque: Vec<DVec3>,
     alavanca: Vec<DVec3>,
     v_meia: Vec<DVec3>,
+    contatos_fronteira: Vec<ContatosDeFronteira>,
+    formas_perto: Vec<FormasPerto>,
 }
 
 impl BallScene {
@@ -100,6 +139,8 @@ impl BallScene {
             env,
             allow_sleep: true,
             use_continuous_contact: true,
+            fronteiras: Fronteiras::default(),
+            micro_passos_por_contato: MICRO_PASSOS_POR_CONTATO,
             last_stats: SceneStepStats::default(),
             capacity,
             pares: vec![PairState::default(); n_pares],
@@ -122,6 +163,8 @@ impl BallScene {
             torque: vec![DVec3::ZERO; capacity],
             alavanca: vec![DVec3::ZERO; capacity],
             v_meia: vec![DVec3::ZERO; capacity],
+            contatos_fronteira: vec![([ContatoFronteira::default(); MAX_CONTATOS_FRONTEIRA], 0); capacity],
+            formas_perto: vec![([FormaId::Casca; MAX_FORMAS_PERTO], 0); capacity],
         }
     }
 
@@ -179,7 +222,9 @@ impl BallScene {
             }
             membros.clear();
             membros.extend((r..n).filter(|&k| self.ilha_de[k] == r));
-            if membros.len() == 1 {
+            // A bola sozinha longe das fronteiras segue o passo de uma bola; perto de uma
+            // fronteira, ela vira uma ilha de uma bola, integrada em micro-passos.
+            if membros.len() == 1 && self.formas_perto[r].1 == 0 && self.contatos_fronteira[r].1 == 0 {
                 self.passo_isolado(r, dt);
                 continue;
             }
@@ -205,6 +250,7 @@ impl BallScene {
         self.membros = membros;
         self.pares_da_ilha = pares_da_ilha;
         self.last_stats = stats;
+        self.fronteiras.avancar(dt);
     }
 
     /// Bola sozinha: o passo de uma bola, sem mudança. Se ela dormia porque a ilha dela dormiu,
@@ -215,6 +261,7 @@ impl BallScene {
             self.dormindo_pela_cena[k] = false;
         }
         self.calma[k] = 0.0;
+        self.contatos_fronteira[k].1 = 0;
         let b = &mut self.balls[k];
         step_single_ball(
             &b.profile,
@@ -256,6 +303,14 @@ impl BallScene {
             let kin = &self.balls[k].kin;
             self.velocidade_de_alcance[k] = if kin.is_sleeping { 0.0 } else { kin.vel.length() };
         }
+        self.formar_contatos_com_fronteiras(dt);
+        let v_fronteira = self.fronteiras.velocidade_maxima();
+        for k in 0..n {
+            if self.formas_perto[k].1 > 0 {
+                // Uma peça pode lançar a bola a até cerca do dobro da velocidade dela.
+                self.velocidade_de_alcance[k] += 2.0 * v_fronteira;
+            }
+        }
         for _ in 0..PASSADAS_DE_ALCANCE {
             for (k, raiz) in self.raiz.iter_mut().enumerate().take(n) {
                 *raiz = k;
@@ -296,9 +351,49 @@ impl BallScene {
         }
     }
 
+    /// Fase larga das fronteiras: para cada bola, as formas que ela pode tocar no subpasso (pelo
+    /// deslocamento dela, alargado pela velocidade das peças) e as que ela já toca. A bola perto
+    /// de uma fronteira que se move acorda.
+    fn formar_contatos_com_fronteiras(&mut self, dt: f64) {
+        let n = self.balls.len();
+        if self.fronteiras.vazia() {
+            for perto in self.formas_perto.iter_mut().take(n) {
+                perto.1 = 0;
+            }
+            return;
+        }
+        let g = self.env.gravity.length();
+        let v_fronteira = self.fronteiras.velocidade_maxima();
+        let fronteiras_movem = v_fronteira > 0.0;
+        for k in 0..n {
+            let b = &self.balls[k];
+            let v = if b.kin.is_sleeping { 0.0 } else { b.kin.vel.length() };
+            let deslocamento = (v + 2.0 * v_fronteira) * dt + g * dt * dt + MARGEM_DE_ALCANCE;
+            let (contatos, n_contatos) = &self.contatos_fronteira[k];
+            let perto = &mut self.formas_perto[k];
+            perto.1 = 0;
+            for id in self.fronteiras.formas() {
+                let tocando = contatos[..*n_contatos].iter().any(|c| c.forma == id);
+                if (tocando || self.fronteiras.ao_alcance(id, b.kin.pos, b.profile.radius, deslocamento, dt))
+                    && perto.1 < MAX_FORMAS_PERTO
+                {
+                    perto.0[perto.1] = id;
+                    perto.1 += 1;
+                }
+            }
+            if fronteiras_movem && perto.1 > 0 && self.balls[k].kin.is_sleeping {
+                self.balls[k].kin.is_sleeping = false;
+                self.dormindo_pela_cena[k] = false;
+                self.calma[k] = 0.0;
+            }
+        }
+    }
+
     /// Integra uma ilha no subpasso em micro-passos Velocity-Verlet: planos de cada bola (com a
-    /// mola tangencial da cena) e pares, a força de cada par igual e oposta nas duas bolas. A
-    /// aerodinâmica fica constante no subpasso, como na janela de corpos (TASK-RF-003).
+    /// mola tangencial da cena), fronteiras (com a velocidade da superfície) e pares, a força de
+    /// cada par igual e oposta nas duas bolas. A aerodinâmica fica constante no subpasso, como na
+    /// janela de corpos (TASK-RF-003). O micro-passo sai do menor tempo de contato típico dos
+    /// perfis da ilha (`micro_passos_por_contato` por contato, DIR-ADR-006-01).
     fn integrar_ilha(
         &mut self,
         membros: &[usize],
@@ -306,7 +401,15 @@ impl BallScene {
         dt: f64,
         stats: &mut SceneStepStats,
     ) {
-        let n_sub = ((dt / MICRO_PASSO_NOMINAL).ceil() as usize).clamp(8, 64);
+        let n_sub = if self.micro_passos_por_contato > 0 {
+            let t_contato = membros
+                .iter()
+                .map(|&k| self.balls[k].profile.typical_contact_time)
+                .fold(f64::INFINITY, f64::min);
+            ((dt * self.micro_passos_por_contato as f64 / t_contato).ceil() as usize).clamp(8, 64)
+        } else {
+            ((dt / MICRO_PASSO_NOMINAL).ceil() as usize).clamp(8, 64)
+        };
         let dt_micro = dt / (n_sub as f64);
         let Self {
             balls,
@@ -324,6 +427,9 @@ impl BallScene {
             torque,
             alavanca,
             v_meia,
+            fronteiras,
+            contatos_fronteira,
+            formas_perto,
             ..
         } = self;
         let g = env.gravity;
@@ -350,12 +456,14 @@ impl BallScene {
             contatos[k] = (lista, count);
         }
 
-        for _ in 0..n_sub {
+        for passo in 0..n_sub {
+            let tau = passo as f64 * dt_micro;
             for &k in membros {
                 let b = &mut balls[k];
                 let (lista, count) = &mut contatos[k];
                 release_separated_contacts(&b.profile, &mut b.kin, &mut b.cond, planes, lista, count);
                 join_touched_planes(&b.profile, &b.kin, &mut b.cond, planes, lista, count);
+                atualizar_contatos_com_fronteiras(fronteiras, b, &mut contatos_fronteira[k], &formas_perto[k], tau);
             }
             // Pares: o contato começa quando as bolas se sobrepõem e termina quando, separadas,
             // elas se afastam.
@@ -393,6 +501,13 @@ impl BallScene {
                     &mut tangente_dos_planos[k],
                     true,
                 );
+                let (lista_f, n_f) = &mut contatos_fronteira[k];
+                for c in lista_f[..*n_f].iter_mut() {
+                    let toque = fronteiras.toque(c.forma, b.kin.pos, b.profile.radius, tau);
+                    let (f, t) = fronteira_primeira_metade(b, &molas[k], &toque, c, g, m_eff_t, dt_micro);
+                    forca[k] += f;
+                    torque[k] += t;
+                }
             }
             for (p, &(i, j, idx)) in pares_da_ilha.iter().enumerate() {
                 tocou[p] = false;
@@ -440,6 +555,12 @@ impl BallScene {
                     dt_micro,
                     &tangente_dos_planos[k],
                 );
+                let (lista_f, n_f) = &mut contatos_fronteira[k];
+                for c in lista_f[..*n_f].iter_mut() {
+                    let toque = fronteiras.toque(c.forma, b.kin.pos, b.profile.radius, tau + dt_micro);
+                    forca[k] += fronteira_segunda_metade(b, &molas[k], &toque, c, g, v_meia[k], dt_micro);
+                    b.gpu.register_contact(toque.normal, b.profile.radius, toque.profundidade.max(0.0));
+                }
             }
             for (p, &(i, j, idx)) in pares_da_ilha.iter().enumerate() {
                 if !tocou[p] {
@@ -476,6 +597,7 @@ impl BallScene {
         }
         stats.micro_passos += n_sub;
         stats.pares_em_contato += pares_da_ilha.iter().filter(|&&(_, _, idx)| pares[idx].ativo).count();
+        stats.contatos_com_fronteiras += membros.iter().map(|&k| contatos_fronteira[k].1).sum::<usize>();
     }
 
     /// Repouso por grupo: a ilha em que toda bola ficou parada por `TEMPO_PARA_DORMIR` dorme
@@ -558,11 +680,12 @@ pub struct ContactBenchmarkReport {
     pub observacao: &'static str,
 }
 
-/// Gerador determinístico do benchmark e dos testes de cena (xorshift64*), sem dependência nova.
-struct Sorteio(u64);
+/// Gerador determinístico do benchmark, dos testes de cena e das bolas do globo (xorshift64*), sem
+/// dependência nova.
+pub(crate) struct Sorteio(pub(crate) u64);
 
 impl Sorteio {
-    fn uniforme(&mut self, lo: f64, hi: f64) -> f64 {
+    pub(crate) fn uniforme(&mut self, lo: f64, hi: f64) -> f64 {
         self.0 ^= self.0 >> 12;
         self.0 ^= self.0 << 25;
         self.0 ^= self.0 >> 27;
@@ -672,6 +795,123 @@ pub fn run_contact_benchmark() -> ContactBenchmarkReport {
         energia_cinetica_final_j: cena.kinetic_energy(),
         observacao: "Tempo de CPU de um núcleo, só o laço da física; a razão mede quanto do tempo real a física consome.",
     }
+}
+
+/// Começa e encerra os contatos da bola com as formas de fronteira, como nos planos: entra quando
+/// a bola penetra a forma, sai quando, separada, ela se afasta da superfície.
+fn atualizar_contatos_com_fronteiras(
+    fronteiras: &Fronteiras,
+    b: &SceneBall,
+    contatos: &mut ContatosDeFronteira,
+    perto: &FormasPerto,
+    tau: f64,
+) {
+    let (lista, n) = contatos;
+    let mut i = 0;
+    while i < *n {
+        let c = lista[i];
+        let t = fronteiras.toque(c.forma, b.kin.pos, b.profile.radius, tau);
+        let v_n = (b.kin.vel - t.velocidade).dot(t.normal);
+        if t.profundidade <= 0.0 && v_n >= 0.0 && c.estado.timer > 0.0 {
+            lista.copy_within(i + 1..*n, i);
+            *n -= 1;
+        } else {
+            i += 1;
+        }
+    }
+    for &id in &perto.0[..perto.1] {
+        if *n == MAX_CONTATOS_FRONTEIRA {
+            break;
+        }
+        if lista[..*n].iter().any(|c| c.forma == id) {
+            continue;
+        }
+        if fronteiras.toque(id, b.kin.pos, b.profile.radius, tau).profundidade > 0.0 {
+            lista[*n] = ContatoFronteira { forma: id, ..Default::default() };
+            *n += 1;
+        }
+    }
+}
+
+/// Primeira metade do micro-passo contra uma fronteira: a mesma mola de duas fases e o mesmo
+/// suporte do contato com plano, com a velocidade relativa à superfície; o atrito com histórico
+/// e o freio de rolamento da cena, com o giro relativo ao da superfície (DIR-ADR-006-01).
+fn fronteira_primeira_metade(
+    b: &SceneBall,
+    mola: &ContactSpring,
+    t: &Toque,
+    c: &mut ContatoFronteira,
+    g: DVec3,
+    m_eff_t: f64,
+    dt_micro: f64,
+) -> (DVec3, DVec3) {
+    let p = &b.profile;
+    let n = t.normal;
+    let v_n = (b.kin.vel - t.velocidade).dot(n);
+    let e = &mut c.estado;
+    if v_n < 0.0 {
+        e.approach_speed = e.approach_speed.max(-v_n);
+    }
+    let delta = t.profundidade.max(0.0);
+    e.max_delta = e.max_delta.max(delta);
+    let f_mola = mola.force(p, &t.material, delta, v_n, e.max_delta, e.approach_speed.max(0.1), &b.cond);
+    let f_n = f_mola + if delta > 0.0 { support_force(p, g, n) } else { 0.0 };
+    e.peak_accel_g = e.peak_accel_g.max(f_mola / p.mass / 9.80665);
+
+    let braco = -n * p.radius;
+    let v_c = b.kin.vel + b.kin.omega.cross(braco) - t.velocidade;
+    let v_t = v_c - n * v_c.dot(n);
+    let k_lin = mola.linear_stiffness_for_load(f_n);
+    let mu = 0.5 * (p.kinetic_friction_base + t.material.mu_kinetic);
+    let f_t = tangential_spring_force(
+        &mut e.tangent_spring_force,
+        &mut e.tangent_stiffness,
+        n,
+        v_t,
+        KT_SOBRE_KN * k_lin,
+        m_eff_t,
+        mu * f_n,
+        dt_micro,
+    );
+    c.f_tangente = f_t;
+    let delta_eq = if k_lin > 0.0 { mola.exponent * f_n / k_lin } else { 0.0 };
+    let freio = rolling_and_pivot_torque(
+        b.kin.omega - t.giro,
+        n,
+        f_n,
+        p.rolling_resistance_base * t.material.rolling_resistance_mult,
+        p.radius,
+        mu,
+        (p.radius * delta_eq).sqrt(),
+        p.inertia,
+        dt_micro,
+    );
+    let f = n * f_n + f_t;
+    (f, braco.cross(f) + freio)
+}
+
+/// Segunda metade do micro-passo contra uma fronteira: força normal na nova posição e na nova
+/// pose da peça, com a velocidade de meio passo; atrito da primeira metade.
+fn fronteira_segunda_metade(
+    b: &SceneBall,
+    mola: &ContactSpring,
+    t: &Toque,
+    c: &mut ContatoFronteira,
+    g: DVec3,
+    v_meia: DVec3,
+    dt_micro: f64,
+) -> DVec3 {
+    let p = &b.profile;
+    let n = t.normal;
+    let e = &mut c.estado;
+    let delta = t.profundidade.max(0.0);
+    e.max_delta = e.max_delta.max(delta);
+    let v_n = (v_meia - t.velocidade).dot(n);
+    let f_mola = mola.force(p, &t.material, delta, v_n, e.max_delta, e.approach_speed.max(0.1), &b.cond);
+    let f_n = f_mola + if delta > 0.0 { support_force(p, g, n) } else { 0.0 };
+    e.peak_accel_g = e.peak_accel_g.max(f_mola / p.mass / 9.80665);
+    e.timer += dt_micro;
+    n * f_n + c.f_tangente
 }
 
 fn bola(balls: &[SceneBall], k: usize) -> BallRef<'_> {

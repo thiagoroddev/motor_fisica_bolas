@@ -6,6 +6,11 @@ Arquivo do modo Sorteio no modelo de pesquisa por modo (`01 - Modelo de pesquisa
 
 - **Tarefa:** `TASK-RF-026` (F3 do épico `TASK-RF-023`), levantamento feito em 15/11/2026.
 - **Estado:** pronto para fundamentar a F4 e o plano da F6, com as lacunas da seção 7.
+- **Correção de 16/11/2026:** a estrutura das peças de mistura foi revista com o mantenedor e com dez fotos, em `02 - Geometria da Stresa medida em fotos.md`:
+  - o cubo com as 3 hastes vem de trás, e não fica na frente;
+  - as 4 pás transparentes ficam na calota de trás, que gira.
+  
+  As linhas marcadas abaixo valem com essa correção.
 - **Globo de referência:** a Stresa da Ryo-Catteau, escolhida na resposta à pergunta P3 do épico.
 - **A Caixa:** o mantenedor informou que a Caixa usa essa máquina nas loterias federais. As máquinas das transmissões oficiais da Caixa têm o mesmo desenho das fotos da Stresa no site do fabricante (§3). Nenhum documento da Caixa encontrado nomeia o modelo.
 
@@ -32,7 +37,7 @@ Na transmissão de 15/11/2026 (concurso 3.086 da Mega-Sena) [6], a primeira deze
 | Material da esfera | não informado para a Stresa; a Myosotis, da mesma linha e com esfera de 700 mm, é de "plexiglass" (acrílico, PMMA) | fabricante (para a Myosotis); hipótese para a Stresa | [3] |
 | Espessura da parede | desconhecida | desconhecido | — |
 | Peças de mistura | duas peças concêntricas que giram em sentidos opostos e em velocidades que podem ser diferentes, cada uma com barras radiais salientes; o exemplo da patente tem três barras na peça central e oito no anel | patente | [1] |
-| Peças de mistura na máquina | na frente, um cubo central com três barras largas; atrás, um segundo conjunto de barras mais finas no mesmo eixo, acionado por trás da esfera | observado em foto e vídeo | [2] [6] |
+| Peças de mistura na máquina | na frente, um cubo central com três barras largas; atrás, um segundo conjunto de barras mais finas no mesmo eixo, acionado por trás da esfera. *Corrigido em 16/11/2026 (arquivo 02): o cubo, com 3 hastes finas inclinadas, vem de um eixo por trás; a calota de trás gira no sentido oposto, com 4 pás transparentes* | observado em foto e vídeo; correção do mantenedor | [2] [6] |
 | Material das peças | "advantageously made of transparent material" | patente | [1] |
 | Dimensões das barras e do cubo | o cubo tem cerca de um terço do diâmetro da esfera; as barras vão do cubo até perto da parede | observado em vídeo (proporção nos quadros); medidas exatas desconhecidas | [6] |
 | Capacidade | até 100 bolas | fabricante | [2] |
@@ -45,8 +50,8 @@ Na transmissão de 15/11/2026 (concurso 3.086 da Mega-Sena) [6], a primeira deze
 **Desenho de 1999.** O vídeo promocional da Ryo-Catteau [4] mostra uma Stresa anterior, com estrutura dourada e o mesmo conceito: esfera em pé, cubo com barras e tubos no alto. O desenho atual é o das fotos do site [2] e das transmissões da Caixa.
 
 **Detalhes das imagens do site oficial enviadas pelo mantenedor (15/11/2026)** [2], todos **observados em foto**:
-- **Frente:** um cubo central cinza, com recortes na borda, carrega as três barras largas.
-- **Atrás:** o segundo conjunto tem várias barras finas radiais, perto de oito nas fotos da versão branca, e placas transparentes curvas perto da parede, que aparecem borradas em movimento. O número exato de barras finas continua sem contagem segura.
+- **Frente:** um cubo central cinza, com recortes na borda, carrega as três barras largas. *Corrigido em 16/11/2026: o cubo fica perto do centro, num eixo vindo de trás, e só parece estar na frente nas fotos frontais (arquivo 02).*
+- **Atrás:** o segundo conjunto tem várias barras finas radiais, perto de oito nas fotos da versão branca, e placas transparentes curvas perto da parede, que aparecem borradas em movimento. O número exato de barras finas continua sem contagem segura. *Corrigido em 16/11/2026: o mantenedor contou 4 pás transparentes na calota de trás, que gira (arquivo 02).*
 - **Suporte do cubo:** numa versão com aro cinza, o cubo é sustentado por dois braços curvos que sobem do fundo da esfera.
 - **Lateral:** de lado, a esfera é presa ao aro frontal e ligada por trás a uma caixa de acionamento com correia.
 - **Tubos de entrada:** cinco ou dez tubos verticais no alto, conforme a versão.
@@ -130,7 +135,11 @@ O modelo 3D pode ser feito no Blender por script, com as proporções tiradas de
 
 ### Decisões candidatas para implementação
 
-- **Contrato do globo:** esfera parada com duas peças coaxiais de barras girando em sentidos opostos, num eixo horizontal. Diâmetro, número e tamanho das barras, as duas rotações, a abertura de captura e o tempo da comporta são parâmetros.
+- **Contrato do globo:** esfera parada com duas peças coaxiais de barras girando em sentidos opostos, num eixo horizontal. Diâmetro, número e tamanho das barras, as duas rotações, a abertura de captura e o tempo da comporta são parâmetros. *Revisto em 16/11/2026 (arquivo 02):*
+  - *faixa da frente fixa;*
+  - *calota de trás com 4 pás girando;*
+  - *cubo com 3 hastes girando ao contrário;*
+  - *se a parede de trás gira ou só as pás fica como parâmetro.*
 - **Motor (F6):** corpos cinemáticos que giram em 3D (as barras como cápsulas ou caixas), contato esfera–cápsula e superfície esférica côncava. Hoje o motor só tem corpos que andam no plano do piso.
 - **Calibração da rotação:** pela distribuição de alturas e pelo tempo entre capturas medidos em vídeo, não por um rpm de catálogo, que não foi encontrado.
 - **Captura:** um alçapão no fundo que, ao abrir, deixa passar uma bola e fecha. A bola é guiada até a rampa.

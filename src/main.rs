@@ -3,6 +3,7 @@ pub mod biomecanica;
 mod carrinho;
 mod desafio;
 mod falta;
+mod sorteio;
 mod performance_telemetry;
 
 use std::collections::VecDeque;
@@ -225,6 +226,31 @@ impl Default for OrbitCamera {
 fn main() {
     let args: Vec<String> = std::env::args().collect();
 
+    // Benchmark de CPU do globo de sorteio (TASK-RF-029), headless.
+    if args.iter().any(|a| a == "--benchmark-globo") {
+        let report = physics::globe::run_globe_benchmark();
+        println!(
+            "[GLOBO] {} bolas, {:.1} s simulados em {:.3} s de CPU ({}, {} Hz x {} subpassos): razao {:.3} (orcamento {:.2}), {} fora da camara, {:.0}% acima do centro",
+            report.bolas,
+            report.tempo_simulado_s,
+            report.tempo_cpu_s,
+            report.compilacao,
+            report.hz,
+            report.subpassos,
+            report.razao_cpu_por_tempo_simulado,
+            report.orcamento_razao,
+            report.bolas_fora_da_camara,
+            100.0 * report.fracao_media_acima_do_centro
+        );
+        let path = "telemetry/benchmark_globo.json";
+        match serde_json::to_string_pretty(&report).map(|json| std::fs::write(path, json + "\n")) {
+            Ok(Ok(())) => println!("[GLOBO] relatorio salvo em {path}"),
+            Ok(Err(e)) => eprintln!("[GLOBO] falha ao gravar {path}: {e}"),
+            Err(e) => eprintln!("[GLOBO] falha ao serializar o relatorio: {e}"),
+        }
+        return;
+    }
+
     // Benchmark de CPU do contato entre bolas (TASK-RF-027), headless.
     if args.iter().any(|a| a == "--benchmark-contato") {
         let report = physics::scene::run_contact_benchmark();
@@ -318,6 +344,11 @@ fn main() {
         println!("  --benchmark-contato");
         println!("      Mede a CPU do contato entre bolas: 60 bolas de sorteio numa caixa agitada, 10 s simulados.");
         println!("      Salva telemetry/benchmark_contato.json (rode com --release).");
+        println!("  --benchmark-globo");
+        println!("      Mede a CPU do globo de sorteio: 60 bolas, rotores girando, 30 s no passo real do modo.");
+        println!("      Salva telemetry/benchmark_globo.json (rode com --release).");
+        println!("  --sorteio");
+        println!("      Abre o globo de sorteio (Stresa): calota com 4 pas e 3 hastes girando em sentidos opostos.");
         println!("  --campo, --futsal, --basquete, --ping-pong, --golfe, --tenis, --volei, --beisebol, --superball, --bola-sorteio");
         println!("      Inicia o simulador 3D diretamente com a bola especificada.");
         println!("  --carrinho");
@@ -333,6 +364,11 @@ fn main() {
         println!("  [F11] Dispara a bateria de calibracao de IA e salva o relatorio.");
         println!("  [F12] Exporta os dados completos do ultimo voo em JSON e CSV.");
         println!("  [X] ou [F10] Oculta ou exibe o HUD.");
+        return;
+    }
+
+    if args.iter().any(|a| a == "--sorteio") {
+        sorteio::run();
         return;
     }
 

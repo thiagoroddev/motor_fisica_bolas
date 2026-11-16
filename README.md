@@ -38,7 +38,22 @@ cargo run -- --benchmark --bola-sorteio
 
 # Medir a CPU do contato entre bolas (60 bolas de sorteio numa caixa agitada, 10 s simulados):
 cargo run --release -- --benchmark-contato
+
+# Abrir o globo de sorteio (Stresa) e medir a CPU dele no passo real do modo:
+cargo run --release -- --sorteio
+cargo run --release -- --benchmark-globo
+
+# Regenerar o modelo 3D do globo a partir de assets/sorteio/globo_stresa.json (Blender 5.2, sem janela):
+blender --background --factory-startup --python ferramentas/blender/globo_stresa.py
 ```
+
+> **Globo de sorteio (TASK-RF-029, F6a):** `--sorteio` abre o globo inspirado na Stresa da Ryo-Catteau.
+> - **Peças:** a calota de trás gira com 4 pás, e o cubo com 3 hastes inclinadas gira no sentido oposto.
+> - **Física:** as 60 bolas ficam no passo de cena, com as fronteiras cinemáticas de `src/physics/kinematic.rs` (DIR-ADR-006-01).
+> - **Geometria:** a fonte única é `assets/sorteio/globo_stresa.json`, lido pela física (`src/physics/globe.rs`) e pelo script do Blender que gera `assets/sorteio/globo_stresa.glb`. As medidas vêm de fotos e estão em `docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Sorteio/02 - Geometria da Stresa medida em fotos.md`.
+> - **Teclas:** `P` pausa, `C` câmera lenta, `R` reinicia, `1`/`2` e `3`/`4` mudam o rpm da calota e das hastes, `A`/`D` ou o botão direito giram a câmera.
+> - **Conferência sem operador:** `--captura arquivo.png` salva uma tela depois de 6 s e fecha.
+> - **Ainda não tem:** a captura das bolas, a canaleta e o ciclo do sorteio, que são a F6b.
 
 > **Contato entre bolas (TASK-RF-027):** o passo de cena (`src/physics/scene.rs`) junta em ilhas as bolas em contato ou ao alcance no subpasso e integra cada ilha em micro-passos, com a lei do par de `src/physics/ball_contact.rs` (Hertz composto, atrito com histórico, freio de rolamento e de pivô). A bola isolada segue o passo de uma bola, sem mudança. O benchmark grava `telemetry/benchmark_contato.json`; a decisão está na ADR `docs-mentor/decisoes/2026-11-15--contato-entre-bolas-no-passo-de-cena.md` (DIR-ADR-005-01).
 

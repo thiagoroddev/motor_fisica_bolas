@@ -53,6 +53,7 @@ As fórmulas estão no Bloco III do catálogo (`docs/DOC IMPLEMENTADO - SINTEZE/
   - Carga: em média 40 pares em contato por passo (máximo 71) e 56 bolas em ilhas.
   - O micro-passo adaptativo previsto no plano não foi necessário.
   - Relatório completo: `telemetry/benchmark_contato.json`.
+  - *Nota de 16/11/2026 (TASK-RF-029):* esse benchmark usou passo de cena de 1/240 s, com micro-passo de ~65 µs. No passo real dos modos (240 Hz × 4 subpassos), micro-passos fixos de ~20 µs custariam cerca de 3,3 vezes mais. Desde a DIR-ADR-006-01, o micro-passo das ilhas sai do tempo de contato do perfil (50 por contato). O globo, medido no passo real, gasta 0,309 a 0,313 em duas rodadas (`telemetry/benchmark_globo.json`).
 - **Hipóteses a calibrar na F5:**
   - a restituição de perfis diferentes;
   - a média de μ e de c_rr do par;

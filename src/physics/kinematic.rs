@@ -1,0 +1,231 @@
+//! Fronteiras cinemáticas 3D do passo de cena (TASK-RF-029, DIR-ADR-006-01).
+//!
+//! Paredes e peças com movimento prescrito: não recebem reação e não cedem ao impacto, como os
+//! atuadores do carrinho (DIR-ADR-004-01). A bola encosta nelas pelo mesmo contato contínuo do
+//! solver; aqui ficam só a geometria e a velocidade da superfície no ponto de contato.
+//! - `CascaEsferica`: o interior de uma esfera, com a zona de trás (atrás da emenda) girando em
+//!   torno do eixo.
+//! - `JanelaPlana`: plano fixo que fecha a frente.
+//! - `Rotor`: corpo que gira em torno de um eixo qualquer, com formas de caixa arredondada (cápsulas
+//!   e placas) reaproveitadas do `body_contact`.
+//!
+//! O tempo `tau` dos métodos conta a partir do começo do subpasso: o rotor está em `angulo` no
+//! começo e anda `giro * tau` dentro dele. Assim cada ilha da cena enxerga a mesma pose no mesmo
+//! instante, qualquer que seja a ordem em que as ilhas são integradas.
+
+use super::body_contact::{rounded_box_hit, RoundedBox};
+use super::math::{DQuat, DVec3};
+use super::solver::SurfaceMaterial;
+
+/// Toque da bola numa fronteira.
+#[derive(Debug, Clone, Copy)]
+pub struct Toque {
+    /// Normal da superfície, apontando para a bola
+    pub normal: DVec3,
+    /// Penetração da bola na superfície (m); positiva em contato
+    pub profundidade: f64,
+    /// Ponto da superfície sob a bola, no mundo
+    pub ponto: DVec3,
+    /// Velocidade da superfície nesse ponto (m/s)
+    pub velocidade: DVec3,
+    /// Velocidade angular da superfície (rad/s), para o freio de rolamento relativo
+    pub giro: DVec3,
+    pub material: SurfaceMaterial,
+}
+
+/// Interior de uma esfera. A zona com coordenada axial abaixo de `emenda` gira a `giro_tras`
+/// rad/s em torno de `eixo`; o resto é fixo.
+#[derive(Debug, Clone, Copy)]
+pub struct CascaEsferica {
+    pub centro: DVec3,
+    pub raio: f64,
+    /// Eixo de giro unitário, apontando para a frente
+    pub eixo: DVec3,
+    /// Coordenada axial da emenda, a partir do centro (m)
+    pub emenda: f64,
+    /// Velocidade angular da zona de trás, com sinal, em torno de `eixo` (rad/s)
+    pub giro_tras: f64,
+    pub material: SurfaceMaterial,
+}
+
+impl CascaEsferica {
+    pub fn toque(&self, bola: DVec3, raio_bola: f64) -> Toque {
+        let d = bola - self.centro;
+        let dist = d.length();
+        let direcao = if dist > 1e-12 { d * (1.0 / dist) } else { -DVec3::Y };
+        let ponto = self.centro + direcao * self.raio;
+        let (velocidade, giro) = if (ponto - self.centro).dot(self.eixo) < self.emenda {
+            let w = self.eixo * self.giro_tras;
+            (w.cross(ponto - self.centro), w)
+        } else {
+            (DVec3::ZERO, DVec3::ZERO)
+        };
+        Toque {
+            normal: -direcao,
+            profundidade: dist + raio_bola - self.raio,
+            ponto,
+            velocidade,
+            giro,
+            material: self.material,
+        }
+    }
+}
+
+/// Plano fixo; `normal` aponta para o lado onde as bolas ficam.
+#[derive(Debug, Clone, Copy)]
+pub struct JanelaPlana {
+    pub ponto: DVec3,
+    pub normal: DVec3,
+    pub material: SurfaceMaterial,
+}
+
+impl JanelaPlana {
+    pub fn toque(&self, bola: DVec3, raio_bola: f64) -> Toque {
+        let altura = (bola - self.ponto).dot(self.normal);
+        Toque {
+            normal: self.normal,
+            profundidade: raio_bola - altura,
+            ponto: bola - self.normal * altura,
+            velocidade: DVec3::ZERO,
+            giro: DVec3::ZERO,
+            material: self.material,
+        }
+    }
+}
+
+/// Corpo que gira em torno de um eixo pela `origem`, com formas descritas no ângulo zero.
+#[derive(Debug, Clone)]
+pub struct Rotor {
+    pub nome: &'static str,
+    pub origem: DVec3,
+    /// Eixo de giro unitário
+    pub eixo: DVec3,
+    /// Ângulo no começo do subpasso (rad)
+    pub angulo: f64,
+    /// Velocidade angular com sinal, em torno de `eixo` (rad/s)
+    pub giro: f64,
+    pub formas: Vec<RoundedBox>,
+}
+
+impl Rotor {
+    /// Rotação do corpo `tau` segundos depois do começo do subpasso.
+    pub fn rotacao(&self, tau: f64) -> DQuat {
+        DQuat::from_axis_angle(self.eixo, self.angulo + self.giro * tau)
+    }
+
+    pub fn toque(&self, forma: usize, bola: DVec3, raio_bola: f64, tau: f64) -> Toque {
+        let q = self.rotacao(tau);
+        let local = q.conjugate().mul_vec3(bola - self.origem);
+        let (normal, profundidade, ponto_local) = rounded_box_hit(&self.formas[forma], local, raio_bola);
+        let ponto = self.origem + q.mul_vec3(ponto_local);
+        let w = self.eixo * self.giro;
+        Toque {
+            normal: q.mul_vec3(normal),
+            profundidade,
+            ponto,
+            velocidade: w.cross(ponto - self.origem),
+            giro: w,
+            material: self.formas[forma].material,
+        }
+    }
+
+    /// Centro da forma no mundo e o raio da esfera que a envolve, `tau` segundos depois do começo
+    /// do subpasso. Serve à fase larga.
+    pub fn esfera_envolvente(&self, forma: usize, tau: f64) -> (DVec3, f64) {
+        let f = &self.formas[forma];
+        (self.origem + self.rotacao(tau).mul_vec3(f.center), f.half_extents.length() + f.rounding)
+    }
+
+    /// Avança o ângulo ao fim do subpasso.
+    pub fn avancar(&mut self, dt: f64) {
+        self.angulo = (self.angulo + self.giro * dt).rem_euclid(std::f64::consts::TAU);
+    }
+}
+
+/// Uma forma das fronteiras, identificada por índice estável dentro da cena.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FormaId {
+    Casca,
+    Janela(usize),
+    Rotor(usize, usize),
+}
+
+/// As fronteiras de uma cena. Ficam fora das ilhas: não têm massa e não se movem pela física.
+#[derive(Debug, Clone, Default)]
+pub struct Fronteiras {
+    pub casca: Option<CascaEsferica>,
+    pub janelas: Vec<JanelaPlana>,
+    pub rotores: Vec<Rotor>,
+}
+
+impl Fronteiras {
+    pub fn vazia(&self) -> bool {
+        self.casca.is_none() && self.janelas.is_empty() && self.rotores.is_empty()
+    }
+
+    /// Todas as formas, em ordem fixa (casca, janelas, formas de cada rotor).
+    pub fn formas(&self) -> impl Iterator<Item = FormaId> + '_ {
+        self.casca
+            .iter()
+            .map(|_| FormaId::Casca)
+            .chain((0..self.janelas.len()).map(FormaId::Janela))
+            .chain(
+                self.rotores
+                    .iter()
+                    .enumerate()
+                    .flat_map(|(r, rotor)| (0..rotor.formas.len()).map(move |f| FormaId::Rotor(r, f))),
+            )
+    }
+
+    pub fn toque(&self, id: FormaId, bola: DVec3, raio_bola: f64, tau: f64) -> Toque {
+        match id {
+            FormaId::Casca => self.casca.as_ref().expect("casca registrada").toque(bola, raio_bola),
+            FormaId::Janela(j) => self.janelas[j].toque(bola, raio_bola),
+            FormaId::Rotor(r, f) => self.rotores[r].toque(f, bola, raio_bola, tau),
+        }
+    }
+
+    /// A bola pode encostar na forma dentro de `dt`? `deslocamento` é o quanto a bola pode andar no
+    /// subpasso; a forma do rotor anda no máximo `|giro|` vezes a distância ao eixo, mais o raio
+    /// dela.
+    pub fn ao_alcance(&self, id: FormaId, bola: DVec3, raio_bola: f64, deslocamento: f64, dt: f64) -> bool {
+        match id {
+            FormaId::Casca | FormaId::Janela(_) => {
+                -self.toque(id, bola, raio_bola, 0.0).profundidade < deslocamento
+            }
+            FormaId::Rotor(r, f) => {
+                let rotor = &self.rotores[r];
+                let (centro, raio) = rotor.esfera_envolvente(f, 0.0);
+                let ao_eixo = {
+                    let d = centro - rotor.origem;
+                    (d - rotor.eixo * d.dot(rotor.eixo)).length()
+                };
+                let varrido = rotor.giro.abs() * (ao_eixo + raio) * dt;
+                (bola - centro).length() - raio - raio_bola < deslocamento + varrido
+            }
+        }
+    }
+
+    /// Avança os rotores ao fim do subpasso.
+    pub fn avancar(&mut self, dt: f64) {
+        for rotor in &mut self.rotores {
+            rotor.avancar(dt);
+        }
+    }
+
+    /// Maior velocidade de superfície das fronteiras (m/s). A bola atingida por uma peça pode sair
+    /// com até cerca do dobro disso, e a fase larga alarga o alcance por esse valor.
+    pub fn velocidade_maxima(&self) -> f64 {
+        let casca = self.casca.map_or(0.0, |c| c.giro_tras.abs() * c.raio);
+        self.rotores.iter().fold(casca, |v, rotor| {
+            let alcance = (0..rotor.formas.len())
+                .map(|f| {
+                    let (centro, raio) = rotor.esfera_envolvente(f, 0.0);
+                    let d = centro - rotor.origem;
+                    (d - rotor.eixo * d.dot(rotor.eixo)).length() + raio
+                })
+                .fold(0.0, f64::max);
+            v.max(rotor.giro.abs() * alcance)
+        })
+    }
+}
