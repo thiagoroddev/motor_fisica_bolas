@@ -9,7 +9,7 @@ Arquivo do modo Sorteio. Complementa `01 - Globo Stresa, mistura e captura.md` c
   - *Avaliação do mantenedor (16/11/2026):* as hastes e as pás desta versão seguem as fotos só como orientação.
   - As medidas por proporção daqui não bastam para a forma das pás e a inclinação das hastes; o próximo passo é sobrepor o modelo às fotos.
   - O objetivo do modo está em `03 - Ficha do globo para o modelo 3D funcional.md`.
-- **Fontes:** dez fotos enviadas pelo mantenedor em 16/11/2026. As fotos não ficam no repositório, porque são de terceiros.
+- **Fontes:** dez fotos enviadas pelo mantenedor em 16/11/2026. Elas estão em `fotos/` (repositório privado; são de terceiros), com um índice do que cada uma mostra.
   - site da Ryo-Catteau: a versão cinza de frente e a máquina inteira;
   - oficina com duas máquinas lado a lado;
   - estúdio de TV, de três quartos;

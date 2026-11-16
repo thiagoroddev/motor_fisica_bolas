@@ -9,6 +9,8 @@ Ficha trazida pelo mantenedor em 16/11/2026: o objetivo do modo Sorteio e os dad
   - os rotores misturam;
   - uma bola por ciclo sai por um buraco no fundo, passa pela comporta e pelo suporte, desce a canaleta e para na bandeja.
 - **Onde estão as outras fontes:**
+  - fotos de referência: `fotos/`, com um índice;
+  - ficha da bola: `docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/`, com o dossiê em `docs/Pesquisas/pesquisas-estruturadas/pesquisa-bolas/bola-de-sorteio/`;
   - medidas tiradas das fotos: `02 - Geometria da Stresa medida em fotos.md`;
   - mecanismo e vídeos da Caixa: `01 - Globo Stresa, mistura e captura.md`;
   - números usados pelo código: `assets/sorteio/globo_stresa.json`.

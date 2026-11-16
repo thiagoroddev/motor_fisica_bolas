@@ -1,7 +1,7 @@
 # TASK-RF-023 · Simulador de sorteio de alta fidelidade com globo giratório e bolas de borracha maciça
 
 Plano de referencia: docs-mentor/rascunhos/planejamentos/2026-11-15--simulador-de-sorteio-de-alta-fidelidade.md
-<!-- mentor:plano:inicio sha256="ad22a4034cf89e828b74742a39337f47f713cd3946d3d736a2b63c853d15389d" -->
+<!-- mentor:plano:inicio sha256="24866819d982f9239c0875522a970fc45759821b3ccd0054dc075f529b4ac601" -->
 
 # Simulador de sorteio de alta fidelidade
 
@@ -93,7 +93,7 @@ Qualquer janela ou IA que retomar o trabalho:
 - **F6b (`TASK-RF-031`) planejada em 16/11/2026, aguardando o Portão 1:**
   - documento do plano: `docs-mentor/rascunhos/planejamentos/2026-11-16--f6b-globo-fiel-carga-captura-e-sorteio.md`;
   - três frentes: globo ajustado às fotos por câmera reconstruída, bolas começando nos tubos, e buraco, comporta, canaleta, bandeja e o ciclo da ficha;
-  - o mantenedor vai continuar numa máquina Linux; as fotos de referência não estão no repositório e precisam ir junto.
+  - o mantenedor vai continuar numa máquina Linux; as 10 fotos de referência estão em `docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Sorteio/fotos/` (repositório privado), com um índice.
 - **Em aberto:**
   - as cores da Caixa e a máquina-alvo dos tempos, ambas na F6b;
   - o ensaio caseiro, antes da F5.

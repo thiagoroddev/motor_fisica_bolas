@@ -58,12 +58,10 @@ Três frentes, nesta ordem.
    - o close da Caixa de 15/11/2026, de 12:58 a 13:00 (fonte [6]).
    - Os quadros podem ser capturados no navegador.
 
-**Fotos de referência:** as 10 fotos que o mantenedor enviou em 16/11/2026 **não estão no repositório**, porque são de terceiros. Na máquina Linux, o mantenedor precisa trazê-las de novo. As mais úteis:
-- frontal oficial da versão cinza e a máquina inteira (site da Ryo-Catteau);
-- **lateral e três quartos da versão branca (as duas melhores para o interior)**;
-- três quartos do estúdio de TV com o acionamento atrás;
-- oficina com duas máquinas;
-- close da transmissão da Caixa.
+**Fotos de referência:** as 10 fotos que o mantenedor enviou em 16/11/2026 estão em `docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Sorteio/fotos/`, com um índice (`README.md`) do que cada uma mostra e para que serve no ajuste.
+- O repositório é privado e as fotos são de terceiros: não publicar o repositório com essa pasta.
+- As duas melhores para o lado e o interior, segundo o mantenedor, são a `09` (estúdio de TV) e a `10` (versão branca).
+- Para a frente e a escala, as melhores são a `01` e a `02` (versão cinza, site oficial).
 
 ### B. Carga pelos tubos
 
@@ -134,8 +132,8 @@ Três frentes, nesta ordem.
 1. **Divisão:** fazer tudo nesta tarefa, ou dividir em F6b (fidelidade, carga, captura, canaleta e ciclo) e F6c (bolas numeradas e acabamento)?
 2. **Cores das bolas:** o código de cores da Caixa por final de número (a ficha, §6.4) é identidade visual da Caixa, que o épico deixou fora do escopo. Mudar o escopo ou usar uma paleta própria?
 3. **Máquina-alvo dos tempos:** Mega-Sena da Caixa (7 a 9 s entre capturas, arquivo 01) ou Happy 8 (6,3 a 6,6 s, ficha)?
-4. **Blender MCP:** instalar na máquina Linux para acompanhar o ajuste ao vivo? É opcional: o ajuste também roda pelo Blender sem janela.
-5. **Fotos:** confirmar que serão trazidas para a máquina Linux, e onde (sugestão: uma pasta local fora do repositório).
+4. **Blender MCP:** instalado no Windows em 16/11/2026 (seção 7). Usar no ajuste às fotos para acompanhar ao vivo, ou manter o ajuste pelo Blender sem janela?
+5. **Fotos e vídeos:** as 10 fotos já estão na pasta `fotos/` do modo Sorteio. Há outras fotos ou quadros de vídeo da saída e das pás em movimento para juntar a elas?
 
 ## 6. Riscos
 
@@ -150,6 +148,19 @@ Três frentes, nesta ordem.
 - **Repositório:** `git pull`. O épico, a ficha, este plano e a tarefa `TASK-RF-031` (em execução, plano aguardando o Portão 1) vêm juntos.
 - **Build:** a máquina Linux é a original do projeto. O MuJoCo do `vendor/` (`.so`) e o `.cargo/config.toml` (cache em `../bevy/target`) são dela. No Windows, foi preciso o MuJoCo para Windows e variáveis de ambiente próprias.
 - **Blender:** o script roda com `blender --background --factory-startup --python ferramentas/blender/globo_stresa.py`.
+- **Blender MCP** (Blender ao vivo para a IA; MCP for Blender 1.30.0, pacote `mcp-for-blender`):
+  - **Registro:** o servidor está em `.mcp.json` na raiz do repositório, com `uvx mcp-for-blender` e `DISABLE_TELEMETRY=true`. Na primeira sessão aberta na pasta do repositório, o Claude pede para aprovar o servidor do projeto.
+  - **Complemento:** abre um servidor só em `localhost:9876`, sem senha, e sobe sozinho quando o Blender abre. A coleta de prompts, código e capturas (`telemetry_consent`) começa desligada.
+  - **Uso:** com o Blender aberto, a IA ganha as ferramentas `execute_blender_code`, `look` (vê a viewport ou um render), `get_scene_info`, `search_assets` e `import_asset` (Poly Haven sem chave) e `generate_3d` (precisa de chave de serviço pago).
+  - **No Linux, instalar uma vez:**
+    1. o uv: `curl -LsSf https://astral.sh/uv/install.sh | sh` ou o gerenciador de pacotes;
+    2. o complemento: `uvx mcp-for-blender install-addon`, ou `--addons-dir <pasta de complementos do Blender>`;
+    3. ativar **MCP for Blender** em Editar → Preferências → Complementos e abrir o Blender antes da sessão.
+  - **No Windows** (feito em 16/11/2026):
+    - uv 0.13.8 instalado pelo winget;
+    - complemento em `%APPDATA%\Blender Foundation\Blender\5.2\scripts\addons\blender_mcp.py`, ativado e salvo nas preferências;
+    - teste pela porta 9876 (cena e `execute_code` no Blender 5.2.0) e aperto de mão do servidor MCP (10 ferramentas) aprovados.
+    - O app precisa ser reiniciado para enxergar o `uvx` no PATH.
 - **Processo do mentor** (`AGENTS.md`):
   - apresentar este plano no Portão 1 e aprovar antes de executar;
   - TDD com o vermelho registrado (`node mentor.mjs task gate TASK-RF-031 testes --esperando-vermelho`);

@@ -41,7 +41,7 @@
       "assets/sorteio/globo_stresa.json - geometria ajustada às fotos, reservatório, saída, comporta, canaleta, bandeja e parâmetros do ciclo (voltas, ângulos, durações, rpm normal e lento)",
       "ferramentas/blender/globo_stresa.py - modelo novo a partir do JSON (peças da captura, canaleta, bandeja, reservatório com travas) e a montagem de sobreposição às fotos",
       "ferramentas/blender/ajuste_fotos.py - novo: câmera reconstruída por foto a partir do aro, da esfera e das bolas; render do modelo sobre a foto; erro dos pontos de controle",
-      "telemetry/ajuste_fotos.json - novo: erro por foto e por ponto de controle do ajuste (as fotos ficam fora do repositório)",
+      "telemetry/ajuste_fotos.json - novo: erro por foto e por ponto de controle do ajuste (as fotos ficam em docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Sorteio/fotos/)",
       "telemetry/benchmark_sorteio.json - novo: sorteio completo em release (carga, mistura e 6 capturas)",
       "docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Sorteio/04 - Ajuste do modelo às fotos.md - novo: fotos usadas (descritas, sem as imagens), câmeras reconstruídas, parâmetros ajustados, erros e o que as fotos não resolvem",
       "docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Sorteio/02 - Geometria da Stresa medida em fotos.md - medidas substituídas pelas do ajuste, com a origem",
@@ -49,7 +49,10 @@
       "docs/DOC IMPLEMENTADO - SINTEZE/4 - Sinteze motor e formulas/Catálogo Geral de Fórmulas do Motor de Física.md - Bloco V: fronteiras novas e o ciclo do sorteio, escrito depois do código",
       "docs-mentor/rascunhos/planejamentos/2026-11-15--simulador-de-sorteio-de-alta-fidelidade.md - Estado atual, Histórico e decisões do Portão 1; reregistrar o plano",
       "docs-mentor/rascunhos/planejamentos/2026-11-16--f6b-globo-fiel-carga-captura-e-sorteio.md - plano da F6b em documento legível (para continuar em outra máquina e por outras IAs)",
-      "docs-mentor/tarefas/abertas/TASK-RF-031.md - narrativa da tarefa"
+      "docs-mentor/tarefas/abertas/TASK-RF-031.md - narrativa da tarefa",
+      "docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Sorteio/fotos/ - fotos de referência do mantenedor (10, com índice), guardadas no planejamento; repositório privado",
+      "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/10 - Bola de Sorteio.md - numeração e cores na síntese da bola; ligação com a ficha do globo e com as fatias do modo",
+      ".mcp.json - servidor do Blender MCP (MCP for Blender, uvx mcp-for-blender) para o ajuste às fotos ao vivo, com a telemetria desligada"
     ],
     "criterios_aceite": [
       {
@@ -129,7 +132,7 @@
     "impacto": "O modo --sorteio passa a fazer o sorteio inteiro. A cena ganha fronteiras novas (cilindro interno, anel, abertura e peças com perfil de movimento) e rotores com aceleração. O ciclo do sorteio fica fora da física, como máquina de estados que só muda rpm e comandos das peças. A bola sozinha, a cena da F4 e os outros modos não mudam. Nenhuma dependência nova.",
     "riscos": [
       "Fidelidade limitada pelas fotos: sem o CAD do fabricante, a forma das pás e o mecanismo interno da saída podem continuar estimados. O ajuste mede o erro onde dá para medir e o documento 04 diz o que as fotos não resolvem.",
-      "As fotos de referência não estão no repositório (são de terceiros). Na máquina Linux, o mantenedor precisa trazê-las de novo, e o documento do plano lista quais.",
+      "As fotos de referência estão no repositório privado (pasta fotos/ do modo Sorteio, com índice). São de terceiros: o repositório não pode ser publicado com essa pasta.",
       "Mecanismo interno da captura desconhecido: segue a ficha (§9), simplificado e configurável.",
       "Bolas presas na saída, nos tubos ou entre a ponta da haste e a parede: os testes de carga, de uma bola por ciclo e de sorteio completo prendem isso.",
       "CPU: mais fronteiras (10 tubos, canaleta, bandeja) e bolas paradas na bandeja. O benchmark do sorteio completo mede no passo real; a bandeja pode usar o repouso por grupo.",
@@ -276,10 +279,10 @@
   "narrativa": null,
   "plano_ref": {
     "arquivo": "docs-mentor/rascunhos/planejamentos/2026-11-16--f6b-globo-fiel-carga-captura-e-sorteio.md",
-    "sha256": "df7fd7bcdfa0eefb6640a41770e03cb9132c8e78de90e3d62ade97fce1ccb098",
+    "sha256": "2ca45125490e921c5fccfb4f23db4b539770aaf354d255d3ea9a775d645eb27a",
     "secao": null,
     "manifesto": {
-      "docs-mentor/rascunhos/planejamentos/2026-11-16--f6b-globo-fiel-carga-captura-e-sorteio.md": "df7fd7bcdfa0eefb6640a41770e03cb9132c8e78de90e3d62ade97fce1ccb098"
+      "docs-mentor/rascunhos/planejamentos/2026-11-16--f6b-globo-fiel-carga-captura-e-sorteio.md": "2ca45125490e921c5fccfb4f23db4b539770aaf354d255d3ea9a775d645eb27a"
     }
   }
 }

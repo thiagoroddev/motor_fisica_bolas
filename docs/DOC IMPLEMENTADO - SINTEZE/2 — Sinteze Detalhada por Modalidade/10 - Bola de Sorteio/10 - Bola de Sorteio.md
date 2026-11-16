@@ -15,6 +15,8 @@ Esfera maciça de borracha natural, como as 60 bolas do globo da Mega-Sena. Não
 | Densidade | 1,008 g/cm³ | derivado; indica composto pouco carregado | arquivo 1, §1 e §6 |
 | Material | borracha natural maciça | fabricantes (Ryo-Catteau, Pierce-Roberts) | arquivo 1, §2 e §3 |
 | Tolerância de massa no conjunto | ±1 g (procedimentos de loteria); ±0,6 g e ±0,25 g (fabricantes) | normativo e fabricante | arquivo 1, §3 e §4 |
+| Numeração | 60 bolas, de 01 a 60; número impresso 12 vezes em cada bola, em tinta preta | declarado pela Caixa; fabricante, via fonte secundária | arquivo 1 |
+| Cores | 10 cores pelo algarismo final, 6 bolas por cor. No dossiê, os finais 2, 3 e 4 estavam sem cor confirmada; a ficha do globo (§6.4) traz a tabela completa, citando a regra da Caixa, ainda não conferida na fonte | imprensa (dossiê); Caixa, pela ficha do mantenedor | arquivo 1; ficha do globo, §6.4 |
 
 ## 3. Comportamento dinâmico (resumo)
 
@@ -33,9 +35,15 @@ Esfera maciça de borracha natural, como as 60 bolas do globo da Mega-Sena. Não
 
 No globo Stresa da Ryo-Catteau, o mesmo desenho das máquinas da Caixa: `docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Sorteio/01 - Globo Stresa, mistura e captura.md` (`TASK-RF-026`). No globo, os impactos ficam quase todos abaixo de 3,6 m/s, a parte da tabela de restituição que mais pesa.
 
+Na mesma pasta do modo Sorteio:
+- **Ficha do globo** (`03 - Ficha do globo para o modelo 3D funcional.md`): objetivo do modo e o que a bola faz no sorteio. Inclui o estado de cada bola (reservatório, câmara, captura, suporte, canaleta, bandeja), as cores e as 12 marcações.
+- **Fotos de referência** (`fotos/`).
+
+No código, a bola está no modo `--sorteio`: a F6a (`TASK-RF-029`) faz as 60 bolas misturarem no globo, e a F6b (`TASK-RF-031`, planejada) cuida dos tubos, da captura e da numeração.
+
 ## 5. Limites conhecidos
 
 - Os valores dinâmicos não vêm de ensaio da bola real. Um ensaio caseiro (queda filmada, plano inclinado) está recomendado antes da calibração do contato (F5).
-- O contato entre bolas e com a parede do globo é das fatias F4 e F5.
+- O contato entre bolas (F4, `TASK-RF-027`) e com a parede e as peças do globo (F6a, `TASK-RF-029`) já existe. A calibração desses pares contra vídeo é da F5 (`TASK-RF-028`).
 
 Os valores exatos no código e as fórmulas estão em `Ficha técnica e auditoria no código - Bola de Sorteio.md`; o registro da entrega está em `Alteraçoes feitas.md`.
