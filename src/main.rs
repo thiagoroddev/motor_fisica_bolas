@@ -226,6 +226,40 @@ impl Default for OrbitCamera {
 fn main() {
     let args: Vec<String> = std::env::args().collect();
 
+    // Sorteio completo (TASK-RF-031), headless: carga pelos tubos, mistura e as capturas.
+    if args.iter().any(|a| a == "--benchmark-sorteio") {
+        let report = physics::globe::run_sorteio_benchmark();
+        println!("Benchmark do sorteio completo ({}):", report.compilacao);
+        println!("  numeros sorteados: {:?}", report.numeros);
+        println!(
+            "  {:.1} s simulados em {:.2} s de CPU (razao {:.3}, orcamento {:.2})",
+            report.tempo_simulado_s, report.tempo_cpu_s, report.razao_cpu_por_tempo_simulado, report.orcamento_razao
+        );
+        println!(
+            "  capturas em {:?} s (intervalo medio {:.2} s); vazias {}; com mais de uma bola {}",
+            report.instantes_das_capturas_s.iter().map(|t| (t * 10.0).round() / 10.0).collect::<Vec<_>>(),
+            report.intervalo_medio_entre_capturas_s,
+            report.capturas_vazias,
+            report.capturas_com_mais_de_uma_bola
+        );
+        println!(
+            "  na bandeja {}, na camara {}, fora {}; acima do centro na mistura {:.0}%",
+            report.bolas_na_bandeja,
+            report.bolas_na_camara,
+            report.bolas_fora,
+            100.0 * report.fracao_media_acima_do_centro_na_mistura
+        );
+        let path = "telemetry/benchmark_sorteio.json";
+        match serde_json::to_string_pretty(&report) {
+            Ok(json) => match std::fs::write(path, json) {
+                Ok(()) => println!("  salvo em {path}"),
+                Err(e) => eprintln!("  erro ao salvar {path}: {e}"),
+            },
+            Err(e) => eprintln!("  erro ao serializar: {e}"),
+        }
+        return;
+    }
+
     // Benchmark de CPU do globo de sorteio (TASK-RF-029), headless.
     if args.iter().any(|a| a == "--benchmark-globo") {
         let report = physics::globe::run_globe_benchmark();

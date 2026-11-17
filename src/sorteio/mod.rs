@@ -49,10 +49,10 @@ impl EstadoSorteio {
     fn novo(semente: u64) -> Self {
         let mut config = carregar_config();
         config.bolas.semente = semente;
-        let (rpm_calota, rpm_agitador) = (config.calota.rpm, config.agitador.rpm);
+        let (rpm_calota, rpm_agitador) = (config.roda_de_pas.rpm, config.agitador.rpm);
         let globo = Globe::new(config);
         let anterior = globo.scene.balls.iter().map(|b| (vec3(b.kin.pos), quat(b.kin.rot))).collect();
-        let angulos_anteriores = (globo.angulo_calota(), globo.angulo_agitador());
+        let angulos_anteriores = (globo.angulo_roda(), globo.angulo_agitador());
         Self {
             globo,
             semente,
@@ -279,7 +279,7 @@ fn passo_fixo(time: Res<Time<Fixed>>, mut estado: ResMut<EstadoSorteio>) {
     for b in &estado.globo.scene.balls {
         estado.anterior.push((vec3(b.kin.pos), quat(b.kin.rot)));
     }
-    estado.angulos_anteriores = (estado.globo.angulo_calota(), estado.globo.angulo_agitador());
+    estado.angulos_anteriores = (estado.globo.angulo_roda(), estado.globo.angulo_agitador());
     if estado.pausado {
         return;
     }
@@ -363,7 +363,7 @@ fn interpolar_angulo(anterior: f64, atual: f64, alfa: f64) -> f32 {
 
 fn girar_pecas(time: Res<Time<Fixed>>, estado: Res<EstadoSorteio>, mut pecas: Query<(&PecaGiratoria, &mut Transform)>) {
     let alfa = time.overstep_fraction_f64();
-    let calota = interpolar_angulo(estado.angulos_anteriores.0, estado.globo.angulo_calota(), alfa);
+    let calota = interpolar_angulo(estado.angulos_anteriores.0, estado.globo.angulo_roda(), alfa);
     let agitador = interpolar_angulo(estado.angulos_anteriores.1, estado.globo.angulo_agitador(), alfa);
     for (peca, mut transform) in &mut pecas {
         let angulo = match peca {

@@ -1,55 +1,103 @@
 {
-  "versao": 1,
-  "descricao": "Globo inspirado na Stresa da Ryo-Catteau: fonte única da geometria para a física (src/physics/globe.rs) e para o modelo 3D (ferramentas/blender/globo_stresa.py). Unidades SI. Referencial do globo: origem no centro da esfera, y para cima, eixo de giro ao longo de z, frente para +z.",
-  "fonte": "docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Sorteio/02 - Geometria da Stresa medida em fotos.md",
-  "centro_m": [0.0, 0.60, 0.0],
+  "versao": 2,
+  "descricao": "Globo inspirado na Stresa da Ryo-Catteau, versão das loterias da Caixa (2025/2026): fonte única da geometria para a física (src/physics/globe.rs) e para o modelo 3D (ferramentas/blender/globo_stresa.py). Unidades SI. Referencial do globo: origem no centro da meia esfera de trás (plano da emenda), y para cima, eixo de giro ao longo de z, frente para +z.",
+  "fonte": "docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Sorteio/04 - Ajuste do modelo às fotos.md",
+  "centro_m": [0.0, 1.295, 0.0],
   "camara": {
     "raio_interno_m": 0.345,
     "espessura_parede_m": 0.006,
-    "janela_z_m": 0.076,
-    "emenda_z_m": 0.0,
-    "origem": "690 mm por dentro (fabricante: 700 mm; medido ~710 mm por fora); janela ~0,22 R à frente do centro; emenda perto do plano do centro"
+    "comprimento_faixa_m": 0.27,
+    "parede_de_tras_gira": false,
+    "origem": "tambor: faixa cilíndrica fixa do aro até a emenda e meia esfera atrás (fotos 09, 10 e 14). Raio de 345 mm por dentro (700 mm do fabricante por fora). Comprimento da faixa medido em três fotos (0,25 a 0,35 m), adotado 0,27. A parede de trás fica parada: quem gira é a roda de pás (patente e flange aparafusada nas fotos); o parâmetro troca a leitura."
   },
   "aro": {
     "raio_interno_m": 0.30,
     "raio_externo_m": 0.345,
     "profundidade_m": 0.03,
-    "origem": "visual; ~600 e ~680 mm na foto frontal oficial"
+    "origem": "~600 e ~680 mm na foto frontal oficial"
   },
-  "calota": {
-    "rpm": 35.5,
-    "sentido": 1,
-    "parede_gira": true,
+  "roda_de_pas": {
+    "rpm": 57.0,
+    "rpm_lento": 3.0,
+    "sentido": -1,
+    "cubo": { "z_m": -0.30, "raio_m": 0.10 },
     "pas": {
       "quantidade": 4,
-      "raio_interno_m": 0.04,
-      "z_tras_m": -0.33,
-      "z_frente_m": -0.14,
+      "folga_parede_m": 0.005,
+      "inclinacao_graus": 20.0,
       "espessura_m": 0.006,
-      "curvatura_graus": 20.0
+      "trechos_da_calota": [
+        { "de_graus": 0.0, "ate_graus": 25.0, "altura_m": 0.07 },
+        { "de_graus": 25.0, "ate_graus": 50.0, "altura_m": 0.10 }
+      ],
+      "faixa": { "z_frente_m": 0.058, "altura_m": 0.035 }
     },
-    "origem": "4 pás transparentes contadas pelo mantenedor; rotação não medida (mesmo módulo das hastes, sentido oposto); forma, altura e posição estimadas, atrás do cubo para não cruzar as hastes; parede_gira segue a leitura do mantenedor (arquivo 02, §1)"
+    "origem": "4 pás transparentes presas a um disco em volta do cubo, que varrem a parede de trás e o começo da faixa (fotos 08 e 10; contagem do mantenedor). Sentido oposto ao das hastes. Rotação não medida: mesmo módulo das hastes. Forma estimada: cada pá são três placas rentes à parede, inclinadas 20 graus para levantar a bola, com a beira livre a pelo menos 45 mm da haste que cruza."
   },
   "agitador": {
-    "rpm": 35.5,
-    "sentido": -1,
-    "cubo": {
-      "z_m": -0.10,
-      "raio_m": 0.105,
-      "espessura_m": 0.04
-    },
-    "eixo": {
-      "raio_m": 0.02
-    },
+    "rpm": 57.0,
+    "rpm_lento": 3.0,
+    "sentido": 1,
+    "cubo": { "z_tras_m": -0.30, "z_frente_m": -0.25, "raio_m": 0.045 },
     "hastes": {
       "quantidade": 3,
       "raio_m": 0.004,
-      "base_raio_m": 0.09,
-      "base_z_m": -0.10,
-      "ponta_raio_m": 0.30,
-      "ponta_z_m": 0.04
+      "base_raio_m": 0.03,
+      "base_z_m": -0.25,
+      "ponta_raio_m": 0.275,
+      "ponta_z_m": 0.135
     },
-    "origem": "35,5 rpm medido pelo mantenedor; cubo de ~210 mm; 3 hastes de ~8 mm, inclinadas para a frente, com a ponta a ~4 cm da parede"
+    "asa": {
+      "raio_m": 0.275,
+      "largura_m": 0.12,
+      "comprimento_m": 0.12,
+      "espessura_m": 0.004,
+      "abas_altura_m": 0.03
+    },
+    "origem": "3 hastes de ~8 mm saindo do cubo no fundo e chegando perto do aro, cada uma com uma pá quadrada transparente na ponta, paralela à parede e com abas nas pontas (fotos 10 e 11; descrição do mantenedor: asa de spoiler). Giro anti-horário visto de frente, a ~57 rpm na mistura (quadros 17 do vídeo da Mega da Virada 2025, a 30 quadros/s). Asa a 70 mm da parede (foto 11). Rotação lenta estimada pela fase lenta de ~3,2 s com 120 graus."
+  },
+  "reservatorio": {
+    "tubos": 10,
+    "passo_m": 0.062,
+    "raio_interno_m": 0.0285,
+    "z_m": 0.098,
+    "trava_acima_do_centro_m": 0.405,
+    "altura_m": 0.36,
+    "folga_entre_bolas_m": 0.0015,
+    "origem": "10 tubos lado a lado, um por final de número (1 a 9 e 0, da esquerda para a direita), com 6 bolas cada, a menor embaixo (quadro 15 do vídeo). Passo de ~62 mm e régua das travas ~60 mm acima do aro, medidos pela bola de 50 mm."
+  },
+  "captura": {
+    "furo": { "z_m": 0.195, "raio_m": 0.031, "altura_m": 0.012 },
+    "gaveta": { "raio_bolso_m": 0.0285, "altura_m": 0.052, "curso_m": 0.066, "velocidade_m_s": 0.25 },
+    "canal": { "raio_m": 0.029 },
+    "origem": "furo no fundo da faixa, sob o aro; a bola cai num bolso entre duas alavancas, fica apoiada e depois desce pelo canal vertical até a mesa (fotos do mecanismo enviadas em 16/11/2026 e quadros 21 e 23). O interior não aparece: adotada uma gaveta com um bolso do tamanho de uma bola, que anda para a frente e fecha o furo. Medidas do bolso e do curso são de projeto."
+  },
+  "base": {
+    "mesa_abaixo_do_fundo_m": 0.21,
+    "largura_m": 0.538,
+    "vao_m": 0.058,
+    "espessura_m": 0.006,
+    "rampa_de_cima": { "x_inicio_m": -0.052, "y_inicio_m": -0.048, "x_fim_m": 0.213, "y_fim_m": -0.073 },
+    "rampa_de_baixo": { "x_inicio_m": 0.267, "y_inicio_m": -0.133, "x_fim_m": -0.208, "y_fim_m": -0.185 },
+    "bandeja": { "x_inicio_m": -0.269, "y_inicio_m": -0.247, "x_fim_m": 0.269, "y_fim_m": -0.290 },
+    "altura_m": 0.30,
+    "pedestal_altura_m": 0.45,
+    "origem": "caixa transparente sob a mesa, com duas rampas em zigue-zague e a bandeja onde as 6 bolas param encostadas à direita (foto 11, escala pela bola de 50 mm, incerteza de ~20%). Alturas medidas a partir do tampo da mesa; a rampa de baixo e a bandeja ficaram 12 e 15 mm mais baixas que a leitura da foto, para a bola de 50 mm passar sob a ponta da rampa de cima."
+  },
+  "ciclo": {
+    "quantidade_sorteada": 6,
+    "espera_inicial_s": 1.0,
+    "atraso_dos_rotores_s": 1.8,
+    "voltas_antes_da_primeira": 5.0,
+    "voltas_entre_capturas": 4.0,
+    "angulo_de_alinhamento_graus": 270.0,
+    "angulo_fase_lenta_graus": 120.0,
+    "duracao_desaceleracao_s": 0.4,
+    "duracao_aceleracao_s": 0.5,
+    "tempo_de_exibicao_s": 3.0,
+    "espera_maxima_de_captura_s": 6.0,
+    "duracao_da_parada_s": 1.0,
+    "origem": "sequência da ficha do mantenedor, com os tempos do vídeo da Mega da Virada 2025: rotores partem ~1,8 s depois da liberação; primeira captura ~6 s depois; uma captura a cada ~8,3 s; fase lenta de ~3,2 s; bola exibida ~3 s no pé do canal antes de descer as rampas."
   },
   "materiais": {
     "acrilico": {
@@ -74,7 +122,20 @@
   "bolas": {
     "quantidade": 60,
     "semente": 2026,
-    "espaco_inicial_m": 0.056
+    "espaco_inicial_m": 0.056,
+    "cores_por_final": {
+      "1": [0.85, 0.10, 0.10],
+      "2": [0.95, 0.85, 0.10],
+      "3": [0.15, 0.65, 0.20],
+      "4": [0.45, 0.27, 0.12],
+      "5": [0.12, 0.25, 0.75],
+      "6": [0.95, 0.50, 0.65],
+      "7": [0.08, 0.08, 0.08],
+      "8": [0.55, 0.57, 0.60],
+      "9": [0.95, 0.50, 0.08],
+      "0": [0.95, 0.95, 0.93]
+    },
+    "origem": "60 bolas de 01 a 60; cores por final de número publicadas pela Caixa e conferidas no quadro 15 do vídeo"
   },
   "simulacao": {
     "hz": 240.0,
@@ -82,9 +143,8 @@
     "micro_passos_por_contato": 50
   },
   "visual": {
-    "base": { "largura_m": 0.68, "profundidade_m": 0.55, "altura_m": 0.15 },
-    "colunas": { "raio_m": 0.03, "afastamento_x_m": 0.12 },
+    "colunas": { "largura_m": 0.06, "afastamento_x_m": 0.14 },
     "acionamento": { "largura_m": 0.16, "altura_m": 0.16, "profundidade_m": 0.22 },
-    "tubos": { "quantidade": 10, "raio_m": 0.029, "altura_m": 0.50, "folga_acima_m": 0.04 }
+    "pedestal": { "largura_m": 0.62, "profundidade_m": 0.75 }
   }
 }

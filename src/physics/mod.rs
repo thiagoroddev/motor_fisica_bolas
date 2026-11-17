@@ -12,6 +12,7 @@ pub mod profile;
 pub mod rc_car;
 pub mod scene;
 pub mod solver;
+pub mod sorteio;
 pub mod telemetry;
 
 #[cfg(test)]

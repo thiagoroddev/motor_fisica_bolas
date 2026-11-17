@@ -1,0 +1,76 @@
+{
+  "tarefa": "TASK-RF-031",
+  "bola": "Bola de Sorteio (Borracha Natural Maciça, 50 mm)",
+  "bolas": 60,
+  "semente": 2026,
+  "passo_s": 0.0010416666666666667,
+  "tempo_simulado_s": 55.64999999996993,
+  "tempo_cpu_s": 29.9516768,
+  "razao_cpu_por_tempo_simulado": 0.5382152165321866,
+  "orcamento_razao": 0.5,
+  "dentro_do_orcamento": false,
+  "compilacao": "release",
+  "concluido": true,
+  "bolas_sorteadas": 6,
+  "numeros": [
+    38,
+    40,
+    49,
+    28,
+    55,
+    57
+  ],
+  "repetidas": 0,
+  "bolas_fora": 0,
+  "capturas_com_mais_de_uma_bola": 0,
+  "capturas_vazias": 0,
+  "instantes_das_capturas_s": [
+    9.194791666667243,
+    16.691666666672027,
+    24.452083333331636,
+    32.299999999991165,
+    40.66458333331689,
+    48.10104166664346
+  ],
+  "intervalo_medio_entre_capturas_s": 7.781249999995244,
+  "bolas_na_bandeja": 6,
+  "bolas_na_camara": 54,
+  "lugar_das_sorteadas": [
+    "Bandeja",
+    "Bandeja",
+    "Bandeja",
+    "Bandeja",
+    "Bandeja",
+    "Bandeja"
+  ],
+  "posicao_das_sorteadas_m": [
+    [
+      0.2440497283116291,
+      -0.2629631018379524
+    ],
+    [
+      0.19433794943476138,
+      -0.25895493763297633
+    ],
+    [
+      0.14468932987300936,
+      -0.25498942259690094
+    ],
+    [
+      0.09437300208495251,
+      -0.25098480988597754
+    ],
+    [
+      0.04417075417998655,
+      -0.24704230739680744
+    ],
+    [
+      -0.012134041824753486,
+      -0.24216362218672932
+    ]
+  ],
+  "fracao_media_acima_do_centro_na_mistura": 0.23264594173180952,
+  "rpm_agitador": 57.0,
+  "rpm_roda_de_pas": 57.0,
+  "observacao": "Sorteio completo da Mega-Sena: carga pelos tubos, mistura e 6 capturas, até a última bola parar na bandeja. Tempo de CPU de um núcleo, só o laço da física e do ciclo, no passo real do modo."
+}

@@ -41,7 +41,7 @@ type ContatosDePlano = ([PlaneContact; MAX_PLANE_CONTACTS], usize);
 
 /// Contatos simultâneos de uma bola com fronteiras (casca, janela, pás e hastes).
 const MAX_CONTATOS_FRONTEIRA: usize = 6;
-/// Formas de fronteira ao alcance de uma bola num subpasso (o globo tem 11).
+/// Formas de fronteira ao alcance de uma bola num subpasso.
 const MAX_FORMAS_PERTO: usize = 24;
 
 /// Contato contínuo da bola com uma forma de fronteira: o mesmo estado do contato com plano
@@ -372,9 +372,12 @@ impl BallScene {
             let (contatos, n_contatos) = &self.contatos_fronteira[k];
             let perto = &mut self.formas_perto[k];
             perto.1 = 0;
+            // Só as formas da zona em que a bola está (câmara, tubos ou saída do globo).
+            let zona = self.fronteiras.zona_da_bola(b.kin.pos);
             for id in self.fronteiras.formas() {
                 let tocando = contatos[..*n_contatos].iter().any(|c| c.forma == id);
-                if (tocando || self.fronteiras.ao_alcance(id, b.kin.pos, b.profile.radius, deslocamento, dt))
+                let na_zona = self.fronteiras.zona_da_forma(id) & zona != 0;
+                if (tocando || (na_zona && self.fronteiras.ao_alcance(id, b.kin.pos, b.profile.radius, deslocamento, dt)))
                     && perto.1 < MAX_FORMAS_PERTO
                 {
                     perto.0[perto.1] = id;

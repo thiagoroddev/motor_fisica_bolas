@@ -7,7 +7,16 @@
 //!   torno do eixo.
 //! - `JanelaPlana`: plano fixo que fecha a frente.
 //! - `Rotor`: corpo que gira em torno de um eixo qualquer, com formas de caixa arredondada (cápsulas
-//!   e placas) reaproveitadas do `body_contact`.
+//!   e placas) reaproveitadas do `body_contact`. Com giro zero, serve de estrutura fixa.
+//!
+//! Da TASK-RF-031 (DIR-ADR-007-01), para a carga pelos tubos e a saída das bolas:
+//! - `Tambor`: interior de um tambor (faixa cilíndrica à frente, meia esfera atrás e a janela da
+//!   frente), com furos verticais na faixa.
+//! - `TuboVertical`: furo cilíndrico de eixo vertical e altura finita. É dono da beira do furo: a
+//!   bola que sai pela ponta encosta na aresta, e a parede vizinha (tambor ou placa) se cala ali.
+//! - `Placa`: face horizontal de um lado só, retangular, com um furo opcional e liga-desliga
+//!   (travas e comportas).
+//! - `Movel`: translação prescrita, que desloca tubos e furos de placas (a gaveta da captura).
 //!
 //! O tempo `tau` dos métodos conta a partir do começo do subpasso: o rotor está em `angulo` no
 //! começo e anda `giro * tau` dentro dele. Assim cada ilha da cena enxerga a mesma pose no mesmo
@@ -31,6 +40,26 @@ pub struct Toque {
     /// Velocidade angular da superfície (rad/s), para o freio de rolamento relativo
     pub giro: DVec3,
     pub material: SurfaceMaterial,
+}
+
+/// Profundidade devolvida quando a forma não vale para a posição da bola (furo, outro lado).
+pub const SEM_TOQUE: f64 = -1.0e3;
+
+/// Zonas de uma cena com tambor: a fase larga só confere as formas da zona em que a bola está.
+pub const ZONA_CAMARA: u8 = 1;
+pub const ZONA_TUBOS: u8 = 2;
+pub const ZONA_SAIDA: u8 = 4;
+pub const ZONA_TODAS: u8 = 7;
+
+fn toque_nulo(material: SurfaceMaterial) -> Toque {
+    Toque {
+        normal: DVec3::Y,
+        profundidade: SEM_TOQUE,
+        ponto: DVec3::ZERO,
+        velocidade: DVec3::ZERO,
+        giro: DVec3::ZERO,
+        material,
+    }
 }
 
 /// Interior de uma esfera. A zona com coordenada axial abaixo de `emenda` gira a `giro_tras`
@@ -105,11 +134,16 @@ pub struct Rotor {
     /// Velocidade angular com sinal, em torno de `eixo` (rad/s)
     pub giro: f64,
     pub formas: Vec<RoundedBox>,
+    /// Zonas em que as formas valem (`ZONA_TODAS` fora do globo)
+    pub zona: u8,
 }
 
 impl Rotor {
     /// Rotação do corpo `tau` segundos depois do começo do subpasso.
     pub fn rotacao(&self, tau: f64) -> DQuat {
+        if self.giro == 0.0 && self.angulo == 0.0 {
+            return DQuat::IDENTITY;
+        }
         DQuat::from_axis_angle(self.eixo, self.angulo + self.giro * tau)
     }
 
@@ -142,12 +176,309 @@ impl Rotor {
     }
 }
 
+
+/// Furo de eixo vertical na faixa cilíndrica do tambor.
+#[derive(Debug, Clone, Copy)]
+pub struct FuroVertical {
+    /// Eixo do furo no referencial do tambor (m)
+    pub x: f64,
+    pub z: f64,
+    pub raio: f64,
+    /// +1 no alto do tambor (tubos de carga), -1 no fundo (saída)
+    pub lado: f64,
+}
+
+/// Interior de um tambor de eixo +z: faixa cilíndrica do centro até a janela em `frente_z` e meia
+/// esfera do mesmo raio atrás do centro.
+#[derive(Debug, Clone)]
+pub struct Tambor {
+    pub centro: DVec3,
+    pub raio: f64,
+    /// Posição axial da janela plana da frente (m)
+    pub frente_z: f64,
+    /// Velocidade angular da parede de trás, em torno de +z (rad/s); zero se é fixa
+    pub giro_tras: f64,
+    pub furos: Vec<FuroVertical>,
+    pub material: SurfaceMaterial,
+}
+
+impl Tambor {
+    /// Parede curva (faixa e meia esfera). Cala-se nos furos e para a bola cujo centro já passou
+    /// da parede (ela está num tubo ou na saída).
+    pub fn toque_parede(&self, bola: DVec3, raio_bola: f64) -> Toque {
+        let d = bola - self.centro;
+        let (base, radial) = if d.z >= 0.0 {
+            (DVec3::new(0.0, 0.0, d.z), DVec3::new(d.x, d.y, 0.0))
+        } else {
+            (DVec3::ZERO, d)
+        };
+        let dist = radial.length();
+        if dist > self.raio {
+            return toque_nulo(self.material);
+        }
+        let direcao = if dist > 1e-12 { radial * (1.0 / dist) } else { -DVec3::Y };
+        let local = base + direcao * self.raio;
+        if d.z >= 0.0 {
+            for f in &self.furos {
+                if local.y * f.lado > 0.0 && (local.x - f.x).hypot(local.z - f.z) < f.raio {
+                    return toque_nulo(self.material);
+                }
+            }
+        }
+        let ponto = self.centro + local;
+        let (velocidade, giro) = if d.z < 0.0 && self.giro_tras != 0.0 {
+            let w = DVec3::Z * self.giro_tras;
+            (w.cross(local), w)
+        } else {
+            (DVec3::ZERO, DVec3::ZERO)
+        };
+        Toque {
+            normal: -direcao,
+            profundidade: dist + raio_bola - self.raio,
+            ponto,
+            velocidade,
+            giro,
+            material: self.material,
+        }
+    }
+
+    /// Janela plana da frente; só vale para a bola dentro do raio do tambor.
+    pub fn toque_frente(&self, bola: DVec3, raio_bola: f64) -> Toque {
+        let d = bola - self.centro;
+        if d.x.hypot(d.y) > self.raio {
+            return toque_nulo(self.material);
+        }
+        let altura = self.frente_z - d.z;
+        Toque {
+            normal: -DVec3::Z,
+            profundidade: raio_bola - altura,
+            ponto: bola + DVec3::Z * altura,
+            velocidade: DVec3::ZERO,
+            giro: DVec3::ZERO,
+            material: self.material,
+        }
+    }
+
+    /// Zonas em que a bola está: dentro do tambor, acima dele (tubos) ou abaixo (saída). Perto da
+    /// parede a bola fica em duas zonas, para enxergar as beiras dos furos.
+    pub fn zona(&self, bola: DVec3) -> u8 {
+        let d = bola - self.centro;
+        let ao_eixo = d.x.hypot(d.y);
+        let mut zona = 0;
+        if ao_eixo <= self.raio + 0.03 {
+            zona |= ZONA_CAMARA;
+        }
+        if ao_eixo >= self.raio - 0.06 {
+            zona |= if d.y > 0.0 { ZONA_TUBOS } else { ZONA_SAIDA };
+        }
+        zona
+    }
+}
+
+/// Altura da ponta de um tubo: fixa, ou acompanhando a parede de um tambor (o tubo é cortado
+/// rente à faixa cilíndrica, por cima ou por baixo).
+#[derive(Debug, Clone, Copy)]
+pub enum Limite {
+    Fixo(f64),
+    /// Altura da parede: `centro_y + sinal * raiz(raio² - (x - centro_x)²)`
+    Parede { centro_x: f64, centro_y: f64, raio: f64, sinal: f64 },
+}
+
+impl Limite {
+    fn altura(&self, x: f64) -> f64 {
+        match *self {
+            Limite::Fixo(y) => y,
+            Limite::Parede { centro_x, centro_y, raio, sinal } => {
+                let dx = x - centro_x;
+                centro_y + sinal * (raio * raio - dx * dx).max(0.0).sqrt()
+            }
+        }
+    }
+}
+
+/// Translação prescrita de uma peça (a gaveta da captura). A velocidade vale o subpasso inteiro.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Movel {
+    pub deslocamento: DVec3,
+    pub velocidade: DVec3,
+}
+
+impl Movel {
+    fn em(&self, tau: f64) -> DVec3 {
+        self.deslocamento + self.velocidade * tau
+    }
+}
+
+/// Furo cilíndrico de eixo vertical, da `base` ao `topo`, no mundo. A bola fica dentro dele; fora
+/// do trecho, ela encosta na aresta da ponta mais próxima.
+#[derive(Debug, Clone, Copy)]
+pub struct TuboVertical {
+    pub nome: &'static str,
+    /// Eixo do tubo (m), antes do deslocamento do móvel
+    pub x: f64,
+    pub z: f64,
+    pub raio: f64,
+    pub base: Limite,
+    pub topo: Limite,
+    /// Índice do móvel que carrega o tubo
+    pub movel: Option<usize>,
+    pub zona: u8,
+    pub material: SurfaceMaterial,
+}
+
+impl TuboVertical {
+    fn toque(&self, bola: DVec3, raio_bola: f64, movel: Movel, tau: f64) -> Toque {
+        let desloc = movel.em(tau);
+        let (ax, az) = (self.x + desloc.x, self.z + desloc.z);
+        let (dx, dz) = (bola.x - ax, bola.z - az);
+        let d = dx.hypot(dz);
+        if d < 1e-9 {
+            return toque_nulo(self.material);
+        }
+        let (ux, uz) = (dx / d, dz / d);
+        let (px, pz) = (ax + ux * self.raio, az + uz * self.raio);
+        let (y_base, y_topo) = (self.base.altura(px) + desloc.y, self.topo.altura(px) + desloc.y);
+        if y_topo <= y_base {
+            return toque_nulo(self.material);
+        }
+        let ponto = DVec3::new(px, bola.y.clamp(y_base, y_topo), pz);
+        let (normal, profundidade) = if bola.y >= y_base && bola.y <= y_topo {
+            if d > self.raio {
+                return toque_nulo(self.material);
+            }
+            (DVec3::new(-ux, 0.0, -uz), d + raio_bola - self.raio)
+        } else {
+            let v = bola - ponto;
+            let dist = v.length();
+            if dist < 1e-9 {
+                return toque_nulo(self.material);
+            }
+            (v * (1.0 / dist), raio_bola - dist)
+        };
+        Toque {
+            normal,
+            profundidade,
+            ponto,
+            velocidade: movel.velocidade,
+            giro: DVec3::ZERO,
+            material: self.material,
+        }
+    }
+
+    fn ao_alcance(&self, bola: DVec3, raio_bola: f64, deslocamento: f64, movel: Movel, dt: f64) -> bool {
+        let folga = raio_bola + deslocamento + movel.velocidade.length() * dt;
+        let (ax, az) = (self.x + movel.deslocamento.x, self.z + movel.deslocamento.z);
+        let (dx, dz) = (bola.x - ax, bola.z - az);
+        let d = dx.hypot(dz);
+        if d > self.raio + folga {
+            return false;
+        }
+        let px = if d > 1e-9 { ax + dx / d * self.raio } else { ax };
+        let y = bola.y - movel.deslocamento.y;
+        y > self.base.altura(px) - folga && y < self.topo.altura(px) + folga
+    }
+}
+
+/// Face horizontal de um lado só: `lado = +1` olha para cima (piso, trava, comporta), `-1` para
+/// baixo (teto). Retângulo fixo, com um furo opcional que pode andar com um móvel; a bola sobre
+/// o furo não encosta (a aresta é do tubo que continua o furo).
+#[derive(Debug, Clone, Copy)]
+pub struct Placa {
+    pub nome: &'static str,
+    pub y: f64,
+    pub lado: f64,
+    pub x_min: f64,
+    pub x_max: f64,
+    pub z_min: f64,
+    pub z_max: f64,
+    /// Furo: eixo (x, z) e raio (m)
+    pub furo: Option<(f64, f64, f64)>,
+    /// Móvel que carrega o furo
+    pub movel_do_furo: Option<usize>,
+    /// Móvel que dá a velocidade da superfície (a face da gaveta anda sob a bola)
+    pub movel_da_face: Option<usize>,
+    /// Desligada, a placa some (trava aberta, comporta aberta)
+    pub ativa: bool,
+    /// A face de trás também barra a bola (a comporta, que tem bola passando por baixo)
+    pub dois_lados: bool,
+    pub zona: u8,
+    pub material: SurfaceMaterial,
+}
+
+/// Quanto o centro da bola pode estar atrás da face e ainda contar como penetração (m).
+const PLACA_ESPESSURA_DE_CONTATO: f64 = 0.012;
+
+impl Placa {
+    fn toque(&self, bola: DVec3, raio_bola: f64, furo: Movel, face: Movel, tau: f64) -> Toque {
+        if !self.ativa {
+            return toque_nulo(self.material);
+        }
+        let mut lado = self.lado;
+        let mut altura = (bola.y - self.y) * lado;
+        if self.dois_lados && altura < 0.0 {
+            lado = -lado;
+            altura = -altura;
+        }
+        if altura < -PLACA_ESPESSURA_DE_CONTATO {
+            return toque_nulo(self.material);
+        }
+        if let Some((fx, fz, raio)) = self.furo {
+            let d = furo.em(tau);
+            if (bola.x - fx - d.x).hypot(bola.z - fz - d.z) < raio {
+                return toque_nulo(self.material);
+            }
+        }
+        let ponto = DVec3::new(bola.x.clamp(self.x_min, self.x_max), self.y, bola.z.clamp(self.z_min, self.z_max));
+        let (normal, profundidade) = if ponto.x == bola.x && ponto.z == bola.z {
+            (DVec3::Y * lado, raio_bola - altura)
+        } else {
+            let v = bola - ponto;
+            let dist = v.length();
+            if dist < 1e-9 {
+                return toque_nulo(self.material);
+            }
+            (v * (1.0 / dist), raio_bola - dist)
+        };
+        Toque {
+            normal,
+            profundidade,
+            ponto,
+            velocidade: face.velocidade,
+            giro: DVec3::ZERO,
+            material: self.material,
+        }
+    }
+
+    fn ao_alcance(&self, bola: DVec3, raio_bola: f64, deslocamento: f64) -> bool {
+        if !self.ativa {
+            return false;
+        }
+        let folga = raio_bola + deslocamento;
+        let mut altura = (bola.y - self.y) * self.lado;
+        if self.dois_lados {
+            altura = altura.abs();
+        }
+        altura > -PLACA_ESPESSURA_DE_CONTATO
+            && altura < folga
+            && bola.x > self.x_min - folga
+            && bola.x < self.x_max + folga
+            && bola.z > self.z_min - folga
+            && bola.z < self.z_max + folga
+    }
+}
+
 /// Uma forma das fronteiras, identificada por índice estável dentro da cena.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FormaId {
     Casca,
     Janela(usize),
     Rotor(usize, usize),
+    /// Parede curva do tambor
+    Tambor,
+    /// Janela da frente do tambor
+    TamborFrente,
+    Tubo(usize),
+    Placa(usize),
 }
 
 /// As fronteiras de uma cena. Ficam fora das ilhas: não têm massa e não se movem pela física.
@@ -156,14 +487,24 @@ pub struct Fronteiras {
     pub casca: Option<CascaEsferica>,
     pub janelas: Vec<JanelaPlana>,
     pub rotores: Vec<Rotor>,
+    pub tambor: Option<Tambor>,
+    pub tubos: Vec<TuboVertical>,
+    pub placas: Vec<Placa>,
+    pub moveis: Vec<Movel>,
 }
 
 impl Fronteiras {
     pub fn vazia(&self) -> bool {
-        self.casca.is_none() && self.janelas.is_empty() && self.rotores.is_empty()
+        self.casca.is_none()
+            && self.janelas.is_empty()
+            && self.rotores.is_empty()
+            && self.tambor.is_none()
+            && self.tubos.is_empty()
+            && self.placas.is_empty()
     }
 
-    /// Todas as formas, em ordem fixa (casca, janelas, formas de cada rotor).
+    /// Todas as formas, em ordem fixa (casca, janelas, formas de cada rotor, tambor, tubos e
+    /// placas).
     pub fn formas(&self) -> impl Iterator<Item = FormaId> + '_ {
         self.casca
             .iter()
@@ -175,6 +516,29 @@ impl Fronteiras {
                     .enumerate()
                     .flat_map(|(r, rotor)| (0..rotor.formas.len()).map(move |f| FormaId::Rotor(r, f))),
             )
+            .chain(self.tambor.iter().flat_map(|_| [FormaId::Tambor, FormaId::TamborFrente]))
+            .chain((0..self.tubos.len()).map(FormaId::Tubo))
+            .chain((0..self.placas.len()).map(FormaId::Placa))
+    }
+
+    fn movel(&self, indice: Option<usize>) -> Movel {
+        indice.map_or(Movel::default(), |i| self.moveis[i])
+    }
+
+    /// Zonas em que a bola está (todas, se a cena não tem tambor).
+    pub fn zona_da_bola(&self, bola: DVec3) -> u8 {
+        self.tambor.as_ref().map_or(ZONA_TODAS, |t| t.zona(bola))
+    }
+
+    /// Zonas em que a forma vale.
+    pub fn zona_da_forma(&self, id: FormaId) -> u8 {
+        match id {
+            FormaId::Casca | FormaId::Janela(_) => ZONA_TODAS,
+            FormaId::Rotor(r, _) => self.rotores[r].zona,
+            FormaId::Tambor | FormaId::TamborFrente => ZONA_CAMARA,
+            FormaId::Tubo(t) => self.tubos[t].zona,
+            FormaId::Placa(p) => self.placas[p].zona,
+        }
     }
 
     pub fn toque(&self, id: FormaId, bola: DVec3, raio_bola: f64, tau: f64) -> Toque {
@@ -182,6 +546,16 @@ impl Fronteiras {
             FormaId::Casca => self.casca.as_ref().expect("casca registrada").toque(bola, raio_bola),
             FormaId::Janela(j) => self.janelas[j].toque(bola, raio_bola),
             FormaId::Rotor(r, f) => self.rotores[r].toque(f, bola, raio_bola, tau),
+            FormaId::Tambor => self.tambor.as_ref().expect("tambor registrado").toque_parede(bola, raio_bola),
+            FormaId::TamborFrente => self.tambor.as_ref().expect("tambor registrado").toque_frente(bola, raio_bola),
+            FormaId::Tubo(t) => {
+                let tubo = &self.tubos[t];
+                tubo.toque(bola, raio_bola, self.movel(tubo.movel), tau)
+            }
+            FormaId::Placa(p) => {
+                let placa = &self.placas[p];
+                placa.toque(bola, raio_bola, self.movel(placa.movel_do_furo), self.movel(placa.movel_da_face), tau)
+            }
         }
     }
 
@@ -190,7 +564,7 @@ impl Fronteiras {
     /// dela.
     pub fn ao_alcance(&self, id: FormaId, bola: DVec3, raio_bola: f64, deslocamento: f64, dt: f64) -> bool {
         match id {
-            FormaId::Casca | FormaId::Janela(_) => {
+            FormaId::Casca | FormaId::Janela(_) | FormaId::Tambor | FormaId::TamborFrente => {
                 -self.toque(id, bola, raio_bola, 0.0).profundidade < deslocamento
             }
             FormaId::Rotor(r, f) => {
@@ -203,13 +577,25 @@ impl Fronteiras {
                 let varrido = rotor.giro.abs() * (ao_eixo + raio) * dt;
                 (bola - centro).length() - raio - raio_bola < deslocamento + varrido
             }
+            FormaId::Tubo(t) => {
+                let tubo = &self.tubos[t];
+                tubo.ao_alcance(bola, raio_bola, deslocamento, self.movel(tubo.movel), dt)
+            }
+            FormaId::Placa(p) => {
+                let placa = &self.placas[p];
+                let face = self.movel(placa.movel_da_face).velocidade.length() * dt;
+                placa.ao_alcance(bola, raio_bola, deslocamento + face)
+            }
         }
     }
 
-    /// Avança os rotores ao fim do subpasso.
+    /// Avança os rotores e os móveis ao fim do subpasso.
     pub fn avancar(&mut self, dt: f64) {
         for rotor in &mut self.rotores {
             rotor.avancar(dt);
+        }
+        for movel in &mut self.moveis {
+            movel.deslocamento += movel.velocidade * dt;
         }
     }
 
@@ -217,7 +603,9 @@ impl Fronteiras {
     /// com até cerca do dobro disso, e a fase larga alarga o alcance por esse valor.
     pub fn velocidade_maxima(&self) -> f64 {
         let casca = self.casca.map_or(0.0, |c| c.giro_tras.abs() * c.raio);
-        self.rotores.iter().fold(casca, |v, rotor| {
+        let tambor = self.tambor.as_ref().map_or(0.0, |t| t.giro_tras.abs() * t.raio);
+        let moveis = self.moveis.iter().map(|m| m.velocidade.length()).fold(0.0, f64::max);
+        self.rotores.iter().fold(casca.max(tambor).max(moveis), |v, rotor| {
             let alcance = (0..rotor.formas.len())
                 .map(|f| {
                     let (centro, raio) = rotor.esfera_envolvente(f, 0.0);

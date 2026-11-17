@@ -265,7 +265,26 @@
       }
     }
   },
-  "gates": {},
+  "gates": {
+    "testes": {
+      "rotulo": "FALHOU",
+      "vermelho_em": "16/11/26 21:09",
+      "comando": "cargo test",
+      "codigo_saida": 101,
+      "saida": "Compiling sala_bolas v0.1.0 (F:\\dev\\repos\\projetos-pessoais\\motor_fisica_bolas)\nerror[E0063]: missing field `zona` in initializer of `kinematic::Rotor`\n   --> src\\physics\\globe.rs:245:17\n... [21 linhas omitidas] ...\n\nFor more information about this error, try `rustc --explain E0063`.\nerror: could not compile `sala_bolas` (bin \"sala_bolas\" test) due to 4 previous errors",
+      "executado_em": "16/11/26 21:09",
+      "commit_execucao": "e284156e42eb5dba949dfb4bb47ea7bd99dfc5fc",
+      "arvore_hash": "2045f88f4954b65dc828143044ee8a8963279cd3",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": "Vermelho registrado antes da implementacao",
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-031-testes-1794874153215.log",
+      "chave_cache": null,
+      "digest_insumos": "2045f88f4954b65dc828143044ee8a8963279cd3",
+      "vermelho_dispensado": null
+    }
+  },
   "achados": [],
   "validacao": "pendente",
   "validado_em": null,

@@ -17,4 +17,4 @@
 
 | # | ID | Titulo | Fatia | Valor | Urgencia | Esforco H/IA | Bloqueada por | Origem |
 |--:|---|---|---|---|---|---|---|---|
-| 1 | `TASK-RF-031` | F6b · Captura, canaleta e ciclo do sorteio no modo --sorteio 🔍 | 8/8 de TASK-RF-023 | importante | normal | G/G | - | RF-7 |
+| 1 | `TASK-RF-031` | F6b · Globo fiel às fotos, carga pelos tubos, captura, canaleta e ciclo do sorteio no modo --sorteio 🔍 | 8/8 de TASK-RF-023 | importante | normal | G/G | - | RF-7 |
