@@ -232,7 +232,7 @@ fn main() {
         println!("Benchmark do sorteio completo ({}):", report.compilacao);
         println!("  numeros sorteados: {:?}", report.numeros);
         println!(
-            "  {:.1} s simulados em {:.2} s de CPU (razao {:.3}, orcamento {:.2})",
+            "  {:.1} s simulados em {:.2} s decorridos (razao {:.3}, orcamento {:.2})",
             report.tempo_simulado_s, report.tempo_cpu_s, report.razao_cpu_por_tempo_simulado, report.orcamento_razao
         );
         println!(
@@ -382,7 +382,7 @@ fn main() {
         println!("      Mede a CPU do globo de sorteio: 60 bolas, rotores girando, 30 s no passo real do modo.");
         println!("      Salva telemetry/benchmark_globo.json (rode com --release).");
         println!("  --sorteio");
-        println!("      Abre o globo de sorteio (Stresa): calota com 4 pas e 3 hastes girando em sentidos opostos.");
+        println!("      Abre o globo de sorteio (Stresa): espaco inicia a carga e o ciclo do sorteio.");
         println!("  --campo, --futsal, --basquete, --ping-pong, --golfe, --tenis, --volei, --beisebol, --superball, --bola-sorteio");
         println!("      Inicia o simulador 3D diretamente com a bola especificada.");
         println!("  --carrinho");

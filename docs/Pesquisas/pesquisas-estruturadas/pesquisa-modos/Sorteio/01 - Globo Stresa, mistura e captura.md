@@ -1,5 +1,17 @@
 # Globo Stresa, mistura e captura
 
+## Continuação F6b · evidências da captura
+
+Nos quadros locais `fotos/23-video-virada-2025-captura-a-cada-0-15-s.png`, a bola amarela aparece abaixo do globo entre os quadros rotulados 301.450 e 302.200 e desce nos seguintes; no quadro 302.500 já não está visível na mesma região. A montagem `fotos/21-video-virada-2025-fase-lenta-bola-no-bloco.png` mostra outra bola no bloco e, depois, mais abaixo. Estes rótulos pertencem ao vídeo dessa montagem; não são automaticamente equivalentes às anotações do mantenedor sobre a Happy 8.
+
+**Limite:** essas vistas mostram a trajetória externa, mas não revelam com clareza as superfícies internas nem demonstram qual peça isola a segunda bola. A gaveta com bolso e comporta que o código atual emprega é uma hipótese funcional, não uma descrição comprovada do mecanismo real. A identificação de S5 como respondida no roteiro é válida apenas para a sequência externa; o mecanismo interno permanece parcial.
+
+**Patente:** na descrição da variante da figura 4, a [US6145836A](https://patents.google.com/patent/US6145836A/en) menciona um recorte ligado a um tubo de saída ou a um alçapão por gravidade. Ela não demonstra que a máquina observada use essa variante nem detalha uma gaveta ou uma trava que isole exatamente uma bola. Sua descrição, portanto, sustenta alternativas de extração, não a geometria interna escolhida para o protótipo.
+
+**Hipótese funcional do protótipo, em corte:** (1) com o furo bloqueado, a mistura mantém as bolas na câmara; (2) uma gaveta desloca um bolso sob o furo para receber uma bola; (3) a detecção da bola comanda o fechamento, isolando a câmara da passagem; (4) o bolso retorna sobre o canal e a bola desce até uma comporta de exibição; (5) a comporta libera a bola para as rampas, independentemente da mistura seguinte. O bolso, a gaveta e os sensores são decisões de simulação, não partes observadas com certeza. O fechamento tem velocidade finita: a contenção de uma segunda bola não decorre simplesmente do comando, precisa ser comprovada nos testes de geometria e contato em diferentes condições.
+
+**Verificação necessária:** o mantenedor esclareceu que as marcações da ficha 03 foram lidas no editor sobre um recorte não exportado, com segundos e fração de segundo; os tempos são úteis para durações, não para localizar posições no vídeo original. Confirmar a precisão da fração antes de recalcular os intervalos: os números anteriormente anotados na ficha não conferem com as interpretações em milissegundos ou centésimos. Comparar abertura, desaceleração, chegada ao suporte, fechamento e início de rolagem antes de calibrar o ciclo. A observação de um só sorteio não demonstra a garantia física de uma bola por ciclo; testar diferentes posições de contato no modelo.
+
 Arquivo do modo Sorteio no modelo de pesquisa por modo (`01 - Modelo de pesquisa por modo de jogo.md`). Responde às perguntas S1 a S7 de `00 - Roteiro de pesquisa do modo Sorteio.md`.
 
 ## Identificação e estado

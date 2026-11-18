@@ -1,5 +1,65 @@
 # Ficha do globo para o modelo 3D funcional
 
+## Registro original reenviado pelo mantenedor em 17/11/2026
+
+Transcrição preservada. Esclarecimento do mantenedor: os tempos foram lidos num editor de vídeo, sobre um recorte curto de um vídeo maior que não foi exportado. Por exemplo, `26:00` marca 26 segundos e 00 milissegundos no editor. As marcações servem para calcular a duração entre eventos, não para localizar pontos no vídeo original. O número de casas e a resolução efetiva da parte fracionária ainda não foram confirmados; não interpretá-la como número de quadros.
+
+**Atenção aos intervalos calculados abaixo:** não usar como medições validadas até conferir a unidade e a precisão do editor. Por exemplo, `26:00` → `32:14` é 6,014 s se `14` significar literalmente 14 milissegundos, ou 6,14 s se significar 14 centésimos; nenhum dos dois equivale aos 6,590 s anotados na seção 9.3. A origem desse cálculo anterior não está demonstrada. Preservam-se os números como registro histórico pendente de revisão.
+
+```text
+26:00 alavanca abre 1 (velocidade diminui)
+26:06 Pá moninotarada na vertical de baixo , volta 0
+27:14 Pá seguinte chega na vertical (velocidadeo volta ao normal):
+28:17 Uma volta da pá monitorada
+29:07 Pá seguinte chega na vertical
+30:10 Dois voltas da pá
+31:00 Pá seguinte chega na vertical
+32:02 tres voltas da pa
+32:14 alavanca abre 2
+32:18 Pa seguinte chega na vertical
+34:19 5 voltas da pá
+35:07 pá seguinte chega na vertical
+36:11 6 voltas da pá
+37:01 pa seguinte chega na vertical
+38:02 7 voltas da pá
+38:17 pá seguinte chega na vertical
+39:03 abre alavanca 3(rpm diminui)
+39:08 quando a proxima pa pos abrir fica na vertical
+40:13 8 voltas e rpm volta ao normal
+41:03 proxima pá chega na vertical
+42:06 9 voltas
+43:22 10 voltas
+45:10 abre a alavanca 4
+45:17 11 voltas
+
+tempos de rolagem das bolas:
+primeira bola:
+26:11 cai no suporte
+27:19 começa a rolar (alavanca fecha)
+30:14 toca no final e volta
+31:13 chega no limite da sua inercia e retorna
+32:10 toca no fical e volta
+33:04 limite da inercia e retorna
+33:16 toca no final e volta
+34:03 limite da inercia
+35:02 toca no final e para
+
+segunda bola
+33:05 cai no suporte
+34:16 começa a rolar (alavanca fecha)
+37:15 toca na ultima bola e volta
+38:05 chega no limite e retorna
+39:01 toca e volta
+39:23 para
+
+teceira bola:
+39:19 cai no suporte
+40:20 começa a rolar (alavanca fecha)
+43:07 toca na ultima boa e volta pra tras
+43:21 para e retorna
+44:20 a bola para
+```
+
 Ficha trazida pelo mantenedor em 16/11/2026: o objetivo do modo Sorteio e os dados já obtidos em vídeo, para qualquer IA ou pessoa que continue o trabalho. A ficha original está transcrita na íntegra abaixo da nota de contexto.
 
 ## Nota de contexto (16/11/2026)

@@ -1,27 +1,24 @@
-//! Modo globo de sorteio (`cargo run --release -- --sorteio`), F6a do épico TASK-RF-023
-//! (TASK-RF-029).
+//! Modo globo de sorteio (`cargo run --release -- --sorteio`), épico TASK-RF-023.
 //!
-//! O globo inspirado na Stresa da Ryo-Catteau: a calota de trás gira com 4 pás e o cubo com 3
-//! hastes gira no sentido oposto, misturando 60 bolas no passo de cena (DIR-ADR-005-01) com as
-//! fronteiras cinemáticas (DIR-ADR-006-01). O modelo 3D vem de `assets/sorteio/globo_stresa.glb`,
-//! gerado pelo script do Blender a partir do mesmo JSON de geometria da física; a calota e o
-//! agitador do modelo giram com os ângulos da física.
+//! A roda de quatro pás e o cubo com três hastes giram em sentidos opostos na cena física.
+//! O modelo 3D vem de `assets/sorteio/globo_stresa.glb`, gerado a partir do mesmo JSON da física.
 //!
 //! Passo fixo de 240 Hz com 4 subpassos, como os outros modos. Teclas:
-//! - `P` pausa, `C` câmera lenta (0,25×), `R` reinicia com outra semente;
-//! - `1`/`2` diminuem e aumentam o rpm da calota, `3`/`4` o do agitador;
+//! - `Espaço` inicia o sorteio; `P` pausa, `C` câmera lenta (0,25×), `R` reinicia;
+//! - `1`/`2` diminuem e aumentam o rpm nominal da roda, `3`/`4` o do agitador;
 //! - botão direito arrastado ou `A`/`D` giram a câmera; a roda do mouse aproxima.
 //!
-//! Fica para a F6b: saída, comporta, canaleta, bandeja, carga pelos tubos, ciclo do sorteio e as
-//! bolas numeradas. Por isso as bolas aqui são neutras, com um ponto escuro para mostrar o giro.
+//! As bolas começam nos tubos e o ciclo de sorteio é iniciado pelo operador.
 
 use std::time::Instant;
 
 use bevy::{
+    asset::RenderAssetUsages,
     gltf::GltfAssetLabel,
     input::mouse::{AccumulatedMouseMotion, AccumulatedMouseScroll},
     light::NotShadowCaster,
     prelude::*,
+    render::render_resource::{Extent3d, TextureDimension, TextureFormat},
 };
 
 use crate::physics::globe::{carregar_config, Globe};
@@ -50,7 +47,7 @@ impl EstadoSorteio {
         let mut config = carregar_config();
         config.bolas.semente = semente;
         let (rpm_calota, rpm_agitador) = (config.roda_de_pas.rpm, config.agitador.rpm);
-        let globo = Globe::new(config);
+        let globo = Globe::novo_sorteio(config, false);
         let anterior = globo.scene.balls.iter().map(|b| (vec3(b.kin.pos), quat(b.kin.rot))).collect();
         let angulos_anteriores = (globo.angulo_roda(), globo.angulo_agitador());
         Self {
@@ -75,6 +72,48 @@ fn quat(q: crate::physics::math::DQuat) -> Quat {
     Quat::from_xyzw(q.x as f32, q.y as f32, q.z as f32, q.w as f32)
 }
 
+/// Doze marcações com o número da bola em uma textura UV, sem arquivos externos.
+fn textura_bola(numero: usize, cor: [f32; 3]) -> Image {
+    const LARGURA: u32 = 256;
+    const ALTURA: u32 = 192;
+    const DIGITOS: [[u8; 5]; 10] = [
+        [7, 5, 5, 5, 7], [2, 6, 2, 2, 7], [7, 1, 7, 4, 7], [7, 1, 7, 1, 7],
+        [5, 5, 7, 1, 1], [7, 4, 7, 1, 7], [7, 4, 7, 5, 7], [7, 1, 1, 1, 1],
+        [7, 5, 7, 5, 7], [7, 5, 7, 1, 7],
+    ];
+    let cor = cor.map(|c| (c.clamp(0.0, 1.0) * 255.0) as u8);
+    let mut dados = Vec::with_capacity((LARGURA * ALTURA * 4) as usize);
+    for y in 0..ALTURA {
+        for x in 0..LARGURA {
+            let dx = (x % 64) as i32 - 32;
+            let dy = (y % 64) as i32 - 32;
+            let mut pixel = [cor[0], cor[1], cor[2], 255];
+            if dx * dx + dy * dy <= 15 * 15 {
+                pixel = [245, 245, 239, 255];
+                let px = dx + 7;
+                let py = dy + 5;
+                if (0..14).contains(&px) && (0..10).contains(&py) {
+                    let indice = if px < 6 { numero / 10 } else { numero % 10 };
+                    let coluna = if px < 6 { px / 2 } else { (px - 8) / 2 };
+                    if px != 6 && px != 7 && (0..3).contains(&coluna)
+                        && DIGITOS[indice][(py / 2) as usize] & (1 << (2 - coluna)) != 0
+                    {
+                        pixel = [18, 18, 18, 255];
+                    }
+                }
+            }
+            dados.extend_from_slice(&pixel);
+        }
+    }
+    Image::new(
+        Extent3d { width: LARGURA, height: ALTURA, depth_or_array_layers: 1 },
+        TextureDimension::D2,
+        dados,
+        TextureFormat::Rgba8UnormSrgb,
+        RenderAssetUsages::RENDER_WORLD,
+    )
+}
+
 /// Bola desenhada: índice na cena.
 #[derive(Component)]
 struct BolaVisual(usize);
@@ -84,6 +123,20 @@ struct BolaVisual(usize);
 enum PecaGiratoria {
     Calota,
     Agitador,
+}
+
+/// Posições iniciais dos nós móveis, necessárias para aplicar deslocamentos relativos.
+#[derive(Component)]
+struct PecaMovel {
+    origem: Vec3,
+    tipo: TipoPecaMovel,
+}
+
+#[derive(Clone, Copy)]
+enum TipoPecaMovel {
+    Gaveta,
+    Travas,
+    Comporta,
 }
 
 #[derive(Component)]
@@ -146,7 +199,7 @@ pub fn run() {
     app
         .add_plugins(DefaultPlugins.set(WindowPlugin {
             primary_window: Some(Window {
-                title: "Globo de sorteio · Stresa (F6a)".into(),
+                title: "Globo de sorteio · Stresa".into(),
                 resolution: (1480, 920).into(),
                 ..default()
             }),
@@ -164,6 +217,8 @@ pub fn run() {
                 acrilico_sem_sombra,
                 desenhar_bolas,
                 girar_pecas.after(marcar_pecas_do_modelo),
+                mover_pecas.after(marcar_pecas_moveis),
+                marcar_pecas_moveis,
                 orbitar_camera,
                 atualizar_hud,
                 capturar_e_sair,
@@ -177,6 +232,7 @@ fn montar_cena(
     asset_server: Res<AssetServer>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    mut imagens: ResMut<Assets<Image>>,
     estado: Res<EstadoSorteio>,
 ) {
     let centro = vec3(estado.globo.config.centro());
@@ -196,35 +252,23 @@ fn montar_cena(
         Transform::from_xyz(0.0, -0.02, 0.0),
     ));
 
-    // Bolas neutras, com um ponto escuro para o giro aparecer.
+    // Cores por final e doze marcações para acompanhar número e rotação.
     let raio = estado.globo.scene.balls.first().map_or(0.025, |b| b.profile.radius) as f32;
     let malha_bola = meshes.add(Sphere::new(raio).mesh().uv(32, 18));
-    let malha_ponto = meshes.add(Sphere::new(raio * 0.28).mesh().uv(12, 8));
-    let cor_bola = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.93, 0.90, 0.82),
-        perceptual_roughness: 0.55,
-        ..default()
-    });
-    let cor_ponto = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.20, 0.22, 0.28),
-        perceptual_roughness: 0.6,
-        ..default()
-    });
     for (k, (pos, rot)) in estado.anterior.iter().enumerate() {
-        commands
-            .spawn((
+        let final_numero = ((k + 1) % 10).to_string();
+        let cor = estado.globo.config.bolas.cores_por_final.get(&final_numero).copied().unwrap_or([0.93, 0.90, 0.82]);
+        let cor_bola = materials.add(StandardMaterial {
+            base_color_texture: Some(imagens.add(textura_bola(k + 1, cor))),
+            perceptual_roughness: 0.55,
+            ..default()
+        });
+        commands.spawn((
                 Mesh3d(malha_bola.clone()),
                 MeshMaterial3d(cor_bola.clone()),
                 Transform::from_translation(*pos).with_rotation(*rot),
                 BolaVisual(k),
-            ))
-            .with_children(|bola| {
-                bola.spawn((
-                    Mesh3d(malha_ponto.clone()),
-                    MeshMaterial3d(cor_ponto.clone()),
-                    Transform::from_xyz(0.0, 0.0, raio * 0.82),
-                ));
-            });
+            ));
     }
 
     commands.spawn((
@@ -246,10 +290,10 @@ fn montar_cena(
     commands.spawn((
         Camera3d::default(),
         OrbitaGlobo {
-            yaw: -0.55,
-            pitch: 0.18,
-            distancia: 2.1,
-            alvo: centro - Vec3::Y * 0.08,
+            yaw: -0.35,
+            pitch: 0.10,
+            distancia: 3.0,
+            alvo: centro - Vec3::Y * 0.25,
         },
         Transform::default(),
     ));
@@ -293,6 +337,9 @@ fn passo_fixo(time: Res<Time<Fixed>>, mut estado: ResMut<EstadoSorteio>) {
 }
 
 fn teclas(keys: Res<ButtonInput<KeyCode>>, mut estado: ResMut<EstadoSorteio>) {
+    if keys.just_pressed(KeyCode::Space) && let Some(ciclo) = estado.globo.ciclo.as_mut() {
+        ciclo.iniciar();
+    }
     if keys.just_pressed(KeyCode::KeyP) {
         estado.pausado = !estado.pausado;
     }
@@ -333,11 +380,34 @@ fn teclas(keys: Res<ButtonInput<KeyCode>>, mut estado: ResMut<EstadoSorteio>) {
 fn marcar_pecas_do_modelo(mut commands: Commands, nos: Query<(Entity, &Name), Without<PecaGiratoria>>) {
     for (entidade, nome) in &nos {
         let peca = match nome.as_str() {
-            "calota" => PecaGiratoria::Calota,
+            "roda_de_pas" => PecaGiratoria::Calota,
             "agitador" => PecaGiratoria::Agitador,
             _ => continue,
         };
         commands.entity(entidade).insert(peca);
+    }
+}
+
+fn marcar_pecas_moveis(mut commands: Commands, nos: Query<(Entity, &Name, &Transform), Without<PecaMovel>>) {
+    for (entidade, nome, transform) in &nos {
+        let tipo = match nome.as_str() {
+            "gaveta" => TipoPecaMovel::Gaveta,
+            "travas" => TipoPecaMovel::Travas,
+            "comporta" => TipoPecaMovel::Comporta,
+            _ => continue,
+        };
+        commands.entity(entidade).insert(PecaMovel { origem: transform.translation, tipo });
+    }
+}
+
+fn mover_pecas(estado: Res<EstadoSorteio>, mut pecas: Query<(&PecaMovel, &mut Transform)>) {
+    for (peca, mut transform) in &mut pecas {
+        let deslocamento = match peca.tipo {
+            TipoPecaMovel::Gaveta => -(estado.globo.abertura_da_gaveta() * estado.globo.config.captura.gaveta.curso_m) as f32,
+            TipoPecaMovel::Travas => if estado.globo.travas_abertas() { -0.08 } else { 0.0 },
+            TipoPecaMovel::Comporta => if estado.globo.comporta_aberta() { -0.08 } else { 0.0 },
+        };
+        transform.translation = peca.origem + Vec3::Z * deslocamento;
     }
 }
 
@@ -432,11 +502,14 @@ fn atualizar_hud(estado: Res<EstadoSorteio>, mut hud: Query<&mut Text, With<HudS
         "tempo real".to_string()
     };
     **texto = format!(
-        "Globo de sorteio · Stresa (F6a) — {velocidade}\n\
-         Calota com 4 pás: {:.1} rpm   ·   Hastes: {:.1} rpm (sentido oposto)   [1/2] [3/4]\n\
+        "Globo de sorteio · Stresa — {velocidade}\n\
+         {} · sorteadas: {:?}\n\
+         Roda de pás: {:.1} rpm nominal   ·   Hastes: {:.1} rpm nominal   [1/2] [3/4]\n\
          Bolas: {}   ·   acima do centro: {:.0}%   ·   fora da câmara: {}   ·   pares em contato: {}\n\
          Energia cinética: {:.3} J   ·   física: {:.2} ms por passo de {:.2} ms   ·   semente {}\n\
-         [P] pausa   [C] câmera lenta   [R] reinicia   [A/D] ou botão direito: câmera   roda: zoom",
+         [ESPAÇO] iniciar   [P] pausa   [C] câmera lenta   [R] reinicia   [A/D] ou botão direito: câmera   roda: zoom",
+        estado.globo.estado().map_or("sem ciclo", |e| e.rotulo()),
+        estado.globo.numeros_sorteados(),
         estado.rpm_calota,
         estado.rpm_agitador,
         estado.globo.scene.balls.len(),

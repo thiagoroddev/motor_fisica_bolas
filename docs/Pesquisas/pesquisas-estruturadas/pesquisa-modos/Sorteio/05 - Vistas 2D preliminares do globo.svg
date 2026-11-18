@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1000" viewBox="0 0 1400 1000">
+<rect width="1400" height="1000" fill="white"/>
+<g font-family="sans-serif" fill="#203040">
+<text x="40" y="45" font-size="28" font-weight="bold">Globo · vistas preliminares para comparação</text>
+<text x="40" y="75" font-size="16">Escala do desenho: 0,5 unidade gráfica por mm. As cotas indicam a configuração atual, não dimensões oficiais.</text>
+<text x="100" y="115" font-size="20" font-weight="bold">Vista frontal · peças e projeções</text>
+<text x="805" y="115" font-size="20" font-weight="bold">Corte lateral esquemático · eixo horizontal</text>
+</g>
+<!-- Origem frontal em (285, 430); esfera externa 702 mm e interna 690 mm. -->
+<g transform="translate(0 100)">
+<g fill="none" stroke="#243d50" stroke-width="2.5">
+<circle cx="285" cy="430" r="175.5"/><circle cx="285" cy="430" r="172.5"/>
+<circle cx="285" cy="430" r="150"/><circle cx="285" cy="430" r="22.5"/>
+<path d="M285 430 V292.5 M285 430 L165.9 498.8 M285 430 L404.1 498.8"/>
+<rect x="231" y="271" width="108" height="4"/><rect x="138" y="511" width="75" height="4" transform="rotate(-60 175.5 513)"/><rect x="357" y="511" width="75" height="4" transform="rotate(60 394.5 513)"/>
+<!-- dez tubos esquemáticos: passo 62 mm e altura 360 mm -->
+<path d="M130 48 V228 M161 48 V228 M192 48 V228 M223 48 V228 M254 48 V228 M285 48 V228 M316 48 V228 M347 48 V228 M378 48 V228 M409 48 V228 M440 48 V228" stroke="#89a8b7"/>
+<!-- lateral: fundo em x=850, centro x=1022.5, aro em x=1157.5 -->
+<path d="M1022.5 257.5 A172.5 172.5 0 0 0 1022.5 602.5 H1157.5 V257.5 Z"/>
+<path d="M1022.5 257.5 V602.5 M1157.5 257.5 V602.5" stroke="#a4adb6" stroke-dasharray="7 5"/>
+<circle cx="897.5" cy="430" r="22.5"/><path d="M897.5 430 L1090 292.5 M897.5 430 L1090 567.5"/>
+</g>
+<g stroke="#b3452f" fill="none" stroke-width="1.7">
+<path d="M109.5 642 V678 M460.5 642 V678 M109.5 668 H460.5"/>
+<path d="M850 632 V682 M1157.5 632 V682 M850 670 H1157.5"/>
+<path d="M1022.5 700 V744 M1157.5 700 V744 M1022.5 732 H1157.5"/>
+</g>
+<g font-family="sans-serif" font-size="16" fill="#a12e1a">
+<text x="175" y="698">Ø externo calculado 702 mm*</text>
+<text x="850" y="708">Profundidade adotada ≈ 615 mm*</text>
+<text x="1005" y="760">Faixa: 270 mm*</text>
+</g>
+</g>
+<g font-family="sans-serif" font-size="15" fill="#203040">
+<text x="40" y="930">* Calculado do JSON atual (raio interno 345 mm, parede 6 mm, faixa 270 mm). Os desenhos das pás são esquemáticos.</text>
+<text x="40" y="955">Fabricante: esfera nominal 700 mm; diâmetro interno ou externo não especificado. Medidas devem ser confrontadas com fotos.</text>
+</g>
+</svg>

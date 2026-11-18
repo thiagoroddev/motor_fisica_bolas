@@ -28,6 +28,23 @@ Um globo de sorteio mecânico mistura 60 bolas numeradas de borracha maciça e c
 
 ## Perguntas
 
+### Continuação F6b · desenhos e captura
+
+Objetivo: fundamentar as vistas 2D cotadas e o modelo funcional antes do ajuste visual 3D. Fontes: fotos 01–23, desenho fornecido pelo mantenedor em 17/11/2026 e suas marcações de vídeo na ficha 03. A esfera nominal de 700 mm é referência de escala, sem confirmação de ser diâmetro interno ou externo. Não transferir diretamente para outra profundidade a escala de uma fotografia em perspectiva.
+
+| Pergunta focada | Decisão | Estado e próxima ação |
+|---|---|---|
+| Quais contornos e posições das pás, hastes, aro e tubos são observáveis nas vistas frontal e lateral? | Desenhos e geometria ajustável | Parcial; comparar fotos e desenho do mantenedor, anotando variante, pontos e incerteza. |
+| Como o mecanismo isola uma bola e a libera para rolar? | Modelo da captura | Parcial; analisar quadros e registrar alternativas para o interior encoberto, sem confundir observação com hipótese. |
+| Que tempos correspondem às aberturas, rotações e deslocamentos das bolas? | Parâmetros do ciclo e comparação | Parcial; marcações originais na ficha 03. O mantenedor esclareceu que são tempos de um recorte no editor; confirmar a precisão da parte fracionária antes de converter e rever os intervalos históricos que não conferem. |
+| Quais cotas são oficiais, derivadas, estimadas ou adotadas? | Cotas dos desenhos | Parcial; diâmetro nominal documentado; demais cotas e tolerâncias devem identificar fonte e método. |
+
+O desenho esquemático `04 - Estudo 2D da pa na haste.svg` distingue o formato fornecido pelo mantenedor dos números provisórios já existentes no JSON. Não é desenho de fabricação nem resultado de ajuste fotográfico.
+
+As vistas `05 - Vistas 2D preliminares do globo.svg` expressam a configuração atual em escala para comparação; as cotas são derivadas do JSON, não medições novas das fotos. A vista lateral usa a hipótese geométrica de meia esfera mais faixa cilíndrica. A configuração de 615 mm de profundidade deve ser comparada ao levantamento de 430 mm, que usa outra interpretação e imagens de outra variante.
+
+O perfil `06 - Perfil estimado da pa na haste.svg` registra a hipótese de 10° para as abas, derivada das linhas do esboço enviado pelo mantenedor, com as limitações da projeção explicitadas no documento 02.
+
 Estados: **pendente**, **respondida**, **parcial** ou **lacuna**.
 
 | ID | Pergunta | Decisão que sustenta | Depende de | Estado |
@@ -36,7 +53,7 @@ Estados: **pendente**, **respondida**, **parcial** ou **lacuna**.
 | S2 | Que geometria e materiais a Stresa tem: diâmetro e espessura da esfera, material da parede, elementos internos, abertura de entrada e de saída, capacidade e diâmetros de bola compatíveis (em especial 50 mm)? | Geometria do globo e do modelo 3D; compatibilidade com as bolas da Caixa | S1 | parcial: 700 mm e acrílico provável; espessura e barras desconhecidas (Globo, §2) |
 | S3 | Com que velocidades de rotação e por quanto tempo a Stresa (ou máquinas de gravidade comparáveis) mistura antes e entre as capturas, segundo fabricante, procedimentos de loteria ou vídeos medidos? | Parâmetros de rotação e de tempo da F6 | S1 | parcial: cerca de 37 rpm na frente, incerto; 7 a 9 s entre capturas (Globo, §5) |
 | S4 | Em que regime as bolas se movem num globo com poucas bolas (60 bolas de 50 mm numa esfera de 700 mm): número de Froude, grau de enchimento, regimes de tambor rotativo, e que velocidades de impacto bola–bola e bola–parede isso produz? | Faixa de velocidade das tabelas da bola (hipótese de 0 a 6 m/s da F1) e passo da F4 | S1, S3 | respondida: camada de cerca de 8 cm, impactos até 3,6 m/s (Globo, §4) |
-| S5 | Como a Stresa captura uma bola por vez (tubo, gaveta, sucção, braço) e que física envolve a captura? | Mecanismo de captura da F6 | S1, S2 | respondida: alçapão no fundo, tubo e rampa (Globo, §2) |
+| S5 | Como a Stresa captura uma bola por vez (tubo, gaveta, sucção, braço) e que física envolve a captura? | Mecanismo de captura da F6 | S1, S2 | parcial: saída inferior e trajetória externa observadas; mecanismo interno e isolamento da segunda bola não confirmados (Globo, continuação F6b) |
 | S6 | Que espessura e que apoio tem a parede do globo, e o que as fontes dizem sobre a restituição e o atrito de borracha contra uma parede de policarbonato fina e curva? | Contato bola–globo da F5; risco da parede fina registrado na F1 | S2 | lacuna: espessura e apoio desconhecidos; risco para a F5 (Globo, §4) |
 | S7 | Que exigências de fabricantes, certificadoras e loterias existem para demonstrar que a mistura de um globo mecânico é boa (ensaios, critérios), sem entrar em estatística de sorteios reais? | Demonstrações da F7 e métrica de mistura | — | parcial: sem critério numérico publicado; métrica é decisão da F7 (Globo, §7) |
 

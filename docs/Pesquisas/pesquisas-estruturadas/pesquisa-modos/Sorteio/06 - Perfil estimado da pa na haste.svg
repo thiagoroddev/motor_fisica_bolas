@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="620" viewBox="0 0 1100 620">
+<rect width="1100" height="620" fill="#fff"/>
+<g font-family="sans-serif" fill="#1b3042">
+<text x="45" y="45" font-size="26" font-weight="bold">Perfil da pá na extremidade da haste</text>
+<text x="45" y="76" font-size="16">Estudo de projeto · corte perpendicular ao comprimento da pá · 2 unidades gráficas por mm</text>
+<text x="45" y="102" font-size="16">Abertura de 10° derivada da projeção do esboço do mantenedor; profundidade real ainda desconhecida.</text>
+</g>
+<g fill="none" stroke="#273d50" stroke-width="5" stroke-linecap="round">
+<path d="M430 250 H670"/><path d="M430 250 L419.58 309.09"/><path d="M670 250 L680.42 309.09"/>
+</g>
+<g fill="#273d50"><circle cx="430" cy="250" r="5"/><circle cx="670" cy="250" r="5"/></g>
+<g fill="none" stroke="#a64125" stroke-width="2">
+<path d="M430 220 V180 M670 220 V180 M430 190 H670"/>
+<path d="M430 190 l9 -5 m-9 5 l9 5 M670 190 l-9 -5 m9 5 l-9 5"/>
+<path d="M390 250 H364 M379.58 309.09 H350 M360 250 L349.58 309.09"/>
+<path d="M430 250 V325 M670 250 V325" stroke="#a0aab0" stroke-dasharray="6 5"/>
+<path d="M430 285 A35 35 0 0 1 423.9 284.5 M670 285 A35 35 0 0 0 676.1 284.5"/>
+</g>
+<g font-family="sans-serif" font-size="17" fill="#1b3042">
+<text x="494" y="175">120 mm · placa*</text>
+<text x="285" y="285">30 mm*</text>
+<text x="365" y="356">10°*</text><text x="694" y="356">10°*</text>
+<text x="290" y="425">Proposta: face visual e contato terão a mesma posição e inclinação.</text>
+<text x="45" y="485">* 120 mm e 30 mm: valores adotados no JSON. 10°: hipótese pela projeção do esboço.</text>
+<text x="45" y="515">A forma desenhada não determina sozinha a profundidade, a curvatura ou a medida real das abas.</text>
+<text x="45" y="545">Referências: fotos/24-esboco-pa-do-mantenedor.png e documento 02 do modo Sorteio.</text>
+</g>
+</svg>

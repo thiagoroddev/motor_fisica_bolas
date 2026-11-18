@@ -3,7 +3,7 @@
 //!
 //! Monta a cena do globo a partir de `assets/sorteio/globo_stresa.json`, a fonte única da
 //! geometria (o script do Blender lê o mesmo arquivo):
-//! - tambor fixo: faixa cilíndrica do aro até a emenda, meia esfera atrás e a janela da frente;
+//! - tambor fixo: perfil abaulado do aro até a emenda, meia esfera atrás e a janela da frente;
 //! - roda de pás: 4 pás rentes à parede de trás e ao começo da faixa, que levantam as bolas;
 //! - agitador: cubo no fundo e 3 hastes com uma asa na ponta, girando no sentido oposto;
 //! - reservatório: 10 tubos verticais com 6 bolas cada (um por final de número) e as travas;
@@ -21,7 +21,7 @@ use serde::Deserialize;
 
 use super::body_contact::RoundedBox;
 use super::kinematic::{
-    FormaId, Fronteiras, FuroVertical, Limite, Movel, Placa, Rotor, Tambor, TuboVertical, ZONA_CAMARA, ZONA_SAIDA, ZONA_TUBOS,
+    FormaId, Fronteiras, FuroVertical, Limite, Movel, PerfilFrontal, Placa, Rotor, Tambor, TuboVertical, ZONA_CAMARA, ZONA_SAIDA, ZONA_TUBOS,
 };
 use super::math::{DQuat, DVec3};
 use super::profile::{BallProfile, CANONICAL_LOTTERY_DRAW};
@@ -49,6 +49,7 @@ pub struct GlobeConfig {
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct CamaraConfig {
+    pub perfil_frontal: PerfilFrontal,
     pub raio_interno_m: f64,
     pub espessura_parede_m: f64,
     pub comprimento_faixa_m: f64,
@@ -128,7 +129,7 @@ pub struct HastesConfig {
     pub ponta_z_m: f64,
 }
 
-/// Pá da ponta da haste: placa paralela à parede, com uma aba em cada ponta virada para o eixo.
+/// Pá da ponta da haste: placa paralela à parede, com abas abertas para fora em direção ao eixo.
 #[derive(Debug, Clone, Deserialize)]
 pub struct AsaConfig {
     pub raio_m: f64,
@@ -136,6 +137,7 @@ pub struct AsaConfig {
     pub comprimento_m: f64,
     pub espessura_m: f64,
     pub abas_altura_m: f64,
+    pub abas_abertura_graus: f64,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -314,7 +316,7 @@ impl GlobeConfig {
     pub fn medidas(&self) -> Medidas {
         let c = self.centro();
         let r = self.camara.raio_interno_m;
-        let y_fundo = c.y - r;
+        let y_fundo = c.y - self.camara.perfil_frontal.raio_em(self.captura.furo.z_m);
         let y_gaveta = y_fundo - self.captura.furo.altura_m;
         let z_furo = c.z + self.captura.furo.z_m;
         Medidas {
@@ -367,7 +369,8 @@ impl GlobeConfig {
     fn placa_da_pa(&self, a: (f64, f64), b: (f64, f64), altura: f64, fi: f64, material: SurfaceMaterial) -> RoundedBox {
         let pas = &self.roda_de_pas.pas;
         let meia = 0.5 * pas.espessura_m;
-        let beta = pas.inclinacao_graus.to_radians();
+        // Torção em relação à face meridional (quase frontal), não em relação à aresta.
+        let beta = std::f64::consts::FRAC_PI_2 - pas.inclinacao_graus.to_radians();
         let corda = DVec3::new(b.0 - a.0, 0.0, b.1 - a.1);
         let comprimento = corda.length();
         let u = corda * (1.0 / comprimento);
@@ -471,19 +474,49 @@ impl GlobeConfig {
                 material: aluminio,
             });
             let z_meio = h.ponta_z_m + 0.5 * asa.comprimento_m;
-            formas_agitador.push(RoundedBox {
-                name: "asa",
-                center: giro.mul_vec3(DVec3::new(asa.raio_m, 0.0, z_meio)),
-                rotation: giro,
-                half_extents: DVec3::new(0.0, 0.5 * asa.largura_m - meia_asa, 0.5 * asa.comprimento_m - meia_asa),
-                rounding: meia_asa,
-                material: acrilico,
-            });
+            // Giro local em torno da fixação: +z (frente) passa à tangente do movimento.
+            // A haste e sua ponta não se movem; placa e abas giram como um conjunto rígido.
+            // A placa é uma corda do círculo: as duas pontas têm o mesmo raio e não
+            // atravessam a parede como faria uma placa longa apenas tangente ao círculo.
+            let meia_corda = (0.5 * asa.comprimento_m / asa.raio_m).asin();
+            let giro_pa = DQuat::from_rotation_z(ag.sentido * meia_corda)
+                .mul_quat(DQuat::from_rotation_x(-ag.sentido * std::f64::consts::FRAC_PI_2));
+            let perfil = self.camara.perfil_frontal;
+            let folga = perfil.raio_em(h.ponta_z_m) - asa.raio_m;
+            let orientar_ponto = |p: DVec3| {
+                let local = ponta + giro_pa.mul_vec3(p - ponta);
+                let escala = (perfil.raio_em(local.z) - folga) / asa.raio_m;
+                giro.mul_vec3(DVec3::new(local.x * escala, local.y * escala, local.z))
+            };
+            let orientacao_em = |z: f64| giro
+                .mul_quat(DQuat::from_rotation_z(ag.sentido * meia_corda))
+                .mul_quat(DQuat::from_rotation_y(perfil.inclinacao_em(z).atan()))
+                .mul_quat(DQuat::from_rotation_x(-ag.sentido * std::f64::consts::FRAC_PI_2));
+            // Duas faces acompanham as duas inclinações junto ao ponto mais largo.
+            let primeira_placa = formas_agitador.len();
             for lado in [-1.0, 1.0] {
+                let z = h.ponta_z_m + lado * 0.25 * asa.largura_m;
+                let inclinacao = perfil.inclinacao_em(z);
+                formas_agitador.push(RoundedBox {
+                    name: "asa",
+                    center: orientar_ponto(DVec3::new(asa.raio_m, -ag.sentido * lado * 0.25 * asa.largura_m, z_meio)),
+                    rotation: orientacao_em(z),
+                    half_extents: DVec3::new(0.0, 0.25 * asa.largura_m * (1.0 + inclinacao * inclinacao).sqrt() - meia_asa, 0.5 * asa.comprimento_m - meia_asa),
+                    rounding: meia_asa,
+                    material: acrilico,
+                });
+            }
+            for lado in [-1.0, 1.0] {
+                let abertura = asa.abas_abertura_graus.to_radians();
+                let meia_altura = 0.5 * asa.abas_altura_m;
+                let indice_placa = primeira_placa + usize::from(-ag.sentido * lado > 0.0);
+                let placa = &formas_agitador[indice_placa];
+                let fixacao = placa.center + placa.rotation.mul_vec3(DVec3::Y * (lado * (placa.half_extents.y + placa.rounding)));
+                let rotacao = placa.rotation.mul_quat(DQuat::from_rotation_z(-lado * abertura));
                 formas_agitador.push(RoundedBox {
                     name: "aba da asa",
-                    center: giro.mul_vec3(DVec3::new(asa.raio_m - 0.5 * asa.abas_altura_m, lado * 0.5 * asa.largura_m, z_meio)),
-                    rotation: giro,
+                    center: fixacao - rotacao.mul_vec3(DVec3::X * meia_altura),
+                    rotation: rotacao,
                     half_extents: DVec3::new(0.5 * asa.abas_altura_m - meia_asa, 0.0, 0.5 * asa.comprimento_m - meia_asa),
                     rounding: meia_asa,
                     material: acrilico,
@@ -523,8 +556,8 @@ impl GlobeConfig {
             .collect();
         furos.push(FuroVertical { x: 0.0, z: cap.furo.z_m, raio: cap.furo.raio_m, lado: -1.0 });
 
-        let parede_de_cima = Limite::Parede { centro_x: c.x, centro_y: c.y, raio: r, sinal: 1.0 };
-        let parede_de_baixo = Limite::Parede { centro_x: c.x, centro_y: c.y, raio: r, sinal: -1.0 };
+        let parede_de_cima = Limite::Perfil { centro: c, perfil: self.camara.perfil_frontal, sinal: 1.0 };
+        let parede_de_baixo = Limite::Perfil { centro: c, perfil: self.camara.perfil_frontal, sinal: -1.0 };
         let mut tubos: Vec<TuboVertical> = (0..res.tubos)
             .map(|k| TuboVertical {
                 nome: "tubo de carga",
@@ -628,6 +661,7 @@ impl GlobeConfig {
                 rotor("base", DVec3::new(c.x, m.y_mesa, m.z_canal), formas_estrutura, ZONA_SAIDA),
             ],
             tambor: Some(Tambor {
+                perfil: self.camara.perfil_frontal,
                 centro: c,
                 raio: r,
                 frente_z: m.frente_z,
@@ -646,7 +680,7 @@ impl GlobeConfig {
         let m = self.medidas();
         let d = pos - m.centro;
         let ao_eixo = d.x.hypot(d.y);
-        let dentro = if d.z >= 0.0 { ao_eixo <= m.raio && d.z <= m.frente_z } else { d.length() <= m.raio };
+        let dentro = if d.z >= 0.0 { ao_eixo <= self.camara.perfil_frontal.raio_em(d.z) && d.z <= m.frente_z } else { d.length() <= m.raio };
         if dentro {
             return Lugar::Camara;
         }
@@ -776,6 +810,9 @@ impl Globe {
             let entradas = self.entradas();
             let comandos = self.ciclo.as_mut().expect("ciclo").passo(&entradas, dt);
             self.comandar(&comandos, dt);
+            // Só permitir repouso depois da captura e da chegada à bandeja: durante o
+            // sorteio as pás precisam movimentar qualquer bola que pare momentaneamente.
+            self.scene.allow_sleep = self.ciclo.as_ref().is_some_and(|c| c.concluido());
         }
         self.scene.step(dt);
         self.tempo += dt;
@@ -907,7 +944,8 @@ impl Globe {
                             tambor.toque_parede(b.kin.pos, b.profile.radius).profundidade < -1.0
                         });
                     if !no_furo {
-                        penetracao = penetracao.max(ao_fundo + b.profile.radius - m.raio);
+                        let raio_local = if d.z >= 0.0 { self.config.camara.perfil_frontal.raio_em(d.z) } else { m.raio };
+                        penetracao = penetracao.max(ao_fundo + b.profile.radius - raio_local);
                     }
                     penetracao = penetracao.max(d.z + b.profile.radius - m.frente_z);
                 }
@@ -937,7 +975,7 @@ fn posicoes_na_camara(config: &GlobeConfig, fronteiras: &Fronteiras, raio_bola: 
             for iz in -passos..=passos {
                 let p = DVec3::new(ix as f64 * s, iy as f64 * s, iz as f64 * s);
                 let dentro = if p.z >= 0.0 {
-                    p.x.hypot(p.y) <= livre_ate && p.z <= m.frente_z - raio_bola - folga
+                    p.x.hypot(p.y) <= config.camara.perfil_frontal.raio_em(p.z) - raio_bola - folga && p.z <= m.frente_z - raio_bola - folga
                 } else {
                     p.length() <= livre_ate
                 };
@@ -1124,7 +1162,7 @@ pub fn rodar_sorteio(semente: u64, limite_s: f64) -> SorteioBenchmarkReport {
     let inicio = std::time::Instant::now();
     while globo.tempo < limite_s && !globo.ciclo.as_ref().is_some_and(|c| c.concluido()) {
         globo.passo(dt);
-        if passo % amostra == 0 {
+        if passo.is_multiple_of(amostra) {
             let t = globo.telemetria();
             fora_max = fora_max.max(t.bolas_fora_da_camara);
             if globo.estado() == Some(EstadoSorteio::Mixing) {
@@ -1178,7 +1216,7 @@ pub fn rodar_sorteio(semente: u64, limite_s: f64) -> SorteioBenchmarkReport {
         fracao_media_acima_do_centro_na_mistura: soma_acima / amostras.max(1) as f64,
         rpm_agitador: config.agitador.rpm,
         rpm_roda_de_pas: config.roda_de_pas.rpm,
-        observacao: "Sorteio completo da Mega-Sena: carga pelos tubos, mistura e 6 capturas, até a última bola parar na bandeja. Tempo de CPU de um núcleo, só o laço da física e do ciclo, no passo real do modo.",
+        observacao: "Sorteio completo: carga, mistura e 6 capturas. Os campos historicamente chamados tempo_cpu_s e razao_cpu_por_tempo_simulado medem tempo de relógio decorrido no laço, não tempo de CPU, e incluem preempções.",
     }
 }
 
@@ -1243,12 +1281,81 @@ mod tests {
     }
 
     #[test]
+    fn sorteio_pa_avanca_no_sentido_do_giro_sem_mover_fixacao() {
+        let config = carregar_config();
+        let f = config.fronteiras();
+        let ag = &config.agitador;
+        let formas = &f.rotores[ROTOR_AGITADOR].formas;
+        for haste in formas.iter().filter(|p| p.name == "haste") {
+            let ponta = haste.center + haste.rotation.mul_vec3(DVec3::X * haste.half_extents.x);
+            let distancia = formas.iter().filter(|p| p.name == "asa")
+                .map(|p| super::super::body_contact::rounded_box_hit(p, ponta, 0.0).1.abs())
+                .fold(f64::INFINITY, f64::min);
+            assert!(distancia < 0.002, "fixação fora da pá: {distancia}");
+        }
+        for pa in formas.iter().filter(|p| p.name == "asa") {
+            let radial = DVec3::new(pa.center.x, pa.center.y, 0.0).normalize_or_zero();
+            let tangente = DVec3::Z.cross(radial) * ag.sentido;
+            assert!(pa.rotation.mul_vec3(DVec3::Z).dot(tangente) > 0.98);
+        }
+    }
+
+    #[test]
+    fn sorteio_abas_das_hastes_abrem_para_fora_sem_soltar_da_placa() {
+        let config = carregar_config();
+        let f = config.fronteiras();
+        let formas = &f.rotores[ROTOR_AGITADOR].formas;
+        for aba in formas.iter().filter(|p| p.name == "aba da asa") {
+            let fixacao = aba.center + aba.rotation.mul_vec3(DVec3::X) * (aba.half_extents.x + aba.rounding);
+            let distancia = formas.iter().filter(|p| p.name == "asa")
+                .map(|p| super::super::body_contact::rounded_box_hit(p, fixacao, 0.0).1.abs())
+                .fold(f64::INFINITY, f64::min);
+            assert!(distancia < 0.003, "aba solta da placa: {distancia}");
+        }
+    }
+
+    #[test]
+    fn sorteio_perfil_conduz_para_saida_e_boca_e_menor() {
+        let config = carregar_config();
+        let f = config.fronteiras();
+        let tambor = f.tambor.as_ref().unwrap();
+        let perfil = config.camara.perfil_frontal;
+        let z_saida = config.captura.furo.z_m;
+        assert!(perfil.raio_em(z_saida) > perfil.raio_em(config.camara.comprimento_faixa_m) + 0.015);
+        for z in [0.08, 0.25] {
+            // Fora do recorte da saída: a normal deve conduzir para o maior raio.
+            let p = config.centro() + DVec3::new(0.0, -perfil.raio_em(z) + 0.02, z);
+            let t = tambor.toque_parede(p, 0.025);
+            assert!(t.normal.y > 0.9 && t.profundidade > 0.0);
+            assert!(t.normal.z * (z_saida - z) > 0.0, "normal aponta para longe da saída");
+            assert!((t.ponto.y - config.centro().y).abs() <= perfil.raio_em(t.ponto.z - config.centro().z) + 1e-9);
+        }
+    }
+
+    #[test]
+    fn sorteio_bola_na_frente_escoa_pela_parede_sem_rotores() {
+        let config = carregar_config();
+        let mut g = Globe::vazio(config, 1);
+        for indice in [ROTOR_RODA, ROTOR_AGITADOR] { g.scene.fronteiras.rotores[indice].formas.clear(); }
+        let z = 0.238;
+        let r = CANONICAL_LOTTERY_DRAW.radius;
+        let perfil = g.config.camara.perfil_frontal;
+        let inclinacao = perfil.inclinacao_em(z);
+        let normal = DVec3::new(0.0, 1.0, inclinacao).normalize_or_zero();
+        let parede = g.config.centro() + DVec3::new(0.0, -perfil.raio_em(z), z);
+        g.scene.add_ball(CANONICAL_LOTTERY_DRAW, parede + normal * (r + 0.001), DVec3::ZERO, DVec3::ZERO, 7);
+        let inicio = g.scene.balls[0].kin.pos.z;
+        let dt = g.config.passo_s();
+        for _ in 0..(1.0 / dt) as usize { g.passo(dt); }
+        assert!(g.scene.balls[0].kin.pos.z < inicio - 0.01, "bola não escoou em direção à saída");
+    }
+
+    #[test]
     fn globo_geometria_bate_com_o_json() {
         let config = carregar_config();
         let f = config.fronteiras();
         let m = config.medidas();
         let h = &config.agitador.hastes;
-        let asa = &config.agitador.asa;
         let bola = CANONICAL_LOTTERY_DRAW.radius;
         // A ponta da haste 0 no ângulo zero fica onde o JSON diz.
         let agitador = &f.rotores[ROTOR_AGITADOR];
@@ -1256,11 +1363,28 @@ mod tests {
         assert_eq!(haste.name, "haste");
         let ponta = haste.center + haste.rotation.mul_vec3(DVec3::X * haste.half_extents.x);
         assert!((ponta - DVec3::new(h.ponta_raio_m, 0.0, h.ponta_z_m)).length() < 1e-9, "ponta da haste em {ponta:?}");
-        // A asa passa a mais de um diâmetro de bola da parede e da janela não encosta: nada prensa
-        // uma bola contra a parede.
-        let canto = (asa.raio_m.powi(2) + (0.5 * asa.largura_m).powi(2)).sqrt() + 0.5 * asa.espessura_m;
-        assert!(m.raio - canto > 2.0 * bola + 0.01, "a asa passa a {:.1} mm da parede", (m.raio - canto) * 1e3);
-        assert!(h.ponta_z_m + asa.comprimento_m < m.frente_z - 0.005, "a asa encosta na janela");
+        // Folga pequena: a placa varre a parede, sem permitir passagem de uma bola por baixo.
+        // Conferir também o meio da corda, onde a folga radial é máxima.
+        for forma in agitador.formas.iter().filter(|s| s.name == "asa" || s.name == "aba da asa") {
+            if forma.name == "asa" {
+                let folga_meio = config.camara.perfil_frontal.raio_em(forma.center.z) - forma.center.x.hypot(forma.center.y) - forma.rounding;
+                assert!(folga_meio < 0.015, "há espaço sob o meio da pá: {folga_meio}");
+            }
+            for sx in [-1.0, 1.0] {
+                for sy in [-1.0, 1.0] {
+                    for sz in [-1.0, 1.0] {
+                        let local = DVec3::new(sx * forma.half_extents.x, sy * forma.half_extents.y, sz * forma.half_extents.z);
+                        let p = forma.center + forma.rotation.mul_vec3(local);
+                        let folga = config.camara.perfil_frontal.raio_em(p.z) - p.x.hypot(p.y) - forma.rounding;
+                        assert!(folga > 0.001, "a pá atravessa a parede");
+                        if forma.name == "asa" {
+                            assert!(folga < 0.015, "há espaço demais sob a pá: {folga}");
+                        }
+                        assert!(p.z + forma.rounding < m.frente_z - 0.005, "a pá encosta na janela");
+                    }
+                }
+            }
+        }
         // As pás ficam rentes à parede (a bola encosta na face, não na beira) e longe da haste que
         // cruza por elas no sentido contrário.
         let roda = &f.rotores[ROTOR_RODA];
@@ -1326,7 +1450,10 @@ mod tests {
         // Sobre o furo, a parede do tambor se cala; fora dele, apoia a bola.
         let sobre = DVec3::new(m.centro.x, m.y_fundo + r - 0.001, m.z_furo);
         assert!(f.toque(FormaId::Tambor, sobre, r, 0.0).profundidade < -1.0);
-        let ao_lado = sobre - DVec3::Z * (furo.raio_m + 0.02);
+        let z_lado = config.captura.furo.z_m - furo.raio_m - 0.02;
+        let perfil = config.camara.perfil_frontal;
+        let normal = DVec3::new(0.0, 1.0, perfil.inclinacao_em(z_lado)).normalize_or_zero();
+        let ao_lado = m.centro + DVec3::new(0.0, -perfil.raio_em(z_lado), z_lado) + normal * (r - 0.001);
         let t = f.toque(FormaId::Tambor, ao_lado, r, 0.0);
         assert!((t.profundidade - 0.001).abs() < 1e-9 && t.normal.y > 0.999);
         // A bola que entra no furo encostada na aresta: a aresta do tubo dá a mesma profundidade
@@ -1350,6 +1477,33 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "diagnóstico após o sorteio completo"]
+    fn diagnostico_repouso_apos_sorteio() {
+        let mut g = Globe::novo_sorteio(carregar_config(), true);
+        let dt = g.config.passo_s();
+        while g.tempo < 150.0 && !g.ciclo.as_ref().unwrap().concluido() { g.passo(dt); }
+        assert!(g.ciclo.as_ref().unwrap().concluido());
+        let inicio = std::time::Instant::now();
+        for _ in 0..(10.0 / dt) as usize { g.passo(dt); }
+        let dormindo = g.scene.balls.iter().filter(|b| b.kin.is_sleeping).count();
+        println!("após 10 s: {dormindo} bolas dormindo; {:.2} s decorridos", inicio.elapsed().as_secs_f64());
+        assert!(dormindo > 0, "nenhuma bola entrou em repouso");
+    }
+
+    #[test]
+    fn sorteio_so_permite_repouso_depois_de_terminar() {
+        let config = carregar_config();
+        let mut globo = Globe::vazio(config, 1);
+        globo.ciclo = Some(CicloSorteio::novo(globo.config.ciclo.clone(), false));
+        let dt = globo.config.passo_s();
+        globo.passo(dt);
+        assert!(!globo.scene.allow_sleep);
+        globo.ciclo.as_mut().unwrap().estado = EstadoSorteio::Finished;
+        globo.passo(dt);
+        assert!(globo.scene.allow_sleep);
+    }
+
+    #[test]
     fn globo_bola_assenta_no_fundo_do_tambor() {
         let mut config = carregar_config();
         config.roda_de_pas.rpm = 0.0;
@@ -1370,10 +1524,12 @@ mod tests {
             }
         }
         let b = &globo.scene.balls[0];
-        let fundo = m.y_fundo + p.radius;
+        // Com o perfil inclinado, a bola escoa até o furo e apoia na gaveta fechada.
+        let fundo = m.y_gaveta + p.radius;
         println!("y {:.5} (fundo {:.5}), penetração {:.3} mm, v {:.4}", b.kin.pos.y, fundo, penetracao, b.kin.vel.length());
         assert!(penetracao <= 1.0, "a bola entrou {penetracao:.3} mm na parede");
         assert!((b.kin.pos.y - fundo).abs() < 0.003, "a bola não assentou no fundo");
+        assert!((b.kin.pos.z - m.z_furo).abs() < globo.config.captura.furo.raio_m);
         assert!(b.kin.vel.length() < 0.01, "a bola não parou");
     }
 
@@ -1551,12 +1707,12 @@ mod tests {
         }
         let (m1, m2) = (e_1 / n_1.max(1) as f64, e_2 / n_2.max(1) as f64);
         let acima = soma_acima / n_acima.max(1) as f64;
-        println!("fora {fora}; energia cinética média 10–20 s {m1:.4} J, 20–30 s {m2:.4} J; acima do centro {:.0}%", 100.0 * acima);
+        println!("fora {fora}; energia cinética média 10–20 s {m1:.4} J, 20–30 s {m2:.4} J; acima do centro {:.2}%", 100.0 * acima);
         assert_eq!(fora, 0, "bola saiu da câmara");
         assert!(m1 > 1e-3 && m2 > 1e-3, "os rotores não movem as bolas");
         assert!((m2 - m1).abs() / m1 < 0.20, "a energia cinética não ficou num patamar");
         // No vídeo da Caixa as bolas ocupam o globo inteiro durante a mistura.
-        assert!(acima > 0.15, "só {:.0}% das bolas acima do centro: a mistura não levanta as bolas", 100.0 * acima);
+        assert!(acima > 0.15, "só {:.2}% das bolas acima do centro: a mistura não levanta as bolas", 100.0 * acima);
     }
 
     #[test]
@@ -1682,6 +1838,12 @@ mod tests {
         let m = config.medidas();
         let p = CANONICAL_LOTTERY_DRAW;
         let mut globo = Globe::vazio(config, 5);
+        // Teste isolado da gaveta: o monte é reposicionado artificialmente sobre o furo.
+        // Uma pá parada nessa posição pode sustentar o monte, sem ser defeito da captura.
+        // O teste de sorteio completo cobre a alimentação real, com os rotores presentes.
+        for indice in [ROTOR_RODA, ROTOR_AGITADOR] {
+            globo.scene.fronteiras.rotores[indice].formas.clear();
+        }
         // Cinco bolas amontoadas sobre o furo.
         for (k, (dx, dy, dz)) in [(0.0, 0.03, 0.0), (0.056, 0.035, 0.0), (-0.056, 0.035, 0.0), (0.0, 0.035, -0.058), (0.02, 0.09, -0.02)]
             .into_iter()

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800">
+<rect width="1200" height="800" fill="#fff"/>
+<g font-family="sans-serif" fill="#172333">
+<text x="44" y="48" font-size="27" font-weight="bold">Estudo 2D · pá na extremidade da haste</text>
+<text x="44" y="78" font-size="16">Esquema preliminar: desenho do mantenedor e configuração atual. Não é medição nem desenho de fabricação.</text>
+<text x="62" y="125" font-size="19" font-weight="bold">Vista da pá · interpretação do esboço</text>
+<text x="650" y="125" font-size="19" font-weight="bold">Posição no conjunto · vista esquemática</text>
+</g>
+<!-- A face central e as abas são apenas uma interpretação visual da imagem fornecida. -->
+<g stroke="#1e3550" stroke-width="3" stroke-linejoin="round">
+<path d="M135 224 L186 230 L186 419 L153 410 Z" fill="#dceef1"/>
+<rect x="186" y="230" width="249" height="189" fill="#c9aa83"/>
+<path d="M435 230 L488 224 L467 409 L435 419 Z" fill="#dceef1"/>
+<circle cx="316" cy="249" r="10" fill="#1e3550"/>
+<path d="M316 249 L504 342" fill="none" stroke-width="8"/>
+<circle cx="895" cy="390" r="208" fill="none" stroke="#8298a3" stroke-width="4"/>
+<circle cx="895" cy="390" r="43" fill="#c9aa83"/>
+<path d="M895 347 L895 200 M857 412 L716 494 M933 412 L1074 494" fill="none" stroke-width="7"/>
+<path d="M692 470 Q685 506 720 530 L730 519 L707 468 Z" fill="#dceef1"/>
+</g>
+<g stroke="#a84c28" stroke-width="2" fill="none">
+<path d="M186 458 V482 M435 458 V482 M186 470 H435"/>
+<path d="M186 470 l9 -5 m-9 5 l9 5 M435 470 l-9 -5 m9 5 l-9 5"/>
+<path d="M934 180 H1140 M1105 182 V598 M1097 182 H1113 M1097 598 H1113"/>
+</g>
+<g font-family="sans-serif" fill="#172333" font-size="16">
+<text x="220" y="505">Face central: 120 mm no JSON atual*</text>
+<text x="1050" y="397" transform="rotate(-90 1050 397)">Esfera nominal: 700 mm**</text>
+<text x="70" y="563">Abas laterais: abertura inicial de 10° estimada na projeção do esboço, não medida 3D.</text>
+<text x="70" y="594">O JSON atual usa face 120 × 120 mm, espessura 4 mm e abas de 30 mm.</text>
+<text x="70" y="625">* Valores de projeto, sem validação por foto. Posição da haste e profundidade são hipóteses.</text>
+<text x="70" y="656">** Fabricante não esclarece se o diâmetro é interno ou externo; círculos são esquemáticos.</text>
+<text x="70" y="700">Próximo passo: medir pontos nas fotos com perspectiva e variantes identificadas; conferir contra o vídeo.</text>
+<text x="70" y="730">Fonte local: esboço enviado pelo mantenedor em 17/11/2026 e assets/sorteio/globo_stresa.json.</text>
+</g>
+</svg>

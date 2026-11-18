@@ -18,3 +18,21 @@ As dez fotos que o mantenedor enviou em 16/11/2026 para medir o globo e ajustar 
 | `10-stresa-branca-lateral-interior-melhor.webp` | versão branca de lado, mais nítida que a 06 | (indicada pelo mantenedor como uma das melhores para o lado e o interior) | forma das 4 pás, hastes, cubo, posição da saída sob o aro |
 
 As origens "não identificadas" foram descritas pelo que se vê na foto; o mantenedor sabe de onde veio cada uma, se for preciso citar.
+
+## Referências acrescentadas na F6b
+
+Os arquivos `11` a `14` mostram a versão da Caixa: saída, rampas, tubos, vista lateral e conjunto de máquinas. Os arquivos `15` a `23` são quadros do vídeo da Mega da Virada 2025, incluindo carga, mistura e captura. Não pressupor que cada versão fotografada tenha a mesma geometria.
+
+| Arquivo | Origem e uso |
+|---|---|
+| `24-esboco-pa-do-mantenedor.png` | Desenho do mantenedor, recebido em 17/11/2026: face da pá na extremidade da haste e abas laterais. Sem cotas ou escala. |
+| `25-caixa-globo-tubos-lateral.png` | Imagem da transmissão enviada pelo mantenedor em 17/11/2026: vista lateral do globo e tubos. |
+| `26-caixa-hastes-vista-frontal.png` | Imagem da transmissão enviada pelo mantenedor em 17/11/2026: vista frontal das hastes e do cubo. |
+| `27-ilustracao-ia-projeto-cad-stresa.png` | Ilustração gerada por IA, enviada pelo mantenedor: sugestão de vistas e cotas, não fotografia, CAD editável ou fonte independente de medidas. Ver avaliação no arquivo 02. |
+| `28-correcao-orientacao-pa-mantenedor.png` | Captura do modelo com a correção indicada pelo mantenedor: a face da pá deve apontar na direção da seta amarela, tangencial ao giro. |
+
+Referências 29–33: comparação enviada pelo mantenedor, com contornos vermelhos das pás traseiras, vista lateral do modelo rejeitado, esboço do perfil da base central e marcações do cubo. As hastes e pás dianteiras foram aprovadas; corrigir o conjunto traseiro.
+
+Referências 34–35: mantenedor solicita pás dianteiras rentes à parede e mais próximas da janela, hastes maiores e faces traseiras quase frontais, sem torção artificial para aumentar a mistura.
+
+Referências 36–38: modelo antes da correção de perfil, foto lateral Stresa e esboço do mantenedor. Boca menor que a região da saída; reduzir a folga das pás sem atravessar a parede.

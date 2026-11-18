@@ -226,8 +226,9 @@ impl CicloSorteio {
                 }
             }
             EstadoSorteio::ReleasingBalls => {
-                let vazio = e.bolas_no_reservatorio == 0;
-                if self.no_estado() >= c.atraso_dos_rotores_s && (vazio || self.no_estado() >= c.atraso_dos_rotores_s + 5.0) {
+                // A partida tem atraso próprio: uma bola pode apoiar na pá parada sob um
+                // tubo. Esperar esvaziar antes de girar prolonga justamente essa obstrução.
+                if self.no_estado() >= c.atraso_dos_rotores_s {
                     self.voltas = 0.0;
                     self.voltas_alvo = c.voltas_antes_da_primeira;
                     self.mudar(EstadoSorteio::Mixing);

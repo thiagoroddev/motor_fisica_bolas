@@ -10,7 +10,7 @@
 //!   e placas) reaproveitadas do `body_contact`. Com giro zero, serve de estrutura fixa.
 //!
 //! Da TASK-RF-031 (DIR-ADR-007-01), para a carga pelos tubos e a saída das bolas:
-//! - `Tambor`: interior de um tambor (faixa cilíndrica à frente, meia esfera atrás e a janela da
+//! - `Tambor`: interior de um tambor (perfil de revolução à frente, meia esfera atrás e a janela da
 //!   frente), com furos verticais na faixa.
 //! - `TuboVertical`: furo cilíndrico de eixo vertical e altura finita. É dono da beira do furo: a
 //!   bola que sai pela ponta encosta na aresta, e a parede vizinha (tambor ou placa) se cala ali.
@@ -177,7 +177,7 @@ impl Rotor {
 }
 
 
-/// Furo de eixo vertical na faixa cilíndrica do tambor.
+/// Furo de eixo vertical na parede do tambor.
 #[derive(Debug, Clone, Copy)]
 pub struct FuroVertical {
     /// Eixo do furo no referencial do tambor (m)
@@ -188,12 +188,13 @@ pub struct FuroVertical {
     pub lado: f64,
 }
 
-/// Interior de um tambor de eixo +z: faixa cilíndrica do centro até a janela em `frente_z` e meia
-/// esfera do mesmo raio atrás do centro.
+/// Interior de um tambor de eixo +z: perfil de revolução até a janela em `frente_z` e meia
+/// esfera atrás do centro.
 #[derive(Debug, Clone)]
 pub struct Tambor {
     pub centro: DVec3,
     pub raio: f64,
+    pub perfil: PerfilFrontal,
     /// Posição axial da janela plana da frente (m)
     pub frente_z: f64,
     /// Velocidade angular da parede de trás, em torno de +z (rad/s); zero se é fixa
@@ -202,11 +203,66 @@ pub struct Tambor {
     pub material: SurfaceMaterial,
 }
 
+/// Meridiana frontal: três pontos (z, raio), com o maior raio junto à saída.
+/// Os dois trechos são superfícies de revolução; a normal inclui a inclinação axial.
+#[derive(Debug, Clone, Copy, serde::Deserialize)]
+pub struct PerfilFrontal {
+    pub pontos: [[f64; 2]; 3],
+}
+
+impl PerfilFrontal {
+    pub fn raio_em(&self, z: f64) -> f64 {
+        let i = usize::from(z > self.pontos[1][0]);
+        let [za, ra] = self.pontos[i];
+        let [zb, rb] = self.pontos[i + 1];
+        ra + (rb - ra) * ((z - za) / (zb - za)).clamp(0.0, 1.0)
+    }
+
+    pub fn inclinacao_em(&self, z: f64) -> f64 {
+        let i = usize::from(z > self.pontos[1][0]);
+        (self.pontos[i + 1][1] - self.pontos[i][1]) / (self.pontos[i + 1][0] - self.pontos[i][0])
+    }
+
+    fn mais_proximo(&self, raio: f64, z: f64) -> (f64, f64) {
+        let mut melhor = (0.0, 0.0);
+        let mut distancia = f64::INFINITY;
+        for trecho in self.pontos.windows(2) {
+            let ([za, ra], [zb, rb]) = (trecho[0], trecho[1]);
+            let (dz, dr) = (zb - za, rb - ra);
+            let t = (((z - za) * dz + (raio - ra) * dr) / (dz * dz + dr * dr)).clamp(0.0, 1.0);
+            let p = (ra + t * dr, za + t * dz);
+            let d = (p.0 - raio).powi(2) + (p.1 - z).powi(2);
+            if d < distancia { distancia = d; melhor = p; }
+        }
+        melhor
+    }
+}
+
 impl Tambor {
     /// Parede curva (faixa e meia esfera). Cala-se nos furos e para a bola cujo centro já passou
     /// da parede (ela está num tubo ou na saída).
     pub fn toque_parede(&self, bola: DVec3, raio_bola: f64) -> Toque {
         let d = bola - self.centro;
+        if d.z >= 0.0 {
+            let radial = d.x.hypot(d.y);
+            if radial > self.perfil.raio_em(d.z) { return toque_nulo(self.material); }
+            let direcao = if radial > 1e-12 { DVec3::new(d.x / radial, d.y / radial, 0.0) } else { -DVec3::Y };
+            let (r, z) = self.perfil.mais_proximo(radial, d.z);
+            let local = direcao * r + DVec3::Z * z;
+            for f in &self.furos {
+                if local.y * f.lado > 0.0 && (local.x - f.x).hypot(local.z - f.z) < f.raio {
+                    return toque_nulo(self.material);
+                }
+            }
+            let v = d - local;
+            let distancia = v.length();
+            return Toque {
+                normal: if distancia > 1e-12 { v * (1.0 / distancia) } else { -direcao },
+                profundidade: raio_bola - distancia,
+                ponto: self.centro + local,
+                velocidade: DVec3::ZERO, giro: DVec3::ZERO, material: self.material,
+            };
+        }
         let (base, radial) = if d.z >= 0.0 {
             (DVec3::new(0.0, 0.0, d.z), DVec3::new(d.x, d.y, 0.0))
         } else {
@@ -245,7 +301,7 @@ impl Tambor {
     /// Janela plana da frente; só vale para a bola dentro do raio do tambor.
     pub fn toque_frente(&self, bola: DVec3, raio_bola: f64) -> Toque {
         let d = bola - self.centro;
-        if d.x.hypot(d.y) > self.raio {
+        if d.x.hypot(d.y) > self.perfil.raio_em(self.frente_z) {
             return toque_nulo(self.material);
         }
         let altura = self.frente_z - d.z;
@@ -282,15 +338,20 @@ pub enum Limite {
     Fixo(f64),
     /// Altura da parede: `centro_y + sinal * raiz(raio² - (x - centro_x)²)`
     Parede { centro_x: f64, centro_y: f64, raio: f64, sinal: f64 },
+    Perfil { centro: DVec3, perfil: PerfilFrontal, sinal: f64 },
 }
 
 impl Limite {
-    fn altura(&self, x: f64) -> f64 {
+    fn altura(&self, x: f64, z: f64) -> f64 {
         match *self {
             Limite::Fixo(y) => y,
             Limite::Parede { centro_x, centro_y, raio, sinal } => {
                 let dx = x - centro_x;
                 centro_y + sinal * (raio * raio - dx * dx).max(0.0).sqrt()
+            }
+            Limite::Perfil { centro, perfil, sinal } => {
+                let r = perfil.raio_em(z - centro.z);
+                centro.y + sinal * (r * r - (x - centro.x).powi(2)).max(0.0).sqrt()
             }
         }
     }
@@ -337,7 +398,7 @@ impl TuboVertical {
         }
         let (ux, uz) = (dx / d, dz / d);
         let (px, pz) = (ax + ux * self.raio, az + uz * self.raio);
-        let (y_base, y_topo) = (self.base.altura(px) + desloc.y, self.topo.altura(px) + desloc.y);
+        let (y_base, y_topo) = (self.base.altura(px, pz) + desloc.y, self.topo.altura(px, pz) + desloc.y);
         if y_topo <= y_base {
             return toque_nulo(self.material);
         }
@@ -375,7 +436,8 @@ impl TuboVertical {
         }
         let px = if d > 1e-9 { ax + dx / d * self.raio } else { ax };
         let y = bola.y - movel.deslocamento.y;
-        y > self.base.altura(px) - folga && y < self.topo.altura(px) + folga
+        let pz = if d > 1e-9 { az + dz / d * self.raio } else { az };
+        y > self.base.altura(px, pz) - folga && y < self.topo.altura(px, pz) + folga
     }
 }
 
