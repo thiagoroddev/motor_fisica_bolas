@@ -432,7 +432,9 @@ impl GlobeConfig {
         }];
         for k in 0..pas.quantidade {
             let fi = k as f64 * tau / pas.quantidade as f64;
-            formas_roda.push(self.placa_da_pa((r_pa, pas.faixa.z_frente_m), (r_pa, 0.0), pas.faixa.altura_m, fi, acrilico));
+            if pas.faixa.altura_m > 0.0 && pas.faixa.z_frente_m > 0.0 {
+                formas_roda.push(self.placa_da_pa((r_pa, pas.faixa.z_frente_m), (r_pa, 0.0), pas.faixa.altura_m, fi, acrilico));
+            }
             for t in &pas.trechos_da_calota {
                 let (a, b) = (t.de_graus.to_radians(), t.ate_graus.to_radians());
                 formas_roda.push(self.placa_da_pa(
@@ -635,9 +637,10 @@ impl GlobeConfig {
         gaveta.furo = Some((c.x, m.z_canal, cap.gaveta.raio_bolso_m));
         gaveta.movel_do_furo = Some(MOVEL_GAVETA);
         gaveta.movel_da_face = Some(MOVEL_GAVETA);
-        let mut teto = placa("teto da gaveta", m.y_gaveta, -1.0, (-borda, borda), (m.z_furo - borda, m.z_canal + borda), ZONA_SAIDA);
+        let (z_min_cap, z_max_cap) = (m.z_canal.min(m.z_furo) - borda, m.z_canal.max(m.z_furo) + borda);
+        let mut teto = placa("teto da gaveta", m.y_gaveta, -1.0, (-borda, borda), (z_min_cap, z_max_cap), ZONA_SAIDA);
         teto.furo = Some((c.x, m.z_furo, cap.furo.raio_m));
-        let mut piso = placa("piso da gaveta", m.y_piso, 1.0, (-borda, borda), (m.z_furo - borda, m.z_canal + borda), ZONA_SAIDA);
+        let mut piso = placa("piso da gaveta", m.y_piso, 1.0, (-borda, borda), (z_min_cap, z_max_cap), ZONA_SAIDA);
         piso.furo = Some((c.x, m.z_canal, cap.canal.raio_m));
         let alcance = cap.canal.raio_m + 0.006;
         let mut comporta = placa("comporta", m.y_mesa, 1.0, (-alcance, alcance), (m.z_canal - alcance, m.z_canal + alcance), ZONA_SAIDA);
@@ -692,7 +695,7 @@ impl GlobeConfig {
         }
         let raio_bola = CANONICAL_LOTTERY_DRAW.radius;
         if pos.y >= m.y_piso - 0.002 {
-            let no_vao = d.x.abs() <= 0.04 && pos.z >= m.z_furo - 0.04 && pos.z <= m.z_canal + 0.04;
+            let no_vao = d.x.abs() <= 0.04 && pos.z >= m.z_canal.min(m.z_furo) - 0.04 && pos.z <= m.z_canal.max(m.z_furo) + 0.04;
             return if no_vao { Lugar::Captura } else { Lugar::Fora };
         }
         if pos.y >= m.y_mesa {
@@ -1321,13 +1324,20 @@ mod tests {
         let tambor = f.tambor.as_ref().unwrap();
         let perfil = config.camara.perfil_frontal;
         let z_saida = config.captura.furo.z_m;
-        assert!(perfil.raio_em(z_saida) > perfil.raio_em(config.camara.comprimento_faixa_m) + 0.015);
-        for z in [0.08, 0.25] {
+        assert!(config.reservatorio.z_m > 0.0 && z_saida > 0.0, "tubos e furo devem ficar à frente da divisão traseira");
+        assert!(perfil.raio_em(z_saida) > perfil.raio_em(0.0) + 0.004);
+        assert!(perfil.raio_em(z_saida) > perfil.raio_em(config.camara.comprimento_faixa_m) + 0.030);
+        // Perfil suave de taça sem vinco no pico nem rampa reta de inclinação constante.
+        let salto_pico = (perfil.inclinacao_em(z_saida - 1e-4) - perfil.inclinacao_em(z_saida + 1e-4)).abs();
+        assert!(salto_pico < 0.01, "vinco brusco no maior diâmetro: salto de inclinação {salto_pico}");
+        let curvatura_frente = (perfil.inclinacao_em(z_saida + 0.04) - perfil.inclinacao_em(config.camara.comprimento_faixa_m - 0.02)).abs();
+        assert!(curvatura_frente > 0.10, "rampa frontal reta sem curvatura de taça: {curvatura_frente}");
+        for z in [0.0005, 0.15, 0.25] {
             // Fora do recorte da saída: a normal deve conduzir para o maior raio.
             let p = config.centro() + DVec3::new(0.0, -perfil.raio_em(z) + 0.02, z);
             let t = tambor.toque_parede(p, 0.025);
             assert!(t.normal.y > 0.9 && t.profundidade > 0.0);
-            assert!(t.normal.z * (z_saida - z) > 0.0, "normal aponta para longe da saída");
+            assert!(t.normal.z * (z_saida - z) > 0.0, "normal em z={z} aponta para longe da saída ({:?})", t.normal);
             assert!((t.ponto.y - config.centro().y).abs() <= perfil.raio_em(t.ponto.z - config.centro().z) + 1e-9);
         }
     }
@@ -1389,6 +1399,7 @@ mod tests {
         // cruza por elas no sentido contrário.
         let roda = &f.rotores[ROTOR_RODA];
         let (mut maior_folga, mut menor_folga, mut menor_distancia): (f64, f64, f64) = (0.0, 1.0, 1.0);
+        let mut frente_roda = f64::NEG_INFINITY;
         for forma in roda.formas.iter().filter(|s| s.name == "pa") {
             for i in 0..=10 {
                 for j in 0..=10 {
@@ -1399,18 +1410,37 @@ mod tests {
                     );
                     let p = forma.center + forma.rotation.mul_vec3(local);
                     let (raio, z) = (p.x.hypot(p.y), p.z);
-                    let parede = if z >= 0.0 { m.raio - raio } else { m.raio - raio.hypot(z) };
+                    let parede = if z >= 0.0 { config.camara.perfil_frontal.raio_em(z) - raio } else { m.raio - raio.hypot(z) };
                     menor_folga = menor_folga.min(parede - forma.rounding);
                     if i == 0 {
                         maior_folga = maior_folga.max(parede - forma.rounding);
                     }
                     menor_distancia = menor_distancia.min(distancia_a_haste(h, raio, z) - forma.rounding - h.raio_m);
+                    frente_roda = frente_roda.max(z + forma.rounding);
                 }
             }
-            // A pá termina antes da asa.
-            let frente = forma.center.z + forma.half_extents.z.abs() + forma.rounding;
-            assert!(frente < h.ponta_z_m - 0.03, "a pá chega a z = {frente:.3}, perto da asa");
         }
+        let (mut tras_asa, mut frente_asa) = (f64::INFINITY, f64::NEG_INFINITY);
+        for forma in agitador.formas.iter().filter(|s| s.name == "asa") {
+            for sy in [-1.0, 1.0] {
+                for sz in [-1.0, 1.0] {
+                    let p = forma.center + forma.rotation.mul_vec3(DVec3::new(0.0, sy * forma.half_extents.y, sz * forma.half_extents.z));
+                    tras_asa = tras_asa.min(p.z - forma.rounding);
+                    frente_asa = frente_asa.max(p.z + forma.rounding);
+                }
+            }
+        }
+        let z_centro = config.captura.furo.z_m;
+        let r_furo = config.captura.furo.raio_m;
+        assert!(frente_roda < z_centro - r_furo, "hélices traseiras alcançam o furo de saída: frente={frente_roda:.3}, furo={z_centro:.3}");
+        assert!(tras_asa > z_centro + r_furo, "pás das hastes alcançam o furo de saída: tras={tras_asa:.3}, furo={z_centro:.3}");
+        let z_tubos = config.reservatorio.z_m;
+        let r_tubo = config.reservatorio.raio_interno_m;
+        assert!(frente_roda < z_tubos - r_tubo, "hélices traseiras passam sob os tubos: frente={frente_roda:.3}, tubos={z_tubos:.3}");
+        assert!(tras_asa > z_tubos + r_tubo + 0.008, "pás das hastes passam sob os tubos: tras={tras_asa:.3}, frente_tubo={:.3}", z_tubos + r_tubo);
+        let vao_central = tras_asa - frente_roda;
+        assert!(vao_central > 2.0 * bola && vao_central < 4.0 * bola, "vão livre entre pás ({vao_central:.3} m) fora da faixa para abrigar o furo sem sobreposição");
+        assert!(frente_asa < m.frente_z - 0.030, "pás das hastes próximas demais da boca: frente={frente_asa:.3}, boca={:.3}", m.frente_z);
         println!(
             "pás: folga na parede de {:.1} a {:.1} mm; distância mínima à haste {:.1} mm",
             menor_folga * 1e3,
@@ -1450,12 +1480,12 @@ mod tests {
         // Sobre o furo, a parede do tambor se cala; fora dele, apoia a bola.
         let sobre = DVec3::new(m.centro.x, m.y_fundo + r - 0.001, m.z_furo);
         assert!(f.toque(FormaId::Tambor, sobre, r, 0.0).profundidade < -1.0);
-        let z_lado = config.captura.furo.z_m - furo.raio_m - 0.02;
+        let z_lado = config.captura.furo.z_m + furo.raio_m + 0.02;
         let perfil = config.camara.perfil_frontal;
         let normal = DVec3::new(0.0, 1.0, perfil.inclinacao_em(z_lado)).normalize_or_zero();
         let ao_lado = m.centro + DVec3::new(0.0, -perfil.raio_em(z_lado), z_lado) + normal * (r - 0.001);
         let t = f.toque(FormaId::Tambor, ao_lado, r, 0.0);
-        assert!((t.profundidade - 0.001).abs() < 1e-9 && t.normal.y > 0.999);
+        assert!((t.profundidade - 0.001).abs() < 5e-6 && t.normal.dot(normal) > 0.999);
         // A bola que entra no furo encostada na aresta: a aresta do tubo dá a mesma profundidade
         // que a parede dele logo abaixo.
         let deslocada = furo.raio_m - r + 0.0005;

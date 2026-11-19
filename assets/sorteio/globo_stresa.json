@@ -11,8 +11,9 @@
     "raio_interno_m": 0.345,
     "espessura_parede_m": 0.006,
     "comprimento_faixa_m": 0.27,
+    "z_divisao_m": -0.058,
     "parede_de_tras_gira": false,
-    "origem": "Perfil estimado conforme desenho do mantenedor: calota traseira de raio 345 mm; frente com raio 345 mm na emenda, máximo 350 mm no plano da saída (z 195 mm), boca de raio 330 mm. Dois trechos de revolução substituem a faixa cilíndrica para gerar declive para a saída. Valores de projeto, não cotas oficiais.",
+    "origem": "Perfil suave de taça deitada: calota traseira de raio 345 mm com junção/divisão das duas partes em z = -58 mm (deixando a metade frontal de 328 mm maior que a traseira de 242 mm e atrás das saídas dos tubos em z = 28 mm); ponto mais baixo/largo em z = 52 mm (raio 352 mm, alinhado ao furo inferior na zona livre entre as 4 pás traseiras e as 3 pás das hastes) e curva contínua até a boca frontal de raio 312 mm (z = 270 mm). Valores de projeto, não cotas oficiais.",
     "perfil_frontal": {
       "pontos": [
         [
@@ -20,21 +21,21 @@
           0.345
         ],
         [
-          0.195,
-          0.35
+          0.052,
+          0.352
         ],
         [
           0.27,
-          0.33
+          0.312
         ]
       ]
     }
   },
   "aro": {
-    "raio_interno_m": 0.306,
-    "raio_externo_m": 0.336,
+    "raio_interno_m": 0.288,
+    "raio_externo_m": 0.318,
     "profundidade_m": 0.012,
-    "origem": "Aro adaptado à boca reduzida: abertura de raio 306 mm e raio externo 336 mm. Hipótese visual, não medida oficial."
+    "origem": "Aro adaptado à boca da taça: abertura de raio 288 mm e raio externo 318 mm. Hipótese visual, não medida oficial."
   },
   "roda_de_pas": {
     "rpm": 57,
@@ -97,11 +98,11 @@
         }
       ],
       "faixa": {
-        "z_frente_m": 0.058,
-        "altura_m": 0.065
+        "z_frente_m": 0.017,
+        "altura_m": 0.066
       }
     },
-    "origem": "Pás curvas rente à calota. Inclinação agora significa torção em relação à face meridional, quase frontal: 5 graus, a pedido do mantenedor. Não confundir com o parâmetro anterior medido a partir da orientação de aresta. Contatos aproximados em trechos de 8 graus."
+    "origem": "Pás curvas rente à calota que passam por cima da divisão (z = -52 mm) e sobram ~72 mm além dela (terminando em z = +20 mm, antes do furo inferior de saída em z = +52 mm). Inclinação de 5 graus em relação à face meridional."
   },
   "agitador": {
     "rpm": 57,
@@ -115,41 +116,41 @@
     "hastes": {
       "quantidade": 3,
       "raio_m": 0.004,
-      "base_raio_m": 0.03,
+      "base_raio_m": 0.026,
       "base_z_m": -0.25,
-      "ponta_raio_m": 0.346,
-      "ponta_z_m": 0.195
+      "ponta_raio_m": 0.339,
+      "ponta_z_m": 0.145
     },
     "asa": {
-      "raio_m": 0.346,
-      "largura_m": 0.12,
-      "comprimento_m": 0.12,
+      "raio_m": 0.339,
+      "largura_m": 0.116,
+      "comprimento_m": 0.116,
       "espessura_m": 0.004,
       "abas_altura_m": 0.03,
       "abas_abertura_graus": 10
     },
-    "origem": "Pás dianteiras acompanham o perfil frontal em duas faces, com linha-base 4 mm abaixo da parede; espessura de 4 mm e corda tangencial de 120 mm. Haste fixada em raio 346 mm/z195 mm. Aproximações físicas por caixas arredondadas, malha visual deformada pelo mesmo perfil; conferir folgas na validação."
+    "origem": "Pás dianteiras posicionadas na metade frontal (z = 87 a 203 mm), deixando a zona central (z = +20 a +87 mm) livre para os tubos superiores (z = +49 mm) e o furo inferior (z = +52 mm) sem nenhuma pá passando por cima ou por baixo; suporte da haste baixo e chanfrado em rampa."
   },
   "reservatorio": {
     "tubos": 10,
     "passo_m": 0.062,
     "raio_interno_m": 0.0285,
-    "z_m": 0.098,
+    "z_m": 0.049,
     "trava_acima_do_centro_m": 0.405,
     "altura_m": 0.36,
     "folga_entre_bolas_m": 0.0015,
-    "origem": "10 tubos lado a lado, um por final de número (1 a 9 e 0, da esquerda para a direita), com 6 bolas cada, a menor embaixo (quadro 15 do vídeo). Passo de ~62 mm e régua das travas ~60 mm acima do aro, medidos pela bola de 50 mm."
+    "origem": "10 tubos lado a lado no topo da metade frontal (z = 49 mm, na zona livre entre as 4 pás traseiras e as 3 pás dianteiras, e à frente da divisão em z = -58 mm), um por final de número (1 a 9 e 0, da esquerda para a direita), com 6 bolas cada."
   },
   "captura": {
     "furo": {
-      "z_m": 0.195,
+      "z_m": 0.052,
       "raio_m": 0.031,
       "altura_m": 0.012
     },
     "gaveta": {
       "raio_bolso_m": 0.0285,
       "altura_m": 0.052,
-      "curso_m": 0.066,
+      "curso_m": 0.06,
       "velocidade_m_s": 0.25
     },
     "canal": {

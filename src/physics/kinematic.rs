@@ -212,29 +212,54 @@ pub struct PerfilFrontal {
 
 impl PerfilFrontal {
     pub fn raio_em(&self, z: f64) -> f64 {
-        let i = usize::from(z > self.pontos[1][0]);
-        let [za, ra] = self.pontos[i];
-        let [zb, rb] = self.pontos[i + 1];
-        ra + (rb - ra) * ((z - za) / (zb - za)).clamp(0.0, 1.0)
+        let ([z0, r0], [zp, rp], [zb, rb]) = (self.pontos[0], self.pontos[1], self.pontos[2]);
+        if z <= zp {
+            let dz = (zp - z0).max(1e-9);
+            let u = ((z - z0) / dz).clamp(0.0, 1.0);
+            rp - (rp - r0) * (1.0 - u).powi(2)
+        } else {
+            let dz = (zb - zp).max(1e-9);
+            let v = ((z - zp) / dz).clamp(0.0, 1.0);
+            rp - (rp - rb) * v.powi(2)
+        }
     }
 
     pub fn inclinacao_em(&self, z: f64) -> f64 {
-        let i = usize::from(z > self.pontos[1][0]);
-        (self.pontos[i + 1][1] - self.pontos[i][1]) / (self.pontos[i + 1][0] - self.pontos[i][0])
+        let ([z0, r0], [zp, rp], [zb, rb]) = (self.pontos[0], self.pontos[1], self.pontos[2]);
+        if z <= zp {
+            let dz = (zp - z0).max(1e-9);
+            let u = ((z - z0) / dz).clamp(0.0, 1.0);
+            2.0 * (rp - r0) * (1.0 - u) / dz
+        } else {
+            let dz = (zb - zp).max(1e-9);
+            let v = ((z - zp) / dz).clamp(0.0, 1.0);
+            -2.0 * (rp - rb) * v / dz
+        }
+    }
+
+    fn curvatura_em(&self, z: f64) -> f64 {
+        let ([z0, r0], [zp, rp], [zb, rb]) = (self.pontos[0], self.pontos[1], self.pontos[2]);
+        if z <= zp {
+            let dz = (zp - z0).max(1e-9);
+            -2.0 * (rp - r0) / (dz * dz)
+        } else {
+            let dz = (zb - zp).max(1e-9);
+            -2.0 * (rp - rb) / (dz * dz)
+        }
     }
 
     fn mais_proximo(&self, raio: f64, z: f64) -> (f64, f64) {
-        let mut melhor = (0.0, 0.0);
-        let mut distancia = f64::INFINITY;
-        for trecho in self.pontos.windows(2) {
-            let ([za, ra], [zb, rb]) = (trecho[0], trecho[1]);
-            let (dz, dr) = (zb - za, rb - ra);
-            let t = (((z - za) * dz + (raio - ra) * dr) / (dz * dz + dr * dr)).clamp(0.0, 1.0);
-            let p = (ra + t * dr, za + t * dz);
-            let d = (p.0 - raio).powi(2) + (p.1 - z).powi(2);
-            if d < distancia { distancia = d; melhor = p; }
+        let (z0, zb) = (self.pontos[0][0], self.pontos[2][0]);
+        let mut zc = z.clamp(z0, zb);
+        for _ in 0..4 {
+            let r = self.raio_em(zc);
+            let dr = self.inclinacao_em(zc);
+            let d2r = self.curvatura_em(zc);
+            let grad = (r - raio) * dr + (zc - z);
+            let hess = (1.0 + dr * dr + (r - raio) * d2r).max(0.5);
+            zc = (zc - grad / hess).clamp(z0, zb);
         }
-        melhor
+        (self.raio_em(zc), zc)
     }
 }
 
