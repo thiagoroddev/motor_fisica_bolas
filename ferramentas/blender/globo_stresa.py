@@ -655,29 +655,20 @@ def montar(cfg):
     bm_bocal_furo = bucha_contornada_no_globo(c.x, z_furo, r_furo, r_furo + 0.005, 0.016, 0.002, y_casca_inferior, c, 32)
     bm_anel_furo = anel(r_furo - 0.001, r_furo + 0.004, -0.0015, 0.0015, Vector((0, 0, 0)), 36)
     bm_anel_furo.transform(Matrix.Translation(B(c.x, y_fundo + 0.001, z_furo)) @ Matrix.Rotation(math.pi / 2, 4, "X"))
+    # Bocal transparente do furo de saída no fundo do globo
     partes = [
         objeto("bocal_furo", bm_bocal_furo, acrilico_peca, centro),
         objeto("anel_furo", bm_anel_furo, borda_acrilico, centro),
-        objeto("bloco", caixa_json((c.x - 0.042, y_piso - 0.010, z_furo - r_furo - 0.005), (c.x + 0.042, y_fundo + 0.003, z_furo + r_furo + 0.008)), acrilico, centro, liso=False),
-        objeto("canal", cilindro(cap["canal"]["raio_m"] + 0.004, B(c.x, y_mesa, z_furo), B(c.x, y_piso - 0.010, z_furo), 32, tampas=False), acrilico_peca, centro),
     ]
-    for lado in (-1, 1):
-        x = c.x + lado * 0.054
-        y_casca_inf = c.y - math.sqrt(max(0.0, (raio_em(cap["furo"]["z_m"]) + esp) ** 2 - (x - c.x) ** 2))
-        partes.append(objeto(f"alavanca_{lado}", caixa_json((x - 0.008, y_piso - 0.010, z_furo - 0.015), (x + 0.008, y_casca_inf + 0.003, z_furo + 0.015)), branco, centro, liso=False))
-        partes.append(objeto(f"pino_{lado}", cilindro(0.009, B(x - 0.011, y_piso + 0.01, z_furo), B(x + 0.011, y_piso + 0.01, z_furo), 20), branco, centro))
     juntar("captura", partes, centro)
     origem_gaveta = B(c.x, y_piso, z_furo)
-    bolso = cap["gaveta"]["raio_bolso_m"]
-    partes = [
-        objeto("bolso", cilindro(bolso + 0.003, B(c.x, y_piso, z_furo), B(c.x, y_gaveta, z_furo), 32, tampas=False), acrilico_peca, origem_gaveta),
-        objeto("tampa_da_gaveta", caixa_json((c.x - 0.036, y_gaveta - 0.006, z_furo - r_furo - 0.004), (c.x + 0.036, y_gaveta, z_furo + r_furo + 0.004)), acrilico_peca, origem_gaveta, liso=False),
-        objeto("eixo_da_gaveta", cilindro(0.006, B(c.x - 0.064, y_piso + 0.01, z_furo), B(c.x + 0.064, y_piso + 0.01, z_furo), 12), aco, origem_gaveta),
+    partes_gaveta = [
+        objeto("eixo_da_gaveta", cilindro(0.004, B(c.x - 0.030, y_piso + 0.01, z_furo), B(c.x + 0.030, y_piso + 0.01, z_furo), 12), aco, origem_gaveta),
     ]
-    juntar("gaveta", partes, origem_gaveta)
-    alcance = cap["canal"]["raio_m"] + 0.006
-    origem_comporta = B(c.x, y_mesa, z_canal)
-    objeto("comporta", caixa_json((c.x - alcance, y_mesa - 0.004, z_canal - alcance), (c.x + alcance, y_mesa, z_canal + alcance)), acrilico_peca, origem_comporta, liso=False)
+    juntar("gaveta", partes_gaveta, origem_gaveta)
+    alcance = cap["canal"]["raio_m"] + 0.004
+    origem_comporta = B(c.x, y_fundo - 0.008, z_furo)
+    objeto("comporta", caixa_json((c.x - alcance, y_fundo - 0.012, z_furo - alcance), (c.x + alcance, y_fundo - 0.006, z_furo + alcance)), acrilico_peca, origem_comporta, liso=False)
 
     # Base: caixa transparente com as duas rampas e a bandeja, sob a mesa.
     e = base["espessura_m"]
@@ -693,41 +684,156 @@ def montar(cfg):
         partes.append(objeto(f"lateral_{lado}", caixa_json((x - 0.5 * e, y_mesa - altura, z_canal - 0.5 * vao), (x + 0.5 * e, y_mesa, z_canal + 0.5 * vao)), acrilico_peca, centro, liso=False))
     juntar("base", partes, centro)
 
-    # Mesa, pedestal, pernas e acionamento conectados sem peças flutuando e cobrindo até a frente da boca do globo.
+    # Mesa e pedestal como placa base plana e gabinete limpo sob a mesa (conforme blueprint VISTA FRONTAL, largura 590 mm)
     vis = cfg["visual"]
     ped = vis["pedestal"]
     z_tras = c.z + faixa + 0.08 - ped["profundidade_m"]
     z_caixa_tras = z_canal - 0.5 * vao - e
     z_caixa_frente = z_canal + 0.5 * vao + e
     z_frente_mesa = max(z_caixa_frente + 0.14, c.z + faixa + 0.06)
-    x_esq_caixa = c.x - 0.5 * largura - e
-    x_dir_caixa = c.x + 0.5 * largura + e
+    largura_base_mesa = 0.590
     partes = [
-        objeto("pedestal_de_tras", caixa_json((c.x - 0.5 * ped["largura_m"], 0.0, z_tras), (c.x + 0.5 * ped["largura_m"], y_mesa - 0.012, z_caixa_tras)), escuro, centro, liso=False),
-        objeto("pedestal_de_baixo", caixa_json((c.x - 0.5 * ped["largura_m"], 0.0, z_caixa_tras), (c.x + 0.5 * ped["largura_m"], y_mesa - altura, z_frente_mesa)), escuro, centro, liso=False),
-        objeto("pedestal_lat_esq", caixa_json((c.x - 0.5 * ped["largura_m"], y_mesa - altura, z_caixa_tras), (x_esq_caixa, y_mesa - 0.012, z_frente_mesa)), escuro, centro, liso=False),
-        objeto("pedestal_lat_dir", caixa_json((x_dir_caixa, y_mesa - altura, z_caixa_tras), (c.x + 0.5 * ped["largura_m"], y_mesa - 0.012, z_frente_mesa)), escuro, centro, liso=False),
+        objeto("pedestal_corpo", caixa_json((c.x - 0.5 * largura_base_mesa, 0.0, z_tras), (c.x + 0.5 * largura_base_mesa, y_mesa - 0.015, z_frente_mesa)), escuro, centro, liso=False),
     ]
     juntar("pedestal", partes, centro)
     partes_mesa = [
-        objeto("mesa_tras", caixa_json((c.x - 0.5 * ped["largura_m"], y_mesa - 0.012, z_tras), (c.x + 0.5 * ped["largura_m"], y_mesa, z_caixa_tras)), aluminio, centro, liso=False),
-        objeto("mesa_esq", caixa_json((c.x - 0.5 * ped["largura_m"], y_mesa - 0.012, z_caixa_tras), (x_esq_caixa, y_mesa, z_frente_mesa)), aluminio, centro, liso=False),
-        objeto("mesa_dir", caixa_json((x_dir_caixa, y_mesa - 0.012, z_caixa_tras), (c.x + 0.5 * ped["largura_m"], y_mesa, z_frente_mesa)), aluminio, centro, liso=False),
+        objeto("placa_mesa", caixa_json((c.x - 0.5 * largura_base_mesa - 0.010, y_mesa - 0.015, z_tras - 0.010), (c.x + 0.5 * largura_base_mesa + 0.010, y_mesa, z_frente_mesa + 0.010)), aluminio, centro, liso=False),
     ]
     juntar("mesa", partes_mesa, centro)
-    col = vis["colunas"]
+    # Suporte em cálice / berço curvo (braços em Y) que abraça o anel inferior da divisão do globo,
+    # as colunas verticais até a mesa, sapatas de ancoragem e os mancais do mecanismo da poltrona móvel.
+    # Proporções ajustadas conforme o blueprint CAD e a foto real:
+    # - Pés do suporte mais próximos (x_col_ext = 0.130 m, x_col_int = 0.085 m);
+    # - Braços do mecanismo de dispensa afastados (x_mancal = 0.068 m), quase na linha interna dos pés.
     partes = []
     z_col = c.z + z_divisao
+    r_int_berco = r_flange_ext + 0.002
+    esp_braco = 0.024
+
+    ang_min = math.radians(18.0)
+    ang_max = math.radians(82.0)
+    n_arcos = 24
+
+    x_col_ext = 0.130
+    x_col_int = 0.096
+    z_frente_col = z_col + 0.022
+    z_tras_col = z_col - 0.022
+
+    bm_berco = bmesh.new()
     for lado in (-1, 1):
-        # Colunas verticais sob o anel da divisão do globo (em z_divisao).
-        x = c.x + lado * col["afastamento_x_m"]
-        y_apoio = c.y - math.sqrt(max(0.0, r_flange_int ** 2 - col["afastamento_x_m"] ** 2))
-        meia = 0.5 * col["largura_m"]
-        partes.append(objeto(f"coluna_{lado}", caixa_json((x - meia, y_mesa, z_col - 0.014), (x + meia, y_apoio, z_col + 0.014)), branco, centro, liso=False))
-        partes.append(objeto(f"sapata_{lado}", caixa_json((x - 0.032, y_mesa, z_col - 0.028), (x + 0.032, y_mesa + 0.006, z_col + 0.028)), aluminio, centro, liso=False))
-        partes.append(objeto(f"bracadeira_{lado}", cilindro(0.018, B(x, y_apoio, z_col - 0.016), B(x, y_apoio, z_col + 0.016), 32), aluminio, centro))
-        for dx in (-0.022, 0.022):
-            partes.append(objeto(f"parafuso_sapata_{lado}_{dx}", cilindro(0.004, B(x + dx, y_mesa + 0.006, z_col), B(x + dx, y_mesa + 0.010, z_col), 6), aco, centro, liso=False))
+        pts_in = []
+        pts_out = []
+        for i in range(n_arcos + 1):
+            t = i / n_arcos
+            ang = ang_min + (ang_max - ang_min) * t
+            xi = c.x + lado * r_int_berco * math.sin(ang)
+            yi = c.y - r_int_berco * math.cos(ang)
+            pts_in.append((xi, yi))
+
+            if t < 0.38:
+                # Transição tangencial côncava suave para a perna vertical
+                s = t / 0.38
+                s_curva = math.sin(0.5 * math.pi * s)
+                x_arco = (r_int_berco + esp_braco + 0.010) * math.sin(ang)
+                xe = c.x + lado * (x_col_ext + (x_arco - x_col_ext) * s_curva)
+                ye = c.y - (r_int_berco + esp_braco) * math.cos(ang)
+            else:
+                largura_topo = esp_braco + 0.006 * (1.0 - t)
+                xe = c.x + lado * (r_int_berco + largura_topo) * math.sin(ang)
+                ye = c.y - (r_int_berco + largura_topo) * math.cos(ang)
+            pts_out.append((xe, ye))
+
+        # Perna vertical descendo até a mesa
+        y_topo_p = pts_in[0][1]
+        n_p = 6
+        for k in range(1, n_p + 1):
+            s = k / n_p
+            yk = y_topo_p + (y_mesa - y_topo_p) * s
+            pts_in.insert(0, (c.x + lado * x_col_int, yk))
+            pts_out.insert(0, (c.x + lado * x_col_ext, yk))
+
+        m_pts = len(pts_in)
+        v_fr = []
+        v_tr = []
+        for j in range(m_pts):
+            xi, yi = pts_in[j]
+            xe, ye = pts_out[j]
+            v_fr.append((bm_berco.verts.new(B(xi, yi, z_frente_col)), bm_berco.verts.new(B(xe, ye, z_frente_col))))
+            v_tr.append((bm_berco.verts.new(B(xi, yi, z_tras_col)), bm_berco.verts.new(B(xe, ye, z_tras_col))))
+
+        for j in range(m_pts - 1):
+            vfi0, vfe0 = v_fr[j]
+            vfi1, vfe1 = v_fr[j + 1]
+            vti0, vte0 = v_tr[j]
+            vti1, vte1 = v_tr[j + 1]
+            if lado == 1:
+                bm_berco.faces.new([vfi0, vfe0, vfe1, vfi1])
+                bm_berco.faces.new([vti1, vte1, vte0, vti0])
+                bm_berco.faces.new([vfi1, vti1, vti0, vfi0])
+                bm_berco.faces.new([vfe0, vte0, vte1, vfe1])
+            else:
+                bm_berco.faces.new([vfe0, vfi0, vfi1, vfe1])
+                bm_berco.faces.new([vte1, vti1, vti0, vte0])
+                bm_berco.faces.new([vfi0, vti0, vti1, vfi1])
+                bm_berco.faces.new([vfe1, vte1, vte0, vfe0])
+
+        # Tampas inferior e superior
+        bm_berco.faces.new([v_fr[0][0], v_tr[0][0], v_tr[0][1], v_fr[0][1]])
+        bm_berco.faces.new([v_fr[-1][1], v_tr[-1][1], v_tr[-1][0], v_fr[-1][0]])
+
+    bmesh.ops.recalc_face_normals(bm_berco, faces=bm_berco.faces)
+    partes.append(objeto("berco_calice", bm_berco, branco, centro, liso=False))
+
+    # Orelhas e parafusos no anel do flange (em 5 alturas conforme blueprint) e sapatas na mesa
+    for lado in (-1, 1):
+        for ang_deg in (26.0, 38.0, 50.0, 64.0, 78.0):
+            ang = math.radians(ang_deg)
+            xp = c.x + lado * (r_flange_ext + 0.007) * math.sin(ang)
+            yp = c.y - (r_flange_ext + 0.007) * math.cos(ang)
+            p_centro = Vector((xp, yp, z_col))
+            partes.append(objeto(f"orelha_flange_{lado}_{int(ang_deg)}", caixa(Bv(p_centro), (0.015, 0.044, 0.015)), branco, centro, liso=False))
+            partes.append(objeto(f"parafuso_orelha_{lado}_{int(ang_deg)}", cilindro(0.0035, B(xp, yp, z_col - 0.024), B(xp, yp, z_col + 0.024), 8), aco, centro, liso=False))
+
+        # Sapata na mesa para o pé mais próximo
+        x_col = c.x + lado * 0.5 * (x_col_int + x_col_ext)
+        partes.append(objeto(f"sapata_{lado}", caixa_json((x_col - 0.030, y_mesa, z_col - 0.034), (x_col + 0.030, y_mesa + 0.009, z_col + 0.034)), aluminio, centro, liso=False))
+        for dx in (-0.020, 0.020):
+            for dz in (-0.022, 0.022):
+                partes.append(objeto(f"parafuso_sapata_{lado}_{dx}_{dz}", cilindro(0.0035, B(x_col + dx, y_mesa + 0.009, z_col + dz), B(x_col + dx, y_mesa + 0.014, z_col + dz), 6), aco, centro, liso=False))
+
+    # Eixo horizontal e mancais do mecanismo de dispensa calibrados pelo CAD da vista frontal:
+    # - Distância fundo do aro ao eixo: 0.307 * R = 0.108 m
+    # - Distância eixo à mesa: 0.395 * R = 0.142 m
+    y_eixo = y_fundo - 0.108
+    z_eixo = z_furo - 0.010
+    w_mancal = 0.012
+    x_mancal = 0.066
+
+    # Travessa estrutural entre as duas colunas
+    y_travessa = y_eixo - 0.035
+    partes.append(objeto("travessa_suporte", caixa_json((c.x - x_col_int + 0.002, y_travessa - 0.012, z_col - 0.018), (c.x + x_col_int - 0.002, y_travessa + 0.012, z_col + 0.008)), branco, centro, liso=False))
+
+    # Placa central com furos de montagem sob o eixo (conforme blueprint CAD)
+    partes.append(objeto("placa_central_suporte", caixa_json((c.x - 0.040, y_eixo - 0.095, z_col - 0.005), (c.x + 0.040, y_eixo - 0.020, z_col + 0.005)), branco, centro, liso=False))
+
+    for lado in (-1, 1):
+        xm = c.x + lado * x_mancal
+        # Braço vertical de sustentação do mecanismo
+        partes.append(objeto(f"mancal_catraca_{lado}", caixa_json((xm - 0.5 * w_mancal, y_travessa, z_col - 0.006), (xm + 0.5 * w_mancal, y_eixo + 0.020, z_eixo + 0.016)), branco, centro, liso=False))
+        partes.append(objeto(f"bucha_eixo_{lado}", cilindro(0.015, B(xm - lado * 0.003, y_eixo, z_eixo), B(xm + lado * 0.008, y_eixo, z_eixo), 24), aluminio, centro))
+
+    # Eixo horizontal da catraca (comprimento total ~174 mm, atravessando ambos os mancais)
+    x_ponta_eixo = x_mancal + 0.016
+    partes.append(objeto("eixo_catraca_fixo", cilindro(0.008, B(c.x - x_ponta_eixo, y_eixo, z_eixo), B(c.x + x_ponta_eixo, y_eixo, z_eixo), 24), aco, centro))
+    for lado in (-1, 1):
+        xp = c.x + lado * x_ponta_eixo
+        partes.append(objeto(f"parafuso_eixo_{lado}", cilindro(0.012, B(xp, y_eixo, z_eixo), B(xp + lado * 0.008, y_eixo, z_eixo), 6), aco, centro, liso=False))
+
+    # Suporte inferior tipo U (conforme o blueprint CAD da vista frontal)
+    y_sub_u = y_eixo - 0.055
+    partes.append(objeto("suporte_u_fundo", caixa_json((c.x - 0.038, y_sub_u - 0.008, z_eixo - 0.006), (c.x + 0.038, y_sub_u, z_eixo + 0.016)), branco, centro, liso=False))
+    for lado in (-1, 1):
+        partes.append(objeto(f"suporte_u_lat_{lado}", caixa_json((c.x + lado * 0.038 - 0.005, y_sub_u, z_eixo - 0.006), (c.x + lado * 0.038 + 0.005, y_eixo, z_eixo + 0.016)), branco, centro, liso=False))
     ac = vis["acionamento"]
     z_motor = c.z - r - 0.02
     partes.append(objeto("mancal", cilindro(0.058, B(c.x, c.y, z_motor - 0.10), B(c.x, c.y, z_motor + 0.035), 48), aluminio, centro))
@@ -737,7 +843,7 @@ def montar(cfg):
     partes.append(objeto("sapata_coluna_tras", caixa_json((c.x - 0.045, y_mesa, z_motor - 0.110), (c.x + 0.045, y_mesa + 0.008, z_motor - 0.040)), aluminio, centro, liso=False))
     frente_motor = z_motor + 0.035
     tras_motor = frente_motor - ac["profundidade_m"]
-    ym = y_mesa + 0.075
+    ym = y_mesa + 0.080
     partes.append(objeto("motor", cilindro(0.047, B(c.x, ym, tras_motor), B(c.x, ym, frente_motor), 48), aluminio, centro))
     for z in (tras_motor, frente_motor - 0.008):
         partes.append(objeto("tampa_motor", cilindro(0.053, B(c.x, ym, z), B(c.x, ym, z + 0.008), 48), branco, centro))
@@ -745,7 +851,7 @@ def montar(cfg):
         a = 2 * math.pi * k / 16
         p = Vector((c.x + 0.048 * math.cos(a), ym + 0.048 * math.sin(a), 0.5 * (tras_motor + frente_motor)))
         partes.append(objeto(f"aleta_motor_{k}", caixa_orientada(p, Quaternion(Z, a), (0.004, 0.0015, 0.5 * ac["profundidade_m"] - 0.014)), aluminio, centro, liso=False))
-    partes.append(objeto("pe_motor", caixa_json((c.x - 0.065, y_mesa, tras_motor + 0.015), (c.x + 0.065, y_mesa + 0.035, frente_motor - 0.015)), branco, centro, liso=False))
+    partes.append(objeto("pe_motor", caixa_json((c.x - 0.065, y_mesa, tras_motor + 0.015), (c.x + 0.065, y_mesa + 0.025, frente_motor - 0.015)), branco, centro, liso=False))
     # Transmissão traseira conectada: polias superior e inferior, correia vertical e carenagem fechada apoiada na mesa.
     z_polia = tras_motor - 0.014
     partes.append(objeto("eixo_motor_tras", cilindro(0.014, B(c.x, ym, z_polia - 0.010), B(c.x, ym, tras_motor + 0.005), 24), aco, centro))
@@ -759,6 +865,19 @@ def montar(cfg):
     for lado in (-1, 1):
         x_lat = c.x + lado * 0.062
         partes.append(objeto(f"protecao_transmissao_lat_{lado}", caixa_json((x_lat - 0.003, y_mesa, z_polia - 0.018), (x_lat + 0.003, c.y + 0.065, z_motor - 0.08)), acrilico_peca, centro, liso=False))
+    # Alças tubulares em arco (tubos cromados em U invertido atrás dos pés, visíveis nas fotos da TV e blueprint)
+    r_tubo_alca = 0.009
+    y_topo_alca = y_eixo + 0.015
+    for lado in (-1, 1):
+        x_alca = c.x + lado * 0.115
+        z_alca_fr = z_col - 0.050
+        z_alca_tr = z_col - 0.120
+        partes.append(objeto(f"alca_haste_fr_{lado}", cilindro(r_tubo_alca, B(x_alca, y_mesa, z_alca_fr), B(x_alca, y_topo_alca - 0.020, z_alca_fr), 20), aco, centro))
+        partes.append(objeto(f"alca_haste_tr_{lado}", cilindro(r_tubo_alca, B(x_alca, y_mesa, z_alca_tr), B(x_alca, y_topo_alca - 0.020, z_alca_tr), 20), aco, centro))
+        partes.append(objeto(f"alca_topo_{lado}", cilindro(r_tubo_alca, B(x_alca, y_topo_alca, z_alca_fr - 0.015), B(x_alca, y_topo_alca, z_alca_tr + 0.015), 20), aco, centro))
+        for z_flange in (z_alca_fr, z_alca_tr):
+            partes.append(objeto(f"flange_alca_{lado}_{int(z_flange*1000)}", cilindro(0.016, B(x_alca, y_mesa, z_flange), B(x_alca, y_mesa + 0.008, z_flange), 20), aluminio, centro))
+
     juntar("estrutura", partes, centro)
 
 

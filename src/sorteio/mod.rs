@@ -114,9 +114,12 @@ fn textura_bola(numero: usize, cor: [f32; 3]) -> Image {
     )
 }
 
-/// Bola desenhada: índice na cena.
+/// Bola desenhada: índice na cena e deslocamento horizontal para suportar múltiplos globos.
 #[derive(Component)]
-struct BolaVisual(usize);
+struct BolaVisual {
+    indice: usize,
+    offset_x: f32,
+}
 
 /// Peça do modelo que gira com um rotor da física.
 #[derive(Component, Clone, Copy, PartialEq, Eq)]
@@ -236,14 +239,23 @@ fn montar_cena(
     estado: Res<EstadoSorteio>,
 ) {
     let centro = vec3(estado.globo.config.centro());
+
+    // Dois globos lado a lado na mesma cena:
+    // 1. Globo ativo (esquerda, x = -0.95): onde aplicamos as modificações.
     commands.spawn((
         WorldAssetRoot(asset_server.load(GltfAssetLabel::Scene(0).from_asset("sorteio/globo_stresa.glb"))),
-        Transform::default(),
+        Transform::from_xyz(-0.95, 0.0, 0.0),
     ));
 
-    // Piso sob a base.
+    // 2. Globo de backup original (direita, x = 0.95): referência visual congelada.
     commands.spawn((
-        Mesh3d(meshes.add(Plane3d::default().mesh().size(6.0, 6.0))),
+        WorldAssetRoot(asset_server.load(GltfAssetLabel::Scene(0).from_asset("sorteio/globo_stresa_backup.glb"))),
+        Transform::from_xyz(0.95, 0.0, 0.0),
+    ));
+
+    // Piso ampliado sob as duas máquinas.
+    commands.spawn((
+        Mesh3d(meshes.add(Plane3d::default().mesh().size(10.0, 8.0))),
         MeshMaterial3d(materials.add(StandardMaterial {
             base_color: Color::srgb(0.30, 0.32, 0.36),
             perceptual_roughness: 0.9,
@@ -252,7 +264,7 @@ fn montar_cena(
         Transform::from_xyz(0.0, -0.02, 0.0),
     ));
 
-    // Cores por final e doze marcações para acompanhar número e rotação.
+    // Cores por final e doze marcações para acompanhar número e rotação nas duas máquinas.
     let raio = estado.globo.scene.balls.first().map_or(0.025, |b| b.profile.radius) as f32;
     let malha_bola = meshes.add(Sphere::new(raio).mesh().uv(32, 18));
     for (k, (pos, rot)) in estado.anterior.iter().enumerate() {
@@ -263,12 +275,20 @@ fn montar_cena(
             perceptual_roughness: 0.55,
             ..default()
         });
+        // Bolas do globo ativo (esquerda)
         commands.spawn((
-                Mesh3d(malha_bola.clone()),
-                MeshMaterial3d(cor_bola.clone()),
-                Transform::from_translation(*pos).with_rotation(*rot),
-                BolaVisual(k),
-            ));
+            Mesh3d(malha_bola.clone()),
+            MeshMaterial3d(cor_bola.clone()),
+            Transform::from_translation(*pos + Vec3::new(-0.95, 0.0, 0.0)).with_rotation(*rot),
+            BolaVisual { indice: k, offset_x: -0.95 },
+        ));
+        // Bolas do globo de backup (direita)
+        commands.spawn((
+            Mesh3d(malha_bola.clone()),
+            MeshMaterial3d(cor_bola.clone()),
+            Transform::from_translation(*pos + Vec3::new(0.95, 0.0, 0.0)).with_rotation(*rot),
+            BolaVisual { indice: k, offset_x: 0.95 },
+        ));
     }
 
     commands.spawn((
@@ -277,23 +297,23 @@ fn montar_cena(
             shadow_maps_enabled: true,
             ..default()
         },
-        Transform::from_xyz(-2.0, 4.0, 3.0).looking_at(centro, Vec3::Y),
+        Transform::from_xyz(-3.0, 5.0, 4.0).looking_at(Vec3::new(0.0, centro.y, centro.z), Vec3::Y),
     ));
     commands.spawn((
         DirectionalLight {
-            illuminance: 2_500.0,
+            illuminance: 4_000.0,
             shadow_maps_enabled: false,
             ..default()
         },
-        Transform::from_xyz(3.0, 2.0, -2.0).looking_at(centro, Vec3::Y),
+        Transform::from_xyz(3.0, 4.0, -2.0).looking_at(Vec3::new(0.0, centro.y, centro.z), Vec3::Y),
     ));
     commands.spawn((
         Camera3d::default(),
         OrbitaGlobo {
-            yaw: -0.35,
-            pitch: 0.10,
-            distancia: 3.0,
-            alvo: centro - Vec3::Y * 0.25,
+            yaw: -0.20,
+            pitch: 0.05,
+            distancia: 3.5,
+            alvo: Vec3::new(-0.25, centro.y - 0.25, centro.z),
         },
         Transform::default(),
     ));
@@ -447,10 +467,10 @@ fn girar_pecas(time: Res<Time<Fixed>>, estado: Res<EstadoSorteio>, mut pecas: Qu
 fn desenhar_bolas(time: Res<Time<Fixed>>, estado: Res<EstadoSorteio>, mut bolas: Query<(&BolaVisual, &mut Transform)>) {
     let alfa = time.overstep_fraction_f64() as f32;
     for (bola, mut transform) in &mut bolas {
-        let (Some(b), Some((pos0, rot0))) = (estado.globo.scene.balls.get(bola.0), estado.anterior.get(bola.0)) else {
+        let (Some(b), Some((pos0, rot0))) = (estado.globo.scene.balls.get(bola.indice), estado.anterior.get(bola.indice)) else {
             continue;
         };
-        transform.translation = pos0.lerp(vec3(b.kin.pos), alfa);
+        transform.translation = pos0.lerp(vec3(b.kin.pos), alfa) + Vec3::new(bola.offset_x, 0.0, 0.0);
         transform.rotation = rot0.slerp(quat(b.kin.rot), alfa);
     }
 }
