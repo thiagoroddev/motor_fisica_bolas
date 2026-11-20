@@ -39,7 +39,7 @@
   },
   "roda_de_pas": {
     "rpm": 57,
-    "rpm_lento": 3,
+    "rpm_lento": 4.5,
     "sentido": -1,
     "cubo": {
       "z_m": -0.3,
@@ -106,7 +106,7 @@
   },
   "agitador": {
     "rpm": 57,
-    "rpm_lento": 3,
+    "rpm_lento": 4.5,
     "sentido": 1,
     "cubo": {
       "z_tras_m": -0.3,
@@ -198,7 +198,8 @@
     "tempo_de_exibicao_s": 3,
     "espera_maxima_de_captura_s": 6,
     "duracao_da_parada_s": 1,
-    "origem": "sequência da ficha do mantenedor, com os tempos do vídeo da Mega da Virada 2025: rotores partem ~1,8 s depois da liberação; primeira captura ~6 s depois; uma captura a cada ~8,3 s; fase lenta de ~3,2 s; bola exibida ~3 s no pé do canal antes de descer as rampas."
+    "espera_da_catraca_s": 3,
+    "origem": "sequência da ficha do mantenedor, com os tempos do vídeo da Mega da Virada 2025: rotores partem ~1,8 s depois da liberação; primeira captura ~6 s depois; uma captura a cada ~8,3 s; fase lenta de ~3,2 s; retenção de 3 s na catraca aberta com a bola assentada antes de girar e liberar para o corredor; bola exibida ~3 s no pé do canal antes de descer as rampas."
   },
   "materiais": {
     "acrilico": {

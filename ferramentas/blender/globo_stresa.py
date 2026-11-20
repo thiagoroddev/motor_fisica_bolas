@@ -393,6 +393,9 @@ def montar(cfg):
     branco = material("estrutura", (0.78, 0.80, 0.82), metalico=0.35, rugosidade=0.30)
     escuro = material("pedestal", (0.015, 0.10, 0.33), rugosidade=0.45)
     aco = material("aco", (0.46, 0.50, 0.54), metalico=0.85, rugosidade=0.22)
+    # Catraca 100% opaca temporária para visualização e inspeção nítida dos volumes e do bolso da poltrona
+    catraca_meio = material("catraca_meio", (0.94, 0.68, 0.22), alfa=1.0, rugosidade=0.35)
+    catraca_lat = material("catraca_lateral", (0.85, 0.88, 0.92), alfa=1.0, metalico=0.15, rugosidade=0.30)
 
     # Câmara fixa: superfície de revolução única e contínua em formato de taça (sem vincos) e janela frontal.
     partes = []
@@ -667,14 +670,14 @@ def montar(cfg):
         partes.append(objeto(f"lateral_{lado}", caixa_json((x - 0.5 * e, y_mesa - altura, z_canal - 0.5 * vao), (x + 0.5 * e, y_mesa, z_canal + 0.5 * vao)), acrilico_peca, centro, liso=False))
     juntar("base", partes, centro)
 
-    # Mesa e pedestal como placa base plana e gabinete limpo sob a mesa (conforme blueprint VISTA FRONTAL, largura 590 mm)
+    # Mesa e pedestal como placa base plana e gabinete limpo sob a mesa (largura 800 mm conforme globo_stresa.json e backup)
     vis = cfg["visual"]
     ped = vis["pedestal"]
     z_tras = c.z + faixa + 0.08 - ped["profundidade_m"]
     z_caixa_tras = z_canal - 0.5 * vao - e
     z_caixa_frente = z_canal + 0.5 * vao + e
     z_frente_mesa = max(z_caixa_frente + 0.14, c.z + faixa + 0.06)
-    largura_base_mesa = 0.590
+    largura_base_mesa = 0.780
     partes = [
         objeto("pedestal_corpo", caixa_json((c.x - 0.5 * largura_base_mesa, 0.0, z_tras), (c.x + 0.5 * largura_base_mesa, y_mesa - 0.015, z_frente_mesa)), escuro, centro, liso=False),
     ]
@@ -865,11 +868,11 @@ def montar(cfg):
 
     # Poltrona móvel basculante ("catraca") montada no eixo horizontal sob o furo de saída
     # (conforme o esboço à mão e o CAD Momento 1: Recepção Inicial).
-    construir_poltrona_catraca(c, y_eixo, z_eixo, y_fundo, z_furo, acrilico_peca, aluminio, aco)
+    construir_poltrona_catraca(c, y_eixo, z_eixo, y_fundo, z_furo, catraca_meio, catraca_lat, aluminio, aco)
 
 
-def construir_poltrona_catraca(c, y_eixo, z_eixo, y_fundo, z_furo, mat_acrilico, mat_aluminio, mat_aco):
-    """Gera a poltrona basculante da catraca como um sanduíche de 3 placas transparentes:
+def construir_poltrona_catraca(c, y_eixo, z_eixo, y_fundo, z_furo, mat_meio, mat_lat, mat_aluminio, mat_aco):
+    """Gera a poltrona basculante da catraca como um sanduíche de 3 placas (opacas temporárias para inspeção):
     - Duas placas laterais (espessura 4.5 mm) com fendas curvas periféricas e mancais cilíndricos de 45 mm;
     - Uma terceira placa central grossa (54 mm, diâmetro da bola de 50 mm + folga) com recorte interno
       em formato de poltrona/cadeira (assento côncavo, encosto de apoio e saída frontal inclinada);
@@ -879,59 +882,43 @@ def construir_poltrona_catraca(c, y_eixo, z_eixo, y_fundo, z_furo, mat_acrilico,
     """
     origem = B(c.x, y_eixo, z_eixo)
 
-    # Perfil externo do came/disco compartilhado pelas placas
-    pts_outer = []
-    # Crista superior de vedação sob a casca do globo (raio 0.106 m do eixo)
-    for deg in range(65, 116, 5):
+    # Poltrona basculante da catraca: corpo sólido em sanduíche de 3 placas
+    # Conforme solicitado pelo usuário:
+    # - O único espaço nas placas laterais e na placa amarela é o berço para acomodar a bola
+    #   e o furo central do eixo com parafuso;
+    # - Sem ranhuras, sem recortes vazios retangulares ou fendas na traseira;
+    # - 100% de volume sólido em toda a extensão do cilindro de raio R = 0.105 m.
+    pts_lat = []
+    for deg in range(0, 360, 5):
         rad = math.radians(deg)
-        pts_outer.append((round(0.106 * math.cos(rad), 4), round(0.106 * math.sin(rad), 4)))
+        pts_lat.append((round(0.105 * math.cos(rad), 4), round(0.105 * math.sin(rad), 4)))
 
-    pts_outer.append((0.055, 0.080))
-    pts_outer.append((0.062, 0.060))
-
-    # Perímetro circular do disco (raio 0.065 m) em torno do eixo
-    for deg in range(25, -155, -10):
+    pts_meio = []
+    # Perímetro circular do corpo sólido cilíndrico (raio 0.105 m)
+    # Borda superior traseira em 68° e borda dianteira em 32°
+    deg_open = 68
+    deg_front = 32
+    for deg in range(deg_open, 360, 5):
         rad = math.radians(deg)
-        pts_outer.append((round(0.065 * math.cos(rad), 4), round(0.065 * math.sin(rad), 4)))
+        pts_meio.append((round(0.105 * math.cos(rad), 4), round(0.105 * math.sin(rad), 4)))
+    for deg in range(0, deg_front + 1, 5):
+        rad = math.radians(deg)
+        pts_meio.append((round(0.105 * math.cos(rad), 4), round(0.105 * math.sin(rad), 4)))
 
-    pts_outer.append((-0.062, 0.045))
-    pts_outer.append((-0.058, 0.070))
-    pts_outer.append((-0.050, 0.088))
-
-    # Recorte da cavidade da poltrona na placa grossa central (espaço livre sem pinos no meio)
-    pts_pocket = [
-        # Boca superior alinhada ao furo na abertura
-        (0.014, 0.100),
-        # Encosto traseiro descendo até o assento
-        (0.012, 0.080),
-        (0.014, 0.060),
-        # Assento côncavo onde a bola de 50 mm se acomoda
-        (0.020, 0.042),
-        (0.030, 0.032),
-        (0.042, 0.030),
-        (0.054, 0.036),
-        # Saída frontal inclinada (por onde a bola rola para a frente na posição fechada)
-        (0.062, 0.050),
-        (0.058, 0.070),
-        (0.045, 0.088),
-    ]
-
-    def make_slot(r, a0, a1, w):
-        pts = []
-        step = 5 if a1 > a0 else -5
-        for a in range(a0, a1 + step, step):
-            rad = math.radians(a)
-            pts.append((round((r + 0.5 * w) * math.cos(rad), 4), round((r + 0.5 * w) * math.sin(rad), 4)))
-        for a in range(a1, a0 - step, -step):
-            rad = math.radians(a)
-            pts.append((round((r - 0.5 * w) * math.cos(rad), 4), round((r - 0.5 * w) * math.sin(rad), 4)))
-        return pts
-
-    slots = [
-        make_slot(0.054, -30, 20, 0.005),
-        make_slot(0.054, -135, -85, 0.005),
-        make_slot(0.054, 135, 175, 0.005),
-    ]
+    # Recorte côncavo da poltrona/berço no topo:
+    # Centro da bola a 50° em repouso; ao recuar -0.65 rad (-37.2°), o berço vai a 87.2°,
+    # alinhando-se com precisão milimétrica sob o furo do globo a 87° (z = 0.049 m).
+    theta_c = math.radians(50)
+    rc = 0.073
+    xc = round(rc * math.cos(theta_c), 4)
+    yc = round(rc * math.sin(theta_c), 4)
+    r_pocket = 0.027
+    base_ang = 50 - 90
+    pts_cradle = []
+    for da in range(50, -65, -15):
+        ang = math.radians(base_ang + da)
+        pts_cradle.append((round(xc + r_pocket * math.cos(ang), 4), round(yc + r_pocket * math.sin(ang), 4)))
+    pts_meio.extend(pts_cradle)
 
     M_rot = Matrix((
         (0, 0, 1, 0),
@@ -942,40 +929,26 @@ def construir_poltrona_catraca(c, y_eixo, z_eixo, y_fundo, z_furo, mat_acrilico,
 
     partes = []
 
-    def criar_placa(nome, espessura, tem_bolso, tem_slots, mat):
+    def criar_placa(nome, pts_perimetro, espessura, mat):
         curve = bpy.data.curves.new(nome, type='CURVE')
         curve.dimensions = '2D'
         curve.fill_mode = 'BOTH'
         curve.extrude = 0.5 * espessura
 
         s_out = curve.splines.new('POLY')
-        s_out.points.add(len(pts_outer) - 1)
-        for i, p in enumerate(pts_outer):
+        s_out.points.add(len(pts_perimetro) - 1)
+        for i, p in enumerate(pts_perimetro):
             s_out.points[i].co = (p[0], p[1], 0, 1)
         s_out.use_cyclic_u = True
 
+        # Único furo: passagem central do parafuso/eixo (raio 9 mm)
         s_axle = curve.splines.new('POLY')
-        n_a = 24
+        n_a = 32
         s_axle.points.add(n_a - 1)
         for i in range(n_a):
             ang = 2 * math.pi * i / n_a
             s_axle.points[i].co = (0.009 * math.cos(ang), 0.009 * math.sin(ang), 0, 1)
         s_axle.use_cyclic_u = True
-
-        if tem_bolso:
-            s_p = curve.splines.new('POLY')
-            s_p.points.add(len(pts_pocket) - 1)
-            for i, p in enumerate(pts_pocket):
-                s_p.points[i].co = (p[0], p[1], 0, 1)
-            s_p.use_cyclic_u = True
-
-        if tem_slots:
-            for sl in slots:
-                s_s = curve.splines.new('POLY')
-                s_s.points.add(len(sl) - 1)
-                for i, p in enumerate(sl):
-                    s_s.points[i].co = (p[0], p[1], 0, 1)
-                s_s.use_cyclic_u = True
 
         obj = bpy.data.objects.new(nome, curve)
         bpy.context.collection.objects.link(obj)
@@ -990,14 +963,14 @@ def construir_poltrona_catraca(c, y_eixo, z_eixo, y_fundo, z_furo, mat_acrilico,
     larg_meio = 0.054
     esp_lat = 0.0045
 
-    # 1. Placa central grossa com a cavidade da poltrona (54 mm de vão interno, acomoda perfeitamente a bola)
-    obj_meio = criar_placa("poltrona_meio", larg_meio, tem_bolso=True, tem_slots=False, mat=mat_acrilico)
+    # 1. Placa central amarela/dourada com a cavidade da poltrona e corpo 100% maciço
+    obj_meio = criar_placa("poltrona_meio", pts_meio, larg_meio, mat=mat_meio)
     partes.append(obj_meio)
 
-    # 2. Placas laterais em acrílico com ranhuras curvas e furo do eixo
+    # 2. Placas laterais sólidas com único furo no eixo
     for lado in (-1, 1):
         x_pos = lado * (0.5 * larg_meio + 0.5 * esp_lat)
-        obj_lat = criar_placa(f"placa_catraca_{lado}", esp_lat, tem_bolso=False, tem_slots=True, mat=mat_acrilico)
+        obj_lat = criar_placa(f"placa_catraca_{lado}", pts_lat, esp_lat, mat=mat_lat)
         obj_lat.data.transform(Matrix.Translation(Vector((x_pos, 0, 0))))
         partes.append(obj_lat)
 

@@ -190,11 +190,15 @@ fn capturar_e_sair(
 /// Abre a janela do modo. Não retorna enquanto a janela estiver aberta.
 pub fn run() {
     let args: Vec<String> = std::env::args().collect();
-    let captura = args.iter().position(|a| a == "--captura").and_then(|i| args.get(i + 1)).map(|caminho| Captura {
-        caminho: caminho.clone(),
-        segundos: 6.0,
-        pedida: false,
-        espera_depois: 0.0,
+    let captura = args.iter().position(|a| a == "--captura").and_then(|i| {
+        let caminho = args.get(i + 1)?.clone();
+        let segundos = args.get(i + 2).and_then(|s| s.parse::<f32>().ok()).unwrap_or(2.5);
+        Some(Captura {
+            caminho,
+            segundos,
+            pedida: false,
+            espera_depois: 0.0,
+        })
     });
     let mut app = App::new();
     if let Some(captura) = captura {
@@ -242,16 +246,17 @@ fn montar_cena(
     let centro = vec3(estado.globo.config.centro());
 
     // Dois globos lado a lado na mesma cena:
-    // 1. Globo ativo (esquerda, x = -0.95): onde aplicamos as modificações.
+    // 1. Globo ativo (esquerda, x = -0.40): onde aplicamos as modificações.
+    // 2. Globo de backup original (direita, x = 0.40): referência visual congelada.
+    // As mesas de 0.80 m encostam perfeitamente na borda lateral em x = 0.0.
     commands.spawn((
         WorldAssetRoot(asset_server.load(GltfAssetLabel::Scene(0).from_asset("sorteio/globo_stresa.glb"))),
-        Transform::from_xyz(-0.95, 0.0, 0.0),
+        Transform::from_xyz(-0.40, 0.0, 0.0),
     ));
 
-    // 2. Globo de backup original (direita, x = 0.95): referência visual congelada.
     commands.spawn((
         WorldAssetRoot(asset_server.load(GltfAssetLabel::Scene(0).from_asset("sorteio/globo_stresa_backup.glb"))),
-        Transform::from_xyz(0.95, 0.0, 0.0),
+        Transform::from_xyz(0.40, 0.0, 0.0),
     ));
 
     // Piso ampliado sob as duas máquinas.
@@ -280,15 +285,15 @@ fn montar_cena(
         commands.spawn((
             Mesh3d(malha_bola.clone()),
             MeshMaterial3d(cor_bola.clone()),
-            Transform::from_translation(*pos + Vec3::new(-0.95, 0.0, 0.0)).with_rotation(*rot),
-            BolaVisual { indice: k, offset_x: -0.95 },
+            Transform::from_translation(*pos + Vec3::new(-0.40, 0.0, 0.0)).with_rotation(*rot),
+            BolaVisual { indice: k, offset_x: -0.40 },
         ));
         // Bolas do globo de backup (direita)
         commands.spawn((
             Mesh3d(malha_bola.clone()),
             MeshMaterial3d(cor_bola.clone()),
-            Transform::from_translation(*pos + Vec3::new(0.95, 0.0, 0.0)).with_rotation(*rot),
-            BolaVisual { indice: k, offset_x: 0.95 },
+            Transform::from_translation(*pos + Vec3::new(0.40, 0.0, 0.0)).with_rotation(*rot),
+            BolaVisual { indice: k, offset_x: 0.40 },
         ));
     }
 
@@ -311,10 +316,10 @@ fn montar_cena(
     commands.spawn((
         Camera3d::default(),
         OrbitaGlobo {
-            yaw: -0.20,
-            pitch: 0.05,
-            distancia: 3.5,
-            alvo: Vec3::new(-0.25, centro.y - 0.25, centro.z),
+            yaw: -0.15,
+            pitch: 0.08,
+            distancia: 2.1,
+            alvo: Vec3::new(-0.40, 0.90, 0.05),
         },
         Transform::default(),
     ));
@@ -439,7 +444,7 @@ fn mover_pecas(estado: Res<EstadoSorteio>, mut pecas: Query<(&PecaMovel, &mut Tr
             }
             TipoPecaMovel::Catraca => {
                 let t = estado.globo.abertura_da_gaveta() as f32;
-                transform.rotation = Quat::from_rotation_x(t * -0.55);
+                transform.rotation = Quat::from_rotation_x(t * -0.65);
             }
         }
     }
@@ -501,6 +506,30 @@ fn orbitar_camera(
         return;
     };
     let dt = time.delta_secs();
+
+    // Presets de foco de câmera:
+    // [F1]: Foco no Globo Ativo (novo com poltrona, x = -0.40)
+    // [F2]: Foco no Globo Backup (original congelado, x = 0.40)
+    // [F3]: Visão geral ampla (centro entre as mesas que se tocam, x = 0.0)
+    // [F]:  Foco macro direto na catraca/poltrona do globo ativo
+    if keys.just_pressed(KeyCode::F1) {
+        orbita.alvo = Vec3::new(-0.40, 0.90, 0.05);
+        orbita.distancia = 2.1;
+    }
+    if keys.just_pressed(KeyCode::F2) {
+        orbita.alvo = Vec3::new(0.40, 0.90, 0.05);
+        orbita.distancia = 2.1;
+    }
+    if keys.just_pressed(KeyCode::F3) {
+        orbita.alvo = Vec3::new(0.0, 0.90, 0.0);
+        orbita.distancia = 2.9;
+    }
+    if keys.just_pressed(KeyCode::KeyF) {
+        orbita.alvo = Vec3::new(-0.40, 0.85, 0.05);
+        orbita.distancia = 0.85;
+    }
+
+    // Órbita com botão direito do mouse ou teclas A/D
     if mouse.pressed(MouseButton::Right) {
         orbita.yaw -= movimento.delta.x * 0.005;
         orbita.pitch = (orbita.pitch + movimento.delta.y * 0.004).clamp(-0.6, 1.3);
@@ -511,8 +540,31 @@ fn orbitar_camera(
     if keys.pressed(KeyCode::KeyD) {
         orbita.yaw += 1.2 * dt;
     }
+
+    // Pan / deslocamento suave do centro de visão:
+    // Botão do meio do mouse (arrastar para deslocar)
+    if mouse.pressed(MouseButton::Middle) {
+        let fator_pan = 0.0015 * orbita.distancia;
+        orbita.alvo.x -= movimento.delta.x * fator_pan;
+        orbita.alvo.y += movimento.delta.y * fator_pan;
+    }
+    // Setas do teclado
+    let vel_pan = 0.8 * dt * (orbita.distancia / 2.0).max(0.4);
+    if keys.pressed(KeyCode::ArrowLeft) {
+        orbita.alvo.x -= vel_pan;
+    }
+    if keys.pressed(KeyCode::ArrowRight) {
+        orbita.alvo.x += vel_pan;
+    }
+    if keys.pressed(KeyCode::ArrowUp) {
+        orbita.alvo.y += vel_pan;
+    }
+    if keys.pressed(KeyCode::ArrowDown) {
+        orbita.alvo.y -= vel_pan;
+    }
+
     if roda.delta.y != 0.0 {
-        orbita.distancia = (orbita.distancia * (1.0 - 0.1 * roda.delta.y)).clamp(0.6, 6.0);
+        orbita.distancia = (orbita.distancia * (1.0 - 0.1 * roda.delta.y)).clamp(0.4, 6.0);
     }
     let direcao = Vec3::new(
         orbita.yaw.sin() * orbita.pitch.cos(),
@@ -541,7 +593,8 @@ fn atualizar_hud(estado: Res<EstadoSorteio>, mut hud: Query<&mut Text, With<HudS
          Roda de pás: {:.1} rpm nominal   ·   Hastes: {:.1} rpm nominal   [1/2] [3/4]\n\
          Bolas: {}   ·   acima do centro: {:.0}%   ·   fora da câmara: {}   ·   pares em contato: {}\n\
          Energia cinética: {:.3} J   ·   física: {:.2} ms por passo de {:.2} ms   ·   semente {}\n\
-         [ESPAÇO] iniciar   [P] pausa   [C] câmera lenta   [R] reinicia   [A/D] ou botão direito: câmera   roda: zoom",
+         [ESPAÇO] iniciar   [P] pausa   [C] câmera lenta   [R] reinicia\n\
+         [F1] Ativo   [F2] Backup   [F3] Visão Geral   [F] Foco Catraca   [Setas/Botão Meio] Pan   [A/D/Dir] Órbita   Roda: Zoom",
         estado.globo.estado().map_or("sem ciclo", |e| e.rotulo()),
         estado.globo.numeros_sorteados(),
         estado.rpm_calota,

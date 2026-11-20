@@ -69,6 +69,13 @@ pub struct CicloConfig {
     pub tempo_de_exibicao_s: f64,
     pub espera_maxima_de_captura_s: f64,
     pub duracao_da_parada_s: f64,
+    /// Tempo de espera da catraca na posição de recepção (com a bola assentada) antes de fechar e liberar para o corredor (3 segundos).
+    #[serde(default = "espera_catraca_padrao")]
+    pub espera_da_catraca_s: f64,
+}
+
+fn espera_catraca_padrao() -> f64 {
+    3.0
 }
 
 /// O que o ciclo lê do globo a cada subpasso.
@@ -157,6 +164,7 @@ pub struct CicloSorteio {
     giro_na_fase_lenta: f64,
     angulo_anterior: Option<f64>,
     capturou_neste_ciclo: bool,
+    momento_da_captura: Option<f64>,
     ligado: f64,
     mistura: f64,
     comporta: Comporta,
@@ -181,6 +189,7 @@ impl CicloSorteio {
             giro_na_fase_lenta: 0.0,
             angulo_anterior: None,
             capturou_neste_ciclo: false,
+            momento_da_captura: None,
             ligado: 0.0,
             mistura: 1.0,
             comporta: Comporta::Fechada,
@@ -254,6 +263,7 @@ impl CicloSorteio {
                             self.haste_de_referencia = k;
                             self.giro_na_fase_lenta = 0.0;
                             self.capturou_neste_ciclo = false;
+                            self.momento_da_captura = None;
                             self.mudar(EstadoSorteio::SlowingForCapture);
                             break;
                         }
@@ -264,6 +274,11 @@ impl CicloSorteio {
                 self.mistura = rampa(self.mistura, 0.0, c.duracao_desaceleracao_s);
                 self.giro_na_fase_lenta += avanco;
                 self.registrar_captura(e);
+                if let Some(momento) = self.momento_da_captura {
+                    if self.tempo - momento >= c.espera_da_catraca_s {
+                        self.capturou_neste_ciclo = true;
+                    }
+                }
                 gaveta_aberta = !self.capturou_neste_ciclo;
                 if self.mistura <= 0.0 {
                     self.mudar(EstadoSorteio::Capturing);
@@ -272,10 +287,15 @@ impl CicloSorteio {
             EstadoSorteio::Capturing => {
                 self.giro_na_fase_lenta += avanco;
                 self.registrar_captura(e);
+                if let Some(momento) = self.momento_da_captura {
+                    if self.tempo - momento >= c.espera_da_catraca_s {
+                        self.capturou_neste_ciclo = true;
+                    }
+                }
                 gaveta_aberta = !self.capturou_neste_ciclo;
                 let fase_cumprida = self.giro_na_fase_lenta >= c.angulo_fase_lenta_graus.to_radians();
                 let esgotou = self.no_estado() >= c.espera_maxima_de_captura_s;
-                if !self.capturou_neste_ciclo && esgotou {
+                if !self.capturou_neste_ciclo && self.momento_da_captura.is_none() && esgotou {
                     // Nenhuma bola caiu: fecha a gaveta e mistura de novo antes de tentar outra vez.
                     self.capturas_vazias += 1;
                     self.capturou_neste_ciclo = true;
@@ -337,13 +357,13 @@ impl CicloSorteio {
         }
     }
 
-    /// A primeira bola inteira no bolso é a sorteada do ciclo; a gaveta fecha em seguida.
+    /// A primeira bola inteira no bolso é a sorteada do ciclo; a catraca aguarda o tempo de retenção antes de fechar.
     fn registrar_captura(&mut self, e: &Entradas) {
-        if self.capturou_neste_ciclo {
+        if self.capturou_neste_ciclo || self.momento_da_captura.is_some() {
             return;
         }
         if let Some(bola) = e.bola_no_bolso {
-            self.capturou_neste_ciclo = true;
+            self.momento_da_captura = Some(self.tempo);
             if e.bolas_na_passagem > 1 {
                 self.capturas_com_mais_de_uma_bola += 1;
             }
@@ -373,6 +393,7 @@ mod tests {
             tempo_de_exibicao_s: 0.5,
             espera_maxima_de_captura_s: 3.0,
             duracao_da_parada_s: 0.2,
+            espera_da_catraca_s: 3.0,
         }
     }
 
@@ -544,12 +565,19 @@ mod tests {
         // Gaveta aberta, bolso vazio.
         let c = ciclo.passo(&e, dt);
         assert!(c.gaveta_aberta);
-        // A bola 9 cai no bolso: é registrada e a gaveta recebe a ordem de fechar.
+        // A bola 9 cai no bolso: é registrada e a catraca aguarda os 3 segundos na posição aberta.
         e.bola_no_bolso = Some(9);
         e.bolas_na_passagem = 1;
         let c = ciclo.passo(&e, dt);
-        assert!(!c.gaveta_aberta, "a gaveta não fechou depois da captura");
+        assert!(c.gaveta_aberta, "a catraca deve aguardar os 3 segundos na posição aberta");
         assert_eq!(ciclo.sorteadas, vec![9]);
+        // Avança o tempo até completar os 3 segundos da catraca:
+        let passos_3s = (3.0 / dt).ceil() as usize;
+        for _ in 0..passos_3s {
+            ciclo.passo(&e, dt);
+        }
+        let c = ciclo.passo(&e, dt);
+        assert!(!c.gaveta_aberta, "a catraca deve fechar após 3 segundos");
         // Outra bola aparece no bolso no mesmo ciclo: não entra no sorteio.
         e.bola_no_bolso = Some(21);
         let c = ciclo.passo(&e, dt);
