@@ -140,6 +140,7 @@ enum TipoPecaMovel {
     Gaveta,
     Travas,
     Comporta,
+    Catraca,
 }
 
 #[derive(Component)]
@@ -414,6 +415,7 @@ fn marcar_pecas_moveis(mut commands: Commands, nos: Query<(Entity, &Name, &Trans
             "gaveta" => TipoPecaMovel::Gaveta,
             "travas" => TipoPecaMovel::Travas,
             "comporta" => TipoPecaMovel::Comporta,
+            "catraca" => TipoPecaMovel::Catraca,
             _ => continue,
         };
         commands.entity(entidade).insert(PecaMovel { origem: transform.translation, tipo });
@@ -422,12 +424,24 @@ fn marcar_pecas_moveis(mut commands: Commands, nos: Query<(Entity, &Name, &Trans
 
 fn mover_pecas(estado: Res<EstadoSorteio>, mut pecas: Query<(&PecaMovel, &mut Transform)>) {
     for (peca, mut transform) in &mut pecas {
-        let deslocamento = match peca.tipo {
-            TipoPecaMovel::Gaveta => -(estado.globo.abertura_da_gaveta() * estado.globo.config.captura.gaveta.curso_m) as f32,
-            TipoPecaMovel::Travas => if estado.globo.travas_abertas() { -0.08 } else { 0.0 },
-            TipoPecaMovel::Comporta => if estado.globo.comporta_aberta() { -0.08 } else { 0.0 },
-        };
-        transform.translation = peca.origem + Vec3::Z * deslocamento;
+        match peca.tipo {
+            TipoPecaMovel::Gaveta => {
+                let deslocamento = -(estado.globo.abertura_da_gaveta() * estado.globo.config.captura.gaveta.curso_m) as f32;
+                transform.translation = peca.origem + Vec3::Z * deslocamento;
+            }
+            TipoPecaMovel::Travas => {
+                let deslocamento = if estado.globo.travas_abertas() { -0.08 } else { 0.0 };
+                transform.translation = peca.origem + Vec3::Z * deslocamento;
+            }
+            TipoPecaMovel::Comporta => {
+                let deslocamento = if estado.globo.comporta_aberta() { -0.08 } else { 0.0 };
+                transform.translation = peca.origem + Vec3::Z * deslocamento;
+            }
+            TipoPecaMovel::Catraca => {
+                let t = estado.globo.abertura_da_gaveta() as f32;
+                transform.rotation = Quat::from_rotation_x(t * -0.55);
+            }
+        }
     }
 }
 

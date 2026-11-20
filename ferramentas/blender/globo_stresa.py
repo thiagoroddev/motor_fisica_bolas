@@ -646,29 +646,12 @@ def montar(cfg):
     bm = caixa_json((c.x - meio + 0.01, y_trava - 0.005, z_tubos - raio_tubo), (c.x + meio - 0.01, y_trava, z_tubos + raio_tubo))
     objeto("travas", bm, aco, origem_travas, liso=False)
 
-    # Captura: furo de saída recuado para a zona livre (z_furo) entre as 4 pás traseiras e as 3 pás das hastes,
-    # com bocal e tubo de saída alinhados visualmente sob o furo (onde nenhuma pá passa por cima).
-    def y_casca_inferior(xv, zv):
-        r_ext_z = raio_visual_taca(zv - c.z) + 0.5 * esp
-        return c.y - math.sqrt(max(0.002, r_ext_z * r_ext_z - (xv - c.x) ** 2))
-    r_furo = cap["furo"]["raio_m"]
-    bm_bocal_furo = bucha_contornada_no_globo(c.x, z_furo, r_furo, r_furo + 0.005, 0.016, 0.002, y_casca_inferior, c, 32)
-    bm_anel_furo = anel(r_furo - 0.001, r_furo + 0.004, -0.0015, 0.0015, Vector((0, 0, 0)), 36)
-    bm_anel_furo.transform(Matrix.Translation(B(c.x, y_fundo + 0.001, z_furo)) @ Matrix.Rotation(math.pi / 2, 4, "X"))
-    # Bocal transparente do furo de saída no fundo do globo
-    partes = [
-        objeto("bocal_furo", bm_bocal_furo, acrilico_peca, centro),
-        objeto("anel_furo", bm_anel_furo, borda_acrilico, centro),
-    ]
-    juntar("captura", partes, centro)
-    origem_gaveta = B(c.x, y_piso, z_furo)
-    partes_gaveta = [
-        objeto("eixo_da_gaveta", cilindro(0.004, B(c.x - 0.030, y_piso + 0.01, z_furo), B(c.x + 0.030, y_piso + 0.01, z_furo), 12), aco, origem_gaveta),
-    ]
-    juntar("gaveta", partes_gaveta, origem_gaveta)
-    alcance = cap["canal"]["raio_m"] + 0.004
-    origem_comporta = B(c.x, y_fundo - 0.008, z_furo)
-    objeto("comporta", caixa_json((c.x - alcance, y_fundo - 0.012, z_furo - alcance), (c.x + alcance, y_fundo - 0.006, z_furo + alcance)), acrilico_peca, origem_comporta, liso=False)
+    # Captura: furo de saída recuado para a zona livre (z_furo) entre as 4 pás traseiras e as 3 pás das hastes.
+    # O furo no fundo do globo é nivelado e limpo (sem sobressalências ou canos para fora).
+    # A gaveta e a comporta do modelo antigo foram removidas; a poltrona rotativa é a válvula única.
+    obj_cap = bpy.data.objects.new("captura", None)
+    obj_cap.location = centro
+    bpy.context.collection.objects.link(obj_cap)
 
     # Base: caixa transparente com as duas rampas e a bandeja, sob a mesa.
     e = base["espessura_m"]
@@ -879,6 +862,159 @@ def montar(cfg):
             partes.append(objeto(f"flange_alca_{lado}_{int(z_flange*1000)}", cilindro(0.016, B(x_alca, y_mesa, z_flange), B(x_alca, y_mesa + 0.008, z_flange), 20), aluminio, centro))
 
     juntar("estrutura", partes, centro)
+
+    # Poltrona móvel basculante ("catraca") montada no eixo horizontal sob o furo de saída
+    # (conforme o esboço à mão e o CAD Momento 1: Recepção Inicial).
+    construir_poltrona_catraca(c, y_eixo, z_eixo, y_fundo, z_furo, acrilico_peca, aluminio, aco)
+
+
+def construir_poltrona_catraca(c, y_eixo, z_eixo, y_fundo, z_furo, mat_acrilico, mat_aluminio, mat_aco):
+    """Gera a poltrona basculante da catraca como um sanduíche de 3 placas transparentes:
+    - Duas placas laterais (espessura 4.5 mm) com fendas curvas periféricas e mancais cilíndricos de 45 mm;
+    - Uma terceira placa central grossa (54 mm, diâmetro da bola de 50 mm + folga) com recorte interno
+      em formato de poltrona/cadeira (assento côncavo, encosto de apoio e saída frontal inclinada);
+    - Em repouso (fechada), a crista convexa superior (raio 106 mm) veda o furo inferior do globo e
+      a saída da poltrona direciona a bola para a rampa/chute;
+    - Ao abrir (recuo angular), o buraco da poltrona alinha-se ao furo do globo para capturar exatamente uma bola.
+    """
+    origem = B(c.x, y_eixo, z_eixo)
+
+    # Perfil externo do came/disco compartilhado pelas placas
+    pts_outer = []
+    # Crista superior de vedação sob a casca do globo (raio 0.106 m do eixo)
+    for deg in range(65, 116, 5):
+        rad = math.radians(deg)
+        pts_outer.append((round(0.106 * math.cos(rad), 4), round(0.106 * math.sin(rad), 4)))
+
+    pts_outer.append((0.055, 0.080))
+    pts_outer.append((0.062, 0.060))
+
+    # Perímetro circular do disco (raio 0.065 m) em torno do eixo
+    for deg in range(25, -155, -10):
+        rad = math.radians(deg)
+        pts_outer.append((round(0.065 * math.cos(rad), 4), round(0.065 * math.sin(rad), 4)))
+
+    pts_outer.append((-0.062, 0.045))
+    pts_outer.append((-0.058, 0.070))
+    pts_outer.append((-0.050, 0.088))
+
+    # Recorte da cavidade da poltrona na placa grossa central (espaço livre sem pinos no meio)
+    pts_pocket = [
+        # Boca superior alinhada ao furo na abertura
+        (0.014, 0.100),
+        # Encosto traseiro descendo até o assento
+        (0.012, 0.080),
+        (0.014, 0.060),
+        # Assento côncavo onde a bola de 50 mm se acomoda
+        (0.020, 0.042),
+        (0.030, 0.032),
+        (0.042, 0.030),
+        (0.054, 0.036),
+        # Saída frontal inclinada (por onde a bola rola para a frente na posição fechada)
+        (0.062, 0.050),
+        (0.058, 0.070),
+        (0.045, 0.088),
+    ]
+
+    def make_slot(r, a0, a1, w):
+        pts = []
+        step = 5 if a1 > a0 else -5
+        for a in range(a0, a1 + step, step):
+            rad = math.radians(a)
+            pts.append((round((r + 0.5 * w) * math.cos(rad), 4), round((r + 0.5 * w) * math.sin(rad), 4)))
+        for a in range(a1, a0 - step, -step):
+            rad = math.radians(a)
+            pts.append((round((r - 0.5 * w) * math.cos(rad), 4), round((r - 0.5 * w) * math.sin(rad), 4)))
+        return pts
+
+    slots = [
+        make_slot(0.054, -30, 20, 0.005),
+        make_slot(0.054, -135, -85, 0.005),
+        make_slot(0.054, 135, 175, 0.005),
+    ]
+
+    M_rot = Matrix((
+        (0, 0, 1, 0),
+        (-1, 0, 0, 0),
+        (0, 1, 0, 0),
+        (0, 0, 0, 1)
+    ))
+
+    partes = []
+
+    def criar_placa(nome, espessura, tem_bolso, tem_slots, mat):
+        curve = bpy.data.curves.new(nome, type='CURVE')
+        curve.dimensions = '2D'
+        curve.fill_mode = 'BOTH'
+        curve.extrude = 0.5 * espessura
+
+        s_out = curve.splines.new('POLY')
+        s_out.points.add(len(pts_outer) - 1)
+        for i, p in enumerate(pts_outer):
+            s_out.points[i].co = (p[0], p[1], 0, 1)
+        s_out.use_cyclic_u = True
+
+        s_axle = curve.splines.new('POLY')
+        n_a = 24
+        s_axle.points.add(n_a - 1)
+        for i in range(n_a):
+            ang = 2 * math.pi * i / n_a
+            s_axle.points[i].co = (0.009 * math.cos(ang), 0.009 * math.sin(ang), 0, 1)
+        s_axle.use_cyclic_u = True
+
+        if tem_bolso:
+            s_p = curve.splines.new('POLY')
+            s_p.points.add(len(pts_pocket) - 1)
+            for i, p in enumerate(pts_pocket):
+                s_p.points[i].co = (p[0], p[1], 0, 1)
+            s_p.use_cyclic_u = True
+
+        if tem_slots:
+            for sl in slots:
+                s_s = curve.splines.new('POLY')
+                s_s.points.add(len(sl) - 1)
+                for i, p in enumerate(sl):
+                    s_s.points[i].co = (p[0], p[1], 0, 1)
+                s_s.use_cyclic_u = True
+
+        obj = bpy.data.objects.new(nome, curve)
+        bpy.context.collection.objects.link(obj)
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        bpy.ops.object.convert(target='MESH')
+        obj.data.transform(M_rot)
+        obj.location = origem
+        obj.data.materials.append(mat)
+        return obj
+
+    larg_meio = 0.054
+    esp_lat = 0.0045
+
+    # 1. Placa central grossa com a cavidade da poltrona (54 mm de vão interno, acomoda perfeitamente a bola)
+    obj_meio = criar_placa("poltrona_meio", larg_meio, tem_bolso=True, tem_slots=False, mat=mat_acrilico)
+    partes.append(obj_meio)
+
+    # 2. Placas laterais em acrílico com ranhuras curvas e furo do eixo
+    for lado in (-1, 1):
+        x_pos = lado * (0.5 * larg_meio + 0.5 * esp_lat)
+        obj_lat = criar_placa(f"placa_catraca_{lado}", esp_lat, tem_bolso=False, tem_slots=True, mat=mat_acrilico)
+        obj_lat.data.transform(Matrix.Translation(Vector((x_pos, 0, 0))))
+        partes.append(obj_lat)
+
+        # Mancal/bucha cilíndrica de 45 mm nas faces externas (conforme cota Ø 45 do CAD)
+        x_bucha_in = lado * (0.5 * larg_meio + esp_lat)
+        x_bucha_out = x_bucha_in + lado * 0.010
+        p_in = origem + Vector((x_bucha_in, 0, 0))
+        p_out = origem + Vector((x_bucha_out, 0, 0))
+        partes.append(objeto(f"mancal_disco_{lado}", cilindro(0.0225, p_in, p_out, 32), mat_aluminio, origem))
+
+    # Pino de engate do acionamento na lateral da placa direita (para futura biela/mola do atuador)
+    x_engate = 0.5 * larg_meio + esp_lat + 0.012
+    p_engate_0 = origem + Vector((x_engate - 0.003, 0.025, 0.015))
+    p_engate_1 = origem + Vector((x_engate + 0.008, 0.025, 0.015))
+    partes.append(objeto("pino_engate_pistao", cilindro(0.004, p_engate_0, p_engate_1, 12), mat_aco, origem))
+
+    juntar("catraca", partes, origem)
 
 
 def exportar(saida):
