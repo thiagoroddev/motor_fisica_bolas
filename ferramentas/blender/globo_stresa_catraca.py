@@ -2,15 +2,17 @@
 
 Uso, sem janela:
     blender --background --factory-startup --python ferramentas/blender/globo_stresa_catraca.py -- \
-        [--render caminho.png]
+        [--render caminho.png] [--blend caminho.blend]
 
 Parte de assets/sorteio/globo_stresa.glb (não o altera), tira o nó "catraca" e, do nó "estrutura",
 o berço em Y, os mancais, o eixo e o suporte em U da poltrona antiga. No lugar entram as peças de
 assets/sorteio/catraca_globo.glb, gerado pelo projeto 3D/catraca-globo (catraca.py e
-blender_montar.py). Grava assets/sorteio/globo_stresa_catraca.glb.
+blender_montar.py). Grava assets/sorteio/globo_stresa_catraca.glb e, com --blend, a mesma cena
+como .blend para editar, com as peças do globo e as da catraca em coleções separadas.
 
 Os dois GLB usam as coordenadas do mundo do jogo. O nó da catraca nova vira "catraca_rotativa",
-para o modo --sorteio girá-lo com o ângulo dela (-105 graus em x), sem mexer na catraca antiga.
+para o modo --sorteio girá-lo com o ângulo dela (GIRO_CATRACA_ROTATIVA em src/sorteio/mod.rs),
+sem mexer na catraca antiga.
 """
 
 import math
@@ -33,12 +35,28 @@ Z_ANTIGAS = (-0.095, 0.075)
 
 def argumentos():
     args = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
-    render = None
-    if args[:1] == ["--render"]:
-        render = os.path.abspath(args[1])
-    elif args:
-        raise SystemExit(f"argumento desconhecido: {args[0]}")
-    return render
+    caminhos = {"--render": None, "--blend": None}
+    for chave, valor in zip(args[::2], args[1::2]):
+        if chave not in caminhos:
+            raise SystemExit(f"argumento desconhecido: {chave}")
+        caminhos[chave] = os.path.abspath(os.path.expanduser(valor))
+    return caminhos["--render"], caminhos["--blend"]
+
+
+def salvar_blend(caminho, globo, novas):
+    """Salva a cena montada, com uma coleção para o globo e outra para a catraca, em mm."""
+    cena = bpy.context.scene
+    for nome, objetos in (("globo", globo.values()), ("catraca_rotativa", novas.values())):
+        colecao = bpy.data.collections.new(nome)
+        cena.collection.children.link(colecao)
+        for o in objetos:
+            for c in list(o.users_collection):
+                c.objects.unlink(o)
+            colecao.objects.link(o)
+    cena.unit_settings.system = "METRIC"
+    cena.unit_settings.length_unit = "MILLIMETERS"
+    bpy.ops.wm.save_as_mainfile(filepath=caminho)
+    print(f"[GLOBO 3] cena salva em {caminho}")
 
 
 def importar(arquivo):
@@ -121,7 +139,7 @@ def renderizar(caminho):
 
 
 def main():
-    render = argumentos()
+    render, blend = argumentos()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     globo = {o.name: o for o in importar("globo_stresa.glb")}
     bpy.data.objects.remove(globo.pop("catraca"))
@@ -131,6 +149,8 @@ def main():
     saida = os.path.join(SORTEIO, "globo_stresa_catraca.glb")
     bpy.ops.export_scene.gltf(filepath=saida, export_format="GLB", export_yup=True, export_apply=True)
     print(f"[GLOBO 3] modelo exportado em {saida}")
+    if blend:
+        salvar_blend(blend, globo, novas)
     if render:
         renderizar(render)
 
