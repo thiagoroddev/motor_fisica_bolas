@@ -1,7 +1,10 @@
+# Os dois caminhos abaixo dependem de onde as pastas estão no disco; ao mover o repositório
+# ou o Bevy, atualize-os. O rpath é o que deixa o binário achar o libmujoco: o `cargo run`
+# não põe no LD_LIBRARY_PATH pastas fora do diretório de build, como o vendor/.
 [build]
-target-dir = "../bevy/target"
+target-dir = "../../repo-outros-ubuntu/Engines/bevy/target"
 rustflags = [
-    "-C", "link-arg=-Wl,-rpath,/home/thiagorod/repositorios/meus/motor_fisica_bolas/vendor/mujoco-3.17.0/lib",
+    "-C", "link-arg=-Wl,-rpath,/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/vendor/mujoco-3.17.0/lib",
 ]
 
 # Debug rápido sem perder a recompilação rápida: dependências (Bevy, Avian, Rapier)
