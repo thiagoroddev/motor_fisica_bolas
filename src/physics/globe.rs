@@ -1024,6 +1024,16 @@ impl Globe {
         self.scene.fronteiras.rotores[ROTOR_AGITADOR].angulo
     }
 
+    /// Rotação instantânea da roda de pás (rpm, em módulo).
+    pub fn rpm_atual_roda(&self) -> f64 {
+        self.scene.fronteiras.rotores[ROTOR_RODA].giro.abs() * 60.0 / std::f64::consts::TAU
+    }
+
+    /// Rotação instantânea do agitador (rpm, em módulo).
+    pub fn rpm_atual_agitador(&self) -> f64 {
+        self.scene.fronteiras.rotores[ROTOR_AGITADOR].giro.abs() * 60.0 / std::f64::consts::TAU
+    }
+
     /// Ângulo atual da catraca rotativa (rad): 0 = fechada/repouso, negativo = aberta sob o furo.
     pub fn angulo_catraca(&self) -> f64 {
         angulo_assinado(self.scene.fronteiras.rotores[ROTOR_CATRACA].angulo)

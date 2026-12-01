@@ -51,7 +51,7 @@ blender --background --factory-startup --python ferramentas/blender/preparar_glo
 > - **Peças:** uma roda com 4 pás e o cubo com 3 hastes inclinadas giram em sentidos opostos. O movimento da parede traseira permanece uma hipótese configurável.
 > - **Física:** as 60 bolas ficam no passo de cena, com as fronteiras cinemáticas de `src/physics/kinematic.rs` (DIR-ADR-006-01).
 > - **Modelo 3D:** modelo único em `assets/sorteio/globo_stresa_th.glb`, preparado por `ferramentas/blender/preparar_globo_th.py` a partir de `assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend`. Os parâmetros físicos vivem em `assets/sorteio/globo_stresa.json`.
-> - **Teclas:** `Espaço` inicia a carga e o sorteio; `P` pausa, `C` câmera lenta, `R` reinicia, `1`/`2` e `3`/`4` ajustam o rpm nominal da roda e das hastes, `A`/`D` ou o botão direito giram a câmera; `F1` (3/4), `F2`/`F` (macro catraca/calha) e `F3` (frontal).
+> - **Teclas:** `Espaço` inicia a carga e o sorteio; `P` pausa, `C` câmera lenta, `R` reinicia, `F9` liga/desliga o painel de FPS e desempenho, `X`/`F10` oculta/exibe toda a HUD, `1`/`2` e `3`/`4` ajustam o rpm nominal da roda e das hastes, `A`/`D` ou o botão direito giram a câmera; `F1` (3/4), `F2`/`F` (macro catraca/calha) e `F3` (frontal).
 > - **Conferência sem operador:** `--captura arquivo.png [segundos]` salva uma tela e fecha; `--foco <1|2|3> [distância]` escolhe o enquadramento inicial; `--iniciar` dispara o sorteio automaticamente.
 > - **Estado:** a F6b integra o ciclo de carga, captura e canaleta; a fidelidade visual e o funcionamento completo ainda precisam de validação.
 

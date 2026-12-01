@@ -8,6 +8,7 @@
 //! Passo fixo de 240 Hz com 4 subpassos, como os outros modos. Teclas:
 //! - `Espaço` inicia o sorteio; `P` pausa, `C` câmera lenta (0,25×), `R` reinicia;
 //! - `1`/`2` diminuem e aumentam o rpm nominal da roda, `3`/`4` o do agitador;
+//! - `F9` liga/desliga o painel de FPS e desempenho; `X` ou `F10` oculta/exibe toda a HUD;
 //! - botão direito arrastado ou `A`/`D` giram a câmera; a roda do mouse aproxima.
 //!
 //! As bolas começam nos tubos e o ciclo de sorteio é iniciado pelo operador.
@@ -16,6 +17,7 @@ use std::time::Instant;
 
 use bevy::{
     asset::RenderAssetUsages,
+    diagnostic::{DiagnosticsStore, FrameTimeDiagnosticsPlugin},
     gltf::GltfAssetLabel,
     input::mouse::{AccumulatedMouseMotion, AccumulatedMouseScroll},
     light::NotShadowCaster,
@@ -40,11 +42,24 @@ struct EstadoSorteio {
     escala_tempo: f64,
     rpm_calota: f64,
     rpm_agitador: f64,
+    /// Exibe toda a HUD (`[X]` ou `[F10]`).
+    mostrar_hud: bool,
+    /// Exibe o painel de FPS e desempenho (`[F9]`).
+    mostrar_perf: bool,
     /// Pose de cada bola no começo do último passo fixo, para interpolar o desenho
     anterior: Vec<(Vec3, Quat)>,
     angulos_anteriores: (f64, f64),
-    /// Tempo de CPU do último passo fixo (ms)
+    /// Tempo de CPU do último passo fixo (ms), média exponencial e pico recente.
     cpu_ms: f32,
+    cpu_ms_media: f32,
+    cpu_ms_pico: f32,
+    cpu_ms_pico_janela: f32,
+    /// Quantos passos fixos rodaram desde o último frame de `Update`.
+    passos_fixos_acumulados: u32,
+    passos_fixos_no_frame: u32,
+    passos_fixos_pico: u32,
+    passos_fixos_pico_janela: u32,
+    janela_pico_s: f32,
 }
 
 impl EstadoSorteio {
@@ -62,9 +77,19 @@ impl EstadoSorteio {
             escala_tempo: 1.0,
             rpm_calota,
             rpm_agitador,
+            mostrar_hud: true,
+            mostrar_perf: true,
             anterior,
             angulos_anteriores,
             cpu_ms: 0.0,
+            cpu_ms_media: 0.0,
+            cpu_ms_pico: 0.0,
+            cpu_ms_pico_janela: 0.0,
+            passos_fixos_acumulados: 0,
+            passos_fixos_no_frame: 0,
+            passos_fixos_pico: 0,
+            passos_fixos_pico_janela: 0,
+            janela_pico_s: 0.0,
         }
     }
 }
@@ -149,6 +174,12 @@ enum TipoPecaMovel {
 #[derive(Component)]
 struct HudSorteio;
 
+#[derive(Component)]
+struct HudDesempenho;
+
+#[derive(Component)]
+struct HudDesempenhoTexto;
+
 /// Câmera que orbita o centro do globo.
 #[derive(Component)]
 struct OrbitaGlobo {
@@ -229,14 +260,17 @@ pub fn run() {
         app.insert_resource(foco);
     }
     app
-        .add_plugins(DefaultPlugins.set(WindowPlugin {
-            primary_window: Some(Window {
-                title: "Globo de sorteio · Stresa".into(),
-                resolution: (1480, 920).into(),
+        .add_plugins((
+            DefaultPlugins.set(WindowPlugin {
+                primary_window: Some(Window {
+                    title: "Globo de sorteio · Stresa".into(),
+                    resolution: (1480, 920).into(),
+                    ..default()
+                }),
                 ..default()
             }),
-            ..default()
-        }))
+            FrameTimeDiagnosticsPlugin::default(),
+        ))
         .insert_resource(Time::<Fixed>::from_hz(FIXED_HZ))
         .insert_resource(estado_inicial)
         .add_systems(Startup, montar_cena)
@@ -252,7 +286,9 @@ pub fn run() {
                 mover_pecas.after(marcar_pecas_moveis),
                 marcar_pecas_moveis,
                 orbitar_camera,
-                atualizar_hud,
+                atualizar_metricas_frame,
+                atualizar_hud.after(teclas),
+                atualizar_hud_desempenho.after(teclas).after(atualizar_metricas_frame),
                 capturar_e_sair,
             ),
         )
@@ -337,11 +373,12 @@ fn montar_cena(
         },
         Transform::default(),
     ));
+    let fonte_hud = asset_server.load("fonts/NotoSans-Regular.ttf");
     commands.spawn((
         Text::new(""),
         TextFont {
             // A fonte padrão não tem acentos; a Noto Sans do projeto tem.
-            font: asset_server.load("fonts/NotoSans-Regular.ttf").into(),
+            font: fonte_hud.clone().into(),
             font_size: 15.0.into(),
             ..default()
         },
@@ -354,6 +391,30 @@ fn montar_cena(
         },
         HudSorteio,
     ));
+    commands
+        .spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                top: Val::Px(10.0),
+                right: Val::Px(12.0),
+                padding: UiRect::axes(Val::Px(12.0), Val::Px(8.0)),
+                ..default()
+            },
+            BackgroundColor(Color::srgba(0.06, 0.08, 0.12, 0.78)),
+            HudDesempenho,
+        ))
+        .with_children(|pai| {
+            pai.spawn((
+                Text::new(""),
+                TextFont {
+                    font: fonte_hud.into(),
+                    font_size: 13.5.into(),
+                    ..default()
+                },
+                TextColor(Color::srgb(0.90, 0.96, 1.0)),
+                HudDesempenhoTexto,
+            ));
+        });
 }
 
 /// Passo fixo de 240 Hz em 4 subpassos, com a escala de tempo da câmera lenta.
@@ -373,7 +434,16 @@ fn passo_fixo(time: Res<Time<Fixed>>, mut estado: ResMut<EstadoSorteio>) {
     for _ in 0..subpassos {
         estado.globo.passo(dt);
     }
-    estado.cpu_ms = inicio.elapsed().as_secs_f32() * 1e3;
+    let cpu_ms = inicio.elapsed().as_secs_f32() * 1e3;
+    estado.cpu_ms = cpu_ms;
+    estado.cpu_ms_media = if estado.cpu_ms_media == 0.0 {
+        cpu_ms
+    } else {
+        estado.cpu_ms_media * 0.92 + cpu_ms * 0.08
+    };
+    estado.cpu_ms_pico_janela = estado.cpu_ms_pico_janela.max(cpu_ms);
+    estado.cpu_ms_pico = estado.cpu_ms_pico.max(cpu_ms);
+    estado.passos_fixos_acumulados = estado.passos_fixos_acumulados.saturating_add(1);
 }
 
 fn teclas(keys: Res<ButtonInput<KeyCode>>, mut estado: ResMut<EstadoSorteio>) {
@@ -386,15 +456,24 @@ fn teclas(keys: Res<ButtonInput<KeyCode>>, mut estado: ResMut<EstadoSorteio>) {
     if keys.just_pressed(KeyCode::KeyC) {
         estado.escala_tempo = crate::toggle_slow_motion(estado.escala_tempo);
     }
+    if keys.just_pressed(KeyCode::F9) {
+        estado.mostrar_perf = !estado.mostrar_perf;
+    }
+    if keys.just_pressed(KeyCode::KeyX) || keys.just_pressed(KeyCode::F10) {
+        estado.mostrar_hud = !estado.mostrar_hud;
+    }
     if keys.just_pressed(KeyCode::KeyR) {
         let (pausado, escala) = (estado.pausado, estado.escala_tempo);
         let (rpm_calota, rpm_agitador) = (estado.rpm_calota, estado.rpm_agitador);
+        let (mostrar_hud, mostrar_perf) = (estado.mostrar_hud, estado.mostrar_perf);
         let semente = estado.semente + 1;
         *estado = EstadoSorteio::novo(semente);
         estado.pausado = pausado;
         estado.escala_tempo = escala;
         estado.rpm_calota = rpm_calota;
         estado.rpm_agitador = rpm_agitador;
+        estado.mostrar_hud = mostrar_hud;
+        estado.mostrar_perf = mostrar_perf;
         estado.globo.definir_rpm(rpm_calota, rpm_agitador);
     }
     let mut mudou = false;
@@ -583,10 +662,34 @@ fn orbitar_camera(
     *transform = Transform::from_translation(orbita.alvo + direcao * orbita.distancia).looking_at(orbita.alvo, Vec3::Y);
 }
 
-fn atualizar_hud(estado: Res<EstadoSorteio>, mut hud: Query<&mut Text, With<HudSorteio>>) {
-    let Ok(mut texto) = hud.single_mut() else {
+fn atualizar_metricas_frame(time: Res<Time>, mut estado: ResMut<EstadoSorteio>) {
+    let passos = estado.passos_fixos_acumulados;
+    estado.passos_fixos_acumulados = 0;
+    estado.passos_fixos_no_frame = passos;
+    estado.passos_fixos_pico_janela = estado.passos_fixos_pico_janela.max(passos);
+    estado.passos_fixos_pico = estado.passos_fixos_pico.max(passos);
+
+    estado.janela_pico_s += time.delta_secs();
+    if estado.janela_pico_s >= 1.5 {
+        estado.cpu_ms_pico = estado.cpu_ms_pico_janela;
+        estado.cpu_ms_pico_janela = estado.cpu_ms;
+        estado.passos_fixos_pico = estado.passos_fixos_pico_janela;
+        estado.passos_fixos_pico_janela = passos;
+        estado.janela_pico_s = 0.0;
+    }
+}
+
+fn atualizar_hud(
+    estado: Res<EstadoSorteio>,
+    mut hud: Query<(&mut Text, &mut Visibility), With<HudSorteio>>,
+) {
+    let Ok((mut texto, mut vis)) = hud.single_mut() else {
         return;
     };
+    *vis = if estado.mostrar_hud { Visibility::Inherited } else { Visibility::Hidden };
+    if !estado.mostrar_hud {
+        return;
+    }
     let t = estado.globo.telemetria();
     let passo_ms = 1e3 / FIXED_HZ;
     let velocidade = if estado.pausado {
@@ -602,7 +705,7 @@ fn atualizar_hud(estado: Res<EstadoSorteio>, mut hud: Query<&mut Text, With<HudS
          Roda de pás: {:.1} rpm nominal   ·   Hastes: {:.1} rpm nominal   [1/2] [3/4]\n\
          Bolas: {}   ·   acima do centro: {:.0}%   ·   fora da câmara: {}   ·   pares em contato: {}\n\
          Energia cinética: {:.3} J   ·   física: {:.2} ms por passo de {:.2} ms   ·   semente {}\n\
-         [ESPAÇO] iniciar   [P] pausa   [C] câmera lenta   [R] reinicia\n\
+         [ESPAÇO] iniciar   [P] pausa   [C] câmera lenta   [R] reinicia   [F9] desempenho   [X/F10] HUD\n\
          [F1] Globo 3/4   [F2/F] Macro Catraca   [F3] Frontal   [Setas/Botão Meio] Pan   [A/D/Dir] Órbita   Roda: Zoom",
         estado.globo.estado().map_or("sem ciclo", |e| e.rotulo()),
         estado.globo.numeros_sorteados(),
@@ -616,5 +719,72 @@ fn atualizar_hud(estado: Res<EstadoSorteio>, mut hud: Query<&mut Text, With<HudS
         estado.cpu_ms,
         passo_ms,
         estado.semente,
+    );
+}
+
+fn atualizar_hud_desempenho(
+    estado: Res<EstadoSorteio>,
+    diagnostics: Res<DiagnosticsStore>,
+    mut painel: Query<&mut Visibility, With<HudDesempenho>>,
+    mut texto_q: Query<&mut Text, With<HudDesempenhoTexto>>,
+) {
+    let visivel = estado.mostrar_hud && estado.mostrar_perf;
+    if let Ok(mut vis) = painel.single_mut() {
+        *vis = if visivel { Visibility::Inherited } else { Visibility::Hidden };
+    }
+    if !visivel {
+        return;
+    }
+    let Ok(mut texto) = texto_q.single_mut() else {
+        return;
+    };
+
+    let fps_diag = diagnostics.get(&FrameTimeDiagnosticsPlugin::FPS);
+    let fps_atual = fps_diag.and_then(|d| d.value()).unwrap_or(0.0);
+    let fps_suave = fps_diag.and_then(|d| d.smoothed()).unwrap_or(fps_atual);
+
+    let ft_diag = diagnostics.get(&FrameTimeDiagnosticsPlugin::FRAME_TIME);
+    let ft_atual = ft_diag.and_then(|d| d.value()).unwrap_or(0.0);
+    let ft_suave = ft_diag.and_then(|d| d.smoothed()).unwrap_or(ft_atual);
+
+    let passo_ms = 1e3 / FIXED_HZ as f32;
+    let subpassos = estado.globo.config.simulacao.subpassos.max(1);
+    let stats = estado.globo.scene.last_stats;
+    let ilhas_ativas = stats.ilhas.saturating_sub(stats.ilhas_dormindo);
+    let bolas_dormindo = estado.globo.scene.balls.iter().filter(|b| b.kin.is_sleeping).count();
+    let sono = if estado.globo.scene.allow_sleep { "ON" } else { "OFF" };
+
+    **texto = format!(
+        "Desempenho [F9]\n\
+         FPS: {:5.1} (média {:5.1})\n\
+         Frame: {:5.2} ms (média {:5.2} ms)\n\
+         Física: {:5.2} ms/passo (média {:5.2} · pico {:5.2} · alvo {:.2} ms)\n\
+         Passos fixos/frame: {} (pico {}) · {:.0} Hz × {} sub\n\
+         Ilhas: {} ativas · {} dormindo ({} bolas dormindo · {} em ilhas)\n\
+         Contatos: {} cand · {} par · {} fronteira · {} micro-passos\n\
+         Rotores (real): roda {:4.1} rpm · hastes {:4.1} rpm · sono {}",
+        fps_atual,
+        fps_suave,
+        ft_atual,
+        ft_suave,
+        estado.cpu_ms,
+        estado.cpu_ms_media,
+        estado.cpu_ms_pico,
+        passo_ms,
+        estado.passos_fixos_no_frame,
+        estado.passos_fixos_pico,
+        FIXED_HZ,
+        subpassos,
+        ilhas_ativas,
+        stats.ilhas_dormindo,
+        bolas_dormindo,
+        stats.bolas_em_ilhas,
+        stats.pares_candidatos,
+        stats.pares_em_contato,
+        stats.contatos_com_fronteiras,
+        stats.micro_passos,
+        estado.globo.rpm_atual_roda(),
+        estado.globo.rpm_atual_agitador(),
+        sono,
     );
 }
