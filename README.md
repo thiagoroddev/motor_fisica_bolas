@@ -43,17 +43,16 @@ cargo run --release -- --benchmark-contato
 cargo run --release -- --sorteio
 cargo run --release -- --benchmark-globo
 
-# Regenerar o modelo 3D do globo a partir de assets/sorteio/globo_stresa.json (Blender 5.2, sem janela):
-blender --background --factory-startup --python ferramentas/blender/globo_stresa.py
+# Preparar o modelo 3D do globo a partir do .blend do mantenedor (Blender 5.3, sem janela):
+blender --background --factory-startup --python ferramentas/blender/preparar_globo_th.py
 ```
 
 > **Globo de sorteio (TASK-RF-031, em desenvolvimento):** `--sorteio` abre o globo inspirado na Stresa da Ryo-Catteau.
 > - **Peças:** uma roda com 4 pás e o cubo com 3 hastes inclinadas giram em sentidos opostos. O movimento da parede traseira permanece uma hipótese configurável.
 > - **Física:** as 60 bolas ficam no passo de cena, com as fronteiras cinemáticas de `src/physics/kinematic.rs` (DIR-ADR-006-01).
-> - **Geometria:** a fonte única é `assets/sorteio/globo_stresa.json`, lido pela física (`src/physics/globe.rs`) e pelo script do Blender que gera `assets/sorteio/globo_stresa.glb`. As medidas vêm de fotos e estão em `docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Sorteio/02 - Geometria da Stresa medida em fotos.md`.
-> - **Globos lado a lado:** três máquinas desenham a mesma simulação, como na fileira da Caixa (lista `GLOBOS` em `src/sorteio/mod.rs`): o ativo (`globo_stresa.glb`, x = −0,40 m), o backup congelado (`globo_stresa_backup.glb`, x = 0,40 m) e o da catraca rotativa (`globo_stresa_catraca.glb`, x = 1,20 m). O terceiro é o ativo com a catraca do projeto `3D/catraca-globo`; para refazê-lo: `blender --background --factory-startup --python ferramentas/blender/globo_stresa_catraca.py`.
-> - **Teclas:** `Espaço` inicia a carga e o sorteio; `P` pausa, `C` câmera lenta, `R` reinicia, `1`/`2` e `3`/`4` ajustam o rpm nominal da roda e das hastes, `A`/`D` ou o botão direito giram a câmera; `F1`, `F2` e `F4` focam cada globo e `F3` mostra a fileira.
-> - **Conferência sem operador:** `--captura arquivo.png [segundos]` salva uma tela e fecha; `--foco <n> [distância]` escolhe onde a câmera começa (0 = fileira, 1 em diante = globo).
+> - **Modelo 3D:** modelo único em `assets/sorteio/globo_stresa_th.glb`, preparado por `ferramentas/blender/preparar_globo_th.py` a partir de `assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend`. Os parâmetros físicos vivem em `assets/sorteio/globo_stresa.json`.
+> - **Teclas:** `Espaço` inicia a carga e o sorteio; `P` pausa, `C` câmera lenta, `R` reinicia, `1`/`2` e `3`/`4` ajustam o rpm nominal da roda e das hastes, `A`/`D` ou o botão direito giram a câmera; `F1` (3/4), `F2`/`F` (macro catraca/calha) e `F3` (frontal).
+> - **Conferência sem operador:** `--captura arquivo.png [segundos]` salva uma tela e fecha; `--foco <1|2|3> [distância]` escolhe o enquadramento inicial; `--iniciar` dispara o sorteio automaticamente.
 > - **Estado:** a F6b integra o ciclo de carga, captura e canaleta; a fidelidade visual e o funcionamento completo ainda precisam de validação.
 
 > **Contato entre bolas (TASK-RF-027):** o passo de cena (`src/physics/scene.rs`) junta em ilhas as bolas em contato ou ao alcance no subpasso e integra cada ilha em micro-passos, com a lei do par de `src/physics/ball_contact.rs` (Hertz composto, atrito com histórico, freio de rolamento e de pivô). A bola isolada segue o passo de uma bola, sem mudança. O benchmark grava `telemetry/benchmark_contato.json`; a decisão está na ADR `docs-mentor/decisoes/2026-11-15--contato-entre-bolas-no-passo-de-cena.md` (DIR-ADR-005-01).

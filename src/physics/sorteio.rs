@@ -274,10 +274,10 @@ impl CicloSorteio {
                 self.mistura = rampa(self.mistura, 0.0, c.duracao_desaceleracao_s);
                 self.giro_na_fase_lenta += avanco;
                 self.registrar_captura(e);
-                if let Some(momento) = self.momento_da_captura {
-                    if self.tempo - momento >= c.espera_da_catraca_s {
-                        self.capturou_neste_ciclo = true;
-                    }
+                if let Some(momento) = self.momento_da_captura
+                    && self.tempo - momento >= c.espera_da_catraca_s
+                {
+                    self.capturou_neste_ciclo = true;
                 }
                 gaveta_aberta = !self.capturou_neste_ciclo;
                 if self.mistura <= 0.0 {
@@ -287,10 +287,10 @@ impl CicloSorteio {
             EstadoSorteio::Capturing => {
                 self.giro_na_fase_lenta += avanco;
                 self.registrar_captura(e);
-                if let Some(momento) = self.momento_da_captura {
-                    if self.tempo - momento >= c.espera_da_catraca_s {
-                        self.capturou_neste_ciclo = true;
-                    }
+                if let Some(momento) = self.momento_da_captura
+                    && self.tempo - momento >= c.espera_da_catraca_s
+                {
+                    self.capturou_neste_ciclo = true;
                 }
                 gaveta_aberta = !self.capturou_neste_ciclo;
                 let fase_cumprida = self.giro_na_fase_lenta >= c.angulo_fase_lenta_graus.to_radians();
