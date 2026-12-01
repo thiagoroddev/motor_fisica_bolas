@@ -126,8 +126,14 @@ pub struct HastesConfig {
     pub raio_m: f64,
     pub base_raio_m: f64,
     pub base_z_m: f64,
+    /// Ângulo polar da base da haste no setor 0 (graus, 0° = +X).
+    #[serde(default)]
+    pub base_angulo_graus: f64,
     pub ponta_raio_m: f64,
     pub ponta_z_m: f64,
+    /// Ângulo polar da ponta da haste no setor 0 (graus, 0° = +X).
+    #[serde(default)]
+    pub ponta_angulo_graus: f64,
 }
 
 /// Pá da ponta da haste: placa paralela à parede, presa à ponta da haste por um pedestal radial
@@ -137,6 +143,12 @@ pub struct AsaConfig {
     pub raio_m: f64,
     #[serde(default)]
     pub z_centro_m: Option<f64>,
+    /// Ângulo polar da borda traseira da pá no setor 0 (graus, 0° = +X).
+    #[serde(default)]
+    pub angulo_inicio_graus: f64,
+    /// Ângulo polar onde o pedestal encontra a face interna da pá (graus; padrão: `ponta_angulo_graus`).
+    #[serde(default)]
+    pub pedestal_angulo_graus: Option<f64>,
     pub largura_m: f64,
     pub comprimento_m: f64,
     pub espessura_m: f64,
@@ -494,41 +506,42 @@ impl GlobeConfig {
         let asa = &ag.asa;
         let meia_asa = 0.5 * asa.espessura_m;
         let z_asa = asa.z_centro_m.unwrap_or(h.ponta_z_m);
+        let polar = |r: f64, ang_graus: f64, z: f64| {
+            let a = ang_graus.to_radians();
+            DVec3::new(r * a.cos(), r * a.sin(), z)
+        };
+        let rotacao_de_x_para = |dir: DVec3| {
+            let u = dir.normalize_or_zero();
+            let dot = DVec3::X.dot(u).clamp(-1.0, 1.0);
+            if dot > 1.0 - 1e-12 {
+                DQuat::IDENTITY
+            } else if dot < -1.0 + 1e-12 {
+                DQuat::from_rotation_z(std::f64::consts::PI)
+            } else {
+                let eixo = DVec3::X.cross(u).normalize_or_zero();
+                DQuat::from_axis_angle(eixo, dot.acos())
+            }
+        };
         for k in 0..h.quantidade {
             let fi = k as f64 * tau / h.quantidade as f64;
             let giro = DQuat::from_rotation_z(fi);
-            let (dr, dz) = (h.ponta_raio_m - h.base_raio_m, h.ponta_z_m - h.base_z_m);
-            let inclinacao = dz.atan2(dr);
-            let base = DVec3::new(h.base_raio_m, 0.0, h.base_z_m);
-            let ponta_haste = DVec3::new(h.ponta_raio_m, 0.0, h.ponta_z_m);
-            let fixacao_asa = DVec3::new(asa.raio_m, 0.0, z_asa);
+            let giro_asa = giro.mul_quat(DQuat::from_rotation_z(asa.angulo_inicio_graus.to_radians()));
+            let base = polar(h.base_raio_m, h.base_angulo_graus, h.base_z_m);
+            let ponta_haste = polar(h.ponta_raio_m, h.ponta_angulo_graus, h.ponta_z_m);
+            let v_haste = ponta_haste - base;
             formas_agitador.push(RoundedBox {
                 name: "haste",
                 center: giro.mul_vec3((base + ponta_haste) * 0.5),
-                rotation: giro.mul_quat(DQuat::from_rotation_y(-inclinacao)),
-                half_extents: DVec3::new(0.5 * dr.hypot(dz), 0.0, 0.0),
+                rotation: giro.mul_quat(rotacao_de_x_para(v_haste)),
+                half_extents: DVec3::new(0.5 * v_haste.length(), 0.0, 0.0),
                 rounding: h.raio_m,
                 material: aluminio,
             });
-            // Pedestal radial quase perpendicular entre a ponta da haste e a face interna da pá
-            // (como no modelo th-2.7): evita cunha aguda onde bolas ficam presas por atrito.
-            let v_ped = fixacao_asa - ponta_haste;
-            let comp_ped = v_ped.length();
-            if comp_ped > 0.005 {
-                let inc_ped = v_ped.z.atan2(v_ped.x);
-                formas_agitador.push(RoundedBox {
-                    name: "pedestal da asa",
-                    center: giro.mul_vec3((ponta_haste + fixacao_asa) * 0.5),
-                    rotation: giro.mul_quat(DQuat::from_rotation_y(-inc_ped)),
-                    half_extents: DVec3::new(0.5 * comp_ped, 0.0, 0.0),
-                    rounding: asa.pedestal_raio_m,
-                    material: acrilico,
-                });
-            }
+            let fixacao_asa = DVec3::new(asa.raio_m, 0.0, z_asa);
             let z_meio = z_asa + 0.5 * asa.comprimento_m;
             // Giro local em torno da fixação na pá: +z (frente) passa à tangente do movimento.
             // Com `inclinacao_concha_graus > 0`, a borda de ataque aproxima-se da parede enquanto
-            // a borda traseira (fixação) fica mais interna, reproduzindo a pá-concha lisa do th-2.7.
+            // a borda traseira fica mais interna, reproduzindo a pá-concha lisa do modelo th-2.8.1.
             let meia_corda = (0.5 * asa.comprimento_m / asa.raio_m).asin();
             let giro_concha = meia_corda - asa.inclinacao_concha_graus.to_radians();
             let giro_pa = DQuat::from_rotation_z(ag.sentido * giro_concha)
@@ -538,12 +551,31 @@ impl GlobeConfig {
             let orientar_ponto = |p: DVec3| {
                 let local = fixacao_asa + giro_pa.mul_vec3(p - fixacao_asa);
                 let escala = perfil.raio_em(local.z) / r_ref_parede;
-                giro.mul_vec3(DVec3::new(local.x * escala, local.y * escala, local.z))
+                giro_asa.mul_vec3(DVec3::new(local.x * escala, local.y * escala, local.z))
             };
-            let orientacao_em = |z: f64| giro
+            let orientacao_em = |z: f64| giro_asa
                 .mul_quat(DQuat::from_rotation_z(ag.sentido * giro_concha))
                 .mul_quat(DQuat::from_rotation_y(perfil.inclinacao_em(z).atan()))
                 .mul_quat(DQuat::from_rotation_x(-ag.sentido * std::f64::consts::FRAC_PI_2));
+
+            // Pedestal radial ligando a ponta exata da haste à face interna da placa no mesmo plano angular.
+            let ang_ped = asa.pedestal_angulo_graus.unwrap_or(h.ponta_angulo_graus);
+            let s_ped = ((ang_ped - asa.angulo_inicio_graus).to_radians() * asa.raio_m)
+                .clamp(0.0, asa.comprimento_m);
+            let ponta_mundo = giro.mul_vec3(ponta_haste);
+            let topo_pedestal = orientar_ponto(DVec3::new(asa.raio_m, 0.0, z_asa + s_ped));
+            let v_ped = topo_pedestal - ponta_mundo;
+            let comp_ped = v_ped.length();
+            if comp_ped > 0.005 {
+                formas_agitador.push(RoundedBox {
+                    name: "pedestal da asa",
+                    center: (ponta_mundo + topo_pedestal) * 0.5,
+                    rotation: rotacao_de_x_para(v_ped),
+                    half_extents: DVec3::new(0.5 * comp_ped, 0.0, 0.0),
+                    rounding: asa.pedestal_raio_m,
+                    material: acrilico,
+                });
+            }
             // Duas faces acompanham as duas inclinações junto ao ponto mais largo.
             let primeira_placa = formas_agitador.len();
             for lado in [-1.0, 1.0] {
@@ -1675,12 +1707,23 @@ mod tests {
         let m = config.medidas();
         let h = &config.agitador.hastes;
         let bola = CANONICAL_LOTTERY_DRAW.radius;
-        // A ponta da haste 0 no ângulo zero fica onde o JSON diz.
+        // A base e a ponta da haste 0 no ângulo zero ficam exatamente onde o JSON diz (em coordenadas polares 3D).
         let agitador = &f.rotores[ROTOR_AGITADOR];
         let haste = &agitador.formas[1];
         assert_eq!(haste.name, "haste");
+        let ang_base = h.base_angulo_graus.to_radians();
+        let ang_ponta = h.ponta_angulo_graus.to_radians();
+        let base_esperada = DVec3::new(h.base_raio_m * ang_base.cos(), h.base_raio_m * ang_base.sin(), h.base_z_m);
+        let ponta_esperada = DVec3::new(h.ponta_raio_m * ang_ponta.cos(), h.ponta_raio_m * ang_ponta.sin(), h.ponta_z_m);
+        let base = haste.center - haste.rotation.mul_vec3(DVec3::X * haste.half_extents.x);
         let ponta = haste.center + haste.rotation.mul_vec3(DVec3::X * haste.half_extents.x);
-        assert!((ponta - DVec3::new(h.ponta_raio_m, 0.0, h.ponta_z_m)).length() < 1e-9, "ponta da haste em {ponta:?}");
+        assert!((base - base_esperada).length() < 1e-9, "base da haste em {base:?} (esperado {base_esperada:?})");
+        assert!((ponta - ponta_esperada).length() < 1e-9, "ponta da haste em {ponta:?} (esperado {ponta_esperada:?})");
+        // O pedestal parte exatamente da ponta real da haste (sem degrau fantasma em 0°).
+        let pedestal = &agitador.formas[2];
+        assert_eq!(pedestal.name, "pedestal da asa");
+        let inicio_pedestal = pedestal.center - pedestal.rotation.mul_vec3(DVec3::X * pedestal.half_extents.x);
+        assert!((inicio_pedestal - ponta_esperada).length() < 1e-6, "pedestal desalinhado da ponta da haste: {inicio_pedestal:?} vs {ponta_esperada:?}");
         // Folga pequena na borda de ataque (a pá varre a parede sem deixar bola passar por baixo)
         // e todas as quinas estritamente dentro da câmara.
         let folga_max_asa = if config.agitador.asa.inclinacao_concha_graus > 0.0 { 0.032 } else { 0.015 };
@@ -2382,5 +2425,44 @@ mod tests {
         assert_eq!(g1.numeros_sorteados(), g2.numeros_sorteados());
         assert_eq!(g1.estado(), g2.estado());
         assert_ne!(bits(&g1), bits(&g3), "a semente não mudou o sorteio");
+    }
+
+    #[test]
+    fn sorteio_bolas_nao_atravessam_haste_alinhada_do_agitador() {
+        let config = carregar_config();
+        let h = &config.agitador.hastes;
+        let r_bola = CANONICAL_LOTTERY_DRAW.radius;
+        let mut g = Globe::vazio(config.clone(), 42);
+        let centro = config.centro();
+        let ang_base = h.base_angulo_graus.to_radians();
+        let ang_ponta = h.ponta_angulo_graus.to_radians();
+        let p0 = centro + DVec3::new(h.base_raio_m * ang_base.cos(), h.base_raio_m * ang_base.sin(), h.base_z_m);
+        let p1 = centro + DVec3::new(h.ponta_raio_m * ang_ponta.cos(), h.ponta_raio_m * ang_ponta.sin(), h.ponta_z_m);
+        let seg = p1 - p0;
+        let seg_len_sq = seg.length_squared();
+
+        // Solta bolas diretamente acima do trecho radial/frontal da haste real (que fica em +5,72° na ponta)
+        // com os rotores parados; nenhuma bola pode ser atravessada pela haste visual/física.
+        for (i, frac) in [0.55, 0.72, 0.88].into_iter().enumerate() {
+            let alvo = p0 + seg * frac + DVec3::new(0.0, r_bola + h.raio_m + 0.03, 0.0);
+            g.scene.add_ball(CANONICAL_LOTTERY_DRAW, alvo, DVec3::ZERO, DVec3::ZERO, i as u64 + 1);
+        }
+        let dt = config.passo_s();
+        let mut menor_dist = f64::INFINITY;
+        for _ in 0..(1.2 / dt) as usize {
+            g.scene.step(dt);
+            for ball in &g.scene.balls {
+                let t = ((ball.kin.pos - p0).dot(seg) / seg_len_sq).clamp(0.0, 1.0);
+                let dist = (ball.kin.pos - (p0 + seg * t)).length();
+                menor_dist = menor_dist.min(dist);
+            }
+        }
+        let minimo_fisico = r_bola + h.raio_m - 0.002;
+        assert!(
+            menor_dist >= minimo_fisico,
+            "bola atravessou a haste do agitador: distância mínima {:.2} mm < {:.2} mm",
+            menor_dist * 1e3,
+            minimo_fisico * 1e3
+        );
     }
 }

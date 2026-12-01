@@ -116,23 +116,27 @@
     "hastes": {
       "quantidade": 3,
       "raio_m": 0.004,
-      "base_raio_m": 0.026,
-      "base_z_m": -0.25,
-      "ponta_raio_m": 0.247,
-      "ponta_z_m": 0.155
+      "base_raio_m": 0.0123,
+      "base_z_m": -0.2636,
+      "base_angulo_graus": -1.49,
+      "ponta_raio_m": 0.2462,
+      "ponta_z_m": 0.1553,
+      "ponta_angulo_graus": 5.72
     },
     "asa": {
-      "raio_m": 0.308,
-      "z_centro_m": 0.168,
-      "largura_m": 0.164,
-      "comprimento_m": 0.128,
+      "raio_m": 0.309,
+      "z_centro_m": 0.171,
+      "angulo_inicio_graus": 2.5,
+      "pedestal_angulo_graus": 4.9,
+      "largura_m": 0.162,
+      "comprimento_m": 0.122,
       "espessura_m": 0.004,
-      "inclinacao_concha_graus": 10.0,
+      "inclinacao_concha_graus": 10.5,
       "pedestal_raio_m": 0.008,
-      "abas_altura_m": 0.022,
-      "abas_abertura_graus": 35.0
+      "abas_altura_m": 0.016,
+      "abas_abertura_graus": 42.0
     },
-    "origem": "Sincronizado com o modelo th-2.8.1 simetrizado (globo_stresa_th.glb): haste para em r = 247 mm com pedestal radial perpendicular até a pá-concha de 10° (r = 308 mm na fixação, z_centro = 168 mm, largura 164 mm, arco útil 128 mm) e abas curtas de 22 mm (< raio da bola de 25 mm) abertas a 35° para evitar retenção/empilhamento de bolas."
+    "origem": "Sincronizado em 3D com th-2.8.1 simetrizado (globo_stresa_th.glb): haste exata de (r=12,3 mm, -1,49°, z=-263,6 mm) até (r=246,2 mm, +5,72°, z=+155,3 mm), pedestal no mesmo plano (+4,9°) até a placa (r=309 mm, z=171 mm), pá de +2,5° a +24,2° (arco 122 mm, largura 162 mm, concha 10,5°) e abas rasas de 16 mm abertas a 42°."
   },
   "reservatorio": {
     "tubos": 10,
