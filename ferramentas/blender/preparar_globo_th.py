@@ -33,7 +33,7 @@ from mathutils import Matrix, Vector
 
 RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 SORTEIO = os.path.join(RAIZ, "assets", "sorteio")
-ENTRADA_PADRAO = os.path.join(SORTEIO, "globo3-catraca-completo-editato-th-2.7.blend")
+ENTRADA_PADRAO = os.path.join(SORTEIO, "globo3-catraca-completo-editato-th-2.8.1-atual.blend")
 SAIDA_PADRAO = os.path.join(SORTEIO, "globo_stresa_th.glb")
 
 CENTRO_GLOBO_BL = Vector((0.0, 0.0, 1.295))
@@ -181,32 +181,77 @@ def definir_origem_mundo(o, ponto_mundo):
     o.data.update()
 
 
+def simetrizar_pas_agitador(pas):
+    """Mantém a pá do setor 0 ([-30°, +90°] no plano XZ local) e replica em 120° e 240°
+    em torno do eixo Y (eixo do globo), garantindo as 3 pás perfeitamente idênticas."""
+    bm = bmesh.new()
+    bm.from_mesh(pas.data)
+    bm.faces.ensure_lookup_table()
+
+    remover_faces = []
+    for f in bm.faces:
+        c = f.calc_center_median()
+        ang = math.degrees(math.atan2(c.z, c.x)) % 360.0
+        if ((ang + 30.0) % 360.0) >= 120.0:
+            remover_faces.append(f)
+    if remover_faces:
+        bmesh.ops.delete(bm, geom=remover_faces, context="FACES")
+
+    # Remove vértices isolados que restaram dos outros dois setores.
+    soltos = [v for v in bm.verts if not v.link_faces]
+    if soltos:
+        bmesh.ops.delete(bm, geom=soltos, context="VERTS")
+
+    base_geom = list(bm.verts) + list(bm.edges) + list(bm.faces)
+    for k in (1, 2):
+        res = bmesh.ops.duplicate(bm, geom=base_geom)
+        verts_dup = [g for g in res["geom"] if isinstance(g, bmesh.types.BMVert)]
+        rot = Matrix.Rotation(math.radians(120.0 * k), 4, "Y")
+        bmesh.ops.transform(bm, matrix=rot, verts=verts_dup)
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(pas.data)
+    bm.free()
+    pas.data.update()
+    print(f"[TH-2.8.1] pás simetrizadas (3× setor 0): {len(pas.data.vertices)} verts, {len(pas.data.polygons)} faces")
+
+
 def preparar_agitador():
     cone = bpy.data.objects["cone_rotor_interno"]
     hastes = bpy.data.objects["hastes_agitador_1"]
     pas = bpy.data.objects["pa_menor_agitador_1"]
 
-    # Centraliza hastes e pás no eixo real do globo (0, 0, 1.295) e zera inclinação X/Z (bamboleio).
-    for o in (hastes, pas):
-        o.rotation_mode = "XYZ"
-        o.location = CENTRO_GLOBO_BL.copy()
-        o.rotation_euler = (0.0, o.rotation_euler.y, 0.0)
-    bpy.context.view_layer.update()
+    ja_preparado = (
+        (pas.scale - Vector((1.0, 1.0, 1.0))).length < 1e-4
+        and (pas.location - CENTRO_GLOBO_BL).length < 1e-4
+    )
+
+    if not ja_preparado:
+        # Centraliza hastes e pás no eixo real do globo (0, 0, 1.295) e zera inclinação X/Z (bamboleio).
+        for o in (hastes, pas):
+            o.rotation_mode = "XYZ"
+            o.location = CENTRO_GLOBO_BL.copy()
+            o.rotation_euler = (0.0, o.rotation_euler.y, 0.0)
+        bpy.context.view_layer.update()
 
     # Aplica rotação e escala em todas as 3 peças e posiciona a origem de cada uma em CENTRO_GLOBO_BL.
     for o in (cone, hastes, pas):
         aplicar_rot_escala(o)
         definir_origem_mundo(o, CENTRO_GLOBO_BL)
 
-    # Aplica escala radial leve em hastes + pás (em torno do eixo Y do Blender = eixo Z do jogo)
-    # para folga limpa de > 4 mm dentro da parede da câmara em 360°, e alinha a fase angular
-    # das pás ao arco físico de globo_stresa.json (em Blender, -Y corresponde a +Z no jogo).
-    escala_radial = Matrix.Diagonal((ESCALA_RADIAL_PA, 1.0, ESCALA_RADIAL_PA, 1.0))
-    giro_fase = Matrix.Rotation(math.radians(-FASE_AGITADOR_GRAUS), 4, "Y")
-    ajuste_pa = giro_fase @ escala_radial
-    for o in (hastes, pas):
-        o.data.transform(ajuste_pa)
-        o.data.update()
+    if not ja_preparado:
+        # Aplica escala radial leve em hastes + pás (em torno do eixo Y do Blender = eixo Z do jogo)
+        # para folga limpa de > 4 mm dentro da parede da câmara em 360°, e alinha a fase angular
+        # das pás ao arco físico de globo_stresa.json (em Blender, -Y corresponde a +Z no jogo).
+        escala_radial = Matrix.Diagonal((ESCALA_RADIAL_PA, 1.0, ESCALA_RADIAL_PA, 1.0))
+        giro_fase = Matrix.Rotation(math.radians(-FASE_AGITADOR_GRAUS), 4, "Y")
+        ajuste_pa = giro_fase @ escala_radial
+        for o in (hastes, pas):
+            o.data.transform(ajuste_pa)
+            o.data.update()
+
+    # Garante simetria rotacional exata de 120° entre as 3 pás editadas.
+    simetrizar_pas_agitador(pas)
 
     # Une tudo no nó canônico "agitador"
     selecionar_apenas([cone, hastes, pas])
