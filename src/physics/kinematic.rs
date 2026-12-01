@@ -288,7 +288,14 @@ impl Tambor {
             let (r, z) = self.perfil.mais_proximo(radial, d.z);
             let local = direcao * r + DVec3::Z * z;
             for f in &self.furos {
-                if local.y * f.lado > 0.0 && (local.x - f.x).hypot(local.z - f.z) < f.raio {
+                // Cala a parede do tambor tanto quando a projeção radial cai no furo quanto
+                // enquanto o centro da bola atravessa a projeção cilíndrica vertical do furo
+                // (nos tubos laterais inclinados, a projeção radial desloca-se para fora do furo
+                // antes da bola sair do tubo; o `TuboVertical` é o dono da beira do furo).
+                if local.y * f.lado > 0.0
+                    && ((local.x - f.x).hypot(local.z - f.z) < f.raio
+                        || (d.x - f.x).hypot(d.z - f.z) < f.raio)
+                {
                     return toque_nulo(self.material);
                 }
             }
@@ -314,7 +321,14 @@ impl Tambor {
         let local = base + direcao * self.raio;
         if d.z >= 0.0 {
             for f in &self.furos {
-                if local.y * f.lado > 0.0 && (local.x - f.x).hypot(local.z - f.z) < f.raio {
+                // Cala a parede do tambor tanto quando a projeção radial cai no furo quanto
+                // enquanto o centro da bola atravessa a projeção cilíndrica vertical do furo
+                // (nos tubos laterais inclinados, a projeção radial desloca-se para fora do furo
+                // antes da bola sair do tubo; o `TuboVertical` é o dono da beira do furo).
+                if local.y * f.lado > 0.0
+                    && ((local.x - f.x).hypot(local.z - f.z) < f.raio
+                        || (d.x - f.x).hypot(d.z - f.z) < f.raio)
+                {
                     return toque_nulo(self.material);
                 }
             }

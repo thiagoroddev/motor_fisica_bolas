@@ -760,6 +760,15 @@ impl GlobeConfig {
 
         let parede_de_cima = Limite::Perfil { centro: c, perfil: self.camara.perfil_frontal, sinal: 1.0 };
         let parede_de_baixo = Limite::Perfil { centro: c, perfil: self.camara.perfil_frontal, sinal: -1.0 };
+        // Contato conformal côncavo nos tubos de carga (R_bola = 25 mm em R_tubo = 28,5 mm -> R_eff ≈ 8,1·R):
+        // maior resistência ao rolamento orbital (Heathcote) e acrílico polido impedem o efeito
+        // giroscópico de Routh (bola orbitando a parede sem cair por força centrífuga).
+        let material_tubo_carga = SurfaceMaterial {
+            mu_static: 0.45,
+            mu_kinetic: 0.35,
+            rolling_resistance_mult: 12.0,
+            ..acrilico
+        };
         let mut tubos: Vec<TuboVertical> = (0..res.tubos)
             .map(|k| TuboVertical {
                 nome: "tubo de carga",
@@ -770,7 +779,7 @@ impl GlobeConfig {
                 topo: Limite::Fixo(m.y_topo_dos_tubos),
                 movel: None,
                 zona: ZONA_TUBOS,
-                material: acrilico,
+                material: material_tubo_carga,
             })
             .collect();
         tubos.push(TuboVertical {
@@ -2144,6 +2153,34 @@ mod tests {
         assert_eq!(t.na_camara, 60, "nem todas as bolas entraram na câmara");
         // No vídeo, as 60 entram em pouco mais de 1 s depois de as travas abrirem (aqui, em 2,5 s).
         assert!(vazio_em.is_some_and(|v| v < 2.5 + 1.0 + 2.5), "os tubos demoraram a esvaziar");
+    }
+
+    #[test]
+    fn sorteio_bolas_caem_dos_tubos_sem_se_debater() {
+        let base = carregar_config();
+        let dt = base.passo_s();
+        for semente in 2026u64..=2035 {
+            let mut cfg = base.clone();
+            cfg.bolas.semente = semente;
+            let mut g = Globe::novo_sorteio(cfg, true);
+            // espera_inicial_s = 1.0 s -> travas abrem em t = 1.0 s.
+            let mut tempo_vazio = None;
+            for passo in 0..(4.5 / dt) as usize {
+                g.passo(dt);
+                if passo % 24 == 0 && g.tempo >= 1.0 {
+                    let t = g.telemetria();
+                    if t.no_reservatorio == 0 && tempo_vazio.is_none() {
+                        tempo_vazio = Some(g.tempo - 1.0);
+                        break;
+                    }
+                }
+            }
+            println!("semente {semente}: tubos vazios em {tempo_vazio:?} s após abertura");
+            assert!(
+                tempo_vazio.is_some_and(|tv| tv < 0.85),
+                "semente {semente}: tubos demoraram {tempo_vazio:?} s para esvaziar (bolas presas/se debatendo)"
+            );
+        }
     }
 
     #[test]

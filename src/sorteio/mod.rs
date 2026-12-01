@@ -201,37 +201,143 @@ fn quat(q: crate::physics::math::DQuat) -> Quat {
     Quat::from_xyzw(q.x as f32, q.y as f32, q.z as f32, q.w as f32)
 }
 
-/// Doze marcações com o número da bola em uma textura UV, sem arquivos externos.
+/// Distância de `(x, y)` ao segmento `[(ax, ay), (bx, by)]`.
+fn dist_seg(x: f32, y: f32, ax: f32, ay: f32, bx: f32, by: f32) -> f32 {
+    let (vx, vy) = (bx - ax, by - ay);
+    let len2 = vx * vx + vy * vy;
+    let t = if len2 > 1e-9 { ((x - ax) * vx + (y - ay) * vy) / len2 } else { 0.0 };
+    let t = t.clamp(0.0, 1.0);
+    (x - (ax + t * vx)).hypot(y - (ay + t * vy))
+}
+
+/// Distância de `(x, y)` a um arco circular centrado em `(cx, cy)` de raio `r`, entre `ang_ini` e
+/// `ang_fim` (em graus, 0° = +X, 90° = +Y para baixo).
+fn dist_arco(x: f32, y: f32, cx: f32, cy: f32, r: f32, ang_ini: f32, ang_fim: f32) -> f32 {
+    let mut ang = (y - cy).atan2(x - cx).to_degrees();
+    let span = ang_fim - ang_ini;
+    let mut rel = (ang - ang_ini).rem_euclid(360.0);
+    if rel > 180.0 && span < 180.0 {
+        rel -= 360.0;
+    }
+    if rel >= 0.0 && rel <= span {
+        return ((x - cx).hypot(y - cy) - r).abs();
+    }
+    ang = ang_ini.to_radians();
+    let d1 = (x - (cx + r * ang.cos())).hypot(y - (cy + r * ang.sin()));
+    ang = ang_fim.to_radians();
+    let d2 = (x - (cx + r * ang.cos())).hypot(y - (cy + r * ang.sin()));
+    d1.min(d2)
+}
+
+/// SDF de um dígito `0..=9` em coordenadas normalizadas `u ∈ [-1, 1]`, `v ∈ [-1, 1]` (`v = -1` topo).
+fn dist_digito(d: usize, u: f32, v: f32) -> f32 {
+    match d {
+        0 => {
+            // Estádio vertical (retas laterais + arcos superior e inferior)
+            let d_l = dist_seg(u, v, -0.78, -0.35, -0.78, 0.35);
+            let d_r = dist_seg(u, v, 0.78, -0.35, 0.78, 0.35);
+            let d_t = dist_arco(u, v, 0.0, -0.35, 0.78, 180.0, 360.0);
+            let d_b = dist_arco(u, v, 0.0, 0.35, 0.78, 0.0, 180.0);
+            d_l.min(d_r).min(d_t).min(d_b)
+        }
+        1 => {
+            let d_h = dist_seg(u, v, 0.12, -1.0, 0.12, 1.0);
+            let d_b = dist_seg(u, v, -0.58, -0.52, 0.12, -1.0);
+            let d_base = dist_seg(u, v, -0.52, 1.0, 0.72, 1.0);
+            d_h.min(d_b).min(d_base)
+        }
+        2 => {
+            let d_t = dist_arco(u, v, 0.0, -0.38, 0.75, 195.0, 385.0);
+            let d_diag = dist_seg(u, v, 0.68, -0.06, -0.78, 1.0);
+            let d_base = dist_seg(u, v, -0.78, 1.0, 0.82, 1.0);
+            d_t.min(d_diag).min(d_base)
+        }
+        3 => {
+            let d_t = dist_arco(u, v, -0.04, -0.50, 0.60, 210.0, 450.0);
+            let d_b = dist_arco(u, v, -0.02, 0.48, 0.65, 270.0, 520.0);
+            let d_m = dist_seg(u, v, -0.25, -0.05, 0.15, -0.05);
+            d_t.min(d_b).min(d_m)
+        }
+        4 => {
+            let d_v = dist_seg(u, v, 0.42, -1.0, 0.42, 1.0);
+            let d_d = dist_seg(u, v, 0.42, -1.0, -0.82, 0.34);
+            let d_h = dist_seg(u, v, -0.82, 0.34, 0.85, 0.34);
+            d_v.min(d_d).min(d_h)
+        }
+        5 => {
+            let d_top = dist_seg(u, v, -0.68, -1.0, 0.72, -1.0);
+            let d_esq = dist_seg(u, v, -0.68, -1.0, -0.76, -0.10);
+            let d_b = dist_arco(u, v, -0.02, 0.42, 0.72, 235.0, 515.0);
+            let d_m = dist_seg(u, v, -0.76, -0.10, -0.36, -0.24);
+            d_top.min(d_esq).min(d_b).min(d_m)
+        }
+        6 => {
+            let d_circ = ((u - 0.0).hypot(v - 0.38) - 0.72).abs();
+            let d_topo = dist_arco(u, v, 0.18, -0.18, 0.90, 175.0, 305.0);
+            let d_h = dist_seg(u, v, -0.72, -0.18, -0.72, 0.38);
+            d_circ.min(d_topo).min(d_h)
+        }
+        7 => {
+            let d_top = dist_seg(u, v, -0.80, -1.0, 0.80, -1.0);
+            let d_diag = dist_seg(u, v, 0.80, -1.0, -0.22, 1.0);
+            d_top.min(d_diag)
+        }
+        8 => {
+            let d_t = (u.hypot(v + 0.50) - 0.56).abs();
+            let d_b = (u.hypot(v - 0.45) - 0.66).abs();
+            d_t.min(d_b)
+        }
+        9 => dist_digito(6, -u, -v),
+        _ => 10.0,
+    }
+}
+
+/// Doze marcações grandes com o número da bola sublinhado (estilo Mega-Sena da Caixa) em textura UV.
 fn textura_bola(numero: usize, cor: [f32; 3]) -> Image {
-    const LARGURA: u32 = 256;
-    const ALTURA: u32 = 192;
-    const DIGITOS: [[u8; 5]; 10] = [
-        [7, 5, 5, 5, 7], [2, 6, 2, 2, 7], [7, 1, 7, 4, 7], [7, 1, 7, 1, 7],
-        [5, 5, 7, 1, 1], [7, 4, 7, 1, 7], [7, 4, 7, 5, 7], [7, 1, 1, 1, 1],
-        [7, 5, 7, 5, 7], [7, 5, 7, 1, 7],
-    ];
-    let cor = cor.map(|c| (c.clamp(0.0, 1.0) * 255.0) as u8);
+    const LARGURA: u32 = 512;
+    const ALTURA: u32 = 384;
+    const CELULA: i32 = 128;
+    const MEIA: f32 = 64.0;
+    const RAIO_DISCO: f32 = 44.0;
+    let d_dez = numero / 10;
+    let d_uni = numero % 10;
+    let cor_rgb = cor.map(|c| c.clamp(0.0, 1.0));
+    let branco = [246.0 / 255.0, 246.0 / 255.0, 240.0 / 255.0];
+    let tinta = [18.0 / 255.0, 18.0 / 255.0, 18.0 / 255.0];
+
     let mut dados = Vec::with_capacity((LARGURA * ALTURA * 4) as usize);
     for y in 0..ALTURA {
+        let dy = (y as i32 % CELULA) as f32 - MEIA;
         for x in 0..LARGURA {
-            let dx = (x % 64) as i32 - 32;
-            let dy = (y % 64) as i32 - 32;
-            let mut pixel = [cor[0], cor[1], cor[2], 255];
-            if dx * dx + dy * dy <= 15 * 15 {
-                pixel = [245, 245, 239, 255];
-                let px = dx + 7;
-                let py = dy + 5;
-                if (0..14).contains(&px) && (0..10).contains(&py) {
-                    let indice = if px < 6 { numero / 10 } else { numero % 10 };
-                    let coluna = if px < 6 { px / 2 } else { (px - 8) / 2 };
-                    if px != 6 && px != 7 && (0..3).contains(&coluna)
-                        && DIGITOS[indice][(py / 2) as usize] & (1 << (2 - coluna)) != 0
-                    {
-                        pixel = [18, 18, 18, 255];
-                    }
+            // Compensa a razão 1,5:1 da projeção UV equiretangular no equador para disco e fonte redondos.
+            let dx = ((x as i32 % CELULA) as f32 - MEIA) * 1.32;
+            let r = dx.hypot(dy);
+            let alfa_disco = ((RAIO_DISCO - r) / 1.5 + 0.5).clamp(0.0, 1.0);
+            let mut rgb = [
+                cor_rgb[0] + (branco[0] - cor_rgb[0]) * alfa_disco,
+                cor_rgb[1] + (branco[1] - cor_rgb[1]) * alfa_disco,
+                cor_rgb[2] + (branco[2] - cor_rgb[2]) * alfa_disco,
+            ];
+            if alfa_disco > 0.01 {
+                // Dois dígitos grandes deslocados levemente para cima para acomodar o traço sublinhado.
+                let escala_x = 12.5;
+                let escala_y = 16.5;
+                let vy = (dy + 5.5) / escala_y;
+                let d1 = dist_digito(d_dez, (dx + 14.5) / escala_x, vy) * escala_x;
+                let d2 = dist_digito(d_uni, (dx - 14.5) / escala_x, vy) * escala_x;
+                let d_traco = dist_seg(dx, dy, -23.0, 20.5, 23.0, 20.5);
+                let dist_tinta = d1.min(d2).min(d_traco + 0.6);
+                let alfa_tinta = ((2.9 - dist_tinta) / 1.3 + 0.5).clamp(0.0, 1.0) * alfa_disco;
+                for c in 0..3 {
+                    rgb[c] += (tinta[c] - rgb[c]) * alfa_tinta;
                 }
             }
-            dados.extend_from_slice(&pixel);
+            dados.extend_from_slice(&[
+                (rgb[0] * 255.0) as u8,
+                (rgb[1] * 255.0) as u8,
+                (rgb[2] * 255.0) as u8,
+                255,
+            ]);
         }
     }
     Image::new(
