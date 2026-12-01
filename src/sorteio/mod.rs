@@ -13,11 +13,11 @@
 //!
 //! As bolas começam nos tubos e o ciclo de sorteio é iniciado pelo operador.
 
-use std::time::Instant;
+use std::collections::VecDeque;
+use std::time::{Duration, Instant};
 
 use bevy::{
     asset::RenderAssetUsages,
-    diagnostic::{DiagnosticsStore, FrameTimeDiagnosticsPlugin},
     gltf::GltfAssetLabel,
     input::mouse::{AccumulatedMouseMotion, AccumulatedMouseScroll},
     light::NotShadowCaster,
@@ -29,6 +29,122 @@ use crate::physics::globe::{carregar_config, Globe};
 
 const FIXED_HZ: f64 = 240.0;
 const PASSO_RPM: f64 = 5.0;
+/// Intervalo entre atualizações do painel de desempenho (s): evita tremulação a 60 Hz.
+const JANELA_PERF_S: f64 = 0.5;
+/// Quantidade de janelas de `JANELA_PERF_S` mantidas para os mínimos/picos dos últimos 5 s.
+const JANELAS_HISTORICO_5S: usize = 10;
+/// Quantidade de frames recentes usados no cálculo de `1% low`.
+const FRAMES_PARA_1PCT_LOW: usize = 180;
+
+/// Telemetria estável baseada em `Time<Real>` (sem distorção de `max_delta`), atualizada a cada
+/// `0,5 s` com médias da janela, `1% low` e piores valores dos últimos 5 segundos.
+#[derive(Default)]
+struct MetricasPerf {
+    /// Descarta os 2 primeiros frames (criação da janela/shaders) para não contaminar o mín 5s.
+    frames_vistos: u64,
+    // Acumuladores da janela corrente de 0,5 s:
+    janela_s: f64,
+    janela_frames: u32,
+    janela_pior_frame_ms: f32,
+    janela_cpu_soma_ms: f32,
+    janela_cpu_n: u32,
+    janela_cpu_pico_ms: f32,
+    passos_fixos_acumulados: u32,
+    janela_passos_soma: u32,
+    janela_passos_pico: u32,
+    // Históricos deslizantes:
+    frames_recentes_ms: VecDeque<f32>,
+    historico_5s: VecDeque<(f32, f32, f32, u32)>,
+    // Snapshot estável exibido na HUD (só muda a cada 0,5 s):
+    pub fps: f32,
+    pub fps_1pct_low: f32,
+    pub fps_min_5s: f32,
+    pub frame_ms: f32,
+    pub frame_pior_5s_ms: f32,
+    pub cpu_media_ms: f32,
+    pub cpu_pico_5s_ms: f32,
+    pub passos_media: f32,
+    pub passos_pico_5s: u32,
+    pub texto_sujo: bool,
+}
+
+impl MetricasPerf {
+    fn registrar_passo_fixo(&mut self, cpu_ms: f32) {
+        self.janela_cpu_soma_ms += cpu_ms;
+        self.janela_cpu_n = self.janela_cpu_n.saturating_add(1);
+        self.janela_cpu_pico_ms = self.janela_cpu_pico_ms.max(cpu_ms);
+        self.passos_fixos_acumulados = self.passos_fixos_acumulados.saturating_add(1);
+    }
+
+    fn registrar_frame(&mut self, dt_real_s: f64) {
+        let passos = self.passos_fixos_acumulados;
+        self.passos_fixos_acumulados = 0;
+        self.frames_vistos = self.frames_vistos.saturating_add(1);
+        if self.frames_vistos <= 2 || dt_real_s <= 0.0 {
+            self.janela_cpu_soma_ms = 0.0;
+            self.janela_cpu_n = 0;
+            self.janela_cpu_pico_ms = 0.0;
+            return;
+        }
+        let frame_ms = (dt_real_s * 1e3) as f32;
+        self.janela_s += dt_real_s;
+        self.janela_frames = self.janela_frames.saturating_add(1);
+        self.janela_pior_frame_ms = self.janela_pior_frame_ms.max(frame_ms);
+        self.janela_passos_soma = self.janela_passos_soma.saturating_add(passos);
+        self.janela_passos_pico = self.janela_passos_pico.max(passos);
+
+        if self.frames_recentes_ms.len() >= FRAMES_PARA_1PCT_LOW {
+            self.frames_recentes_ms.pop_front();
+        }
+        self.frames_recentes_ms.push_back(frame_ms);
+
+        if self.janela_s >= JANELA_PERF_S {
+            let fps_janela = (self.janela_frames as f64 / self.janela_s) as f32;
+            let frame_ms_janela = (1e3 * self.janela_s / self.janela_frames as f64) as f32;
+            let cpu_media = if self.janela_cpu_n > 0 {
+                self.janela_cpu_soma_ms / self.janela_cpu_n as f32
+            } else {
+                0.0
+            };
+            let passos_media = self.janela_passos_soma as f32 / self.janela_frames as f32;
+
+            if self.historico_5s.len() >= JANELAS_HISTORICO_5S {
+                self.historico_5s.pop_front();
+            }
+            self.historico_5s.push_back((
+                fps_janela,
+                self.janela_pior_frame_ms,
+                self.janela_cpu_pico_ms,
+                self.janela_passos_pico,
+            ));
+
+            self.fps = fps_janela;
+            self.frame_ms = frame_ms_janela;
+            self.cpu_media_ms = cpu_media;
+            self.passos_media = passos_media;
+            self.fps_min_5s = self.historico_5s.iter().map(|h| h.0).fold(f32::INFINITY, f32::min);
+            self.frame_pior_5s_ms = self.historico_5s.iter().map(|h| h.1).fold(0.0_f32, f32::max);
+            self.cpu_pico_5s_ms = self.historico_5s.iter().map(|h| h.2).fold(0.0_f32, f32::max);
+            self.passos_pico_5s = self.historico_5s.iter().map(|h| h.3).max().unwrap_or(0);
+
+            let mut ordenados: Vec<f32> = self.frames_recentes_ms.iter().copied().collect();
+            ordenados.sort_by(f32::total_cmp);
+            let idx_p99 = (ordenados.len() * 99 / 100).min(ordenados.len().saturating_sub(1));
+            let ms_p99 = ordenados.get(idx_p99).copied().unwrap_or(frame_ms_janela).max(0.01);
+            self.fps_1pct_low = 1000.0 / ms_p99;
+
+            self.janela_s = 0.0;
+            self.janela_frames = 0;
+            self.janela_pior_frame_ms = 0.0;
+            self.janela_cpu_soma_ms = 0.0;
+            self.janela_cpu_n = 0;
+            self.janela_cpu_pico_ms = 0.0;
+            self.janela_passos_soma = 0;
+            self.janela_passos_pico = 0;
+            self.texto_sujo = true;
+        }
+    }
+}
 
 /// Modelo 3D único do globo, preparado por `ferramentas/blender/preparar_globo_th.py`.
 const MODELO_GLOBO: &str = "sorteio/globo_stresa_th.glb";
@@ -49,17 +165,8 @@ struct EstadoSorteio {
     /// Pose de cada bola no começo do último passo fixo, para interpolar o desenho
     anterior: Vec<(Vec3, Quat)>,
     angulos_anteriores: (f64, f64),
-    /// Tempo de CPU do último passo fixo (ms), média exponencial e pico recente.
-    cpu_ms: f32,
-    cpu_ms_media: f32,
-    cpu_ms_pico: f32,
-    cpu_ms_pico_janela: f32,
-    /// Quantos passos fixos rodaram desde o último frame de `Update`.
-    passos_fixos_acumulados: u32,
-    passos_fixos_no_frame: u32,
-    passos_fixos_pico: u32,
-    passos_fixos_pico_janela: u32,
-    janela_pico_s: f32,
+    /// Telemetria estável em janela de 0,5 s + histórico dos últimos 5 s.
+    perf: MetricasPerf,
 }
 
 impl EstadoSorteio {
@@ -81,15 +188,7 @@ impl EstadoSorteio {
             mostrar_perf: true,
             anterior,
             angulos_anteriores,
-            cpu_ms: 0.0,
-            cpu_ms_media: 0.0,
-            cpu_ms_pico: 0.0,
-            cpu_ms_pico_janela: 0.0,
-            passos_fixos_acumulados: 0,
-            passos_fixos_no_frame: 0,
-            passos_fixos_pico: 0,
-            passos_fixos_pico_janela: 0,
-            janela_pico_s: 0.0,
+            perf: MetricasPerf { texto_sujo: true, ..Default::default() },
         }
     }
 }
@@ -260,20 +359,17 @@ pub fn run() {
         app.insert_resource(foco);
     }
     app
-        .add_plugins((
-            DefaultPlugins.set(WindowPlugin {
-                primary_window: Some(Window {
-                    title: "Globo de sorteio · Stresa".into(),
-                    resolution: (1480, 920).into(),
-                    ..default()
-                }),
+        .add_plugins(DefaultPlugins.set(WindowPlugin {
+            primary_window: Some(Window {
+                title: "Globo de sorteio · Stresa".into(),
+                resolution: (1480, 920).into(),
                 ..default()
             }),
-            FrameTimeDiagnosticsPlugin::default(),
-        ))
+            ..default()
+        }))
         .insert_resource(Time::<Fixed>::from_hz(FIXED_HZ))
         .insert_resource(estado_inicial)
-        .add_systems(Startup, montar_cena)
+        .add_systems(Startup, (configurar_relogio, montar_cena))
         .add_systems(FixedUpdate, passo_fixo)
         .add_systems(
             Update,
@@ -293,6 +389,12 @@ pub fn run() {
             ),
         )
         .run();
+}
+
+/// Limita o salto máximo de tempo virtual por frame a 1/30 s (máx. 8 passos fixos a 240 Hz),
+/// impedindo espiral da morte do `FixedUpdate` quando há um pico pontual de GPU ou SO.
+fn configurar_relogio(mut tempo_virtual: ResMut<Time<Virtual>>) {
+    tempo_virtual.set_max_delta(Duration::from_secs_f32(1.0 / 30.0));
 }
 
 fn montar_cena(
@@ -435,15 +537,7 @@ fn passo_fixo(time: Res<Time<Fixed>>, mut estado: ResMut<EstadoSorteio>) {
         estado.globo.passo(dt);
     }
     let cpu_ms = inicio.elapsed().as_secs_f32() * 1e3;
-    estado.cpu_ms = cpu_ms;
-    estado.cpu_ms_media = if estado.cpu_ms_media == 0.0 {
-        cpu_ms
-    } else {
-        estado.cpu_ms_media * 0.92 + cpu_ms * 0.08
-    };
-    estado.cpu_ms_pico_janela = estado.cpu_ms_pico_janela.max(cpu_ms);
-    estado.cpu_ms_pico = estado.cpu_ms_pico.max(cpu_ms);
-    estado.passos_fixos_acumulados = estado.passos_fixos_acumulados.saturating_add(1);
+    estado.perf.registrar_passo_fixo(cpu_ms);
 }
 
 fn teclas(keys: Res<ButtonInput<KeyCode>>, mut estado: ResMut<EstadoSorteio>) {
@@ -458,9 +552,11 @@ fn teclas(keys: Res<ButtonInput<KeyCode>>, mut estado: ResMut<EstadoSorteio>) {
     }
     if keys.just_pressed(KeyCode::F9) {
         estado.mostrar_perf = !estado.mostrar_perf;
+        estado.perf.texto_sujo = true;
     }
     if keys.just_pressed(KeyCode::KeyX) || keys.just_pressed(KeyCode::F10) {
         estado.mostrar_hud = !estado.mostrar_hud;
+        estado.perf.texto_sujo = true;
     }
     if keys.just_pressed(KeyCode::KeyR) {
         let (pausado, escala) = (estado.pausado, estado.escala_tempo);
@@ -662,21 +758,8 @@ fn orbitar_camera(
     *transform = Transform::from_translation(orbita.alvo + direcao * orbita.distancia).looking_at(orbita.alvo, Vec3::Y);
 }
 
-fn atualizar_metricas_frame(time: Res<Time>, mut estado: ResMut<EstadoSorteio>) {
-    let passos = estado.passos_fixos_acumulados;
-    estado.passos_fixos_acumulados = 0;
-    estado.passos_fixos_no_frame = passos;
-    estado.passos_fixos_pico_janela = estado.passos_fixos_pico_janela.max(passos);
-    estado.passos_fixos_pico = estado.passos_fixos_pico.max(passos);
-
-    estado.janela_pico_s += time.delta_secs();
-    if estado.janela_pico_s >= 1.5 {
-        estado.cpu_ms_pico = estado.cpu_ms_pico_janela;
-        estado.cpu_ms_pico_janela = estado.cpu_ms;
-        estado.passos_fixos_pico = estado.passos_fixos_pico_janela;
-        estado.passos_fixos_pico_janela = passos;
-        estado.janela_pico_s = 0.0;
-    }
+fn atualizar_metricas_frame(time_real: Res<Time<Real>>, mut estado: ResMut<EstadoSorteio>) {
+    estado.perf.registrar_frame(time_real.delta_secs_f64());
 }
 
 fn atualizar_hud(
@@ -704,7 +787,7 @@ fn atualizar_hud(
          {} · sorteadas: {:?}\n\
          Roda de pás: {:.1} rpm nominal   ·   Hastes: {:.1} rpm nominal   [1/2] [3/4]\n\
          Bolas: {}   ·   acima do centro: {:.0}%   ·   fora da câmara: {}   ·   pares em contato: {}\n\
-         Energia cinética: {:.3} J   ·   física: {:.2} ms por passo de {:.2} ms   ·   semente {}\n\
+         Energia cinética: {:.3} J   ·   física (0,5 s): {:.2} ms por passo de {:.2} ms   ·   semente {}\n\
          [ESPAÇO] iniciar   [P] pausa   [C] câmera lenta   [R] reinicia   [F9] desempenho   [X/F10] HUD\n\
          [F1] Globo 3/4   [F2/F] Macro Catraca   [F3] Frontal   [Setas/Botão Meio] Pan   [A/D/Dir] Órbita   Roda: Zoom",
         estado.globo.estado().map_or("sem ciclo", |e| e.rotulo()),
@@ -716,15 +799,14 @@ fn atualizar_hud(
         t.bolas_fora_da_camara,
         t.pares_em_contato,
         t.energia_cinetica_j,
-        estado.cpu_ms,
+        estado.perf.cpu_media_ms,
         passo_ms,
         estado.semente,
     );
 }
 
 fn atualizar_hud_desempenho(
-    estado: Res<EstadoSorteio>,
-    diagnostics: Res<DiagnosticsStore>,
+    mut estado: ResMut<EstadoSorteio>,
     mut painel: Query<&mut Visibility, With<HudDesempenho>>,
     mut texto_q: Query<&mut Text, With<HudDesempenhoTexto>>,
 ) {
@@ -732,20 +814,13 @@ fn atualizar_hud_desempenho(
     if let Ok(mut vis) = painel.single_mut() {
         *vis = if visivel { Visibility::Inherited } else { Visibility::Hidden };
     }
-    if !visivel {
+    if !visivel || !estado.perf.texto_sujo {
         return;
     }
+    estado.perf.texto_sujo = false;
     let Ok(mut texto) = texto_q.single_mut() else {
         return;
     };
-
-    let fps_diag = diagnostics.get(&FrameTimeDiagnosticsPlugin::FPS);
-    let fps_atual = fps_diag.and_then(|d| d.value()).unwrap_or(0.0);
-    let fps_suave = fps_diag.and_then(|d| d.smoothed()).unwrap_or(fps_atual);
-
-    let ft_diag = diagnostics.get(&FrameTimeDiagnosticsPlugin::FRAME_TIME);
-    let ft_atual = ft_diag.and_then(|d| d.value()).unwrap_or(0.0);
-    let ft_suave = ft_diag.and_then(|d| d.smoothed()).unwrap_or(ft_atual);
 
     let passo_ms = 1e3 / FIXED_HZ as f32;
     let subpassos = estado.globo.config.simulacao.subpassos.max(1);
@@ -753,33 +828,32 @@ fn atualizar_hud_desempenho(
     let ilhas_ativas = stats.ilhas.saturating_sub(stats.ilhas_dormindo);
     let bolas_dormindo = estado.globo.scene.balls.iter().filter(|b| b.kin.is_sleeping).count();
     let sono = if estado.globo.scene.allow_sleep { "ON" } else { "OFF" };
+    let p = &estado.perf;
 
     **texto = format!(
-        "Desempenho [F9]\n\
-         FPS: {:5.1} (média {:5.1})\n\
-         Frame: {:5.2} ms (média {:5.2} ms)\n\
-         Física: {:5.2} ms/passo (média {:5.2} · pico {:5.2} · alvo {:.2} ms)\n\
-         Passos fixos/frame: {} (pico {}) · {:.0} Hz × {} sub\n\
-         Ilhas: {} ativas · {} dormindo ({} bolas dormindo · {} em ilhas)\n\
-         Contatos: {} cand · {} par · {} fronteira · {} micro-passos\n\
+        "Desempenho [F9]  (atualiza a cada 0,5 s)\n\
+         FPS: {:3.0}   |   1% low: {:3.0}   |   mín 5s: {:3.0}\n\
+         Frame: {:5.1} ms   (pior 5s: {:5.1} ms)\n\
+         Física: {:4.2} ms/passo   (pico 5s: {:4.2} / alvo {:.2} ms)\n\
+         Passos fixos/frame: {:.1}   (pico 5s: {}) · {:.0} Hz × {} sub\n\
+         Ilhas: {} ativas · {} dormindo ({} bolas dormindo)\n\
+         Contatos: {} pares · {} fronteiras · {} micro-passos\n\
          Rotores (real): roda {:4.1} rpm · hastes {:4.1} rpm · sono {}",
-        fps_atual,
-        fps_suave,
-        ft_atual,
-        ft_suave,
-        estado.cpu_ms,
-        estado.cpu_ms_media,
-        estado.cpu_ms_pico,
+        p.fps,
+        p.fps_1pct_low,
+        if p.fps_min_5s.is_finite() { p.fps_min_5s } else { 0.0 },
+        p.frame_ms,
+        p.frame_pior_5s_ms,
+        p.cpu_media_ms,
+        p.cpu_pico_5s_ms,
         passo_ms,
-        estado.passos_fixos_no_frame,
-        estado.passos_fixos_pico,
+        p.passos_media,
+        p.passos_pico_5s,
         FIXED_HZ,
         subpassos,
         ilhas_ativas,
         stats.ilhas_dormindo,
         bolas_dormindo,
-        stats.bolas_em_ilhas,
-        stats.pares_candidatos,
         stats.pares_em_contato,
         stats.contatos_com_fronteiras,
         stats.micro_passos,

@@ -314,3 +314,86 @@ Mudanças desta passagem:
 3. **Mecanismo cinemático e colisor da catraca**: unificar o colisor físico do motor (atualmente baseado na simplificação analítica da gaveta/tubos) com a superfície rotativa 3D real da catraca, garantindo colisão completa e contínua em todo o corpo basculante.
 4. **Acionamento e rotor**: modelagem do atuador mecânico lateral (biela, mola/pistão e solenoide articulado visível nos blueprints do CAD) e refinamento do rotor e suas conexões.
 5. **Detalhes da estrutura de sustentação**: travessas estruturais, sapatas e braços do berço inferior conforme a vista frontal e fotos da TV.
+
+## Modelo único `globo_stresa_th.glb`, física analítica completa, suavidade e otimização de desempenho
+
+Nesta rodada, o mantenedor forneceu o modelo 3D próprio `assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend` como modelo único definitivo do modo `--sorteio` (descartando os modelos anteriores) e aprovou duas ondas sequenciais de entregas com validação visual e técnica a cada etapa.
+
+### Onda 1 · Integração do modelo único e fidelidade física (commits `415cdd5`, `a855c28`, `ca7afda`, `448c79a`)
+
+1. **Pipeline não-destrutivo Blender → GLB (`415cdd5`):**
+   - Criado `ferramentas/blender/preparar_globo_th.py` para exportar `assets/sorteio/globo_stresa_th.glb` diretamente de `assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend` (sem jamais sobrescrever o `.blend` original), aplicando modificadores `Mirror` antes da limpeza de helpers, centralizando a hierarquia e preservando os nós móveis (`roda_de_pas`, `agitador`, `travas`, `catraca_rotativa`, `pino_trava`).
+2. **Modo `--sorteio` com modelo único e automação de conferência (`a855c28`):**
+   - `src/sorteio/mod.rs` passou a carregar exclusivamente `assets/sorteio/globo_stresa_th.glb`, adicionou `--iniciar` para conferência automatizada junto de `--captura` e `--foco <1|2|3>`, e corrigiu alertas de `clippy` (`collapsible_if`).
+3. **Sincronização do agitador e eliminação de enganchamento de bolas (`ca7afda`):**
+   - Investigação visual apontou bolas presas girando junto às pás do agitador por cunha aguda entre a haste inclinada e a aba interna da pá.
+   - A haste passou a terminar em `r = 0,247 m` com `pedestal da asa` radial perpendicular até a pá-concha inclinada `10°` (`assets/sorteio/globo_stresa.json`, `src/physics/globe.rs` e `ferramentas/blender/preparar_globo_th.py`), mantendo folga mínima `> 64 mm` (> diâmetro da bola de `50 mm`).
+   - Adicionado teste de regressão `sorteio_bolas_nao_ficam_presas_nas_pas_do_agitador`.
+4. **Física analítica da catraca rotativa, calha em V, pino-trava retrátil e zigue-zague frontal (`448c79a`):**
+   - Posição de repouso da `catraca_rotativa` fixada em `0°` (fechada sob o furo), girando até `-48,6°` para abrir e capturar exatamente uma bola.
+   - Modelados analiticamente (sem malha arbitrária, preservando `DIR-ADR-006-01`): `ROTOR_CATRACA` (11 formas), `ROTOR_CALHA` (calha frontal em V sobre a mesa + anteparo frontal superior `"calha anteparo"` impedindo a bola de pular sobre o pino), `ROTOR_PINO` (pino-trava retrátil em `z = 0,3364 m`) e `ROTOR_ESTRUTURA` (caixa frontal em zigue-zague em `z = 0,36665 m`).
+   - Baseline medido ao fim da Onda 1: `cargo test` 188/188 verdes; `--benchmark-sorteio` com 6 bolas na bandeja, 54 na câmara, 0 fora, 0 vazias, em `65,3 s` simulados / `45,70 s` decorridos (**razão `0,700`**, acima do orçamento `0,50`).
+
+### Onda 2 · Telemetria, suavidade de rotação, otimização de pilha densa e frame pacing
+
+Motivação relatada pelo mantenedor em teste ao vivo: queda severa de FPS quando os rotores desaceleram e ao sortear a última bola; velocidade lenta baixa demais; transições bruscas de rotação; ausência de indicador de FPS/frame rate alternável na tela.
+
+#### Tarefa 1 · Overlay de FPS e telemetria alternável (commit `20b912a`)
+- `src/physics/globe.rs`: adicionados `rpm_atual_roda()` e `rpm_atual_agitador()`.
+- `src/sorteio/mod.rs` e `README.md`: registrado `FrameTimeDiagnosticsPlugin` e criado o painel `HudDesempenho` (canto superior direito) com alternância independente por **`[F9]`** e ocultação total da HUD por **`[X]`/`[F10]`** (estado preservado no `[R]`). Exibe FPS (instantâneo e médio), frame time (ms), física (ms/passo atual, média e pico vs alvo `4,17 ms`), passos fixos/frame (atual e pico), ilhas ativas/dormindo, bolas dormindo, contatos (candidatos, pares, fronteiras e micro-passos), RPM real dos rotores e flag de sono (`ON`/`OFF`).
+- **Diagnóstico ao vivo revelado pelo painel (baseline antes da otimização):**
+  - Mistura rápida (`57,0 rpm`): `185,7 FPS` médios (`7,42 ms/frame`), física em `2,52 ms/passo` (pico `3,90 ms`), 37 ilhas ativas, 2 pares em contato.
+  - Captura lenta (`4,5 rpm`): colapso para **`32,0 FPS`** (`31,27 ms/frame`), física em `3,74 ms/passo` com **pico de `5,81 ms` (> `4,17 ms`)**, 60 bolas em 2 ilhas com 68 pares e 42 contatos de fronteira, gerando acúmulo de **6 a 10 passos fixos por frame** (espiral da morte).
+
+#### Tarefa 2 · Velocidade lenta +50%, frenagem suave e retomada sincronizada na pá (commit `eab923b`)
+- `assets/sorteio/globo_stresa.json`: `rpm_lento` da roda de pás e do agitador elevado em +50% de `4,5` para **`6,75 rpm`**; rampas estendidas (`duracao_desaceleracao_s`: `0,4 → 1,4 s`, `duracao_aceleracao_s`: `0,5 → 1,5 s`, `duracao_da_parada_s`: `1,0 → 2,4 s`).
+- `src/physics/globe.rs`: criada `curva_suave(t)` (curva em S `smoothstep` $3x^2 - 2x^3$) aplicada em `Globe::comandar` para `ligado` e `mistura`, garantindo aceleração angular zero no início e no fim de cada transição (efeito de frenagem/aceleração progressiva sem trancos). Adicionado teste `sorteio_rampa_suave_e_velocidade_lenta_calibrada`.
+- `src/physics/sorteio.rs`:
+  - Em `SlowingForCapture`, a catraca só abre (e a contagem lenta só inicia) quando `mistura <= 0,30`, momento em que a 1ª pá chega sobre o furo já desacelerada (`~271°`).
+  - **Descoberta em teste ao vivo do mantenedor:** a `6,75 rpm`, a próxima pá cruza o furo (`270°`) em `~2,70 s` após a abertura da catraca, mas `espera_da_catraca_s = 3,0 s` (calibrado para os antigos `4,5 rpm`) prendia o rotor até `~4,0 s`, fazendo a próxima pá subir quase até o topo antes de acelerar.
+  - **Correção:** `espera_da_catraca_s` ajustado para `0,5 s` (tempo de assentamento no bolso antes de despejar para a calha, onde a bola segue exibida por `3,0 s` no pino-trava) e criada `verificar_proxima_pa_no_buraco()`, disparando `ReturningToNormalSpeed` no cruzamento exato da próxima pá sobre `270°`, protegido pelo teste `sorteio_retoma_velocidade_quando_proxima_pa_cruza_o_buraco`.
+
+#### Tarefa 3 · Otimização exata da física em pilha densa e repouso antecipado (commit `2d91a90`)
+Todas as otimizações preservam 100% o solver contínuo viscoelástico (Velocity-Verlet), as fronteiras analíticas (`DIR-ADR-006-01`) e o determinismo bit-a-bit por semente:
+- `src/physics/kinematic.rs` e `src/physics/globe.rs`:
+  - Criada `ZONA_CALHA` (`8`) para `ROTOR_ESTRUTURA`, `ROTOR_CALHA` e `ROTOR_PINO` (ativa apenas para `d.y < -(raio - 0,01)`), eliminando essas 15 formas da fase larga de todas as 54 bolas na câmara.
+  - Adicionados `Rotor::toque_com_rotacao`, `Rotor::esfera_envolvente_com_rotacao` e `Fronteiras::toque_com_rotacoes`; `Fronteiras::velocidade_maxima()` pula rotores com `giro == 0.0` e calcula `rotacao(0.0)` uma única vez por rotor.
+- `src/physics/scene.rs`:
+  - Pré-cálculo das esferas envolventes dos rotores 1 vez por subpasso e das 6 rotações de rotores 1 vez por micro-passo (`tau` e `tau + dt_micro`), em buffers pré-alocados (zero alocação por passo).
+  - Descarte rápido por distância ao quadrado (`length_squared`) no laço `O(n²)` de `formar_ilhas` e para pares inativos dentro de `integrar_ilha`.
+  - Reaproveitamento do `Toque` de fronteira (`ContatoFronteira.toque_atual`) e da geometria de pares (`geom_pares`) entre a atualização de contatos e a 1ª metade do Velocity-Verlet (corta 50% das avaliações no mesmo `tau`).
+  - Pulo das 5 rotinas de planos quando `planes.is_empty()` e pré-cálculo de `inv_mass`, `inv_inertia` e `m_eff_t` fora do loop de micro-passos.
+- `src/physics/ball_contact.rs` e `src/physics/solver.rs`: caminho rápido sem `libm::powf` para expoente Hertziano $n = 1{,}5$ (`delta.sqrt()`, `delta * delta.sqrt()` e `ratio.cbrt()` ao quadrado), mais `pair_forces_first_half_com_geometria`.
+- `src/physics/globe.rs` (repouso no fim do sorteio):
+  - `allow_sleep` habilitado não apenas em `Finished`, mas também em `Finishing` assim que `ROTOR_RODA` e `ROTOR_AGITADOR` param por completo (`giro == 0.0`), permitindo que a ilha das 54 bolas na câmara durma durante os ~6 s em que a 6ª bola ainda é exibida na calha e desce o zigue-zague.
+  - **Armadilha capturada pelo benchmark:** durante o `Finishing`, a 6ª bola apoiada contra o pino-trava dormiu e não acordou quando o pino desceu porque o pino translada `origem.y` sem `giro` angular (`velocidade_maxima() == 0.0`). Corrigido em `Globe::comandar` acordando automaticamente (`scene.wake`) qualquer bola dormindo abaixo da câmara sempre que `ROTOR_PINO.origem.y` varia.
+
+#### Tarefa 4 · Proteção de frame pacing no Bevy, telemetria estável e validação final
+- `src/sorteio/mod.rs`:
+  - Adicionada `configurar_relogio` em `Startup` aplicando `Time::<Virtual>::set_max_delta(Duration::from_secs_f32(1.0 / 30.0))` (máximo de 8 passos fixos por frame a 240 Hz), impedindo espiral da morte do `FixedUpdate` diante de picos pontuais de GPU ou escalonamento do SO.
+  - Refinada a telemetria do painel `[F9]` (`MetricasPerf`) para medir diretamente com `Time<Real>` (sem distorção de `max_delta`) e atualizar o texto em janela fixa de **`0,5 s`**, exibindo **FPS médio**, **`1% low`** (percentil 99 dos últimos 180 frames), **`mín 5s`** e **pior frame / pico de física dos últimos 5 s**, eliminando oscilação frame-a-frame e garantindo que qualquer queda recente fique registrada na tela e em prints.
+
+### Evidências e comparações medidas (ANTES × DEPOIS em `--release`)
+
+Máquina de medição: Intel Core i5-10400F (6 cores), 15 GiB RAM, AMD Radeon RX 6600 (Vulkan/RADV), Linux Ubuntu 26.04.
+
+| Métrica / Cenário | Antes (baseline Onda 1 / T1–T2) | Depois (T3 + T4) | Ganho observado |
+|---|---:|---:|---|
+| **`--benchmark-sorteio` (razão relógio / simulado, meta `≤ 0,50`)** | `0,708` (`48,38 s` / `68,3 s`) | **`0,366`** (`26,34 s` / `71,9 s`) | **1,93× mais rápido** (dentro do orçamento `≤ 0,50`) |
+| **Mistura rápida (`57,0 rpm`) — física / passo (alvo `4,17 ms`)** | `2,52 ms` média (pico `3,90 ms`) | **`1,41 ms` média** (pico `3,01 ms`) | **1,79× mais leve** (`59,6 FPS` VSync) |
+| **Captura lenta (`6,75 rpm`, pilha densa 66–83 pares) — FPS** | `25,7 FPS` (`38,93 ms/frame`) | **`69,9–117,4 FPS`** (`8,53–15,30 ms/frame`) | **~2,7× a 4,5× mais FPS** |
+| **Captura lenta — física / passo (alvo `4,17 ms`)** | `3,88 ms` média (**pico `5,34 ms`**) | **`2,23 ms` média** (**pico `3,30 ms`**) | **1,74× mais leve**, pico sempre abaixo do orçamento |
+| **Passos fixos/frame na captura lenta** | `6` (pico `10`, espiral) | **`2–6`** (pico `≤ 8`, teto `max_delta`) | Espiral da morte eliminada |
+| **Pós-sorteio (`Finished`, 60 bolas)** | `2,40 s` para 10 s simulados (`diagnostico_repouso_apos_sorteio`) | **`0,34 s`** para 10 s simulados · **`60,5 FPS`** · **`0,11 ms/passo`** · **60/60 dormindo** | **7× mais rápido**, 0 ilhas ativas |
+| **Suíte completa `cargo test` (debug)** | `62,59 s` (188 testes) | **`33,19 s`** (190 testes, 0 falhas, 4 ignorados) | **1,89× mais rápida** |
+
+### Gates verificados nesta rodada
+- `cargo clippy -- -D warnings`: aprovado sem alertas.
+- `cargo test --quiet`: 190 aprovados, 0 falhas, 4 ignorados (`33,19 s`).
+- `cargo test --release diagnostico_repouso_apos_sorteio -- --ignored --nocapture`: 60/60 bolas dormindo em `0,34 s` decorridos.
+- `cargo run --release --quiet -- --benchmark-sorteio`: 6 bolas `[41, 2, 17, 22, 3, 50]`, 6 na bandeja, 54 na câmara, 0 fora, 0 vazias, razão `0,366` (`telemetry/benchmark_sorteio.json`).
+- Conferência visual no Bevy (`--release`, `--sorteio --iniciar --captura`): verificadas mistura rápida (`57,0 rpm`), captura lenta (`6,75 rpm`), transição suave e pós-sorteio com 6 bolas alinhadas na bandeja e 60/60 dormindo.
+
+## Desfecho
+
+As entregas planejadas para integração do modelo único `globo_stresa_th.glb`, física analítica fiel da catraca/calha/pino-trava/zigue-zague, eliminação de enganchamento nas pás, overlay de telemetria `[F9]`, velocidade lenta em `6,75 rpm` com rampa suave sincronizada na pá, otimização exata do solver de pilha densa (atingindo pela primeira vez o orçamento de desempenho `≤ 0,50` com razão `0,366`), repouso antecipado em `Finishing` e proteção contra espiral da morte (`max_delta = 1/30 s`) foram implementadas e validadas nos testes, no benchmark e em execução visual real. A tarefa permanece aberta aguardando decisão do mantenedor sobre eventuais novos ajustes ou fechamento formal (`Portão 2`).
