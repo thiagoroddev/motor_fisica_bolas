@@ -1348,7 +1348,12 @@ impl ContactSpring {
         let s = (delta_pos / profile.radius).clamp(0.0, 0.65);
         // Endurecimento progressivo: compressão adiabática do ar interno + tensão da membrana esférica
         let progressive_stiffening = 1.0 + 1.6 * s + 4.5 * s * s;
-        let f_elastic = self.k_eff * delta_pos.powf(self.exponent) * progressive_stiffening;
+        let d_pow = if (self.exponent - 1.5).abs() < 1e-12 {
+            delta_pos * delta_pos.sqrt()
+        } else {
+            delta_pos.powf(self.exponent)
+        };
+        let f_elastic = self.k_eff * d_pow * progressive_stiffening;
 
         if v_n < 0.0 {
             // Fase de Compressão (amassando a bola)
@@ -1367,7 +1372,13 @@ impl ContactSpring {
         if f_normal <= 0.0 || self.k_eff <= 0.0 {
             return 0.0;
         }
-        let delta = (f_normal / self.k_eff).powf(1.0 / self.exponent);
+        let ratio = f_normal / self.k_eff;
+        let delta = if (self.exponent - 1.5).abs() < 1e-12 {
+            let c = ratio.cbrt();
+            c * c
+        } else {
+            ratio.powf(1.0 / self.exponent)
+        };
         self.exponent * f_normal / delta.max(1e-12)
     }
 }

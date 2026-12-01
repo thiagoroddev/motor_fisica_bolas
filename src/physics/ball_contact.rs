@@ -155,7 +155,11 @@ impl PairSpring {
         let s = s_livre.min(0.65);
         let p = 1.0 + 1.6 * s + 4.5 * s * s;
         let dp = if s_livre < 0.65 { (1.6 + 9.0 * s) * self.a_amassamento } else { 0.0 };
-        let d_n1 = delta.powf(self.n - 1.0);
+        let d_n1 = if (self.n - 1.5).abs() < 1e-12 {
+            delta.sqrt()
+        } else {
+            delta.powf(self.n - 1.0)
+        };
         (self.k * d_n1 * delta * p, self.k * d_n1 * (self.n * p + delta * dp))
     }
 
@@ -309,6 +313,18 @@ pub fn geometria(a: &BallRef, b: &BallRef) -> Option<(DVec3, f64)> {
 /// bolas não se sobrepõem.
 pub fn pair_forces_first_half(a: &BallRef, b: &BallRef, estado: &mut PairState, dt_micro: f64) -> Option<PairForces> {
     let (n, delta) = geometria(a, b)?;
+    pair_forces_first_half_com_geometria(a, b, estado, n, delta, dt_micro)
+}
+
+/// Igual a `pair_forces_first_half`, reaproveitando `(n, delta)` já calculados no mesmo micro-passo.
+pub fn pair_forces_first_half_com_geometria(
+    a: &BallRef,
+    b: &BallRef,
+    estado: &mut PairState,
+    n: DVec3,
+    delta: f64,
+    dt_micro: f64,
+) -> Option<PairForces> {
     if delta <= 0.0 {
         return None;
     }

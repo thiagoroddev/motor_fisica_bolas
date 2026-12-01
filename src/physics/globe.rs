@@ -21,7 +21,8 @@ use serde::Deserialize;
 
 use super::body_contact::RoundedBox;
 use super::kinematic::{
-    FormaId, Fronteiras, FuroVertical, Limite, PerfilFrontal, Placa, Rotor, Tambor, TuboVertical, ZONA_CAMARA, ZONA_SAIDA, ZONA_TUBOS,
+    FormaId, Fronteiras, FuroVertical, Limite, PerfilFrontal, Placa, Rotor, Tambor, TuboVertical,
+    ZONA_CALHA, ZONA_CAMARA, ZONA_SAIDA, ZONA_TUBOS,
 };
 use super::math::{DQuat, DVec3};
 use super::profile::{BallProfile, CANONICAL_LOTTERY_DRAW};
@@ -817,10 +818,10 @@ impl GlobeConfig {
             rotores: vec![
                 rotor("roda de pas", c, DVec3::Z, formas_roda, ZONA_CAMARA),
                 rotor("agitador", c, DVec3::Z, formas_agitador, ZONA_CAMARA),
-                rotor("base", DVec3::new(c.x, m.y_mesa, m.z_zig_zag), DVec3::Z, formas_estrutura, ZONA_SAIDA),
+                rotor("base", DVec3::new(c.x, m.y_mesa, m.z_zig_zag), DVec3::Z, formas_estrutura, ZONA_CALHA),
                 rotor("catraca", pivo_catraca, DVec3::X, formas_catraca, ZONA_SAIDA),
-                rotor("calha", DVec3::ZERO, DVec3::Z, formas_calha, ZONA_SAIDA),
-                rotor("pino trava", DVec3::ZERO, DVec3::Z, formas_pino, ZONA_SAIDA),
+                rotor("calha", DVec3::ZERO, DVec3::Z, formas_calha, ZONA_CALHA),
+                rotor("pino trava", DVec3::ZERO, DVec3::Z, formas_pino, ZONA_CALHA),
             ],
             tambor: Some(Tambor {
                 perfil: self.camara.perfil_frontal,
@@ -978,9 +979,14 @@ impl Globe {
             let entradas = self.entradas();
             let comandos = self.ciclo.as_mut().expect("ciclo").passo(&entradas, dt);
             self.comandar(&comandos, dt);
-            // Só permitir repouso depois da captura e da chegada à bandeja: durante o
-            // sorteio as pás precisam movimentar qualquer bola que pare momentaneamente.
-            self.scene.allow_sleep = self.ciclo.as_ref().is_some_and(|c| c.concluido());
+            // Permitir repouso assim que o sorteio termina ou os rotores param por completo em
+            // Finishing: as 54 bolas da câmara ficam numa ilha separada da 6ª bola na calha/rampas
+            // e podem dormir imediatamente sem manter 100+ contatos ativos à toa.
+            let rotores_parados = self.scene.fronteiras.rotores[ROTOR_RODA].giro == 0.0
+                && self.scene.fronteiras.rotores[ROTOR_AGITADOR].giro == 0.0;
+            self.scene.allow_sleep = self.ciclo.as_ref().is_some_and(|c| {
+                c.concluido() || (c.estado == EstadoSorteio::Finishing && rotores_parados)
+            });
         }
         self.scene.step(dt);
         self.tempo += dt;
@@ -1012,7 +1018,17 @@ impl Globe {
         let alvo_pino = if c.comporta_aberta { -calha.curso_pino_m } else { 0.0 };
         let atual_pino = f.rotores[ROTOR_PINO].origem.y;
         let vel_pino = 0.80;
-        f.rotores[ROTOR_PINO].origem.y = atual_pino + (alvo_pino - atual_pino).clamp(-vel_pino * dt, vel_pino * dt);
+        let novo_pino = atual_pino + (alvo_pino - atual_pino).clamp(-vel_pino * dt, vel_pino * dt);
+        f.rotores[ROTOR_PINO].origem.y = novo_pino;
+        // Se o pino-trava se moveu (sem `giro` angular), acorda qualquer bola dormindo na calha/saída.
+        if (novo_pino - atual_pino).abs() > 1e-12 {
+            let y_saida = self.config.medidas().y_fundo;
+            for k in 0..self.scene.balls.len() {
+                if self.scene.balls[k].kin.is_sleeping && self.scene.balls[k].kin.pos.y < y_saida {
+                    self.scene.wake(k);
+                }
+            }
+        }
     }
 
     /// Muda a rotação normal dos dois rotores (rpm, com o sentido do JSON). Sem ciclo, vale já.
@@ -1815,6 +1831,10 @@ mod tests {
         let dt = globo.config.passo_s();
         globo.passo(dt);
         assert!(!globo.scene.allow_sleep);
+        // Em Finishing, com rotores já parados (ligado == 0), a câmara pode dormir.
+        globo.ciclo.as_mut().unwrap().estado = EstadoSorteio::Finishing;
+        globo.passo(dt);
+        assert!(globo.scene.allow_sleep);
         globo.ciclo.as_mut().unwrap().estado = EstadoSorteio::Finished;
         globo.passo(dt);
         assert!(globo.scene.allow_sleep);

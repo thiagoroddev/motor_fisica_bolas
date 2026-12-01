@@ -49,7 +49,9 @@ pub const SEM_TOQUE: f64 = -1.0e3;
 pub const ZONA_CAMARA: u8 = 1;
 pub const ZONA_TUBOS: u8 = 2;
 pub const ZONA_SAIDA: u8 = 4;
-pub const ZONA_TODAS: u8 = 7;
+/// Calha frontal, pino-trava e caixa em zigue-zague: estritamente abaixo do fundo da câmara.
+pub const ZONA_CALHA: u8 = 8;
+pub const ZONA_TODAS: u8 = 15;
 
 fn toque_nulo(material: SurfaceMaterial) -> Toque {
     Toque {
@@ -148,7 +150,12 @@ impl Rotor {
     }
 
     pub fn toque(&self, forma: usize, bola: DVec3, raio_bola: f64, tau: f64) -> Toque {
-        let q = self.rotacao(tau);
+        self.toque_com_rotacao(forma, self.rotacao(tau), bola, raio_bola)
+    }
+
+    /// Igual a `toque`, usando uma rotação já pré-calculada para este `tau`.
+    #[inline]
+    pub fn toque_com_rotacao(&self, forma: usize, q: DQuat, bola: DVec3, raio_bola: f64) -> Toque {
         let local = q.conjugate().mul_vec3(bola - self.origem);
         let (normal, profundidade, ponto_local) = rounded_box_hit(&self.formas[forma], local, raio_bola);
         let ponto = self.origem + q.mul_vec3(ponto_local);
@@ -166,8 +173,14 @@ impl Rotor {
     /// Centro da forma no mundo e o raio da esfera que a envolve, `tau` segundos depois do começo
     /// do subpasso. Serve à fase larga.
     pub fn esfera_envolvente(&self, forma: usize, tau: f64) -> (DVec3, f64) {
+        self.esfera_envolvente_com_rotacao(forma, self.rotacao(tau))
+    }
+
+    /// Igual a `esfera_envolvente`, usando uma rotação já pré-calculada para este `tau`.
+    #[inline]
+    pub fn esfera_envolvente_com_rotacao(&self, forma: usize, q: DQuat) -> (DVec3, f64) {
         let f = &self.formas[forma];
-        (self.origem + self.rotacao(tau).mul_vec3(f.center), f.half_extents.length() + f.rounding)
+        (self.origem + q.mul_vec3(f.center), f.half_extents.length() + f.rounding)
     }
 
     /// Avança o ângulo ao fim do subpasso.
@@ -340,8 +353,9 @@ impl Tambor {
         }
     }
 
-    /// Zonas em que a bola está: dentro do tambor, acima dele (tubos) ou abaixo (saída). Perto da
-    /// parede a bola fica em duas zonas, para enxergar as beiras dos furos.
+    /// Zonas em que a bola está: dentro do tambor, acima dele (tubos), na saída (catraca) ou
+    /// abaixo do fundo (calha, pino e zigue-zague). Perto da parede a bola fica em duas zonas,
+    /// para enxergar as beiras dos furos.
     pub fn zona(&self, bola: DVec3) -> u8 {
         let d = bola - self.centro;
         let ao_eixo = d.x.hypot(d.y);
@@ -351,6 +365,9 @@ impl Tambor {
         }
         if ao_eixo >= self.raio - 0.06 {
             zona |= if d.y > 0.0 { ZONA_TUBOS } else { ZONA_SAIDA };
+        }
+        if d.y < -(self.raio - 0.01) {
+            zona |= ZONA_CALHA;
         }
         zona
     }
@@ -646,6 +663,15 @@ impl Fronteiras {
         }
     }
 
+    /// Igual a `toque`, mas usa as rotações de rotores já pré-calculadas para `tau`.
+    #[inline]
+    pub fn toque_com_rotacoes(&self, id: FormaId, rotacoes: &[DQuat], bola: DVec3, raio_bola: f64, tau: f64) -> Toque {
+        match id {
+            FormaId::Rotor(r, f) => self.rotores[r].toque_com_rotacao(f, rotacoes[r], bola, raio_bola),
+            _ => self.toque(id, bola, raio_bola, tau),
+        }
+    }
+
     /// A bola pode encostar na forma dentro de `dt`? `deslocamento` é o quanto a bola pode andar no
     /// subpasso; a forma do rotor anda no máximo `|giro|` vezes a distância ao eixo, mais o raio
     /// dela.
@@ -693,14 +719,19 @@ impl Fronteiras {
         let tambor = self.tambor.as_ref().map_or(0.0, |t| t.giro_tras.abs() * t.raio);
         let moveis = self.moveis.iter().map(|m| m.velocidade.length()).fold(0.0, f64::max);
         self.rotores.iter().fold(casca.max(tambor).max(moveis), |v, rotor| {
+            let giro_abs = rotor.giro.abs();
+            if giro_abs == 0.0 {
+                return v;
+            }
+            let q = rotor.rotacao(0.0);
             let alcance = (0..rotor.formas.len())
                 .map(|f| {
-                    let (centro, raio) = rotor.esfera_envolvente(f, 0.0);
+                    let (centro, raio) = rotor.esfera_envolvente_com_rotacao(f, q);
                     let d = centro - rotor.origem;
                     (d - rotor.eixo * d.dot(rotor.eixo)).length() + raio
                 })
                 .fold(0.0, f64::max);
-            v.max(rotor.giro.abs() * alcance)
+            v.max(giro_abs * alcance)
         })
     }
 }
