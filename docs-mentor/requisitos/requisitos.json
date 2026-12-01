@@ -160,7 +160,7 @@
     "enunciado": "Simulador de sorteio de alta fidelidade: globo giratório com 60 bolas de borracha maciça sob o solver próprio",
     "historia": null,
     "prioridade": "importante",
-    "status": "pendente",
+    "status": "implementado",
     "criterios_aceite": [
       "cargo run -- --sorteio abre um globo giratório com 60 bolas de 66 g e 50 mm que se misturam e são capturadas uma a uma",
       "o contato entre bolas e com o globo é contínuo e viscoelástico no solver próprio, conserva momento e não cria energia, provado por teste",
@@ -173,11 +173,12 @@
       "TASK-RF-026",
       "TASK-RF-025",
       "TASK-RF-027",
-      "TASK-RF-029"
+      "TASK-RF-029",
+      "TASK-RF-031"
     ],
     "adr": null,
     "criado_em": "15/11/26 07:07",
-    "implementado_em": null,
+    "implementado_em": "01/12/26 19:00",
     "pendente_de_validacao": false
   }
 ]

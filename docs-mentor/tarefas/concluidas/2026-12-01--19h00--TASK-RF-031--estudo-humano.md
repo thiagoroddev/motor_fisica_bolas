@@ -1,7 +1,7 @@
 # TASK-RF-031 · F6b · Globo fiel às fotos, carga pelos tubos, captura, canaleta e ciclo do sorteio no modo --sorteio
 
 Plano de referencia: docs-mentor/rascunhos/planejamentos/2026-11-16--f6b-globo-fiel-carga-captura-e-sorteio.md
-<!-- mentor:plano:inicio sha256="2ca45125490e921c5fccfb4f23db4b539770aaf354d255d3ea9a775d645eb27a" -->
+<!-- mentor:plano:inicio sha256="7b7d29ccfb52e25aa304554478e0a8cb741b9af52fa4b3d694632f95d9cbb9d2" -->
 
 # Plano da F6b — globo fiel às fotos, carga pelos tubos, captura e sorteio
 
@@ -11,6 +11,29 @@ Plano da tarefa `TASK-RF-031`, fatia do épico `TASK-RF-023` (simulador de sorte
 - **Plano do épico:** `docs-mentor/rascunhos/planejamentos/2026-11-15--simulador-de-sorteio-de-alta-fidelidade.md`.
 - **Objetivo e dados de vídeo:** `docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Sorteio/03 - Ficha do globo para o modelo 3D funcional.md` (a ficha do mantenedor).
 - **Estrutura e medidas:** os arquivos `01` e `02` da mesma pasta.
+
+## Estado em 17/11/2026: trabalho em andamento salvo no ramo `f6b-globo-sorteio`
+
+Salvo a pedido do mantenedor (limite de uso). Ainda sem o Portão 1 formal e sem o Portão 2; a `main` não tem esta parte.
+
+- **Feito:**
+  - fronteiras novas em `kinematic.rs`: tambor com furos, tubo vertical, placa (com furo, liga-desliga e dois lados) e peça móvel;
+  - geometria nova no JSON (versão da Caixa): tambor fixo, roda de 4 pás rentes à parede, 3 hastes com uma asa quadrada com abas na ponta, 10 tubos (um por final), gaveta com bolso, canal, comporta, duas rampas e bandeja;
+  - ciclo do sorteio em `src/physics/sorteio.rs`;
+  - testes: 182 passam, com o vermelho registrado no mentor;
+  - modelo do Blender refeito;
+  - fotos e quadros novos `11` a `23` em `fotos/`.
+- **Medido (`telemetry/benchmark_sorteio.json`):** 6 números em 55,6 s, uma captura a cada 7,8 s, 23% das bolas acima do centro na mistura, nenhuma fora. CPU de 0,54 s por segundo simulado no sorteio (a meta é 0,5) e 0,42 na mistura.
+- **Falta:**
+  - baixar a CPU do sorteio para menos de 0,5 (guardar a rotação do rotor por micro-passo com `Cell` não serve, porque o recurso do Bevy precisa ser `Sync`);
+  - o modo `--sorteio` no Bevy: nós novos do glb (`roda_de_pas`, `gaveta`, `travas`, `comporta`), bolas numeradas com a cor do final, HUD do ciclo e tecla para iniciar. Hoje o modo ainda procura o nó `calota`;
+  - ajuste às fotos com o erro medido (`ajuste_fotos.py`), a ADR DIR-ADR-007-01, o documento 04, o README, o índice `fotos/README.md` com as fotos 11 a 23 e os portões do mentor;
+  - as 4 fotos do mecanismo de saída que o mantenedor mandou em 16/11 não chegaram como arquivo; pedir de novo e salvar em `fotos/`.
+- **Dados do vídeo** (Mega da Virada 2025, 01/01/2026, link do mantenedor):
+  - hastes a cerca de 57 rpm, no sentido anti-horário visto de frente;
+  - os rotores partem cerca de 1,8 s depois de as bolas serem soltas;
+  - uma captura a cada 8,3 s, com fase lenta de cerca de 3,2 s;
+  - a bola fica exposta cerca de 3 s no pé do canal antes de descer as rampas.
 
 ## 1. De onde partimos
 
@@ -411,4 +434,19 @@ Relatório técnico consolidado (com medições, análises de causa raiz e tabel
 
 ## Desfecho
 
-As entregas planejadas para integração do modelo único `globo_stresa_th.glb` (`th-2.8.1` simetrizado em 3×120°), física analítica fiel da catraca/calha/pino-trava/zigue-zague, alinhamento 3D exato da haste, pedestal e pás do agitador, correção do efeito orbital de Routh nos tubos de carga, números grandes sublinhados nas bolas, overlay de telemetria `[F9]`, velocidade lenta em `6,75 rpm` com rampa suave sincronizada na pá, otimização exata do solver de pilha densa (atingindo razão `0,358 ≤ 0,50`), repouso antecipado em `Finishing` e proteção contra espiral da morte (`max_delta = 1/30 s`) foram implementadas e validadas nos testes, no benchmark e em execução visual real, com relatório técnico salvo em `docs-mentor/rascunhos/analises/relatorios/2026-12-01--relatorio-fisica-desempenho-e-colisores-sorteio.md`. A tarefa permanece aberta aguardando decisão do mantenedor sobre commit/push ou fechamento formal (`Portão 2`).
+As entregas planejadas para integração do modelo único `globo_stresa_th.glb` (`th-2.8.1` simetrizado em 3×120°), física analítica fiel da catraca/calha/pino-trava/zigue-zague, alinhamento 3D exato da haste, pedestal e pás do agitador, correção do efeito orbital de Routh nos tubos de carga, números grandes sublinhados nas bolas, overlay de telemetria `[F9]`, velocidade lenta em `6,75 rpm` com rampa suave sincronizada na pá, otimização exata do solver de pilha densa (atingindo razão `0,358 ≤ 0,50`), repouso antecipado em `Finishing` e proteção contra espiral da morte (`max_delta = 1/30 s`) foram implementadas e validadas nos testes, no benchmark e em execução visual real, com relatório técnico salvo em `docs-mentor/rascunhos/analises/relatorios/2026-12-01--relatorio-fisica-desempenho-e-colisores-sorteio.md`. Fechamento autorizado pelo mantenedor no Portão 2.
+
+```json mentor:memoria
+{
+  "resultado": "Modo --sorteio completo com modelo único th-2.8.1 simetrizado (3×120°), carga limpa pelos 10 tubos, captura analítica por catraca/calha/pino-trava/zigue-zague, agitador 3D alinhado sem penetração nas hastes, números grandes sublinhados, overlay [F9], 192 testes verdes e benchmark em 0,358 (meta <= 0,50).",
+  "aprendizados": [
+    "Em tubos verticais estreitos (folga 3,5 mm), resistência ao rolamento plana gera aprisionamento orbital giroscópico de Routh; contato conformal côncavo localizado nos tubos resolve a queda para 0,33–0,53 s sem alterar o restante do globo.",
+    "Desalinhamentos angulares pequenos (5,72° / 24,5 mm) entre malha visual e colisor analítico da haste produzem interpenetração visual e prateleiras fantasmas; sobreposição Raio-X no Blender detecta imediatamente qualquer desvio.",
+    "Em pilha densa a 240 Hz, pré-cálculo de esferas envolventes e rotações dos rotores, ZONA_CALHA, descarte por length_squared, reutilização de geometria no Velocity-Verlet, repouso antecipado em Finishing e max_delta = 1/30 s derrubam a razão de 0,708 para 0,358 preservando determinismo bit-a-bit."
+  ],
+  "limites_conhecidos": [
+    "Materiais realistas PBR, iluminação de estúdio, cenário de TV, placar destacado na tela e trilha/efeitos sonoros ficam para as próximas fatias de acabamento.",
+    "A calibração experimental de atrito/restituição contra vídeo (F5) e demonstrações comparativas (F7) permanecem em fatias próprias do épico."
+  ]
+}
+```

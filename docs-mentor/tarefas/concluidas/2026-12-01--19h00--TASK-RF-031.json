@@ -4,7 +4,7 @@
   "tipo": "RF",
   "titulo": "F6b · Globo fiel às fotos, carga pelos tubos, captura, canaleta e ciclo do sorteio no modo --sorteio",
   "fatia_de": "TASK-RF-023",
-  "estado": "em-execucao",
+  "estado": "concluida",
   "cerimonia": "Strict",
   "perfil": null,
   "valor": "importante",
@@ -27,7 +27,7 @@
   "criada_em": "16/11/26 12:43",
   "iniciada_em": "16/11/26 14:43",
   "commit_base": "8fe067adcf96a7f02a1591395e398d76045b2552",
-  "concluida_em": null,
+  "concluida_em": "01/12/26 19:00",
   "plano": {
     "muda": [
       "docs-mentor/decisoes/2026-11-16--carga-captura-e-ciclo-do-sorteio.md - nova ADR (DIR-ADR-007-01), estendendo a DIR-ADR-006-01: cilindro interno (tubos), anel de borda (beira do buraco), casca com abertura, peças com perfil de movimento prescrito (travas, comporta, alavanca) e o ciclo do sorteio como máquina de estados determinística fora da física",
@@ -60,7 +60,15 @@
       "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/10 - Bola de Sorteio.md - numeração e cores na síntese da bola; ligação com a ficha do globo e com as fatias do modo",
       ".mcp.json - servidor do Blender MCP (MCP for Blender, uvx mcp-for-blender) para o ajuste às fotos ao vivo, com a telemetria desligada",
       "docs-mentor/padroes-de-stack/blender.md - procedimento existente de geração e conferência do modelo",
-      "docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Sorteio/07 - Projecoes do rotor traseiro.svg - vistas ortográficas geradas da geometria para leitura do contorno"
+      "docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Sorteio/07 - Projecoes do rotor traseiro.svg - vistas ortográficas geradas da geometria para leitura do contorno",
+      "src/physics/ball_contact.rs - caminho rápido sem powf para expoente Hertziano 1,5 e reaproveitamento de geometria de pares",
+      "src/physics/solver.rs - cálculo de força de par reutilizando geometria pré-calculada na 1ª metade do Velocity-Verlet",
+      "ferramentas/blender/preparar_globo_th.py - pipeline não-destrutivo Blender → GLB simetrizando as pás th-2.8.1 em 3×120°",
+      "ferramentas/blender/globo_stresa_catraca.py - gerador auxiliar da etapa intermediária da catraca",
+      "assets/sorteio/* - geometria JSON, modelo 3D único globo_stresa_th.glb e arquivos de trabalho Blender (.blend/.glb) do mantenedor",
+      "telemetry/benchmark_globo.json - telemetria do benchmark do globo",
+      ".cargo/config.toml - configuração do diretório de build externo",
+      "docs-mentor/rascunhos/analises/relatorios/2026-12-01--relatorio-fisica-desempenho-e-colisores-sorteio.md - relatório consolidado de desempenho, física geral e alinhamento 3D dos colisores"
     ],
     "criterios_aceite": [
       {
@@ -168,7 +176,11 @@
       "artefato": "docs-mentor/rascunhos/planejamentos/2026-11-16--f6b-globo-fiel-carga-captura-e-sorteio.md",
       "casos": null
     },
-    "composicao": null,
+    "composicao": {
+      "o_que_esta_fatia_entrega": "Ciclo completo do sorteio no modo --sorteio com modelo único globo_stresa_th.glb (th-2.8.1 simetrizado em 3×120°), 10 tubos de carga com queda livre sem travamento orbital de Routh, física analítica contínua da catraca rotativa, calha frontal em V, pino-trava retrátil e zigue-zague, alinhamento 3D exato das hastes/pedestal/pás do agitador, números grandes sublinhados nas 60 bolas, rampas suaves em 6,75 rpm sincronizadas na pá, overlay de telemetria [F9], otimização exata de pilha densa com benchmark em 0,358 (meta <= 0,50) e 60/60 bolas em repouso pós-sorteio a 120 FPS.",
+      "a_direcao_se_mantem": true,
+      "porque": "O solver contínuo próprio (DIR-ADR-005-01 / 006-01 / 007-01) atingiu fidelidade física, determinismo bit-a-bit, 192 testes verdes e desempenho dentro do orçamento (0,358 <= 0,50), abrindo caminho limpo para a fase de acabamentos visuais (materiais, iluminação, estúdio de TV, áudio) e eventual comparação multi-engine preservando o núcleo físico em Rust."
+    },
     "decisoes_aplicaveis": [
       {
         "id": "D3 do épico TASK-RF-023",
@@ -279,17 +291,17 @@
       "vermelho_em": "18/11/26 01:11",
       "comando": "cargo test",
       "codigo_saida": 0,
-      "saida": "running 191 tests\ntest biomecanica::flight::tests::aerodinamica_aplica_arrasto_e_magnus_com_decaimento ... ok\ntest biomecanica::flight::tests::reinicio_restaura_rig_e_voo_aerodinamico ... ok\n... [191 linhas omitidas] ...\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.21s\n     Running unittests src/main.rs (../bevy/target/debug/deps/sala_bolas-7c31e239163c21fd)",
-      "executado_em": "19/11/26 11:14",
-      "commit_execucao": "4a9b812754c1e51c09d05e0766e0441a61edf68c",
-      "arvore_hash": "891c46b0202af805d2cfc296b819f5a6811dad78",
+      "saida": "running 196 tests\ntest biomecanica::flight::tests::aerodinamica_aplica_arrasto_e_magnus_com_decaimento ... ok\ntest biomecanica::flight::tests::quique_no_gramado_conserva_limites_de_energia_fifa ... ok\n... [196 linhas omitidas] ...\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 1.43s\n     Running unittests src/main.rs (../../repo-outros-ubuntu/Engines/bevy/target/debug/deps/sala_bolas-1696a7da5caf8c33)",
+      "executado_em": "01/12/26 18:58",
+      "commit_execucao": "f0d461b6d19703ab19e08181be4995b9d7b3c221",
+      "arvore_hash": "c65cbcf5d009982115040b7edea3c5e9bfa4bed2",
       "arvore_sem_documentos": true,
       "evidencia_url": null,
       "motivo": null,
       "ressalva": null,
-      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-031-testes-1795097661665.log",
-      "chave_cache": "0b53045ae86444c3d648b762ed8bdbab8b944cc9ec0a8cc0f09788d0a1adba24",
-      "digest_insumos": "891c46b0202af805d2cfc296b819f5a6811dad78",
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-031-testes-1796162295229.log",
+      "chave_cache": "d95ab7c7554eac00a1a21f8b5982e630d115050672adc92eea6c9445cf2cdfac",
+      "digest_insumos": "c65cbcf5d009982115040b7edea3c5e9bfa4bed2",
       "vermelho_dispensado": null
     },
     "tipos": {
@@ -297,17 +309,17 @@
       "vermelho_em": null,
       "comando": "cargo check",
       "codigo_saida": 0,
-      "saida": "Checking sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 1.74s",
-      "executado_em": "19/11/26 11:13",
-      "commit_execucao": "4a9b812754c1e51c09d05e0766e0441a61edf68c",
-      "arvore_hash": "891c46b0202af805d2cfc296b819f5a6811dad78",
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 13.79s",
+      "executado_em": "01/12/26 18:57",
+      "commit_execucao": "f0d461b6d19703ab19e08181be4995b9d7b3c221",
+      "arvore_hash": "c65cbcf5d009982115040b7edea3c5e9bfa4bed2",
       "arvore_sem_documentos": true,
       "evidencia_url": null,
       "motivo": null,
       "ressalva": null,
-      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-031-tipos-1795097610462.log",
-      "chave_cache": "987ccda7856b806102d83022e7fa91a0aefa83e8ac4b2a21f007062f07813156",
-      "digest_insumos": "891c46b0202af805d2cfc296b819f5a6811dad78",
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-031-tipos-1796162257262.log",
+      "chave_cache": "4ec78eabff5e515bccbc0d554d4f12e3951962b9f4229ff4253222367c5edac3",
+      "digest_insumos": "c65cbcf5d009982115040b7edea3c5e9bfa4bed2",
       "vermelho_dispensado": null
     },
     "build": {
@@ -315,17 +327,17 @@
       "vermelho_em": null,
       "comando": "cargo build",
       "codigo_saida": 0,
-      "saida": "Compiling sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 5.71s",
-      "executado_em": "19/11/26 11:14",
-      "commit_execucao": "4a9b812754c1e51c09d05e0766e0441a61edf68c",
-      "arvore_hash": "891c46b0202af805d2cfc296b819f5a6811dad78",
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 55.88s",
+      "executado_em": "01/12/26 18:59",
+      "commit_execucao": "f0d461b6d19703ab19e08181be4995b9d7b3c221",
+      "arvore_hash": "c65cbcf5d009982115040b7edea3c5e9bfa4bed2",
       "arvore_sem_documentos": true,
       "evidencia_url": null,
       "motivo": null,
       "ressalva": null,
-      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-031-build-1795097668743.log",
-      "chave_cache": "4ecc32867cda0ddaf9c5285af1c5560b1569b5efff03c1e2195349f687c07a54",
-      "digest_insumos": "891c46b0202af805d2cfc296b819f5a6811dad78",
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-031-build-1796162353326.log",
+      "chave_cache": "570c96728d08a49cb3eb98ff99b05c4bdfdd26e41c185b3fc0e7305f4487e7de",
+      "digest_insumos": "c65cbcf5d009982115040b7edea3c5e9bfa4bed2",
       "vermelho_dispensado": null
     },
     "lint": {
@@ -333,37 +345,63 @@
       "vermelho_em": null,
       "comando": "cargo clippy -- -D warnings",
       "codigo_saida": 0,
-      "saida": "Checking sala_bolas v0.1.0 (/home/thiagorod/repositorios/meus/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 1.76s",
-      "executado_em": "19/11/26 11:13",
-      "commit_execucao": "4a9b812754c1e51c09d05e0766e0441a61edf68c",
-      "arvore_hash": "891c46b0202af805d2cfc296b819f5a6811dad78",
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.27s",
+      "executado_em": "01/12/26 18:57",
+      "commit_execucao": "f0d461b6d19703ab19e08181be4995b9d7b3c221",
+      "arvore_hash": "c65cbcf5d009982115040b7edea3c5e9bfa4bed2",
       "arvore_sem_documentos": true,
       "evidencia_url": null,
       "motivo": null,
       "ressalva": null,
-      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-031-lint-1795097613584.log",
-      "chave_cache": "24685a9d1ca0337bed4e0f7eeee7b33823fd9bcb408351dee4be5a6d2b64703e",
-      "digest_insumos": "891c46b0202af805d2cfc296b819f5a6811dad78",
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-031-lint-1796162259553.log",
+      "chave_cache": "19347d32ccba067dd058d7552c87cc32cf486307624d7b31d16f8423bc22944b",
+      "digest_insumos": "c65cbcf5d009982115040b7edea3c5e9bfa4bed2",
       "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor executou cargo run --release -- --sorteio em multiplas sementes, conferiu queda limpa pelos tubos, mistura, 6 capturas na catraca/calha/bandeja, numeros grandes sublinhados, desempenho (120 FPS pos-sorteio, 60/60 dormindo) e alinhamento 3D das hastes e pas sem penetrar bolas, aprovando o fechamento.",
+      "executado_em": "01/12/26 18:57",
+      "commit_execucao": "f0d461b6d19703ab19e08181be4995b9d7b3c221",
+      "arvore_hash": "c65cbcf5d009982115040b7edea3c5e9bfa4bed2",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
     }
   },
   "achados": [],
-  "validacao": "pendente",
-  "validado_em": null,
-  "validacao_motivo": null,
+  "validacao": "aprovado",
+  "validado_em": "01/12/26 18:57",
+  "validacao_motivo": "Mantenedor executou cargo run --release -- --sorteio em multiplas sementes, conferiu queda limpa pelos tubos, mistura, 6 capturas na catraca/calha/bandeja, numeros grandes sublinhados, desempenho (120 FPS pos-sorteio, 60/60 dormindo) e alinhamento 3D das hastes e pas sem penetrar bolas, aprovando o fechamento.",
   "tarefas_geradas": [],
   "adrs": [],
   "divida_tecnica": [],
   "riscos_aceitos": [],
   "absorvida_por": null,
   "cancelamento_motivo": null,
-  "narrativa": null,
+  "narrativa": "2026-12-01--19h00--TASK-RF-031--estudo-humano.md",
   "plano_ref": {
     "arquivo": "docs-mentor/rascunhos/planejamentos/2026-11-16--f6b-globo-fiel-carga-captura-e-sorteio.md",
-    "sha256": "2ca45125490e921c5fccfb4f23db4b539770aaf354d255d3ea9a775d645eb27a",
+    "sha256": "7b7d29ccfb52e25aa304554478e0a8cb741b9af52fa4b3d694632f95d9cbb9d2",
     "secao": null,
     "manifesto": {
-      "docs-mentor/rascunhos/planejamentos/2026-11-16--f6b-globo-fiel-carga-captura-e-sorteio.md": "2ca45125490e921c5fccfb4f23db4b539770aaf354d255d3ea9a775d645eb27a"
+      "docs-mentor/rascunhos/planejamentos/2026-11-16--f6b-globo-fiel-carga-captura-e-sorteio.md": "7b7d29ccfb52e25aa304554478e0a8cb741b9af52fa4b3d694632f95d9cbb9d2"
     }
+  },
+  "memoria_operacional": {
+    "resultado": "Modo --sorteio completo com modelo único th-2.8.1 simetrizado (3×120°), carga limpa pelos 10 tubos, captura analítica por catraca/calha/pino-trava/zigue-zague, agitador 3D alinhado sem penetração nas hastes, números grandes sublinhados, overlay [F9], 192 testes verdes e benchmark em 0,358 (meta <= 0,50).",
+    "aprendizados": [
+      "Em tubos verticais estreitos (folga 3,5 mm), resistência ao rolamento plana gera aprisionamento orbital giroscópico de Routh; contato conformal côncavo localizado nos tubos resolve a queda para 0,33–0,53 s sem alterar o restante do globo.",
+      "Desalinhamentos angulares pequenos (5,72° / 24,5 mm) entre malha visual e colisor analítico da haste produzem interpenetração visual e prateleiras fantasmas; sobreposição Raio-X no Blender detecta imediatamente qualquer desvio.",
+      "Em pilha densa a 240 Hz, pré-cálculo de esferas envolventes e rotações dos rotores, ZONA_CALHA, descarte por length_squared, reutilização de geometria no Velocity-Verlet, repouso antecipado em Finishing e max_delta = 1/30 s derrubam a razão de 0,708 para 0,358 preservando determinismo bit-a-bit."
+    ],
+    "limites_conhecidos": [
+      "Materiais realistas PBR, iluminação de estúdio, cenário de TV, placar destacado na tela e trilha/efeitos sonoros ficam para as próximas fatias de acabamento.",
+      "A calibração experimental de atrito/restituição contra vídeo (F5) e demonstrações comparativas (F7) permanecem em fatias próprias do épico."
+    ]
   }
 }

@@ -2,12 +2,13 @@
 
 <!-- Gerado por `node mentor.mjs gerar`. Nao edite a mao: a proxima geracao sobrescreve. -->
 
-Historico completo por mes: [2026-11](./0-indice-2026-11.md) · [2026-10](./0-indice-2026-10.md)
+Historico completo por mes: [2026-12](./0-indice-2026-12.md) · [2026-11](./0-indice-2026-11.md) · [2026-10](./0-indice-2026-10.md)
 
-As 37 mais recentes, da mais nova para a mais antiga.
+As 38 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
+| 01/12/26 19:00 | [`TASK-RF-031`](./2026-12-01--19h00--TASK-RF-031--estudo-humano.md) | RF | F6b · Globo fiel às fotos, carga pelos tubos, captura, canaleta e ciclo do sorteio no modo --sorteio | 8/8 de TASK-RF-023 | concluida | aprovado |
 | 16/11/26 13:45 | [`TASK-RF-029`](./2026-11-16--13h45--TASK-RF-029--estudo-humano.md) | RF | F6a · Globo da Stresa no solver e no 3D: câmara, rotores e mistura no modo --sorteio | 6/8 de TASK-RF-023 | concluida | aprovado |
 | 15/11/26 20:04 | [`TASK-RF-027`](./2026-11-15--20h04--TASK-RF-027--estudo-humano.md) | RF | Contato bola–bola geral no solver, com passo de cena para várias bolas | 4/8 de TASK-RF-023 | concluida | aprovado |
 | 15/11/26 14:21 | [`TASK-RF-025`](./2026-11-15--14h21--TASK-RF-025--estudo-humano.md) | RF | Bola de sorteio no código, sozinha, com ficha técnica de auditoria | 2/8 de TASK-RF-023 | concluida | aprovado |
