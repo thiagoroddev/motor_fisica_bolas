@@ -4,35 +4,35 @@
   "bolas": 60,
   "semente": 2026,
   "passo_s": 0.0010416666666666667,
-  "tempo_simulado_s": 55.25104166663696,
-  "tempo_cpu_s": 36.1885759,
-  "razao_cpu_por_tempo_simulado": 0.6549844999909255,
+  "tempo_simulado_s": 65.26562499996119,
+  "tempo_cpu_s": 45.698736059,
+  "razao_cpu_por_tempo_simulado": 0.7001960995397987,
   "orcamento_razao": 0.5,
   "dentro_do_orcamento": false,
   "compilacao": "release",
   "concluido": true,
   "bolas_sorteadas": 6,
   "numeros": [
-    7,
-    19,
-    41,
-    5,
-    8,
-    2
+    25,
+    43,
+    3,
+    6,
+    22,
+    30
   ],
   "repetidas": 0,
   "bolas_fora": 0,
   "capturas_com_mais_de_uma_bola": 0,
   "capturas_vazias": 0,
   "instantes_das_capturas_s": [
-    9.138541666667198,
-    17.079166666671675,
-    25.67499999999719,
-    32.55937499999093,
-    40.55208333331699,
-    48.44999999997648
+    8.65937500000015,
+    17.288541666671485,
+    26.027083333330204,
+    34.97812499998873,
+    43.88854166664729,
+    53.370833333305335
   ],
-  "intervalo_medio_entre_capturas_s": 7.862291666661855,
+  "intervalo_medio_entre_capturas_s": 8.942291666661038,
   "bolas_na_bandeja": 6,
   "bolas_na_camara": 54,
   "lugar_das_sorteadas": [
@@ -45,31 +45,31 @@
   ],
   "posicao_das_sorteadas_m": [
     [
-      0.24406755163385022,
-      -0.26296362835541925
+      0.24405775901409502,
+      -0.26292696011614297
     ],
     [
-      0.1945753415867864,
-      -0.258975908247861
+      0.19429590864188198,
+      -0.25896829567288426
     ],
     [
-      0.14482918534616643,
-      -0.2549964686113582
+      0.1446870935285103,
+      -0.25503314662634124
     ],
     [
-      0.09507058555474843,
-      -0.2510212840660331
+      0.09467240278241404,
+      -0.2510395352890419
     ],
     [
-      0.045529421101990715,
-      -0.2470612856488283
+      0.045360140423033345,
+      -0.24721642556303675
     ],
     [
-      -0.2168217784266505,
-      -0.2270153975449648
+      -0.005278984602690647,
+      -0.2420284848229104
     ]
   ],
-  "fracao_media_acima_do_centro_na_mistura": 0.15298106283623344,
+  "fracao_media_acima_do_centro_na_mistura": 0.20280711705970436,
   "rpm_agitador": 57.0,
   "rpm_roda_de_pas": 57.0,
   "observacao": "Sorteio completo: carga, mistura e 6 capturas. Os campos historicamente chamados tempo_cpu_s e razao_cpu_por_tempo_simulado medem tempo de relógio decorrido no laço, não tempo de CPU, e incluem preempções."

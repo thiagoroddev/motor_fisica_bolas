@@ -146,23 +146,35 @@
   },
   "captura": {
     "furo": {
-      "z_m": 0.052,
-      "raio_m": 0.031,
-      "altura_m": 0.012
+      "z_m": 0.0547,
+      "raio_m": 0.0276,
+      "altura_m": 0.008
     },
-    "gaveta": {
-      "raio_bolso_m": 0.0285,
-      "altura_m": 0.052,
-      "curso_m": 0.06,
-      "velocidade_m_s": 0.25
+    "catraca": {
+      "pivo_y_m": 0.86981,
+      "pivo_z_m": 0.0482,
+      "angulo_abertura_graus": -48.6,
+      "velocidade_rad_s": 4.0
     },
-    "canal": {
-      "raio_m": 0.029
+    "calha": {
+      "x_centro_m": 0.001,
+      "largura_interna_m": 0.068,
+      "z_tras_m": 0.0803,
+      "y_tras_m": 0.7643,
+      "z_meio_m": 0.1517,
+      "y_meio_m": 0.7336,
+      "z_frente_m": 0.3401,
+      "y_frente_m": 0.7077,
+      "angulo_v_graus": 17.0,
+      "z_pino_m": 0.3364,
+      "y_pino_topo_m": 0.762,
+      "curso_pino_m": 0.06
     },
-    "origem": "furo no fundo da faixa, sob o aro; a bola cai num bolso entre duas alavancas, fica apoiada e depois desce pelo canal vertical até a mesa (fotos do mecanismo enviadas em 16/11/2026 e quadros 21 e 23). O interior não aparece: adotada uma gaveta com um bolso do tamanho de uma bola, que anda para a frente e fecha o furo. Medidas do bolso e do curso são de projeto."
+    "origem": "Cotas medidas diretamente do modelo th-2.7 (globo_stresa_th.glb): furo circular Ø 55,2 mm em z = 54,7 mm, catraca rotativa com pivô em (y = 0,86981, z = 0,04820) girando 0° (fechada/repouso) <-> -48,6° (aberta sob o furo), calha frontal em V sobre a mesa com pino-trava retrátil em z = 336,4 mm."
   },
   "base": {
     "mesa_abaixo_do_fundo_m": 0.25,
+    "z_centro_m": 0.36665,
     "largura_m": 0.538,
     "vao_m": 0.058,
     "espessura_m": 0.006,

@@ -31,12 +31,6 @@ const PASSO_RPM: f64 = 5.0;
 /// Modelo 3D único do globo, preparado por `ferramentas/blender/preparar_globo_th.py`.
 const MODELO_GLOBO: &str = "sorteio/globo_stresa_th.glb";
 
-/// Giro da catraca rotativa do repouso (0°, fechada) até a abertura sob o furo (-48,6° em torno de x).
-const GIRO_CATRACA_ROTATIVA: f32 = -48.6_f32.to_radians();
-
-/// Deslocamento vertical de retração do pino-trava da calha frontal quando a comporta abre (m).
-const CURSO_PINO_TRAVA: f32 = -0.020;
-
 /// Estado do modo: o globo, o controle e o que a interpolação precisa.
 #[derive(Resource)]
 struct EstadoSorteio {
@@ -454,12 +448,11 @@ fn mover_pecas(estado: Res<EstadoSorteio>, mut pecas: Query<(&PecaMovel, &mut Tr
                 transform.translation = peca.origem + Vec3::Z * deslocamento;
             }
             TipoPecaMovel::CatracaRotativa => {
-                let t = estado.globo.abertura_da_gaveta() as f32;
-                transform.rotation = Quat::from_rotation_x(t * GIRO_CATRACA_ROTATIVA);
+                transform.rotation = Quat::from_rotation_x(estado.globo.angulo_catraca() as f32);
             }
             TipoPecaMovel::PinoTrava => {
-                let deslocamento = if estado.globo.comporta_aberta() { CURSO_PINO_TRAVA } else { 0.0 };
-                transform.translation = peca.origem + Vec3::Y * deslocamento;
+                let frac = (estado.globo.deslocamento_pino_trava() / estado.globo.config.captura.calha.curso_pino_m).clamp(-1.0, 0.0);
+                transform.translation = peca.origem + Vec3::Y * (frac as f32 * 0.020);
             }
         }
     }

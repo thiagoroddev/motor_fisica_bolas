@@ -21,7 +21,7 @@ use serde::Deserialize;
 
 use super::body_contact::RoundedBox;
 use super::kinematic::{
-    FormaId, Fronteiras, FuroVertical, Limite, Movel, PerfilFrontal, Placa, Rotor, Tambor, TuboVertical, ZONA_CAMARA, ZONA_SAIDA, ZONA_TUBOS,
+    FormaId, Fronteiras, FuroVertical, Limite, PerfilFrontal, Placa, Rotor, Tambor, TuboVertical, ZONA_CAMARA, ZONA_SAIDA, ZONA_TUBOS,
 };
 use super::math::{DQuat, DVec3};
 use super::profile::{BallProfile, CANONICAL_LOTTERY_DRAW};
@@ -167,8 +167,8 @@ pub struct ReservatorioConfig {
 #[derive(Debug, Clone, Deserialize)]
 pub struct CapturaConfig {
     pub furo: FuroConfig,
-    pub gaveta: GavetaConfig,
-    pub canal: CanalConfig,
+    pub catraca: CatracaConfig,
+    pub calha: CalhaConfig,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -179,21 +179,33 @@ pub struct FuroConfig {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-pub struct GavetaConfig {
-    pub raio_bolso_m: f64,
-    pub altura_m: f64,
-    pub curso_m: f64,
-    pub velocidade_m_s: f64,
+pub struct CatracaConfig {
+    pub pivo_y_m: f64,
+    pub pivo_z_m: f64,
+    pub angulo_abertura_graus: f64,
+    pub velocidade_rad_s: f64,
 }
 
 #[derive(Debug, Clone, Deserialize)]
-pub struct CanalConfig {
-    pub raio_m: f64,
+pub struct CalhaConfig {
+    pub x_centro_m: f64,
+    pub largura_interna_m: f64,
+    pub z_tras_m: f64,
+    pub y_tras_m: f64,
+    pub z_meio_m: f64,
+    pub y_meio_m: f64,
+    pub z_frente_m: f64,
+    pub y_frente_m: f64,
+    pub angulo_v_graus: f64,
+    pub z_pino_m: f64,
+    pub y_pino_topo_m: f64,
+    pub curso_pino_m: f64,
 }
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct BaseConfig {
     pub mesa_abaixo_do_fundo_m: f64,
+    pub z_centro_m: f64,
     pub largura_m: f64,
     pub vao_m: f64,
     pub espessura_m: f64,
@@ -269,14 +281,17 @@ pub fn rpm_para_rad_s(rpm: f64) -> f64 {
 pub const ROTOR_RODA: usize = 0;
 pub const ROTOR_AGITADOR: usize = 1;
 pub const ROTOR_ESTRUTURA: usize = 2;
+pub const ROTOR_CATRACA: usize = 3;
+pub const ROTOR_CALHA: usize = 4;
+pub const ROTOR_PINO: usize = 5;
 /// Placas, na ordem em que entram na cena.
 pub const PLACA_TRAVA: usize = 0;
-pub const PLACA_GAVETA: usize = 1;
-pub const PLACA_TETO: usize = 2;
-pub const PLACA_PISO: usize = 3;
-pub const PLACA_COMPORTA: usize = 4;
-/// Móvel da gaveta.
-pub const MOVEL_GAVETA: usize = 0;
+
+/// Ângulo normalizado em `[-π, π)` para rotores que oscilam em torno de 0 (catraca).
+fn angulo_assinado(rad: f64) -> f64 {
+    let tau = std::f64::consts::TAU;
+    (rad + std::f64::consts::PI).rem_euclid(tau) - std::f64::consts::PI
+}
 
 /// Alturas e posições do globo no mundo, derivadas da configuração.
 #[derive(Debug, Clone, Copy)]
@@ -287,15 +302,14 @@ pub struct Medidas {
     pub frente_z: f64,
     /// Fundo da faixa por dentro
     pub y_fundo: f64,
-    /// Face de cima da gaveta
-    pub y_gaveta: f64,
-    /// Piso sob a gaveta
-    pub y_piso: f64,
-    /// Tampo da mesa, com a comporta
+    /// Altura da base do furo de saída
+    pub y_furo_base: f64,
+    /// Tampo da mesa (topo do coletor zig-zag)
     pub y_mesa: f64,
-    /// Eixo do furo e eixo do canal (o bolso fechado fica sobre o canal)
+    /// Eixo do furo inferior
     pub z_furo: f64,
-    pub z_canal: f64,
+    /// Centro em Z do coletor zig-zag frontal
+    pub z_zig_zag: f64,
     pub y_trava: f64,
     pub y_topo_dos_tubos: f64,
     pub z_tubos: f64,
@@ -330,18 +344,16 @@ impl GlobeConfig {
         let c = self.centro();
         let r = self.camara.raio_interno_m;
         let y_fundo = c.y - self.camara.perfil_frontal.raio_em(self.captura.furo.z_m);
-        let y_gaveta = y_fundo - self.captura.furo.altura_m;
         let z_furo = c.z + self.captura.furo.z_m;
         Medidas {
             centro: c,
             raio: r,
             frente_z: self.camara.comprimento_faixa_m,
             y_fundo,
-            y_gaveta,
-            y_piso: y_gaveta - self.captura.gaveta.altura_m,
+            y_furo_base: y_fundo - self.captura.furo.altura_m,
             y_mesa: y_fundo - self.base.mesa_abaixo_do_fundo_m,
             z_furo,
-            z_canal: z_furo + self.captura.gaveta.curso_m,
+            z_zig_zag: c.z + self.base.z_centro_m,
             y_trava: c.y + self.reservatorio.trava_acima_do_centro_m,
             y_topo_dos_tubos: c.y + self.reservatorio.trava_acima_do_centro_m + self.reservatorio.altura_m,
             z_tubos: c.z + self.reservatorio.z_m,
@@ -558,7 +570,7 @@ impl GlobeConfig {
             }
         }
 
-        // Estrutura da base: rampas, bandeja e as paredes da caixa. Origem no pé do canal.
+        // Estrutura da base (coletor zig-zag frontal): rampas, bandeja e paredes rentes a y_mesa.
         let b = &self.base;
         let e = b.espessura_m;
         let (meia_largura, meio_vao) = (0.5 * b.largura_m, 0.5 * b.vao_m);
@@ -570,8 +582,8 @@ impl GlobeConfig {
             rounding: 0.001,
             material: acrilico,
         };
-        let meia_altura = 0.5 * b.altura_m + 0.02;
-        let y_parede = -0.5 * b.altura_m + 0.02;
+        let meia_altura = 0.5 * b.altura_m;
+        let y_parede = -0.5 * b.altura_m;
         let formas_estrutura = vec![
             self.rampa(&b.rampa_de_cima, acrilico),
             self.rampa(&b.rampa_de_baixo, acrilico),
@@ -582,9 +594,157 @@ impl GlobeConfig {
             parede(DVec3::new(meia_largura + 0.5 * e, y_parede, 0.0), DVec3::new(0.5 * e, meia_altura, meio_vao + e)),
         ];
 
+        // Auxiliar: placa no plano YZ (extrudada em X), com face ativa de `(y0, z0)` a `(y1, z1)`
+        // e espessura deslocada para o lado oposto a `normal_aprox`.
+        let placa_yz = |nome: &'static str, x_c: f64, largura_x: f64, (y0, z0): (f64, f64), (y1, z1): (f64, f64), esp: f64, normal_aprox: (f64, f64), mat: SurfaceMaterial| {
+            let meia = 0.5 * esp;
+            let (dy, dz) = (y1 - y0, z1 - z0);
+            let comp = dy.hypot(dz);
+            let mut ny = -dz / comp;
+            let mut nz = dy / comp;
+            if ny * normal_aprox.0 + nz * normal_aprox.1 < 0.0 {
+                ny = -ny;
+                nz = -nz;
+            }
+            let ang_x = nz.atan2(ny);
+            RoundedBox {
+                name: nome,
+                center: DVec3::new(x_c, 0.5 * (y0 + y1) - ny * meia, 0.5 * (z0 + z1) - nz * meia),
+                rotation: DQuat::from_rotation_x(ang_x),
+                half_extents: DVec3::new((0.5 * largura_x - meia).max(0.0), 0.0, (0.5 * comp - meia).max(0.0)),
+                rounding: meia,
+                material: mat,
+            }
+        };
+
+        // Catraca rotativa (`catraca_rotativa` no GLB): contorno 2D exato de `cadeira` + 2 placas
+        // laterais (`placa-lateral`), em coordenadas locais ao pivô (0° = fechada, -48,6° = aberta).
+        let cap = &self.captura;
+        let cat = &cap.catraca;
+        let pivo_catraca = DVec3::new(c.x, cat.pivo_y_m, cat.pivo_z_m);
+        let esp_cat = 0.005;
+        let larg_cat = 0.058;
+        let mut formas_catraca = vec![
+            // Arco superior vedador (r = 70,7 mm, de +63° a +110°): fecha o furo em 0° e veda atrás da bola ao retornar.
+            placa_yz("catraca arco", 0.0, larg_cat, (0.0615, 0.0320), (0.0680, 0.0160), esp_cat, (1.0, 0.4), aluminio),
+            placa_yz("catraca arco", 0.0, larg_cat, (0.0680, 0.0160), (0.0706, -0.0040), esp_cat, (1.0, 0.0), aluminio),
+            placa_yz("catraca arco", 0.0, larg_cat, (0.0706, -0.0040), (0.0622, -0.0220), esp_cat, (1.0, -0.4), aluminio),
+            // Parede traseira do berço (entre o arco superior e o assento): empurra a bola para a frente ao fechar.
+            placa_yz("catraca berco tras", 0.0, larg_cat, (0.0615, 0.0300), (0.0340, 0.0110), esp_cat, (-0.5, 1.0), aluminio),
+            placa_yz("catraca berco tras", 0.0, larg_cat, (0.0340, 0.0110), (0.0157, 0.0145), esp_cat, (0.2, 1.0), aluminio),
+            // Assento inferior e lábio de despejo: em -48,6° inclina +22° para cima (segura a bola);
+            // em 0° inclina -26° para baixo (despeja por gravidade na calha frontal).
+            placa_yz("catraca berco piso", 0.0, larg_cat, (0.0157, 0.0145), (0.0085, 0.0215), esp_cat, (0.7, 0.7), aluminio),
+            placa_yz("catraca labio", 0.0, larg_cat, (0.0085, 0.0215), (-0.0020, 0.0420), esp_cat, (1.0, 0.5), aluminio),
+        ];
+        // Paredes laterais de acrílico (`placa-lateral`, vão interno 57,5 mm centrado em x = 0).
+        let esp_lat = 0.006;
+        for lado in [-1.0, 1.0] {
+            formas_catraca.push(RoundedBox {
+                name: "catraca lateral",
+                center: DVec3::new(lado * (0.0288 + 0.5 * esp_lat), 0.016, 0.012),
+                rotation: DQuat::IDENTITY,
+                half_extents: DVec3::new(0.5 * esp_lat - 0.001, 0.054, 0.042),
+                rounding: 0.001,
+                material: acrilico,
+            });
+        }
+
+        // Calha frontal em V (`caixa-coletara-principal`), coordenadas absolutas no mundo.
+        let calha = &cap.calha;
+        let xc = c.x + calha.x_centro_m;
+        let meia_calha = 0.5 * calha.largura_interna_m;
+        let esp_calha = 0.006;
+        let mut formas_calha = vec![
+            // Parede traseira fechando a entrada atrás da rampa.
+            placa_yz(
+                "calha tras",
+                xc,
+                calha.largura_interna_m + 2.0 * esp_calha,
+                (m.y_mesa, calha.z_tras_m - 0.003),
+                (0.815, calha.z_tras_m - 0.003),
+                esp_calha,
+                (0.0, 1.0),
+                acrilico,
+            ),
+            // Anteparo frontal superior da caixa coletora (em z ≈ 156 mm, acima do vão de passagem
+            // de 55 mm em y = 0,733..0,788): impede a bola que cai da catraca de quicar por cima do trilho.
+            placa_yz(
+                "calha anteparo",
+                xc,
+                calha.largura_interna_m + 2.0 * esp_calha,
+                (0.788, calha.z_meio_m + 0.004),
+                (0.866, calha.z_meio_m + 0.004),
+                esp_calha,
+                (0.0, -1.0),
+                acrilico,
+            ),
+            // Rampa traseira de recepção (desce 23° da saída da catraca até o trilho em V).
+            placa_yz(
+                "calha rampa",
+                xc,
+                calha.largura_interna_m,
+                (calha.y_tras_m, calha.z_tras_m),
+                (calha.y_meio_m, calha.z_meio_m),
+                esp_calha,
+                (1.0, 0.4),
+                acrilico,
+            ),
+        ];
+        // Trilho frontal em V inclinado (auto-centraliza a bola em x = xc e leva até o pino-trava).
+        let dz_v = calha.z_frente_m - calha.z_meio_m;
+        let dy_v = calha.y_frente_m - calha.y_meio_m;
+        let comp_v = dz_v.hypot(dy_v);
+        let inc_v_x = -dy_v.atan2(dz_v); // rotação positiva em X faz +Z descer
+        let ang_v = calha.angulo_v_graus.to_radians();
+        let larg_aba_v = meia_calha / ang_v.cos();
+        let meia_esp_v = 0.5 * esp_calha;
+        let centro_v = DVec3::new(xc, 0.5 * (calha.y_meio_m + calha.y_frente_m), 0.5 * (calha.z_meio_m + calha.z_frente_m));
+        for lado in [-1.0, 1.0] {
+            let rot_v = DQuat::from_rotation_x(inc_v_x).mul_quat(DQuat::from_rotation_z(lado * ang_v));
+            formas_calha.push(RoundedBox {
+                name: "calha trilho v",
+                center: centro_v + rot_v.mul_vec3(DVec3::new(lado * 0.5 * larg_aba_v, -meia_esp_v, 0.0)),
+                rotation: rot_v,
+                half_extents: DVec3::new((0.5 * larg_aba_v - meia_esp_v).max(0.0), 0.0, (0.5 * comp_v - meia_esp_v).max(0.0)),
+                rounding: meia_esp_v,
+                material: acrilico,
+            });
+            // Paredes laterais altas na zona de queda (traseira) e baixas ao longo do trilho frontal.
+            formas_calha.push(RoundedBox {
+                name: "calha parede tras",
+                center: DVec3::new(xc + lado * (meia_calha + 0.5 * esp_calha), 0.785, 0.5 * (calha.z_tras_m + calha.z_meio_m)),
+                rotation: DQuat::IDENTITY,
+                half_extents: DVec3::new(0.5 * esp_calha - 0.001, 0.085, 0.5 * (calha.z_meio_m - calha.z_tras_m) + 0.004),
+                rounding: 0.001,
+                material: acrilico,
+            });
+            formas_calha.push(RoundedBox {
+                name: "calha parede frente",
+                center: DVec3::new(xc + lado * (meia_calha + 0.5 * esp_calha), 0.728, 0.5 * (calha.z_meio_m + calha.z_frente_m)),
+                rotation: DQuat::IDENTITY,
+                half_extents: DVec3::new(0.5 * esp_calha - 0.001, 0.034, 0.5 * (calha.z_frente_m - calha.z_meio_m)),
+                rounding: 0.001,
+                material: acrilico,
+            });
+        }
+
+        // Pino-trava retrátil (`pino_trava`): batente frontal em z = z_pino_m que segura mesmo bolas
+        // chegando quicando da rampa; origem.y desce -curso_pino_m quando a comporta abre, ficando
+        // abaixo do piso da calha para liberar a bola suavemente para o zig-zag.
+        let pino_r = 0.003;
+        let pino_meia_h = 0.026;
+        let formas_pino = vec![RoundedBox {
+            name: "pino trava",
+            center: DVec3::new(xc, calha.y_pino_topo_m - pino_meia_h - pino_r, calha.z_pino_m),
+            rotation: DQuat::IDENTITY,
+            half_extents: DVec3::new(0.015, pino_meia_h, 0.0),
+            rounding: pino_r,
+            material: aluminio,
+        }];
+
         // Furos do tambor: um por tubo de carga, no alto, e a saída, no fundo.
         let res = &self.reservatorio;
-        let cap = &self.captura;
         let mut furos: Vec<FuroVertical> = (0..res.tubos)
             .map(|k| FuroVertical { x: self.x_do_tubo(k), z: res.z_m, raio: res.raio_interno_m, lado: 1.0 })
             .collect();
@@ -610,78 +770,35 @@ impl GlobeConfig {
             x: c.x,
             z: m.z_furo,
             raio: cap.furo.raio_m,
-            base: Limite::Fixo(m.y_gaveta),
+            base: Limite::Fixo(m.y_furo_base),
             topo: parede_de_baixo,
             movel: None,
             zona: ZONA_SAIDA,
             material: acrilico,
         });
-        tubos.push(TuboVertical {
-            nome: "bolso da gaveta",
-            x: c.x,
-            z: m.z_canal,
-            raio: cap.gaveta.raio_bolso_m,
-            base: Limite::Fixo(m.y_piso),
-            topo: Limite::Fixo(m.y_gaveta),
-            movel: Some(MOVEL_GAVETA),
-            zona: ZONA_SAIDA,
-            material: acrilico,
-        });
-        tubos.push(TuboVertical {
-            nome: "canal",
-            x: c.x,
-            z: m.z_canal,
-            raio: cap.canal.raio_m,
-            base: Limite::Fixo(m.y_mesa),
-            topo: Limite::Fixo(m.y_piso),
-            movel: None,
-            zona: ZONA_SAIDA,
-            material: acrilico,
-        });
 
-        let borda = 0.05;
-        let placa = |nome: &'static str, y: f64, lado: f64, x: (f64, f64), z: (f64, f64), zona: u8| Placa {
-            nome,
-            y,
-            lado,
-            x_min: c.x + x.0,
-            x_max: c.x + x.1,
-            z_min: z.0,
-            z_max: z.1,
+        let meio_reservatorio = 0.5 * res.tubos as f64 * res.passo_m + 0.01;
+        let trava = Placa {
+            nome: "travas",
+            y: m.y_trava,
+            lado: 1.0,
+            x_min: c.x - meio_reservatorio,
+            x_max: c.x + meio_reservatorio,
+            z_min: m.z_tubos - res.raio_interno_m - 0.006,
+            z_max: m.z_tubos + res.raio_interno_m + 0.006,
             furo: None,
             movel_do_furo: None,
             movel_da_face: None,
             ativa: true,
             dois_lados: false,
-            zona,
+            zona: ZONA_TUBOS,
             material: acrilico,
         };
-        let meio_reservatorio = 0.5 * res.tubos as f64 * res.passo_m + 0.01;
-        let trava = placa(
-            "travas",
-            m.y_trava,
-            1.0,
-            (-meio_reservatorio, meio_reservatorio),
-            (m.z_tubos - res.raio_interno_m - 0.006, m.z_tubos + res.raio_interno_m + 0.006),
-            ZONA_TUBOS,
-        );
-        let mut gaveta = placa("gaveta", m.y_gaveta, 1.0, (-borda, borda), (m.z_furo - borda, m.z_furo + borda), ZONA_SAIDA);
-        gaveta.furo = Some((c.x, m.z_canal, cap.gaveta.raio_bolso_m));
-        gaveta.movel_do_furo = Some(MOVEL_GAVETA);
-        gaveta.movel_da_face = Some(MOVEL_GAVETA);
-        let (z_min_cap, z_max_cap) = (m.z_canal.min(m.z_furo) - borda, m.z_canal.max(m.z_furo) + borda);
-        let mut teto = placa("teto da gaveta", m.y_gaveta, -1.0, (-borda, borda), (z_min_cap, z_max_cap), ZONA_SAIDA);
-        teto.furo = Some((c.x, m.z_furo, cap.furo.raio_m));
-        let mut piso = placa("piso da gaveta", m.y_piso, 1.0, (-borda, borda), (z_min_cap, z_max_cap), ZONA_SAIDA);
-        piso.furo = Some((c.x, m.z_canal, cap.canal.raio_m));
-        let alcance = cap.canal.raio_m + 0.006;
-        let mut comporta = placa("comporta", m.y_mesa, 1.0, (-alcance, alcance), (m.z_canal - alcance, m.z_canal + alcance), ZONA_SAIDA);
-        comporta.dois_lados = true;
 
-        let rotor = |nome: &'static str, origem: DVec3, formas: Vec<RoundedBox>, zona: u8| Rotor {
+        let rotor = |nome: &'static str, origem: DVec3, eixo: DVec3, formas: Vec<RoundedBox>, zona: u8| Rotor {
             nome,
             origem,
-            eixo: DVec3::Z,
+            eixo,
             angulo: 0.0,
             giro: 0.0,
             formas,
@@ -691,9 +808,12 @@ impl GlobeConfig {
             casca: None,
             janelas: Vec::new(),
             rotores: vec![
-                rotor("roda de pas", c, formas_roda, ZONA_CAMARA),
-                rotor("agitador", c, formas_agitador, ZONA_CAMARA),
-                rotor("base", DVec3::new(c.x, m.y_mesa, m.z_canal), formas_estrutura, ZONA_SAIDA),
+                rotor("roda de pas", c, DVec3::Z, formas_roda, ZONA_CAMARA),
+                rotor("agitador", c, DVec3::Z, formas_agitador, ZONA_CAMARA),
+                rotor("base", DVec3::new(c.x, m.y_mesa, m.z_zig_zag), DVec3::Z, formas_estrutura, ZONA_SAIDA),
+                rotor("catraca", pivo_catraca, DVec3::X, formas_catraca, ZONA_SAIDA),
+                rotor("calha", DVec3::ZERO, DVec3::Z, formas_calha, ZONA_SAIDA),
+                rotor("pino trava", DVec3::ZERO, DVec3::Z, formas_pino, ZONA_SAIDA),
             ],
             tambor: Some(Tambor {
                 perfil: self.camara.perfil_frontal,
@@ -705,8 +825,8 @@ impl GlobeConfig {
                 material: acrilico,
             }),
             tubos,
-            placas: vec![trava, gaveta, teto, piso, comporta],
-            moveis: vec![Movel::default()],
+            placas: vec![trava],
+            moveis: Vec::new(),
         }
     }
 
@@ -726,17 +846,23 @@ impl GlobeConfig {
             return if no_tubo && pos.y <= m.y_topo_dos_tubos + 0.05 { Lugar::Reservatorio } else { Lugar::Fora };
         }
         let raio_bola = CANONICAL_LOTTERY_DRAW.radius;
-        if pos.y >= m.y_piso - 0.002 {
-            let no_vao = d.x.abs() <= 0.04 && pos.z >= m.z_canal.min(m.z_furo) - 0.04 && pos.z <= m.z_canal.max(m.z_furo) + 0.04;
-            return if no_vao { Lugar::Captura } else { Lugar::Fora };
+        let calha = &self.captura.calha;
+        let cat = &self.captura.catraca;
+        // Zona da catraca rotativa (entre o fundo da câmara e a entrada da calha)
+        if pos.y >= 0.855 {
+            let na_catraca = d.x.abs() <= 0.045 && (pos.z - cat.pivo_z_m).abs() <= 0.085;
+            return if na_catraca { Lugar::Captura } else { Lugar::Fora };
         }
-        if pos.y >= m.y_mesa {
-            let no_canal = d.x.hypot(pos.z - m.z_canal) <= self.captura.canal.raio_m;
-            return if no_canal { Lugar::Suporte } else { Lugar::Fora };
+        // Zona da calha frontal em V sobre a mesa (da saída da catraca até a borda sobre o zig-zag)
+        if pos.y >= m.y_mesa - 0.002 {
+            let na_calha = (pos.x - (m.centro.x + calha.x_centro_m)).abs() <= 0.5 * calha.largura_interna_m + 0.015
+                && pos.z >= calha.z_tras_m - 0.030
+                && pos.z <= m.z_zig_zag + 0.5 * self.base.vao_m + 0.010;
+            return if na_calha { Lugar::Suporte } else { Lugar::Fora };
         }
         let b = &self.base;
-        let na_caixa = d.x.abs() <= 0.5 * b.largura_m + 0.002
-            && (pos.z - m.z_canal).abs() <= 0.5 * b.vao_m + 0.002
+        let na_caixa = d.x.abs() <= 0.5 * b.largura_m + 0.004
+            && (pos.z - m.z_zig_zag).abs() <= 0.5 * b.vao_m + 0.006
             && pos.y >= m.y_mesa - b.altura_m - 0.01;
         if !na_caixa {
             return Lugar::Fora;
@@ -853,14 +979,15 @@ impl Globe {
         self.tempo += dt;
     }
 
-    /// Aplica os comandos às peças: travas, rotação dos dois rotores, gaveta (com velocidade
-    /// limitada, parando exatamente no fim do curso) e comporta.
+    /// Aplica os comandos às peças: travas, rotação dos dois rotores, catraca rotativa (com
+    /// velocidade angular limitada) e pino-trava retrátil da calha frontal.
     pub fn comandar(&mut self, c: &Comandos, dt: f64) {
         let (roda, agitador) = (&self.config.roda_de_pas, &self.config.agitador);
         let rpm = |normal: f64, lento: f64| c.ligado * (lento.min(normal) + (normal - lento.min(normal)) * c.mistura);
         let giro_roda = roda.sentido * rpm_para_rad_s(rpm(self.rpm_roda, roda.rpm_lento));
         let giro_agitador = agitador.sentido * rpm_para_rad_s(rpm(self.rpm_agitador, agitador.rpm_lento));
-        let gaveta = &self.config.captura.gaveta;
+        let cat = &self.config.captura.catraca;
+        let calha = &self.config.captura.calha;
         let f = &mut self.scene.fronteiras;
         f.rotores[ROTOR_RODA].giro = giro_roda;
         f.rotores[ROTOR_AGITADOR].giro = giro_agitador;
@@ -868,11 +995,15 @@ impl Globe {
             tambor.giro_tras = if self.config.camara.parede_de_tras_gira { giro_roda } else { 0.0 };
         }
         f.placas[PLACA_TRAVA].ativa = !c.travas_abertas;
-        f.placas[PLACA_COMPORTA].ativa = !c.comporta_aberta;
-        let alvo = if c.gaveta_aberta { -gaveta.curso_m } else { 0.0 };
-        let posicao = f.moveis[MOVEL_GAVETA].deslocamento.z;
-        let velocidade = ((alvo - posicao) / dt).clamp(-gaveta.velocidade_m_s, gaveta.velocidade_m_s);
-        f.moveis[MOVEL_GAVETA].velocidade = DVec3::Z * velocidade;
+        // Catraca rotativa: 0 rad = fechada (repouso), angulo_abertura = aberta sob o furo.
+        let alvo_cat = if c.gaveta_aberta { cat.angulo_abertura_graus.to_radians() } else { 0.0 };
+        let atual_cat = angulo_assinado(f.rotores[ROTOR_CATRACA].angulo);
+        f.rotores[ROTOR_CATRACA].giro = ((alvo_cat - atual_cat) / dt).clamp(-cat.velocidade_rad_s, cat.velocidade_rad_s);
+        // Pino-trava retrátil: desce -curso_pino_m quando a comporta abre.
+        let alvo_pino = if c.comporta_aberta { -calha.curso_pino_m } else { 0.0 };
+        let atual_pino = f.rotores[ROTOR_PINO].origem.y;
+        let vel_pino = 0.80;
+        f.rotores[ROTOR_PINO].origem.y = atual_pino + (alvo_pino - atual_pino).clamp(-vel_pino * dt, vel_pino * dt);
     }
 
     /// Muda a rotação normal dos dois rotores (rpm, com o sentido do JSON). Sem ciclo, vale já.
@@ -893,9 +1024,20 @@ impl Globe {
         self.scene.fronteiras.rotores[ROTOR_AGITADOR].angulo
     }
 
-    /// Abertura da gaveta: 0 fechada (bolso sobre o canal), 1 aberta (bolso sob o furo).
+    /// Ângulo atual da catraca rotativa (rad): 0 = fechada/repouso, negativo = aberta sob o furo.
+    pub fn angulo_catraca(&self) -> f64 {
+        angulo_assinado(self.scene.fronteiras.rotores[ROTOR_CATRACA].angulo)
+    }
+
+    /// Abertura normalizada da catraca: 0 fechada (repouso), 1 aberta (sob o furo).
     pub fn abertura_da_gaveta(&self) -> f64 {
-        -self.scene.fronteiras.moveis[MOVEL_GAVETA].deslocamento.z / self.config.captura.gaveta.curso_m
+        let aberto = self.config.captura.catraca.angulo_abertura_graus.to_radians();
+        if aberto.abs() < 1e-9 { 0.0 } else { (self.angulo_catraca() / aberto).clamp(0.0, 1.0) }
+    }
+
+    /// Deslocamento vertical atual do pino-trava (m): 0 travado, negativo retraído.
+    pub fn deslocamento_pino_trava(&self) -> f64 {
+        self.scene.fronteiras.rotores[ROTOR_PINO].origem.y
     }
 
     pub fn travas_abertas(&self) -> bool {
@@ -903,41 +1045,53 @@ impl Globe {
     }
 
     pub fn comporta_aberta(&self) -> bool {
-        !self.scene.fronteiras.placas[PLACA_COMPORTA].ativa
+        self.deslocamento_pino_trava() < -0.5 * self.config.captura.calha.curso_pino_m
     }
 
     /// Sensores lógicos do ciclo.
     pub fn entradas(&self) -> Entradas {
         let m = self.config.medidas();
-        let gaveta = &self.config.captura.gaveta;
-        let z_bolso = m.z_canal + self.scene.fronteiras.moveis[MOVEL_GAVETA].deslocamento.z;
+        let cat = &self.config.captura.catraca;
+        let calha = &self.config.captura.calha;
+        let xc = m.centro.x + calha.x_centro_m;
+        let pivo = DVec3::new(m.centro.x, cat.pivo_y_m, cat.pivo_z_m);
+        let bolso = pivo + DQuat::from_rotation_x(self.angulo_catraca()).mul_vec3(DVec3::new(0.0, 0.032, 0.042));
         let mut e = Entradas {
             angulo_agitador: self.angulo_agitador(),
             sentido_agitador: self.config.agitador.sentido,
             hastes: self.config.agitador.hastes.quantidade,
             comporta_livre: true,
-            gaveta_fechada: self.scene.fronteiras.moveis[MOVEL_GAVETA].deslocamento.z >= -1e-9,
+            gaveta_fechada: self.angulo_catraca().abs() < 1e-3,
             ..Default::default()
         };
         for (k, b) in self.scene.balls.iter().enumerate() {
             let p = b.kin.pos;
             let r = b.profile.radius;
-            // A comporta só fecha sem bola atravessando nem quicando logo abaixo dela.
-            let sob_o_canal = (p.x - m.centro.x).hypot(p.z - m.z_canal) < self.config.captura.canal.raio_m + r + 0.005;
-            if sob_o_canal && p.y > m.y_mesa - 0.085 && p.y < m.y_mesa + r - 0.004 {
+            // O pino-trava só sobe novamente quando nenhuma bola está passando sobre ele/na borda.
+            if (p.x - xc).abs() < 0.045
+                && p.z >= calha.z_pino_m - r - 0.008
+                && p.z <= m.z_zig_zag + 0.025
+                && p.y > m.y_mesa - 0.025
+                && p.y < 0.775
+            {
                 e.comporta_livre = false;
             }
             match self.config.lugar(p) {
                 Lugar::Reservatorio => e.bolas_no_reservatorio += 1,
                 Lugar::Captura => {
                     e.bolas_na_passagem += 1;
-                    let no_bolso = (p.x - m.centro.x).hypot(p.z - z_bolso) <= gaveta.raio_bolso_m && p.y <= m.y_gaveta - 0.8 * r;
+                    let no_bolso = (p - bolso).length() <= 0.032 && p.y <= m.y_fundo - 0.015;
                     if no_bolso && e.bola_no_bolso.is_none() {
                         e.bola_no_bolso = Some(k);
                     }
                 }
                 Lugar::Suporte => {
-                    if p.y - m.y_mesa <= r + 0.006 && b.kin.vel.length() < 0.3 && e.bola_no_suporte.is_none() {
+                    if p.z >= calha.z_pino_m - 2.0 * r - 0.018
+                        && p.z <= calha.z_frente_m + 0.005
+                        && p.y <= 0.768
+                        && b.kin.vel.length() < 0.25
+                        && e.bola_no_suporte.is_none()
+                    {
                         e.bola_no_suporte = Some(k);
                     }
                 }
@@ -1562,10 +1716,12 @@ mod tests {
         assert!(menor_folga > 0.001, "a pá entra na parede");
         assert!(maior_folga < 0.8 * bola, "a beira da pá passa alto demais sobre a parede");
         assert!(menor_distancia >= 0.045, "a pá passa a {:.1} mm da haste", menor_distancia * 1e3);
-        // O bolso da gaveta é do tamanho de uma bola, com folga pequena.
-        let gaveta = &config.captura.gaveta;
-        assert!(gaveta.altura_m > 2.0 * bola && gaveta.altura_m < 2.0 * bola + 0.004);
-        assert!(gaveta.curso_m > config.captura.furo.raio_m + gaveta.raio_bolso_m, "o bolso fechado ainda cruza o furo");
+        // A catraca rotativa veda em 0° e gira para abrir sob o furo; a calha em V acomoda a bola de 50 mm.
+        let cat = &config.captura.catraca;
+        let calha = &config.captura.calha;
+        assert!(cat.angulo_abertura_graus < -35.0 && cat.angulo_abertura_graus > -65.0);
+        assert!(calha.largura_interna_m > 2.0 * bola + 0.010, "calha apertada demais para a bola");
+        assert!(calha.y_tras_m > calha.y_meio_m && calha.y_meio_m > calha.y_frente_m, "calha não inclina para a frente");
         // As 60 bolas cabem na câmara e nos tubos, sem tocar em nada e sem nenhuma fora.
         let globo = Globe::new(config.clone());
         assert_eq!(globo.scene.balls.len(), 60);
@@ -1606,8 +1762,8 @@ mod tests {
         let (ta, tb) = (f.toque(tubo_do_furo, acima, r, 0.0), f.toque(tubo_do_furo, abaixo, r, 0.0));
         assert!((ta.profundidade - tb.profundidade).abs() < 1e-4, "aresta {:.6}, parede {:.6}", ta.profundidade, tb.profundidade);
         assert!((tb.profundidade - 0.0005).abs() < 1e-9);
-        // A janela da frente só vale dentro do tambor: a bola no canal, sob o aro, não a sente.
-        let no_canal = DVec3::new(m.centro.x, m.y_mesa + r, m.z_canal);
+        // A janela da frente só vale dentro do tambor: a bola na calha, sob o aro, não a sente.
+        let no_canal = DVec3::new(m.centro.x + config.captura.calha.x_centro_m, config.captura.calha.y_frente_m + r + 0.005, 0.25);
         assert!(f.toque(FormaId::TamborFrente, no_canal, r, 0.0).profundidade < -1.0);
         assert!(f.toque(FormaId::Tambor, no_canal, r, 0.0).profundidade < -1.0);
         // A bola no tubo de carga do canto, bem acima do tambor, também não.
@@ -1666,13 +1822,13 @@ mod tests {
             }
         }
         let b = &globo.scene.balls[0];
-        // Com o perfil inclinado, a bola escoa até o furo e apoia na gaveta fechada.
-        let fundo = m.y_gaveta + p.radius;
+        // Com o perfil inclinado, a bola escoa até o furo e apoia no arco superior da catraca fechada.
+        let fundo = globo.config.captura.catraca.pivo_y_m + 0.0706 + p.radius;
         println!("y {:.5} (fundo {:.5}), penetração {:.3} mm, v {:.4}", b.kin.pos.y, fundo, penetracao, b.kin.vel.length());
         assert!(penetracao <= 1.0, "a bola entrou {penetracao:.3} mm na parede");
-        assert!((b.kin.pos.y - fundo).abs() < 0.003, "a bola não assentou no fundo");
-        assert!((b.kin.pos.z - m.z_furo).abs() < globo.config.captura.furo.raio_m);
-        assert!(b.kin.vel.length() < 0.01, "a bola não parou");
+        assert!((b.kin.pos.y - fundo).abs() < 0.005, "a bola não assentou sobre a catraca fechada");
+        assert!((b.kin.pos.z - m.z_furo).abs() < globo.config.captura.furo.raio_m + 0.005);
+        assert!(b.kin.vel.length() < 0.02, "a bola não parou");
     }
 
     /// Bola parada no fundo de uma casca esférica girando a `giro` rad/s em torno de +z, depois de
@@ -1958,20 +2114,21 @@ mod tests {
         let p = CANONICAL_LOTTERY_DRAW;
         let mut globo = Globe::vazio(config, 1);
         globo.scene.add_ball(p, DVec3::new(m.centro.x, m.y_fundo + p.radius + 0.03, m.z_furo), DVec3::ZERO, DVec3::ZERO, 7);
-        // Fechada: a bola afunda no furo, apoia na face da gaveta e continua na câmara.
+        // Fechada (0°): a bola apoia no arco superior da catraca e continua na câmara.
         avancar(&mut globo, &pecas(false, false), 2.0);
         let y = globo.scene.balls[0].kin.pos.y;
-        println!("gaveta fechada: bola {:.2} mm acima da face", (y - p.radius - m.y_gaveta) * 1e3);
-        assert!((y - p.radius - m.y_gaveta).abs() < 0.0015, "a gaveta fechada não segura a bola");
+        let y_arco = globo.config.captura.catraca.pivo_y_m + 0.0706;
+        println!("catraca fechada: bola {:.2} mm acima do arco", (y - p.radius - y_arco) * 1e3);
+        assert!((y - p.radius - y_arco).abs() < 0.005, "a catraca fechada não segura a bola");
         assert_eq!(globo.config.lugar(globo.scene.balls[0].kin.pos), Lugar::Camara);
         assert_eq!(globo.entradas().bola_no_bolso, None);
-        // Aberta: a bola cai no bolso e para no piso sob a gaveta.
+        // Aberta (-48,6°): a bola cai no berço da catraca e fica segura dentro dele.
         avancar(&mut globo, &pecas(true, false), 1.5);
         let pos = globo.scene.balls[0].kin.pos;
-        println!("gaveta aberta: bola {:.2} mm acima do piso, abertura {:.2}", (pos.y - p.radius - m.y_piso) * 1e3, globo.abertura_da_gaveta());
+        println!("catraca aberta: pos={pos:?}, abertura={:.2}, ang={:.1}°", globo.abertura_da_gaveta(), globo.angulo_catraca().to_degrees());
         assert_eq!(globo.config.lugar(pos), Lugar::Captura);
         assert_eq!(globo.entradas().bola_no_bolso, Some(0));
-        assert!((pos.y - p.radius - m.y_piso).abs() < 0.0015, "a bola não assentou no piso do bolso");
+        assert!(globo.scene.balls[0].kin.vel.length() < 0.05, "a bola não assentou no berço da catraca");
     }
 
     #[test]
@@ -1980,9 +2137,7 @@ mod tests {
         let m = config.medidas();
         let p = CANONICAL_LOTTERY_DRAW;
         let mut globo = Globe::vazio(config, 5);
-        // Teste isolado da gaveta: o monte é reposicionado artificialmente sobre o furo.
-        // Uma pá parada nessa posição pode sustentar o monte, sem ser defeito da captura.
-        // O teste de sorteio completo cobre a alimentação real, com os rotores presentes.
+        // Teste isolado da catraca rotativa: o monte é reposicionado sobre o furo sem os rotores.
         for indice in [ROTOR_RODA, ROTOR_AGITADOR] {
             globo.scene.fronteiras.rotores[indice].formas.clear();
         }
@@ -1994,33 +2149,32 @@ mod tests {
             let pos = DVec3::new(m.centro.x + dx, m.y_fundo + p.radius + dy, m.z_furo + dz);
             globo.scene.add_ball(p, pos, DVec3::ZERO, DVec3::ZERO, 7 + k as u64);
         }
+        let y_corte = m.y_furo_base - 0.005;
         avancar(&mut globo, &pecas(false, false), 1.5);
-        let abaixo = |g: &Globe| g.scene.balls.iter().filter(|b| b.kin.pos.y < m.y_gaveta - 0.005).count();
-        assert_eq!(abaixo(&globo), 0, "bola passou com a gaveta fechada");
+        let abaixo = |g: &Globe| g.scene.balls.iter().filter(|b| b.kin.pos.y < y_corte).count();
+        assert_eq!(abaixo(&globo), 0, "bola passou com a catraca fechada");
         for ciclo in 1..=3 {
-            // Amontoa de novo sobre o furo as bolas que sobraram (na máquina, a mistura lenta faz
-            // isso) e espera assentarem.
             let mut monte = [(0.0, 0.03, 0.0), (0.056, 0.035, 0.0), (-0.056, 0.035, 0.0), (0.0, 0.035, -0.058), (0.02, 0.09, -0.02)].into_iter();
-            for b in globo.scene.balls.iter_mut().filter(|b| b.kin.pos.y > m.y_gaveta) {
+            for b in globo.scene.balls.iter_mut().filter(|b| b.kin.pos.y >= y_corte) {
                 let (dx, dy, dz) = monte.next().expect("monte");
                 b.kin.pos = DVec3::new(m.centro.x + dx, m.y_fundo + p.radius + dy, m.z_furo + dz);
                 b.kin.vel = DVec3::ZERO;
                 b.kin.omega = DVec3::ZERO;
             }
             avancar(&mut globo, &pecas(false, false), 1.0);
-            assert_eq!(abaixo(&globo), ciclo - 1, "bola passou com a gaveta fechada");
-            // Abre: uma bola cai no bolso; as outras ficam por cima.
+            assert_eq!(abaixo(&globo), ciclo - 1, "bola passou com a catraca fechada");
+            // Abre (-48,6°): uma bola cai no berço; as outras ficam na câmara.
             avancar(&mut globo, &pecas(true, false), 1.2);
             let e = globo.entradas();
-            assert!(e.bola_no_bolso.is_some(), "ciclo {ciclo}: nenhuma bola caiu no bolso");
-            assert_eq!(e.bolas_na_passagem, 1, "ciclo {ciclo}: mais de uma bola no bolso");
-            // Fecha: a bola do bolso desce o canal até a comporta; nenhuma outra passa.
+            assert!(e.bola_no_bolso.is_some(), "ciclo {ciclo}: nenhuma bola caiu no berço");
+            assert_eq!(e.bolas_na_passagem, 1, "ciclo {ciclo}: mais de uma bola no berço");
+            // Fecha (0°): a catraca despeja a bola na calha em V e ela para encostada no pino-trava.
             avancar(&mut globo, &pecas(false, false), 2.5);
             let e = globo.entradas();
-            assert!(e.bola_no_suporte.is_some(), "ciclo {ciclo}: a bola não chegou ao pé do canal");
-            assert_eq!(e.bolas_na_passagem, 0, "ciclo {ciclo}: bola presa na gaveta");
-            // Solta a bola para as rampas e fecha a comporta de novo.
-            avancar(&mut globo, &pecas(false, true), 0.6);
+            assert!(e.bola_no_suporte.is_some(), "ciclo {ciclo}: a bola não chegou ao pino-trava na calha");
+            assert_eq!(e.bolas_na_passagem, 0, "ciclo {ciclo}: bola presa na catraca");
+            // Retrai o pino-trava: a bola rola da borda frontal da calha para o zig-zag.
+            avancar(&mut globo, &pecas(false, true), 0.9);
             avancar(&mut globo, &pecas(false, false), 0.2);
             assert_eq!(abaixo(&globo), ciclo, "ciclo {ciclo}: passaram {} bolas", abaixo(&globo));
         }
@@ -2033,25 +2187,26 @@ mod tests {
     fn sorteio_bola_desce_as_rampas_e_para_na_bandeja() {
         let config = carregar_config();
         let m = config.medidas();
+        let calha = config.captura.calha.clone();
         let p = CANONICAL_LOTTERY_DRAW;
         let dt = config.passo_s();
         let mut globo = Globe::vazio(config, 2);
-        let no_bolso = DVec3::new(m.centro.x, m.y_piso + p.radius + 0.001, m.z_canal);
-        globo.scene.add_ball(p, no_bolso, DVec3::ZERO, DVec3::ZERO, 7);
-        // Com a gaveta fechada, o bolso está sobre o canal: a bola desce e para na comporta.
+        // Bola solta no início da calha frontal (onde a catraca despeja): rola até o pino-trava.
+        let inicio_calha = DVec3::new(m.centro.x + calha.x_centro_m, calha.y_tras_m + p.radius + 0.01, calha.z_tras_m + 0.02);
+        globo.scene.add_ball(p, inicio_calha, DVec3::ZERO, DVec3::ZERO, 7);
         avancar(&mut globo, &pecas(false, false), 2.5);
-        assert_eq!(globo.entradas().bola_no_suporte, Some(0), "a bola não parou na comporta");
-        // Aberta a comporta, ela desce as duas rampas e chega à bandeja.
-        avancar(&mut globo, &pecas(false, true), 0.5);
+        assert_eq!(globo.entradas().bola_no_suporte, Some(0), "a bola não parou no pino-trava da calha");
+        // Retraído o pino-trava, a bola rola pela borda frontal, cai no zig-zag e chega à bandeja.
+        avancar(&mut globo, &pecas(false, true), 0.8);
         let mut lugares = vec![globo.config.lugar(globo.scene.balls[0].kin.pos)];
         let mut segunda_solta = false;
         let mut chegou_em = None;
+        let pos_pino = DVec3::new(m.centro.x + calha.x_centro_m, calha.y_frente_m + p.radius + 0.008, calha.z_pino_m - p.radius - 0.004);
         for k in 0..(25.0 / dt) as usize {
             let tempo = k as f64 * dt;
-            // A captura seguinte acontece com a anterior ainda rolando.
             if !segunda_solta && tempo >= 3.0 {
                 assert!(globo.scene.balls[0].kin.vel.length() > 0.05, "a primeira bola já parou aos 3 s");
-                globo.scene.add_ball(p, no_bolso, DVec3::ZERO, DVec3::ZERO, 8);
+                globo.scene.add_ball(p, pos_pino, DVec3::ZERO, DVec3::ZERO, 8);
                 segunda_solta = true;
             }
             globo.comandar(&pecas(false, true), dt);
@@ -2077,7 +2232,6 @@ mod tests {
         assert_eq!(globo.config.lugar(a.kin.pos), Lugar::Bandeja);
         assert_eq!(globo.config.lugar(b.kin.pos), Lugar::Bandeja);
         assert!(a.kin.vel.length() < 0.02 && b.kin.vel.length() < 0.02, "as bolas não pararam na bandeja");
-        // A primeira encosta no batente da direita e a segunda para encostada nela.
         assert!((a.kin.pos.x - m.centro.x - (meia - p.radius)).abs() < 0.004, "a primeira não encostou no batente");
         assert!((a.kin.pos.x - b.kin.pos.x - 2.0 * p.radius).abs() < 0.004, "a segunda não encostou na primeira");
         assert!(chegou_em.is_some_and(|t| t < 6.0), "a descida demorou mais que 6 s");
