@@ -1,0 +1,414 @@
+"""Prepara o modelo 3D modelado pelo mantenedor (th-2.7.blend) para uso com a física do modo --sorteio.
+
+Uso, sem janela:
+    blender --background --factory-startup --python ferramentas/blender/preparar_globo_th.py -- \
+        [--entrada caminho.blend] [--saida caminho.glb] [--render pasta_renders]
+
+Mantém o .blend de origem intacto. Aplica no pipeline:
+- Remove objetos ocultos pelo olho/render no Blender (Empty, cilindro-inutil,
+  cilindro_buraco_saida_bolas_escondido, eixo-novo, parafuso_flange_11) e a bola de referência
+  estática (bola_sorteio_50mm).
+- Converte modificadores (Geometry Nodes Array e Mirror), aplica escalas/rotações e recalcula
+  normais de peças que tinham escala negativa.
+- Atribui materiais coerentes às peças sem material, remove slot vazio de camara e corrige
+  Roughness fora do intervalo [0, 1].
+- Prepara os 5 nós animados com nomes exatos, pivôs nos eixos físicos e rotação/escala identidade:
+  - roda_de_pas (de roda_de_pas_traseiras, eixo em (0, 0, 1.295))
+  - agitador (união de cone_rotor_interno + hastes_agitador_1 + pa_menor_agitador_1, centrado em
+    (0, 0, 1.295), sem inclinação de bamboleio e com folga radial limpa dentro da câmara em 360°)
+  - travas (de travas_bola_superior, pivô em (0, -0.049, 1.7))
+  - catraca_rotativa (união de cadeira + placa-lateral, pivô no eixo de eixo_catraca,
+    repouso 0° = fechada, abertura = -48,6° em X sob o furo)
+  - pino_trava (de pino-trava-bola-caixa-coletara-principal)
+- Executa auditoria geométrica automatizada antes de exportar o GLB (falha se houver violação).
+"""
+
+import math
+import os
+import sys
+
+import bmesh
+import bpy
+from mathutils import Matrix, Vector
+
+RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+SORTEIO = os.path.join(RAIZ, "assets", "sorteio")
+ENTRADA_PADRAO = os.path.join(SORTEIO, "globo3-catraca-completo-editato-th-2.7.blend")
+SAIDA_PADRAO = os.path.join(SORTEIO, "globo_stresa_th.glb")
+
+CENTRO_GLOBO_BL = Vector((0.0, 0.0, 1.295))
+ESCALA_RADIAL_PA = 0.980  # ~7 mm para dentro no raio de 354 mm -> folga limpa > 4 mm da casca
+GIRO_ABERTURA_CATRACA_GRAUS = -48.6
+
+# Objetos de referência/auxiliares que não fazem parte do ativo exportado.
+REMOVER_NOMES = {
+    "bola_sorteio_50mm",
+    "cilindro-inutil",
+    "cilindro_buraco_saida_bolas_escondido",
+    "eixo-novo",
+    "Empty",
+}
+
+MATERIAIS_PADRAO = {
+    "cadeira": "aluminio",
+    "eixo_catraca": "aco",
+    "suporte_catraca": "estrutura",
+    "suporte_principal_globo": "estrutura",
+    "placa_reforco_suporte_principal": "estrutura",
+    "suporte-motor.001": "estrutura",
+    "parte_motor": "estrutura",
+    "Bolt.001": "aco",
+    "Bolt.002": "aco",
+    "Bolt.003": "aco",
+    "Bolt.004": "aco",
+    "Bolt.005": "aco",
+}
+
+
+def argumentos():
+    args = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+    opts = {"--entrada": ENTRADA_PADRAO, "--saida": SAIDA_PADRAO, "--render": None}
+    for chave, valor in zip(args[::2], args[1::2]):
+        if chave not in opts:
+            raise SystemExit(f"argumento desconhecido: {chave}")
+        opts[chave] = os.path.abspath(os.path.expanduser(valor))
+    return opts["--entrada"], opts["--saida"], opts["--render"]
+
+
+def selecionar_apenas(objs):
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objs:
+        o.select_set(True)
+    if objs:
+        bpy.context.view_layer.objects.active = objs[0]
+
+
+def remover_objetos_descartaveis():
+    removidos = []
+    for o in list(bpy.data.objects):
+        if (
+            o.name in REMOVER_NOMES
+            or o.hide_get()
+            or o.hide_viewport
+            or o.hide_render
+            or o.type in {"CAMERA", "LIGHT"}
+        ):
+            removidos.append(o.name)
+            bpy.data.objects.remove(o, do_unlink=True)
+    print(f"[TH-2.7] removidos ({len(removidos)}): {sorted(removidos)}")
+
+
+def corrigir_materiais():
+    # Corrige Roughness fora de [0, 1]
+    for m in bpy.data.materials:
+        if m.node_tree and (p := m.node_tree.nodes.get("Principled BSDF")):
+            r = p.inputs["Roughness"].default_value
+            if r < 0.0 or r > 1.0:
+                novo = min(max(r, 0.0), 1.0)
+                if m.name == "Material.001":
+                    novo = 0.55
+                p.inputs["Roughness"].default_value = novo
+                print(f"[TH-2.7] material {m.name!r}: Roughness {r:.2f} -> {novo:.2f}")
+
+    # Limpa slot vazio (None) em camara
+    cam = bpy.data.objects["camara"]
+    if any(m is None for m in cam.data.materials):
+        acrilico = bpy.data.materials["acrilico"]
+        for poly in cam.data.polygons:
+            if poly.material_index >= len(cam.data.materials) or cam.data.materials[poly.material_index] is None:
+                poly.material_index = 0
+        while len(cam.data.materials) > 1:
+            cam.data.materials.pop()
+        cam.data.materials[0] = acrilico
+        print("[TH-2.7] camara: slot de material vazio removido")
+
+    # Atribui materiais faltantes
+    for nome_obj, nome_mat in MATERIAIS_PADRAO.items():
+        o = bpy.data.objects.get(nome_obj)
+        if o and o.type == "MESH" and len(o.data.materials) == 0:
+            o.data.materials.append(bpy.data.materials[nome_mat])
+
+    # Garante que nenhum mesh fique sem material
+    fallback = bpy.data.materials["estrutura"]
+    for o in bpy.data.objects:
+        if o.type == "MESH" and (len(o.data.materials) == 0 or any(m is None for m in o.data.materials)):
+            o.data.materials.clear()
+            o.data.materials.append(fallback)
+            print(f"[TH-2.7] fallback material aplicado em {o.name!r}")
+
+
+def aplicar_modificadores():
+    convertidos = []
+    for o in list(bpy.data.objects):
+        if o.type == "MESH" and o.modifiers and not (o.hide_get() or o.hide_viewport or o.hide_render):
+            selecionar_apenas([o])
+            # convert(target="MESH") avalia Geometry Nodes (Array) e Mirror de uma vez só.
+            bpy.ops.object.convert(target="MESH")
+            convertidos.append(o.name)
+    print(f"[TH-2.7] modificadores aplicados ({len(convertidos)}): {sorted(convertidos)}")
+
+
+def recalcular_normais(o):
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(o.data)
+    bm.free()
+    o.data.update()
+
+
+def aplicar_rot_escala(o):
+    negativo = o.matrix_world.determinant() < 0.0
+    selecionar_apenas([o])
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    o.rotation_mode = "XYZ"
+    o.rotation_euler = (0.0, 0.0, 0.0)
+    if negativo:
+        recalcular_normais(o)
+        print(f"[TH-2.7] escala negativa corrigida + normais recalculadas: {o.name!r}")
+
+
+def definir_origem_mundo(o, ponto_mundo):
+    """Move a origem do objeto para `ponto_mundo` sem deslocar os vértices no mundo."""
+    delta = ponto_mundo - o.matrix_world.translation
+    if delta.length < 1e-9:
+        o.location = ponto_mundo
+        return
+    # Requer rotação/escala já aplicadas (identidade).
+    o.data.transform(Matrix.Translation(-delta))
+    o.location = ponto_mundo
+    o.data.update()
+
+
+def preparar_agitador():
+    cone = bpy.data.objects["cone_rotor_interno"]
+    hastes = bpy.data.objects["hastes_agitador_1"]
+    pas = bpy.data.objects["pa_menor_agitador_1"]
+
+    # Centraliza hastes e pás no eixo real do globo (0, 0, 1.295) e zera inclinação X/Z (bamboleio).
+    for o in (hastes, pas):
+        o.rotation_mode = "XYZ"
+        o.location = CENTRO_GLOBO_BL.copy()
+        o.rotation_euler = (0.0, o.rotation_euler.y, 0.0)
+    bpy.context.view_layer.update()
+
+    # Aplica rotação e escala em todas as 3 peças e posiciona a origem de cada uma em CENTRO_GLOBO_BL.
+    for o in (cone, hastes, pas):
+        aplicar_rot_escala(o)
+        definir_origem_mundo(o, CENTRO_GLOBO_BL)
+
+    # Aplica escala radial leve em hastes + pás (em torno do eixo Y do Blender = eixo Z do jogo)
+    # para folga limpa de > 4 mm dentro da parede da câmara em 360°.
+    escala_radial = Matrix.Diagonal((ESCALA_RADIAL_PA, 1.0, ESCALA_RADIAL_PA, 1.0))
+    for o in (hastes, pas):
+        o.data.transform(escala_radial)
+        o.data.update()
+
+    # Une tudo no nó canônico "agitador"
+    selecionar_apenas([cone, hastes, pas])
+    bpy.ops.object.join()
+    agitador = bpy.context.view_layer.objects.active
+    agitador.name = "agitador"
+    agitador.location = CENTRO_GLOBO_BL.copy()
+    agitador.rotation_mode = "XYZ"
+    agitador.rotation_euler = (0.0, 0.0, 0.0)
+    agitador.scale = (1.0, 1.0, 1.0)
+    print(f"[TH-2.7] agitador montado: {len(agitador.data.vertices)} verts, {len(agitador.data.polygons)} faces")
+    return agitador
+
+
+def preparar_catraca():
+    eixo = bpy.data.objects["eixo_catraca"]
+    eixo_pts = [eixo.matrix_world @ v.co for v in eixo.data.vertices]
+    eixo_ctr = Vector(
+        (
+            0.0,  # eixo X centralizado no plano de simetria do globo
+            0.5 * (min(p.y for p in eixo_pts) + max(p.y for p in eixo_pts)),
+            0.5 * (min(p.z for p in eixo_pts) + max(p.z for p in eixo_pts)),
+        )
+    )
+
+    cadeira = bpy.data.objects["cadeira"]
+    placa = bpy.data.objects["placa-lateral"]
+    for o in (cadeira, placa):
+        aplicar_rot_escala(o)
+        definir_origem_mundo(o, eixo_ctr)
+
+    selecionar_apenas([cadeira, placa])
+    bpy.ops.object.join()
+    catraca = bpy.context.view_layer.objects.active
+    catraca.name = "catraca_rotativa"
+    catraca.location = eixo_ctr.copy()
+    catraca.rotation_mode = "XYZ"
+    catraca.rotation_euler = (0.0, 0.0, 0.0)
+    catraca.scale = (1.0, 1.0, 1.0)
+    print(
+        f"[TH-2.7] catraca_rotativa montada no pivô mundo (jogo): "
+        f"x={eixo_ctr.x:.5f} y={eixo_ctr.z:.5f} z={-eixo_ctr.y:.5f}"
+    )
+    return catraca
+
+
+def preparar_demais_nos():
+    roda = bpy.data.objects["roda_de_pas_traseiras"]
+    roda.name = "roda_de_pas"
+    aplicar_rot_escala(roda)
+    definir_origem_mundo(roda, CENTRO_GLOBO_BL)
+
+    travas = bpy.data.objects["travas_bola_superior"]
+    travas.name = "travas"
+    aplicar_rot_escala(travas)
+
+    pino = bpy.data.objects["pino-trava-bola-caixa-coletara-principal"]
+    pino.name = "pino_trava"
+    aplicar_rot_escala(pino)
+
+    # Aplica rotação e escala (e recalcula normais se negativo) em todas as peças estáticas restantes
+    animados = {"roda_de_pas", "agitador", "travas", "catraca_rotativa", "pino_trava"}
+    for o in sorted(bpy.data.objects, key=lambda x: x.name):
+        if o.type == "MESH" and o.name not in animados:
+            aplicar_rot_escala(o)
+
+
+def auditar_geometria():
+    animados = ("roda_de_pas", "agitador", "travas", "catraca_rotativa", "pino_trava")
+    for nome in animados:
+        o = bpy.data.objects.get(nome)
+        assert o is not None, f"nó animado ausente: {nome}"
+        for c in o.rotation_euler:
+            assert abs(c) < 1e-5, f"{nome} com rotação não zerada: {o.rotation_euler}"
+        for c in o.scale:
+            assert abs(c - 1.0) < 1e-5, f"{nome} com escala não unitária: {o.scale}"
+
+    total_faces = 0
+    for o in bpy.data.objects:
+        if o.type != "MESH":
+            continue
+        total_faces += len(o.data.polygons)
+        assert o.matrix_world.determinant() > 0.0, f"escala negativa restante em {o.name}"
+        assert len(o.modifiers) == 0, f"modificador não aplicado em {o.name}"
+        assert len(o.data.materials) > 0 and all(m is not None for m in o.data.materials), (
+            f"material faltante em {o.name}"
+        )
+
+    # Auditoria de folga 360° das pás do agitador dentro da malha de camara
+    cam = bpy.data.objects["camara"]
+    cam_bins = {}
+    for v in cam.data.vertices:
+        p = cam.matrix_world @ v.co
+        zg = -p.y
+        r = math.hypot(p.x, p.z - 1.295)
+        if r < 0.25:
+            continue
+        b = round(zg, 2)
+        cam_bins[b] = min(cam_bins.get(b, 9.0), r)
+
+    ag = bpy.data.objects["agitador"]
+    min_folga_mm = 1e9
+    pior_z = 0.0
+    verts_fora = 0
+    for v in ag.data.vertices:
+        p = ag.matrix_world @ v.co
+        zg = -p.y
+        r = math.hypot(p.x, p.z - 1.295)
+        if r < 0.15:
+            continue
+        b = round(zg, 2)
+        if b in cam_bins:
+            folga_mm = (cam_bins[b] - r) * 1000.0
+            if folga_mm < min_folga_mm:
+                min_folga_mm = folga_mm
+                pior_z = zg
+            if folga_mm <= 0.0:
+                verts_fora += 1
+
+    print(
+        f"[AUDITORIA] OK: {len(bpy.data.objects)} objetos, {total_faces} faces | "
+        f"agitador folga mínima vs camara = {min_folga_mm:+.2f} mm (em z={pior_z:+.3f} m), verts fora = {verts_fora}"
+    )
+    assert verts_fora == 0 and min_folga_mm >= 3.0, (
+        f"folga insuficiente do agitador: {min_folga_mm:.2f} mm ({verts_fora} verts fora)"
+    )
+
+
+def renderizar_conferencia(pasta):
+    os.makedirs(pasta, exist_ok=True)
+    cena = bpy.context.scene
+    cena.render.engine = "BLENDER_WORKBENCH"
+    cena.render.resolution_x, cena.render.resolution_y = 900, 900
+    sh = cena.display.shading
+    sh.light, sh.color_type, sh.show_object_outline = "STUDIO", "MATERIAL", True
+    sh.background_type, sh.background_color = "VIEWPORT", (0.86, 0.88, 0.91)
+    for m in bpy.data.materials:
+        if m.node_tree and (p := m.node_tree.nodes.get("Principled BSDF")):
+            cor = p.inputs["Base Color"].default_value
+            m.diffuse_color = (cor[0], cor[1], cor[2], max(0.20, p.inputs["Alpha"].default_value))
+
+    dados = bpy.data.cameras.new("cam_conf")
+    dados.lens = 45
+    cam = bpy.data.objects.new("cam_conf", dados)
+    cena.collection.objects.link(cam)
+    cena.camera = cam
+
+    def foto(nome, alvo, pos):
+        alvo_v, pos_v = Vector(alvo), Vector(pos)
+        cam.location = pos_v
+        cam.rotation_euler = (alvo_v - pos_v).to_track_quat("-Z", "Y").to_euler()
+        cena.render.filepath = os.path.join(pasta, nome)
+        bpy.ops.render.render(write_still=True)
+
+    # 1. Vista geral limpa
+    foto("01_geral_iso.png", (0.0, -0.05, 1.05), (1.15, -1.65, 1.45))
+
+    # 2. Catraca fechada (0°) com bola de teste de 50 mm na entrada do furo e outra na calha
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.025, location=(0.0, -0.0547, 0.968))
+    bola_furo = bpy.context.active_object
+    bola_furo.name = "_teste_bola_furo"
+    bola_furo.data.materials.append(bpy.data.materials["pedestal"])
+    foto("02_catraca_fechada_0deg.png", (0.0, -0.10, 0.84), (0.55, -0.10, 0.84))
+
+    # 3. Catraca aberta (-48.6°) com bola de teste assentada dentro do berço
+    catraca = bpy.data.objects["catraca_rotativa"]
+    catraca.rotation_euler = (math.radians(GIRO_ABERTURA_CATRACA_GRAUS), 0.0, 0.0)
+    bola_furo.location = (0.0, -0.052, 0.922)
+    foto("03_catraca_aberta_m48_6deg.png", (0.0, -0.10, 0.84), (0.55, -0.10, 0.84))
+
+    # 4. Catraca voltando para fechada (0°) despejando bola na calha frontal (e pino travando bola)
+    catraca.rotation_euler = (0.0, 0.0, 0.0)
+    bola_furo.location = (0.0, -0.310, 0.733)
+    foto("04_calha_pino_trava.png", (0.0, -0.22, 0.75), (0.55, -0.22, 0.78))
+
+    # 5. Frente do globo com agitador rotacionado +60° para conferir folga 360°
+    bpy.data.objects["agitador"].rotation_euler = (0.0, math.radians(60.0), 0.0)
+    bpy.data.objects.remove(bola_furo, do_unlink=True)
+    foto("05_frente_agitador_60deg.png", (0.0, 0.0, 1.295), (0.0, -1.25, 1.295))
+    print(f"[TH-2.7] renders salvos em {pasta}")
+
+
+def main():
+    entrada, saida, render_dir = argumentos()
+    bpy.ops.wm.open_mainfile(filepath=entrada)
+    # Aplica modificadores ANTES de remover objetos auxiliares (ex.: Mirror/Array podem referenciar Empty).
+    aplicar_modificadores()
+    remover_objetos_descartaveis()
+    corrigir_materiais()
+    preparar_agitador()
+    preparar_catraca()
+    preparar_demais_nos()
+    auditar_geometria()
+
+    bpy.ops.export_scene.gltf(
+        filepath=saida,
+        export_format="GLB",
+        export_yup=True,
+        export_apply=True,
+    )
+    tam_mb = os.path.getsize(saida) / (1024 * 1024)
+    print(f"[TH-2.7] GLB exportado em {saida} ({tam_mb:.2f} MB)")
+
+    if render_dir:
+        renderizar_conferencia(render_dir)
+
+
+if __name__ == "__main__":
+    main()
