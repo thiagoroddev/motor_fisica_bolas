@@ -277,6 +277,13 @@ pub fn rpm_para_rad_s(rpm: f64) -> f64 {
     rpm * std::f64::consts::TAU / 60.0
 }
 
+/// Curva em S (smoothstep C¹): aceleração zero nos extremos (`t = 0` e `t = 1`),
+/// suavizando a partida, a frenagem para captura e a parada final dos rotores.
+pub fn curva_suave(t: f64) -> f64 {
+    let x = t.clamp(0.0, 1.0);
+    x * x * (3.0 - 2.0 * x)
+}
+
 /// Índices dos rotores na cena.
 pub const ROTOR_RODA: usize = 0;
 pub const ROTOR_AGITADOR: usize = 1;
@@ -983,7 +990,9 @@ impl Globe {
     /// velocidade angular limitada) e pino-trava retrátil da calha frontal.
     pub fn comandar(&mut self, c: &Comandos, dt: f64) {
         let (roda, agitador) = (&self.config.roda_de_pas, &self.config.agitador);
-        let rpm = |normal: f64, lento: f64| c.ligado * (lento.min(normal) + (normal - lento.min(normal)) * c.mistura);
+        let ligado = curva_suave(c.ligado);
+        let mistura = curva_suave(c.mistura);
+        let rpm = |normal: f64, lento: f64| ligado * (lento.min(normal) + (normal - lento.min(normal)) * mistura);
         let giro_roda = roda.sentido * rpm_para_rad_s(rpm(self.rpm_roda, roda.rpm_lento));
         let giro_agitador = agitador.sentido * rpm_para_rad_s(rpm(self.rpm_agitador, agitador.rpm_lento));
         let cat = &self.config.captura.catraca;
@@ -2267,9 +2276,33 @@ mod tests {
         assert!(r.numeros.iter().all(|&n| (1..=60).contains(&n)));
         assert_eq!(r.bolas_fora, 0, "bola fora dos lugares previstos");
         assert_eq!(r.capturas_com_mais_de_uma_bola, 0);
-        assert_eq!((r.bolas_na_bandeja, r.bolas_na_camara), (6, 54));
+        assert_eq!(r.bolas_na_bandeja, 6);
+        assert_eq!(r.bolas_na_camara, 54);
         // Na Mega-Sena da Caixa, de 7 a 9 s entre capturas.
         assert!((6.0..=11.0).contains(&r.intervalo_medio_entre_capturas_s), "intervalo médio de {:.2} s", r.intervalo_medio_entre_capturas_s);
+    }
+
+    #[test]
+    fn sorteio_rampa_suave_e_velocidade_lenta_calibrada() {
+        let config = carregar_config();
+        assert!((config.roda_de_pas.rpm_lento - 6.75).abs() < 1e-9);
+        assert!((config.agitador.rpm_lento - 6.75).abs() < 1e-9);
+        let mut g = Globe::vazio(config, 1);
+        let dt = g.config.passo_s();
+        // Transição de mistura = 1 -> 0: nos extremos a variação de RPM é muito menor que no meio.
+        let mut amostras = Vec::new();
+        for i in 0..=10 {
+            let mistura = 1.0 - i as f64 / 10.0;
+            g.comandar(&Comandos { travas_abertas: true, ligado: 1.0, mistura, gaveta_aberta: false, comporta_aberta: false }, dt);
+            amostras.push(g.rpm_atual_roda());
+        }
+        assert!((amostras[0] - 57.0).abs() < 1e-6);
+        assert!((amostras[10] - 6.75).abs() < 1e-6);
+        let delta_inicio = (amostras[0] - amostras[1]).abs();
+        let delta_meio = (amostras[4] - amostras[5]).abs();
+        let delta_fim = (amostras[9] - amostras[10]).abs();
+        assert!(delta_inicio < 0.25 * delta_meio, "início da frenagem brusco: {delta_inicio:.2} vs meio {delta_meio:.2}");
+        assert!(delta_fim < 0.25 * delta_meio, "fim da frenagem brusco: {delta_fim:.2} vs meio {delta_meio:.2}");
     }
 
     #[test]

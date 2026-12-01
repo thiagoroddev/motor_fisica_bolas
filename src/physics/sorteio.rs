@@ -162,6 +162,7 @@ pub struct CicloSorteio {
     voltas: f64,
     voltas_alvo: f64,
     giro_na_fase_lenta: f64,
+    proxima_pa_no_buraco: bool,
     angulo_anterior: Option<f64>,
     capturou_neste_ciclo: bool,
     momento_da_captura: Option<f64>,
@@ -187,6 +188,7 @@ impl CicloSorteio {
             voltas: 0.0,
             voltas_alvo: 0.0,
             giro_na_fase_lenta: 0.0,
+            proxima_pa_no_buraco: false,
             angulo_anterior: None,
             capturou_neste_ciclo: false,
             momento_da_captura: None,
@@ -262,6 +264,7 @@ impl CicloSorteio {
                         if cruzou_o_angulo(anterior + fase, e.angulo_agitador + fase, alvo, e.sentido_agitador) {
                             self.haste_de_referencia = k;
                             self.giro_na_fase_lenta = 0.0;
+                            self.proxima_pa_no_buraco = false;
                             self.capturou_neste_ciclo = false;
                             self.momento_da_captura = None;
                             self.mudar(EstadoSorteio::SlowingForCapture);
@@ -272,20 +275,25 @@ impl CicloSorteio {
             }
             EstadoSorteio::SlowingForCapture => {
                 self.mistura = rampa(self.mistura, 0.0, c.duracao_desaceleracao_s);
-                self.giro_na_fase_lenta += avanco;
-                self.registrar_captura(e);
-                if let Some(momento) = self.momento_da_captura
-                    && self.tempo - momento >= c.espera_da_catraca_s
-                {
-                    self.capturou_neste_ciclo = true;
+                let quase_lento = self.mistura <= 0.30;
+                if quase_lento {
+                    self.giro_na_fase_lenta += avanco;
+                    self.verificar_proxima_pa_no_buraco(e);
+                    self.registrar_captura(e);
+                    if let Some(momento) = self.momento_da_captura
+                        && self.tempo - momento >= c.espera_da_catraca_s
+                    {
+                        self.capturou_neste_ciclo = true;
+                    }
+                    gaveta_aberta = !self.capturou_neste_ciclo;
                 }
-                gaveta_aberta = !self.capturou_neste_ciclo;
                 if self.mistura <= 0.0 {
                     self.mudar(EstadoSorteio::Capturing);
                 }
             }
             EstadoSorteio::Capturing => {
                 self.giro_na_fase_lenta += avanco;
+                self.verificar_proxima_pa_no_buraco(e);
                 self.registrar_captura(e);
                 if let Some(momento) = self.momento_da_captura
                     && self.tempo - momento >= c.espera_da_catraca_s
@@ -293,7 +301,8 @@ impl CicloSorteio {
                     self.capturou_neste_ciclo = true;
                 }
                 gaveta_aberta = !self.capturou_neste_ciclo;
-                let fase_cumprida = self.giro_na_fase_lenta >= c.angulo_fase_lenta_graus.to_radians();
+                let fase_cumprida = self.proxima_pa_no_buraco
+                    || self.giro_na_fase_lenta >= (c.angulo_fase_lenta_graus + 15.0).to_radians();
                 let esgotou = self.no_estado() >= c.espera_maxima_de_captura_s;
                 if !self.capturou_neste_ciclo && self.momento_da_captura.is_none() && esgotou {
                     // Nenhuma bola caiu: fecha a gaveta e mistura de novo antes de tentar outra vez.
@@ -354,6 +363,28 @@ impl CicloSorteio {
             mistura: self.mistura,
             gaveta_aberta,
             comporta_aberta: self.comporta == Comporta::Aberta,
+        }
+    }
+
+    /// Detecta quando a próxima pá do agitador cruza o buraco inferior (`angulo_de_alinhamento_graus`),
+    /// após a primeira pá já ter passado, para disparar a retomada à velocidade normal no ponto exato.
+    fn verificar_proxima_pa_no_buraco(&mut self, e: &Entradas) {
+        if self.proxima_pa_no_buraco
+            || self.giro_na_fase_lenta < (0.5 * self.config.angulo_fase_lenta_graus).to_radians()
+        {
+            return;
+        }
+        let Some(anterior) = self.angulo_anterior else {
+            return;
+        };
+        let alvo = self.config.angulo_de_alinhamento_graus.to_radians();
+        let hastes = e.hastes.max(1);
+        for k in 0..hastes {
+            let fase = k as f64 * TAU / hastes as f64;
+            if cruzou_o_angulo(anterior + fase, e.angulo_agitador + fase, alvo, e.sentido_agitador) {
+                self.proxima_pa_no_buraco = true;
+                break;
+            }
         }
     }
 
@@ -622,5 +653,43 @@ mod tests {
             ciclo.passo(&e, dt);
         }
         assert_eq!(ciclo.estado, EstadoSorteio::ReleasingBalls);
+    }
+
+    #[test]
+    fn sorteio_retoma_velocidade_quando_proxima_pa_cruza_o_buraco() {
+        let dt = 1.0 / 960.0;
+        let mut cfg = config();
+        cfg.duracao_desaceleracao_s = 1.4;
+        cfg.duracao_aceleracao_s = 1.5;
+        cfg.espera_da_catraca_s = 0.5;
+        let mut ciclo = CicloSorteio::novo(cfg, true);
+        let mut globo = GloboFalso {
+            angulo: 0.3,
+            sentido: 1.0,
+            gaveta: 0.0,
+            aberta_ha: 0.0,
+            no_bolso: None,
+            no_suporte: None,
+            na_bandeja: 0,
+            proxima: 4,
+        };
+        let mut angulo_na_retomada = None;
+        for _ in 0..(40.0 / dt) as usize {
+            let antes = ciclo.estado;
+            let c = ciclo.passo(&globo.entradas(), dt);
+            if antes == EstadoSorteio::Capturing && ciclo.estado == EstadoSorteio::ReturningToNormalSpeed {
+                let melhor = (0..3)
+                    .map(|k| {
+                        let a = (globo.angulo + k as f64 * TAU / 3.0).rem_euclid(TAU).to_degrees();
+                        (a - 270.0).abs()
+                    })
+                    .fold(f64::INFINITY, f64::min);
+                angulo_na_retomada = Some(melhor);
+                break;
+            }
+            globo.aplicar(&c, dt);
+        }
+        let desvio = angulo_na_retomada.expect("não entrou em ReturningToNormalSpeed");
+        assert!(desvio < 2.0, "retomou velocidade com a pá a {desvio:.2}° do buraco (esperado ≈ 0°)");
     }
 }

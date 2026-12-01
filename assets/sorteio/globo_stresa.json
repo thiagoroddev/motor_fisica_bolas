@@ -39,7 +39,7 @@
   },
   "roda_de_pas": {
     "rpm": 57,
-    "rpm_lento": 4.5,
+    "rpm_lento": 6.75,
     "sentido": -1,
     "cubo": {
       "z_m": -0.3,
@@ -106,7 +106,7 @@
   },
   "agitador": {
     "rpm": 57,
-    "rpm_lento": 4.5,
+    "rpm_lento": 6.75,
     "sentido": 1,
     "cubo": {
       "z_tras_m": -0.3,
@@ -208,13 +208,13 @@
     "voltas_entre_capturas": 4,
     "angulo_de_alinhamento_graus": 270,
     "angulo_fase_lenta_graus": 120,
-    "duracao_desaceleracao_s": 0.4,
-    "duracao_aceleracao_s": 0.5,
+    "duracao_desaceleracao_s": 1.4,
+    "duracao_aceleracao_s": 1.5,
     "tempo_de_exibicao_s": 3,
     "espera_maxima_de_captura_s": 6,
-    "duracao_da_parada_s": 1,
-    "espera_da_catraca_s": 3,
-    "origem": "sequência da ficha do mantenedor, com os tempos do vídeo da Mega da Virada 2025: rotores partem ~1,8 s depois da liberação; primeira captura ~6 s depois; uma captura a cada ~8,3 s; fase lenta de ~3,2 s; retenção de 3 s na catraca aberta com a bola assentada antes de girar e liberar para o corredor; bola exibida ~3 s no pé do canal antes de descer as rampas."
+    "duracao_da_parada_s": 2.4,
+    "espera_da_catraca_s": 0.5,
+    "origem": "sequência da ficha do mantenedor, com os tempos do vídeo da Mega da Virada 2025: rotores partem ~1,8 s depois da liberação; primeira captura ~6 s depois; uma captura a cada ~8,3 s; fase lenta a 6,75 rpm com desaceleração/aceleração suaves; retenção curta (0,5 s) na catraca aberta para a bola assentar e fechar antes da próxima pá cruzar o furo e retomar a rotação normal; bola exibida ~3 s no pé do canal antes de descer as rampas."
   },
   "materiais": {
     "acrilico": {
