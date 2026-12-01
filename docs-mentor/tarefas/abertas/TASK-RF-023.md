@@ -1,7 +1,7 @@
 # TASK-RF-023 · Simulador de sorteio de alta fidelidade com globo giratório e bolas de borracha maciça
 
 Plano de referencia: docs-mentor/rascunhos/planejamentos/2026-11-15--simulador-de-sorteio-de-alta-fidelidade.md
-<!-- mentor:plano:inicio sha256="24866819d982f9239c0875522a970fc45759821b3ccd0054dc075f529b4ac601" -->
+<!-- mentor:plano:inicio sha256="062f2dfd61f300faab4cc66dd8430a2d9fc63db78f954513147f3903052de1a0" -->
 
 # Simulador de sorteio de alta fidelidade
 
@@ -90,13 +90,15 @@ Qualquer janela ou IA que retomar o trabalho:
   - A estrutura do globo, das hastes e das pás seguiu as fotos só como orientação, e por isso as bolas sobem pouco.
   - Falta o principal: o buraco e o mecanismo de saída, como na ficha.
   - O objetivo e os dados de vídeo estão na ficha do mantenedor: `docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Sorteio/03 - Ficha do globo para o modelo 3D funcional.md`.
-- **F6b (`TASK-RF-031`) planejada em 16/11/2026, aguardando o Portão 1:**
-  - documento do plano: `docs-mentor/rascunhos/planejamentos/2026-11-16--f6b-globo-fiel-carga-captura-e-sorteio.md`;
-  - três frentes: globo ajustado às fotos por câmera reconstruída, bolas começando nos tubos, e buraco, comporta, canaleta, bandeja e o ciclo da ficha;
-  - o mantenedor vai continuar numa máquina Linux; as 10 fotos de referência estão em `docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Sorteio/fotos/` (repositório privado), com um índice.
+- **F6b (`TASK-RF-031`) concluída em 01/12/2026 (Portão 2, commit `5420f2a`, publicado):**
+  - modelo 3D único `assets/sorteio/globo_stresa_th.glb` exportado de `globo3-catraca-completo-editato-th-2.8.1-atual.blend` com pás dianteiras simetrizadas em 3×120° (`ferramentas/blender/preparar_globo_th.py`);
+  - 10 tubos de carga com correção do efeito orbital giroscópico de Routh (queda limpa em `0,33–0,53 s` em 10/10 sementes `2026..=2035`), física analítica completa da catraca rotativa, calha frontal em V, pino-trava retrátil e zigue-zague;
+  - alinhamento 3D exato da haste, pedestal e pás do agitador ao `th-2.8.1` (eliminando desvio de `24,5 mm` / `5,72°`), números grandes sublinhados em SDF (`512×384`), rampas suaves (`smoothstep`) a `6,75 rpm` sincronizadas no cruzamento da pá em `270°`, overlay `[F9]`, otimização exata de pilha densa com benchmark em **`0,358`** (meta `≤ 0,50`), repouso antecipado em `Finishing` (`60/60` bolas dormindo a `120 FPS` pós-sorteio) e trava `max_delta = 1/30 s`;
+  - 192 testes verdes, gates formais aprovados, relatório consolidado em `docs-mentor/rascunhos/analises/relatorios/2026-12-01--relatorio-fisica-desempenho-e-colisores-sorteio.md` e estudo humano em `docs-mentor/tarefas/concluidas/2026-12-01--19h00--TASK-RF-031--estudo-humano.md`.
+- **Nova fase planejada (01/12/2026):** acabamentos realistas (materiais PBR, iluminação de estúdio, cenário de TV inspirado na referência, placar de tela grande e música de fundo) com arquitetura *Asset-First* portátil para testes futuros em múltiplas engines — planejamento prévio em `docs-mentor/rascunhos/planejamentos/2026-12-01--acabamentos-estudio-tv-e-portabilidade-multi-engine.md`.
 - **Em aberto:**
-  - as cores da Caixa e a máquina-alvo dos tempos, ambas na F6b;
-  - o ensaio caseiro, antes da F5.
+  - aprovação da Etapa 1 dos acabamentos (materiais PBR e iluminação de estúdio);
+  - calibração experimental (F5) e demonstrações (F7).
 
 | Fatia | Tarefa | Situação |
 |---|---|---|
@@ -107,7 +109,7 @@ Qualquer janela ou IA que retomar o trabalho:
 | F4 · Contato bola–bola geral no solver | `TASK-RF-027` | concluída em 15/11/2026 |
 | F5 · Calibração do contato da bola de sorteio | `TASK-RF-028` | depois da F6 (ordem revista em 16/11/2026) |
 | F6a · Globo, rotores e mistura no modo `--sorteio` | `TASK-RF-029` | concluída em 16/11/2026 |
-| F6b · Globo fiel às fotos, carga, captura, canaleta e ciclo do sorteio | `TASK-RF-031` | em execução: plano salvo, aguardando o Portão 1 |
+| F6b · Globo fiel às fotos, carga, captura, canaleta e ciclo do sorteio | `TASK-RF-031` | concluída em 01/12/2026 (`5420f2a`) |
 | F7 · Demonstrações | `TASK-RF-030` | aguardando F5 |
 
 ## Pedido original
@@ -443,6 +445,7 @@ O registro do plano dá versão e revisão SHA-256, e `node mentor.mjs plano sta
 | 15/11/2026 | mantenedor e Claude Opus 5.5 | Ambiente Windows preparado a pedido do mantenedor (Rust, Build Tools, MuJoCo para Windows; Blender 5.2 já instalado). O mantenedor aprovou o plano da F3 no Portão 1; a TASK-RF-026 foi iniciada. O contrato do globo e as descrições da F3 e da F6 passaram a refletir a Stresa, e o inventário da F3 foi corrigido (P51, P52 e Pesquisa 10) |
 | 15/11/2026 | mantenedor e Claude Opus 5.5 | P3 respondida: globo de referência é a Stresa. Plano individual da F3 (`TASK-RF-026`) gravado no JSON da tarefa e apresentado no Portão 1; ele propõe a mudança do contrato do globo |
 | 15/11/2026 | mantenedor e Claude Opus 5.5 | Portão 2 da F1: TASK-RF-024 concluída no mentor. O fechamento esbarrou em dois defeitos do mentor, registrados em Achados: nomes acentuados e requisito marcado como implementado ao fechar uma fatia. Com autorização do mantenedor, o RF-7 voltou para pendente |
+| 01/12/2026 | mantenedor e Antigravity | Portão 2 da F6b (`TASK-RF-031` concluída, commit `5420f2a`, publicado): modelo único `globo_stresa_th.glb` (`th-2.8.1` simetrizado em 3×120°), física analítica da catraca/calha/pino-trava/zigue-zague, correção do efeito orbital de Routh nos tubos (`0,33–0,53 s`), alinhamento 3D exato das hastes/pedestal/pás (`5,72° / 24,5 mm`), números grandes sublinhados em SDF, rampas `smoothstep` a `6,75 rpm`, overlay `[F9]`, otimização exata de pilha densa (benchmark `0,358 ≤ 0,50`) e 192 testes verdes. Relatório salvo em `docs-mentor/rascunhos/analises/relatorios/2026-12-01--relatorio-fisica-desempenho-e-colisores-sorteio.md`. Abertura do planejamento prévio da fase de acabamentos (materiais PBR, iluminação, estúdio de TV, placar e música) com foco em portabilidade multi-engine (`docs-mentor/rascunhos/planejamentos/2026-12-01--acabamentos-estudio-tv-e-portabilidade-multi-engine.md`) |
 
 ## Destino
 

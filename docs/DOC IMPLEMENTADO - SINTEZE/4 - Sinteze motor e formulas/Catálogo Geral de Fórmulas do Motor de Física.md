@@ -422,6 +422,32 @@ Paredes e peças com movimento prescrito no passo de cena (`src/physics/kinemati
 * **Nome no Código:** `BallScene::integrar_ilha` (`micro_passos_por_contato`).
 * **Classificação:** **Completa**.
 
+### V.3 · Efeito Orbital Giroscópico de Routh em Tubos Estreitos e Contato Conformal Côncavo
+* **Motivo da Mudança (Diagnóstico Real):** Nos 10 tubos verticais de carga ($R_{\text{tubo}} = 28{,}5\text{ mm}$, bola de $r = 25\text{ mm}$, folga radial de apenas $3{,}5\text{ mm}$), um leve impulso lateral inicial ($\sim 0{,}25\text{ m/s}$) acoplava a esfera no **aprisionamento orbital giroscópico de Routh**: a força centrífuga contra a parede interna atingia $\sim 1{,}8\,g$, que combinada com atrito elevado ($\mu = 0{,}90$) e resistência ao rolamento calibrada para piso plano ($0{,}003$) sustentava uma órbita helicoidal descendente lentíssima (até $1{,}58\text{ s}$ para cair $0{,}36\text{ m}$). Em paralelo, nos tubos laterais inclinados em relação à calota, o teste radial de abertura em `Tambor::toque_parede` podia reativar contato na borda antes de a bola terminar de sair do cilindro.
+* **Equação / Modelo Adotado:** Em contato esfera–cilindro côncavo conformal, o raio efetivo de curvatura é ampliado:
+  $$R_{\text{eff}} = \frac{R_{\text{tubo}} \cdot r}{R_{\text{tubo}} - r} \approx 8{,}1\,r$$
+  Aplicou-se exclusivamente aos 10 tubos de carga o material conformal côncavo (`rolling_resistance_mult = 12.0`, acrílico polido $\mu_s = 0{,}45$, $\mu_k = 0{,}35$), dissipando rapidamente o modo orbital sem alterar câmara, pás, catraca ou rampas, somado ao silenciamento cilíndrico vertical `(d.x - f.x, d.z - f.z) < f.raio` em `Tambor::toque_parede`.
+* **Nome no Código:** `Tambor::toque_parede` (`src/physics/kinematic.rs`), `GlobeConfig::fronteiras` (`src/physics/globe.rs`) e teste multi-semente `sorteio_bolas_caem_dos_tubos_sem_se_debater` (10/10 sementes esvaziam em `0,33–0,53 s`).
+* **Classificação:** **Completa**.
+
+### V.4 · Coerência Polar 3D entre Fronteira Analítica e Malha Visual (Hastes, Pedestal e Pás)
+* **Motivo da Mudança (Diagnóstico Real):** Um desvio angular de apenas $5{,}72^\circ$ ($24{,}5\text{ mm}$ na ponta, quase $1$ raio de bola) entre o colisor analítico da haste/pedestal (em $0{,}00^\circ$) e a malha visual real (`th-2.8.1`, base em $-1{,}49^\circ$ e ponta em $+5{,}72^\circ$) fazia bolas apoiadas no colisor invisível serem visualmente atravessadas pela haste metálica e entrarem em repouso aparentemente "flutuando" abaixo da pá.
+* **Modelo Adotado:** Parametrização polar 3D explícita (`base_angulo_graus`, `ponta_angulo_graus`, `angulo_inicio_graus`, `pedestal_angulo_graus`) em `HastesConfig` e `AsaConfig`, alinhando haste, pedestal, placa e abas diretamente à malha exportada, com verificação por sobreposição Raio-X 3D.
+* **Nome no Código:** `GlobeConfig::fronteiras`, `globo_geometria_bate_com_o_json` e `sorteio_bolas_nao_atravessam_haste_alinhada_do_agitador` (`src/physics/globe.rs`).
+* **Classificação:** **Completa**.
+
+### V.5 · Transições de Rotação por Curva `smoothstep` e Otimização Exata de Pilha Densa
+* **Motivo da Mudança (Diagnóstico Real):**
+  1. **Trancos mecânicos:** rampas lineares de RPM geravam descontinuidade na aceleração angular nas transições entre mistura ($57\text{ rpm}$), captura lenta ($6{,}75\text{ rpm}$) e parada.
+  2. **Espiral da morte em pilha densa:** na fase lenta com $66\text{–}83$ pares simultâneos em contato, o passo físico chegava a $3{,}88\text{ ms}$ (pico $5{,}34\text{ ms} > 4{,}17\text{ ms}$ do alvo de $240\text{ Hz}$), acumulando $6\text{–}10$ passos fixos por frame e derrubando o FPS para $25{,}7\text{ FPS}$ (benchmark em `0,708 > 0,50`).
+  3. **Bola presa no sono por peça translacional:** ao habilitar repouso em `Finishing` com rotores parados, a 6ª bola apoiada contra `ROTOR_PINO` dormiu e não acordou quando o pino recuou em `Y`, porque peças translacionais sem giro angular têm `velocidade_maxima() == 0`.
+* **Soluções Exatas Adotadas (zero aproximação da física, determinismo bit-a-bit preservado):**
+  * **Curva S (`smoothstep`):** $S(x) = 3x^2 - 2x^3$ com $S'(0) = S'(1) = 0$ em `Globe::comandar`.
+  * **Aceleração exata do solver (`scene.rs`, `kinematic.rs`, `ball_contact.rs`, `solver.rs`):** `ZONA_CALHA` isolando as 15 formas da calha/zigue-zague das bolas da câmara; pré-cálculo das esferas envolventes dos rotores (1×/subpasso) e rotações dos 6 rotores (1×/micro-passo) sem alocações; descarte rápido por `length_squared`; reuso de `Toque` de fronteira e `geom_pares` entre a atualização de contatos e a 1ª metade do Velocity-Verlet; caminho rápido sem `libm::powf` para expoente Hertziano $n = 1{,}5$ ($\delta^{1,5} = \delta\sqrt{\delta}$ e razão cúbica via `cbrt`); pulo das rotinas de planos quando `planes.is_empty()`.
+  * **Despertar explícito e teto de passo virtual:** `scene.wake` automático abaixo da câmara sempre que `ROTOR_PINO.origem.y` muda; `Time::<Virtual>::set_max_delta(1/30 s)` (máx. 8 passos fixos/frame) no modo interativo; razão de benchmark reduzida de `0,708` para `0,358` e pós-sorteio em `0,11–0,17 ms/passo` com `60/60` bolas dormindo.
+* **Nota Técnica sobre `support_force` (`src/physics/solver.rs`):** em contato contínuo ($\delta > 0$), a normal efetiva soma $(-m\,\mathbf{g}\cdot\mathbf{n})^+$ para sustentar repouso estático sem afundamento excessivo em pisos planos; em superfícies inclinadas rasas isso aumenta levemente o atrito inicial, mas não detém esferas livres sem batente físico.
+* **Classificação:** **Completa**.
+
 ---
 
 ## 4. Matriz de Incidência de Fórmulas por Categoria de Bola
