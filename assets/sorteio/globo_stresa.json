@@ -111,25 +111,28 @@
     "cubo": {
       "z_tras_m": -0.3,
       "z_frente_m": -0.25,
-      "raio_m": 0.045
+      "raio_m": 0.068
     },
     "hastes": {
       "quantidade": 3,
       "raio_m": 0.004,
       "base_raio_m": 0.026,
       "base_z_m": -0.25,
-      "ponta_raio_m": 0.339,
-      "ponta_z_m": 0.145
+      "ponta_raio_m": 0.247,
+      "ponta_z_m": 0.155
     },
     "asa": {
-      "raio_m": 0.339,
-      "largura_m": 0.116,
-      "comprimento_m": 0.116,
+      "raio_m": 0.31,
+      "z_centro_m": 0.17,
+      "largura_m": 0.168,
+      "comprimento_m": 0.14,
       "espessura_m": 0.004,
-      "abas_altura_m": 0.03,
-      "abas_abertura_graus": 10
+      "inclinacao_concha_graus": 10.0,
+      "pedestal_raio_m": 0.008,
+      "abas_altura_m": 0.036,
+      "abas_abertura_graus": 20.0
     },
-    "origem": "Pás dianteiras posicionadas na metade frontal (z = 87 a 203 mm), deixando a zona central (z = +20 a +87 mm) livre para os tubos superiores (z = +49 mm) e o furo inferior (z = +52 mm) sem nenhuma pá passando por cima ou por baixo; suporte da haste baixo e chanfrado em rampa."
+    "origem": "Sincronizado com o modelo th-2.7 (globo_stresa_th.glb): haste para em r = 247 mm com pedestal radial perpendicular até a pá-concha inclinada 10° (borda de ataque em r ≈ 335 mm, traseira em r ≈ 310 mm, z = 86 a 254 mm, arco 140 mm, abas abertas 20° de 36 mm). Folga mínima entre haste/pedestal e abas > 64 mm (> bola de 50 mm), eliminando o travamento."
   },
   "reservatorio": {
     "tubos": 10,

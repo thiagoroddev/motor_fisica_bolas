@@ -38,6 +38,7 @@ SAIDA_PADRAO = os.path.join(SORTEIO, "globo_stresa_th.glb")
 
 CENTRO_GLOBO_BL = Vector((0.0, 0.0, 1.295))
 ESCALA_RADIAL_PA = 0.980  # ~7 mm para dentro no raio de 354 mm -> folga limpa > 4 mm da casca
+FASE_AGITADOR_GRAUS = 4.0  # alinha o centro angular da pá 0 (+8° -> +12°) ao arco físico (0°..+24°)
 GIRO_ABERTURA_CATRACA_GRAUS = -48.6
 
 # Objetos de referência/auxiliares que não fazem parte do ativo exportado.
@@ -198,10 +199,13 @@ def preparar_agitador():
         definir_origem_mundo(o, CENTRO_GLOBO_BL)
 
     # Aplica escala radial leve em hastes + pás (em torno do eixo Y do Blender = eixo Z do jogo)
-    # para folga limpa de > 4 mm dentro da parede da câmara em 360°.
+    # para folga limpa de > 4 mm dentro da parede da câmara em 360°, e alinha a fase angular
+    # das pás ao arco físico de globo_stresa.json (em Blender, -Y corresponde a +Z no jogo).
     escala_radial = Matrix.Diagonal((ESCALA_RADIAL_PA, 1.0, ESCALA_RADIAL_PA, 1.0))
+    giro_fase = Matrix.Rotation(math.radians(-FASE_AGITADOR_GRAUS), 4, "Y")
+    ajuste_pa = giro_fase @ escala_radial
     for o in (hastes, pas):
-        o.data.transform(escala_radial)
+        o.data.transform(ajuste_pa)
         o.data.update()
 
     # Une tudo no nó canônico "agitador"

@@ -129,15 +129,28 @@ pub struct HastesConfig {
     pub ponta_z_m: f64,
 }
 
-/// Pá da ponta da haste: placa paralela à parede, com abas abertas para fora em direção ao eixo.
+/// Pá da ponta da haste: placa paralela à parede, presa à ponta da haste por um pedestal radial
+/// (ou direto quando `ponta_raio_m == asa.raio_m`), com abas opcionais quando `abas_altura_m > 0`.
 #[derive(Debug, Clone, Deserialize)]
 pub struct AsaConfig {
     pub raio_m: f64,
+    #[serde(default)]
+    pub z_centro_m: Option<f64>,
     pub largura_m: f64,
     pub comprimento_m: f64,
     pub espessura_m: f64,
+    /// Inclinação da pá-concha em graus: > 0 aproxima a borda de ataque da parede e abre a borda
+    /// traseira para o interior, formando rampa lisa que levanta as bolas sem abas laterais.
+    #[serde(default)]
+    pub inclinacao_concha_graus: f64,
+    #[serde(default = "pedestal_raio_padrao")]
+    pub pedestal_raio_m: f64,
     pub abas_altura_m: f64,
     pub abas_abertura_graus: f64,
+}
+
+fn pedestal_raio_padrao() -> f64 {
+    0.008
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -460,44 +473,61 @@ impl GlobeConfig {
         let h = &ag.hastes;
         let asa = &ag.asa;
         let meia_asa = 0.5 * asa.espessura_m;
+        let z_asa = asa.z_centro_m.unwrap_or(h.ponta_z_m);
         for k in 0..h.quantidade {
             let fi = k as f64 * tau / h.quantidade as f64;
             let giro = DQuat::from_rotation_z(fi);
             let (dr, dz) = (h.ponta_raio_m - h.base_raio_m, h.ponta_z_m - h.base_z_m);
             let inclinacao = dz.atan2(dr);
             let base = DVec3::new(h.base_raio_m, 0.0, h.base_z_m);
-            let ponta = DVec3::new(h.ponta_raio_m, 0.0, h.ponta_z_m);
+            let ponta_haste = DVec3::new(h.ponta_raio_m, 0.0, h.ponta_z_m);
+            let fixacao_asa = DVec3::new(asa.raio_m, 0.0, z_asa);
             formas_agitador.push(RoundedBox {
                 name: "haste",
-                center: giro.mul_vec3((base + ponta) * 0.5),
+                center: giro.mul_vec3((base + ponta_haste) * 0.5),
                 rotation: giro.mul_quat(DQuat::from_rotation_y(-inclinacao)),
                 half_extents: DVec3::new(0.5 * dr.hypot(dz), 0.0, 0.0),
                 rounding: h.raio_m,
                 material: aluminio,
             });
-            let z_meio = h.ponta_z_m + 0.5 * asa.comprimento_m;
-            // Giro local em torno da fixação: +z (frente) passa à tangente do movimento.
-            // A haste e sua ponta não se movem; placa e abas giram como um conjunto rígido.
-            // A placa é uma corda do círculo: as duas pontas têm o mesmo raio e não
-            // atravessam a parede como faria uma placa longa apenas tangente ao círculo.
+            // Pedestal radial quase perpendicular entre a ponta da haste e a face interna da pá
+            // (como no modelo th-2.7): evita cunha aguda onde bolas ficam presas por atrito.
+            let v_ped = fixacao_asa - ponta_haste;
+            let comp_ped = v_ped.length();
+            if comp_ped > 0.005 {
+                let inc_ped = v_ped.z.atan2(v_ped.x);
+                formas_agitador.push(RoundedBox {
+                    name: "pedestal da asa",
+                    center: giro.mul_vec3((ponta_haste + fixacao_asa) * 0.5),
+                    rotation: giro.mul_quat(DQuat::from_rotation_y(-inc_ped)),
+                    half_extents: DVec3::new(0.5 * comp_ped, 0.0, 0.0),
+                    rounding: asa.pedestal_raio_m,
+                    material: acrilico,
+                });
+            }
+            let z_meio = z_asa + 0.5 * asa.comprimento_m;
+            // Giro local em torno da fixação na pá: +z (frente) passa à tangente do movimento.
+            // Com `inclinacao_concha_graus > 0`, a borda de ataque aproxima-se da parede enquanto
+            // a borda traseira (fixação) fica mais interna, reproduzindo a pá-concha lisa do th-2.7.
             let meia_corda = (0.5 * asa.comprimento_m / asa.raio_m).asin();
-            let giro_pa = DQuat::from_rotation_z(ag.sentido * meia_corda)
+            let giro_concha = meia_corda - asa.inclinacao_concha_graus.to_radians();
+            let giro_pa = DQuat::from_rotation_z(ag.sentido * giro_concha)
                 .mul_quat(DQuat::from_rotation_x(-ag.sentido * std::f64::consts::FRAC_PI_2));
             let perfil = self.camara.perfil_frontal;
-            let folga = perfil.raio_em(h.ponta_z_m) - asa.raio_m;
+            let r_ref_parede = perfil.raio_em(z_asa);
             let orientar_ponto = |p: DVec3| {
-                let local = ponta + giro_pa.mul_vec3(p - ponta);
-                let escala = (perfil.raio_em(local.z) - folga) / asa.raio_m;
+                let local = fixacao_asa + giro_pa.mul_vec3(p - fixacao_asa);
+                let escala = perfil.raio_em(local.z) / r_ref_parede;
                 giro.mul_vec3(DVec3::new(local.x * escala, local.y * escala, local.z))
             };
             let orientacao_em = |z: f64| giro
-                .mul_quat(DQuat::from_rotation_z(ag.sentido * meia_corda))
+                .mul_quat(DQuat::from_rotation_z(ag.sentido * giro_concha))
                 .mul_quat(DQuat::from_rotation_y(perfil.inclinacao_em(z).atan()))
                 .mul_quat(DQuat::from_rotation_x(-ag.sentido * std::f64::consts::FRAC_PI_2));
             // Duas faces acompanham as duas inclinações junto ao ponto mais largo.
             let primeira_placa = formas_agitador.len();
             for lado in [-1.0, 1.0] {
-                let z = h.ponta_z_m + lado * 0.25 * asa.largura_m;
+                let z = z_asa + lado * 0.25 * asa.largura_m;
                 let inclinacao = perfil.inclinacao_em(z);
                 formas_agitador.push(RoundedBox {
                     name: "asa",
@@ -508,21 +538,23 @@ impl GlobeConfig {
                     material: acrilico,
                 });
             }
-            for lado in [-1.0, 1.0] {
-                let abertura = asa.abas_abertura_graus.to_radians();
-                let meia_altura = 0.5 * asa.abas_altura_m;
-                let indice_placa = primeira_placa + usize::from(-ag.sentido * lado > 0.0);
-                let placa = &formas_agitador[indice_placa];
-                let fixacao = placa.center + placa.rotation.mul_vec3(DVec3::Y * (lado * (placa.half_extents.y + placa.rounding)));
-                let rotacao = placa.rotation.mul_quat(DQuat::from_rotation_z(-lado * abertura));
-                formas_agitador.push(RoundedBox {
-                    name: "aba da asa",
-                    center: fixacao - rotacao.mul_vec3(DVec3::X * meia_altura),
-                    rotation: rotacao,
-                    half_extents: DVec3::new(0.5 * asa.abas_altura_m - meia_asa, 0.0, 0.5 * asa.comprimento_m - meia_asa),
-                    rounding: meia_asa,
-                    material: acrilico,
-                });
+            if asa.abas_altura_m > asa.espessura_m {
+                for lado in [-1.0, 1.0] {
+                    let abertura = asa.abas_abertura_graus.to_radians();
+                    let meia_altura = 0.5 * asa.abas_altura_m;
+                    let indice_placa = primeira_placa + usize::from(-ag.sentido * lado > 0.0);
+                    let placa = &formas_agitador[indice_placa];
+                    let fixacao = placa.center + placa.rotation.mul_vec3(DVec3::Y * (lado * (placa.half_extents.y + placa.rounding)));
+                    let rotacao = placa.rotation.mul_quat(DQuat::from_rotation_z(-lado * abertura));
+                    formas_agitador.push(RoundedBox {
+                        name: "aba da asa",
+                        center: fixacao - rotacao.mul_vec3(DVec3::X * meia_altura),
+                        rotation: rotacao,
+                        half_extents: DVec3::new(0.5 * asa.abas_altura_m - meia_asa, 0.0, 0.5 * asa.comprimento_m - meia_asa),
+                        rounding: meia_asa,
+                        material: acrilico,
+                    });
+                }
             }
         }
 
@@ -1284,13 +1316,91 @@ mod tests {
     }
 
     #[test]
+    fn sorteio_bolas_nao_ficam_presas_nas_pas_do_agitador() {
+        let config = carregar_config();
+        let mut g = Globe::novo_sorteio(config.clone(), true);
+        let dt = g.config.passo_s();
+        // Roda 6 s (carga + mistura em velocidade nominal) e depois para os rotores (como no
+        // fim do ciclo / desaceleração observada pelo mantenedor).
+        for _ in 0..(6.0 / dt) as usize {
+            g.passo(dt);
+        }
+        // Mede se alguma bola gira presa junto ao agitador durante 3 s (~2,8 voltas)
+        let ang_ini = g.angulo_agitador();
+        let mut acompanha = vec![0usize; g.scene.balls.len()];
+        let c = g.config.centro();
+        for passo in 0..(3.0 / dt) as usize {
+            g.passo(dt);
+            if passo % 24 == 0 {
+                let d_ang = g.angulo_agitador() - ang_ini;
+                for (i, b) in g.scene.balls.iter().enumerate() {
+                    let rel = b.kin.pos - c;
+                    let r = rel.x.hypot(rel.y);
+                    // Bola perto da parede na região frontal das pás (z > 0.06) e velocidade
+                    // quase igual à velocidade tangencial do agitador indica arrasto/travamento.
+                    if rel.z > 0.06 && r > 0.22 {
+                        let w = g.scene.fronteiras.rotores[ROTOR_AGITADOR].giro;
+                        let v_pa = DVec3::new(-w * rel.y, w * rel.x, 0.0);
+                        if (b.kin.vel - v_pa).length() < 0.15 {
+                            acompanha[i] += 1;
+                        } else {
+                            acompanha[i] = 0;
+                        }
+                    } else {
+                        acompanha[i] = 0;
+                    }
+                    let _ = d_ang;
+                }
+            }
+        }
+        // Agora zera os rotores e deixa a gravidade atuar por 2 s: nenhuma bola pode ficar
+        // pendurada acima da pilha no fundo!
+        g.ciclo = None;
+        g.definir_rpm(0.0, 0.0);
+        for _ in 0..(2.0 / dt) as usize {
+            g.passo(dt);
+        }
+        let rot = &g.scene.fronteiras.rotores[ROTOR_AGITADOR];
+        let q_inv = DQuat::from_rotation_z(-rot.angulo);
+        let mut presas = Vec::new();
+        for (i, b) in g.scene.balls.iter().enumerate() {
+            let rel = b.kin.pos - c;
+            if rel.y > -0.10 && b.kin.vel.length() < 0.05 {
+                let p_local = q_inv.mul_vec3(rel);
+                let toques: Vec<(&str, f64)> = rot.formas.iter().filter_map(|f| {
+                    let (_, dist, _) = super::super::body_contact::rounded_box_hit(f, p_local, b.profile.radius);
+                    (dist < 0.005).then_some((f.name, dist * 1e3))
+                }).collect();
+                println!("BOLA PRESA #{}: rel={rel:?} local={p_local:?} toques={toques:?}", i + 1);
+                presas.push((i + 1, rel, acompanha[i]));
+            }
+        }
+        assert!(
+            presas.is_empty(),
+            "bolas penduradas/presas nas pás após parar os rotores: {presas:?}"
+        );
+        let max_arrasto = acompanha.iter().copied().max().unwrap_or(0);
+        assert!(
+            max_arrasto < 35,
+            "bola acompanhou a pá presa durante {:.2} s consecutivos",
+            max_arrasto as f64 * 24.0 * dt
+        );
+    }
+
+    #[test]
     fn sorteio_pa_avanca_no_sentido_do_giro_sem_mover_fixacao() {
         let config = carregar_config();
         let f = config.fronteiras();
         let ag = &config.agitador;
         let formas = &f.rotores[ROTOR_AGITADOR].formas;
-        for haste in formas.iter().filter(|p| p.name == "haste") {
-            let ponta = haste.center + haste.rotation.mul_vec3(DVec3::X * haste.half_extents.x);
+        let suportes: Vec<&RoundedBox> = formas.iter().filter(|p| p.name == "pedestal da asa").collect();
+        let pontas = if suportes.is_empty() {
+            formas.iter().filter(|p| p.name == "haste").collect::<Vec<_>>()
+        } else {
+            suportes
+        };
+        for suporte in pontas {
+            let ponta = suporte.center + suporte.rotation.mul_vec3(DVec3::X * suporte.half_extents.x);
             let distancia = formas.iter().filter(|p| p.name == "asa")
                 .map(|p| super::super::body_contact::rounded_box_hit(p, ponta, 0.0).1.abs())
                 .fold(f64::INFINITY, f64::min);
@@ -1299,7 +1409,7 @@ mod tests {
         for pa in formas.iter().filter(|p| p.name == "asa") {
             let radial = DVec3::new(pa.center.x, pa.center.y, 0.0).normalize_or_zero();
             let tangente = DVec3::Z.cross(radial) * ag.sentido;
-            assert!(pa.rotation.mul_vec3(DVec3::Z).dot(tangente) > 0.98);
+            assert!(pa.rotation.mul_vec3(DVec3::Z).dot(tangente) > 0.94);
         }
     }
 
@@ -1373,26 +1483,28 @@ mod tests {
         assert_eq!(haste.name, "haste");
         let ponta = haste.center + haste.rotation.mul_vec3(DVec3::X * haste.half_extents.x);
         assert!((ponta - DVec3::new(h.ponta_raio_m, 0.0, h.ponta_z_m)).length() < 1e-9, "ponta da haste em {ponta:?}");
-        // Folga pequena: a placa varre a parede, sem permitir passagem de uma bola por baixo.
-        // Conferir também o meio da corda, onde a folga radial é máxima.
+        // Folga pequena na borda de ataque (a pá varre a parede sem deixar bola passar por baixo)
+        // e todas as quinas estritamente dentro da câmara.
+        let folga_max_asa = if config.agitador.asa.inclinacao_concha_graus > 0.0 { 0.032 } else { 0.015 };
         for forma in agitador.formas.iter().filter(|s| s.name == "asa" || s.name == "aba da asa") {
-            if forma.name == "asa" {
-                let folga_meio = config.camara.perfil_frontal.raio_em(forma.center.z) - forma.center.x.hypot(forma.center.y) - forma.rounding;
-                assert!(folga_meio < 0.015, "há espaço sob o meio da pá: {folga_meio}");
-            }
+            let mut menor_folga_asa = f64::INFINITY;
             for sx in [-1.0, 1.0] {
                 for sy in [-1.0, 1.0] {
                     for sz in [-1.0, 1.0] {
                         let local = DVec3::new(sx * forma.half_extents.x, sy * forma.half_extents.y, sz * forma.half_extents.z);
                         let p = forma.center + forma.rotation.mul_vec3(local);
                         let folga = config.camara.perfil_frontal.raio_em(p.z) - p.x.hypot(p.y) - forma.rounding;
-                        assert!(folga > 0.001, "a pá atravessa a parede");
+                        assert!(folga > 0.001, "a pá atravessa a parede: folga={folga:.4}");
+                        menor_folga_asa = menor_folga_asa.min(folga);
                         if forma.name == "asa" {
-                            assert!(folga < 0.015, "há espaço demais sob a pá: {folga}");
+                            assert!(folga < folga_max_asa, "há espaço demais sob a pá: {folga}");
                         }
                         assert!(p.z + forma.rounding < m.frente_z - 0.005, "a pá encosta na janela");
                     }
                 }
+            }
+            if forma.name == "asa" {
+                assert!(menor_folga_asa < 0.012, "borda de ataque longe demais da parede: {menor_folga_asa}");
             }
         }
         // As pás ficam rentes à parede (a bola encosta na face, não na beira) e longe da haste que
@@ -1440,7 +1552,7 @@ mod tests {
         assert!(tras_asa > z_tubos + r_tubo + 0.008, "pás das hastes passam sob os tubos: tras={tras_asa:.3}, frente_tubo={:.3}", z_tubos + r_tubo);
         let vao_central = tras_asa - frente_roda;
         assert!(vao_central > 2.0 * bola && vao_central < 4.0 * bola, "vão livre entre pás ({vao_central:.3} m) fora da faixa para abrigar o furo sem sobreposição");
-        assert!(frente_asa < m.frente_z - 0.030, "pás das hastes próximas demais da boca: frente={frente_asa:.3}, boca={:.3}", m.frente_z);
+        assert!(frente_asa < m.frente_z - 0.010, "pás das hastes próximas demais da boca: frente={frente_asa:.3}, boca={:.3}", m.frente_z);
         println!(
             "pás: folga na parede de {:.1} a {:.1} mm; distância mínima à haste {:.1} mm",
             menor_folga * 1e3,
