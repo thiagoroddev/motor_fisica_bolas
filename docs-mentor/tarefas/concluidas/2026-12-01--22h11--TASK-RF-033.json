@@ -1,0 +1,205 @@
+{
+  "id": "TASK-RF-033",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Acabamento 2 · Cenário compacto de estúdio/palco de TV em glTF portátil (--sorteio)",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "M"
+  },
+  "depende_de": [
+    "TASK-RF-032"
+  ],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "RF-7",
+  "requisitos": [
+    "RF-7"
+  ],
+  "sem_requisito_motivo": null,
+  "criada_em": "01/12/26 21:48",
+  "iniciada_em": "01/12/26 21:49",
+  "commit_base": "83e15f7c42e66a42030eb665c9f6ff56d5207397",
+  "concluida_em": "01/12/26 22:11",
+  "plano": {
+    "muda": [
+      "ferramentas/blender/gerar_estudio_tv.py - gerador procedural em Blender da sala compacta 360° de estúdio/palco de TV em glTF 2.0 PBR portátil",
+      "assets/sorteio/* - cenário portátil exportado assets/sorteio/estudio_tv.glb (156 objetos, 21.206 faces, 1,41 MB, textura LED 1024x512 embutida)",
+      "src/sorteio/mod.rs - carrega estudio_tv.glb no lugar do plano provisório, instala iluminação interna de palco de TV (3 SpotLights de treliça + 3 PointLights de banho), limita órbita dentro da sala, adiciona preset [F4] Palco e teste unitário do GLB",
+      "docs-mentor/rascunhos/planejamentos/2026-12-01--acabamentos-estudio-tv-e-portabilidade-multi-engine.md - marca Etapa 2 (TASK-RF-033) concluída"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Cenário compacto fechado 360° de estúdio/palco de TV (sem cidade ao fundo) exportado em glTF 2.0 PBR portátil (assets/sorteio/estudio_tv.glb) pronto para reaproveitamento multi-engine",
+        "teste": "src/sorteio/mod.rs > estudio_tv_glb_existe_e_e_valido"
+      },
+      {
+        "texto": "Pódio central encostado exatamente em Y = 0,000 m sob o pedestal do globo, 3 arcos cenográficos sem penetrar no telão curvo e iluminação interna de palco preservando a fidelidade das cores das 60 bolas e alto FPS (>= 60 FPS)",
+        "teste": "nao se aplica: verificacao visual multi-angulo em --release ([F1], [F2], [F3], [F4]) com telemetria [F9] medindo 117-120 FPS"
+      },
+      {
+        "texto": "Nenhuma regressão na física (src/physics/ intocado) e suíte completa + clippy + build release verdes",
+        "teste": "cargo clippy -- -D warnings && cargo test --quiet && cargo build --release"
+      }
+    ],
+    "pedido_original": "a iluminação é só ficar igual de tv, palco de show, palco de entretenimento de tv, veja referencia na net. sala pequena no tamanho do chão atual. usa sua criatividade e capadade de criar cenarios. aprovado",
+    "solucao_sugerida": "Criar cenário compacto de estúdio/palco de TV no tamanho do chão atual com iluminação de palco de show/entretenimento, sem cidade ao fundo, mantendo portabilidade multi-engine em glTF 2.0.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Modelar o cenário em primitivas Bevy puras via código Rust (Mesh3d / StandardMaterial)",
+        "pegaria_o_caso": "Renderizaria no Bevy, mas quebraria o requisito explícito de portabilidade multi-engine (Godot, Unreal, Unity, WebGPU) para benchmark comparativo.",
+        "custo": "Médio, porém retrabalho total ao migrar para cada outra engine."
+      },
+      {
+        "pratica": "Asset-First: gerador procedural determinístico em Blender exportando glTF 2.0 PBR autossuficiente (.glb com textura embutida)",
+        "pegaria_o_caso": "Sim: importa 1:1 no Bevy, Godot, Unreal, Unity e WebGPU com geometria, materiais PBR, clearcoat, emissivos e textura do telão em um único arquivo portátil de 1,4 MB.",
+        "custo": "Baixo e 100% reproduzível via script Python no Blender."
+      }
+    ],
+    "problema_canonico": "Broadcast stage set design & portable Asset-First glTF 2.0 PBR scene authoring",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar: usar luzes internas (SpotLights a partir da treliça em Y = 3,25 m) em vez de DirectionalLights externas evita que o forro fechado da sala bloqueie as sombras do globo.",
+      "o_que_preocupa": "Equilibrar brilho de estúdio de TV claro com Bloom sutil sem lavar a cúpula de acrílico nem distorcer a cor das 10 faixas das bolas de borracha; mitigado mantendo luz neutra no globo e banho colorido apenas atrás do pódio.",
+      "o_que_existe_pronto_80_porcento": "Pipeline glTF 2.0 nativo do Blender 5.3 + Bevy PBR (SpotLight, PointLight, GeneratedEnvironmentMapLight, ACES, Bloom)."
+    },
+    "impacto": "Apenas apresentação visual do modo --sorteio (ferramentas/blender/gerar_estudio_tv.py, assets/sorteio/estudio_tv.glb, src/sorteio/mod.rs). Zero impacto em src/physics/.",
+    "riscos": [
+      "Sombras bloqueadas pelo forro fechado da sala se usadas DirectionalLights externas (resolvido com SpotLights internos na treliça).",
+      "Normais invertidas ou sombreamento suave em arestas vivas de cilindros/arcos (resolvido com bmesh recalc_face_normals e EdgeSplit 35°).",
+      "Câmera atravessando paredes ou teto ao afastar o zoom (resolvido com clamp cilíndrico R <= 4,90 m e Y em [0,08, 3,65] m)."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram uma sala compacta de estúdio/palco de entretenimento de TV no tamanho do chão atual com portabilidade multi-engine; proponho 1 gerador procedural Blender exportando 1 arquivo .glb portátil (1,4 MB) + ajuste local de iluminação e limites de câmera em src/sorteio/mod.rs, sem novas crates e sem tocar na física.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "automatizado e manual",
+      "porque_nao_automatizado": "Estética de cenário de palco de TV, equilíbrio de exposição ACES/Bloom, ausência de penetração visual entre arcos/telão e contraste das bolas exigem inspeção visual em --release.",
+      "roteiro": [
+        "Rodar cargo run --release -- --sorteio",
+        "Alternar [F4] palco amplo, [F1] 3/4, [F3] frontal e [F2] macro na catraca",
+        "Orbitar 360° e testar zoom máximo conferindo limites internos e FPS no painel [F9]"
+      ],
+      "artefato": "docs-mentor/rascunhos/planejamentos/2026-12-01--acabamentos-estudio-tv-e-portabilidade-multi-engine.md",
+      "casos": null
+    },
+    "composicao": null
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 10.97s",
+      "executado_em": "01/12/26 22:04",
+      "commit_execucao": "83e15f7c42e66a42030eb665c9f6ff56d5207397",
+      "arvore_hash": "74c989f481936b83c4f93bc8de5bc3f1392dabe9",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-033-tipos-1796173442091.log",
+      "chave_cache": "c5b9e1ac6fc49b5b9458162b8d0ce04d627c982597bcaf0dad56092e25e729a0",
+      "digest_insumos": "74c989f481936b83c4f93bc8de5bc3f1392dabe9",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.28s",
+      "executado_em": "01/12/26 22:04",
+      "commit_execucao": "83e15f7c42e66a42030eb665c9f6ff56d5207397",
+      "arvore_hash": "74c989f481936b83c4f93bc8de5bc3f1392dabe9",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-033-lint-1796173444816.log",
+      "chave_cache": "9edc9ca4ba3d47d0825f7f0f5280223280fffb71d60e05ec0efaf2d94292b9b2",
+      "digest_insumos": "74c989f481936b83c4f93bc8de5bc3f1392dabe9",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 199 tests\ntest biomecanica::flight::tests::aerodinamica_aplica_arrasto_e_magnus_com_decaimento ... ok\ntest biomecanica::flight::tests::reinicio_restaura_rig_e_voo_aerodinamico ... ok\n... [199 linhas omitidas] ...\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 1.54s\n     Running unittests src/main.rs (../../repo-outros-ubuntu/Engines/bevy/target/debug/deps/sala_bolas-1696a7da5caf8c33)",
+      "executado_em": "01/12/26 22:04",
+      "commit_execucao": "83e15f7c42e66a42030eb665c9f6ff56d5207397",
+      "arvore_hash": "74c989f481936b83c4f93bc8de5bc3f1392dabe9",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-033-testes-1796173478751.log",
+      "chave_cache": "7c4fb87b1b0b48898b9e8b7904f484fa0456c3763512794684852f39d8e4b641",
+      "digest_insumos": "74c989f481936b83c4f93bc8de5bc3f1392dabe9",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 20.73s",
+      "executado_em": "01/12/26 22:05",
+      "commit_execucao": "83e15f7c42e66a42030eb665c9f6ff56d5207397",
+      "arvore_hash": "74c989f481936b83c4f93bc8de5bc3f1392dabe9",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-033-build-1796173501918.log",
+      "chave_cache": "1ad6d40c99408fe411efb3bfebe335cfcd78d03ad1e4c4d1d2dc7541274e4cf8",
+      "digest_insumos": "74c989f481936b83c4f93bc8de5bc3f1392dabe9",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Aprovado pelo mantenedor apos validacao visual multi-angulo ([F1]/[F2]/[F3]/[F4]) a 117-120 FPS.",
+      "executado_em": "01/12/26 22:07",
+      "commit_execucao": "83e15f7c42e66a42030eb665c9f6ff56d5207397",
+      "arvore_hash": "369e799171824c28d82fa552af16a6231dcec023",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "01/12/26 22:07",
+  "validacao_motivo": "Aprovado pelo mantenedor apos validacao visual multi-angulo ([F1]/[F2]/[F3]/[F4]) a 117-120 FPS.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-01--22h11--TASK-RF-033--estudo-humano.md",
+  "memoria_operacional": {
+    "resultado": "Cenário compacto 360° de estúdio/palco de TV exportado em glTF 2.0 portátil (assets/sorteio/estudio_tv.glb, 1,41 MB, textura LED 1024×512 embutida), iluminação interna de palco na treliça + duplo banho quente/ciano, preset [F4] Palco e limites internos de câmera em src/sorteio/mod.rs, mantendo 117–120 FPS em --release, 195/195 testes verdes e src/physics/ intocado.",
+    "aprendizados": [
+      "Cenário de estúdio fechado 360° deve usar luzes internas (SpotLight a partir da treliça) para evitar sombra do forro bloqueando a cena.",
+      "Em Bevy 0.20, SpotLight e PointLight usam shadow_maps_enabled em vez de shadows_enabled.",
+      "Aplicar EdgeSplit (35°) e bmesh.ops.recalc_face_normals no Blender ao exportar cilindros e arcos procedurais para glTF 2.0 elimina sombreamento escuro em tampas planas e faces invertidas.",
+      "Arcos planos atrás do globo devem obedecer hypot(raio_x, z) < raio_telao para nunca cruzar o telão cilíndrico nas extremidades."
+    ],
+    "limites_conhecidos": [
+      "Placar televisivo na HUD (Etapa 3) e música de fundo/efeitos sonoros (Etapa 4) permanecem fora deste escopo para as próximas fatias."
+    ]
+  }
+}

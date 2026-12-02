@@ -155,6 +155,11 @@ impl MetricasPerf {
 
 /// Modelo 3D único do globo, preparado por `ferramentas/blender/preparar_globo_th.py`.
 const MODELO_GLOBO: &str = "sorteio/globo_stresa_th.glb";
+/// Cenário compacto de estúdio/palco de TV portátil em glTF 2.0 (`ferramentas/blender/gerar_estudio_tv.py`).
+const MODELO_ESTUDIO: &str = "sorteio/estudio_tv.glb";
+/// Caminho em disco do cenário glTF para testes de integridade.
+#[cfg(test)]
+const ARQUIVO_MODELO_ESTUDIO: &str = "assets/sorteio/estudio_tv.glb";
 /// Mapa de ambiente HDRI equiretangular portátil do estúdio de TV claro.
 const ARQUIVO_ESTUDIO_IBL: &str = "assets/sorteio/estudio_tv_ibl.hdr";
 /// Resolução por face do cubemap gerado a partir do `.hdr` para `GeneratedEnvironmentMapLight`.
@@ -726,18 +731,10 @@ fn montar_cena(
         Transform::IDENTITY,
     ));
 
-    // Piso claro-médio acetinado de estúdio (provisório até a Etapa 2 da sala de TV).
+    // Sala compacta de estúdio/palco de TV em glTF 2.0 portátil (pódio encostado em Y = 0,000 m).
     commands.spawn((
-        Mesh3d(meshes.add(Plane3d::default().mesh().size(14.0, 14.0))),
-        MeshMaterial3d(materials.add(StandardMaterial {
-            base_color: Color::srgb(0.58, 0.60, 0.63),
-            perceptual_roughness: 0.42,
-            clearcoat: 0.18,
-            clearcoat_perceptual_roughness: 0.24,
-            reflectance: 0.48,
-            ..default()
-        })),
-        Transform::from_xyz(0.0, -0.02, 0.0),
+        WorldAssetRoot(asset_server.load(GltfAssetLabel::Scene(0).from_asset(MODELO_ESTUDIO))),
+        Transform::IDENTITY,
     ));
 
     // Cores por final e seis marcações de dado em borracha natural maciça fosca-aveludada (sem verniz).
@@ -760,39 +757,91 @@ fn montar_cena(
         ));
     }
 
-    // Iluminação de estúdio claro de 3 pontos (Key quente + Fill frio suave + Rim para acrílico/metal).
+    // Iluminação real de palco/estúdio de TV a partir da treliça interna (Y ≈ 3,25 m),
+    // evitando sombras bloqueadas pelo forro fechado da sala e criando pools de luz de show.
     let foco_luz = Vec3::new(0.0, centro.y, centro.z);
+    // 1. Key principal (holofote frontal-esquerdo na treliça, único com shadow map para manter 100+ FPS)
     commands.spawn((
-        DirectionalLight {
-            color: Color::srgb(1.0, 0.97, 0.92),
-            illuminance: 5_200.0,
+        SpotLight {
+            color: Color::srgb(1.0, 0.97, 0.93),
+            intensity: 680_000.0,
+            range: 14.0,
+            radius: 0.18,
             shadow_maps_enabled: true,
+            inner_angle: 0.42,
+            outer_angle: 0.98,
             ..default()
         },
-        Transform::from_xyz(-2.8, 4.8, 3.8).looking_at(foco_luz, Vec3::Y),
+        Transform::from_xyz(-1.95, 3.22, 2.05).looking_at(foco_luz, Vec3::Y),
     ));
+    // 2. Fill frontal-direito (luz fria limpa de estúdio de TV para sombras abertas e legibilidade)
     commands.spawn((
-        DirectionalLight {
-            color: Color::srgb(0.86, 0.93, 1.0),
-            illuminance: 1_500.0,
+        SpotLight {
+            color: Color::srgb(0.90, 0.96, 1.0),
+            intensity: 340_000.0,
+            range: 14.0,
+            radius: 0.24,
+            shadow_maps_enabled: false,
+            inner_angle: 0.50,
+            outer_angle: 1.12,
+            ..default()
+        },
+        Transform::from_xyz(2.10, 3.18, 1.95).looking_at(foco_luz, Vec3::Y),
+    ));
+    // 3. Rim / contra-luz traseira na treliça (destaca aro metálico, cúpula de acrílico e tubos)
+    commands.spawn((
+        SpotLight {
+            color: Color::srgb(0.96, 0.99, 1.0),
+            intensity: 440_000.0,
+            range: 13.0,
+            radius: 0.16,
+            shadow_maps_enabled: false,
+            inner_angle: 0.40,
+            outer_angle: 1.02,
+            ..default()
+        },
+        Transform::from_xyz(0.25, 3.24, -2.35).looking_at(foco_luz, Vec3::Y),
+    ));
+    // 4. Wash amplo de softbox no teto (ilumina toda a sala compacta de estúdio de TV claro)
+    commands.spawn((
+        PointLight {
+            color: Color::srgb(0.97, 0.98, 1.0),
+            intensity: 260_000.0,
+            range: 14.0,
+            radius: 0.85,
             shadow_maps_enabled: false,
             ..default()
         },
-        Transform::from_xyz(3.2, 2.8, 2.6).looking_at(foco_luz, Vec3::Y),
+        Transform::from_xyz(0.0, 3.45, 0.85),
     ));
+    // 5. Duplo banho cenográfico de palco de TV nos arcos e piso atrás do pódio (quente à esquerda + ciano à direita)
     commands.spawn((
-        DirectionalLight {
-            color: Color::srgb(0.95, 0.98, 1.0),
-            illuminance: 2_600.0,
+        PointLight {
+            color: Color::srgb(1.0, 0.84, 0.58),
+            intensity: 170_000.0,
+            range: 10.5,
+            radius: 0.45,
             shadow_maps_enabled: false,
             ..default()
         },
-        Transform::from_xyz(0.4, 4.2, -3.5).looking_at(foco_luz, Vec3::Y),
+        Transform::from_xyz(-2.45, 1.45, -3.20),
+    ));
+    commands.spawn((
+        PointLight {
+            color: Color::srgb(0.45, 0.82, 1.0),
+            intensity: 170_000.0,
+            range: 10.5,
+            radius: 0.45,
+            shadow_maps_enabled: false,
+            ..default()
+        },
+        Transform::from_xyz(2.45, 1.45, -3.20),
     ));
     let cubemap_ibl = imagens.add(carregar_cubemap_estudio_hdr(ARQUIVO_ESTUDIO_IBL));
     let (alvo, yaw, pitch, distancia) = match foco.as_deref() {
         Some(FocoInicial { preset: 2, distancia }) => (Vec3::new(0.0, 0.80, 0.14), 1.48, 0.06, distancia.unwrap_or(0.72)),
         Some(FocoInicial { preset: 3, distancia }) => (Vec3::new(0.0, 1.05, 0.05), 0.0, 0.04, distancia.unwrap_or(2.10)),
+        Some(FocoInicial { preset: 4, distancia }) => (Vec3::new(0.0, 1.12, -0.30), -0.26, 0.10, distancia.unwrap_or(3.85)),
         Some(FocoInicial { distancia, .. }) => (Vec3::new(0.0, 0.98, 0.05), -0.38, 0.10, distancia.unwrap_or(2.15)),
         None => (Vec3::new(0.0, 0.98, 0.05), -0.35, 0.10, 2.15),
     };
@@ -801,10 +850,10 @@ fn montar_cena(
         Hdr,
         Tonemapping::AcesFitted,
         Bloom {
-            intensity: 0.06,
-            low_frequency_boost: 0.30,
+            intensity: 0.08,
+            low_frequency_boost: 0.35,
             prefilter: BloomPrefilter {
-                threshold: 1.55,
+                threshold: 1.35,
                 threshold_softness: 0.35,
             },
             ..default()
@@ -812,7 +861,7 @@ fn montar_cena(
         Msaa::Sample4,
         GeneratedEnvironmentMapLight {
             environment_map: cubemap_ibl,
-            intensity: 420.0,
+            intensity: 400.0,
             ..default()
         },
         OrbitaGlobo {
@@ -1049,6 +1098,7 @@ fn orbitar_camera(
     // [F1]: Visão três quartos do globo (padrão)
     // [F2] / [F]: Foco macro lateral na catraca, calha e pino-trava
     // [F3]: Vista frontal
+    // [F4]: Plano aberto do palco de TV
     if keys.just_pressed(KeyCode::F1) {
         orbita.alvo = Vec3::new(0.0, 0.98, 0.05);
         orbita.yaw = -0.35;
@@ -1066,6 +1116,12 @@ fn orbitar_camera(
         orbita.yaw = 0.0;
         orbita.pitch = 0.04;
         orbita.distancia = 2.10;
+    }
+    if keys.just_pressed(KeyCode::F4) {
+        orbita.alvo = Vec3::new(0.0, 1.12, -0.30);
+        orbita.yaw = -0.26;
+        orbita.pitch = 0.10;
+        orbita.distancia = 3.85;
     }
 
     // Órbita com botão direito do mouse ou teclas A/D
@@ -1103,14 +1159,23 @@ fn orbitar_camera(
     }
 
     if roda.delta.y != 0.0 {
-        orbita.distancia = (orbita.distancia * (1.0 - 0.1 * roda.delta.y)).clamp(0.4, 6.0);
+        orbita.distancia = (orbita.distancia * (1.0 - 0.1 * roda.delta.y)).clamp(0.40, 4.90);
     }
     let direcao = Vec3::new(
         orbita.yaw.sin() * orbita.pitch.cos(),
         orbita.pitch.sin(),
         orbita.yaw.cos() * orbita.pitch.cos(),
     );
-    *transform = Transform::from_translation(orbita.alvo + direcao * orbita.distancia).looking_at(orbita.alvo, Vec3::Y);
+    // Mantém a câmera dentro do estúdio compacto (raio útil 4,90 m, piso -0,20 m, teto 4,10 m).
+    let mut pos = orbita.alvo + direcao * orbita.distancia;
+    let raio_xz = pos.x.hypot(pos.z);
+    if raio_xz > 4.90 {
+        let escala = 4.90 / raio_xz;
+        pos.x *= escala;
+        pos.z *= escala;
+    }
+    pos.y = pos.y.clamp(0.08, 3.65);
+    *transform = Transform::from_translation(pos).looking_at(orbita.alvo, Vec3::Y);
 }
 
 fn atualizar_metricas_frame(time_real: Res<Time<Real>>, mut estado: ResMut<EstadoSorteio>) {
@@ -1144,7 +1209,7 @@ fn atualizar_hud(
          Bolas: {}   ·   acima do centro: {:.0}%   ·   fora da câmara: {}   ·   pares em contato: {}\n\
          Energia cinética: {:.3} J   ·   física (0,5 s): {:.2} ms por passo de {:.2} ms   ·   semente {}\n\
          [ESPAÇO] iniciar   [P] pausa   [C] câmera lenta   [R] reinicia   [F8] colisores   [F9] desempenho   [X/F10] HUD\n\
-         [F1] Globo 3/4   [F2/F] Macro Catraca   [F3] Frontal   [Setas/Botão Meio] Pan   [A/D/Dir] Órbita   Roda: Zoom",
+         [F1] Globo 3/4   [F2/F] Macro Catraca   [F3] Frontal   [F4] Palco   [Setas/Botão Meio] Pan   [A/D/Dir] Órbita   Roda: Zoom",
         estado.globo.estado().map_or("sem ciclo", |e| e.rotulo()),
         estado.globo.numeros_sorteados(),
         estado.rpm_calota,
@@ -1316,5 +1381,12 @@ mod tests {
             cubemap.texture_view_descriptor.as_ref().and_then(|v| v.dimension),
             Some(TextureViewDimension::Cube)
         );
+    }
+
+    #[test]
+    fn estudio_tv_glb_existe_e_e_valido() {
+        let bytes = std::fs::read(ARQUIVO_MODELO_ESTUDIO).expect("estudio_tv.glb ausente");
+        assert!(bytes.len() > 100_000, "estudio_tv.glb pequeno demais: {} bytes", bytes.len());
+        assert_eq!(&bytes[..4], b"glTF", "cabeçalho binário glTF 2.0 inválido");
     }
 }
