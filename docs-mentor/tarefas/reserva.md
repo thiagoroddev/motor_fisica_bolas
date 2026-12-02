@@ -15,5 +15,4 @@
 | `TASK-RF-023` | Simulador de sorteio de alta fidelidade com globo giratório e bolas de borracha maciça | epico, 2 fatias | RF | importante | G/G | RF-7 |
 | `TASK-RF-028` | Calibração do contato da bola de sorteio com outras bolas e com o globo | 5/8 de TASK-RF-023 | RF | importante | M/M | RF-7 |
 | `TASK-RF-030` | Demonstrações do sorteio: efeito borboleta, repetição por semente e bola alterada | 7/8 de TASK-RF-023 | RF | importante | M/M | RF-7 |
-| `TASK-RF-038` | ACES Fitted padrao, LEDs sincronizados, UI publica limpa e mapa de atalhos | - | RF | importante | M/M | RF-7 |
 | `TASK-RF-039` | Multiplicacao de globos (1 a 6 em linha reta) para estresse 240 Hz e auditoria de aleatoriedade | - | RF | importante | M/G | RF-7 |

@@ -6,10 +6,11 @@
 //! `ferramentas/blender/preparar_globo_th.py`.
 //!
 //! Passo fixo de 240 Hz com 4 subpassos, como os outros modos. Teclas:
-//! - `Espaço` inicia o sorteio; `P` pausa, `C` câmera lenta (0,25×), `R` reinicia;
-//! - `1`/`2` diminuem e aumentam o rpm nominal da roda, `3`/`4` o do agitador;
-//! - `F9` liga/desliga o painel de FPS e desempenho; `X` ou `F10` oculta/exibe toda a HUD;
-//! - botão direito arrastado ou `A`/`D` giram a câmera; a roda do mouse aproxima.
+//! - Sorteio: `Espaço` inicia, `P` pausa, `C` câmera lenta (0,25×), `R` reinicia;
+//! - Interface: `H` oculta/restaura TODA a UI, `G` gráficos, `T` claro/escuro, `F` FPS, `I` info técnica,
+//!   `B` placar, `V` prévia CAM 2, `M` mudo (`-`/`+` volume);
+//! - Câmera: `F1..F4` presets, botão direito ou `A`/`D` órbita, botão meio ou setas pan, roda zoom;
+//! - Debug/rotores: `F8` colisores, `[`/`]` rpm roda, `;`/`'` rpm hastes (`1..6` livres para multi-globo).
 //!
 //! As bolas começam nos tubos e o ciclo de sorteio é iniciado pelo operador.
 
@@ -318,9 +319,11 @@ struct EstadoSorteio {
     escala_tempo: f64,
     rpm_calota: f64,
     rpm_agitador: f64,
-    /// Exibe toda a HUD (`[X]` ou `[F10]`).
-    mostrar_hud: bool,
-    /// Exibe o painel de FPS e desempenho (`[F9]`).
+    /// Oculta TODA a interface (`[H]` ou `[F10]`): barra superior, painel `[G]`, FPS, Info, placar e `CAM 2`.
+    pub(super) ocultar_toda_ui: bool,
+    /// Exibe o cartão de informações técnicas e guia completo de atalhos (`[I]`, oculto por padrão no modo público).
+    mostrar_info: bool,
+    /// Exibe o cartão compacto de FPS e desempenho (`[F]` ou `[F9]`).
     mostrar_perf: bool,
     /// Exibe os colisores analíticos reais em wireframe 3D (`[F8]`).
     mostrar_colisores: bool,
@@ -346,7 +349,8 @@ impl EstadoSorteio {
             escala_tempo: 1.0,
             rpm_calota,
             rpm_agitador,
-            mostrar_hud: true,
+            ocultar_toda_ui: false,
+            mostrar_info: false,
             mostrar_perf: true,
             mostrar_colisores: false,
             anterior,
@@ -584,7 +588,13 @@ enum TipoPecaMovel {
 }
 
 #[derive(Component)]
-struct HudSorteio;
+struct BarraSuperiorPublica;
+
+#[derive(Component)]
+struct HudInfoTecnica;
+
+#[derive(Component)]
+struct HudInfoTecnicaTexto;
 
 #[derive(Component)]
 struct HudDesempenho;
@@ -665,9 +675,10 @@ pub fn run() {
     });
     let iniciar_auto = args.iter().any(|a| a == "--iniciar");
     let mostrar_colisores = args.iter().any(|a| a == "--colisores");
-    let sem_hud = args.iter().any(|a| a == "--sem-hud");
+    let sem_hud = args.iter().any(|a| a == "--sem-hud" || a == "--sem-ui");
     let sem_audio = args.iter().any(|a| a == "--sem-audio");
     let sem_painel = args.iter().any(|a| a == "--sem-painel");
+    let mostrar_info = args.iter().any(|a| a == "--info");
     let stress_graficos = args.iter().any(|a| a == "--stress-graficos");
     let mut config_grafica = graficos_ui::ConfigGrafica::default();
     if sem_painel {
@@ -688,9 +699,24 @@ pub fn run() {
             config_grafica.aplicar_preset(graficos_ui::PresetGrafico::Equilibrado);
         }
     }
+    if let Some(i) = args.iter().position(|a| a == "--led")
+        && let Some(valor) = args.get(i + 1)
+    {
+        config_grafica.cor_led_primaria = match valor.to_ascii_lowercase().as_str() {
+            "ouro" => graficos_ui::CorLed::Ouro,
+            "magenta" => graficos_ui::CorLed::Magenta,
+            "esmeralda" => graficos_ui::CorLed::Esmeralda,
+            "azul" => graficos_ui::CorLed::AzulRoyal,
+            "vermelho" => graficos_ui::CorLed::Vermelho,
+            "branco" => graficos_ui::CorLed::Branco,
+            _ => graficos_ui::CorLed::Ciano,
+        };
+        config_grafica.marcar_sujo();
+    }
     let mut estado_inicial = EstadoSorteio::novo(2026);
     estado_inicial.mostrar_colisores = mostrar_colisores;
-    estado_inicial.mostrar_hud = !sem_hud;
+    estado_inicial.ocultar_toda_ui = sem_hud;
+    estado_inicial.mostrar_info = mostrar_info;
     if iniciar_auto && let Some(ciclo) = estado_inicial.globo.ciclo.as_mut() {
         ciclo.iniciar();
     }
@@ -837,7 +863,7 @@ fn montar_cena(
         IsDefaultUiCamera,
         graficos_ui::CameraPrincipalSorteio,
         Hdr,
-        Tonemapping::AgX,
+        Tonemapping::AcesFitted,
         Bloom {
             intensity: 0.14,
             low_frequency_boost: 0.50,
@@ -862,35 +888,97 @@ fn montar_cena(
         Transform::default(),
     ));
     let fonte_hud = asset_server.load("fonts/NotoSans-Regular.ttf");
-    commands.spawn((
-        Text::new(""),
-        TextFont {
-            // A fonte padrão não tem acentos; a Noto Sans do projeto tem.
-            font: fonte_hud.clone().into(),
-            font_size: 14.5.into(),
-            ..default()
-        },
-        TextColor(Color::srgb(0.95, 0.96, 1.0)),
-        BackgroundColor(Color::srgba(0.06, 0.08, 0.12, 0.72)),
-        Node {
-            position_type: PositionType::Absolute,
-            top: Val::Px(10.0),
-            left: Val::Px(12.0),
-            padding: UiRect::axes(Val::Px(12.0), Val::Px(8.0)),
-            ..default()
-        },
-        HudSorteio,
-    ));
+
+    // 1. Barra superior pública compacta e centralizada (nunca encosta nos painéis laterais)
     commands
         .spawn((
             Node {
                 position_type: PositionType::Absolute,
-                top: Val::Px(10.0),
-                right: Val::Px(12.0),
-                padding: UiRect::axes(Val::Px(12.0), Val::Px(8.0)),
+                top: Val::Px(12.0),
+                left: Val::Px(0.0),
+                right: Val::Px(0.0),
+                justify_content: JustifyContent::Center,
+                align_items: AlignItems::Center,
                 ..default()
             },
-            BackgroundColor(Color::srgba(0.06, 0.08, 0.12, 0.78)),
+            BarraSuperiorPublica,
+        ))
+        .with_children(|wrap| {
+            wrap.spawn((
+                Node {
+                    height: Val::Px(36.0),
+                    padding: UiRect::axes(Val::Px(18.0), Val::Px(0.0)),
+                    justify_content: JustifyContent::Center,
+                    align_items: AlignItems::Center,
+                    border_radius: BorderRadius::all(Val::Px(10.0)),
+                    border: UiRect::all(Val::Px(1.0)),
+                    ..default()
+                },
+                BackgroundColor(Color::srgba(0.04, 0.06, 0.11, 0.86)),
+                BorderColor::all(Color::srgba(0.86, 0.72, 0.44, 0.42)),
+            ))
+            .with_children(|pill| {
+                pill.spawn((
+                    Text::new(
+                        "SORTEIO · STRESA   |   [ESPAÇO] Iniciar   [P] Pausa   [R] Reiniciar   ·   \
+                         [G] Gráficos   [T] Claro/Escuro   [F] FPS   [I] Info   [H] Ocultar UI",
+                    ),
+                    TextFont {
+                        font: fonte_hud.clone().into(),
+                        font_size: 12.5.into(),
+                        ..default()
+                    },
+                    TextColor(Color::srgb(0.94, 0.96, 1.0)),
+                ));
+            });
+        });
+
+    // 2. Cartão de informações técnicas e mapa completo de teclas (`[I]`, oculto por padrão)
+    commands
+        .spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                top: Val::Px(64.0),
+                left: Val::Px(318.0),
+                width: Val::Px(404.0),
+                padding: UiRect::axes(Val::Px(14.0), Val::Px(10.0)),
+                border_radius: BorderRadius::all(Val::Px(12.0)),
+                border: UiRect::all(Val::Px(1.0)),
+                ..default()
+            },
+            BackgroundColor(Color::srgba(0.04, 0.06, 0.11, 0.90)),
+            BorderColor::all(Color::srgba(0.32, 0.44, 0.62, 0.48)),
+            Visibility::Hidden,
+            HudInfoTecnica,
+        ))
+        .with_children(|pai| {
+            pai.spawn((
+                Text::new(""),
+                TextFont {
+                    font: fonte_hud.clone().into(),
+                    font_size: 12.5.into(),
+                    ..default()
+                },
+                TextColor(Color::srgb(0.92, 0.95, 1.0)),
+                HudInfoTecnicaTexto,
+            ));
+        });
+
+    // 3. Cartão compacto de desempenho (`[F]` / `[F9]`, acima do monitor `CAM 2` sem colisão)
+    commands
+        .spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                top: Val::Px(64.0),
+                right: Val::Px(16.0),
+                width: Val::Px(320.0),
+                padding: UiRect::axes(Val::Px(14.0), Val::Px(10.0)),
+                border_radius: BorderRadius::all(Val::Px(12.0)),
+                border: UiRect::all(Val::Px(1.0)),
+                ..default()
+            },
+            BackgroundColor(Color::srgba(0.04, 0.06, 0.11, 0.86)),
+            BorderColor::all(Color::srgba(0.30, 0.42, 0.60, 0.45)),
             HudDesempenho,
         ))
         .with_children(|pai| {
@@ -898,7 +986,7 @@ fn montar_cena(
                 Text::new(""),
                 TextFont {
                     font: fonte_hud.clone().into(),
-                    font_size: 13.5.into(),
+                    font_size: 12.5.into(),
                     ..default()
                 },
                 TextColor(Color::srgb(0.90, 0.96, 1.0)),
@@ -968,39 +1056,48 @@ fn teclas(
     if keys.just_pressed(KeyCode::Equal) || keys.just_pressed(KeyCode::NumpadAdd) {
         audio.ctrl.ajustar_volume(audio_sorteio::PASSO_VOLUME);
     }
-    if keys.just_pressed(KeyCode::F8) {
-        estado.mostrar_colisores = !estado.mostrar_colisores;
+    if keys.just_pressed(KeyCode::KeyH) || keys.just_pressed(KeyCode::F10) {
+        estado.ocultar_toda_ui = !estado.ocultar_toda_ui;
+        estado.perf.texto_sujo = true;
     }
-    if keys.just_pressed(KeyCode::F9) {
+    if keys.just_pressed(KeyCode::KeyI) {
+        estado.mostrar_info = !estado.mostrar_info;
+    }
+    if keys.just_pressed(KeyCode::KeyF) || keys.just_pressed(KeyCode::F9) {
         estado.mostrar_perf = !estado.mostrar_perf;
         estado.perf.texto_sujo = true;
     }
-    if keys.just_pressed(KeyCode::KeyX) || keys.just_pressed(KeyCode::F10) {
-        estado.mostrar_hud = !estado.mostrar_hud;
-        estado.perf.texto_sujo = true;
+    if keys.just_pressed(KeyCode::F8) {
+        estado.mostrar_colisores = !estado.mostrar_colisores;
     }
     if keys.just_pressed(KeyCode::KeyR) {
         let (pausado, escala) = (estado.pausado, estado.escala_tempo);
         let (rpm_calota, rpm_agitador) = (estado.rpm_calota, estado.rpm_agitador);
-        let (mostrar_hud, mostrar_perf, mostrar_colisores) =
-            (estado.mostrar_hud, estado.mostrar_perf, estado.mostrar_colisores);
+        let (ocultar_toda_ui, mostrar_info, mostrar_perf, mostrar_colisores) = (
+            estado.ocultar_toda_ui,
+            estado.mostrar_info,
+            estado.mostrar_perf,
+            estado.mostrar_colisores,
+        );
         let semente = estado.semente + 1;
         *estado = EstadoSorteio::novo(semente);
         estado.pausado = pausado;
         estado.escala_tempo = escala;
         estado.rpm_calota = rpm_calota;
         estado.rpm_agitador = rpm_agitador;
-        estado.mostrar_hud = mostrar_hud;
+        estado.ocultar_toda_ui = ocultar_toda_ui;
+        estado.mostrar_info = mostrar_info;
         estado.mostrar_perf = mostrar_perf;
         estado.mostrar_colisores = mostrar_colisores;
         estado.globo.definir_rpm(rpm_calota, rpm_agitador);
     }
+    // Ajuste fino de RPM em teclas dedicadas (liberando 1..6 para controle individual de globos na TASK-RF-039)
     let mut mudou = false;
     for (tecla, calota, agitador) in [
-        (KeyCode::Digit1, -PASSO_RPM, 0.0),
-        (KeyCode::Digit2, PASSO_RPM, 0.0),
-        (KeyCode::Digit3, 0.0, -PASSO_RPM),
-        (KeyCode::Digit4, 0.0, PASSO_RPM),
+        (KeyCode::BracketLeft, -PASSO_RPM, 0.0),
+        (KeyCode::BracketRight, PASSO_RPM, 0.0),
+        (KeyCode::Semicolon, 0.0, -PASSO_RPM),
+        (KeyCode::Quote, 0.0, PASSO_RPM),
     ] {
         if keys.just_pressed(tecla) {
             estado.rpm_calota = (estado.rpm_calota + calota).clamp(0.0, 120.0);
@@ -1114,18 +1211,14 @@ fn orbitar_camera(
     };
     let dt = time.delta_secs();
 
-    // Presets de foco de câmera:
-    // [F1]: Visão três quartos do globo (padrão)
-    // [F2] / [F]: Foco macro lateral na catraca, calha e pino-trava
-    // [F3]: Vista frontal
-    // [F4]: Plano aberto do palco de TV
+    // Presets de foco de câmera (`F1..F4` exclusivos — `[F]` alterna o cartão de FPS)
     if keys.just_pressed(KeyCode::F1) {
         orbita.alvo = Vec3::new(0.0, 0.98, 0.05);
         orbita.yaw = -0.35;
         orbita.pitch = 0.10;
         orbita.distancia = 2.15;
     }
-    if keys.just_pressed(KeyCode::F2) || keys.just_pressed(KeyCode::KeyF) {
+    if keys.just_pressed(KeyCode::F2) {
         orbita.alvo = Vec3::new(0.0, 0.80, 0.14);
         orbita.yaw = 1.40;
         orbita.pitch = 0.06;
@@ -1202,18 +1295,40 @@ fn atualizar_metricas_frame(time_real: Res<Time<Real>>, mut estado: ResMut<Estad
     estado.perf.registrar_frame(time_real.delta_secs_f64());
 }
 
+#[allow(clippy::type_complexity)]
 fn atualizar_hud(
     estado: Res<EstadoSorteio>,
     audio: Res<audio_sorteio::EstadoAudioSorteio>,
-    mut hud: Query<(&mut Text, &mut Visibility), With<HudSorteio>>,
+    graficos: Res<graficos_ui::ConfigGrafica>,
+    mut barra_topo: Query<&mut Visibility, (With<BarraSuperiorPublica>, Without<HudInfoTecnica>)>,
+    mut card_info: Query<(&mut Visibility, &mut Node), (With<HudInfoTecnica>, Without<BarraSuperiorPublica>)>,
+    mut txt_info: Query<&mut Text, With<HudInfoTecnicaTexto>>,
 ) {
-    let Ok((mut texto, mut vis)) = hud.single_mut() else {
-        return;
-    };
-    *vis = if estado.mostrar_hud { Visibility::Inherited } else { Visibility::Hidden };
-    if !estado.mostrar_hud {
+    if let Ok(mut vis) = barra_topo.single_mut() {
+        *vis = if !estado.ocultar_toda_ui {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        };
+    }
+    let mostrar_info = !estado.ocultar_toda_ui && estado.mostrar_info;
+    if let Ok((mut vis, mut node)) = card_info.single_mut() {
+        *vis = if mostrar_info {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        };
+        if mostrar_info {
+            // Reposiciona automaticamente à direita do painel `[G]` se aberto, ou à esquerda se fechado.
+            node.left = Val::Px(if graficos.painel_visivel { 318.0 } else { 16.0 });
+        }
+    }
+    if !mostrar_info {
         return;
     }
+    let Ok(mut texto) = txt_info.single_mut() else {
+        return;
+    };
     let t = estado.globo.telemetria();
     let passo_ms = 1e3 / FIXED_HZ;
     let velocidade = if estado.pausado {
@@ -1224,26 +1339,27 @@ fn atualizar_hud(
         "tempo real".to_string()
     };
     **texto = format!(
-        "Globo de sorteio · Stresa — {velocidade}\n\
-         {} · sorteadas: {:?}\n\
-         Roda de pás: {:.1} rpm nominal   ·   Hastes: {:.1} rpm nominal   [1/2] [3/4]\n\
-         Bolas: {}   ·   acima do centro: {:.0}%   ·   fora da câmara: {}   ·   pares em contato: {}\n\
-         Energia cinética: {:.3} J   ·   física (0,5 s): {:.2} ms por passo de {:.2} ms   ·   áudio: {}   ·   semente {}\n\
-         [ESPAÇO] iniciar   [P] pausa   [C] lenta   [R] reinicia   [G] gráficos   [T] claro/escuro   [M] mudo [-/+]   [B] placar   [V] CAM 2   [F8/F9/X] HUD\n\
-         [F1] Globo 3/4   [F2/F] Macro Catraca   [F3] Frontal   [F4] Palco   [Setas/Botão Meio] Pan   [A/D/Dir] Órbita   Roda: Zoom",
-        estado.globo.estado().map_or("sem ciclo", |e| e.rotulo()),
-        estado.globo.numeros_sorteados(),
+        "INFO TÉCNICA & ATALHOS [I]\n\
+         Estado: {} ({velocidade}) · Semente {}\n\
+         Rotores: roda {:.0} rpm · hastes {:.0} rpm  ([ / ] e ; / ')\n\
+         Bolas: {} · acima centro: {:.0}% · energia: {:.3} J\n\
+         Física: {:.2} / {:.2} ms · Áudio: {}  ([M] mudo · [-/+] vol)\n\n\
+         ATALHOS RÁPIDOS\n\
+         [ESPAÇO] Iniciar · [P] Pausa · [C] Lenta · [R] Reiniciar\n\
+         [H] Ocultar TODA UI · [G] Gráficos · [T] Claro/Escuro\n\
+         [F] FPS · [B] Placar · [V] Prévia CAM 2 · [F8] Colisores\n\
+         [F1] 3/4 · [F2] Catraca · [F3] Frontal · [F4] Palco\n\
+         Mouse Dir / A-D: Órbita · Meio / Setas: Pan · Roda: Zoom",
+        estado.globo.estado().map_or("aguardando", |e| e.rotulo()),
+        estado.semente,
         estado.rpm_calota,
         estado.rpm_agitador,
         estado.globo.scene.balls.len(),
         100.0 * t.fracao_acima_do_centro,
-        t.bolas_fora_da_camara,
-        t.pares_em_contato,
         t.energia_cinetica_j,
         estado.perf.cpu_media_ms,
         passo_ms,
         audio.ctrl.rotulo_hud(),
-        estado.semente,
     );
 }
 
@@ -1252,7 +1368,7 @@ fn atualizar_hud_desempenho(
     mut painel: Query<&mut Visibility, With<HudDesempenho>>,
     mut texto_q: Query<&mut Text, With<HudDesempenhoTexto>>,
 ) {
-    let visivel = estado.mostrar_hud && estado.mostrar_perf;
+    let visivel = !estado.ocultar_toda_ui && estado.mostrar_perf;
     if let Ok(mut vis) = painel.single_mut() {
         *vis = if visivel { Visibility::Inherited } else { Visibility::Hidden };
     }
@@ -1268,40 +1384,26 @@ fn atualizar_hud_desempenho(
     let subpassos = estado.globo.config.simulacao.subpassos.max(1);
     let stats = estado.globo.scene.last_stats;
     let ilhas_ativas = stats.ilhas.saturating_sub(stats.ilhas_dormindo);
-    let bolas_dormindo = estado.globo.scene.balls.iter().filter(|b| b.kin.is_sleeping).count();
-    let sono = if estado.globo.scene.allow_sleep { "ON" } else { "OFF" };
     let p = &estado.perf;
 
     **texto = format!(
-        "Desempenho [F9]  (atualiza a cada 0,5 s)\n\
+        "DESEMPENHO [F]\n\
          FPS: {:3.0}   |   1% low: {:3.0}   |   mín 5s: {:3.0}\n\
-         Frame: {:5.1} ms   (pior 5s: {:5.1} ms)\n\
-         Física: {:4.2} ms/passo   (pico 5s: {:4.2} / alvo {:.2} ms)\n\
-         Passos fixos/frame: {:.1}   (pico 5s: {}) · {:.0} Hz × {} sub\n\
-         Ilhas: {} ativas · {} dormindo ({} bolas dormindo)\n\
-         Contatos: {} pares · {} fronteiras · {} micro-passos\n\
-         Rotores (real): roda {:4.1} rpm · hastes {:4.1} rpm · sono {}",
+         Frame: {:4.1} ms  (pior 5s: {:4.1} ms)\n\
+         Física: {:4.2} / {:.2} ms  ({:.0} Hz × {} sub)\n\
+         Contatos: {} pares · {} ilhas  |  {:.0} rpm",
         p.fps,
         p.fps_1pct_low,
         if p.fps_min_5s.is_finite() { p.fps_min_5s } else { 0.0 },
         p.frame_ms,
         p.frame_pior_5s_ms,
         p.cpu_media_ms,
-        p.cpu_pico_5s_ms,
         passo_ms,
-        p.passos_media,
-        p.passos_pico_5s,
         FIXED_HZ,
         subpassos,
-        ilhas_ativas,
-        stats.ilhas_dormindo,
-        bolas_dormindo,
         stats.pares_em_contato,
-        stats.contatos_com_fronteiras,
-        stats.micro_passos,
+        ilhas_ativas,
         estado.globo.rpm_atual_roda(),
-        estado.globo.rpm_atual_agitador(),
-        sono,
     );
 }
 

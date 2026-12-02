@@ -62,37 +62,66 @@ impl TemaEstudio {
     }
 }
 
-/// Paleta de cores dos LEDs neon no globo e nos arcos/pódio do palco.
+/// Cor personalizável dos LEDs do palco e do globo (sincronizada em tempo real).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum PaletaNeon {
-    CianoDourado,
-    CianoMagenta,
-    AzulEsmeralda,
+pub(super) enum CorLed {
+    Ciano,
+    Ouro,
+    Magenta,
+    Esmeralda,
+    AzulRoyal,
+    Vermelho,
+    Branco,
 }
 
-impl PaletaNeon {
+impl CorLed {
     pub fn proxima(self) -> Self {
         match self {
-            Self::CianoDourado => Self::CianoMagenta,
-            Self::CianoMagenta => Self::AzulEsmeralda,
-            Self::AzulEsmeralda => Self::CianoDourado,
+            Self::Ciano => Self::Ouro,
+            Self::Ouro => Self::Magenta,
+            Self::Magenta => Self::Esmeralda,
+            Self::Esmeralda => Self::AzulRoyal,
+            Self::AzulRoyal => Self::Vermelho,
+            Self::Vermelho => Self::Branco,
+            Self::Branco => Self::Ciano,
         }
     }
 
     pub fn rotulo(self) -> &'static str {
         match self {
-            Self::CianoDourado => "Ciano + Ouro",
-            Self::CianoMagenta => "Ciano + Magenta",
-            Self::AzulEsmeralda => "Azul + Esmeralda",
+            Self::Ciano => "Ciano",
+            Self::Ouro => "Ouro",
+            Self::Magenta => "Magenta",
+            Self::Esmeralda => "Esmeralda",
+            Self::AzulRoyal => "Azul Royal",
+            Self::Vermelho => "Vermelho",
+            Self::Branco => "Branco",
         }
     }
 
-    /// `(cor_primaria_linear, cor_secundaria_linear)` em espaço linear para emissão HDR e luzes.
-    pub fn cores_lineares(self) -> ([f32; 3], [f32; 3]) {
+    /// Cor em espaço linear `[r, g, b]` usada tanto nos LEDs do estúdio quanto nos 7 frisos LED do globo e luzes neon.
+    pub fn linear_rgb(self) -> [f32; 3] {
         match self {
-            Self::CianoDourado => ([0.08, 0.78, 1.0], [1.0, 0.56, 0.14]),
-            Self::CianoMagenta => ([0.06, 0.82, 1.0], [1.0, 0.12, 0.52]),
-            Self::AzulEsmeralda => ([0.14, 0.45, 1.0], [0.08, 0.92, 0.48]),
+            Self::Ciano => [0.06, 0.80, 1.0],
+            Self::Ouro => [1.0, 0.56, 0.12],
+            Self::Magenta => [1.0, 0.12, 0.54],
+            Self::Esmeralda => [0.06, 0.92, 0.46],
+            Self::AzulRoyal => [0.12, 0.36, 1.0],
+            Self::Vermelho => [1.0, 0.14, 0.12],
+            Self::Branco => [0.95, 0.97, 1.0],
+        }
+    }
+
+    /// Cor sRGB contrastada para a pílula de amostra no painel `[G]`.
+    pub fn cor_pilula_ui(self) -> Color {
+        match self {
+            Self::Ciano => Color::srgb(0.08, 0.56, 0.78),
+            Self::Ouro => Color::srgb(0.76, 0.48, 0.10),
+            Self::Magenta => Color::srgb(0.76, 0.16, 0.48),
+            Self::Esmeralda => Color::srgb(0.10, 0.58, 0.34),
+            Self::AzulRoyal => Color::srgb(0.18, 0.36, 0.82),
+            Self::Vermelho => Color::srgb(0.76, 0.18, 0.16),
+            Self::Branco => Color::srgb(0.48, 0.53, 0.62),
         }
     }
 }
@@ -218,7 +247,8 @@ pub(super) struct ConfigGrafica {
     pub painel_visivel: bool,
     pub mouse_sobre_painel: bool,
     pub tema: TemaEstudio,
-    pub paleta_neon: PaletaNeon,
+    pub cor_led_primaria: CorLed,
+    pub cor_led_secundaria: CorLed,
     // Iluminação & Cena
     pub rect_lights: bool,
     pub volumetric_fog: bool,
@@ -262,7 +292,8 @@ impl Default for ConfigGrafica {
             painel_visivel: true,
             mouse_sobre_painel: false,
             tema: TemaEstudio::Escuro,
-            paleta_neon: PaletaNeon::CianoDourado,
+            cor_led_primaria: CorLed::Ciano,
+            cor_led_secundaria: CorLed::Ouro,
             rect_lights: true,
             volumetric_fog: true,
             sombras: true,
@@ -278,7 +309,7 @@ impl Default for ConfigGrafica {
             ssao_antes_msaa: None,
             aa: ModoAA::Taa,
             cas: true,
-            tonemapping: ModoTonemapping::AgX,
+            tonemapping: ModoTonemapping::AcesFitted,
             bloom: true,
             bloom_intensidade: 0.14,
             dof: false,
@@ -313,7 +344,7 @@ impl ConfigGrafica {
                 self.ssao = true;
                 self.aa = ModoAA::Taa;
                 self.cas = true;
-                self.tonemapping = ModoTonemapping::AgX;
+                self.tonemapping = ModoTonemapping::AcesFitted;
                 self.bloom = true;
                 self.bloom_intensidade = 0.14;
                 self.dof = false;
@@ -498,7 +529,8 @@ pub(super) enum AcaoGrafica {
     CiclarFiltroSombra,
     ToggleContactShadows,
     ToggleNeonGlobo,
-    CiclarPaletaNeon,
+    CiclarCorLedPrimaria,
+    CiclarCorLedSecundaria,
     ToggleIbl,
     IblMenos,
     IblMais,
@@ -738,12 +770,12 @@ pub(super) fn montar_painel_graficos(
         .spawn((
             Node {
                 position_type: PositionType::Absolute,
-                left: Val::Px(12.0),
-                top: Val::Px(138.0),
-                bottom: Val::Px(116.0),
+                left: Val::Px(16.0),
+                top: Val::Px(64.0),
+                bottom: Val::Px(124.0),
                 width: Val::Px(286.0),
                 flex_direction: FlexDirection::Column,
-                border_radius: BorderRadius::all(Val::Px(10.0)),
+                border_radius: BorderRadius::all(Val::Px(12.0)),
                 border: UiRect::all(Val::Px(1.0)),
                 overflow: Overflow::clip(),
                 ..default()
@@ -829,7 +861,8 @@ pub(super) fn montar_painel_graficos(
                     linha_toggle(lista, &fonte, "Filtro Sombras", AcaoGrafica::CiclarFiltroSombra, 88.0);
                     linha_toggle(lista, &fonte, "Sombras Contato", AcaoGrafica::ToggleContactShadows, 68.0);
                     linha_toggle(lista, &fonte, "LEDs Neon Globo", AcaoGrafica::ToggleNeonGlobo, 68.0);
-                    linha_toggle(lista, &fonte, "Paleta Neon", AcaoGrafica::CiclarPaletaNeon, 108.0);
+                    linha_toggle(lista, &fonte, "Cor LED Principal", AcaoGrafica::CiclarCorLedPrimaria, 96.0);
+                    linha_toggle(lista, &fonte, "Cor LED Secund.", AcaoGrafica::CiclarCorLedSecundaria, 96.0);
                     linha_toggle(lista, &fonte, "IBL (HDRI)", AcaoGrafica::ToggleIbl, 68.0);
                     linha_passo(lista, &fonte, "IBL Força", AcaoGrafica::IblMenos, AcaoGrafica::IblMais);
                     linha_passo(lista, &fonte, "Rugosidade Piso", AcaoGrafica::RugPisoMenos, AcaoGrafica::RugPisoMais);
@@ -1047,7 +1080,7 @@ pub(super) fn interagir_painel_graficos(
     mut q_botoes: Query<(&Hovered, &AcaoGrafica, &mut BackgroundColor), Without<PilulaBotaoGrafico>>,
     q_pilulas: Query<(&Hovered, &AcaoGrafica), With<PilulaBotaoGrafico>>,
 ) {
-    let mostrar = config.painel_visivel && estado.mostrar_hud;
+    let mostrar = config.painel_visivel && !estado.ocultar_toda_ui;
     if let Ok((hov, mut vis)) = q_raiz.single_mut() {
         *vis = if mostrar { Visibility::Inherited } else { Visibility::Hidden };
         config.mouse_sobre_painel = mostrar && hov.get();
@@ -1113,8 +1146,12 @@ pub(super) fn interagir_painel_graficos(
             config.neon_globo = !config.neon_globo;
             config.marcar_sujo();
         }
-        AcaoGrafica::CiclarPaletaNeon => {
-            config.paleta_neon = config.paleta_neon.proxima();
+        AcaoGrafica::CiclarCorLedPrimaria => {
+            config.cor_led_primaria = config.cor_led_primaria.proxima();
+            config.marcar_sujo();
+        }
+        AcaoGrafica::CiclarCorLedSecundaria => {
+            config.cor_led_secundaria = config.cor_led_secundaria.proxima();
             config.marcar_sujo();
         }
         AcaoGrafica::ToggleIbl => {
@@ -1244,7 +1281,8 @@ pub(super) fn atualizar_textos_painel_graficos(
             AcaoGrafica::CiclarFiltroSombra => config.filtro_sombra.rotulo().to_string(),
             AcaoGrafica::ToggleContactShadows => on_off(config.contact_shadows).to_string(),
             AcaoGrafica::ToggleNeonGlobo => on_off(config.neon_globo).to_string(),
-            AcaoGrafica::CiclarPaletaNeon => config.paleta_neon.rotulo().to_string(),
+            AcaoGrafica::CiclarCorLedPrimaria => config.cor_led_primaria.rotulo().to_string(),
+            AcaoGrafica::CiclarCorLedSecundaria => config.cor_led_secundaria.rotulo().to_string(),
             AcaoGrafica::ToggleIbl => on_off(config.ibl).to_string(),
             AcaoGrafica::IblMenos => format!("{:.0}", config.ibl_intensidade),
             AcaoGrafica::RugPisoMenos => format!("{:.2}", config.rugosidade_piso),
@@ -1277,6 +1315,8 @@ pub(super) fn atualizar_textos_painel_graficos(
             AcaoGrafica::ToggleSombras => if config.sombras { BOTAO_ON } else { BOTAO_OFF },
             AcaoGrafica::ToggleContactShadows => if config.contact_shadows { BOTAO_ON } else { BOTAO_OFF },
             AcaoGrafica::ToggleNeonGlobo => if config.neon_globo { BOTAO_ON } else { BOTAO_OFF },
+            AcaoGrafica::CiclarCorLedPrimaria => config.cor_led_primaria.cor_pilula_ui(),
+            AcaoGrafica::CiclarCorLedSecundaria => config.cor_led_secundaria.cor_pilula_ui(),
             AcaoGrafica::ToggleIbl => if config.ibl { BOTAO_ON } else { BOTAO_OFF },
             AcaoGrafica::ToggleSsr => if config.ssr { BOTAO_ON } else { BOTAO_OFF },
             AcaoGrafica::ToggleSsao => if config.ssao { BOTAO_ON } else { BOTAO_OFF },
@@ -1411,7 +1451,8 @@ pub(super) fn aplicar_config_grafica(
     config.sujo = false;
 
     let escuro = config.tema == TemaEstudio::Escuro;
-    let (c1, c2) = config.paleta_neon.cores_lineares();
+    let c1 = config.cor_led_primaria.linear_rgb();
+    let c2 = config.cor_led_secundaria.linear_rgb();
     let cor_neon_1 = Color::linear_rgb(c1[0], c1[1], c1[2]);
     let cor_neon_2 = Color::linear_rgb(c2[0], c2[1], c2[2]);
 
@@ -2009,7 +2050,26 @@ mod tests {
 
         cfg.aplicar_preset(PresetGrafico::ShowMaximo);
         assert!(cfg.ssr && cfg.ssao && cfg.bloom && cfg.volumetric_fog && cfg.rect_lights && cfg.neon_globo);
-        assert_eq!(cfg.tonemapping, ModoTonemapping::AgX);
+        assert_eq!(cfg.tonemapping, ModoTonemapping::AcesFitted);
+    }
+
+    #[test]
+    fn padrao_aces_fitted_e_cores_led_sincronizadas() {
+        let mut cfg = ConfigGrafica::default();
+        assert_eq!(cfg.tonemapping, ModoTonemapping::AcesFitted);
+        assert_eq!(cfg.cor_led_primaria, CorLed::Ciano);
+        assert_eq!(cfg.cor_led_secundaria, CorLed::Ouro);
+
+        // Ciclar as 7 cores de LED percorre todas e retorna à original
+        let mut cor = cfg.cor_led_primaria;
+        for _ in 0..7 {
+            cor = cor.proxima();
+        }
+        assert_eq!(cor, CorLed::Ciano);
+
+        cfg.cor_led_primaria = cfg.cor_led_primaria.proxima();
+        assert_eq!(cfg.cor_led_primaria, CorLed::Ouro);
+        assert_ne!(cfg.cor_led_primaria.linear_rgb(), CorLed::Ciano.linear_rgb());
     }
 
     #[test]

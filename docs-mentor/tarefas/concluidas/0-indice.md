@@ -4,10 +4,11 @@
 
 Historico completo por mes: [2026-12](./0-indice-2026-12.md) · [2026-11](./0-indice-2026-11.md) · [2026-10](./0-indice-2026-10.md)
 
-As 44 mais recentes, da mais nova para a mais antiga.
+As 45 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
+| 02/12/26 20:04 | [`TASK-RF-038`](./2026-12-02--20h04--TASK-RF-038--estudo-humano.md) | RF | ACES Fitted padrao, LEDs sincronizados, UI publica limpa e mapa de atalhos | - | concluida | aprovado |
 | 02/12/26 19:33 | [`TASK-RF-037`](./2026-12-02--19h33--TASK-RF-037--estudo-humano.md) | RF | Corrigir z-fighting de malhas 3D do globo no Blender (motor frontal e teto interno da mesa) | - | concluida | aprovado |
 | 02/12/26 18:38 | [`TASK-RF-036`](./2026-12-02--18h38--TASK-RF-036--estudo-humano.md) | RF | Showcase Gráfico Bevy 0.20 · Modo Claro/Escuro, LEDs neon no globo e painel interativo [G] | - | concluida | aprovado |
 | 02/12/26 14:10 | [`TASK-RF-035`](./2026-12-02--14h10--TASK-RF-035--estudo-humano.md) | RF | Acabamento 4 · Música de fundo em loop e efeitos sonoros do sorteio (--sorteio) | - | concluida | aprovado |

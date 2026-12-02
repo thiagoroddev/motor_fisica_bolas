@@ -652,13 +652,13 @@ pub(super) fn montar_placar_tv(
             });
         });
 
-    // 2. MONITOR `CAM 2 · CLOSE-UP` NO MESMO LUGAR DO CARD LATERAL DIREITO (320×278 px fixos)
+    // 2. MONITOR `CAM 2 · CLOSE-UP` NO LADO DIREITO ABAIXO DO CARD DE FPS (320×278 px fixos, sem sobreposição)
     commands
         .spawn((
             Node {
                 position_type: PositionType::Absolute,
-                right: Val::Px(26.0),
-                top: Val::Percent(27.0),
+                right: Val::Px(16.0),
+                top: Val::Px(224.0),
                 width: Val::Px(320.0),
                 height: Val::Px(278.0),
                 flex_direction: FlexDirection::Column,
@@ -872,7 +872,11 @@ pub(super) fn atualizar_barra_placar_tv(
     mut q_slots: Query<(&SlotBolaPlacar, &mut ImageNode)>,
     mut q_molduras: Query<(&MolduraSlotPlacar, &mut BackgroundColor), Without<PontoStatusAoVivo>>,
 ) {
-    let vis_raiz = if placar.visivel { Visibility::Inherited } else { Visibility::Hidden };
+    let vis_raiz = if placar.visivel && !estado.ocultar_toda_ui {
+        Visibility::Inherited
+    } else {
+        Visibility::Hidden
+    };
     if let Ok(mut vis) = q_raiz.single_mut() {
         *vis = vis_raiz;
     }
@@ -983,6 +987,7 @@ pub(super) fn marcar_cabeca_camera_mesa(
 /// Atualiza o monitor `CAM 2` (visibilidade, deslize suave, textos, câmera PiP e rotação física da mini câmera).
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub(super) fn atualizar_monitor_pip_tv(
+    estado: Res<super::EstadoSorteio>,
     placar: Res<EstadoPlacarTv>,
     mut q_cam: Query<(&mut Camera, &mut Transform), (With<CameraCatracaPip>, Without<CabecaCameraMesa>)>,
     mut q_cabeca: Query<&mut Transform, (With<CabecaCameraMesa>, Without<CameraCatracaPip>)>,
@@ -993,7 +998,7 @@ pub(super) fn atualizar_monitor_pip_tv(
     mut q_prog: Query<&mut Text, (With<TextoProgressoPip>, Without<TextoOrdemPip>, Without<TextoNumeroPip>)>,
 ) {
     let (pip_vis, entrada, opacidade) = placar.monitor_pip.animacao();
-    let mostrar_pip = placar.visivel && pip_vis;
+    let mostrar_pip = !estado.ocultar_toda_ui && placar.visivel && pip_vis;
     let alvo = placar.monitor_pip.alvo_camera;
 
     // A cabeça física 3D na mesa gira sempre em sincronia exata com o alvo rastreado pela CAM 2!
@@ -1015,7 +1020,7 @@ pub(super) fn atualizar_monitor_pip_tv(
     if let Ok((mut vis, mut node, mut bg)) = q_card.single_mut() {
         *vis = if mostrar_pip { Visibility::Inherited } else { Visibility::Hidden };
         if mostrar_pip {
-            node.right = Val::Px(26.0 - (1.0 - entrada) * 70.0);
+            node.right = Val::Px(16.0 - (1.0 - entrada) * 70.0);
             bg.0 = Color::srgba(0.035, 0.072, 0.155, 0.92 * opacidade);
         }
     }
