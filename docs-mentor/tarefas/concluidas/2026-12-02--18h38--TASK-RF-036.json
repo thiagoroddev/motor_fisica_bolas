@@ -1,0 +1,217 @@
+{
+  "id": "TASK-RF-036",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Showcase Gráfico Bevy 0.20 · Modo Claro/Escuro, LEDs neon no globo e painel interativo [G]",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "G"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "RF-7",
+  "requisitos": [
+    "RF-7"
+  ],
+  "sem_requisito_motivo": null,
+  "criada_em": "02/12/26 15:23",
+  "iniciada_em": "02/12/26 15:23",
+  "commit_base": "2f8b92e831e1bc4750f181cdef4344abd71f7bbb",
+  "concluida_em": "02/12/26 18:38",
+  "plano": {
+    "muda": [
+      "Cargo.toml - habilita features nativas do proprio Bevy 0.20 (area_light_luts para RectLight LTC e bluenoise_texture para SSR rugoso), sem novas crates",
+      "ferramentas/blender/preparar_globo_th.py - adiciona 7 frisos emissivos neon (boca, emenda, topo dos tubos, contorno frontal/lateral da mesa e base da vitrine) no gerador portatil do globo",
+      "assets/sorteio/* - reexporta assets/sorteio/globo_stresa_th.glb com os 7 frisos neon integrados sem alterar geometria fisica nem arquivos .blend locais",
+      "src/sorteio/graficos_ui.rs - novo modulo 100% nativo Bevy 0.20 com painel lateral interativo [G], alternancia instantanea Modo Escuro (Show) / Claro (TV) [T], 3 presets, luzes SpotLight+VolumetricLight/RectLight/PointLight/FogVolume, SSR, SSAO, ContactShadows, AA (Off/MSAA4x/FXAA/SMAA/TAA+CAS), Tonemapping, Bloom, DOF Bokeh, MotionBlur, Vignette, ChromaticAberration, DebandDither, Exposicao e Saturacao",
+      "src/sorteio/mod.rs - integra graficos_ui no modo --sorteio, atalhos [G]/[T], flags CLI (--tema claro, --preset base|equilibrado, --sem-painel) e bloqueio de zoom da camera sobre o painel"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Painel interativo [G] controla em tempo real todas as capacidades graficas nativas do Bevy 0.20 com 3 presets (Show Maximo, Equilibrado, Base) e alternancia instantanea Claro/Escuro ([T] ou botao no topo)",
+        "teste": "src/sorteio/graficos_ui.rs > alternar_tema_claro_escuro_e_presets"
+      },
+      {
+        "texto": "Combinacoes incompativeis do Bevy (MSAA 4x com SSR, SSAO ou TAA) sao normalizadas automaticamente sem panic em runtime",
+        "teste": "src/sorteio/graficos_ui.rs > compatibilidade_msaa_e_recursos_deferred"
+      },
+      {
+        "texto": "Globo recebe frisos LED neon portateis no GLB com paleta selecionavel e desligamento instantaneo sem alterar a fisica em src/physics/",
+        "teste": "nao se aplica: verificacao visual em capturas --release (escuro-maximo, escuro-tv-limpo, claro-maximo, equilibrado e base-minimo) + git diff --stat src/physics/ vazio"
+      },
+      {
+        "texto": "Desempenho com 60 bolas a 240 Hz permanece fluido (>= 60 FPS) em Show Maximo e atinge 120 FPS em Equilibrado/Base, sem avisos de runtime do Bevy",
+        "teste": "nao se aplica: telemetria [F9] medida em modo --release (83 FPS Show Maximo, 81 FPS Claro Maximo, 121 FPS Equilibrado, 119 FPS Base)"
+      }
+    ],
+    "pedido_original": "Antes, preciso que aprimores os graficos. Eu vou comparar a capacidade de deixar bonito usando IA e com bom desempenho para o sorteio. Acho que deixar o studio mais escuro, com alguns leds neons no acrilico do globo deixaria mais bonito. Preciso que use toda a capacidade do bevy de deixar o jogo bonito, com uma UI que pode ativar/desativar cada coisa, igual o print, que demonstra capacidades de luzes, mais deve ter de tudo, antialiasing, inspirado na demo do PlayCanvas. Ok validado, mas assim como tem em todo site versao clara e escuro, deixe esse botao para alternar entre o modo claro e escuro.",
+    "solucao_sugerida": "Estudio mais escuro com LEDs neon no acrilico do globo, painel lateral interativo estilo PlayCanvas para ligar/desligar toda a pilha grafica nativa do Bevy 0.20 (luzes de area, volumetricos, sombras, SSR, SSAO, AA, tonemapping, pos-processamento) e botao de alternancia Modo Claro/Escuro.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Shaders customizados WGSL (raymarching volumetrico, reflexos planares manuais e neon procedural em shader proprio)",
+        "pegaria_o_caso": "Entregaria visual forte, mas invalidaria o objetivo central do usuario de comparar o que cada engine entrega nativamente sem escrever renderizacao do zero",
+        "custo": "Alto custo de manutencao em WGSL e comparacao injusta entre engines"
+      },
+      {
+        "pratica": "Pipeline 100% nativo Bevy 0.20 (DefaultPlugins + features area_light_luts/bluenoise_texture + UI nativa Bevy) com painel interativo de liga/desliga",
+        "pegaria_o_caso": "Atende 100% ao comparativo justo entre engines, permite ligar/desligar cada recurso medindo impacto real no FPS em [F9] junto a fisica 240 Hz e alternar Modo Claro/Escuro em 1 clique",
+        "custo": "Baixo; zero novas crates externas e zero risco para src/physics/"
+      }
+    ],
+    "problema_canonico": "Interactive Graphics Feature Showcase & Real-Time Rendering Benchmark UI",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar: usar 100% recursos nativos do Bevy 0.20 com painel de liga/desliga e botao Claro/Escuro e a escolha exata para o benchmark entre engines",
+      "o_que_preocupa": "Empilhar VolumetricFog + SSR + SSAO + 3 mapas de sombra em resolucao maxima derrubou o FPS inicial para 42 FPS na v1; resolvido calibrando contagem de passos de VolumetricFog/SSR/SSAO/ContactShadows e limitando sombras a 2 holofotes para 83 FPS estaveis",
+      "o_que_existe_pronto_80_porcento": "Todo o pipeline PBR/Deferred/SSR/SSAO/VolumetricFog/RectLight/AA/PostProcess ja vem pronto no proprio Bevy 0.20"
+    },
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "PlayCanvas Camera Frame Post-Processing & Area Lights Inspector",
+        "Bevy 0.20 DefaultPlugins (DeferredPbrLighting, SSR, SSAO, ContactShadows, VolumetricFog, RectLight LTC, TAA/SMAA/FXAA/MSAA, AgX/ACES, Bloom/DOF/MotionBlur/EffectStack)"
+      ],
+      "motivo_descarte": "Bibliotecas externas de UI (egui) foram descartadas para manter zero novas crates e coerencia visual com a UI nativa ja usada no modo --sorteio",
+      "o_que_resta_construir": "Apenas a integracao da iluminacao de palco, os frisos emissivos no GLB do globo e o painel lateral reativo com guardas de compatibilidade MSAA/Deferred"
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "Pipeline completo de renderizacao PBR/Deferred/Pos-processamento do Bevy 0.20",
+      "custo_estimado": "Zero (MIT/Apache-2.0, ja no workspace)",
+      "dependencias_ou_infra": "Nenhuma nova dependencia externa; apenas features nativas area_light_luts e bluenoise_texture da propria crate bevy",
+      "tempo_substituido": "Meses de engenharia grafica caso fosse escrito em shaders WGSL proprios"
+    },
+    "impacto": "Restrito a camada visual de apresentacao do modo --sorteio (src/sorteio/graficos_ui.rs, src/sorteio/mod.rs, Cargo.toml e asset visual globo_stresa_th.glb). Zero impacto em src/physics/ e demais modos.",
+    "riscos": [
+      "Incompatibilidade MSAA vs Deferred (SSR/SSAO/TAA) no Bevy 0.20: mitigada por normalizacao automatica em ConfigGrafica::normalizar_compatibilidade e testes unitarios",
+      "Aviso de runtime de RectLight sem LUTs: mitigado ativando feature area_light_luts em Cargo.toml",
+      "Queda de FPS com todos os efeitos ativos simultaneamente: mitigada ajustando step_count de VolumetricFog/SSR/SSAO/ContactShadows e validando em --release (83 FPS)"
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram aprimoramento grafico maximo nativo do Bevy com modo Claro/Escuro, LEDs neon no globo e painel interativo de liga/desliga inspirado no PlayCanvas; propus um modulo isolado src/sorteio/graficos_ui.rs + 7 frisos no GLB + 2 features nativas no Cargo.toml, que tem exatamente o tamanho do escopo sem adicionar crates externas nem tocar na fisica.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": null,
+      "roteiro": null,
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 9.25s",
+      "executado_em": "02/12/26 18:08",
+      "commit_execucao": "2f8b92e831e1bc4750f181cdef4344abd71f7bbb",
+      "arvore_hash": "51c6bd6927bda22fbf332fc38d070ce4da76ed25",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-036-tipos-1796245705503.log",
+      "chave_cache": "ccd673266dd60ceeb18f1352e1f2abdab321d4581ee4e15427f313e557f4dc2f",
+      "digest_insumos": "51c6bd6927bda22fbf332fc38d070ce4da76ed25",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 2.23s",
+      "executado_em": "02/12/26 18:08",
+      "commit_execucao": "2f8b92e831e1bc4750f181cdef4344abd71f7bbb",
+      "arvore_hash": "51c6bd6927bda22fbf332fc38d070ce4da76ed25",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-036-lint-1796245710079.log",
+      "chave_cache": "18f6e4a43355388629ddee83a880f7d900dd926e82bfd4136524aa57fc156746",
+      "digest_insumos": "51c6bd6927bda22fbf332fc38d070ce4da76ed25",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 208 tests\ntest biomecanica::flight::tests::reinicio_restaura_rig_e_voo_aerodinamico ... ok\ntest biomecanica::flight::tests::aerodinamica_aplica_arrasto_e_magnus_com_decaimento ... ok\n... [208 linhas omitidas] ...\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.24s\n     Running unittests src/main.rs (../../repo-outros-ubuntu/Engines/bevy/target/debug/deps/sala_bolas-9e633eae2d5ab0a0)",
+      "executado_em": "02/12/26 18:09",
+      "commit_execucao": "2f8b92e831e1bc4750f181cdef4344abd71f7bbb",
+      "arvore_hash": "51c6bd6927bda22fbf332fc38d070ce4da76ed25",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-036-testes-1796245744734.log",
+      "chave_cache": "dc0562575215f6eac5ddd3c350e9abfa3e9e9309945a825928dd46e1b16dc175",
+      "digest_insumos": "51c6bd6927bda22fbf332fc38d070ce4da76ed25",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 52.18s",
+      "executado_em": "02/12/26 18:09",
+      "commit_execucao": "2f8b92e831e1bc4750f181cdef4344abd71f7bbb",
+      "arvore_hash": "51c6bd6927bda22fbf332fc38d070ce4da76ed25",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-036-build-1796245799389.log",
+      "chave_cache": "0ee204d85103c0d9fba24eb814cb28d781e06d1ffd98615312277ee9a9dc56dc",
+      "digest_insumos": "51c6bd6927bda22fbf332fc38d070ce4da76ed25",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Validado pelo usuario em testes manuais ao vivo; autorizado fechar e dar push",
+      "executado_em": "02/12/26 18:38",
+      "commit_execucao": "2f8b92e831e1bc4750f181cdef4344abd71f7bbb",
+      "arvore_hash": "51c6bd6927bda22fbf332fc38d070ce4da76ed25",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "02/12/26 18:38",
+  "validacao_motivo": "Validado pelo usuario em testes manuais ao vivo; autorizado fechar e dar push",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-02--18h38--TASK-RF-036--estudo-humano.md",
+  "memoria_operacional": {
+    "resultado": "Showcase grafico 100% nativo Bevy 0.20 entregue no modo --sorteio com painel interativo [G], alternancia Claro/Escuro [T], 7 frisos LED neon no globo e 83 FPS em Show Maximo (121 FPS em Equilibrado) sem tocar na fisica.",
+    "aprendizados": [
+      "RectLight no Bevy 0.20 exige a feature area_light_luts em Cargo.toml para carregar as LUTs LTC sem aviso de runtime.",
+      "Malhas importadas de glTF do Blender mantem o nome semantico no no pai (ChildOf), exigindo fallback para o pai ao reestilizar materiais em runtime.",
+      "FogVolume::light_intensity controla auto-emissao da neblina; manter em 0.0 e restringir VolumetricLight aos holofotes cenograficos elimina o veu sobre as bolas."
+    ],
+    "limites_conhecidos": [
+      "MSAA 4x e mutuamente exclusivo com SSR, SSAO e TAA no pipeline Deferred do Bevy 0.20; o painel normaliza a combinacao automaticamente."
+    ]
+  }
+}

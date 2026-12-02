@@ -8,7 +8,7 @@ rust-version = "1.97.1"
 description = "Motor de Física de Bolas Unificado (Arquitetura Bevy ECS / f64 + Sala Fechada 3D)"
 
 [dependencies]
-bevy = { version = "0.20.0", features = ["jpeg"] }
+bevy = { version = "0.20.0", features = ["jpeg", "area_light_luts", "bluenoise_texture"] }
 mujoco-rs = "=7.0.0"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"

@@ -541,6 +541,66 @@ def renderizar_conferencia(pasta):
     print(f"[TH-2.7] renders salvos em {pasta}")
 
 
+def adicionar_leds_neon_acrilico():
+    """Adiciona frisos/anéis LED neon portáteis nas bordas do acrílico e da mesa do globo.
+
+    Os objetos recebem nomes canônicos (`globo_neon_*`) para permitir ligar/desligar e trocar a
+    paleta neon em tempo real no painel gráfico `[G]`, mantendo o `.glb` 100% portátil.
+    """
+    def criar_mat_neon(nome, cor_rgb, forca):
+        mat = bpy.data.materials.new(name=nome)
+        mat.use_nodes = True
+        bsdf = mat.node_tree.nodes["Principled BSDF"]
+        bsdf.inputs["Base Color"].default_value = (*cor_rgb, 1.0)
+        bsdf.inputs["Roughness"].default_value = 0.14
+        bsdf.inputs["Emission Color"].default_value = (*cor_rgb, 1.0)
+        bsdf.inputs["Emission Strength"].default_value = forca
+        return mat
+
+    mat_ciano = criar_mat_neon("globo_neon_primario", (0.14, 0.86, 1.0), 6.5)
+    mat_quente = criar_mat_neon("globo_neon_secundario", (1.0, 0.72, 0.28), 5.2)
+
+    def anel_neon(nome, y_bl, raio, esp, mat):
+        # Torus no plano XZ do Blender (perpendicular ao eixo Y_bl / Z_jogo do globo)
+        bpy.ops.mesh.primitive_torus_add(
+            major_radius=raio,
+            minor_radius=esp,
+            major_segments=96,
+            minor_segments=14,
+            location=(0.0, y_bl, CENTRO_GLOBO_BL.z),
+            rotation=(math.pi * 0.5, 0.0, 0.0),
+        )
+        o = bpy.context.active_object
+        o.name = nome
+        o.data.materials.clear()
+        o.data.materials.append(mat)
+        for p in o.data.polygons:
+            p.use_smooth = True
+
+    def barra_neon(nome, loc_bl, dim_bl, mat):
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=loc_bl)
+        o = bpy.context.active_object
+        o.name = nome
+        o.scale = dim_bl
+        bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+        o.data.materials.clear()
+        o.data.materials.append(mat)
+
+    # 1. Anel neon ciano na borda frontal do aro/acrílico da boca (z_jogo = +0,268 m)
+    anel_neon("globo_neon_boca", -0.268, 0.323, 0.0036, mat_ciano)
+    # 2. Anel neon na emenda central da cúpula de acrílico (z_jogo = -0,058 m)
+    anel_neon("globo_neon_emenda", 0.058, 0.354, 0.0032, mat_ciano)
+    # 3. Filete neon dourado na borda frontal superior do suporte dos 10 tubos de acrílico
+    barra_neon("globo_neon_tubos_topo", (0.0, -0.072, 2.048), (0.610, 0.006, 0.007), mat_quente)
+    # 4. Filetes neon perimetrais sob o tampo metálico da mesa (Y_jogo = 0,676 m)
+    barra_neon("globo_neon_mesa_frente", (0.0, -0.336, 0.676), (0.788, 0.008, 0.008), mat_ciano)
+    barra_neon("globo_neon_mesa_esq", (-0.394, 0.180, 0.676), (0.008, 1.028, 0.008), mat_quente)
+    barra_neon("globo_neon_mesa_dir", (0.394, 0.180, 0.676), (0.008, 1.028, 0.008), mat_quente)
+    # 5. Filete neon na base inferior da vitrine acrílica do coletor zig-zag (z_jogo = +0,398 m)
+    barra_neon("globo_neon_vitrine_base", (0.0, -0.400, 0.396), (0.548, 0.006, 0.007), mat_ciano)
+    print("[TH-2.7] 7 frisos LED neon adicionados ao acrílico e base do globo")
+
+
 def main():
     entrada, saida, render_dir = argumentos()
     bpy.ops.wm.open_mainfile(filepath=entrada)
@@ -552,6 +612,7 @@ def main():
     preparar_catraca()
     preparar_demais_nos()
     auditar_geometria()
+    adicionar_leds_neon_acrilico()
 
     bpy.ops.export_scene.gltf(
         filepath=saida,

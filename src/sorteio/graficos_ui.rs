@@ -1,0 +1,2041 @@
+//! Painel interativo de capacidades gráficas nativas do Bevy 0.20 (`[G]`, `TASK-RF-036`).
+//!
+//! 100% construído sobre recursos nativos da engine (zero shader WGSL customizado):
+//! - Alternância em tempo real entre **Modo Escuro (Show Neon)** e **Modo Claro (Estúdio TV)**.
+//! - Iluminação: `RectLight` (área LTC), `SpotLight` + `VolumetricLight`/`VolumetricFog`,
+//!   `ContactShadows`, `ShadowFilteringMethod`, `PointLight` neon, `GeneratedEnvironmentMapLight`
+//!   (IBL), LEDs neon no acrílico do globo e rugosidade dinâmica do piso.
+//! - Reflexos e oclusão (Deferred): `ScreenSpaceReflections` (SSR) e `ScreenSpaceAmbientOcclusion` (SSAO).
+//! - Anti-Aliasing: `Off`, `MSAA 4×`, `FXAA`, `SMAA`, `TAA` e `ContrastAdaptiveSharpening` (CAS).
+//! - Pós-processamento: `Tonemapping` (`AgX`, `AcesFitted`, `TonyMcMapface`, `BlenderFilmic`, `None`),
+//!   `Bloom`, `DepthOfField`, `MotionBlur`, `Vignette`, `ChromaticAberration`, `DebandDither` e `ColorGrading`.
+
+use bevy::{
+    anti_alias::{
+        contrast_adaptive_sharpening::ContrastAdaptiveSharpening,
+        fxaa::Fxaa,
+        smaa::{Smaa, SmaaPreset},
+        taa::TemporalAntiAliasing,
+    },
+    core_pipeline::prepass::{DeferredPrepass, DepthPrepass, MotionVectorPrepass, NormalPrepass},
+    input::mouse::AccumulatedMouseScroll,
+    light::{FogVolume, RectLight, ShadowFilteringMethod, VolumetricFog, VolumetricLight},
+    pbr::{
+        ContactShadows, DefaultOpaqueRendererMethod, ScreenSpaceAmbientOcclusion,
+        ScreenSpaceAmbientOcclusionQualityLevel, ScreenSpaceReflections,
+    },
+    picking::hover::Hovered,
+    post_process::{
+        bloom::{Bloom, BloomPrefilter},
+        dof::{DepthOfField, DepthOfFieldMode},
+        effect_stack::{ChromaticAberration, Vignette},
+        motion_blur::MotionBlur,
+    },
+    prelude::*,
+    render::{
+        camera::{MipBias, TemporalJitter},
+        view::{ColorGrading, DebandDither, Tonemapping},
+    },
+    ui::ScrollPosition,
+};
+
+/// Tema visual do estúdio (alternável em tempo real sem recarregar a cena).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum TemaEstudio {
+    Escuro,
+    Claro,
+}
+
+impl TemaEstudio {
+    pub fn alternar(self) -> Self {
+        match self {
+            Self::Escuro => Self::Claro,
+            Self::Claro => Self::Escuro,
+        }
+    }
+
+    pub fn rotulo(self) -> &'static str {
+        match self {
+            Self::Escuro => "ESCURO (SHOW)",
+            Self::Claro => "CLARO (TV)",
+        }
+    }
+}
+
+/// Paleta de cores dos LEDs neon no globo e nos arcos/pódio do palco.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum PaletaNeon {
+    CianoDourado,
+    CianoMagenta,
+    AzulEsmeralda,
+}
+
+impl PaletaNeon {
+    pub fn proxima(self) -> Self {
+        match self {
+            Self::CianoDourado => Self::CianoMagenta,
+            Self::CianoMagenta => Self::AzulEsmeralda,
+            Self::AzulEsmeralda => Self::CianoDourado,
+        }
+    }
+
+    pub fn rotulo(self) -> &'static str {
+        match self {
+            Self::CianoDourado => "Ciano + Ouro",
+            Self::CianoMagenta => "Ciano + Magenta",
+            Self::AzulEsmeralda => "Azul + Esmeralda",
+        }
+    }
+
+    /// `(cor_primaria_linear, cor_secundaria_linear)` em espaço linear para emissão HDR e luzes.
+    pub fn cores_lineares(self) -> ([f32; 3], [f32; 3]) {
+        match self {
+            Self::CianoDourado => ([0.08, 0.78, 1.0], [1.0, 0.56, 0.14]),
+            Self::CianoMagenta => ([0.06, 0.82, 1.0], [1.0, 0.12, 0.52]),
+            Self::AzulEsmeralda => ([0.14, 0.45, 1.0], [0.08, 0.92, 0.48]),
+        }
+    }
+}
+
+/// Modo de Anti-Aliasing selecionável ao vivo no painel `[G]`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum ModoAA {
+    Off,
+    Msaa4,
+    Fxaa,
+    Smaa,
+    Taa,
+}
+
+impl ModoAA {
+    pub fn proximo(self) -> Self {
+        match self {
+            Self::Taa => Self::Smaa,
+            Self::Smaa => Self::Fxaa,
+            Self::Fxaa => Self::Off,
+            Self::Off => Self::Msaa4,
+            Self::Msaa4 => Self::Taa,
+        }
+    }
+
+    pub fn rotulo(self) -> &'static str {
+        match self {
+            Self::Off => "Off",
+            Self::Msaa4 => "MSAA 4×",
+            Self::Fxaa => "FXAA",
+            Self::Smaa => "SMAA",
+            Self::Taa => "TAA",
+        }
+    }
+}
+
+/// Curva de mapeamento de tons nativa do Bevy 0.20.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum ModoTonemapping {
+    AgX,
+    AcesFitted,
+    TonyMcMapface,
+    BlenderFilmic,
+    None,
+}
+
+impl ModoTonemapping {
+    pub fn proximo(self) -> Self {
+        match self {
+            Self::AgX => Self::AcesFitted,
+            Self::AcesFitted => Self::TonyMcMapface,
+            Self::TonyMcMapface => Self::BlenderFilmic,
+            Self::BlenderFilmic => Self::None,
+            Self::None => Self::AgX,
+        }
+    }
+
+    pub fn rotulo(self) -> &'static str {
+        match self {
+            Self::AgX => "AgX",
+            Self::AcesFitted => "ACES Fitted",
+            Self::TonyMcMapface => "TonyMcMapface",
+            Self::BlenderFilmic => "Blender Filmic",
+            Self::None => "Nenhum",
+        }
+    }
+
+    pub fn para_bevy(self) -> Tonemapping {
+        match self {
+            Self::AgX => Tonemapping::AgX,
+            Self::AcesFitted => Tonemapping::AcesFitted,
+            Self::TonyMcMapface => Tonemapping::TonyMcMapface,
+            Self::BlenderFilmic => Tonemapping::BlenderFilmic,
+            Self::None => Tonemapping::None,
+        }
+    }
+}
+
+/// Filtro de shadow map nativo do Bevy 0.20.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum ModoFiltroSombra {
+    Gaussian,
+    Temporal,
+    Hardware2x2,
+}
+
+impl ModoFiltroSombra {
+    pub fn proximo(self) -> Self {
+        match self {
+            Self::Gaussian => Self::Temporal,
+            Self::Temporal => Self::Hardware2x2,
+            Self::Hardware2x2 => Self::Gaussian,
+        }
+    }
+
+    pub fn rotulo(self) -> &'static str {
+        match self {
+            Self::Gaussian => "Gaussian",
+            Self::Temporal => "Temporal",
+            Self::Hardware2x2 => "Hard 2×2",
+        }
+    }
+
+    pub fn para_bevy(self) -> ShadowFilteringMethod {
+        match self {
+            Self::Gaussian => ShadowFilteringMethod::Gaussian,
+            Self::Temporal => ShadowFilteringMethod::Temporal,
+            Self::Hardware2x2 => ShadowFilteringMethod::Hardware2x2,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum PresetGrafico {
+    ShowMaximo,
+    Equilibrado,
+    Base,
+}
+
+/// Estado central de todas as opções gráficas da câmera, luzes, materiais e pós-processamento.
+#[derive(Resource, Debug, Clone)]
+pub(super) struct ConfigGrafica {
+    pub painel_visivel: bool,
+    pub mouse_sobre_painel: bool,
+    pub tema: TemaEstudio,
+    pub paleta_neon: PaletaNeon,
+    // Iluminação & Cena
+    pub rect_lights: bool,
+    pub volumetric_fog: bool,
+    pub sombras: bool,
+    pub filtro_sombra: ModoFiltroSombra,
+    pub contact_shadows: bool,
+    pub neon_globo: bool,
+    pub ibl: bool,
+    pub ibl_intensidade: f32,
+    pub rugosidade_piso: f32,
+    // Deferred PBR (SSR / SSAO)
+    pub ssr: bool,
+    pub ssao: bool,
+    /// Salva o estado anterior de SSR/SSAO quando `MSAA 4×` os suspende temporariamente,
+    /// restaurando-os automaticamente ao sair do `MSAA 4×` (evita perda silenciosa ao ciclar AA).
+    ssr_antes_msaa: Option<bool>,
+    ssao_antes_msaa: Option<bool>,
+    // Anti-Aliasing
+    pub aa: ModoAA,
+    pub cas: bool,
+    // Pós-processamento
+    pub tonemapping: ModoTonemapping,
+    pub bloom: bool,
+    pub bloom_intensidade: f32,
+    pub dof: bool,
+    pub motion_blur: bool,
+    pub vignette: bool,
+    pub chromatic_aberration: bool,
+    pub deband_dither: bool,
+    pub exposicao: f32,
+    pub saturacao: f32,
+    /// Marca necessidade de reaplicar componentes/materiais na cena.
+    pub sujo: bool,
+    /// Marca necessidade de atualizar textos/cores dos botões do painel `[G]`.
+    pub ui_suja: bool,
+}
+
+impl Default for ConfigGrafica {
+    fn default() -> Self {
+        let mut c = Self {
+            painel_visivel: true,
+            mouse_sobre_painel: false,
+            tema: TemaEstudio::Escuro,
+            paleta_neon: PaletaNeon::CianoDourado,
+            rect_lights: true,
+            volumetric_fog: true,
+            sombras: true,
+            filtro_sombra: ModoFiltroSombra::Gaussian,
+            contact_shadows: true,
+            neon_globo: true,
+            ibl: true,
+            ibl_intensidade: 160.0,
+            rugosidade_piso: 0.08,
+            ssr: true,
+            ssao: true,
+            ssr_antes_msaa: None,
+            ssao_antes_msaa: None,
+            aa: ModoAA::Taa,
+            cas: true,
+            tonemapping: ModoTonemapping::AgX,
+            bloom: true,
+            bloom_intensidade: 0.14,
+            dof: false,
+            motion_blur: false,
+            vignette: true,
+            chromatic_aberration: false,
+            deband_dither: true,
+            exposicao: 0.0,
+            saturacao: 1.08,
+            sujo: true,
+            ui_suja: true,
+        };
+        c.normalizar_compatibilidade();
+        c
+    }
+}
+
+impl ConfigGrafica {
+    pub fn aplicar_preset(&mut self, preset: PresetGrafico) {
+        match preset {
+            PresetGrafico::ShowMaximo => {
+                self.rect_lights = true;
+                self.volumetric_fog = true;
+                self.sombras = true;
+                self.filtro_sombra = ModoFiltroSombra::Gaussian;
+                self.contact_shadows = true;
+                self.neon_globo = true;
+                self.ibl = true;
+                self.ibl_intensidade = if self.tema == TemaEstudio::Escuro { 160.0 } else { 400.0 };
+                self.rugosidade_piso = if self.tema == TemaEstudio::Escuro { 0.08 } else { 0.18 };
+                self.ssr = true;
+                self.ssao = true;
+                self.aa = ModoAA::Taa;
+                self.cas = true;
+                self.tonemapping = ModoTonemapping::AgX;
+                self.bloom = true;
+                self.bloom_intensidade = 0.14;
+                self.dof = false;
+                self.motion_blur = false;
+                self.vignette = true;
+                self.chromatic_aberration = false;
+                self.deband_dither = true;
+                self.exposicao = 0.0;
+                self.saturacao = 1.08;
+            }
+            PresetGrafico::Equilibrado => {
+                self.rect_lights = true;
+                self.volumetric_fog = false;
+                self.sombras = true;
+                self.filtro_sombra = ModoFiltroSombra::Gaussian;
+                self.contact_shadows = true;
+                self.neon_globo = true;
+                self.ibl = true;
+                self.ibl_intensidade = if self.tema == TemaEstudio::Escuro { 320.0 } else { 400.0 };
+                self.rugosidade_piso = if self.tema == TemaEstudio::Escuro { 0.12 } else { 0.20 };
+                self.ssr = false;
+                self.ssao = true;
+                self.aa = ModoAA::Smaa;
+                self.cas = true;
+                self.tonemapping = ModoTonemapping::AcesFitted;
+                self.bloom = true;
+                self.bloom_intensidade = 0.10;
+                self.dof = false;
+                self.motion_blur = false;
+                self.vignette = true;
+                self.chromatic_aberration = false;
+                self.deband_dither = true;
+                self.exposicao = 0.0;
+                self.saturacao = 1.02;
+            }
+            PresetGrafico::Base => {
+                self.rect_lights = false;
+                self.volumetric_fog = false;
+                self.sombras = false;
+                self.contact_shadows = false;
+                self.neon_globo = false;
+                self.ibl = false;
+                self.ssr = false;
+                self.ssao = false;
+                self.aa = ModoAA::Off;
+                self.cas = false;
+                self.tonemapping = ModoTonemapping::None;
+                self.bloom = false;
+                self.dof = false;
+                self.motion_blur = false;
+                self.vignette = false;
+                self.chromatic_aberration = false;
+                self.deband_dither = false;
+                self.exposicao = 0.0;
+                self.saturacao = 1.0;
+            }
+        }
+        self.ssr_antes_msaa = None;
+        self.ssao_antes_msaa = None;
+        self.normalizar_compatibilidade();
+        self.marcar_sujo();
+    }
+
+    pub fn alternar_tema(&mut self) {
+        self.tema = self.tema.alternar();
+        match self.tema {
+            TemaEstudio::Escuro => {
+                self.ibl_intensidade = 160.0;
+                self.rugosidade_piso = 0.08;
+                self.bloom_intensidade = 0.14;
+                self.exposicao = 0.0;
+            }
+            TemaEstudio::Claro => {
+                self.ibl_intensidade = 400.0;
+                self.rugosidade_piso = 0.18;
+                self.bloom_intensidade = 0.08;
+                self.exposicao = 0.0;
+            }
+        }
+        self.marcar_sujo();
+    }
+
+    /// Garante invariantes nativos do Bevy 0.20: `SSR`, `SSAO` e `TAA` exigem `Msaa::Off`.
+    pub fn normalizar_compatibilidade(&mut self) {
+        if self.aa == ModoAA::Msaa4 && (self.ssr || self.ssao) {
+            self.aa = ModoAA::Taa;
+        }
+        self.ibl_intensidade = self.ibl_intensidade.clamp(0.0, 900.0);
+        self.rugosidade_piso = self.rugosidade_piso.clamp(0.04, 0.70);
+        self.bloom_intensidade = self.bloom_intensidade.clamp(0.0, 0.45);
+        self.exposicao = self.exposicao.clamp(-2.0, 2.0);
+        self.saturacao = self.saturacao.clamp(0.4, 1.8);
+    }
+
+    pub fn selecionar_aa(&mut self, novo: ModoAA) {
+        let saindo_de_msaa = self.aa == ModoAA::Msaa4 && novo != ModoAA::Msaa4;
+        self.aa = novo;
+        if novo == ModoAA::Msaa4 {
+            // MSAA 4× no Bevy exige suspender SSR e SSAO; guardamos o estado anterior
+            // para restaurar automaticamente quando o usuário sair do MSAA 4×.
+            if self.ssr_antes_msaa.is_none() {
+                self.ssr_antes_msaa = Some(self.ssr);
+                self.ssao_antes_msaa = Some(self.ssao);
+            }
+            self.ssr = false;
+            self.ssao = false;
+        } else if saindo_de_msaa {
+            if let Some(ssr) = self.ssr_antes_msaa.take() {
+                self.ssr = ssr;
+            }
+            if let Some(ssao) = self.ssao_antes_msaa.take() {
+                self.ssao = ssao;
+            }
+        }
+        self.marcar_sujo();
+    }
+
+    pub fn precisa_deferred(&self) -> bool {
+        self.ssr
+    }
+
+    pub fn precisa_msaa_off(&self) -> bool {
+        self.ssr || self.ssao || self.aa != ModoAA::Msaa4
+    }
+
+    pub fn marcar_sujo(&mut self) {
+        self.sujo = true;
+        self.ui_suja = true;
+    }
+}
+
+/// Marcador da câmera principal do sorteio (distinta da `CAM 2` PiP).
+#[derive(Component)]
+pub(super) struct CameraPrincipalSorteio;
+
+/// Papéis das luzes cenográficas para ajuste dinâmico de tema Claro/Escuro e toggles.
+#[derive(Component, Clone, Copy, PartialEq, Eq)]
+pub(super) enum PapelLuz {
+    SpotKey,
+    SpotShowEsq,
+    SpotShowDir,
+    SpotRim,
+    PointSoftboxTeto,
+    PointBanhoEsq,
+    PointBanhoDir,
+    PointNeonGlobo,
+    RectSoftboxEsq,
+    RectSoftboxDir,
+    RectTelao,
+}
+
+#[derive(Component)]
+pub(super) struct VolumeNeblinaEstudio;
+
+/// Classificação das malhas glTF carregadas (`estudio_tv.glb` e `globo_stresa_th.glb`) para troca instantânea de tema.
+#[derive(Component, Clone, Copy, PartialEq, Eq)]
+pub(super) enum PapelMaterialCena {
+    Piso,
+    PodioTopo,
+    PodioBase,
+    Parede,
+    Teto,
+    Ripado,
+    Arco,
+    TelaoLed,
+    LedPrimario,
+    LedSecundario,
+    SoftboxLuz,
+    NeonGloboPrimario,
+    NeonGloboSecundario,
+    AcrilicoCamara,
+}
+
+/// Ações dos botões clicáveis no painel interativo `[G]`.
+#[derive(Component, Clone, Copy, PartialEq, Eq)]
+pub(super) enum AcaoGrafica {
+    AlternarTema,
+    Preset(PresetGrafico),
+    ToggleRectLights,
+    ToggleVolumetric,
+    ToggleSombras,
+    CiclarFiltroSombra,
+    ToggleContactShadows,
+    ToggleNeonGlobo,
+    CiclarPaletaNeon,
+    ToggleIbl,
+    IblMenos,
+    IblMais,
+    RugPisoMenos,
+    RugPisoMais,
+    ToggleSsr,
+    ToggleSsao,
+    CiclarAA,
+    ToggleCas,
+    CiclarTonemapping,
+    ToggleBloom,
+    BloomMenos,
+    BloomMais,
+    ToggleDof,
+    ToggleMotionBlur,
+    ToggleVignette,
+    ToggleChromatic,
+    ToggleDeband,
+    ExposicaoMenos,
+    ExposicaoMais,
+    SaturacaoMenos,
+    SaturacaoMais,
+}
+
+#[derive(Component)]
+pub(super) struct RaizPainelGraficos;
+
+#[derive(Component)]
+pub(super) struct ListaRolavelPainel;
+
+#[derive(Component)]
+pub(super) struct ValorBotaoGrafico(AcaoGrafica);
+
+#[derive(Component)]
+pub(super) struct PilulaBotaoGrafico(AcaoGrafica);
+
+// Paleta visual inspirada no inspector do PlayCanvas (grafite fosco + âmbar ativo + ciano).
+const PAINEL_BG: Color = Color::srgba(0.055, 0.070, 0.098, 0.90);
+const PAINEL_BORDA: Color = Color::srgba(0.28, 0.36, 0.48, 0.55);
+const SECAO_COR: Color = Color::srgb(0.95, 0.64, 0.24);
+const BOTAO_OFF: Color = Color::srgb(0.16, 0.20, 0.27);
+const BOTAO_ON: Color = Color::srgb(0.92, 0.46, 0.12);
+const BOTAO_CLARO: Color = Color::srgb(0.16, 0.52, 0.86);
+const BOTAO_HOVER: Color = Color::srgb(0.24, 0.30, 0.40);
+const BOTAO_MINI: Color = Color::srgb(0.18, 0.23, 0.31);
+const TEXTO_PRINCIPAL: Color = Color::srgb(0.94, 0.96, 1.0);
+const TEXTO_SUAVE: Color = Color::srgb(0.76, 0.82, 0.90);
+
+/// Cria todas as luzes nativas do palco (SpotLights + VolumetricLight + RectLights + PointLights + FogVolume).
+pub(super) fn montar_luzes_estudio(commands: &mut Commands, centro_globo: Vec3) {
+    let foco_luz = Vec3::new(0.0, centro_globo.y, centro_globo.z);
+
+    // 1. Key principal na treliça (ilumina globo e bolas com luz neutra fiel às 10 cores, sem véu na frente das bolas)
+    commands.spawn((
+        SpotLight {
+            color: Color::srgb(1.0, 0.97, 0.94),
+            intensity: 480_000.0,
+            range: 14.0,
+            radius: 0.16,
+            shadow_maps_enabled: true,
+            inner_angle: 0.36,
+            outer_angle: 0.88,
+            ..default()
+        },
+        Transform::from_xyz(-1.95, 3.22, 2.05).looking_at(foco_luz, Vec3::Y),
+        PapelLuz::SpotKey,
+    ));
+
+    // 2. Holofote de show esquerdo (feixe volumétrico ciano/primário cortando o estúdio)
+    commands.spawn((
+        SpotLight {
+            color: Color::srgb(0.35, 0.85, 1.0),
+            intensity: 420_000.0,
+            range: 14.0,
+            radius: 0.14,
+            shadow_maps_enabled: true,
+            inner_angle: 0.24,
+            outer_angle: 0.68,
+            ..default()
+        },
+        VolumetricLight,
+        Transform::from_xyz(-2.55, 3.16, -0.55).looking_at(Vec3::new(0.15, 0.85, -0.25), Vec3::Y),
+        PapelLuz::SpotShowEsq,
+    ));
+
+    // 3. Holofote de show direito (feixe volumétrico dourado/secundário)
+    commands.spawn((
+        SpotLight {
+            color: Color::srgb(1.0, 0.78, 0.45),
+            intensity: 420_000.0,
+            range: 14.0,
+            radius: 0.14,
+            shadow_maps_enabled: true,
+            inner_angle: 0.24,
+            outer_angle: 0.68,
+            ..default()
+        },
+        VolumetricLight,
+        Transform::from_xyz(2.55, 3.16, -0.55).looking_at(Vec3::new(-0.15, 0.85, -0.25), Vec3::Y),
+        PapelLuz::SpotShowDir,
+    ));
+
+    // 4. Rim traseiro destacando aro metálico, acrílico e tubos
+    commands.spawn((
+        SpotLight {
+            color: Color::srgb(0.95, 0.98, 1.0),
+            intensity: 380_000.0,
+            range: 13.0,
+            radius: 0.16,
+            shadow_maps_enabled: false,
+            inner_angle: 0.40,
+            outer_angle: 1.00,
+            ..default()
+        },
+        Transform::from_xyz(0.20, 3.24, -2.35).looking_at(foco_luz, Vec3::Y),
+        PapelLuz::SpotRim,
+    ));
+
+    // 5. Luzes de área retangulares nativas (`RectLight` via LTC — igual à demo do PlayCanvas!)
+    // Softbox esquerda, softbox direita e grande telão LED curvo refletindo no piso espelhado
+    commands.spawn((
+        RectLight {
+            color: Color::srgb(1.0, 0.95, 0.88),
+            intensity: 260_000.0,
+            range: 12.0,
+            width: 1.50,
+            height: 0.72,
+        },
+        Transform::from_xyz(-1.75, 3.62, 1.45).looking_at(foco_luz, Vec3::Y),
+        PapelLuz::RectSoftboxEsq,
+    ));
+    commands.spawn((
+        RectLight {
+            color: Color::srgb(0.76, 0.92, 1.0),
+            intensity: 260_000.0,
+            range: 12.0,
+            width: 1.50,
+            height: 0.72,
+        },
+        Transform::from_xyz(1.75, 3.62, 1.45).looking_at(foco_luz, Vec3::Y),
+        PapelLuz::RectSoftboxDir,
+    ));
+    commands.spawn((
+        RectLight {
+            color: Color::srgb(0.22, 0.66, 1.0),
+            intensity: 340_000.0,
+            range: 13.0,
+            width: 4.40,
+            height: 2.30,
+        },
+        Transform::from_xyz(0.0, 1.75, -4.65).looking_at(Vec3::new(0.0, 0.90, 0.0), Vec3::Y),
+        PapelLuz::RectTelao,
+    ));
+
+    // 6. Luzes pontuais auxiliares (softbox de teto para modo claro + banhos neon + brilho neon no globo)
+    commands.spawn((
+        PointLight {
+            color: Color::srgb(0.96, 0.98, 1.0),
+            intensity: 95_000.0,
+            range: 14.0,
+            radius: 0.85,
+            shadow_maps_enabled: false,
+            ..default()
+        },
+        Transform::from_xyz(0.0, 3.45, 0.85),
+        PapelLuz::PointSoftboxTeto,
+    ));
+    commands.spawn((
+        PointLight {
+            color: Color::srgb(1.0, 0.76, 0.36),
+            intensity: 130_000.0,
+            range: 10.5,
+            radius: 0.45,
+            shadow_maps_enabled: false,
+            ..default()
+        },
+        Transform::from_xyz(-2.45, 1.35, -3.15),
+        PapelLuz::PointBanhoEsq,
+    ));
+    commands.spawn((
+        PointLight {
+            color: Color::srgb(0.20, 0.82, 1.0),
+            intensity: 130_000.0,
+            range: 10.5,
+            radius: 0.45,
+            shadow_maps_enabled: false,
+            ..default()
+        },
+        Transform::from_xyz(2.45, 1.35, -3.15),
+        PapelLuz::PointBanhoDir,
+    ));
+    // Preenchimento neon suave atrás/abaixo da base do globo (nunca na frente do acrílico, evitando ofuscar as bolas)
+    commands.spawn((
+        PointLight {
+            color: Color::srgb(0.18, 0.84, 1.0),
+            intensity: 12_000.0,
+            range: 2.8,
+            radius: 0.12,
+            shadow_maps_enabled: false,
+            ..default()
+        },
+        Transform::from_xyz(0.0, 0.74, -0.18),
+        PapelLuz::PointNeonGlobo,
+    ));
+
+    // 7. Volume de neblina atmosférica pura (`light_intensity: 0.0`, sem auto-emissão leitosa):
+    // apenas os holofotes volumétricos de show (`SpotShowEsq` e `SpotShowDir`) cortam a atmosfera escura.
+    commands.spawn((
+        FogVolume {
+            fog_color: Color::srgb(0.85, 0.92, 1.0),
+            density_factor: 0.012,
+            absorption: 0.02,
+            scattering: 0.92,
+            scattering_asymmetry: 0.72,
+            light_tint: Color::BLACK,
+            light_intensity: 0.0,
+            ..default()
+        },
+        Transform::from_xyz(0.0, 2.05, -0.35).with_scale(Vec3::new(11.5, 4.4, 11.5)),
+        VolumeNeblinaEstudio,
+    ));
+}
+
+/// Constrói o painel lateral interativo `[G]` (inspirado no inspector do PlayCanvas).
+pub(super) fn montar_painel_graficos(
+    commands: &mut Commands,
+    fonte: Handle<Font>,
+    config: &ConfigGrafica,
+) {
+    let vis = if config.painel_visivel {
+        Visibility::Inherited
+    } else {
+        Visibility::Hidden
+    };
+
+    commands
+        .spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                left: Val::Px(12.0),
+                top: Val::Px(138.0),
+                bottom: Val::Px(116.0),
+                width: Val::Px(286.0),
+                flex_direction: FlexDirection::Column,
+                border_radius: BorderRadius::all(Val::Px(10.0)),
+                border: UiRect::all(Val::Px(1.0)),
+                overflow: Overflow::clip(),
+                ..default()
+            },
+            BackgroundColor(PAINEL_BG),
+            BorderColor::all(PAINEL_BORDA),
+            Hovered::default(),
+            vis,
+            RaizPainelGraficos,
+        ))
+        .with_children(|painel| {
+            // Cabeçalho fixo do inspector
+            painel
+                .spawn((
+                    Node {
+                        width: Val::Percent(100.0),
+                        height: Val::Px(32.0),
+                        flex_shrink: 0.0,
+                        padding: UiRect::axes(Val::Px(10.0), Val::Px(0.0)),
+                        justify_content: JustifyContent::SpaceBetween,
+                        align_items: AlignItems::Center,
+                        ..default()
+                    },
+                    BackgroundColor(Color::srgba(0.09, 0.12, 0.18, 0.96)),
+                ))
+                .with_children(|cab| {
+                    cab.spawn((
+                        Text::new("GRÁFICOS · BEVY 0.20 (NATIVO)"),
+                        TextFont {
+                            font: fonte.clone().into(),
+                            font_size: 11.5.into(),
+                            ..default()
+                        },
+                        TextColor(TEXTO_PRINCIPAL),
+                    ));
+                    cab.spawn((
+                        Text::new("[G]"),
+                        TextFont {
+                            font: fonte.clone().into(),
+                            font_size: 11.0.into(),
+                            ..default()
+                        },
+                        TextColor(SECAO_COR),
+                    ));
+                });
+
+            // Corpo rolável com todas as seções
+            painel
+                .spawn((
+                    Node {
+                        width: Val::Percent(100.0),
+                        flex_grow: 1.0,
+                        flex_direction: FlexDirection::Column,
+                        padding: UiRect::axes(Val::Px(10.0), Val::Px(8.0)),
+                        row_gap: Val::Px(5.0),
+                        overflow: Overflow::scroll_y(),
+                        ..default()
+                    },
+                    ScrollPosition::default(),
+                    ListaRolavelPainel,
+                ))
+                .with_children(|lista| {
+                    secao(lista, &fonte, "TEMA & PRESETS");
+                    linha_toggle(lista, &fonte, "Modo Estúdio", AcaoGrafica::AlternarTema, 118.0);
+                    // Linha dos 3 presets rápidos
+                    lista
+                        .spawn(Node {
+                            width: Val::Percent(100.0),
+                            column_gap: Val::Px(5.0),
+                            margin: UiRect::bottom(Val::Px(3.0)),
+                            ..default()
+                        })
+                        .with_children(|row| {
+                            botao_preset(row, &fonte, "Show Máx", AcaoGrafica::Preset(PresetGrafico::ShowMaximo));
+                            botao_preset(row, &fonte, "Equilib.", AcaoGrafica::Preset(PresetGrafico::Equilibrado));
+                            botao_preset(row, &fonte, "Base", AcaoGrafica::Preset(PresetGrafico::Base));
+                        });
+
+                    secao(lista, &fonte, "ILUMINAÇÃO & ESTÚDIO");
+                    linha_toggle(lista, &fonte, "Área (RectLight)", AcaoGrafica::ToggleRectLights, 68.0);
+                    linha_toggle(lista, &fonte, "Feixes Volumétr.", AcaoGrafica::ToggleVolumetric, 68.0);
+                    linha_toggle(lista, &fonte, "Sombras Holofote", AcaoGrafica::ToggleSombras, 68.0);
+                    linha_toggle(lista, &fonte, "Filtro Sombras", AcaoGrafica::CiclarFiltroSombra, 88.0);
+                    linha_toggle(lista, &fonte, "Sombras Contato", AcaoGrafica::ToggleContactShadows, 68.0);
+                    linha_toggle(lista, &fonte, "LEDs Neon Globo", AcaoGrafica::ToggleNeonGlobo, 68.0);
+                    linha_toggle(lista, &fonte, "Paleta Neon", AcaoGrafica::CiclarPaletaNeon, 108.0);
+                    linha_toggle(lista, &fonte, "IBL (HDRI)", AcaoGrafica::ToggleIbl, 68.0);
+                    linha_passo(lista, &fonte, "IBL Força", AcaoGrafica::IblMenos, AcaoGrafica::IblMais);
+                    linha_passo(lista, &fonte, "Rugosidade Piso", AcaoGrafica::RugPisoMenos, AcaoGrafica::RugPisoMais);
+
+                    secao(lista, &fonte, "REFLEXOS & OCLUSÃO (DEFERRED)");
+                    linha_toggle(lista, &fonte, "Reflexos SSR", AcaoGrafica::ToggleSsr, 68.0);
+                    linha_toggle(lista, &fonte, "Oclusão SSAO", AcaoGrafica::ToggleSsao, 68.0);
+
+                    secao(lista, &fonte, "ANTI-ALIASING");
+                    linha_toggle(lista, &fonte, "Modo AA", AcaoGrafica::CiclarAA, 88.0);
+                    linha_toggle(lista, &fonte, "Nitidez CAS", AcaoGrafica::ToggleCas, 68.0);
+
+                    secao(lista, &fonte, "PÓS-PROCESSAMENTO");
+                    linha_toggle(lista, &fonte, "Tonemapping", AcaoGrafica::CiclarTonemapping, 104.0);
+                    linha_toggle(lista, &fonte, "Bloom", AcaoGrafica::ToggleBloom, 68.0);
+                    linha_passo(lista, &fonte, "Bloom Força", AcaoGrafica::BloomMenos, AcaoGrafica::BloomMais);
+                    linha_toggle(lista, &fonte, "Foco (DOF Bokeh)", AcaoGrafica::ToggleDof, 68.0);
+                    linha_toggle(lista, &fonte, "Motion Blur", AcaoGrafica::ToggleMotionBlur, 68.0);
+                    linha_toggle(lista, &fonte, "Vinheta", AcaoGrafica::ToggleVignette, 68.0);
+                    linha_toggle(lista, &fonte, "Aberração Crom.", AcaoGrafica::ToggleChromatic, 68.0);
+                    linha_toggle(lista, &fonte, "Deband Dither", AcaoGrafica::ToggleDeband, 68.0);
+                    linha_passo(lista, &fonte, "Exposição", AcaoGrafica::ExposicaoMenos, AcaoGrafica::ExposicaoMais);
+                    linha_passo(lista, &fonte, "Saturação", AcaoGrafica::SaturacaoMenos, AcaoGrafica::SaturacaoMais);
+                });
+        });
+}
+
+fn secao(pai: &mut ChildSpawnerCommands, fonte: &Handle<Font>, titulo: &str) {
+    pai.spawn(Node {
+        width: Val::Percent(100.0),
+        margin: UiRect::top(Val::Px(4.0)),
+        padding: UiRect::bottom(Val::Px(2.0)),
+        border: UiRect::bottom(Val::Px(1.0)),
+        ..default()
+    })
+    .insert(BorderColor::all(Color::srgba(0.95, 0.64, 0.24, 0.30)))
+    .with_children(|n| {
+        n.spawn((
+            Text::new(titulo),
+            TextFont {
+                font: fonte.clone().into(),
+                font_size: 10.5.into(),
+                ..default()
+            },
+            TextColor(SECAO_COR),
+        ));
+    });
+}
+
+fn botao_preset(pai: &mut ChildSpawnerCommands, fonte: &Handle<Font>, texto: &str, acao: AcaoGrafica) {
+    pai.spawn((
+        Hovered::default(),
+        Node {
+            flex_grow: 1.0,
+            height: Val::Px(22.0),
+            justify_content: JustifyContent::Center,
+            align_items: AlignItems::Center,
+            border_radius: BorderRadius::all(Val::Px(5.0)),
+            ..default()
+        },
+        BackgroundColor(BOTAO_MINI),
+        acao,
+    ))
+    .with_children(|b| {
+        b.spawn((
+            Text::new(texto),
+            TextFont {
+                font: fonte.clone().into(),
+                font_size: 11.0.into(),
+                ..default()
+            },
+            TextColor(TEXTO_PRINCIPAL),
+        ));
+    });
+}
+
+fn linha_toggle(
+    pai: &mut ChildSpawnerCommands,
+    fonte: &Handle<Font>,
+    rotulo: &str,
+    acao: AcaoGrafica,
+    largura_pilula: f32,
+) {
+    pai.spawn(Node {
+        width: Val::Percent(100.0),
+        height: Val::Px(22.0),
+        justify_content: JustifyContent::SpaceBetween,
+        align_items: AlignItems::Center,
+        ..default()
+    })
+    .with_children(|row| {
+        row.spawn((
+            Text::new(rotulo),
+            TextFont {
+                font: fonte.clone().into(),
+                font_size: 11.5.into(),
+                ..default()
+            },
+            TextColor(TEXTO_SUAVE),
+        ));
+        row.spawn((
+            Hovered::default(),
+            Node {
+                width: Val::Px(largura_pilula),
+                height: Val::Px(20.0),
+                justify_content: JustifyContent::Center,
+                align_items: AlignItems::Center,
+                border_radius: BorderRadius::all(Val::Px(5.0)),
+                ..default()
+            },
+            BackgroundColor(BOTAO_OFF),
+            acao,
+            PilulaBotaoGrafico(acao),
+        ))
+        .with_children(|b| {
+            b.spawn((
+                Text::new(""),
+                TextFont {
+                    font: fonte.clone().into(),
+                    font_size: 10.5.into(),
+                    ..default()
+                },
+                TextColor(TEXTO_PRINCIPAL),
+                ValorBotaoGrafico(acao),
+            ));
+        });
+    });
+}
+
+fn linha_passo(
+    pai: &mut ChildSpawnerCommands,
+    fonte: &Handle<Font>,
+    rotulo: &str,
+    acao_menos: AcaoGrafica,
+    acao_mais: AcaoGrafica,
+) {
+    pai.spawn(Node {
+        width: Val::Percent(100.0),
+        height: Val::Px(22.0),
+        justify_content: JustifyContent::SpaceBetween,
+        align_items: AlignItems::Center,
+        ..default()
+    })
+    .with_children(|row| {
+        row.spawn((
+            Text::new(rotulo),
+            TextFont {
+                font: fonte.clone().into(),
+                font_size: 11.5.into(),
+                ..default()
+            },
+            TextColor(TEXTO_SUAVE),
+        ));
+        row.spawn(Node {
+            align_items: AlignItems::Center,
+            column_gap: Val::Px(4.0),
+            ..default()
+        })
+        .with_children(|ctrl| {
+            for (sinal, acao) in [("-", acao_menos), ("+", acao_mais)] {
+                if sinal == "+" {
+                    ctrl.spawn((
+                        Text::new(""),
+                        TextFont {
+                            font: fonte.clone().into(),
+                            font_size: 11.0.into(),
+                            ..default()
+                        },
+                        TextColor(TEXTO_PRINCIPAL),
+                        Node {
+                            min_width: Val::Px(36.0),
+                            ..default()
+                        },
+                        ValorBotaoGrafico(acao_menos),
+                    ));
+                }
+                ctrl.spawn((
+                    Hovered::default(),
+                    Node {
+                        width: Val::Px(22.0),
+                        height: Val::Px(20.0),
+                        justify_content: JustifyContent::Center,
+                        align_items: AlignItems::Center,
+                        border_radius: BorderRadius::all(Val::Px(4.0)),
+                        ..default()
+                    },
+                    BackgroundColor(BOTAO_MINI),
+                    acao,
+                ))
+                .with_children(|b| {
+                    b.spawn((
+                        Text::new(sinal),
+                        TextFont {
+                            font: fonte.clone().into(),
+                            font_size: 12.0.into(),
+                            ..default()
+                        },
+                        TextColor(TEXTO_PRINCIPAL),
+                    ));
+                });
+            }
+        });
+    });
+}
+
+/// Processa cliques e rolagem no painel interativo `[G]` sem conflitar com o zoom da câmera 3D.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn interagir_painel_graficos(
+    mut config: ResMut<ConfigGrafica>,
+    estado: Res<super::EstadoSorteio>,
+    mouse: Res<ButtonInput<MouseButton>>,
+    roda: Res<AccumulatedMouseScroll>,
+    mut q_raiz: Query<(&Hovered, &mut Visibility), With<RaizPainelGraficos>>,
+    mut q_lista: Query<&mut ScrollPosition, With<ListaRolavelPainel>>,
+    mut q_botoes: Query<(&Hovered, &AcaoGrafica, &mut BackgroundColor), Without<PilulaBotaoGrafico>>,
+    q_pilulas: Query<(&Hovered, &AcaoGrafica), With<PilulaBotaoGrafico>>,
+) {
+    let mostrar = config.painel_visivel && estado.mostrar_hud;
+    if let Ok((hov, mut vis)) = q_raiz.single_mut() {
+        *vis = if mostrar { Visibility::Inherited } else { Visibility::Hidden };
+        config.mouse_sobre_painel = mostrar && hov.get();
+    }
+
+    if !mostrar {
+        config.mouse_sobre_painel = false;
+        return;
+    }
+
+    if config.mouse_sobre_painel && roda.delta.y != 0.0 && let Ok(mut scroll) = q_lista.single_mut() {
+        scroll.y = (scroll.y - roda.delta.y * 26.0).clamp(0.0, 520.0);
+    }
+
+    let clicou = mouse.just_pressed(MouseButton::Left);
+    let mut acao_clicada = None;
+    for (hov, &acao, mut bg) in &mut q_botoes {
+        if hov.get() {
+            bg.0 = if clicou { BOTAO_ON } else { BOTAO_HOVER };
+            if clicou {
+                acao_clicada = Some(acao);
+            }
+        } else {
+            bg.0 = BOTAO_MINI;
+        }
+    }
+    if clicou && acao_clicada.is_none() {
+        for (hov, &acao) in &q_pilulas {
+            if hov.get() {
+                acao_clicada = Some(acao);
+                break;
+            }
+        }
+    }
+
+    let Some(acao) = acao_clicada else {
+        return;
+    };
+    match acao {
+        AcaoGrafica::AlternarTema => config.alternar_tema(),
+        AcaoGrafica::Preset(p) => config.aplicar_preset(p),
+        AcaoGrafica::ToggleRectLights => {
+            config.rect_lights = !config.rect_lights;
+            config.marcar_sujo();
+        }
+        AcaoGrafica::ToggleVolumetric => {
+            config.volumetric_fog = !config.volumetric_fog;
+            config.marcar_sujo();
+        }
+        AcaoGrafica::ToggleSombras => {
+            config.sombras = !config.sombras;
+            config.marcar_sujo();
+        }
+        AcaoGrafica::CiclarFiltroSombra => {
+            config.filtro_sombra = config.filtro_sombra.proximo();
+            config.marcar_sujo();
+        }
+        AcaoGrafica::ToggleContactShadows => {
+            config.contact_shadows = !config.contact_shadows;
+            config.marcar_sujo();
+        }
+        AcaoGrafica::ToggleNeonGlobo => {
+            config.neon_globo = !config.neon_globo;
+            config.marcar_sujo();
+        }
+        AcaoGrafica::CiclarPaletaNeon => {
+            config.paleta_neon = config.paleta_neon.proxima();
+            config.marcar_sujo();
+        }
+        AcaoGrafica::ToggleIbl => {
+            config.ibl = !config.ibl;
+            config.marcar_sujo();
+        }
+        AcaoGrafica::IblMenos => {
+            config.ibl_intensidade -= 40.0;
+            config.normalizar_compatibilidade();
+            config.marcar_sujo();
+        }
+        AcaoGrafica::IblMais => {
+            config.ibl_intensidade += 40.0;
+            config.normalizar_compatibilidade();
+            config.marcar_sujo();
+        }
+        AcaoGrafica::RugPisoMenos => {
+            config.rugosidade_piso -= 0.04;
+            config.normalizar_compatibilidade();
+            config.marcar_sujo();
+        }
+        AcaoGrafica::RugPisoMais => {
+            config.rugosidade_piso += 0.04;
+            config.normalizar_compatibilidade();
+            config.marcar_sujo();
+        }
+        AcaoGrafica::ToggleSsr => {
+            config.ssr = !config.ssr;
+            config.ssr_antes_msaa = None;
+            config.normalizar_compatibilidade();
+            config.marcar_sujo();
+        }
+        AcaoGrafica::ToggleSsao => {
+            config.ssao = !config.ssao;
+            config.ssao_antes_msaa = None;
+            config.normalizar_compatibilidade();
+            config.marcar_sujo();
+        }
+        AcaoGrafica::CiclarAA => {
+            let prox = config.aa.proximo();
+            config.selecionar_aa(prox);
+        }
+        AcaoGrafica::ToggleCas => {
+            config.cas = !config.cas;
+            config.marcar_sujo();
+        }
+        AcaoGrafica::CiclarTonemapping => {
+            config.tonemapping = config.tonemapping.proximo();
+            config.marcar_sujo();
+        }
+        AcaoGrafica::ToggleBloom => {
+            config.bloom = !config.bloom;
+            config.marcar_sujo();
+        }
+        AcaoGrafica::BloomMenos => {
+            config.bloom_intensidade -= 0.03;
+            config.normalizar_compatibilidade();
+            config.marcar_sujo();
+        }
+        AcaoGrafica::BloomMais => {
+            config.bloom_intensidade += 0.03;
+            config.normalizar_compatibilidade();
+            config.marcar_sujo();
+        }
+        AcaoGrafica::ToggleDof => {
+            config.dof = !config.dof;
+            config.marcar_sujo();
+        }
+        AcaoGrafica::ToggleMotionBlur => {
+            config.motion_blur = !config.motion_blur;
+            config.marcar_sujo();
+        }
+        AcaoGrafica::ToggleVignette => {
+            config.vignette = !config.vignette;
+            config.marcar_sujo();
+        }
+        AcaoGrafica::ToggleChromatic => {
+            config.chromatic_aberration = !config.chromatic_aberration;
+            config.marcar_sujo();
+        }
+        AcaoGrafica::ToggleDeband => {
+            config.deband_dither = !config.deband_dither;
+            config.marcar_sujo();
+        }
+        AcaoGrafica::ExposicaoMenos => {
+            config.exposicao -= 0.2;
+            config.normalizar_compatibilidade();
+            config.marcar_sujo();
+        }
+        AcaoGrafica::ExposicaoMais => {
+            config.exposicao += 0.2;
+            config.normalizar_compatibilidade();
+            config.marcar_sujo();
+        }
+        AcaoGrafica::SaturacaoMenos => {
+            config.saturacao -= 0.1;
+            config.normalizar_compatibilidade();
+            config.marcar_sujo();
+        }
+        AcaoGrafica::SaturacaoMais => {
+            config.saturacao += 0.1;
+            config.normalizar_compatibilidade();
+            config.marcar_sujo();
+        }
+    }
+}
+
+/// Atualiza rótulos e cores das pílulas do painel `[G]` somente quando algo mudou.
+pub(super) fn atualizar_textos_painel_graficos(
+    mut config: ResMut<ConfigGrafica>,
+    mut q_valores: Query<(&ValorBotaoGrafico, &mut Text)>,
+    mut q_pilulas: Query<(&PilulaBotaoGrafico, &mut BackgroundColor)>,
+) {
+    if !config.ui_suja {
+        return;
+    }
+    config.ui_suja = false;
+
+    let on_off = |b: bool| if b { "ON" } else { "OFF" };
+
+    for (v, mut txt) in &mut q_valores {
+        **txt = match v.0 {
+            AcaoGrafica::AlternarTema => config.tema.rotulo().to_string(),
+            AcaoGrafica::ToggleRectLights => on_off(config.rect_lights).to_string(),
+            AcaoGrafica::ToggleVolumetric => on_off(config.volumetric_fog).to_string(),
+            AcaoGrafica::ToggleSombras => on_off(config.sombras).to_string(),
+            AcaoGrafica::CiclarFiltroSombra => config.filtro_sombra.rotulo().to_string(),
+            AcaoGrafica::ToggleContactShadows => on_off(config.contact_shadows).to_string(),
+            AcaoGrafica::ToggleNeonGlobo => on_off(config.neon_globo).to_string(),
+            AcaoGrafica::CiclarPaletaNeon => config.paleta_neon.rotulo().to_string(),
+            AcaoGrafica::ToggleIbl => on_off(config.ibl).to_string(),
+            AcaoGrafica::IblMenos => format!("{:.0}", config.ibl_intensidade),
+            AcaoGrafica::RugPisoMenos => format!("{:.2}", config.rugosidade_piso),
+            AcaoGrafica::ToggleSsr => on_off(config.ssr).to_string(),
+            AcaoGrafica::ToggleSsao => on_off(config.ssao).to_string(),
+            AcaoGrafica::CiclarAA => config.aa.rotulo().to_string(),
+            AcaoGrafica::ToggleCas => on_off(config.cas).to_string(),
+            AcaoGrafica::CiclarTonemapping => config.tonemapping.rotulo().to_string(),
+            AcaoGrafica::ToggleBloom => on_off(config.bloom).to_string(),
+            AcaoGrafica::BloomMenos => format!("{:.2}", config.bloom_intensidade),
+            AcaoGrafica::ToggleDof => on_off(config.dof).to_string(),
+            AcaoGrafica::ToggleMotionBlur => on_off(config.motion_blur).to_string(),
+            AcaoGrafica::ToggleVignette => on_off(config.vignette).to_string(),
+            AcaoGrafica::ToggleChromatic => on_off(config.chromatic_aberration).to_string(),
+            AcaoGrafica::ToggleDeband => on_off(config.deband_dither).to_string(),
+            AcaoGrafica::ExposicaoMenos => format!("{:+.1}", config.exposicao),
+            AcaoGrafica::SaturacaoMenos => format!("{:.2}", config.saturacao),
+            _ => continue,
+        };
+    }
+
+    for (p, mut bg) in &mut q_pilulas {
+        bg.0 = match p.0 {
+            AcaoGrafica::AlternarTema => match config.tema {
+                TemaEstudio::Escuro => BOTAO_ON,
+                TemaEstudio::Claro => BOTAO_CLARO,
+            },
+            AcaoGrafica::ToggleRectLights => if config.rect_lights { BOTAO_ON } else { BOTAO_OFF },
+            AcaoGrafica::ToggleVolumetric => if config.volumetric_fog { BOTAO_ON } else { BOTAO_OFF },
+            AcaoGrafica::ToggleSombras => if config.sombras { BOTAO_ON } else { BOTAO_OFF },
+            AcaoGrafica::ToggleContactShadows => if config.contact_shadows { BOTAO_ON } else { BOTAO_OFF },
+            AcaoGrafica::ToggleNeonGlobo => if config.neon_globo { BOTAO_ON } else { BOTAO_OFF },
+            AcaoGrafica::ToggleIbl => if config.ibl { BOTAO_ON } else { BOTAO_OFF },
+            AcaoGrafica::ToggleSsr => if config.ssr { BOTAO_ON } else { BOTAO_OFF },
+            AcaoGrafica::ToggleSsao => if config.ssao { BOTAO_ON } else { BOTAO_OFF },
+            AcaoGrafica::ToggleCas => if config.cas { BOTAO_ON } else { BOTAO_OFF },
+            AcaoGrafica::ToggleBloom => if config.bloom { BOTAO_ON } else { BOTAO_OFF },
+            AcaoGrafica::ToggleDof => if config.dof { BOTAO_ON } else { BOTAO_OFF },
+            AcaoGrafica::ToggleMotionBlur => if config.motion_blur { BOTAO_ON } else { BOTAO_OFF },
+            AcaoGrafica::ToggleVignette => if config.vignette { BOTAO_ON } else { BOTAO_OFF },
+            AcaoGrafica::ToggleChromatic => if config.chromatic_aberration { BOTAO_ON } else { BOTAO_OFF },
+            AcaoGrafica::ToggleDeband => if config.deband_dither { BOTAO_ON } else { BOTAO_OFF },
+            AcaoGrafica::CiclarAA => if config.aa == ModoAA::Off { BOTAO_OFF } else { BOTAO_CLARO },
+            AcaoGrafica::CiclarTonemapping => if config.tonemapping == ModoTonemapping::None { BOTAO_OFF } else { BOTAO_CLARO },
+            _ => BOTAO_CLARO,
+        };
+    }
+}
+
+fn classificar_nome_malha(nome: &str) -> Option<PapelMaterialCena> {
+    if nome.starts_with("piso_estudio") {
+        Some(PapelMaterialCena::Piso)
+    } else if nome.starts_with("podio_superior") {
+        Some(PapelMaterialCena::PodioTopo)
+    } else if (nome.starts_with("podio_base") && !nome.contains("led") && !nome.contains("metal"))
+        || nome.starts_with("painel_led_base")
+        || nome.starts_with("painel_led_topo")
+    {
+        Some(PapelMaterialCena::PodioBase)
+    } else if nome.starts_with("parede_estudio") {
+        Some(PapelMaterialCena::Parede)
+    } else if nome.starts_with("forro_estudio") {
+        Some(PapelMaterialCena::Teto)
+    } else if nome.starts_with("ripa_") {
+        Some(PapelMaterialCena::Ripado)
+    } else if (nome.starts_with("arco_tv_") && !nome.ends_with("_led")) || nome.starts_with("forro_rebaixo") {
+        Some(PapelMaterialCena::Arco)
+    } else if nome.starts_with("painel_led_central") {
+        Some(PapelMaterialCena::TelaoLed)
+    } else if nome.starts_with("podio_base_led")
+        || nome.starts_with("arco_tv_2_led")
+        || nome.starts_with("painel_led_friso_inf")
+        || nome.starts_with("coluna_led_")
+    {
+        Some(PapelMaterialCena::LedPrimario)
+    } else if nome.starts_with("podio_led")
+        || nome.starts_with("arco_tv_1_led")
+        || nome.starts_with("arco_tv_3_led")
+        || nome.starts_with("rodape_led")
+        || nome.starts_with("forro_sanca_led")
+        || nome.starts_with("painel_led_friso_sup")
+    {
+        Some(PapelMaterialCena::LedSecundario)
+    } else if nome.starts_with("softbox_luz") {
+        Some(PapelMaterialCena::SoftboxLuz)
+    } else if nome == "globo_neon_boca"
+        || nome == "globo_neon_emenda"
+        || nome == "globo_neon_mesa_frente"
+        || nome == "globo_neon_vitrine_base"
+    {
+        Some(PapelMaterialCena::NeonGloboPrimario)
+    } else if nome == "globo_neon_tubos_topo"
+        || nome == "globo_neon_mesa_esq"
+        || nome == "globo_neon_mesa_dir"
+    {
+        Some(PapelMaterialCena::NeonGloboSecundario)
+    } else if nome == "camara" {
+        Some(PapelMaterialCena::AcrilicoCamara)
+    } else {
+        None
+    }
+}
+
+/// Classifica uma vez todas as malhas carregadas de `estudio_tv.glb` e `globo_stresa_th.glb`,
+/// conferindo tanto o nome próprio quanto o nome do nó pai glTF (cilindros/caixas do Blender).
+#[allow(clippy::type_complexity)]
+pub(super) fn classificar_malhas_tema(
+    mut commands: Commands,
+    mut config: ResMut<ConfigGrafica>,
+    malhas: Query<(Entity, Option<&Name>, Option<&ChildOf>), (With<MeshMaterial3d<StandardMaterial>>, Without<PapelMaterialCena>)>,
+    nomes_pais: Query<&Name>,
+) {
+    let mut marcou_algo = false;
+    for (ent, nome_opt, pai_opt) in &malhas {
+        let papel = nome_opt
+            .and_then(|n| classificar_nome_malha(n.as_str()))
+            .or_else(|| {
+                pai_opt
+                    .and_then(|p| nomes_pais.get(p.parent()).ok())
+                    .and_then(|n| classificar_nome_malha(n.as_str()))
+            });
+        if let Some(p) = papel {
+            commands.entity(ent).insert(p);
+            marcou_algo = true;
+        }
+    }
+    if marcou_algo {
+        config.sujo = true;
+    }
+}
+
+/// Aplica em tempo real toda a pilha gráfica nativa do Bevy 0.20 na câmera principal, `CAM 2`, luzes e materiais.
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+pub(super) fn aplicar_config_grafica(
+    mut commands: Commands,
+    mut config: ResMut<ConfigGrafica>,
+    mut metodo_opaco: ResMut<DefaultOpaqueRendererMethod>,
+    mut clear_color: ResMut<ClearColor>,
+    mut ambient: ResMut<GlobalAmbientLight>,
+    mut materiais: ResMut<Assets<StandardMaterial>>,
+    q_cam_principal: Query<(Entity, &super::OrbitaGlobo), With<CameraPrincipalSorteio>>,
+    q_cam_pip: Query<Entity, With<super::placar_tv::CameraCatracaPip>>,
+    mut q_spots: Query<(&PapelLuz, &mut SpotLight)>,
+    mut q_rects: Query<(&PapelLuz, &mut RectLight)>,
+    mut q_points: Query<(&PapelLuz, &mut PointLight)>,
+    mut q_fog_vol: Query<&mut FogVolume, With<VolumeNeblinaEstudio>>,
+    mut q_malhas_tema: Query<(&PapelMaterialCena, &MeshMaterial3d<StandardMaterial>, &mut Visibility)>,
+    mut ultimo_deferred: Local<Option<bool>>,
+) {
+    // Atualiza foco do DOF dinamicamente quando a câmera orbita com DOF ligado
+    if !config.sujo {
+        if config.dof && let Ok((cam_ent, orbita)) = q_cam_principal.single() {
+            commands.entity(cam_ent).insert(DepthOfField {
+                mode: DepthOfFieldMode::Bokeh,
+                focal_distance: orbita.distancia.clamp(0.45, 5.0),
+                aperture_f_stops: 2.8,
+                sensor_height: 0.024,
+                max_circle_of_confusion_diameter: 18.0,
+                max_depth: 12.0,
+            });
+        }
+        return;
+    }
+    config.sujo = false;
+
+    let escuro = config.tema == TemaEstudio::Escuro;
+    let (c1, c2) = config.paleta_neon.cores_lineares();
+    let cor_neon_1 = Color::linear_rgb(c1[0], c1[1], c1[2]);
+    let cor_neon_2 = Color::linear_rgb(c2[0], c2[1], c2[2]);
+
+    // 1. Método de renderização opaca (Deferred obrigatório para SSR nativo).
+    // No Bevy 0.20, `PreparedMaterial` grava `OpaqueRendererMethod` apenas quando o asset é criado/modificado:
+    // ao alternar Deferred <-> Forward em runtime, tocamos todos os `StandardMaterial` para forçar
+    // re-extração imediata no mesmo frame antes de remover/inserir `DeferredPrepass` nas câmeras.
+    let usar_deferred = config.precisa_deferred();
+    if *ultimo_deferred != Some(usar_deferred) {
+        *ultimo_deferred = Some(usar_deferred);
+        *metodo_opaco = if usar_deferred {
+            DefaultOpaqueRendererMethod::deferred()
+        } else {
+            DefaultOpaqueRendererMethod::forward()
+        };
+        for (_, mat) in materiais.iter_mut() {
+            // Acesso mutável dispara `AssetEvent::Modified` para re-preparar `PreparedMaterial`
+            // com o novo `DefaultOpaqueRendererMethod` sem alterar os campos do material.
+            let _ = &mut *mat;
+        }
+    }
+
+    // 2. Ambiente e cor de fundo da sala
+    clear_color.0 = if escuro {
+        Color::srgb(0.015, 0.022, 0.042)
+    } else {
+        Color::srgb(0.46, 0.51, 0.58)
+    };
+    ambient.color = if escuro {
+        Color::srgb(0.55, 0.70, 0.95)
+    } else {
+        Color::srgb(0.95, 0.96, 1.0)
+    };
+    ambient.brightness = if escuro { 14.0 } else { 42.0 };
+
+    // 3. Configuração completa da câmera principal
+    if let Ok((cam_ent, orbita)) = q_cam_principal.single() {
+        let mut ec = commands.entity(cam_ent);
+
+        // Prepasses exigidos pelos recursos selecionados
+        if config.ssr || config.ssao || config.contact_shadows || config.aa == ModoAA::Taa || config.motion_blur {
+            ec.insert(DepthPrepass);
+        } else {
+            ec.remove::<DepthPrepass>();
+        }
+        if config.precisa_deferred() {
+            ec.insert(DeferredPrepass);
+        } else {
+            ec.remove::<DeferredPrepass>();
+        }
+        if config.aa == ModoAA::Taa || config.motion_blur {
+            ec.insert(MotionVectorPrepass);
+        } else {
+            ec.remove::<MotionVectorPrepass>();
+        }
+        if !config.ssao {
+            ec.remove::<NormalPrepass>();
+        }
+
+        // Anti-Aliasing (respeitando Msaa::Off quando SSR/SSAO/TAA estão ativos)
+        let msaa = if config.precisa_msaa_off() {
+            Msaa::Off
+        } else {
+            Msaa::Sample4
+        };
+        ec.insert(msaa);
+        ec.remove::<(Fxaa, Smaa, TemporalAntiAliasing, TemporalJitter, MipBias)>();
+        match config.aa {
+            ModoAA::Off | ModoAA::Msaa4 => {}
+            ModoAA::Fxaa => {
+                ec.insert(Fxaa::default());
+            }
+            ModoAA::Smaa => {
+                ec.insert(Smaa { preset: SmaaPreset::High });
+            }
+            ModoAA::Taa => {
+                ec.insert(TemporalAntiAliasing::default());
+            }
+        }
+        ec.insert(ContrastAdaptiveSharpening {
+            enabled: config.cas,
+            sharpening_strength: 0.45,
+            denoise: true,
+        });
+
+        // SSR, SSAO, ContactShadows e VolumetricFog (calibrados para alta fidelidade e 60–110+ FPS).
+        // Recursos estocásticos (jitter volumétrico e SSAO Low) dependem de TAA para suavização temporal;
+        // sem TAA, desligamos jitter volumétrico e elevamos SSAO para Medium, evitando granulação/pixelado.
+        let taa_ativo = config.aa == ModoAA::Taa;
+        if config.ssr {
+            ec.insert(ScreenSpaceReflections {
+                min_perceptual_roughness: 0.0..0.05,
+                max_perceptual_roughness: if taa_ativo { 0.42..0.56 } else { 0.24..0.34 },
+                thickness: 0.22,
+                linear_steps: 20,
+                linear_march_exponent: 1.0,
+                bisection_steps: 3,
+                use_secant: true,
+                edge_fadeout: 0.08..0.22,
+            });
+        } else {
+            ec.remove::<ScreenSpaceReflections>();
+        }
+        if config.ssao {
+            ec.insert(ScreenSpaceAmbientOcclusion {
+                quality_level: if taa_ativo {
+                    ScreenSpaceAmbientOcclusionQualityLevel::Low
+                } else {
+                    ScreenSpaceAmbientOcclusionQualityLevel::Medium
+                },
+                constant_object_thickness: 0.16,
+                ..default()
+            });
+        } else {
+            ec.remove::<ScreenSpaceAmbientOcclusion>();
+        }
+        if config.contact_shadows {
+            ec.insert(ContactShadows {
+                linear_steps: 8,
+                thickness: 0.04,
+                length: 0.20,
+            });
+        } else {
+            ec.remove::<ContactShadows>();
+        }
+        if config.volumetric_fog {
+            ec.insert(VolumetricFog {
+                ambient_color: if escuro {
+                    Color::srgb(0.08, 0.16, 0.30)
+                } else {
+                    Color::srgb(0.65, 0.78, 0.94)
+                },
+                ambient_intensity: if escuro { 0.0012 } else { 0.0008 },
+                jitter: if taa_ativo { 0.5 } else { 0.0 },
+                step_count: if taa_ativo { 24 } else { 32 },
+            });
+        } else {
+            ec.remove::<VolumetricFog>();
+        }
+
+        // Filtro de sombra, Tonemapping, DebandDither, ColorGrading
+        ec.insert(config.filtro_sombra.para_bevy());
+        ec.insert(config.tonemapping.para_bevy());
+        let sem_tonemap = config.tonemapping == ModoTonemapping::None;
+        ec.insert(if config.deband_dither && !sem_tonemap {
+            DebandDither::Enabled
+        } else {
+            DebandDither::Disabled
+        });
+
+        let mut grading = ColorGrading::default();
+        if !sem_tonemap {
+            grading.global.exposure = config.exposicao;
+            grading.global.post_saturation = config.saturacao;
+            if escuro {
+                grading.shadows.gamma = 1.04;
+                grading.highlights.gain = 1.04;
+            }
+        }
+        ec.insert(grading);
+
+        // Bloom, DOF, MotionBlur, Vignette, ChromaticAberration
+        if config.bloom {
+            ec.insert(Bloom {
+                intensity: config.bloom_intensidade,
+                low_frequency_boost: 0.50,
+                prefilter: BloomPrefilter {
+                    threshold: if escuro { 1.10 } else { 1.35 },
+                    threshold_softness: 0.40,
+                },
+                ..default()
+            });
+        } else {
+            ec.remove::<Bloom>();
+        }
+        if config.dof {
+            ec.insert(DepthOfField {
+                mode: DepthOfFieldMode::Bokeh,
+                focal_distance: orbita.distancia.clamp(0.45, 5.0),
+                aperture_f_stops: 2.8,
+                sensor_height: 0.024,
+                max_circle_of_confusion_diameter: 18.0,
+                max_depth: 12.0,
+            });
+        } else {
+            ec.remove::<DepthOfField>();
+        }
+        if config.motion_blur {
+            ec.insert(MotionBlur {
+                shutter_angle: 0.45,
+                samples: 3,
+            });
+        } else {
+            ec.remove::<MotionBlur>();
+        }
+        if config.vignette {
+            ec.insert(Vignette {
+                intensity: if escuro { 0.34 } else { 0.16 },
+                radius: 0.85,
+                smoothness: 0.45,
+                ..default()
+            });
+        } else {
+            ec.remove::<Vignette>();
+        }
+        if config.chromatic_aberration {
+            ec.insert(ChromaticAberration {
+                intensity: 0.012,
+                max_samples: 8,
+                ..default()
+            });
+        } else {
+            ec.remove::<ChromaticAberration>();
+        }
+    }
+
+    // 4. Sincroniza `CAM 2` PiP com o método opaco (Deferred/Forward) e tonemapping
+    if let Ok(pip_ent) = q_cam_pip.single() {
+        let mut ep = commands.entity(pip_ent);
+        ep.insert(config.tonemapping.para_bevy());
+        ep.insert(if config.tonemapping == ModoTonemapping::None {
+            DebandDither::Disabled
+        } else {
+            DebandDither::Enabled
+        });
+        if config.precisa_deferred() {
+            ep.insert((DepthPrepass, DeferredPrepass));
+        } else {
+            ep.remove::<DeferredPrepass>();
+        }
+    }
+
+    // 5. Atualiza intensidades e cores das luzes para Modo Escuro vs Claro
+    for (papel, mut spot) in &mut q_spots {
+        match papel {
+            PapelLuz::SpotKey => {
+                spot.intensity = if escuro { 460_000.0 } else { 640_000.0 };
+                spot.shadow_maps_enabled = config.sombras;
+            }
+            PapelLuz::SpotShowEsq => {
+                spot.color = if escuro { cor_neon_1 } else { Color::srgb(0.90, 0.96, 1.0) };
+                spot.intensity = if escuro { 620_000.0 } else { 300_000.0 };
+                spot.shadow_maps_enabled = config.sombras && config.volumetric_fog;
+            }
+            PapelLuz::SpotShowDir => {
+                spot.color = if escuro { cor_neon_2 } else { Color::srgb(1.0, 0.96, 0.90) };
+                spot.intensity = if escuro { 560_000.0 } else { 280_000.0 };
+                spot.shadow_maps_enabled = false;
+            }
+            PapelLuz::SpotRim => {
+                spot.intensity = if escuro { 320_000.0 } else { 420_000.0 };
+            }
+            _ => {}
+        }
+    }
+
+    for (papel, mut rect) in &mut q_rects {
+        if !config.rect_lights {
+            rect.intensity = 0.0;
+            continue;
+        }
+        match papel {
+            PapelLuz::RectSoftboxEsq => {
+                rect.color = if escuro { Color::srgb(0.96, 0.92, 0.86) } else { Color::srgb(1.0, 0.98, 0.95) };
+                rect.intensity = if escuro { 150_000.0 } else { 240_000.0 };
+            }
+            PapelLuz::RectSoftboxDir => {
+                rect.color = if escuro { cor_neon_1 } else { Color::srgb(0.88, 0.95, 1.0) };
+                rect.intensity = if escuro { 150_000.0 } else { 220_000.0 };
+            }
+            PapelLuz::RectTelao => {
+                rect.color = if escuro { cor_neon_1 } else { Color::srgb(0.65, 0.85, 1.0) };
+                rect.intensity = if escuro { 320_000.0 } else { 240_000.0 };
+            }
+            _ => {}
+        }
+    }
+
+    for (papel, mut pt) in &mut q_points {
+        match papel {
+            PapelLuz::PointSoftboxTeto => {
+                pt.intensity = if escuro { 55_000.0 } else { 260_000.0 };
+            }
+            PapelLuz::PointBanhoEsq => {
+                pt.color = cor_neon_2;
+                pt.intensity = if escuro { 160_000.0 } else { 150_000.0 };
+            }
+            PapelLuz::PointBanhoDir => {
+                pt.color = cor_neon_1;
+                pt.intensity = if escuro { 160_000.0 } else { 150_000.0 };
+            }
+            PapelLuz::PointNeonGlobo => {
+                pt.color = cor_neon_1;
+                pt.intensity = if config.neon_globo {
+                    if escuro { 12_000.0 } else { 5_000.0 }
+                } else {
+                    0.0
+                };
+            }
+            _ => {}
+        }
+    }
+
+    if let Ok(mut vol) = q_fog_vol.single_mut() {
+        vol.density_factor = if config.volumetric_fog {
+            if escuro { 0.012 } else { 0.004 }
+        } else {
+            0.0
+        };
+    }
+
+    // 6. Atualiza materiais do estúdio e LEDs neon do globo em 1 frame (sem recarregar GLB)
+    for (papel, mat_h, mut vis) in &mut q_malhas_tema {
+        if matches!(papel, PapelMaterialCena::NeonGloboPrimario | PapelMaterialCena::NeonGloboSecundario) {
+            *vis = if config.neon_globo {
+                Visibility::Inherited
+            } else {
+                Visibility::Hidden
+            };
+        }
+        let Some(mut mat) = materiais.get_mut(&mat_h.0) else {
+            continue;
+        };
+        match papel {
+            PapelMaterialCena::Piso => {
+                mat.base_color = if escuro {
+                    Color::srgb(0.035, 0.045, 0.072)
+                } else {
+                    Color::srgb(0.24, 0.28, 0.35)
+                };
+                mat.perceptual_roughness = config.rugosidade_piso;
+                mat.metallic = if escuro { 0.22 } else { 0.08 };
+                mat.clearcoat = 0.92;
+                mat.clearcoat_perceptual_roughness = (config.rugosidade_piso * 0.55).clamp(0.03, 0.25);
+            }
+            PapelMaterialCena::PodioTopo => {
+                mat.base_color = if escuro {
+                    Color::srgb(0.075, 0.095, 0.145)
+                } else {
+                    Color::srgb(0.86, 0.88, 0.91)
+                };
+                mat.perceptual_roughness = if escuro { 0.10 } else { 0.20 };
+                mat.metallic = if escuro { 0.18 } else { 0.05 };
+                mat.clearcoat = 0.88;
+            }
+            PapelMaterialCena::PodioBase => {
+                mat.base_color = if escuro {
+                    Color::srgb(0.055, 0.072, 0.115)
+                } else {
+                    Color::srgb(0.68, 0.72, 0.78)
+                };
+                mat.perceptual_roughness = if escuro { 0.16 } else { 0.24 };
+            }
+            PapelMaterialCena::Parede => {
+                mat.base_color = if escuro {
+                    Color::srgb(0.042, 0.056, 0.092)
+                } else {
+                    Color::srgb(0.54, 0.59, 0.67)
+                };
+            }
+            PapelMaterialCena::Teto => {
+                mat.base_color = if escuro {
+                    Color::srgb(0.032, 0.042, 0.070)
+                } else {
+                    Color::srgb(0.68, 0.72, 0.78)
+                };
+            }
+            PapelMaterialCena::Ripado => {
+                mat.base_color = if escuro {
+                    Color::srgb(0.085, 0.105, 0.155)
+                } else {
+                    Color::srgb(0.78, 0.80, 0.84)
+                };
+            }
+            PapelMaterialCena::Arco => {
+                mat.base_color = if escuro {
+                    Color::srgb(0.16, 0.20, 0.28)
+                } else {
+                    Color::srgb(0.88, 0.90, 0.94)
+                };
+                mat.metallic = if escuro { 0.35 } else { 0.08 };
+                mat.perceptual_roughness = if escuro { 0.16 } else { 0.22 };
+            }
+            PapelMaterialCena::TelaoLed => {
+                mat.emissive = if escuro {
+                    LinearRgba::rgb(0.28, 0.42, 0.68)
+                } else {
+                    LinearRgba::rgb(0.72, 0.72, 0.72)
+                };
+            }
+            PapelMaterialCena::LedPrimario => {
+                let forca = if escuro { 5.2 } else { 2.8 };
+                mat.base_color = cor_neon_1;
+                mat.emissive = LinearRgba::rgb(c1[0] * forca, c1[1] * forca, c1[2] * forca);
+            }
+            PapelMaterialCena::LedSecundario => {
+                let forca = if escuro { 4.8 } else { 2.8 };
+                mat.base_color = cor_neon_2;
+                mat.emissive = LinearRgba::rgb(c2[0] * forca, c2[1] * forca, c2[2] * forca);
+            }
+            PapelMaterialCena::SoftboxLuz => {
+                let forca = if config.rect_lights {
+                    if escuro { 3.6 } else { 3.0 }
+                } else {
+                    0.3
+                };
+                mat.emissive = LinearRgba::rgb(forca, forca, forca * 1.03);
+            }
+            PapelMaterialCena::NeonGloboPrimario => {
+                let forca = if escuro { 7.2 } else { 3.6 };
+                mat.base_color = cor_neon_1;
+                mat.emissive = LinearRgba::rgb(c1[0] * forca, c1[1] * forca, c1[2] * forca);
+            }
+            PapelMaterialCena::NeonGloboSecundario => {
+                let forca = if escuro { 6.0 } else { 3.2 };
+                mat.base_color = cor_neon_2;
+                mat.emissive = LinearRgba::rgb(c2[0] * forca, c2[1] * forca, c2[2] * forca);
+            }
+            PapelMaterialCena::AcrilicoCamara => {
+                // Mantém o acrílico frontal cristalino tanto com SSR ligado quanto desligado (Forward),
+                // evitando reflexo especular intenso do IBL sobre a frente das 60 bolas.
+                mat.clearcoat = if config.ssr { 0.65 } else { 0.18 };
+                mat.reflectance = if config.ssr { 0.42 } else { 0.16 };
+            }
+        }
+    }
+}
+
+/// Atualiza a intensidade do IBL nas duas câmeras (principal e `CAM 2`) sempre que `ConfigGrafica` muda.
+pub(super) fn sincronizar_ibl_cameras(
+    config: Res<ConfigGrafica>,
+    mut q_ibl: Query<&mut GeneratedEnvironmentMapLight>,
+) {
+    if !config.is_changed() {
+        return;
+    }
+    let intensidade = if config.ibl { config.ibl_intensidade } else { 0.0 };
+    for mut ibl in &mut q_ibl {
+        ibl.intensity = intensidade;
+    }
+}
+
+/// Sequência automatizada de transições em runtime (`--stress-graficos`) para validar ausência de crash.
+#[derive(Resource)]
+pub(super) struct StressTransicoesGraficas {
+    pub etapa: usize,
+    pub quadros_na_etapa: u32,
+}
+
+pub(super) fn executar_stress_graficos(
+    stress: Option<ResMut<StressTransicoesGraficas>>,
+    mut config: ResMut<ConfigGrafica>,
+    mut placar: ResMut<super::placar_tv::EstadoPlacarTv>,
+    mut saida: MessageWriter<AppExit>,
+) {
+    let Some(mut stress) = stress else {
+        return;
+    };
+    stress.quadros_na_etapa += 1;
+    // Espera 12 quadros por etapa para o RenderWorld e os pipelines processarem completamente a mudança.
+    if stress.quadros_na_etapa < 12 {
+        return;
+    }
+    stress.quadros_na_etapa = 0;
+    let etapa = stress.etapa;
+    stress.etapa += 1;
+    match etapa {
+        0 => {
+            // Ativa CAM 2 PiP durante toda a bateria para validar sincronização das duas câmeras 3D.
+            placar.preview_camera = true;
+            eprintln!("[STRESS 0] Ciclando Modo AA: TAA -> SMAA");
+            let prox = config.aa.proximo();
+            config.selecionar_aa(prox);
+        }
+        1 => {
+            eprintln!("[STRESS 1] Ciclando Modo AA: SMAA -> FXAA");
+            let prox = config.aa.proximo();
+            config.selecionar_aa(prox);
+        }
+        2 => {
+            eprintln!("[STRESS 2] Ciclando Modo AA: FXAA -> Off");
+            let prox = config.aa.proximo();
+            config.selecionar_aa(prox);
+        }
+        3 => {
+            eprintln!("[STRESS 3] Ciclando Modo AA: Off -> MSAA 4x (suspende SSR/SSAO)");
+            let prox = config.aa.proximo();
+            config.selecionar_aa(prox);
+        }
+        4 => {
+            eprintln!("[STRESS 4] Ciclando Modo AA: MSAA 4x -> TAA (restaura SSR/SSAO)");
+            let prox = config.aa.proximo();
+            config.selecionar_aa(prox);
+            assert!(config.ssr && config.ssao, "SSR e SSAO devem ser restaurados ao sair de MSAA 4x");
+        }
+        5 => {
+            eprintln!("[STRESS 5] Religando SSR");
+            config.ssr = true;
+            config.normalizar_compatibilidade();
+            config.marcar_sujo();
+        }
+        6 => {
+            eprintln!("[STRESS 6] Desligando SSR");
+            config.ssr = false;
+            config.marcar_sujo();
+        }
+        7 => {
+            eprintln!("[STRESS 7] Preset Show Maximo");
+            config.aplicar_preset(PresetGrafico::ShowMaximo);
+        }
+        8 => {
+            eprintln!("[STRESS 8] Preset Equilibrado");
+            config.aplicar_preset(PresetGrafico::Equilibrado);
+        }
+        9 => {
+            eprintln!("[STRESS 9] Preset Base");
+            config.aplicar_preset(PresetGrafico::Base);
+        }
+        10 => {
+            eprintln!("[STRESS 10] Reativando TAA direto do Base");
+            config.selecionar_aa(ModoAA::Taa);
+        }
+        11 => {
+            eprintln!("[STRESS 11] Religando SSR + SSAO + DOF + MotionBlur + ChromaticAberration");
+            config.ssr = true;
+            config.ssao = true;
+            config.dof = true;
+            config.motion_blur = true;
+            config.chromatic_aberration = true;
+            config.normalizar_compatibilidade();
+            config.marcar_sujo();
+        }
+        12 => {
+            eprintln!("[STRESS 12] Alternando Tema Claro + desligando SSAO/DOF/MotionBlur");
+            config.alternar_tema();
+            config.ssao = false;
+            config.dof = false;
+            config.motion_blur = false;
+            config.chromatic_aberration = false;
+            config.marcar_sujo();
+        }
+        13 => {
+            eprintln!("[STRESS 13] Voltando Tema Escuro + Show Maximo");
+            config.alternar_tema();
+            config.aplicar_preset(PresetGrafico::ShowMaximo);
+        }
+        _ => {
+            eprintln!("[STRESS OK] Todas as 14 transicoes graficas (com CAM 2 ativa) passaram sem crash!");
+            saida.write(AppExit::Success);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn compatibilidade_msaa_e_recursos_deferred() {
+        let mut cfg = ConfigGrafica::default();
+        assert!(cfg.ssr && cfg.ssao && cfg.aa == ModoAA::Taa);
+        assert!(cfg.precisa_deferred());
+        assert!(cfg.precisa_msaa_off());
+
+        // Escolher MSAA 4x desativa SSR e SSAO automaticamente (invariante do Bevy 0.20)
+        cfg.selecionar_aa(ModoAA::Msaa4);
+        assert_eq!(cfg.aa, ModoAA::Msaa4);
+        assert!(!cfg.ssr && !cfg.ssao);
+        assert!(!cfg.precisa_msaa_off());
+
+        // Religar SSR força saída do MSAA para TAA sem crash
+        cfg.ssr = true;
+        cfg.normalizar_compatibilidade();
+        assert_eq!(cfg.aa, ModoAA::Taa);
+        assert!(cfg.precisa_deferred());
+    }
+
+    #[test]
+    fn alternar_tema_claro_escuro_e_presets() {
+        let mut cfg = ConfigGrafica::default();
+        assert_eq!(cfg.tema, TemaEstudio::Escuro);
+
+        cfg.alternar_tema();
+        assert_eq!(cfg.tema, TemaEstudio::Claro);
+        assert!(cfg.rugosidade_piso > 0.14);
+
+        cfg.alternar_tema();
+        assert_eq!(cfg.tema, TemaEstudio::Escuro);
+        assert!(cfg.rugosidade_piso <= 0.10);
+
+        cfg.aplicar_preset(PresetGrafico::Base);
+        assert!(!cfg.ssr && !cfg.ssao && !cfg.bloom && !cfg.volumetric_fog && !cfg.rect_lights);
+        assert_eq!(cfg.aa, ModoAA::Off);
+        assert_eq!(cfg.tonemapping, ModoTonemapping::None);
+
+        cfg.aplicar_preset(PresetGrafico::ShowMaximo);
+        assert!(cfg.ssr && cfg.ssao && cfg.bloom && cfg.volumetric_fog && cfg.rect_lights && cfg.neon_globo);
+        assert_eq!(cfg.tonemapping, ModoTonemapping::AgX);
+    }
+
+    #[test]
+    fn ciclo_aa_restaura_ssr_e_ssao_ao_voltar_para_taa() {
+        let mut cfg = ConfigGrafica::default();
+        assert_eq!(cfg.aa, ModoAA::Taa);
+        assert!(cfg.ssr && cfg.ssao);
+
+        // TAA -> SMAA -> FXAA -> Off mantêm SSR e SSAO intactos
+        for esperado in [ModoAA::Smaa, ModoAA::Fxaa, ModoAA::Off] {
+            let prox = cfg.aa.proximo();
+            cfg.selecionar_aa(prox);
+            assert_eq!(cfg.aa, esperado);
+            assert!(cfg.ssr && cfg.ssao);
+        }
+
+        // Off -> MSAA 4x suspende SSR/SSAO temporariamente
+        let prox = cfg.aa.proximo();
+        cfg.selecionar_aa(prox);
+        assert_eq!(cfg.aa, ModoAA::Msaa4);
+        assert!(!cfg.ssr && !cfg.ssao);
+
+        // MSAA 4x -> TAA restaura SSR e SSAO exatamente como estavam no início
+        let prox = cfg.aa.proximo();
+        cfg.selecionar_aa(prox);
+        assert_eq!(cfg.aa, ModoAA::Taa);
+        assert!(cfg.ssr && cfg.ssao);
+    }
+}

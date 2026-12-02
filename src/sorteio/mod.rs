@@ -17,6 +17,7 @@ use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 mod audio_sorteio;
+mod graficos_ui;
 mod placar_tv;
 
 use bevy::{
@@ -593,10 +594,10 @@ struct HudDesempenhoTexto;
 
 /// Câmera que orbita o centro do globo.
 #[derive(Component)]
-struct OrbitaGlobo {
+pub(super) struct OrbitaGlobo {
     yaw: f32,
     pitch: f32,
-    distancia: f32,
+    pub(super) distancia: f32,
     alvo: Vec3,
 }
 
@@ -666,6 +667,27 @@ pub fn run() {
     let mostrar_colisores = args.iter().any(|a| a == "--colisores");
     let sem_hud = args.iter().any(|a| a == "--sem-hud");
     let sem_audio = args.iter().any(|a| a == "--sem-audio");
+    let sem_painel = args.iter().any(|a| a == "--sem-painel");
+    let stress_graficos = args.iter().any(|a| a == "--stress-graficos");
+    let mut config_grafica = graficos_ui::ConfigGrafica::default();
+    if sem_painel {
+        config_grafica.painel_visivel = false;
+    }
+    if let Some(i) = args.iter().position(|a| a == "--tema")
+        && let Some(valor) = args.get(i + 1)
+        && valor.eq_ignore_ascii_case("claro")
+    {
+        config_grafica.alternar_tema();
+    }
+    if let Some(i) = args.iter().position(|a| a == "--preset")
+        && let Some(valor) = args.get(i + 1)
+    {
+        if valor.eq_ignore_ascii_case("base") {
+            config_grafica.aplicar_preset(graficos_ui::PresetGrafico::Base);
+        } else if valor.eq_ignore_ascii_case("equilibrado") {
+            config_grafica.aplicar_preset(graficos_ui::PresetGrafico::Equilibrado);
+        }
+    }
     let mut estado_inicial = EstadoSorteio::novo(2026);
     estado_inicial.mostrar_colisores = mostrar_colisores;
     estado_inicial.mostrar_hud = !sem_hud;
@@ -674,11 +696,18 @@ pub fn run() {
     }
     let mut app = App::new();
     app.insert_resource(AudioInicialMudo(sem_audio));
+    app.insert_resource(config_grafica);
     if let Some(captura) = captura {
         app.insert_resource(captura);
     }
     if let Some(foco) = foco {
         app.insert_resource(foco);
+    }
+    if stress_graficos {
+        app.insert_resource(graficos_ui::StressTransicoesGraficas {
+            etapa: 0,
+            quadros_na_etapa: 0,
+        });
     }
     app
         .add_plugins(DefaultPlugins.set(WindowPlugin {
@@ -723,6 +752,22 @@ pub fn run() {
                 capturar_e_sair,
             ),
         )
+        .add_systems(
+            Update,
+            (
+                graficos_ui::classificar_malhas_tema,
+                graficos_ui::executar_stress_graficos,
+                graficos_ui::interagir_painel_graficos.after(teclas),
+                graficos_ui::atualizar_textos_painel_graficos
+                    .after(graficos_ui::interagir_painel_graficos)
+                    .after(graficos_ui::executar_stress_graficos),
+                graficos_ui::aplicar_config_grafica
+                    .after(graficos_ui::interagir_painel_graficos)
+                    .after(graficos_ui::executar_stress_graficos)
+                    .after(graficos_ui::classificar_malhas_tema),
+                graficos_ui::sincronizar_ibl_cameras.after(graficos_ui::aplicar_config_grafica),
+            ),
+        )
         .run();
 }
 
@@ -740,6 +785,7 @@ fn montar_cena(
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut imagens: ResMut<Assets<Image>>,
     estado: Res<EstadoSorteio>,
+    config_grafica: Res<graficos_ui::ConfigGrafica>,
     foco: Option<Res<FocoInicial>>,
     audio_mudo: Option<Res<AudioInicialMudo>>,
 ) {
@@ -776,86 +822,8 @@ fn montar_cena(
         ));
     }
 
-    // Iluminação real de palco/estúdio de TV a partir da treliça interna (Y ≈ 3,25 m),
-    // evitando sombras bloqueadas pelo forro fechado da sala e criando pools de luz de show.
-    let foco_luz = Vec3::new(0.0, centro.y, centro.z);
-    // 1. Key principal (holofote frontal-esquerdo na treliça, único com shadow map para manter 100+ FPS)
-    commands.spawn((
-        SpotLight {
-            color: Color::srgb(1.0, 0.97, 0.93),
-            intensity: 680_000.0,
-            range: 14.0,
-            radius: 0.18,
-            shadow_maps_enabled: true,
-            inner_angle: 0.42,
-            outer_angle: 0.98,
-            ..default()
-        },
-        Transform::from_xyz(-1.95, 3.22, 2.05).looking_at(foco_luz, Vec3::Y),
-    ));
-    // 2. Fill frontal-direito (luz fria limpa de estúdio de TV para sombras abertas e legibilidade)
-    commands.spawn((
-        SpotLight {
-            color: Color::srgb(0.90, 0.96, 1.0),
-            intensity: 340_000.0,
-            range: 14.0,
-            radius: 0.24,
-            shadow_maps_enabled: false,
-            inner_angle: 0.50,
-            outer_angle: 1.12,
-            ..default()
-        },
-        Transform::from_xyz(2.10, 3.18, 1.95).looking_at(foco_luz, Vec3::Y),
-    ));
-    // 3. Rim / contra-luz traseira na treliça (destaca aro metálico, cúpula de acrílico e tubos)
-    commands.spawn((
-        SpotLight {
-            color: Color::srgb(0.96, 0.99, 1.0),
-            intensity: 440_000.0,
-            range: 13.0,
-            radius: 0.16,
-            shadow_maps_enabled: false,
-            inner_angle: 0.40,
-            outer_angle: 1.02,
-            ..default()
-        },
-        Transform::from_xyz(0.25, 3.24, -2.35).looking_at(foco_luz, Vec3::Y),
-    ));
-    // 4. Wash amplo de softbox no teto (ilumina toda a sala compacta de estúdio de TV claro)
-    commands.spawn((
-        PointLight {
-            color: Color::srgb(0.97, 0.98, 1.0),
-            intensity: 260_000.0,
-            range: 14.0,
-            radius: 0.85,
-            shadow_maps_enabled: false,
-            ..default()
-        },
-        Transform::from_xyz(0.0, 3.45, 0.85),
-    ));
-    // 5. Duplo banho cenográfico de palco de TV nos arcos e piso atrás do pódio (quente à esquerda + ciano à direita)
-    commands.spawn((
-        PointLight {
-            color: Color::srgb(1.0, 0.84, 0.58),
-            intensity: 170_000.0,
-            range: 10.5,
-            radius: 0.45,
-            shadow_maps_enabled: false,
-            ..default()
-        },
-        Transform::from_xyz(-2.45, 1.45, -3.20),
-    ));
-    commands.spawn((
-        PointLight {
-            color: Color::srgb(0.45, 0.82, 1.0),
-            intensity: 170_000.0,
-            range: 10.5,
-            radius: 0.45,
-            shadow_maps_enabled: false,
-            ..default()
-        },
-        Transform::from_xyz(2.45, 1.45, -3.20),
-    ));
+    // Iluminação completa de palco de TV controlada pelo painel `[G]` (SpotLights + VolumetricLight + RectLights + PointLights + FogVolume).
+    graficos_ui::montar_luzes_estudio(&mut commands, centro);
     let cubemap_ibl = imagens.add(carregar_cubemap_estudio_hdr(ARQUIVO_ESTUDIO_IBL));
     let (alvo, yaw, pitch, distancia) = match foco.as_deref() {
         Some(FocoInicial { preset: 2, distancia }) => (Vec3::new(0.0, 0.80, 0.14), 1.48, 0.06, distancia.unwrap_or(0.72)),
@@ -867,21 +835,22 @@ fn montar_cena(
     commands.spawn((
         Camera3d::default(),
         IsDefaultUiCamera,
+        graficos_ui::CameraPrincipalSorteio,
         Hdr,
-        Tonemapping::AcesFitted,
+        Tonemapping::AgX,
         Bloom {
-            intensity: 0.08,
-            low_frequency_boost: 0.35,
+            intensity: 0.14,
+            low_frequency_boost: 0.50,
             prefilter: BloomPrefilter {
-                threshold: 1.35,
-                threshold_softness: 0.35,
+                threshold: 1.10,
+                threshold_softness: 0.40,
             },
             ..default()
         },
-        Msaa::Sample4,
+        Msaa::Off,
         GeneratedEnvironmentMapLight {
             environment_map: cubemap_ibl.clone(),
-            intensity: 400.0,
+            intensity: config_grafica.ibl_intensidade,
             ..default()
         },
         OrbitaGlobo {
@@ -936,7 +905,8 @@ fn montar_cena(
                 HudDesempenhoTexto,
             ));
         });
-    placar_tv::montar_placar_tv(&mut commands, &mut imagens, fonte_hud, cubemap_ibl, true);
+    placar_tv::montar_placar_tv(&mut commands, &mut imagens, fonte_hud.clone(), cubemap_ibl, true);
+    graficos_ui::montar_painel_graficos(&mut commands, fonte_hud, &config_grafica);
     audio_sorteio::montar_audio_sorteio(&mut commands, &asset_server, audio_mudo.is_some_and(|m| m.0));
 }
 
@@ -966,6 +936,7 @@ fn teclas(
     mut estado: ResMut<EstadoSorteio>,
     mut placar: ResMut<placar_tv::EstadoPlacarTv>,
     mut audio: ResMut<audio_sorteio::EstadoAudioSorteio>,
+    mut graficos: ResMut<graficos_ui::ConfigGrafica>,
 ) {
     if keys.just_pressed(KeyCode::Space) && let Some(ciclo) = estado.globo.ciclo.as_mut() {
         ciclo.iniciar();
@@ -981,6 +952,12 @@ fn teclas(
     }
     if keys.just_pressed(KeyCode::KeyV) {
         placar.preview_camera = !placar.preview_camera;
+    }
+    if keys.just_pressed(KeyCode::KeyG) {
+        graficos.painel_visivel = !graficos.painel_visivel;
+    }
+    if keys.just_pressed(KeyCode::KeyT) {
+        graficos.alternar_tema();
     }
     if keys.just_pressed(KeyCode::KeyM) {
         audio.ctrl.alternar_mudo();
@@ -1129,6 +1106,7 @@ fn orbitar_camera(
     mouse: Res<ButtonInput<MouseButton>>,
     movimento: Res<AccumulatedMouseMotion>,
     roda: Res<AccumulatedMouseScroll>,
+    graficos: Res<graficos_ui::ConfigGrafica>,
     mut cameras: Query<(&mut OrbitaGlobo, &mut Transform)>,
 ) {
     let Ok((mut orbita, mut transform)) = cameras.single_mut() else {
@@ -1200,7 +1178,7 @@ fn orbitar_camera(
         orbita.alvo.y -= vel_pan;
     }
 
-    if roda.delta.y != 0.0 {
+    if roda.delta.y != 0.0 && !graficos.mouse_sobre_painel {
         orbita.distancia = (orbita.distancia * (1.0 - 0.1 * roda.delta.y)).clamp(0.40, 4.90);
     }
     let direcao = Vec3::new(
@@ -1251,7 +1229,7 @@ fn atualizar_hud(
          Roda de pás: {:.1} rpm nominal   ·   Hastes: {:.1} rpm nominal   [1/2] [3/4]\n\
          Bolas: {}   ·   acima do centro: {:.0}%   ·   fora da câmara: {}   ·   pares em contato: {}\n\
          Energia cinética: {:.3} J   ·   física (0,5 s): {:.2} ms por passo de {:.2} ms   ·   áudio: {}   ·   semente {}\n\
-         [ESPAÇO] iniciar   [P] pausa   [C] câmera lenta   [R] reinicia   [M] mudo   [-/+] vol   [B] placar TV   [V] CAM 2   [F8] colisores   [F9] perf   [X/F10] HUD\n\
+         [ESPAÇO] iniciar   [P] pausa   [C] lenta   [R] reinicia   [G] gráficos   [T] claro/escuro   [M] mudo [-/+]   [B] placar   [V] CAM 2   [F8/F9/X] HUD\n\
          [F1] Globo 3/4   [F2/F] Macro Catraca   [F3] Frontal   [F4] Palco   [Setas/Botão Meio] Pan   [A/D/Dir] Órbita   Roda: Zoom",
         estado.globo.estado().map_or("sem ciclo", |e| e.rotulo()),
         estado.globo.numeros_sorteados(),
