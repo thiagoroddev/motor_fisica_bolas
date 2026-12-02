@@ -99,17 +99,110 @@ def remover_objetos_descartaveis():
     print(f"[TH-2.7] removidos ({len(removidos)}): {sorted(removidos)}")
 
 
+# Perfis PBR portáteis (glTF 2.0 + KHR_materials_clearcoat + KHR_materials_ior)
+# calibrados pelas fotos reais da Stresa e do estúdio claro da Caixa (TASK-RF-032).
+PERFIS_PBR_ESTUDIO = {
+    "aco": {
+        "Base Color": (0.84, 0.87, 0.91, 1.0),
+        "Metallic": 0.98,
+        "Roughness": 0.11,
+        "Alpha": 1.0,
+        "IOR": 1.5,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.04,
+    },
+    "aluminio": {
+        "Base Color": (0.78, 0.81, 0.84, 1.0),
+        "Metallic": 0.90,
+        "Roughness": 0.24,
+        "Alpha": 1.0,
+        "IOR": 1.5,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.08,
+    },
+    "estrutura": {
+        "Base Color": (0.74, 0.77, 0.80, 1.0),
+        "Metallic": 0.60,
+        "Roughness": 0.30,
+        "Alpha": 1.0,
+        "IOR": 1.5,
+        "Coat Weight": 0.20,
+        "Coat Roughness": 0.18,
+    },
+    "acrilico": {
+        "Base Color": (0.94, 0.98, 1.0, 1.0),
+        "Metallic": 0.0,
+        "Roughness": 0.025,
+        "Alpha": 0.06,
+        "IOR": 1.49,
+        "Coat Weight": 1.0,
+        "Coat Roughness": 0.015,
+    },
+    "acrilico_das_pas": {
+        "Base Color": (0.90, 0.96, 1.0, 1.0),
+        "Metallic": 0.0,
+        "Roughness": 0.045,
+        "Alpha": 0.11,
+        "IOR": 1.49,
+        "Coat Weight": 1.0,
+        "Coat Roughness": 0.025,
+    },
+    "acrilico_das_pecas": {
+        "Base Color": (0.91, 0.965, 1.0, 1.0),
+        "Metallic": 0.0,
+        "Roughness": 0.055,
+        "Alpha": 0.14,
+        "IOR": 1.49,
+        "Coat Weight": 1.0,
+        "Coat Roughness": 0.03,
+    },
+    "bordas_do_acrilico": {
+        "Base Color": (0.86, 0.95, 1.0, 1.0),
+        "Metallic": 0.0,
+        "Roughness": 0.08,
+        "Alpha": 0.34,
+        "IOR": 1.49,
+        "Coat Weight": 1.0,
+        "Coat Roughness": 0.035,
+    },
+    "pedestal": {
+        "Base Color": (0.008, 0.038, 0.145, 1.0),
+        "Metallic": 0.18,
+        "Roughness": 0.20,
+        "Alpha": 1.0,
+        "IOR": 1.5,
+        "Coat Weight": 0.85,
+        "Coat Roughness": 0.06,
+    },
+    "Material.001": {
+        "Base Color": (0.035, 0.038, 0.044, 1.0),
+        "Metallic": 0.0,
+        "Roughness": 0.45,
+        "Alpha": 1.0,
+        "IOR": 1.5,
+        "Coat Weight": 0.10,
+        "Coat Roughness": 0.25,
+    },
+}
+
+
 def corrigir_materiais():
-    # Corrige Roughness fora de [0, 1]
+    # Aplica perfis PBR calibrados de estúdio claro e garante Roughness válido em [0, 1].
     for m in bpy.data.materials:
         if m.node_tree and (p := m.node_tree.nodes.get("Principled BSDF")):
+            perfil = PERFIS_PBR_ESTUDIO.get(m.name)
+            if perfil:
+                for entrada, valor in perfil.items():
+                    if entrada in p.inputs:
+                        p.inputs[entrada].default_value = valor
             r = p.inputs["Roughness"].default_value
             if r < 0.0 or r > 1.0:
                 novo = min(max(r, 0.0), 1.0)
-                if m.name == "Material.001":
-                    novo = 0.55
                 p.inputs["Roughness"].default_value = novo
                 print(f"[TH-2.7] material {m.name!r}: Roughness {r:.2f} -> {novo:.2f}")
+            if (m.name.startswith("acrilico") or m.name == "bordas_do_acrilico") and hasattr(m, "blend_method"):
+                m.blend_method = "BLEND"
+    print(f"[TH-2.8.1] perfis PBR de estúdio aplicados ({len(PERFIS_PBR_ESTUDIO)} materiais)")
 
     # Limpa slot vazio (None) em camara
     cam = bpy.data.objects["camara"]
@@ -201,6 +294,20 @@ def simetrizar_pas_agitador(pas):
     soltos = [v for v in bm.verts if not v.link_faces]
     if soltos:
         bmesh.ops.delete(bm, geom=soltos, context="VERTS")
+
+    # Remove apenas a aba dobrada do lado do buraco (-Z no jogo = y > -0.086 no Blender local),
+    # mantendo a borda plana fechada e preservando 100% a aba do lado da boca (+Z).
+    geom_corte = list(bm.verts) + list(bm.edges) + list(bm.faces)
+    res_corte = bmesh.ops.bisect_plane(
+        bm,
+        geom=geom_corte,
+        plane_co=(0.0, -0.086, 0.0),
+        plane_no=(0.0, 1.0, 0.0),
+        clear_outer=True,
+    )
+    arestas_corte = [g for g in res_corte.get("geom_cut", []) if isinstance(g, bmesh.types.BMEdge)]
+    if arestas_corte:
+        bmesh.ops.edgenet_fill(bm, edges=arestas_corte)
 
     base_geom = list(bm.verts) + list(bm.edges) + list(bm.faces)
     for k in (1, 2):

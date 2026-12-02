@@ -955,8 +955,8 @@ pub const CANONICAL_LOTTERY_DRAW: BallProfile = BallProfile {
     sleep_velocity_threshold: 0.03,     // Limiar de repouso no solo (decisão de projeto, igual à Super Ball)
     typical_contact_time: 0.0035,       // 3,5 ms (Hertz a 55 Shore A: 3,2 ms a 6,26 m/s; 3,7 ms a 3 m/s)
     max_visual_compression: 0.0070,     // 7,0 mm (Hertz a 55 Shore A na queda de 2 m: 6,85 mm)
-    static_friction_base: 1.00,         // Borracha contra borracha (hipótese do lado baixo; vidro liso mede 1,2 a 1,6)
-    kinetic_friction_base: 0.85,        // Borracha contra borracha (hipótese; borracha de pneu em vidro liso mede 0,90 a 1,40)
+    static_friction_base: 0.65,         // Borracha natural vulcanizada fosca contra borracha (mais fluida que a hipótese inicial 1,00 mantendo pega real na mistura)
+    kinetic_friction_base: 0.55,        // Borracha natural seca fosca (reduz freio excessivo em pilha densa mantendo massa oficial de 66 g)
     tangential_restitution: 0.30,       // Topo da faixa de bolas que agarram, +0,1 a +0,3 (Cross 2008)
     rolling_resistance_base: 0.003,     // Histerese (Greenwood, Minshall e Tabor): 0,0026 a 0,0035
     axial_spin_decay_ground: 40.0,      // rad/s^2 multiplicado pelo mu_k da superfície (torque de pivô de Hertz)

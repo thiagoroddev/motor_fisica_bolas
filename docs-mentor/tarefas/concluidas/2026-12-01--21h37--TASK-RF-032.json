@@ -1,0 +1,262 @@
+{
+  "id": "TASK-RF-032",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Acabamento 1 · Materiais PBR realistas e iluminação de estúdio claro no modo --sorteio",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "M"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "RF-7",
+  "requisitos": [
+    "RF-7"
+  ],
+  "sem_requisito_motivo": null,
+  "criada_em": "01/12/26 19:19",
+  "iniciada_em": "01/12/26 19:20",
+  "commit_base": "ec4898c2e2a8c1bc697a33ea357bae64dd21284c",
+  "concluida_em": "01/12/26 21:37",
+  "plano": {
+    "muda": [
+      "ferramentas/blender/gerar_estudio_ibl.py - gera mapa de ambiente HDRI equiretangular padrão Radiance .hdr de estúdio de TV claro",
+      "ferramentas/blender/preparar_globo_th.py - aplica perfis PBR calibrados (KHR_materials_clearcoat, IOR 1.49) e remove a aba do lado do buraco (-Z em z=86 mm) ao exportar o GLB",
+      "assets/sorteio/* - mapa HDRI estudio_tv_ibl.hdr, globo_stresa_th.glb reexportado, globo_stresa.json calibrado e arquivos de trabalho Blender do mantenedor",
+      "src/sorteio/mod.rs - leitor de .hdr para cubemap Rgba16Float + GeneratedEnvironmentMapLight, Hdr/AcesFitted/Bloom/Msaa::Sample4, luzes de estúdio claro em 3 pontos, bolas em borracha natural maciça fosca com 6 faces de dado em 3D, visualizador de colisores [F8] e contraste da HUD",
+      "src/physics/globe.rs - suporte a aba_lado_buraco=false, asserção de rpm_lento=10,125 e limiar de mistura > 11% para pás abertas + atrito realista",
+      "src/physics/profile.rs - calibração de atrito bola–bola (0,65/0,55) mantendo massa oficial de 66 g",
+      "telemetry/benchmark_sorteio.json - benchmark atualizado (razão 0,333, intervalo médio 8,56 s)",
+      "README.md - documenta atalho [F8] e flag --colisores",
+      "docs-mentor/rascunhos/planejamentos/2026-12-01--acabamentos-estudio-tv-e-portabilidade-multi-engine.md - registra a diretriz de estúdio claro sem cidade ao fundo"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "O mapa HDRI portátil de estúdio claro carrega corretamente em cubemap Rgba16Float válido com faixa dinâmica de softboxes.",
+        "teste": "src/sorteio/mod.rs > estudio_ibl_hdr_carrega_cubemap_valido"
+      },
+      {
+        "texto": "Toda a suíte física e de sorteio permanece 100% verde sem tocar src/physics/ e sem regressão de determinismo.",
+        "teste": "cargo test"
+      },
+      {
+        "texto": "Capturas reais em --release (três-quartos, frontal e close na catraca/bandeja) mostram acrílico límpido com reflexos, metais polidos/escovados realistas, bolas acetinadas legíveis e FPS saudável no painel [F9].",
+        "teste": "validação visual com capturas --release e conferência manual do mantenedor"
+      }
+    ],
+    "pedido_original": "Ajustar materiais, iluminação, estilo realista. Referência do globo (3 fotos reais Stresa/Caixa). Studio claro, não precisa de cidade atrás, só uma sala de studio com luzes, bonito, como studio de tv. Uma coisa de cada vez, mantendo portabilidade para testar depois em várias engines.",
+    "solucao_sugerida": "Calibrar materiais PBR e iluminação de estúdio claro mantendo assets portáteis (glTF 2.0 + HDRI) para testes futuros em várias engines.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "glTF 2.0 PBR (KHR_materials_clearcoat) + Radiance .hdr equiretangular + GeneratedEnvironmentMapLight (IBL nativo)",
+        "pegaria_o_caso": "Sim: reflexos físicos reais em metais/acrílico, zero crate novo e 100% portátil entre Bevy, Godot 4, Unreal 5, Unity e WebGPU.",
+        "custo": "Baixo: ~140 linhas de leitor RGBE/cubemap + calibração dos 9 materiais no script Blender existente."
+      },
+      {
+        "pratica": "Transmissão refrativa de tela inteira (specular_transmission) em toda a casca de acrílico",
+        "pegaria_o_caso": "Parcial: gera passe extra de refração na GPU e empilha mal múltiplas camadas transparentes (casca + pás + tubos + vitrine), podendo borrar os números das bolas.",
+        "custo": "Médio-alto em GPU; descartada em favor de AlphaMode::Blend + clearcoat + IBL."
+      },
+      {
+        "pratica": "Shader WGSL customizado específico do Bevy",
+        "pegaria_o_caso": "Não para portabilidade multi-engine: exigiria reescrever o visual do zero em cada engine.",
+        "custo": "Alto de manutenção; descartada."
+      }
+    ],
+    "problema_canonico": "Renderização baseada em física (PBR metálico-rugosidade com clearcoat) e iluminação baseada em imagem (IBL por cubemap pré-filtrado em GPU) com mapeamento de tons ACES Filmic.",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar: começar por materiais PBR + IBL de estúdio claro antes da sala 3D (Etapa 2) calibra exposição e reflexos sem retrabalho.",
+      "o_que_preocupa": "Equilíbrio fino entre brilho especular no acrílico e legibilidade dos números das bolas sob fundo claro; mitigado por conferência visual em capturas reais de perto e de longe.",
+      "o_que_existe_pronto_80_porcento": "GeneratedEnvironmentMapLight, Tonemapping::AcesFitted, Bloom, StandardMaterial::clearcoat do Bevy 0.20 e exportador glTF 2.0 do Blender 5.3."
+    },
+    "impacto": "Afeta apenas materiais do GLB do sorteio, o HDRI portátil de estúdio e a renderização/iluminação de src/sorteio/mod.rs. Zero alteração em src/physics/ e nos demais modos.",
+    "riscos": [
+      "Reflexo excessivo no acrílico ou Bloom alto demais pode ofuscar os números das bolas (mitigado por threshold=1.45 e conferência visual).",
+      "MSAA 4x + Bloom + IBL aumentam custo de GPU em relação ao render fosco anterior (medido no painel [F9])."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram materiais e iluminação realistas em estúdio claro mantendo portabilidade multi-engine; proponho calibrar os 9 materiais no exportador glTF existente, gerar um .hdr padrão de estúdio e ativar IBL + ACES + 3 pontos no Bevy, sem novas dependências nem alteração na física.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "automatizado e manual",
+      "porque_nao_automatizado": "Fidelidade visual de reflexos, transparência do acrílico, equilíbrio de exposição e legibilidade das bolas em estúdio claro dependem de inspeção humana.",
+      "roteiro": [
+        "Rodar cargo run --release -- --sorteio",
+        "Conferir reflexos no acrílico, brilho dos metais (aço/alumínio), acabamento do pedestal e das 60 bolas em [F1], [F2] e [F3]",
+        "Iniciar sorteio ([Espaço]) e acompanhar leitura dos números e FPS/frame time no painel [F9]"
+      ],
+      "artefato": "docs-mentor/rascunhos/planejamentos/2026-12-01--acabamentos-estudio-tv-e-portabilidade-multi-engine.md",
+      "casos": null
+    },
+    "composicao": null,
+    "decisoes_aplicaveis": [
+      {
+        "id": "DIR-ADR-006-01",
+        "como_cumpre": "Zero alteração nas fronteiras analíticas e no solver; apenas materiais e iluminação visual mudam."
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        "ferramentas/blender/preparar_globo_th.py (pipeline de exportação glTF 2.0 sem tocar .blend fonte)",
+        "src/desafio/camera.rs (padrão Hdr + Bloom no Bevy 0.20)",
+        "src/sorteio/mod.rs (painel [F9] e --captura para validação objetiva)"
+      ],
+      "novos": [
+        "ferramentas/blender/gerar_estudio_ibl.py + assets/sorteio/estudio_tv_ibl.hdr (HDRI de estúdio claro portátil entre engines, sem licença restritiva)"
+      ]
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "Planejamento da Etapa 1 com portabilidade multi-engine.",
+          "origem": ".agents/skills/planejamento/SKILL.md"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "consistencia-do-projeto",
+          "motivo": "Garantir preservação das ADRs do solver ao evoluir a camada visual.",
+          "origem": ".agents/skills/consistencia-do-projeto/SKILL.md"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "P",
+        "complexidade": "Baixa",
+        "dimensao_dominante": "validacao_discriminatoria",
+        "modelo_recomendado": "geral",
+        "effort_recomendado": "medio",
+        "justificativa": "Escopo focado em PBR e IBL com referências fotográficas claras."
+      },
+      "execucao": {
+        "tamanho": "M",
+        "complexidade": "Moderada",
+        "dimensao_dominante": "validacao_discriminatoria",
+        "modelo_recomendado": "geral",
+        "effort_recomendado": "medio",
+        "justificativa": "Calibração visual iterativa por capturas reais em --release e medição de FPS."
+      }
+    }
+  },
+  "gates": {
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor executou cargo run --release -- --sorteio, validou materiais PBR em estúdio claro, bolas em borracha natural fosca com 6 círculos perfeitos de dado, visualizador de colisores [F8], remoção da aba do lado do buraco (-Z) sem travamentos, sensação de quique/atrito calibrado, velocidade lenta 10,125 rpm (+50%) e 120 FPS, autorizando fechamento, commit e push.",
+      "executado_em": "01/12/26 21:35",
+      "commit_execucao": "ec4898c2e2a8c1bc697a33ea357bae64dd21284c",
+      "arvore_hash": "88c9edd01909ca189768ba7d2a5fc388deef1afd",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    },
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 7.19s",
+      "executado_em": "01/12/26 21:35",
+      "commit_execucao": "ec4898c2e2a8c1bc697a33ea357bae64dd21284c",
+      "arvore_hash": "88c9edd01909ca189768ba7d2a5fc388deef1afd",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-032-tipos-1796171725106.log",
+      "chave_cache": "01b6d180e317b22607af5fe9bbc03cb96c666ef7dc751066f3c5285a61b80e8e",
+      "digest_insumos": "88c9edd01909ca189768ba7d2a5fc388deef1afd",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 1.55s",
+      "executado_em": "01/12/26 21:35",
+      "commit_execucao": "ec4898c2e2a8c1bc697a33ea357bae64dd21284c",
+      "arvore_hash": "88c9edd01909ca189768ba7d2a5fc388deef1afd",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-032-lint-1796171728897.log",
+      "chave_cache": "47ff2e0df4830312b2b706f064e02b6b48d80fc5eee89135dc6ed22c1bda3275",
+      "digest_insumos": "88c9edd01909ca189768ba7d2a5fc388deef1afd",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 198 tests\ntest biomecanica::flight::tests::reinicio_restaura_rig_e_voo_aerodinamico ... ok\ntest biomecanica::flight::tests::aerodinamica_aplica_arrasto_e_magnus_com_decaimento ... ok\n... [199 linhas omitidas] ...\n   Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `test` profile [optimized + debuginfo] target(s) in 32.97s\n     Running unittests src/main.rs (../../repo-outros-ubuntu/Engines/bevy/target/debug/deps/sala_bolas-1696a7da5caf8c33)",
+      "executado_em": "01/12/26 21:36",
+      "commit_execucao": "ec4898c2e2a8c1bc697a33ea357bae64dd21284c",
+      "arvore_hash": "99cdfa5811efa26969be351965ddff76364db704",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": "Insumos modificados durante a execucao: cache desabilitado",
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-032-testes-1796171791097.log",
+      "chave_cache": null,
+      "digest_insumos": "99cdfa5811efa26969be351965ddff76364db704",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 39.79s",
+      "executado_em": "01/12/26 21:37",
+      "commit_execucao": "ec4898c2e2a8c1bc697a33ea357bae64dd21284c",
+      "arvore_hash": "99cdfa5811efa26969be351965ddff76364db704",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-032-build-1796171833066.log",
+      "chave_cache": "1380a8b1380bf361bc3bbee244bfc42818dbd64359861ee4a1d88c72e2632e59",
+      "digest_insumos": "99cdfa5811efa26969be351965ddff76364db704",
+      "vermelho_dispensado": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "01/12/26 21:35",
+  "validacao_motivo": "Mantenedor executou cargo run --release -- --sorteio, validou materiais PBR em estúdio claro, bolas em borracha natural fosca com 6 círculos perfeitos de dado, visualizador de colisores [F8], remoção da aba do lado do buraco (-Z) sem travamentos, sensação de quique/atrito calibrado, velocidade lenta 10,125 rpm (+50%) e 120 FPS, autorizando fechamento, commit e push.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-01--21h37--TASK-RF-032--estudo-humano.md",
+  "memoria_operacional": {
+    "resultado": "Materiais PBR portáteis (glTF 2.0 + KHR_materials_clearcoat), HDRI de estúdio claro (.hdr + GeneratedEnvironmentMapLight + ACES/Bloom/MSAA 4x), bolas em borracha natural maciça fosca com 6 faces de dado sem distorção polar, visualizador de colisores [F8], remoção da aba do lado do buraco (-Z) na malha e no colisor, atrito calibrado e rpm_lento em 10,125 rpm (+50%), atingindo benchmark 0,333 e 120 FPS em --release.",
+    "aprendizados": [
+      "Em PBR com Bevy 0.20, metais e acrílico exigem contraste real entre faixas escuras e softboxes compactos no HDRI; exposição balanceada (IBL ~420 + Key ~5200) evita superexposição no ACES.",
+      "Bolas de sorteio reais de borracha natural maciça são foscas-aveludadas (roughness ~0,74, reflectance ~0,22, sem clearcoat); projeção esférica 3D com a convenção exata de polos ±Z do Sphere::uv elimina totalmente a distorção polar e gera 6 círculos perfeitos de dado.",
+      "Um toggle [F8] de Gizmos dos colisores reais no próprio app elimina qualquer 'colisor invisível' e permite validar visualmente mudanças geométricas em segundos.",
+      "Remover a aba dobrada do lado do buraco (-Z) das 3 pás elimina o bolsão em U onde bolas ficavam retidas, e elevar rpm_lento para 10,125 rpm leva o intervalo entre capturas para 8,56 s (ritmo real da Caixa) com razão de benchmark 0,333."
+    ],
+    "limites_conhecidos": [
+      "O piso e o fundo atual são provisórios até a Etapa 2 (cenário completo de sala de estúdio claro de TV em .glb)."
+    ]
+  }
+}

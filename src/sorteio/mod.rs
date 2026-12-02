@@ -18,11 +18,18 @@ use std::time::{Duration, Instant};
 
 use bevy::{
     asset::RenderAssetUsages,
+    camera::Hdr,
     gltf::GltfAssetLabel,
     input::mouse::{AccumulatedMouseMotion, AccumulatedMouseScroll},
     light::NotShadowCaster,
+    post_process::bloom::{Bloom, BloomPrefilter},
     prelude::*,
-    render::render_resource::{Extent3d, TextureDimension, TextureFormat},
+    render::{
+        render_resource::{
+            Extent3d, TextureDimension, TextureFormat, TextureViewDescriptor, TextureViewDimension,
+        },
+        view::Tonemapping,
+    },
 };
 
 use crate::physics::globe::{carregar_config, Globe};
@@ -148,6 +155,150 @@ impl MetricasPerf {
 
 /// Modelo 3D único do globo, preparado por `ferramentas/blender/preparar_globo_th.py`.
 const MODELO_GLOBO: &str = "sorteio/globo_stresa_th.glb";
+/// Mapa de ambiente HDRI equiretangular portátil do estúdio de TV claro.
+const ARQUIVO_ESTUDIO_IBL: &str = "assets/sorteio/estudio_tv_ibl.hdr";
+/// Resolução por face do cubemap gerado a partir do `.hdr` para `GeneratedEnvironmentMapLight`.
+const TAMANHO_FACE_CUBEMAP: u32 = 128;
+
+/// Converte `f32` finito em IEEE-754 `f16` (formato `Rgba16Float`, sempre filtrável em GPU).
+fn f32_para_f16(v: f32) -> u16 {
+    let bits = v.to_bits();
+    let sinal = ((bits >> 16) & 0x8000) as u16;
+    let exp = ((bits >> 23) & 0xff) as i32 - 127;
+    let mant = bits & 0x007f_ffff;
+    if exp == 128 {
+        return sinal | 0x7c00 | if mant != 0 { 0x0200 } else { 0 };
+    }
+    if exp > 15 {
+        return sinal | 0x7bff; // satura no máximo finito (65504.0) para evitar Inf/NaN em IBL
+    }
+    if exp < -14 {
+        if exp < -24 {
+            return sinal;
+        }
+        let m = (mant | 0x0080_0000) >> (-14 - exp + 13);
+        return sinal | (m as u16);
+    }
+    let e = ((exp + 15) as u16) << 10;
+    let m = (mant >> 13) as u16;
+    sinal | e | m
+}
+
+/// Decodifica um arquivo Radiance `.hdr` (RGBE 32 bits não comprimido) em imagem equiretangular linear.
+fn ler_hdr_equiretangular(bytes: &[u8]) -> Option<(usize, usize, Vec<[f32; 3]>)> {
+    let mut pos = 0;
+    while pos + 1 < bytes.len() {
+        if bytes[pos] == b'\n' && bytes[pos + 1] == b'\n' {
+            pos += 2;
+            break;
+        }
+        pos += 1;
+    }
+    let fim_dim = bytes[pos..].iter().position(|&b| b == b'\n')? + pos;
+    let linha_dim = std::str::from_utf8(&bytes[pos..fim_dim]).ok()?;
+    let tokens: Vec<&str> = linha_dim.split_whitespace().collect();
+    if tokens.len() < 4 || tokens[0] != "-Y" || tokens[2] != "+X" {
+        return None;
+    }
+    let altura: usize = tokens[1].parse().ok()?;
+    let largura: usize = tokens[3].parse().ok()?;
+    let dados = &bytes[fim_dim + 1..];
+    if dados.len() < largura * altura * 4 {
+        return None;
+    }
+    let mut pixels = Vec::with_capacity(largura * altura);
+    for &chunk in dados[..largura * altura * 4].as_chunks::<4>().0 {
+        let e = chunk[3];
+        if e == 0 {
+            pixels.push([0.0, 0.0, 0.0]);
+        } else {
+            let escala = 2.0_f32.powi(e as i32 - 136);
+            pixels.push([
+                (chunk[0] as f32 + 0.5) * escala,
+                (chunk[1] as f32 + 0.5) * escala,
+                (chunk[2] as f32 + 0.5) * escala,
+            ]);
+        }
+    }
+    Some((largura, altura, pixels))
+}
+
+/// Direção 3D correspondente ao texel `(u, v) ∈ [-1, 1]²` na face `face ∈ 0..6` (+X,-X,+Y,-Y,+Z,-Z).
+fn direcao_face_cubemap(face: u32, u: f32, v: f32) -> Vec3 {
+    let d = match face {
+        0 => Vec3::new(1.0, -v, -u),
+        1 => Vec3::new(-1.0, -v, u),
+        2 => Vec3::new(u, 1.0, v),
+        3 => Vec3::new(u, -1.0, -v),
+        4 => Vec3::new(u, -v, 1.0),
+        _ => Vec3::new(-u, -v, -1.0),
+    };
+    d.normalize()
+}
+
+/// Carrega o `.hdr` equiretangular de estúdio e projeta num cubemap `Rgba16Float` (6 faces)
+/// para o `GeneratedEnvironmentMapLight` nativo do Bevy 0.20.
+fn carregar_cubemap_estudio_hdr(caminho: &str) -> Image {
+    let carregado = std::fs::read(caminho).ok().and_then(|b| ler_hdr_equiretangular(&b));
+    let n = TAMANHO_FACE_CUBEMAP;
+    let mut raw = Vec::with_capacity((n * n * 6 * 8) as usize);
+
+    for face in 0..6 {
+        for y in 0..n {
+            let v = 2.0 * ((y as f32 + 0.5) / n as f32) - 1.0;
+            for x in 0..n {
+                let u = 2.0 * ((x as f32 + 0.5) / n as f32) - 1.0;
+                let dir = direcao_face_cubemap(face, u, v);
+                let rgb = if let Some((w, h, ref pixels)) = carregado {
+                    let az = dir.x.atan2(dir.z);
+                    let el = dir.y.clamp(-1.0, 1.0).asin();
+                    let fx = (az / std::f32::consts::TAU + 0.5).rem_euclid(1.0) * w as f32 - 0.5;
+                    let fy = (0.5 - el / std::f32::consts::PI) * h as f32 - 0.5;
+                    let x0 = fx.floor().rem_euclid(w as f32) as usize;
+                    let x1 = (x0 + 1) % w;
+                    let y0 = fy.floor().clamp(0.0, (h - 1) as f32) as usize;
+                    let y1 = (y0 + 1).min(h - 1);
+                    let tx = fx - fx.floor();
+                    let ty = (fy - fy.floor()).clamp(0.0, 1.0);
+                    let c00 = pixels[y0 * w + x0];
+                    let c10 = pixels[y0 * w + x1];
+                    let c01 = pixels[y1 * w + x0];
+                    let c11 = pixels[y1 * w + x1];
+                    let mut out = [0.0_f32; 3];
+                    for k in 0..3 {
+                        let a = c00[k] + (c10[k] - c00[k]) * tx;
+                        let b = c01[k] + (c11[k] - c01[k]) * tx;
+                        out[k] = a + (b - a) * ty;
+                    }
+                    out
+                } else {
+                    let t = (dir.y * 0.5 + 0.5).clamp(0.0, 1.0);
+                    [0.55 + 0.40 * t, 0.58 + 0.38 * t, 0.62 + 0.35 * t]
+                };
+                for c in [rgb[0], rgb[1], rgb[2], 1.0_f32] {
+                    raw.extend_from_slice(&f32_para_f16(c).to_le_bytes());
+                }
+            }
+        }
+    }
+
+    let mut img = Image::new(
+        Extent3d {
+            width: n,
+            height: n,
+            depth_or_array_layers: 6,
+        },
+        TextureDimension::D2,
+        raw,
+        TextureFormat::Rgba16Float,
+        RenderAssetUsages::all(),
+    );
+    img.texture_view_descriptor = Some(TextureViewDescriptor {
+        dimension: Some(TextureViewDimension::Cube),
+        ..default()
+    });
+    img
+}
 
 /// Estado do modo: o globo, o controle e o que a interpolação precisa.
 #[derive(Resource)]
@@ -162,6 +313,8 @@ struct EstadoSorteio {
     mostrar_hud: bool,
     /// Exibe o painel de FPS e desempenho (`[F9]`).
     mostrar_perf: bool,
+    /// Exibe os colisores analíticos reais em wireframe 3D (`[F8]`).
+    mostrar_colisores: bool,
     /// Pose de cada bola no começo do último passo fixo, para interpolar o desenho
     anterior: Vec<(Vec3, Quat)>,
     angulos_anteriores: (f64, f64),
@@ -186,6 +339,7 @@ impl EstadoSorteio {
             rpm_agitador,
             mostrar_hud: true,
             mostrar_perf: true,
+            mostrar_colisores: false,
             anterior,
             angulos_anteriores,
             perf: MetricasPerf { texto_sujo: true, ..Default::default() },
@@ -292,44 +446,88 @@ fn dist_digito(d: usize, u: f32, v: f32) -> f32 {
     }
 }
 
-/// Doze marcações grandes com o número da bola sublinhado (estilo Mega-Sena da Caixa) em textura UV.
+/// Seis marcações circulares perfeitas nas 6 faces de um dado (`±X, ±Y, ±Z`), projetadas
+/// diretamente em coordenadas esféricas 3D (zero distorção nos polos da UV sphere do Bevy).
 fn textura_bola(numero: usize, cor: [f32; 3]) -> Image {
     const LARGURA: u32 = 512;
-    const ALTURA: u32 = 384;
-    const CELULA: i32 = 128;
-    const MEIA: f32 = 64.0;
-    const RAIO_DISCO: f32 = 44.0;
+    const ALTURA: u32 = 256;
+    /// Raio angular do disco circular em radianos (~31°, fiel às fotos reais da Mega-Sena).
+    const ALPHA_DISCO: f32 = 0.54;
+    /// Suavização angular de anti-aliasing na borda do disco.
+    const AA_ANG: f32 = 0.014;
     let d_dez = numero / 10;
     let d_uni = numero % 10;
     let cor_rgb = cor.map(|c| c.clamp(0.0, 1.0));
-    let branco = [246.0 / 255.0, 246.0 / 255.0, 240.0 / 255.0];
-    let tinta = [18.0 / 255.0, 18.0 / 255.0, 18.0 / 255.0];
+    // Bolas claras (final 0) usam disco escuro e dígitos claros como na foto real da Caixa;
+    // bolas coloridas usam disco creme-marfim aquecido com tinta escura.
+    let bola_clara = cor_rgb[0] > 0.85 && cor_rgb[1] > 0.85 && cor_rgb[2] > 0.80;
+    let cor_disco = if bola_clara {
+        [32.0 / 255.0, 32.0 / 255.0, 35.0 / 255.0]
+    } else {
+        [244.0 / 255.0, 239.0 / 255.0, 224.0 / 255.0]
+    };
+    let cor_tinta = if bola_clara {
+        [244.0 / 255.0, 239.0 / 255.0, 224.0 / 255.0]
+    } else {
+        [20.0 / 255.0, 20.0 / 255.0, 22.0 / 255.0]
+    };
+
+    // 6 faces de dado com base tangente dextrógira (`t_u = n × t_v`, `t_v` aponta para baixo do dígito),
+    // garantindo leitura normal da esquerda para a direita sem espelhamento em nenhuma face.
+    const FACES: [(Vec3, Vec3, Vec3); 6] = [
+        (Vec3::X, Vec3::Y, Vec3::NEG_Z),
+        (Vec3::NEG_X, Vec3::NEG_Y, Vec3::NEG_Z),
+        (Vec3::Y, Vec3::NEG_X, Vec3::NEG_Z),
+        (Vec3::NEG_Y, Vec3::X, Vec3::NEG_Z),
+        (Vec3::Z, Vec3::X, Vec3::NEG_Y),
+        (Vec3::NEG_Z, Vec3::X, Vec3::Y),
+    ];
 
     let mut dados = Vec::with_capacity((LARGURA * ALTURA * 4) as usize);
     for y in 0..ALTURA {
-        let dy = (y as i32 % CELULA) as f32 - MEIA;
+        // Convenção exata de `Sphere::uv` no Bevy 0.20: polos em ±Z (`stack_angle = π/2 - v·π`).
+        let v = (y as f32 + 0.5) / ALTURA as f32;
+        let stack_angle = std::f32::consts::FRAC_PI_2 - v * std::f32::consts::PI;
+        let xy = stack_angle.cos();
+        let pz = stack_angle.sin();
         for x in 0..LARGURA {
-            // Compensa a razão 1,5:1 da projeção UV equiretangular no equador para disco e fonte redondos.
-            let dx = ((x as i32 % CELULA) as f32 - MEIA) * 1.32;
-            let r = dx.hypot(dy);
-            let alfa_disco = ((RAIO_DISCO - r) / 1.5 + 0.5).clamp(0.0, 1.0);
+            let u = (x as f32 + 0.5) / LARGURA as f32;
+            let sector_angle = u * std::f32::consts::TAU;
+            let p = Vec3::new(xy * sector_angle.cos(), xy * sector_angle.sin(), pz);
+
+            // Escolhe a face de dado mais próxima (maior produto escalar `p · n`).
+            let (mut melhor_dot, mut melhor_i) = (-2.0_f32, 0usize);
+            for (i, (n, _, _)) in FACES.iter().enumerate() {
+                let d = p.dot(*n);
+                if d > melhor_dot {
+                    melhor_dot = d;
+                    melhor_i = i;
+                }
+            }
+
+            let alpha = melhor_dot.clamp(-1.0, 1.0).acos();
+            let alfa_disco = ((ALPHA_DISCO - alpha) / AA_ANG + 0.5).clamp(0.0, 1.0);
             let mut rgb = [
-                cor_rgb[0] + (branco[0] - cor_rgb[0]) * alfa_disco,
-                cor_rgb[1] + (branco[1] - cor_rgb[1]) * alfa_disco,
-                cor_rgb[2] + (branco[2] - cor_rgb[2]) * alfa_disco,
+                cor_rgb[0] + (cor_disco[0] - cor_rgb[0]) * alfa_disco,
+                cor_rgb[1] + (cor_disco[1] - cor_rgb[1]) * alfa_disco,
+                cor_rgb[2] + (cor_disco[2] - cor_rgb[2]) * alfa_disco,
             ];
             if alfa_disco > 0.01 {
-                // Dois dígitos grandes deslocados levemente para cima para acomodar o traço sublinhado.
-                let escala_x = 12.5;
-                let escala_y = 16.5;
+                let (_, t_u, t_v) = FACES[melhor_i];
+                // Projeção isotrópica no plano tangente, normalizada para o raio do disco (`[-1, 1]²`).
+                let raio_sin = ALPHA_DISCO.sin();
+                let dx = (p.dot(t_u) / raio_sin) * 44.0;
+                let dy = (p.dot(t_v) / raio_sin) * 44.0;
+                let escala_x = 12.2;
+                let escala_y = 16.0;
                 let vy = (dy + 5.5) / escala_y;
-                let d1 = dist_digito(d_dez, (dx + 14.5) / escala_x, vy) * escala_x;
-                let d2 = dist_digito(d_uni, (dx - 14.5) / escala_x, vy) * escala_x;
-                let d_traco = dist_seg(dx, dy, -23.0, 20.5, 23.0, 20.5);
+                let d1 = dist_digito(d_dez, (dx + 14.0) / escala_x, vy) * escala_x;
+                let d2 = dist_digito(d_uni, (dx - 14.0) / escala_x, vy) * escala_x;
+                let d_traco = dist_seg(dx, dy, -22.5, 20.0, 22.5, 20.0);
                 let dist_tinta = d1.min(d2).min(d_traco + 0.6);
                 let alfa_tinta = ((2.9 - dist_tinta) / 1.3 + 0.5).clamp(0.0, 1.0) * alfa_disco;
                 for c in 0..3 {
-                    rgb[c] += (tinta[c] - rgb[c]) * alfa_tinta;
+                    rgb[c] += (cor_tinta[c] - rgb[c]) * alfa_tinta;
                 }
             }
             dados.extend_from_slice(&[
@@ -453,7 +651,9 @@ pub fn run() {
         Some(FocoInicial { preset, distancia })
     });
     let iniciar_auto = args.iter().any(|a| a == "--iniciar");
+    let mostrar_colisores = args.iter().any(|a| a == "--colisores");
     let mut estado_inicial = EstadoSorteio::novo(2026);
+    estado_inicial.mostrar_colisores = mostrar_colisores;
     if iniciar_auto && let Some(ciclo) = estado_inicial.globo.ciclo.as_mut() {
         ciclo.iniciar();
     }
@@ -473,6 +673,12 @@ pub fn run() {
             }),
             ..default()
         }))
+        .insert_resource(ClearColor(Color::srgb(0.46, 0.51, 0.58)))
+        .insert_resource(GlobalAmbientLight {
+            color: Color::srgb(0.95, 0.96, 1.0),
+            brightness: 40.0,
+            ..default()
+        })
         .insert_resource(Time::<Fixed>::from_hz(FIXED_HZ))
         .insert_resource(estado_inicial)
         .add_systems(Startup, (configurar_relogio, montar_cena))
@@ -488,6 +694,7 @@ pub fn run() {
                 mover_pecas.after(marcar_pecas_moveis),
                 marcar_pecas_moveis,
                 orbitar_camera,
+                desenhar_colisores,
                 atualizar_metricas_frame,
                 atualizar_hud.after(teclas),
                 atualizar_hud_desempenho.after(teclas).after(atualizar_metricas_frame),
@@ -519,26 +726,30 @@ fn montar_cena(
         Transform::IDENTITY,
     ));
 
-    // Piso sob a máquina.
+    // Piso claro-médio acetinado de estúdio (provisório até a Etapa 2 da sala de TV).
     commands.spawn((
-        Mesh3d(meshes.add(Plane3d::default().mesh().size(10.0, 8.0))),
+        Mesh3d(meshes.add(Plane3d::default().mesh().size(14.0, 14.0))),
         MeshMaterial3d(materials.add(StandardMaterial {
-            base_color: Color::srgb(0.30, 0.32, 0.36),
-            perceptual_roughness: 0.9,
+            base_color: Color::srgb(0.58, 0.60, 0.63),
+            perceptual_roughness: 0.42,
+            clearcoat: 0.18,
+            clearcoat_perceptual_roughness: 0.24,
+            reflectance: 0.48,
             ..default()
         })),
         Transform::from_xyz(0.0, -0.02, 0.0),
     ));
 
-    // Cores por final e doze marcações para acompanhar número e rotação.
+    // Cores por final e seis marcações de dado em borracha natural maciça fosca-aveludada (sem verniz).
     let raio = estado.globo.scene.balls.first().map_or(0.025, |b| b.profile.radius) as f32;
-    let malha_bola = meshes.add(Sphere::new(raio).mesh().uv(32, 18));
+    let malha_bola = meshes.add(Sphere::new(raio).mesh().uv(40, 24));
     for (k, (pos, rot)) in estado.anterior.iter().enumerate() {
         let final_numero = ((k + 1) % 10).to_string();
         let cor = estado.globo.config.bolas.cores_por_final.get(&final_numero).copied().unwrap_or([0.93, 0.90, 0.82]);
         let cor_bola = materials.add(StandardMaterial {
             base_color_texture: Some(imagens.add(textura_bola(k + 1, cor))),
-            perceptual_roughness: 0.55,
+            perceptual_roughness: 0.74,
+            reflectance: 0.22,
             ..default()
         });
         commands.spawn((
@@ -549,22 +760,36 @@ fn montar_cena(
         ));
     }
 
+    // Iluminação de estúdio claro de 3 pontos (Key quente + Fill frio suave + Rim para acrílico/metal).
+    let foco_luz = Vec3::new(0.0, centro.y, centro.z);
     commands.spawn((
         DirectionalLight {
-            illuminance: 9_000.0,
+            color: Color::srgb(1.0, 0.97, 0.92),
+            illuminance: 5_200.0,
             shadow_maps_enabled: true,
             ..default()
         },
-        Transform::from_xyz(-3.0, 5.0, 4.0).looking_at(Vec3::new(0.0, centro.y, centro.z), Vec3::Y),
+        Transform::from_xyz(-2.8, 4.8, 3.8).looking_at(foco_luz, Vec3::Y),
     ));
     commands.spawn((
         DirectionalLight {
-            illuminance: 4_000.0,
+            color: Color::srgb(0.86, 0.93, 1.0),
+            illuminance: 1_500.0,
             shadow_maps_enabled: false,
             ..default()
         },
-        Transform::from_xyz(3.0, 4.0, -2.0).looking_at(Vec3::new(0.0, centro.y, centro.z), Vec3::Y),
+        Transform::from_xyz(3.2, 2.8, 2.6).looking_at(foco_luz, Vec3::Y),
     ));
+    commands.spawn((
+        DirectionalLight {
+            color: Color::srgb(0.95, 0.98, 1.0),
+            illuminance: 2_600.0,
+            shadow_maps_enabled: false,
+            ..default()
+        },
+        Transform::from_xyz(0.4, 4.2, -3.5).looking_at(foco_luz, Vec3::Y),
+    ));
+    let cubemap_ibl = imagens.add(carregar_cubemap_estudio_hdr(ARQUIVO_ESTUDIO_IBL));
     let (alvo, yaw, pitch, distancia) = match foco.as_deref() {
         Some(FocoInicial { preset: 2, distancia }) => (Vec3::new(0.0, 0.80, 0.14), 1.48, 0.06, distancia.unwrap_or(0.72)),
         Some(FocoInicial { preset: 3, distancia }) => (Vec3::new(0.0, 1.05, 0.05), 0.0, 0.04, distancia.unwrap_or(2.10)),
@@ -573,6 +798,23 @@ fn montar_cena(
     };
     commands.spawn((
         Camera3d::default(),
+        Hdr,
+        Tonemapping::AcesFitted,
+        Bloom {
+            intensity: 0.06,
+            low_frequency_boost: 0.30,
+            prefilter: BloomPrefilter {
+                threshold: 1.55,
+                threshold_softness: 0.35,
+            },
+            ..default()
+        },
+        Msaa::Sample4,
+        GeneratedEnvironmentMapLight {
+            environment_map: cubemap_ibl,
+            intensity: 420.0,
+            ..default()
+        },
         OrbitaGlobo {
             yaw,
             pitch,
@@ -587,14 +829,16 @@ fn montar_cena(
         TextFont {
             // A fonte padrão não tem acentos; a Noto Sans do projeto tem.
             font: fonte_hud.clone().into(),
-            font_size: 15.0.into(),
+            font_size: 14.5.into(),
             ..default()
         },
         TextColor(Color::srgb(0.95, 0.96, 1.0)),
+        BackgroundColor(Color::srgba(0.06, 0.08, 0.12, 0.72)),
         Node {
             position_type: PositionType::Absolute,
             top: Val::Px(10.0),
             left: Val::Px(12.0),
+            padding: UiRect::axes(Val::Px(12.0), Val::Px(8.0)),
             ..default()
         },
         HudSorteio,
@@ -656,6 +900,9 @@ fn teclas(keys: Res<ButtonInput<KeyCode>>, mut estado: ResMut<EstadoSorteio>) {
     if keys.just_pressed(KeyCode::KeyC) {
         estado.escala_tempo = crate::toggle_slow_motion(estado.escala_tempo);
     }
+    if keys.just_pressed(KeyCode::F8) {
+        estado.mostrar_colisores = !estado.mostrar_colisores;
+    }
     if keys.just_pressed(KeyCode::F9) {
         estado.mostrar_perf = !estado.mostrar_perf;
         estado.perf.texto_sujo = true;
@@ -667,7 +914,8 @@ fn teclas(keys: Res<ButtonInput<KeyCode>>, mut estado: ResMut<EstadoSorteio>) {
     if keys.just_pressed(KeyCode::KeyR) {
         let (pausado, escala) = (estado.pausado, estado.escala_tempo);
         let (rpm_calota, rpm_agitador) = (estado.rpm_calota, estado.rpm_agitador);
-        let (mostrar_hud, mostrar_perf) = (estado.mostrar_hud, estado.mostrar_perf);
+        let (mostrar_hud, mostrar_perf, mostrar_colisores) =
+            (estado.mostrar_hud, estado.mostrar_perf, estado.mostrar_colisores);
         let semente = estado.semente + 1;
         *estado = EstadoSorteio::novo(semente);
         estado.pausado = pausado;
@@ -676,6 +924,7 @@ fn teclas(keys: Res<ButtonInput<KeyCode>>, mut estado: ResMut<EstadoSorteio>) {
         estado.rpm_agitador = rpm_agitador;
         estado.mostrar_hud = mostrar_hud;
         estado.mostrar_perf = mostrar_perf;
+        estado.mostrar_colisores = mostrar_colisores;
         estado.globo.definir_rpm(rpm_calota, rpm_agitador);
     }
     let mut mudou = false;
@@ -894,7 +1143,7 @@ fn atualizar_hud(
          Roda de pás: {:.1} rpm nominal   ·   Hastes: {:.1} rpm nominal   [1/2] [3/4]\n\
          Bolas: {}   ·   acima do centro: {:.0}%   ·   fora da câmara: {}   ·   pares em contato: {}\n\
          Energia cinética: {:.3} J   ·   física (0,5 s): {:.2} ms por passo de {:.2} ms   ·   semente {}\n\
-         [ESPAÇO] iniciar   [P] pausa   [C] câmera lenta   [R] reinicia   [F9] desempenho   [X/F10] HUD\n\
+         [ESPAÇO] iniciar   [P] pausa   [C] câmera lenta   [R] reinicia   [F8] colisores   [F9] desempenho   [X/F10] HUD\n\
          [F1] Globo 3/4   [F2/F] Macro Catraca   [F3] Frontal   [Setas/Botão Meio] Pan   [A/D/Dir] Órbita   Roda: Zoom",
         estado.globo.estado().map_or("sem ciclo", |e| e.rotulo()),
         estado.globo.numeros_sorteados(),
@@ -967,4 +1216,105 @@ fn atualizar_hud_desempenho(
         estado.globo.rpm_atual_agitador(),
         sono,
     );
+}
+
+/// Desenha em tempo real (toggle `[F8]` / `--colisores`) todos os colisores analíticos reais
+/// dos rotores da física sobrepostos ao modelo 3D, eliminando qualquer "colisor invisível".
+fn desenhar_colisores(estado: Res<EstadoSorteio>, mut gizmos: Gizmos) {
+    if !estado.mostrar_colisores {
+        return;
+    }
+    const ARESTAS: [(usize, usize); 12] = [
+        (0, 1), (1, 3), (3, 2), (2, 0),
+        (4, 5), (5, 7), (7, 6), (6, 4),
+        (0, 4), (1, 5), (2, 6), (3, 7),
+    ];
+    for (idx_rotor, rotor) in estado.globo.scene.fronteiras.rotores.iter().enumerate() {
+        let cor = match idx_rotor {
+            0 => Color::srgb(0.0, 0.85, 1.0),   // roda_de_pas traseiras (ciano)
+            1 => Color::srgb(0.15, 1.0, 0.25),  // agitador: hastes + pedestal + pás (verde)
+            2 => Color::srgb(1.0, 0.55, 0.05),  // estrutura zig-zag/bandeja (laranja)
+            3 => Color::srgb(1.0, 0.15, 0.85),  // catraca rotativa (magenta)
+            4 => Color::srgb(1.0, 0.92, 0.10),  // calha em V (amarelo)
+            _ => Color::srgb(1.0, 0.20, 0.20),  // pino trava (vermelho)
+        };
+        let rot_r = rotor.rotacao(0.0);
+        for forma in &rotor.formas {
+            let centro = vec3(rotor.origem + rot_r.mul_vec3(forma.center));
+            let rot = quat(rot_r.mul_quat(forma.rotation));
+            let meias = vec3(forma.half_extents) + Vec3::splat(forma.rounding as f32);
+            let mut cantos = [Vec3::ZERO; 8];
+            for (i, canto) in cantos.iter_mut().enumerate() {
+                let sx = if (i & 1) == 0 { -1.0 } else { 1.0 };
+                let sy = if (i & 2) == 0 { -1.0 } else { 1.0 };
+                let sz = if (i & 4) == 0 { -1.0 } else { 1.0 };
+                *canto = centro + rot * Vec3::new(sx * meias.x, sy * meias.y, sz * meias.z);
+            }
+            for (a, b) in ARESTAS {
+                gizmos.line(cantos[a], cantos[b], cor);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn textura_bola_desenha_seis_circulos_de_dado_sem_distorcao() {
+        let img = textura_bola(45, [0.12, 0.25, 0.75]);
+        assert_eq!((img.width(), img.height()), (512, 256));
+        let dados = img.data.as_ref().expect("dados da textura");
+        let amostrar = |dir: Vec3| -> [u8; 3] {
+            let d = dir.normalize();
+            let stack_angle = d.z.clamp(-1.0, 1.0).asin();
+            let v = (std::f32::consts::FRAC_PI_2 - stack_angle) / std::f32::consts::PI;
+            let u = d.y.atan2(d.x).rem_euclid(std::f32::consts::TAU) / std::f32::consts::TAU;
+            let x = ((u * 512.0).floor() as usize).min(511);
+            let y = ((v * 256.0).floor() as usize).min(255);
+            let idx = (y * 512 + x) * 4;
+            [dados[idx], dados[idx + 1], dados[idx + 2]]
+        };
+        // Nos 6 centros de face (±X, ±Y, ±Z) deve haver disco creme (ou tinta sobre o disco), não azul.
+        for eixo in [Vec3::X, Vec3::NEG_X, Vec3::Y, Vec3::NEG_Y, Vec3::Z, Vec3::NEG_Z] {
+            // Amostra na borda limpa do disco (a 20° do eixo, fora dos dígitos centrais).
+            let tang = if eixo.z.abs() < 0.9 { Vec3::Z } else { Vec3::X };
+            let ponto_disco = (eixo * 0.94 + tang * 0.34).normalize();
+            let rgb = amostrar(ponto_disco);
+            assert!(rgb[0] > 200 && rgb[1] > 200 && rgb[2] > 180, "disco ausente na face {eixo:?}: {rgb:?}");
+        }
+        // Nos 8 cantos de cubo (±1, ±1, ±1) deve aparecer a cor azul pura da bola (fora dos 6 discos).
+        for sx in [-1.0_f32, 1.0] {
+            for sy in [-1.0_f32, 1.0] {
+                for sz in [-1.0_f32, 1.0] {
+                    let rgb = amostrar(Vec3::new(sx, sy, sz));
+                    assert!(rgb[2] > rgb[0] + 100, "canto ({sx},{sy},{sz}) deveria ser azul, deu {rgb:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn estudio_ibl_hdr_carrega_cubemap_valido() {
+        assert_eq!(f32_para_f16(0.0), 0x0000);
+        assert_eq!(f32_para_f16(1.0), 0x3c00);
+        assert_eq!(f32_para_f16(0.5), 0x3800);
+
+        let bytes = std::fs::read(ARQUIVO_ESTUDIO_IBL).expect("estudio_tv_ibl.hdr ausente");
+        let (w, h, pixels) = ler_hdr_equiretangular(&bytes).expect("cabeçalho Radiance .hdr inválido");
+        assert_eq!((w, h), (512, 256));
+        let pico = pixels.iter().flat_map(|p| p.iter().copied()).fold(0.0_f32, f32::max);
+        assert!(pico > 5.0, "HDRI sem faixa dinâmica de softboxes: pico={pico}");
+
+        let cubemap = carregar_cubemap_estudio_hdr(ARQUIVO_ESTUDIO_IBL);
+        assert_eq!(cubemap.texture_descriptor.size.width, TAMANHO_FACE_CUBEMAP);
+        assert_eq!(cubemap.texture_descriptor.size.height, TAMANHO_FACE_CUBEMAP);
+        assert_eq!(cubemap.texture_descriptor.size.depth_or_array_layers, 6);
+        assert_eq!(cubemap.texture_descriptor.format, TextureFormat::Rgba16Float);
+        assert_eq!(
+            cubemap.texture_view_descriptor.as_ref().and_then(|v| v.dimension),
+            Some(TextureViewDimension::Cube)
+        );
+    }
 }

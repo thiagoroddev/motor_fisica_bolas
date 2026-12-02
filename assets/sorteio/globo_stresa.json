@@ -39,7 +39,7 @@
   },
   "roda_de_pas": {
     "rpm": 57,
-    "rpm_lento": 6.75,
+    "rpm_lento": 10.125,
     "sentido": -1,
     "cubo": {
       "z_m": -0.3,
@@ -106,7 +106,7 @@
   },
   "agitador": {
     "rpm": 57,
-    "rpm_lento": 6.75,
+    "rpm_lento": 10.125,
     "sentido": 1,
     "cubo": {
       "z_tras_m": -0.3,
@@ -126,17 +126,18 @@
     "asa": {
       "raio_m": 0.309,
       "z_centro_m": 0.171,
-      "angulo_inicio_graus": 2.5,
+      "angulo_inicio_graus": 1.5,
       "pedestal_angulo_graus": 4.9,
-      "largura_m": 0.162,
-      "comprimento_m": 0.122,
+      "largura_m": 0.166,
+      "comprimento_m": 0.132,
       "espessura_m": 0.004,
       "inclinacao_concha_graus": 10.5,
-      "pedestal_raio_m": 0.008,
-      "abas_altura_m": 0.016,
-      "abas_abertura_graus": 42.0
+      "pedestal_raio_m": 0.006,
+      "abas_altura_m": 0.014,
+      "abas_abertura_graus": 48.0,
+      "aba_lado_buraco": false
     },
-    "origem": "Sincronizado em 3D com th-2.8.1 simetrizado (globo_stresa_th.glb): haste exata de (r=12,3 mm, -1,49°, z=-263,6 mm) até (r=246,2 mm, +5,72°, z=+155,3 mm), pedestal no mesmo plano (+4,9°) até a placa (r=309 mm, z=171 mm), pá de +2,5° a +24,2° (arco 122 mm, largura 162 mm, concha 10,5°) e abas rasas de 16 mm abertas a 42°."
+    "origem": "Sincronizado em 3D com th-2.8.1 simetrizado sem aba do lado do buraco (globo_stresa_th.glb, corte limpo em z=86 mm): haste exata de (r=12,3 mm, -1,49°, z=-263,6 mm) até (r=246,2 mm, +5,72°, z=+155,3 mm), pedestal fino (r=6 mm) no plano +4,9° até a placa (r=309 mm, z=171 mm, largura 166 mm, arco 132 mm, concha 10,5°), aba mantida somente do lado da boca (+Z, 14 mm a 48°)."
   },
   "reservatorio": {
     "tubos": 10,
@@ -222,13 +223,13 @@
   },
   "materiais": {
     "acrilico": {
-      "cor_retention": 0.9,
-      "mu_static": 1,
-      "mu_kinetic": 0.9,
+      "cor_retention": 0.95,
+      "mu_static": 0.72,
+      "mu_kinetic": 0.62,
       "tangential_retention": 1,
       "rolling_resistance_mult": 1,
       "hipotese": true,
-      "origem": "provisório até a F5: borracha contra vidro liso, μ cinético de 0,90 a 1,40 (dossiê da bola, rodada 3); perda por parede fina não medida"
+      "origem": "calibrado para borracha natural fosca sobre acrílico PMMA polido (efetivo μ_k ≈ 0,58 com bola-bola 0,55; mistura viva e sem travamento em arco)"
     },
     "aluminio": {
       "cor_retention": 1,
