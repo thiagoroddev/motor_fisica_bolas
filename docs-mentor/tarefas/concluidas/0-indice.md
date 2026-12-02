@@ -4,10 +4,11 @@
 
 Historico completo por mes: [2026-12](./0-indice-2026-12.md) · [2026-11](./0-indice-2026-11.md) · [2026-10](./0-indice-2026-10.md)
 
-As 41 mais recentes, da mais nova para a mais antiga.
+As 42 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
+| 02/12/26 14:10 | [`TASK-RF-035`](./2026-12-02--14h10--TASK-RF-035--estudo-humano.md) | RF | Acabamento 4 · Música de fundo em loop e efeitos sonoros do sorteio (--sorteio) | - | concluida | aprovado |
 | 01/12/26 23:47 | [`TASK-RF-034`](./2026-12-01--23h47--TASK-RF-034--estudo-humano.md) | RF | Acabamento 3 · Placar de TV (barra inferior fixa) e CAM 2 close-up na catraca/calha (--sorteio) | - | concluida | aprovado |
 | 01/12/26 22:11 | [`TASK-RF-033`](./2026-12-01--22h11--TASK-RF-033--estudo-humano.md) | RF | Acabamento 2 · Cenário compacto de estúdio/palco de TV em glTF portátil (--sorteio) | - | concluida | aprovado |
 | 01/12/26 21:37 | [`TASK-RF-032`](./2026-12-01--21h37--TASK-RF-032--estudo-humano.md) | RF | Acabamento 1 · Materiais PBR realistas e iluminação de estúdio claro no modo --sorteio | - | concluida | aprovado |

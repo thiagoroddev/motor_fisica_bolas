@@ -16,6 +16,7 @@
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
+mod audio_sorteio;
 mod placar_tv;
 
 use bevy::{
@@ -599,6 +600,10 @@ struct OrbitaGlobo {
     alvo: Vec3,
 }
 
+/// Flag CLI `--sem-audio` para iniciar o sorteio em mudo.
+#[derive(Resource, Clone, Copy)]
+struct AudioInicialMudo(bool);
+
 /// Captura de tela para conferência sem operador: salva a janela em `caminho` depois de
 /// `segundos` de simulação e fecha o modo (`--captura <arquivo.png>`).
 #[derive(Resource)]
@@ -660,6 +665,7 @@ pub fn run() {
     let iniciar_auto = args.iter().any(|a| a == "--iniciar");
     let mostrar_colisores = args.iter().any(|a| a == "--colisores");
     let sem_hud = args.iter().any(|a| a == "--sem-hud");
+    let sem_audio = args.iter().any(|a| a == "--sem-audio");
     let mut estado_inicial = EstadoSorteio::novo(2026);
     estado_inicial.mostrar_colisores = mostrar_colisores;
     estado_inicial.mostrar_hud = !sem_hud;
@@ -667,6 +673,7 @@ pub fn run() {
         ciclo.iniciar();
     }
     let mut app = App::new();
+    app.insert_resource(AudioInicialMudo(sem_audio));
     if let Some(captura) = captura {
         app.insert_resource(captura);
     }
@@ -712,6 +719,7 @@ pub fn run() {
                 placar_tv::atualizar_monitor_pip_tv
                     .after(placar_tv::atualizar_barra_placar_tv)
                     .after(placar_tv::marcar_cabeca_camera_mesa),
+                audio_sorteio::atualizar_audio_sorteio.after(teclas),
                 capturar_e_sair,
             ),
         )
@@ -724,6 +732,7 @@ fn configurar_relogio(mut tempo_virtual: ResMut<Time<Virtual>>) {
     tempo_virtual.set_max_delta(Duration::from_secs_f32(1.0 / 30.0));
 }
 
+#[allow(clippy::too_many_arguments)]
 fn montar_cena(
     mut commands: Commands,
     asset_server: Res<AssetServer>,
@@ -732,6 +741,7 @@ fn montar_cena(
     mut imagens: ResMut<Assets<Image>>,
     estado: Res<EstadoSorteio>,
     foco: Option<Res<FocoInicial>>,
+    audio_mudo: Option<Res<AudioInicialMudo>>,
 ) {
     let centro = vec3(estado.globo.config.centro());
 
@@ -927,6 +937,7 @@ fn montar_cena(
             ));
         });
     placar_tv::montar_placar_tv(&mut commands, &mut imagens, fonte_hud, cubemap_ibl, true);
+    audio_sorteio::montar_audio_sorteio(&mut commands, &asset_server, audio_mudo.is_some_and(|m| m.0));
 }
 
 /// Passo fixo de 240 Hz em 4 subpassos, com a escala de tempo da câmera lenta.
@@ -954,6 +965,7 @@ fn teclas(
     keys: Res<ButtonInput<KeyCode>>,
     mut estado: ResMut<EstadoSorteio>,
     mut placar: ResMut<placar_tv::EstadoPlacarTv>,
+    mut audio: ResMut<audio_sorteio::EstadoAudioSorteio>,
 ) {
     if keys.just_pressed(KeyCode::Space) && let Some(ciclo) = estado.globo.ciclo.as_mut() {
         ciclo.iniciar();
@@ -969,6 +981,15 @@ fn teclas(
     }
     if keys.just_pressed(KeyCode::KeyV) {
         placar.preview_camera = !placar.preview_camera;
+    }
+    if keys.just_pressed(KeyCode::KeyM) {
+        audio.ctrl.alternar_mudo();
+    }
+    if keys.just_pressed(KeyCode::Minus) || keys.just_pressed(KeyCode::NumpadSubtract) {
+        audio.ctrl.ajustar_volume(-audio_sorteio::PASSO_VOLUME);
+    }
+    if keys.just_pressed(KeyCode::Equal) || keys.just_pressed(KeyCode::NumpadAdd) {
+        audio.ctrl.ajustar_volume(audio_sorteio::PASSO_VOLUME);
     }
     if keys.just_pressed(KeyCode::F8) {
         estado.mostrar_colisores = !estado.mostrar_colisores;
@@ -1205,6 +1226,7 @@ fn atualizar_metricas_frame(time_real: Res<Time<Real>>, mut estado: ResMut<Estad
 
 fn atualizar_hud(
     estado: Res<EstadoSorteio>,
+    audio: Res<audio_sorteio::EstadoAudioSorteio>,
     mut hud: Query<(&mut Text, &mut Visibility), With<HudSorteio>>,
 ) {
     let Ok((mut texto, mut vis)) = hud.single_mut() else {
@@ -1228,8 +1250,8 @@ fn atualizar_hud(
          {} · sorteadas: {:?}\n\
          Roda de pás: {:.1} rpm nominal   ·   Hastes: {:.1} rpm nominal   [1/2] [3/4]\n\
          Bolas: {}   ·   acima do centro: {:.0}%   ·   fora da câmara: {}   ·   pares em contato: {}\n\
-         Energia cinética: {:.3} J   ·   física (0,5 s): {:.2} ms por passo de {:.2} ms   ·   semente {}\n\
-         [ESPAÇO] iniciar   [P] pausa   [C] câmera lenta   [R] reinicia   [B] placar TV   [V] CAM 2   [F8] colisores   [F9] desempenho   [X/F10] HUD\n\
+         Energia cinética: {:.3} J   ·   física (0,5 s): {:.2} ms por passo de {:.2} ms   ·   áudio: {}   ·   semente {}\n\
+         [ESPAÇO] iniciar   [P] pausa   [C] câmera lenta   [R] reinicia   [M] mudo   [-/+] vol   [B] placar TV   [V] CAM 2   [F8] colisores   [F9] perf   [X/F10] HUD\n\
          [F1] Globo 3/4   [F2/F] Macro Catraca   [F3] Frontal   [F4] Palco   [Setas/Botão Meio] Pan   [A/D/Dir] Órbita   Roda: Zoom",
         estado.globo.estado().map_or("sem ciclo", |e| e.rotulo()),
         estado.globo.numeros_sorteados(),
@@ -1242,6 +1264,7 @@ fn atualizar_hud(
         t.energia_cinetica_j,
         estado.perf.cpu_media_ms,
         passo_ms,
+        audio.ctrl.rotulo_hud(),
         estado.semente,
     );
 }

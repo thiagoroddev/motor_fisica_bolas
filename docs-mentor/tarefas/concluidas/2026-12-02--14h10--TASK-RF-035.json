@@ -1,0 +1,203 @@
+{
+  "id": "TASK-RF-035",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Acabamento 4 · Música de fundo em loop e efeitos sonoros do sorteio (--sorteio)",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "M"
+  },
+  "depende_de": [
+    "TASK-RF-034"
+  ],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "RF-7",
+  "requisitos": [
+    "RF-7"
+  ],
+  "sem_requisito_motivo": null,
+  "criada_em": "01/12/26 23:52",
+  "iniciada_em": "01/12/26 23:53",
+  "commit_base": "90e73334374aef9321f12ac45ca1cd4dc728a6d7",
+  "concluida_em": "02/12/26 14:10",
+  "plano": {
+    "muda": [
+      "ferramentas/audio/gerar_audio_sorteio.py - sintetizador determinístico em Python + GStreamer para trilha instrumental de estúdio de TV em loop perfeito (17,14 s, 112 BPM) e 3 efeitos sonoros em Ogg Vorbis",
+      "assets/sorteio/* - 4 arquivos .ogg portáteis em assets/sorteio/audio/ (trilha_sorteio.ogg, sfx_inicio.ogg, sfx_captura.ogg, sfx_conclusao.ogg, 356 KB totais) e arquivos de trabalho Blender do mantenedor (não versionados)",
+      "src/sorteio/audio_sorteio.rs - novo módulo de controle de áudio (trilha em loop com volume por fase e ducking suave na captura, SFX nos marcos do ciclo, mudo [M], volume [-/+], --sem-audio e 3 testes unitários)",
+      "src/sorteio/mod.rs - integra audio_sorteio, flag CLI --sem-audio, atalhos [M]/[-]/[+] e indicador de volume/mudo na HUD técnica",
+      "docs-mentor/rascunhos/planejamentos/2026-12-01--acabamentos-estudio-tv-e-portabilidade-multi-engine.md - marca Etapa 4 (TASK-RF-035) concluída"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "4 arquivos .ogg portáteis (Ogg Vorbis, cabeçalho OggS, livres de direitos autorais) gerados em assets/sorteio/audio/ prontos para Bevy, Godot, Unreal, Unity e WebGPU",
+        "teste": "src/sorteio/audio_sorteio.rs > arquivos_ogg_do_sorteio_existem_e_tem_cabecalho_valido"
+      },
+      {
+        "texto": "Trilha de fundo em loop sem cliques com volume adaptativo por fase, ducking suave no instante da captura e efeitos disparados nos marcos reais (início, captura e conclusão), sem disparos falsos ao reiniciar [R]",
+        "teste": "src/sorteio/audio_sorteio.rs > controlador_audio_dispara_eventos_corretos_e_ducking"
+      },
+      {
+        "texto": "Atalhos [M] (mudo instantâneo), [-]/[+] (volume) e --sem-audio funcionam sem impactar o FPS e sem alterar Cargo.toml nem src/physics/",
+        "teste": "src/sorteio/audio_sorteio.rs > controlador_audio_respeita_mudo_e_limites_de_volume"
+      }
+    ],
+    "pedido_original": "musica de fundo. uma coisa de cada vez... aprovado.",
+    "solucao_sugerida": "Trilha instrumental de estúdio de TV em loop + efeitos sutis nos marcos do sorteio em formato aberto .ogg com mudo [M], volume [-/+] e --sem-audio.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Assets Ogg Vorbis (.ogg) reproduzidos pelo bevy_audio nativo já habilitado por padrão no Bevy 0.20",
+        "pegaria_o_caso": "Sim: zero dependência nova no Cargo.toml, arquivos leves (~356 KB totais), 100% portáteis entre todas as engines alvo e facilmente substituíveis por qualquer faixa externa do operador.",
+        "custo": "Baixo e determinístico."
+      },
+      {
+        "pratica": "Síntese de áudio em tempo real dentro do binário Rust (Decodable customizado)",
+        "pegaria_o_caso": "Funcionaria no Bevy, mas quebraria a portabilidade Asset-First para testar o mesmo projeto em Godot/Unreal/Unity/WebGPU.",
+        "custo": "Mais complexo e preso à engine."
+      }
+    ],
+    "problema_canonico": "Adaptive background soundtrack loop, event-driven SFX & broadcast audio ducking",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar: usar Ogg Vorbis via bevy_audio nativo + script sintetizador reproduzível entrega portabilidade total, zero dependência nova e liberdade de direitos autorais.",
+      "o_que_preocupa": "Evitar cliques/estalos na emenda do loop da trilha; resolvido usando progressão exata de 8 compassos a 112 BPM com wrap circular (idx % n) em notas, pads e eco estéreo.",
+      "o_que_existe_pronto_80_porcento": "bevy_audio + vorbis já ativos em DefaultPlugins do Bevy 0.20 + GStreamer (gst-launch-1.0) local para codificação Ogg Vorbis."
+    },
+    "impacto": "Apenas camada de áudio do modo --sorteio (ferramentas/audio/gerar_audio_sorteio.py, assets/sorteio/audio/*.ogg, src/sorteio/audio_sorteio.rs, src/sorteio/mod.rs). Zero alteração em Cargo.toml e src/physics/.",
+    "riscos": [
+      "Estalo na volta do loop ou clipping em soma de harmônicos (mitigado por wrap circular no sintetizador e soft limiter tanh a -3 dBFS).",
+      "Sobreposição abrupta da música sobre o toque de captura (mitigado por ducking suave a 45% durante 1,35 s)."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram música de fundo e áudio no modo --sorteio mantendo portabilidade multi-engine; proponho 1 gerador de 4 arquivos .ogg (356 KB) e 1 módulo src/sorteio/audio_sorteio.rs sobre o bevy_audio padrão, sem novas crates e sem tocar na física.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "automatizado e manual",
+      "porque_nao_automatizado": "Agradabilidade musical da trilha de estúdio de TV, ausência de estalos no loop e equilíbrio entre música e efeitos exigem audição humana em --release.",
+      "roteiro": [
+        "Rodar cargo run --release -- --sorteio e ouvir a trilha de fundo suave em espera",
+        "Pressionar [Espaço] e ouvir a vinheta de início, o aumento suave da trilha na mistura, o toque cristalino com ducking a cada captura e o acorde de encerramento na 6ª bola",
+        "Testar [M] (mudo instantâneo), [-] e [+] (ajuste de volume), [P] (pausa da trilha) e [R] (reinício sem efeitos falsos)"
+      ],
+      "artefato": "docs-mentor/rascunhos/planejamentos/2026-12-01--acabamentos-estudio-tv-e-portabilidade-multi-engine.md",
+      "casos": null
+    },
+    "composicao": null
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 18.02s",
+      "executado_em": "02/12/26 13:56",
+      "commit_execucao": "90e73334374aef9321f12ac45ca1cd4dc728a6d7",
+      "arvore_hash": "d62b1e7e98f97909eb5e03ca293c80ddc99c62ef",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-035-tipos-1796230596974.log",
+      "chave_cache": "6eb63996b74c319a764f48a208a2fb10cddc8ef42fffc6a4cf830bf0adf891da",
+      "digest_insumos": "d62b1e7e98f97909eb5e03ca293c80ddc99c62ef",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 2.01s",
+      "executado_em": "02/12/26 13:56",
+      "commit_execucao": "90e73334374aef9321f12ac45ca1cd4dc728a6d7",
+      "arvore_hash": "d62b1e7e98f97909eb5e03ca293c80ddc99c62ef",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-035-lint-1796230601185.log",
+      "chave_cache": "5faf476aba04c299e38408b7ab7af10e0f75404921d28df3fe7f3e5c5d3723d1",
+      "digest_insumos": "d62b1e7e98f97909eb5e03ca293c80ddc99c62ef",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 205 tests\ntest biomecanica::flight::tests::aerodinamica_aplica_arrasto_e_magnus_com_decaimento ... ok\ntest biomecanica::flight::tests::reinicio_restaura_rig_e_voo_aerodinamico ... ok\n... [206 linhas omitidas] ...\n   Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `test` profile [optimized + debuginfo] target(s) in 48.73s\n     Running unittests src/main.rs (../../repo-outros-ubuntu/Engines/bevy/target/debug/deps/sala_bolas-1696a7da5caf8c33)",
+      "executado_em": "02/12/26 13:58",
+      "commit_execucao": "90e73334374aef9321f12ac45ca1cd4dc728a6d7",
+      "arvore_hash": "d62b1e7e98f97909eb5e03ca293c80ddc99c62ef",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-035-testes-1796230682274.log",
+      "chave_cache": "12bb5f92d39dbac9337abe7ddfaaa43f46cc84f2f2ea9169d2efea04a3f4932c",
+      "digest_insumos": "d62b1e7e98f97909eb5e03ca293c80ddc99c62ef",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 37.13s",
+      "executado_em": "02/12/26 13:58",
+      "commit_execucao": "90e73334374aef9321f12ac45ca1cd4dc728a6d7",
+      "arvore_hash": "d62b1e7e98f97909eb5e03ca293c80ddc99c62ef",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-035-build-1796230724644.log",
+      "chave_cache": "e2b75498cb93c3009903cecd3fe930e1d118d71a5be1ed0460f9a61e160982ff",
+      "digest_insumos": "d62b1e7e98f97909eb5e03ca293c80ddc99c62ef",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Aprovado pelo mantenedor apos equilibrar timbre medio e volume do sfx_captura com a trilha e demais efeitos a 120 FPS.",
+      "executado_em": "02/12/26 14:07",
+      "commit_execucao": "90e73334374aef9321f12ac45ca1cd4dc728a6d7",
+      "arvore_hash": "0f8256831636193aae9a5aa438de0c84739aa38a",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "02/12/26 14:07",
+  "validacao_motivo": "Aprovado pelo mantenedor apos equilibrar timbre medio e volume do sfx_captura com a trilha e demais efeitos a 120 FPS.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-02--14h10--TASK-RF-035--estudo-humano.md",
+  "memoria_operacional": {
+    "resultado": "Trilha instrumental de estúdio de TV em loop contínuo (trilha_sorteio.ogg) e 3 efeitos sonoros (início, captura e conclusão) sintetizados em Ogg Vorbis portátil (356 KB totais) e integrados via bevy_audio nativo em src/sorteio/audio_sorteio.rs com ducking suave na captura, pausa sincronizada, atalhos [M]/[-]/[+] e --sem-audio, mantendo Cargo.toml e src/physics/ intocados.",
+    "aprendizados": [
+      "DefaultPlugins do Bevy 0.20 já inclui bevy_audio + vorbis (.ogg), dispensando novas crates ou alterações no Cargo.toml.",
+      "Wrap circular (idx % n) no sintetizador de notas e eco estéreo garante loops de música 100% livres de cliques na emenda."
+    ],
+    "limites_conhecidos": [
+      "Se o mantenedor desejar substituir a trilha sintetizada por uma música própria, basta trocar assets/sorteio/audio/trilha_sorteio.ogg mantendo o mesmo nome."
+    ]
+  }
+}
