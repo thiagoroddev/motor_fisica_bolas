@@ -16,6 +16,8 @@
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
+mod placar_tv;
+
 use bevy::{
     asset::RenderAssetUsages,
     camera::Hdr,
@@ -657,8 +659,10 @@ pub fn run() {
     });
     let iniciar_auto = args.iter().any(|a| a == "--iniciar");
     let mostrar_colisores = args.iter().any(|a| a == "--colisores");
+    let sem_hud = args.iter().any(|a| a == "--sem-hud");
     let mut estado_inicial = EstadoSorteio::novo(2026);
     estado_inicial.mostrar_colisores = mostrar_colisores;
+    estado_inicial.mostrar_hud = !sem_hud;
     if iniciar_auto && let Some(ciclo) = estado_inicial.globo.ciclo.as_mut() {
         ciclo.iniciar();
     }
@@ -703,6 +707,11 @@ pub fn run() {
                 atualizar_metricas_frame,
                 atualizar_hud.after(teclas),
                 atualizar_hud_desempenho.after(teclas).after(atualizar_metricas_frame),
+                placar_tv::marcar_cabeca_camera_mesa,
+                placar_tv::atualizar_barra_placar_tv.after(teclas),
+                placar_tv::atualizar_monitor_pip_tv
+                    .after(placar_tv::atualizar_barra_placar_tv)
+                    .after(placar_tv::marcar_cabeca_camera_mesa),
                 capturar_e_sair,
             ),
         )
@@ -847,6 +856,7 @@ fn montar_cena(
     };
     commands.spawn((
         Camera3d::default(),
+        IsDefaultUiCamera,
         Hdr,
         Tonemapping::AcesFitted,
         Bloom {
@@ -860,7 +870,7 @@ fn montar_cena(
         },
         Msaa::Sample4,
         GeneratedEnvironmentMapLight {
-            environment_map: cubemap_ibl,
+            environment_map: cubemap_ibl.clone(),
             intensity: 400.0,
             ..default()
         },
@@ -908,7 +918,7 @@ fn montar_cena(
             pai.spawn((
                 Text::new(""),
                 TextFont {
-                    font: fonte_hud.into(),
+                    font: fonte_hud.clone().into(),
                     font_size: 13.5.into(),
                     ..default()
                 },
@@ -916,6 +926,7 @@ fn montar_cena(
                 HudDesempenhoTexto,
             ));
         });
+    placar_tv::montar_placar_tv(&mut commands, &mut imagens, fonte_hud, cubemap_ibl, true);
 }
 
 /// Passo fixo de 240 Hz em 4 subpassos, com a escala de tempo da câmera lenta.
@@ -939,7 +950,11 @@ fn passo_fixo(time: Res<Time<Fixed>>, mut estado: ResMut<EstadoSorteio>) {
     estado.perf.registrar_passo_fixo(cpu_ms);
 }
 
-fn teclas(keys: Res<ButtonInput<KeyCode>>, mut estado: ResMut<EstadoSorteio>) {
+fn teclas(
+    keys: Res<ButtonInput<KeyCode>>,
+    mut estado: ResMut<EstadoSorteio>,
+    mut placar: ResMut<placar_tv::EstadoPlacarTv>,
+) {
     if keys.just_pressed(KeyCode::Space) && let Some(ciclo) = estado.globo.ciclo.as_mut() {
         ciclo.iniciar();
     }
@@ -948,6 +963,12 @@ fn teclas(keys: Res<ButtonInput<KeyCode>>, mut estado: ResMut<EstadoSorteio>) {
     }
     if keys.just_pressed(KeyCode::KeyC) {
         estado.escala_tempo = crate::toggle_slow_motion(estado.escala_tempo);
+    }
+    if keys.just_pressed(KeyCode::KeyB) {
+        placar.visivel = !placar.visivel;
+    }
+    if keys.just_pressed(KeyCode::KeyV) {
+        placar.preview_camera = !placar.preview_camera;
     }
     if keys.just_pressed(KeyCode::F8) {
         estado.mostrar_colisores = !estado.mostrar_colisores;
@@ -1208,7 +1229,7 @@ fn atualizar_hud(
          Roda de pás: {:.1} rpm nominal   ·   Hastes: {:.1} rpm nominal   [1/2] [3/4]\n\
          Bolas: {}   ·   acima do centro: {:.0}%   ·   fora da câmara: {}   ·   pares em contato: {}\n\
          Energia cinética: {:.3} J   ·   física (0,5 s): {:.2} ms por passo de {:.2} ms   ·   semente {}\n\
-         [ESPAÇO] iniciar   [P] pausa   [C] câmera lenta   [R] reinicia   [F8] colisores   [F9] desempenho   [X/F10] HUD\n\
+         [ESPAÇO] iniciar   [P] pausa   [C] câmera lenta   [R] reinicia   [B] placar TV   [V] CAM 2   [F8] colisores   [F9] desempenho   [X/F10] HUD\n\
          [F1] Globo 3/4   [F2/F] Macro Catraca   [F3] Frontal   [F4] Palco   [Setas/Botão Meio] Pan   [A/D/Dir] Órbita   Roda: Zoom",
         estado.globo.estado().map_or("sem ciclo", |e| e.rotulo()),
         estado.globo.numeros_sorteados(),

@@ -4,10 +4,11 @@
 
 Historico completo por mes: [2026-12](./0-indice-2026-12.md) · [2026-11](./0-indice-2026-11.md) · [2026-10](./0-indice-2026-10.md)
 
-As 40 mais recentes, da mais nova para a mais antiga.
+As 41 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
+| 01/12/26 23:47 | [`TASK-RF-034`](./2026-12-01--23h47--TASK-RF-034--estudo-humano.md) | RF | Acabamento 3 · Placar de TV (barra inferior fixa) e CAM 2 close-up na catraca/calha (--sorteio) | - | concluida | aprovado |
 | 01/12/26 22:11 | [`TASK-RF-033`](./2026-12-01--22h11--TASK-RF-033--estudo-humano.md) | RF | Acabamento 2 · Cenário compacto de estúdio/palco de TV em glTF portátil (--sorteio) | - | concluida | aprovado |
 | 01/12/26 21:37 | [`TASK-RF-032`](./2026-12-01--21h37--TASK-RF-032--estudo-humano.md) | RF | Acabamento 1 · Materiais PBR realistas e iluminação de estúdio claro no modo --sorteio | - | concluida | aprovado |
 | 01/12/26 19:00 | [`TASK-RF-031`](./2026-12-01--19h00--TASK-RF-031--estudo-humano.md) | RF | F6b · Globo fiel às fotos, carga pelos tubos, captura, canaleta e ciclo do sorteio no modo --sorteio | 8/8 de TASK-RF-023 | concluida | aprovado |

@@ -1,0 +1,205 @@
+{
+  "id": "TASK-RF-034",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Acabamento 3 · Placar de TV (barra inferior fixa) e CAM 2 close-up na catraca/calha (--sorteio)",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "M"
+  },
+  "depende_de": [
+    "TASK-RF-033"
+  ],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "RF-7",
+  "requisitos": [
+    "RF-7"
+  ],
+  "sem_requisito_motivo": null,
+  "criada_em": "01/12/26 22:20",
+  "iniciada_em": "01/12/26 22:20",
+  "commit_base": "dd371a6b4ce7a5cd4d560cc5235998ba206fa3a3",
+  "concluida_em": "01/12/26 23:47",
+  "plano": {
+    "muda": [
+      "ferramentas/blender/gerar_estudio_tv.py - adiciona mini câmera broadcast 3D apoiada rente ao tampo da mesa (Y_mesa = 0,6930 m) com base, haste, objetiva e LED tally vermelho apontada para a calha/catraca",
+      "assets/sorteio/* - reexporta assets/sorteio/estudio_tv.glb (163 objetos, 21.356 faces, 1,43 MB) com a mini câmera 3D na mesa",
+      "src/sorteio/placar_tv.rs - novo módulo com barra inferior lower-third de dimensões estritamente fixas (702x87 px), 6 esferas 2D HD em cache nas cores oficiais, faixa de ordem crescente ao concluir 6/6, câmera secundária 3D Render-to-Texture (480x300) CAM 2 PiP ativa somente quando há bolinha na catraca/calha (exibição de 3 s) e testes unitários",
+      "src/sorteio/mod.rs - integra placar_tv, IsDefaultUiCamera na câmera principal, atalhos [B] (placar TV) e [V] (preview manual CAM 2) independentes da HUD técnica ([X]/[F10]) e flag CLI --sem-hud",
+      "docs-mentor/rascunhos/planejamentos/2026-12-01--acabamentos-estudio-tv-e-portabilidade-multi-engine.md - marca Etapa 3 (TASK-RF-034) concluída"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Barra inferior lower-third com dimensões estritamente fixas (702x87 px, sem jamais oscilar de tamanho), 6 esferas 2D HD nas cores oficiais e faixa de ordem crescente ao completar 6/6",
+        "teste": "src/sorteio/placar_tv.rs > formatar_ordem_crescente_ordena_com_dois_digitos"
+      },
+      {
+        "texto": "Monitor CAM 2 close-up (RenderTarget::Image 480x300, 320x278 px fixos no lugar do card direito) abre automaticamente apenas quando a bolinha está na catraca/calha (3 s no pino-trava), acompanha o movimento da bolinha e desativa a câmera secundária fora da captura",
+        "teste": "src/sorteio/placar_tv.rs > monitor_pip_abre_so_com_bola_na_cadeira_e_fecha_apos_saida"
+      },
+      {
+        "texto": "Mini câmera 3D portátil integrada em assets/sorteio/estudio_tv.glb sobre o tampo da mesa, 120 FPS em --release e src/physics/ 100% intocado",
+        "teste": "cargo clippy -- -D warnings && cargo test --quiet && cargo build --release"
+      }
+    ],
+    "pedido_original": "Aparecendo na tela maior qual numero saiu... o printo é uma referencia, melhor não fazer igual, pode ser de qualquer outro jeito, que fique apresentável. A UI container onde fica os numeros sorteado fica mudando de tamanho rapidamente em relances, precisa ter mananho fixo, sem nunca mudar. simular a visão de uma camera, pocisicionado uma camera pequena na mesa voltada para a cadeira da catraca, e mostrando closep na bolinha caindo na cadeira: 1-agora, 2-a tela da camera só aparece quando a bolinha está na cadeira(a cadeira precisa aguarda 3 segundos para jogar ela por causa disso), 3- no mesmo lugar onde aparecia a bola 2D grande em destaque.",
+    "solucao_sugerida": "Placar de TV autoral com barra inferior de tamanho fixo + mini câmera 3D na mesa renderizando close-up ao vivo (CAM 2 PiP) no card lateral direito somente enquanto a bolinha está na cadeira/calha (retenção de 3 s já existente em tempo_de_exibicao_s).",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Câmera secundária 3D com Render-to-Texture (RenderTarget::Image 480x300, Msaa::Off, is_active condicional) exibida em monitor UI + prop 3D da mini câmera no glTF portátil",
+        "pegaria_o_caso": "Sim: visão real ao vivo da bolinha caindo e pousando por 3 s na cadeira/calha, 0 ms de GPU quando fechada, 120 FPS quando aberta e 100% portátil conceitualmente para Godot (SubViewport), Unreal (SceneCapture2D), Unity (RenderTexture) e WebGPU.",
+        "custo": "Baixo (~70 linhas na camada de UI + 7 primitivas no script Blender)."
+      },
+      {
+        "pratica": "Apenas sprite 2D estático da bola sorteada no card lateral direito",
+        "pegaria_o_caso": "Parcial: mostra o número, mas não entrega o close-up ao vivo da bolinha física na cadeira da catraca/calha pedido pelo mantenedor.",
+        "custo": "Menor, porém menos fiel à experiência de transmissão de TV."
+      }
+    ],
+    "problema_canonico": "Broadcast TV lower-third overlay & Picture-in-Picture (PiP) secondary Render-to-Texture camera",
+    "discordancia": {
+      "o_que_faria_diferente": "Aproveitar a retenção de 3,0 s já existente no pino-trava da calha (tempo_de_exibicao_s: 3) detectando Lugar::Captura | Lugar::Suporte evita alterar a física do sorteio e mantém o benchmark 0,333 e os 198 testes intactos.",
+      "o_que_preocupa": "Custo de renderizar uma segunda câmera 3D em tempo real; mitigado com resolução 480x300, Msaa::Off e cam.is_active = false fora da captura (medido em 120 FPS em --release).",
+      "o_que_existe_pronto_80_porcento": "RenderTarget::Image, IsDefaultUiCamera e Bevy UI 0.20 + contrato público Globe::config.lugar() / numeros_sorteados() / cor_da_bola() + SDF vetorial dist_digito/dist_seg."
+    },
+    "impacto": "Camada visual do modo --sorteio (ferramentas/blender/gerar_estudio_tv.py, assets/sorteio/estudio_tv.glb, src/sorteio/placar_tv.rs, src/sorteio/mod.rs). Zero impacto em src/physics/.",
+    "riscos": [
+      "Auto-clipping da CAM 2 no corpo da mini câmera 3D (mitigado posicionando a lente virtual 1,5 cm à frente do vidro com near = 0,015 m).",
+      "Relances de largura na barra inferior ao trocar o texto de fase (resolvido travando width=702px, height=87px e bloco de status em 198x46px com rótulos curtos)."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram placar de TV de tamanho estritamente fixo + close-up ao vivo da bolinha na cadeira/calha no lugar do destaque 2D; proponho travar as dimensões em placar_tv.rs, adicionar a mini câmera 3D no GLB do estúdio e ligar uma Camera3d PiP 480x300 sob demanda, sem novas crates e sem tocar em src/physics/.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "automatizado e manual",
+      "porque_nao_automatizado": "Estabilidade visual do tamanho da barra, enquadramento da mini câmera 3D na mesa, nitidez do close-up ao vivo da bolinha na cadeira e fechamento automático exigem conferência em --release.",
+      "roteiro": [
+        "Rodar cargo run --release -- --sorteio (ou com --sem-hud para modo TV limpo)",
+        "Pressionar [Espaço] e confirmar que a barra inferior jamais muda de tamanho entre fases",
+        "Observar a CAM 2 abrindo automaticamente quando a bolinha cai na catraca/calha, acompanhando os 3 segundos de exibição e fechando logo após cair para a bandeja",
+        "Testar [B] (placar TV), [V] (preview manual CAM 2), [X] (modo TV limpo) e [R] (reinício)"
+      ],
+      "artefato": "docs-mentor/rascunhos/planejamentos/2026-12-01--acabamentos-estudio-tv-e-portabilidade-multi-engine.md",
+      "casos": null
+    },
+    "composicao": null
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 8.47s",
+      "executado_em": "01/12/26 23:35",
+      "commit_execucao": "dd371a6b4ce7a5cd4d560cc5235998ba206fa3a3",
+      "arvore_hash": "4a178fb700a0e7ff265fbe7b6d1161e1369f7480",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-034-tipos-1796178924013.log",
+      "chave_cache": "3e51a28d76bed4f9f983d8e232e174d4286bf6d1be59d7f9b34665a394be6b27",
+      "digest_insumos": "4a178fb700a0e7ff265fbe7b6d1161e1369f7480",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 2.68s",
+      "executado_em": "01/12/26 23:35",
+      "commit_execucao": "dd371a6b4ce7a5cd4d560cc5235998ba206fa3a3",
+      "arvore_hash": "4a178fb700a0e7ff265fbe7b6d1161e1369f7480",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-034-lint-1796178928852.log",
+      "chave_cache": "89aa4235b28e62d4e33ecbb3477bd373e1aab8494501be64f1aacbd787c513af",
+      "digest_insumos": "4a178fb700a0e7ff265fbe7b6d1161e1369f7480",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 202 tests\ntest biomecanica::flight::tests::aerodinamica_aplica_arrasto_e_magnus_com_decaimento ... ok\ntest biomecanica::flight::tests::reinicio_restaura_rig_e_voo_aerodinamico ... ok\n... [203 linhas omitidas] ...\n   Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `test` profile [optimized + debuginfo] target(s) in 15.98s\n     Running unittests src/main.rs (../../repo-outros-ubuntu/Engines/bevy/target/debug/deps/sala_bolas-1696a7da5caf8c33)",
+      "executado_em": "01/12/26 23:36",
+      "commit_execucao": "dd371a6b4ce7a5cd4d560cc5235998ba206fa3a3",
+      "arvore_hash": "4a178fb700a0e7ff265fbe7b6d1161e1369f7480",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-034-testes-1796178973265.log",
+      "chave_cache": "3d5031cecf364e6db7b7d53d544e3b9bd7943f42a98da925dc02e83777d665c8",
+      "digest_insumos": "4a178fb700a0e7ff265fbe7b6d1161e1369f7480",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 32.87s",
+      "executado_em": "01/12/26 23:36",
+      "commit_execucao": "dd371a6b4ce7a5cd4d560cc5235998ba206fa3a3",
+      "arvore_hash": "4a178fb700a0e7ff265fbe7b6d1161e1369f7480",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-034-build-1796179008348.log",
+      "chave_cache": "2c98b2bb3e4e7cc1b2f4f20f38090728b87a9c73a71f96e6b7b542b8be70edf8",
+      "digest_insumos": "4a178fb700a0e7ff265fbe7b6d1161e1369f7480",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Aprovado pelo mantenedor apos validacao da barra inferior fixa, CAM 2 close-up ao vivo e retorno suave PTZ da mini camera para a catraca a 120 FPS.",
+      "executado_em": "01/12/26 23:47",
+      "commit_execucao": "dd371a6b4ce7a5cd4d560cc5235998ba206fa3a3",
+      "arvore_hash": "aed7b25670d20b77a0bc595849670b8fe7717d64",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "01/12/26 23:47",
+  "validacao_motivo": "Aprovado pelo mantenedor apos validacao da barra inferior fixa, CAM 2 close-up ao vivo e retorno suave PTZ da mini camera para a catraca a 120 FPS.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-01--23h47--TASK-RF-034--estudo-humano.md",
+  "memoria_operacional": {
+    "resultado": "Placar de TV de dimensões estritamente fixas (barra inferior 702x87 px + 6 esferas 2D HD em cache + faixa de ordem crescente) e câmera close-up ao vivo CAM 2 PiP (RenderTarget::Image 480x300 + mini câmera 3D na mesa em estudio_tv.glb) abrindo somente com bolinha na catraca/calha (3 s no pino-trava) e fechando automaticamente após a queda, mantendo 120 FPS em --release e src/physics/ intocado.",
+    "aprendizados": [
+      "Containers de HUD que exibem texto dinâmico de fase devem ter width/height estritamente fixos e rótulos curtos previsíveis para nunca sofrer reflow/piscadas de largura.",
+      "Em Bevy 0.20, RenderTarget::Image é componente independente em Camera3d e IsDefaultUiCamera na câmera principal impede a UI de renderizar na câmera secundária PiP.",
+      "Ativar a Camera3d secundária sob demanda (is_active condicional) com 480x300 e Msaa::Off mantém 120 FPS durante a captura e 0 ms de custo fora dela."
+    ],
+    "limites_conhecidos": [
+      "Música de fundo e efeitos sonoros ficam para a Etapa 4 do planejamento prévio."
+    ]
+  }
+}

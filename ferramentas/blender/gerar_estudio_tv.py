@@ -583,6 +583,78 @@ def montar_estudio() -> None:
         bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
         atribuir_mat(dif, m_led_branco)
 
+    # 6. MINI CÂMERA BROADCAST PTZ SOBRE O TAMPO DA MESA (Y_mesa = 0.6930 m), MIRANDO A CALHA/CATRACA
+    # A cabeça (`cam_mesa_cabeca`) é um nó articulado com frente local em +Y_bl (-Z_bevy = looking_at)
+    # para girar fisicamente no Bevy em sincronia exata com o rastreio ao vivo da CAM 2!
+    m_cam_lente = criar_material("cam_mesa_vidro", (0.04, 0.06, 0.11), metallic=0.15, roughness=0.06, coat=1.0, coat_roughness=0.03)
+    m_cam_tally = criar_material("cam_mesa_tally_led", (1.0, 0.12, 0.10), roughness=0.15, emissive=(1.0, 0.10, 0.08), emission_strength=4.0)
+
+    y_mesa = 0.6930
+    cam_x, cam_z = 0.235, 0.300
+    cam_y = y_mesa + 0.072  # 0.765 m (pivô PTZ da cabeça da mini câmera)
+    alvo_calha_bl = Vector(jogo_para_bl(0.001, 0.736, 0.300))
+    pos_cam_bl = Vector(jogo_para_bl(cam_x, cam_y, cam_z))
+    dir_cam = (alvo_calha_bl - pos_cam_bl).normalized()
+    # +Y local no Blender vira -Z no glTF Y-up (exata convenção de `Transform::looking_at` no Bevy)
+    rot_cabeca_padrao = dir_cam.to_track_quat("Y", "Z").to_euler()
+
+    # Base fixa circular rente ao tampo + haste vertical + junta esférica PTZ
+    cilindro("cam_mesa_base", (cam_x, y_mesa + 0.004, cam_z), 0.028, 0.008, m_truss, vertices=28)
+    cilindro("cam_mesa_haste", (cam_x, y_mesa + 0.036, cam_z), 0.007, 0.058, m_truss, vertices=18)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, radius=0.011, location=jogo_para_bl(cam_x, y_mesa + 0.062, cam_z))
+    junta = bpy.context.active_object
+    junta.name = "cam_mesa_pivo"
+    atribuir_mat(junta, m_champanhe)
+    suavizar(junta, dividir_arestas_graus=None)
+
+    # Nó articulado pai da cabeça da mini câmera (`cam_mesa_cabeca`)
+    cabeca = bpy.data.objects.new("cam_mesa_cabeca", None)
+    bpy.context.collection.objects.link(cabeca)
+    cabeca.location = pos_cam_bl
+    cabeca.rotation_euler = rot_cabeca_padrao
+
+    def anexar_a_cabeca(obj: bpy.types.Object) -> None:
+        obj.parent = cabeca
+
+    # Corpo compacto da mini câmera (frente em +Y_local, topo em +Z_local)
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, 0.0, 0.0))
+    corpo_cam = bpy.context.active_object
+    corpo_cam.name = "cam_mesa_corpo"
+    corpo_cam.scale = (0.044, 0.066, 0.042)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    atribuir_mat(corpo_cam, m_spot_corpo)
+    anexar_a_cabeca(corpo_cam)
+
+    # Barril da objetiva + anel champanhe de foco + vidro frontal (eixo ao longo de +Y_local)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.017, depth=0.026, location=(0.0, 0.044, 0.0), rotation=(math.pi * 0.5, 0.0, 0.0))
+    barril = bpy.context.active_object
+    barril.name = "cam_mesa_lente_barril"
+    atribuir_mat(barril, m_spot_corpo)
+    suavizar(barril, dividir_arestas_graus=35.0)
+    anexar_a_cabeca(barril)
+
+    bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.0185, depth=0.005, location=(0.0, 0.048, 0.0), rotation=(math.pi * 0.5, 0.0, 0.0))
+    anel_foco = bpy.context.active_object
+    anel_foco.name = "cam_mesa_anel_foco"
+    atribuir_mat(anel_foco, m_champanhe)
+    suavizar(anel_foco, dividir_arestas_graus=35.0)
+    anexar_a_cabeca(anel_foco)
+
+    bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.014, depth=0.004, location=(0.0, 0.056, 0.0), rotation=(math.pi * 0.5, 0.0, 0.0))
+    vidro = bpy.context.active_object
+    vidro.name = "cam_mesa_vidro"
+    atribuir_mat(vidro, m_cam_lente)
+    suavizar(vidro, dividir_arestas_graus=35.0)
+    anexar_a_cabeca(vidro)
+
+    # LED vermelho "ON AIR" (tally light) no topo da cabeça da mini câmera (+Z_local)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=14, radius=0.0045, depth=0.007, location=(0.0, 0.0, 0.0245))
+    tally = bpy.context.active_object
+    tally.name = "cam_mesa_tally"
+    atribuir_mat(tally, m_cam_tally)
+    suavizar(tally, dividir_arestas_graus=35.0)
+    anexar_a_cabeca(tally)
+
 
 def main() -> None:
     saida = argumentos()
