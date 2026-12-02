@@ -426,6 +426,148 @@ def preparar_demais_nos():
             aplicar_rot_escala(o)
 
 
+def sanear_malhas_zfighting():
+    """Remove faces coplanares duplicadas/ocultas que causam z-fighting no motor e na mesa (TASK-RF-037).
+
+    1. `motor_externo`: o cilindro interno do motor inferior (r = 0,047 m) possui tampas circulares
+       em y = +0,3300 m (frente) e y = +0,5500 m (trás) exatamente coplanares com os flanges
+       externos (r = 0,053 m), além de faces inferiores em z = 0,6930 m encostadas no tampo da mesa.
+    2. `mesa` × `pedestal`: o topo do `pedestal` (z = 0,6780 m) é coplanar com a face inferior da
+       `mesa` (z = 0,6780 m), ambos com `use_backface_culling = False`; além disso ambos possuem
+       divisórias internas em y ≈ 0,45 m e o pedestal sobressai 10 mm atrás da mesa (y = 0,699 m).
+    3. `coletor-zig-zag-caixa`: o topo da caixa (z = 0,6930 m) é coplanar com o tampo da `mesa`;
+       recuamos 1,0 mm (z = 0,6920 m) para eliminar qualquer disputa de Z-buffer no tampo.
+    """
+    # 1. `motor_externo`: remove tampas internas r=0,047 m coplanares em y=0,330 e y=0,550 e bases z=0,693
+    motor = bpy.data.objects.get("motor_externo")
+    if motor and motor.type == "MESH":
+        bm = bmesh.new()
+        bm.from_mesh(motor.data)
+        mw = motor.matrix_world
+        m3 = mw.to_3x3()
+        bm.faces.ensure_lookup_table()
+        # Agrupa ilhas conectadas para identificar os discos internos de r ≈ 0,047 m (área ≈ 0,0069 m²)
+        visitadas = set()
+        remover = []
+        for f in bm.faces:
+            if f.index in visitadas:
+                continue
+            pilha = [f]
+            ilha = []
+            while pilha:
+                atual = pilha.pop()
+                if atual.index in visitadas:
+                    continue
+                visitadas.add(atual.index)
+                ilha.append(atual)
+                for e in atual.edges:
+                    for lf in e.link_faces:
+                        if lf.index not in visitadas:
+                            pilha.append(lf)
+            # Verifica se a ilha inteira é uma tampa plana circular do motor inferior em y=0,330 ou y=0,550
+            ys = [(mw @ v.co).y for ff in ilha for v in ff.verts]
+            zs = [(mw @ v.co).z for ff in ilha for v in ff.verts]
+            if (max(ys) - min(ys)) < 1e-4 and max(zs) < 0.86:
+                y_plano = 0.5 * (min(ys) + max(ys))
+                if abs(y_plano - 0.3300) < 5e-4 or abs(y_plano - 0.5500) < 5e-4:
+                    rmax = max(
+                        math.hypot((mw @ v.co).x, (mw @ v.co).z - 0.773)
+                        for ff in ilha
+                        for v in ff.verts
+                    )
+                    if rmax < 0.050:
+                        remover.extend(ilha)
+        # Remove também faces inferiores ocultas da base do motor encostadas exatamente em z=0,6930
+        for f in bm.faces:
+            if f in remover:
+                continue
+            ws = [mw @ v.co for v in f.verts]
+            n = (m3 @ f.normal).normalized()
+            if n.z < -0.95 and max(v.z for v in ws) <= 0.6935 and min(v.z for v in ws) >= 0.6925:
+                remover.append(f)
+        qtd_motor = len(remover)
+        if remover:
+            bmesh.ops.delete(bm, geom=remover, context="FACES")
+            bm.to_mesh(motor.data)
+            motor.data.update()
+        bm.free()
+        print(f"[TASK-RF-037] motor_externo: {qtd_motor} faces coplanares/ocultas removidas")
+
+    # 2. `pedestal`: recua fundo traseiro y=0,699 -> 0,685 (sob o tampo da mesa), remove tampa superior
+    #    coplanar z=0,6780 e divisória interna y=0,450
+    pedestal = bpy.data.objects.get("pedestal")
+    if pedestal and pedestal.type == "MESH":
+        bm = bmesh.new()
+        bm.from_mesh(pedestal.data)
+        mw = pedestal.matrix_world
+        m3 = mw.to_3x3()
+        mw_inv = mw.inverted()
+        for v in bm.verts:
+            p = mw @ v.co
+            if p.y > 0.686:
+                p.y = 0.685
+                v.co = mw_inv @ p
+        remover = []
+        for f in bm.faces:
+            ws = [mw @ v.co for v in f.verts]
+            n = (m3 @ f.normal).normalized()
+            # Tampa superior oculta encostada exatamente na face inferior da mesa (z=0,678)
+            if abs(n.z) > 0.95 and abs(sum(v.z for v in ws) / len(ws) - 0.678) < 5e-4:
+                remover.append(f)
+            # Parede interna vertical em y=0,450 criada na extrusão traseira
+            elif abs(n.y) > 0.95 and abs(sum(v.y for v in ws) / len(ws) - 0.450) < 2e-3:
+                remover.append(f)
+        qtd_ped = len(remover)
+        if remover:
+            bmesh.ops.delete(bm, geom=remover, context="FACES")
+        bm.to_mesh(pedestal.data)
+        pedestal.data.update()
+        bm.free()
+        print(f"[TASK-RF-037] pedestal: {qtd_ped} faces coplanares/internas removidas e fundo alinhado sob a mesa")
+
+    # 3. `mesa`: remove divisória interna vertical em y=0,451 (sobra de extrusão) e mescla vértices duplicados
+    mesa = bpy.data.objects.get("mesa")
+    if mesa and mesa.type == "MESH":
+        bm = bmesh.new()
+        bm.from_mesh(mesa.data)
+        mw = mesa.matrix_world
+        m3 = mw.to_3x3()
+        remover = []
+        for f in bm.faces:
+            ws = [mw @ v.co for v in f.verts]
+            n = (m3 @ f.normal).normalized()
+            if abs(n.y) > 0.95 and abs(sum(v.y for v in ws) / len(ws) - 0.451) < 2e-3:
+                remover.append(f)
+        qtd_mesa = len(remover)
+        if remover:
+            bmesh.ops.delete(bm, geom=remover, context="FACES")
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bm.to_mesh(mesa.data)
+        mesa.data.update()
+        bm.free()
+        print(f"[TASK-RF-037] mesa: {qtd_mesa} faces internas removidas e normais recalculadas")
+
+    # 4. `coletor-zig-zag-caixa`: recua topo z=0,6930 -> 0,6920 para nunca disputar o tampo da mesa
+    coletor = bpy.data.objects.get("coletor-zig-zag-caixa")
+    if coletor and coletor.type == "MESH":
+        bm = bmesh.new()
+        bm.from_mesh(coletor.data)
+        mw = coletor.matrix_world
+        mw_inv = mw.inverted()
+        ajustados = 0
+        for v in bm.verts:
+            p = mw @ v.co
+            if abs(p.z - 0.6930) < 5e-4:
+                p.z = 0.6920
+                v.co = mw_inv @ p
+                ajustados += 1
+        bm.to_mesh(coletor.data)
+        coletor.data.update()
+        bm.free()
+        print(f"[TASK-RF-037] coletor-zig-zag-caixa: {ajustados} vértices superiores recuados 1 mm sob o tampo")
+
+
 def auditar_geometria():
     animados = ("roda_de_pas", "agitador", "travas", "catraca_rotativa", "pino_trava")
     for nome in animados:
@@ -485,6 +627,35 @@ def auditar_geometria():
     assert verts_fora == 0 and min_folga_mm >= 3.0, (
         f"folga insuficiente do agitador: {min_folga_mm:.2f} mm ({verts_fora} verts fora)"
     )
+
+    # Auditoria anti-z-fighting (TASK-RF-037): garante ausência de faces coplanares no motor e na mesa/pedestal
+    motor = bpy.data.objects["motor_externo"]
+    for y_alvo in (0.3300, 0.5500):
+        area_tampa = 0.0
+        for p in motor.data.polygons:
+            ws = [motor.matrix_world @ motor.data.vertices[vi].co for vi in p.vertices]
+            n = (motor.matrix_world.to_3x3() @ p.normal).normalized()
+            c = sum(ws, Vector()) / len(ws)
+            if c.z < 0.86 and abs(n.y) > 0.95 and abs(c.y - y_alvo) < 5e-4:
+                area_tampa += p.area
+        assert area_tampa < 0.010, (
+            f"motor_externo ainda tem tampas sobrepostas em y={y_alvo:.3f} (area={area_tampa:.5f} m²)"
+        )
+
+    pedestal = bpy.data.objects["pedestal"]
+    faces_topo_ped = [
+        p
+        for p in pedestal.data.polygons
+        if abs((pedestal.matrix_world.to_3x3() @ p.normal).normalized().z) > 0.95
+        and abs(
+            sum((pedestal.matrix_world @ pedestal.data.vertices[vi].co).z for vi in p.vertices)
+            / len(p.vertices)
+            - 0.678
+        )
+        < 5e-4
+    ]
+    assert len(faces_topo_ped) == 0, f"pedestal ainda possui {len(faces_topo_ped)} faces coplanares em z=0,678"
+    print("[AUDITORIA] Anti-z-fighting OK: motor_externo (tampas únicas) e pedestal/mesa (sem plano coplanar em z=0,678)")
 
 
 def renderizar_conferencia(pasta):
@@ -611,6 +782,7 @@ def main():
     preparar_agitador()
     preparar_catraca()
     preparar_demais_nos()
+    sanear_malhas_zfighting()
     auditar_geometria()
     adicionar_leds_neon_acrilico()
 
