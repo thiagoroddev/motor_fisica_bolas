@@ -1,0 +1,205 @@
+{
+  "id": "TASK-RF-041",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Padrao grafico SMAA sem SSR, correcao de Feixes Volumetricos, estrutura cinza fosca, catraca acrilica e digitos 3 e 8",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "M"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "RF-7",
+  "requisitos": [
+    "RF-7"
+  ],
+  "sem_requisito_motivo": null,
+  "criada_em": "03/12/26 00:19",
+  "iniciada_em": "03/12/26 00:19",
+  "commit_base": "313ccf0a568b34c4905711cf36de193e8af56a5d",
+  "concluida_em": "03/12/26 10:37",
+  "plano": {
+    "muda": [
+      "src/sorteio/graficos_ui.rs - atualiza ConfigGrafica::default() para SMAA + SSR OFF + SSAO ON + ACES Fitted + CAS ON, corrige FogVolume (light_tint WHITE, light_intensity > 0) e habilita shadow_maps_enabled nos dois SpotShow volumetricos, alem de atualizar testes unitarios",
+      "src/sorteio/mod.rs - corrige geometria SDF dos digitos 3 e 8 para cinturas tangentes sem sobreposicao, adiciona teste unitario digitos_3_e_8_tem_cintura_unica_sem_sobreposicao e flag CLI --sem-volumetric para validacao A/B",
+      "ferramentas/blender/preparar_globo_th.py - altera material estrutura para ferro pintado cinza fosco (referencia Stresa real) e migra cadeira (catraca central) de aluminio para acrilico_calha com bordas usinadas bordas_do_acrilico",
+      "assets/sorteio/* - reexportacao deterministica de assets/sorteio/globo_stresa_th.glb pelo script canonico preparar_globo_th.py"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "ConfigGrafica::default() abre com SMAA, SSR OFF, SSAO ON, CAS ON, ACES Fitted, Feixes Volumetricos ON, Cameras TV ON, Bloom 0.14, Vinheta ON, Deband ON, Exposicao 0.0 e Saturacao 1.08",
+        "teste": "src/sorteio/graficos_ui.rs > padrao_aces_fitted_smaa_sem_ssr_e_cores_led_sincronizadas"
+      },
+      {
+        "texto": "Feixes Volumetricos produzem cones diagonais ciano e dourado claramente visiveis quando ON e desaparecem completamente quando OFF, sem embaçar o globo ou as bolas",
+        "teste": "nao se aplica: validacao visual A/B em release (rf041-volumetric-on.png vs rf041-volumetric-off.png) com FogVolume.light_tint = WHITE e light_intensity = 10.5"
+      },
+      {
+        "texto": "Digitos SDF 3 e 8 possuem cintura unica e limpa sem sobreposicao/mancha espessa nas bolas 3D e sprites 2D",
+        "teste": "src/sorteio/mod.rs > digitos_3_e_8_tem_cintura_unica_sem_sobreposicao"
+      },
+      {
+        "texto": "Estrutura do globo apresenta acabamento cinza fosco pintado fiel a referencia fotografica Stresa e peca central da catraca (cadeira) e renderizada em acrilico usinado translucido",
+        "teste": "nao se aplica: auditoria Blender (65 objetos, 117675 faces, +5.49 mm folga) e captura release rf041-estrutura-catraca.png"
+      },
+      {
+        "texto": "Motor de fisica em src/physics/ permanece 100% intacto e todos os gates formais (tipos, lint, testes, build) passam verdes",
+        "teste": "cargo test --quiet"
+      }
+    ],
+    "pedido_original": "deixe essa config padrao, reflexo desligado, esse antialiasing (SMAA); mude o material da estrutura do globo para cinza fosco pintado (conforme foto de referencia) e a parte central da catraca para acrilico; verifique se todos os efeitos graficos estao funcionais pois Feixes Volumetricos parecem nao fazer nada; e conserte os numeros 3 e 8.",
+    "solucao_sugerida": "Alterar defaults em ConfigGrafica para SMAA + SSR OFF, editar materiais estrutura e cadeira no pipeline Blender, investigar e corrigir VolumetricFog/VolumetricLight no Bevy 0.20 e ajustar SDF dos digitos 3 e 8.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Usar SMAA + CAS no pipeline Forward/Deferred sem TAA/SSR como padrao de nitidez",
+        "pegaria_o_caso": "Sim: elimina totalmente o ghosting/blur temporal sobre bolas em alta velocidade que o TAA e o SSR temporal do Bevy 0.20 introduziam, mantendo bordas limpas e +20 FPS",
+        "custo": "Baixo (ajuste em ConfigGrafica::default() mantendo TAA e SSR disponiveis no painel [G])"
+      },
+      {
+        "pratica": "Auditar shader volumetric_fog.wesl nativo do Bevy 0.20 em vez de improvisar malha fake de cone",
+        "pegaria_o_caso": "Sim: revelou a causa raiz real (FogVolume.light_tint = BLACK e light_intensity = 0.0 zerando o termo light_factors_per_step no raymarch) e corrigiu o volumetrico fisico real com sombras recortadas",
+        "custo": "Baixo (ajuste de parametros nativos em FogVolume e SpotShowEsq/SpotShowDir)"
+      }
+    ],
+    "problema_canonico": "Signed Distance Field glyph join + physically-based volumetric fog raymarching calibration",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar; trocar o padrao de TAA+SSR para SMAA sem SSR melhora muito a nitidez das bolas em movimento e reduz custo de GPU, e corrigir o VolumetricFog real preserva a honestidade do comparativo tecnico do Bevy 0.20.",
+      "o_que_preocupa": "VolumetricFog raymarched no Bevy 0.20 custa ~5-6 ms na RX 6600 (~84 FPS -> ~58 FPS), entao manter o toggle facil em [G] e essencial para o usuario comparar qualidade vs custo.",
+      "o_que_existe_pronto_80_porcento": "FogVolume + VolumetricFog + VolumetricLight + Smaa nativos do Bevy 0.20"
+    },
+    "impacto": "Visualizacao do sorteio (src/sorteio/graficos_ui.rs, src/sorteio/mod.rs) e pipeline 3D do globo (ferramentas/blender/preparar_globo_th.py -> assets/sorteio/globo_stresa_th.glb). Zero impacto em src/physics/.",
+    "riscos": [
+      "Intensidade excessiva de FogVolume pode criar veu leitoso sobre o globo (mitigado com density_factor baixo 0.030, absorption 0.008 e light_intensity artistica 10.5 concentrada nos cones dos spots)",
+      "Mudanca de defaults altera expectativas de testes unitarios existentes em graficos_ui.rs (mitigado atualizando a suite unitaria para o novo padrao)"
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram ajuste do padrao grafico, correcao dos efeitos (feixes volumetricos), dois ajustes de material no globo e correcao dos digitos 3 e 8; proponho editar apenas os 3 arquivos-fonte envolvidos e reexportar o GLB canonico, sem criar dependencias nem mexer na fisica.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "misto",
+      "porque_nao_automatizado": "Aparencia dos feixes volumetricos, cor/rugosidade da estrutura cinza fosca, transparencia do acrilico da catraca e leitura visual dos digitos 3 e 8 exigem inspecao de capturas renderizadas em GPU real.",
+      "roteiro": "Abrir modo sorteio em release com defaults, conferir painel [G] (SMAA, SSR OFF, Feixes ON), alternar Feixes Volumetricos ON/OFF observando os cones diagonais ciano/ouro, inspecionar estrutura cinza fosca + catraca acrilica e iniciar sorteio conferindo digitos 3 e 8 nas bolas 3D e 2D.",
+      "artefato": "/home/thiagorod/.gemini/antigravity/brain/90aec3ff-c483-495d-9b37-c1e138d41310/padrao-smaa-feixes-materiais-v1.md",
+      "casos": null
+    },
+    "composicao": null
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 9.66s",
+      "executado_em": "03/12/26 00:42",
+      "commit_execucao": "313ccf0a568b34c4905711cf36de193e8af56a5d",
+      "arvore_hash": "b993233805319c8fce8f0eb7d5eda6a03a888cac",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-041-tipos-1796269365180.log",
+      "chave_cache": "33cc8bbf4c5b6ae9264a2f8c8eabea69c115f57c59dd9f63a95667db41c0eb96",
+      "digest_insumos": "b993233805319c8fce8f0eb7d5eda6a03a888cac",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 1.89s",
+      "executado_em": "03/12/26 00:42",
+      "commit_execucao": "313ccf0a568b34c4905711cf36de193e8af56a5d",
+      "arvore_hash": "b993233805319c8fce8f0eb7d5eda6a03a888cac",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-041-lint-1796269369194.log",
+      "chave_cache": "2a65bac2f1cd3ec435aa805a34beaad335410ac35d5b69c74157bfb8e4d5f267",
+      "digest_insumos": "b993233805319c8fce8f0eb7d5eda6a03a888cac",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 214 tests\ntest biomecanica::flight::tests::aerodinamica_aplica_arrasto_e_magnus_com_decaimento ... ok\ntest biomecanica::flight::tests::reinicio_restaura_rig_e_voo_aerodinamico ... ok\n... [215 linhas omitidas] ...\n   Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `test` profile [optimized + debuginfo] target(s) in 21.43s\n     Running unittests src/main.rs (../../repo-outros-ubuntu/Engines/bevy/target/debug/deps/sala_bolas-9e633eae2d5ab0a0)",
+      "executado_em": "03/12/26 00:43",
+      "commit_execucao": "313ccf0a568b34c4905711cf36de193e8af56a5d",
+      "arvore_hash": "b993233805319c8fce8f0eb7d5eda6a03a888cac",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-041-testes-1796269418437.log",
+      "chave_cache": "d7c931369cf4f80af9f94a3cbdacfb685c85f43b31bf4dd0ef644e7ea1bfeb38",
+      "digest_insumos": "b993233805319c8fce8f0eb7d5eda6a03a888cac",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 51.92s",
+      "executado_em": "03/12/26 00:44",
+      "commit_execucao": "313ccf0a568b34c4905711cf36de193e8af56a5d",
+      "arvore_hash": "b993233805319c8fce8f0eb7d5eda6a03a888cac",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-041-build-1796269472666.log",
+      "chave_cache": "6a01b07d19ebdd7adba34ac97cc98aa02ae219fd5346f1c8a39d49f837d48967",
+      "digest_insumos": "b993233805319c8fce8f0eb7d5eda6a03a888cac",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Aprovacao explicita do mantenedor apos comparativo visual A/B (padrao-smaa-feixes-materiais-v1.md) e 4 gates verdes",
+      "executado_em": "03/12/26 10:32",
+      "commit_execucao": "313ccf0a568b34c4905711cf36de193e8af56a5d",
+      "arvore_hash": "b993233805319c8fce8f0eb7d5eda6a03a888cac",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "03/12/26 10:32",
+  "validacao_motivo": "Aprovacao explicita do mantenedor apos comparativo visual A/B (padrao-smaa-feixes-materiais-v1.md) e 4 gates verdes",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-03--10h37--TASK-RF-041--estudo-humano.md",
+  "memoria_operacional": {
+    "resultado": "Concluido com sucesso: padrao grafico SMAA sem SSR aplicado, Feixes Volumetricos corrigidos e validados em A/B (58 FPS ON vs 84 FPS OFF na RX 6600), estrutura cinza fosca + catraca acrilica exportados no Blender, digitos SDF 3 e 8 corrigidos e 4 gates verdes com src/physics/ intacto.",
+    "aprendizados": [
+      "No shader volumetric_fog.wesl do Bevy 0.20, FogVolume.light_tint e FogVolume.light_intensity multiplicam diretamente a in-scattering dos VolumetricLight (nao sao luz ambiente); deixar light_intensity = 0.0 ou light_tint = BLACK anula completamente todos os feixes volumetricos mantendo o custo de raymarch na GPU.",
+      "Sob Exposure::BLENDER do Bevy (~0.001 de ganho linear), combinar density_factor baixo (0.030) + absorption minima (0.008) + light_intensity artistica alta (10.5) produz cones volumetricos nitidos sem criar nevoa leitosa na frente do globo nem estourar a luz direta no piso.",
+      "SMAA + CAS sem TAA/SSR elimina o arrasto temporal (motion smear) sobre bolas numeradas girando em alta velocidade e recupera ~20 FPS em relacao a TAA+SSR."
+    ],
+    "limites_conhecidos": [
+      "VolumetricFog raymarched no Bevy 0.20 consome ~5-6 ms na RX 6600 (~84 FPS -> ~58 FPS com Cameras TV ativas), permanecendo opcional em 1 clique no painel [G]."
+    ]
+  }
+}

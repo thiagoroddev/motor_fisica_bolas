@@ -547,9 +547,10 @@ fn dist_digito(d: usize, u: f32, v: f32) -> f32 {
             d_t.min(d_diag).min(d_base)
         }
         3 => {
-            let d_t = dist_arco(u, v, -0.04, -0.50, 0.60, 210.0, 450.0);
-            let d_b = dist_arco(u, v, -0.02, 0.48, 0.65, 270.0, 520.0);
-            let d_m = dist_seg(u, v, -0.25, -0.05, 0.15, -0.05);
+            // Dois arcos tangentes em v = -0,06 (sem sobreposição/engrossamento na cintura)
+            let d_t = dist_arco(u, v, -0.06, -0.54, 0.48, 215.0, 450.0);
+            let d_b = dist_arco(u, v, -0.04, 0.47, 0.53, 270.0, 515.0);
+            let d_m = dist_seg(u, v, -0.22, -0.06, -0.04, -0.06);
             d_t.min(d_b).min(d_m)
         }
         4 => {
@@ -577,8 +578,9 @@ fn dist_digito(d: usize, u: f32, v: f32) -> f32 {
             d_top.min(d_diag)
         }
         8 => {
-            let d_t = (u.hypot(v + 0.50) - 0.56).abs();
-            let d_b = (u.hypot(v - 0.45) - 0.66).abs();
+            // Dois círculos tangentes em (0, -0,08): 0,46 + 0,54 = 1,00 (cintura única nítida, sem borrão)
+            let d_t = (u.hypot(v + 0.54) - 0.46).abs();
+            let d_b = (u.hypot(v - 0.46) - 0.54).abs();
             d_t.min(d_b)
         }
         9 => dist_digito(6, -u, -v),
@@ -839,6 +841,10 @@ pub fn run() {
             "branco" => graficos_ui::CorLed::Branco,
             _ => graficos_ui::CorLed::Ciano,
         };
+        config_grafica.marcar_sujo();
+    }
+    if args.iter().any(|a| a == "--sem-volumetric") {
+        config_grafica.volumetric_fog = false;
         config_grafica.marcar_sujo();
     }
     let qtd_globos = args
@@ -1899,6 +1905,19 @@ mod tests {
             cubemap.texture_view_descriptor.as_ref().and_then(|v| v.dimension),
             Some(TextureViewDimension::Cube)
         );
+    }
+
+    #[test]
+    fn digitos_3_e_8_tem_cintura_unica_sem_sobreposicao() {
+        // No dígito 8: centros internos das duas argolas devem ficar bem vazados (longe do traço)
+        assert!(dist_digito(8, 0.0, -0.54) > 0.40);
+        assert!(dist_digito(8, 0.0, 0.46) > 0.48);
+        // Cintura única exata em (0, -0.08): distância 0 no encontro tangente
+        assert!(dist_digito(8, 0.0, -0.08) < 1e-4);
+        // No dígito 3: interior das duas curvas aberto e encontro tangente em v = -0.06
+        assert!(dist_digito(3, -0.06, -0.54) > 0.42);
+        assert!(dist_digito(3, -0.04, 0.47) > 0.48);
+        assert!(dist_digito(3, -0.06, -0.06) < 1e-4);
     }
 
     #[test]

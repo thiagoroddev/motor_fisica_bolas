@@ -306,11 +306,11 @@ impl Default for ConfigGrafica {
             ibl_intensidade: 160.0,
             rugosidade_piso: 0.08,
             cameras_tv: true,
-            ssr: true,
+            ssr: false,
             ssao: true,
             ssr_antes_msaa: None,
             ssao_antes_msaa: None,
-            aa: ModoAA::Taa,
+            aa: ModoAA::Smaa,
             cas: true,
             tonemapping: ModoTonemapping::AcesFitted,
             bloom: true,
@@ -606,37 +606,37 @@ pub(super) fn montar_luzes_estudio(commands: &mut Commands, centro_globo: Vec3) 
         PapelLuz::SpotKey,
     ));
 
-    // 2. Holofote de show esquerdo (feixe volumétrico ciano/primário cortando o estúdio)
+    // 2. Holofote de show esquerdo (feixe volumétrico ciano/primário cruzando o palco em diagonal)
     commands.spawn((
         SpotLight {
             color: Color::srgb(0.35, 0.85, 1.0),
-            intensity: 420_000.0,
+            intensity: 680_000.0,
             range: 14.0,
             radius: 0.14,
             shadow_maps_enabled: true,
-            inner_angle: 0.24,
-            outer_angle: 0.68,
+            inner_angle: 0.06,
+            outer_angle: 0.23,
             ..default()
         },
         VolumetricLight,
-        Transform::from_xyz(-2.55, 3.16, -0.55).looking_at(Vec3::new(0.15, 0.85, -0.25), Vec3::Y),
+        Transform::from_xyz(-2.15, 3.10, -1.15).looking_at(Vec3::new(0.85, 0.15, -1.05), Vec3::Y),
         PapelLuz::SpotShowEsq,
     ));
 
-    // 3. Holofote de show direito (feixe volumétrico dourado/secundário)
+    // 3. Holofote de show direito (feixe volumétrico dourado/secundário cruzando o palco em diagonal)
     commands.spawn((
         SpotLight {
             color: Color::srgb(1.0, 0.78, 0.45),
-            intensity: 420_000.0,
+            intensity: 640_000.0,
             range: 14.0,
             radius: 0.14,
             shadow_maps_enabled: true,
-            inner_angle: 0.24,
-            outer_angle: 0.68,
+            inner_angle: 0.06,
+            outer_angle: 0.23,
             ..default()
         },
         VolumetricLight,
-        Transform::from_xyz(2.55, 3.16, -0.55).looking_at(Vec3::new(-0.15, 0.85, -0.25), Vec3::Y),
+        Transform::from_xyz(2.15, 3.10, -1.15).looking_at(Vec3::new(-0.85, 0.15, -1.05), Vec3::Y),
         PapelLuz::SpotShowDir,
     ));
 
@@ -743,20 +743,23 @@ pub(super) fn montar_luzes_estudio(commands: &mut Commands, centro_globo: Vec3) 
         PapelLuz::PointNeonGlobo,
     ));
 
-    // 7. Volume de neblina atmosférica pura (`light_intensity: 0.0`, sem auto-emissão leitosa):
-    // apenas os holofotes volumétricos de show (`SpotShowEsq` e `SpotShowDir`) cortam a atmosfera escura.
+    // 7. Volume de neblina atmosférica do palco (`light_tint: WHITE`, `light_intensity > 0`):
+    // no shader `volumetric_fog.wesl` do Bevy 0.20, `light_tint * light_intensity` multiplica
+    // diretamente os feixes de `VolumetricLight` (valores zero anulavam os cones de luz!).
+    // A caixa cobre o palco e o plano dos holofotes (`z ∈ [-4.1, +1.7]`), deixando o ar imediato
+    // diante da câmera limpo e os feixes diagonais ciano/ouro nítidos atrás do globo.
     commands.spawn((
         FogVolume {
-            fog_color: Color::srgb(0.85, 0.92, 1.0),
-            density_factor: 0.012,
-            absorption: 0.02,
-            scattering: 0.92,
-            scattering_asymmetry: 0.72,
-            light_tint: Color::BLACK,
-            light_intensity: 0.0,
+            fog_color: Color::srgb(0.92, 0.96, 1.0),
+            density_factor: 0.030,
+            absorption: 0.008,
+            scattering: 0.42,
+            scattering_asymmetry: 0.35,
+            light_tint: Color::WHITE,
+            light_intensity: 10.5,
             ..default()
         },
-        Transform::from_xyz(0.0, 2.05, -0.35).with_scale(Vec3::new(11.5, 4.4, 11.5)),
+        Transform::from_xyz(0.0, 1.90, -1.25).with_scale(Vec3::new(8.8, 3.9, 5.4)),
         VolumeNeblinaEstudio,
     ));
 }
@@ -1595,14 +1598,10 @@ pub(super) fn aplicar_config_grafica(
         }
         if config.volumetric_fog {
             ec.insert(VolumetricFog {
-                ambient_color: if escuro {
-                    Color::srgb(0.08, 0.16, 0.30)
-                } else {
-                    Color::srgb(0.65, 0.78, 0.94)
-                },
-                ambient_intensity: if escuro { 0.0012 } else { 0.0008 },
+                ambient_color: Color::BLACK,
+                ambient_intensity: 0.0,
                 jitter: if taa_ativo { 0.5 } else { 0.0 },
-                step_count: if taa_ativo { 24 } else { 32 },
+                step_count: if taa_ativo { 28 } else { 32 },
             });
         } else {
             ec.remove::<VolumetricFog>();
@@ -1709,13 +1708,22 @@ pub(super) fn aplicar_config_grafica(
             }
             PapelLuz::SpotShowEsq => {
                 spot.color = if escuro { cor_neon_1 } else { Color::srgb(0.90, 0.96, 1.0) };
-                spot.intensity = if escuro { 620_000.0 } else { 300_000.0 };
-                spot.shadow_maps_enabled = config.sombras && config.volumetric_fog;
+                spot.intensity = if escuro {
+                    if config.volumetric_fog { 680_000.0 } else { 420_000.0 }
+                } else {
+                    if config.volumetric_fog { 420_000.0 } else { 280_000.0 }
+                };
+                // No Bevy 0.20, `VolumetricLight` projeta feixe nítido com sombra recortada quando `shadow_maps_enabled = true`.
+                spot.shadow_maps_enabled = config.volumetric_fog;
             }
             PapelLuz::SpotShowDir => {
                 spot.color = if escuro { cor_neon_2 } else { Color::srgb(1.0, 0.96, 0.90) };
-                spot.intensity = if escuro { 560_000.0 } else { 280_000.0 };
-                spot.shadow_maps_enabled = false;
+                spot.intensity = if escuro {
+                    if config.volumetric_fog { 640_000.0 } else { 380_000.0 }
+                } else {
+                    if config.volumetric_fog { 380_000.0 } else { 260_000.0 }
+                };
+                spot.shadow_maps_enabled = config.volumetric_fog;
             }
             PapelLuz::SpotRim => {
                 spot.intensity = if escuro { 320_000.0 } else { 420_000.0 };
@@ -1775,7 +1783,12 @@ pub(super) fn aplicar_config_grafica(
 
     if let Ok(mut vol) = q_fog_vol.single_mut() {
         vol.density_factor = if config.volumetric_fog {
-            if escuro { 0.012 } else { 0.004 }
+            if escuro { 0.030 } else { 0.016 }
+        } else {
+            0.0
+        };
+        vol.light_intensity = if config.volumetric_fog {
+            if escuro { 10.5 } else { 4.2 }
         } else {
             0.0
         };
@@ -2030,6 +2043,7 @@ mod tests {
     #[test]
     fn compatibilidade_msaa_e_recursos_deferred() {
         let mut cfg = ConfigGrafica::default();
+        cfg.aplicar_preset(PresetGrafico::ShowMaximo);
         assert!(cfg.ssr && cfg.ssao && cfg.aa == ModoAA::Taa);
         assert!(cfg.precisa_deferred());
         assert!(cfg.precisa_msaa_off());
@@ -2061,7 +2075,7 @@ mod tests {
         assert!(cfg.rugosidade_piso <= 0.10);
 
         cfg.aplicar_preset(PresetGrafico::Base);
-        assert!(!cfg.ssr && !cfg.ssao && !cfg.bloom && !cfg.volumetric_fog && !cfg.rect_lights);
+        assert!(!cfg.ssr && !cfg.ssao && !cfg.bloom && !cfg.volumetric_fog && !cfg.rect_lights && !cfg.cameras_tv);
         assert_eq!(cfg.aa, ModoAA::Off);
         assert_eq!(cfg.tonemapping, ModoTonemapping::None);
 
@@ -2071,9 +2085,12 @@ mod tests {
     }
 
     #[test]
-    fn padrao_aces_fitted_e_cores_led_sincronizadas() {
+    fn padrao_aces_fitted_smaa_sem_ssr_e_cores_led_sincronizadas() {
         let mut cfg = ConfigGrafica::default();
         assert_eq!(cfg.tonemapping, ModoTonemapping::AcesFitted);
+        assert!(!cfg.ssr);
+        assert!(cfg.ssao && cfg.cas && cfg.volumetric_fog && cfg.cameras_tv);
+        assert_eq!(cfg.aa, ModoAA::Smaa);
         assert_eq!(cfg.cor_led_primaria, CorLed::Ciano);
         assert_eq!(cfg.cor_led_secundaria, CorLed::Ouro);
 
@@ -2092,6 +2109,7 @@ mod tests {
     #[test]
     fn ciclo_aa_restaura_ssr_e_ssao_ao_voltar_para_taa() {
         let mut cfg = ConfigGrafica::default();
+        cfg.aplicar_preset(PresetGrafico::ShowMaximo);
         assert_eq!(cfg.aa, ModoAA::Taa);
         assert!(cfg.ssr && cfg.ssao);
 

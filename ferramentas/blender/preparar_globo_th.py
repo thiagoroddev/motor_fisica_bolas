@@ -51,7 +51,7 @@ REMOVER_NOMES = {
 }
 
 MATERIAIS_PADRAO = {
-    "cadeira": "aluminio",
+    "cadeira": "acrilico_calha",
     "eixo_catraca": "aco",
     "suporte_catraca": "estrutura",
     "suporte_principal_globo": "estrutura",
@@ -121,13 +121,13 @@ PERFIS_PBR_ESTUDIO = {
         "Coat Roughness": 0.08,
     },
     "estrutura": {
-        "Base Color": (0.74, 0.77, 0.80, 1.0),
-        "Metallic": 0.60,
-        "Roughness": 0.30,
+        "Base Color": (0.50, 0.53, 0.56, 1.0),
+        "Metallic": 0.04,
+        "Roughness": 0.64,
         "Alpha": 1.0,
         "IOR": 1.5,
-        "Coat Weight": 0.20,
-        "Coat Roughness": 0.18,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.25,
     },
     "acrilico": {
         "Base Color": (0.94, 0.98, 1.0, 1.0),
@@ -230,11 +230,11 @@ def corrigir_materiais():
                 m.blend_method = "BLEND"
     print(f"[TH-2.8.1] perfis PBR de estúdio aplicados ({len(PERFIS_PBR_ESTUDIO)} materiais)")
 
-    # Aplica `acrilico_calha` + realce de bordas cortadas (`bordas_do_acrilico`) na calha e na placa lateral
-    # da catraca para tornar sua geometria imediatamente legível sem ofuscar o interior do globo.
+    # Aplica `acrilico_calha` + realce de bordas cortadas (`bordas_do_acrilico`) na calha, na placa lateral
+    # e no miolo central da catraca (`cadeira`) para torná-los acrílico translúcido legível.
     mat_calha = bpy.data.materials["acrilico_calha"]
     mat_borda = bpy.data.materials["bordas_do_acrilico"]
-    for nome_peca in ("caixa-coletara-principal", "placa-lateral"):
+    for nome_peca in ("caixa-coletara-principal", "placa-lateral", "cadeira"):
         obj = bpy.data.objects.get(nome_peca)
         if not obj or obj.type != "MESH":
             continue
