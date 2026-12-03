@@ -30,5 +30,13 @@
     "sha256": "7b7d29ccfb52e25aa304554478e0a8cb741b9af52fa4b3d694632f95d9cbb9d2",
     "secao": null,
     "registrado_em": "01/12/26"
+  },
+  {
+    "id": "PLAN-2026-12-03--ambiente-real-loca",
+    "titulo": "Épico · Ambiente Real, Localidade do Estúdio e Vibração Estrutural do Globo",
+    "arquivo": "docs-mentor/rascunhos/planejamentos/2026-12-03--ambiente-real-localidade-e-entropia-sorteio.md",
+    "sha256": "e04c390c3f8f4cfa624a06524f82a87e12e11414238d0aad7354d4153820daed",
+    "secao": null,
+    "registrado_em": "03/12/26"
   }
 ]
