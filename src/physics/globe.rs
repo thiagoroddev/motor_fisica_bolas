@@ -19,6 +19,7 @@
 
 use serde::Deserialize;
 
+use super::ambiente::{calcular_parametros_ambientais, AmbienteLocal, ModoFisicaAmbiental};
 use super::body_contact::RoundedBox;
 use super::kinematic::{
     FormaId, Fronteiras, FuroVertical, Limite, PerfilFrontal, Placa, Rotor, Tambor, TuboVertical,
@@ -980,12 +981,39 @@ impl Globe {
     /// Sorteio completo: bolas paradas nos tubos, rotores parados e o ciclo em `Loading`. Com
     /// `automatico`, as travas abrem sozinhas depois da espera inicial.
     pub fn novo_sorteio(config: GlobeConfig, automatico: bool) -> Self {
-        let perfil = CANONICAL_LOTTERY_DRAW;
+        Self::novo_sorteio_com_ambiente(config, automatico, None, ModoFisicaAmbiental::PadraoIsa)
+    }
+
+    /// Sorteio completo aplicando um `AmbienteLocal` (gravidade WGS84, ar úmido, COR térmico e
+    /// atrito limitado conforme `modo`). Com `ambiente = None` ou `PadraoIsa`, é bit-a-bit idêntico
+    /// a `novo_sorteio`.
+    pub fn novo_sorteio_com_ambiente(
+        mut config: GlobeConfig,
+        automatico: bool,
+        ambiente: Option<AmbienteLocal>,
+        modo: ModoFisicaAmbiental,
+    ) -> Self {
+        let params = ambiente
+            .map(|amb| calcular_parametros_ambientais(&amb, modo))
+            .unwrap_or_default();
+        if (params.mu_scale - 1.0).abs() > 1e-12 {
+            config.materiais.acrilico.mu_static *= params.mu_scale;
+            config.materiais.acrilico.mu_kinetic *= params.mu_scale;
+        }
+        let mut perfil = CANONICAL_LOTTERY_DRAW;
+        if (params.mu_scale - 1.0).abs() > 1e-12 {
+            perfil.static_friction_base *= params.mu_scale;
+            perfil.kinetic_friction_base *= params.mu_scale;
+        }
         let n = config.bolas.quantidade;
         let mut globo = Self::vazio(config, n);
+        globo.scene.env = params.env;
         let semente = globo.config.bolas.semente;
         for (k, p) in posicoes_nos_tubos(&globo.config, perfil.radius, n).into_iter().enumerate() {
-            globo.scene.add_ball(perfil, p, DVec3::ZERO, DVec3::ZERO, semente.wrapping_add(k as u64 + 1));
+            let idx = globo
+                .scene
+                .add_ball(perfil, p, DVec3::ZERO, DVec3::ZERO, semente.wrapping_add(k as u64 + 1));
+            globo.scene.balls[idx].cond.cor_scale = params.cor_scale;
         }
         globo.ciclo = Some(CicloSorteio::novo(globo.config.ciclo.clone(), automatico));
         globo

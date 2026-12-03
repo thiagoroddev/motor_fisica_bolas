@@ -1,0 +1,211 @@
+{
+  "id": "TASK-RF-045",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Núcleo físico ambiental, entropia BLAKE3, cidade BR aleatória e Open-Meteo",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "M"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": "Fatia 2+4 do epico registrado PLAN-2026-12-03--ambiente-real-loca.",
+  "criada_em": "03/12/26 19:10",
+  "iniciada_em": "03/12/26 19:10",
+  "commit_base": "3feee1dc1ad02a1ed2e1514661866f309c834fd6",
+  "concluida_em": "03/12/26 19:55",
+  "plano": {
+    "muda": [
+      "Cargo.toml - adiciona blake3, getrandom e ureq (sem tokio) para entropia criptográfica e consultas Open-Meteo assíncronas",
+      "Cargo.lock - lockfile atualizado com ureq",
+      "src/physics/ambiente.rs - módulo 100% Rust puro com AmbienteLocal, ModoFisicaAmbiental, WGS84, Magnus-Tetens, Sutherland, e(T) e μ(RH, poeira)",
+      "src/physics/mod.rs - exporta pub mod ambiente",
+      "src/physics/globe.rs - adiciona Globe::novo_sorteio_com_ambiente preservando Globe::novo_sorteio bit-a-bit intacto",
+      "assets/sorteio/localidades_base.json - catálogo embutido com todas as 27 UFs brasileiras (~52 cidades BR) + 18 cidades internacionais",
+      "src/sorteio/localidade.rs - sorteio de cidade BR aleatória na abertura (0 ms offline) + worker HTTP Open-Meteo (clima + poeira, cache 10 min, timeout 3 s)",
+      "src/sorteio/entropia.rs - misturador criptográfico BLAKE3 + getrandom + timestamp ns + dados ambientais da localidade",
+      "src/sorteio/mod.rs - integra sorteio BR na abertura, sementes criptográficas BLAKE3, física ambiental, pílula clicável Local [L] e telemetria no [I]",
+      "assets/sorteio/* - tolera backups .blend locais nao rastreados sem altera-los"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Equações físicas puras (WGS84, Magnus-Tetens, Sutherland, e(T), μ(RH, poeira)) e modo ISA passam nos testes unitários exatos.",
+        "teste": "src/physics/ambiente.rs > gravidade_e_ar_umido_conferem_com_referencias_geodesicas"
+      },
+      {
+        "texto": "Catálogo cobre todas as 27 UFs brasileiras e o sorteio na abertura sempre retorna cidade brasileira válida.",
+        "teste": "src/sorteio/localidade.rs > catalogo_cobre_todas_27_ufs_brasileiras"
+      },
+      {
+        "texto": "Misturador criptográfico BLAKE3 gera sementes distintas e não-nulas e é determinístico/sensível ao ambiente nos insumos puros.",
+        "teste": "src/sorteio/entropia.rs > derivacao_pura_e_deterministica_e_sensivel_ao_ambiente"
+      }
+    ],
+    "pedido_original": "agora prossigamos , quais variaveis podem ser adicionadas, todas né, menos as que falei. falta 3% de limite semanal. prossiga com mais uma",
+    "solucao_sugerida": "Incluir todas as variáveis que afetam a bola dentro do globo (gravidade por latitude/altitude, pressão, temperatura, umidade e poeira) na semente e na física, abrindo sempre em uma cidade brasileira sorteada via código com APIs em tempo real.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Usar reqwest + tokio async runtime para consultas HTTP",
+        "pegaria_o_caso": "Sim, mas traria um runtime async inteiro redundante com o executor do Bevy.",
+        "custo": "Maior tempo de compilação e tamanho de binário comparado a ureq em thread dedicada."
+      },
+      {
+        "pratica": "Usar apenas SystemTime + hash FNV caseiro sem getrandom nem BLAKE3",
+        "pegaria_o_caso": "Não com qualidade criptográfica: baixa entropia offline e difusão fraca.",
+        "custo": "Inseguro e desnecessário dado que blake3 e getrandom já existiam no Cargo.lock."
+      }
+    ],
+    "problema_canonico": "Extrator criptográfico de entropia (NIST SP 800-90A) + acoplamento ambiental físico determinístico",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar: todas as variáveis internas passaram 110/110 após TASK-BG-004.",
+      "o_que_preocupa": "Timeout ou indisponibilidade de rede (mitigado por thread separada, timeout de 3 s e fallback offline imediato).",
+      "o_que_existe_pronto_80_porcento": "blake3 e getrandom (já no Cargo.lock) + ureq + Open-Meteo sem chave."
+    },
+    "impacto": "Núcleo físico puro (src/physics/ambiente.rs, globe.rs) e modo Sorteio (src/sorteio/localidade.rs, entropia.rs, mod.rs, Cargo.toml).",
+    "riscos": [
+      "API Open-Meteo fora do ar ou usuário sem internet (mitigado com estimativa barométrica ISA por altitude e CSPRNG local getrandom em 0 ms)."
+    ],
+    "dependencias_novas": [
+      "blake3 = 1.8",
+      "getrandom = 0.3",
+      "ureq = 2"
+    ],
+    "proporcionalidade": "Unifica o núcleo físico validado no SPIKE com a geração de semente real, cidade BR aleatória na abertura e worker Open-Meteo, deixando o modal UI de busca País->Estado->Cidade + IBGE isolado na próxima fatia.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": null,
+      "roteiro": null,
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 6.05s",
+      "executado_em": "03/12/26 19:17",
+      "commit_execucao": "3feee1dc1ad02a1ed2e1514661866f309c834fd6",
+      "arvore_hash": "515330aec5aeb741a8a7cba5df5b0cbb8460c295",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-045-tipos-1796336259367.log",
+      "chave_cache": "87ea5d16407151d69e026b6ca9397b1af21eef1c5b0962efd7e5c73e3062f5b0",
+      "digest_insumos": "515330aec5aeb741a8a7cba5df5b0cbb8460c295",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 4.05s",
+      "executado_em": "03/12/26 19:17",
+      "commit_execucao": "3feee1dc1ad02a1ed2e1514661866f309c834fd6",
+      "arvore_hash": "515330aec5aeb741a8a7cba5df5b0cbb8460c295",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-045-lint-1796336265598.log",
+      "chave_cache": "42d2b9949baf16124f05878a3e8ddf864510978ddeef7e0bd9d45e61cb957608",
+      "digest_insumos": "515330aec5aeb741a8a7cba5df5b0cbb8460c295",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 226 tests\ntest biomecanica::flight::tests::aerodinamica_aplica_arrasto_e_magnus_com_decaimento ... ok\ntest biomecanica::flight::tests::reinicio_restaura_rig_e_voo_aerodinamico ... ok\n... [243 linhas omitidas] ...\n   Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `test` profile [optimized + debuginfo] target(s) in 47.16s\n     Running unittests src/main.rs (../../repo-outros-ubuntu/Engines/bevy/target/debug/deps/sala_bolas-56aa61a639e0794f)",
+      "executado_em": "03/12/26 19:19",
+      "commit_execucao": "3feee1dc1ad02a1ed2e1514661866f309c834fd6",
+      "arvore_hash": "515330aec5aeb741a8a7cba5df5b0cbb8460c295",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-045-testes-1796336341560.log",
+      "chave_cache": "ab4eb96aabc3b580c18e3f89a5d229fa91de092c9bb5019a2e392a7af835224b",
+      "digest_insumos": "515330aec5aeb741a8a7cba5df5b0cbb8460c295",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 1m 01s",
+      "executado_em": "03/12/26 19:20",
+      "commit_execucao": "3feee1dc1ad02a1ed2e1514661866f309c834fd6",
+      "arvore_hash": "515330aec5aeb741a8a7cba5df5b0cbb8460c295",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-045-build-1796336405945.log",
+      "chave_cache": "d0e8a2a60aacfe04b78ea18705fcbfb85bf7f72955c68087f859c562961fbcf8",
+      "digest_insumos": "515330aec5aeb741a8a7cba5df5b0cbb8460c295",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor executou cargo run --release -- --sorteio, conferiu sorteio automatico de cidade brasileira na barra superior, leitura ao vivo Open-Meteo, telemetria [I], troca de cidade via [L] e retencao no pino-trava, aprovando o resultado.",
+      "executado_em": "03/12/26 19:55",
+      "commit_execucao": "3feee1dc1ad02a1ed2e1514661866f309c834fd6",
+      "arvore_hash": "515330aec5aeb741a8a7cba5df5b0cbb8460c295",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "03/12/26 19:55",
+  "validacao_motivo": "Mantenedor executou cargo run --release -- --sorteio, conferiu sorteio automatico de cidade brasileira na barra superior, leitura ao vivo Open-Meteo, telemetria [I], troca de cidade via [L] e retencao no pino-trava, aprovando o resultado.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-03--19h55--TASK-RF-045--estudo-humano.md",
+  "plano_ref": {
+    "arquivo": "docs-mentor/rascunhos/planejamentos/2026-12-03--ambiente-real-localidade-e-entropia-sorteio.md",
+    "sha256": "e04c390c3f8f4cfa624a06524f82a87e12e11414238d0aad7354d4153820daed",
+    "secao": null,
+    "manifesto": {
+      "docs-mentor/rascunhos/planejamentos/2026-12-03--ambiente-real-localidade-e-entropia-sorteio.md": "e04c390c3f8f4cfa624a06524f82a87e12e11414238d0aad7354d4153820daed"
+    }
+  },
+  "memoria_operacional": {
+    "resultado": "Nucleo fisico ambiental puro (src/physics/ambiente.rs), catalogo das 27 UFs brasileiras + 18 cidades internacionais, sorteio de cidade BR na abertura via getrandom, worker assincrono Open-Meteo (clima + poeira, sem vento/solar/sismos), misturador criptografico BLAKE3 e pilula Local [L] integrados ao modo Sorteio.",
+    "aprendizados": [
+      "blake3 e getrandom ja existiam no Cargo.lock, tornando a adicao de entropia criptografica custo zero em dependencias.",
+      "Sincronizar globos em Loading quando a resposta assincrona do Open-Meteo chega garante que o primeiro sorteio ja use o clima real sem travar a inicializacao."
+    ],
+    "limites_conhecidos": [
+      "O botao/tecla [L] atualmente sorteia uma nova cidade brasileira; o painel interativo Pais->Estado->Cidade + busca livre IBGE/Open-Meteo Geocoding e a Fatia 3 do epico."
+    ]
+  }
+}

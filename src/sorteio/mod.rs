@@ -18,7 +18,9 @@ use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 mod audio_sorteio;
+mod entropia;
 mod graficos_ui;
+mod localidade;
 mod multi_globo;
 mod placar_tv;
 
@@ -39,6 +41,9 @@ use bevy::{
     },
 };
 
+use crate::physics::ambiente::{
+    calcular_parametros_ambientais, AmbienteLocal, ModoFisicaAmbiental,
+};
 use crate::physics::globe::{carregar_config, Globe};
 
 const FIXED_HZ: f64 = 240.0;
@@ -323,10 +328,17 @@ pub(super) struct InstanciaGlobo {
 }
 
 impl InstanciaGlobo {
-    fn nova(semente: u64, rpm_calota: f64, rpm_agitador: f64, deslocamento_x: f32) -> Self {
+    fn nova(
+        semente: u64,
+        rpm_calota: f64,
+        rpm_agitador: f64,
+        deslocamento_x: f32,
+        ambiente: AmbienteLocal,
+        modo_fisica: ModoFisicaAmbiental,
+    ) -> Self {
         let mut config = carregar_config();
         config.bolas.semente = semente;
-        let mut globo = Globe::novo_sorteio(config, false);
+        let mut globo = Globe::novo_sorteio_com_ambiente(config, false, Some(ambiente), modo_fisica);
         globo.definir_rpm(rpm_calota, rpm_agitador);
         let anterior = globo
             .scene
@@ -359,7 +371,14 @@ struct RecursosVisuaisGlobo {
 #[derive(Resource)]
 struct EstadoSorteio {
     pub(super) globos: Vec<InstanciaGlobo>,
+    /// Quando fornecida via `--semente <u64>`, preserva replay determinístico explícito.
+    semente_fixa_cli: Option<u64>,
     proxima_semente: u64,
+    contador_sementes: u64,
+    localidade_atual: localidade::Localidade,
+    ambiente_atual: AmbienteLocal,
+    modo_fisica: ModoFisicaAmbiental,
+    ultimo_hash_curto: String,
     pausado: bool,
     escala_tempo: f64,
     rpm_calota: f64,
@@ -381,20 +400,26 @@ struct EstadoSorteio {
 }
 
 impl EstadoSorteio {
-    fn novo(semente_base: u64, qtd_inicial: usize) -> Self {
+    fn novo(
+        semente_fixa_cli: Option<u64>,
+        qtd_inicial: usize,
+        localidade_atual: localidade::Localidade,
+        ambiente_atual: AmbienteLocal,
+        modo_fisica: ModoFisicaAmbiental,
+    ) -> Self {
         let config_padrao = carregar_config();
         let (rpm_calota, rpm_agitador) = (config_padrao.roda_de_pas.rpm, config_padrao.agitador.rpm);
         let n = qtd_inicial.clamp(1, multi_globo::MAX_GLOBOS);
         let xs = multi_globo::posicoes_x_globos(n);
-        let mut proxima_semente = semente_base;
-        let mut globos = Vec::with_capacity(n);
-        for x in xs {
-            globos.push(InstanciaGlobo::nova(proxima_semente, rpm_calota, rpm_agitador, x));
-            proxima_semente = proxima_semente.wrapping_add(1009);
-        }
-        Self {
-            globos,
-            proxima_semente,
+        let mut estado = Self {
+            globos: Vec::with_capacity(n),
+            semente_fixa_cli,
+            proxima_semente: semente_fixa_cli.unwrap_or(2026),
+            contador_sementes: 0,
+            localidade_atual,
+            ambiente_atual,
+            modo_fisica,
+            ultimo_hash_curto: String::new(),
             pausado: false,
             escala_tempo: 1.0,
             rpm_calota,
@@ -406,17 +431,70 @@ impl EstadoSorteio {
             reframe_pendente: n > 1,
             auditoria: multi_globo::AuditoriaAleatoriedade::default(),
             perf: MetricasPerf { texto_sujo: true, ..Default::default() },
+        };
+        for (idx, x) in xs.into_iter().enumerate() {
+            let semente = estado.alocar_semente(idx as u32);
+            estado.globos.push(InstanciaGlobo::nova(
+                semente,
+                rpm_calota,
+                rpm_agitador,
+                x,
+                estado.ambiente_atual,
+                estado.modo_fisica,
+            ));
         }
+        estado
     }
 
     pub(super) fn globo_principal(&self) -> &Globe {
         &self.globos[0].globo
     }
 
-    fn alocar_semente(&mut self) -> u64 {
-        let s = self.proxima_semente;
-        self.proxima_semente = self.proxima_semente.wrapping_add(1009);
-        s
+    fn alocar_semente(&mut self, globo_idx: u32) -> u64 {
+        self.contador_sementes = self.contador_sementes.wrapping_add(1);
+        if self.semente_fixa_cli.is_some() {
+            let s = self.proxima_semente;
+            self.proxima_semente = self.proxima_semente.wrapping_add(1009);
+            self.ultimo_hash_curto = format!("cli:{s}");
+            return s;
+        }
+        let res = entropia::gerar_semente_criptografica(
+            &self.localidade_atual,
+            &self.ambiente_atual,
+            globo_idx,
+            self.contador_sementes,
+        );
+        self.ultimo_hash_curto = res.hash_hex_curto;
+        res.semente_u64
+    }
+
+    /// Atualiza localidade/ambiente e renova globos que ainda estão parados em `Loading`.
+    fn sincronizar_ambiente_local(
+        &mut self,
+        localidade: localidade::Localidade,
+        ambiente: AmbienteLocal,
+        modo_fisica: ModoFisicaAmbiental,
+    ) {
+        use crate::physics::sorteio::EstadoSorteio as Fase;
+        self.localidade_atual = localidade;
+        self.ambiente_atual = ambiente;
+        self.modo_fisica = modo_fisica;
+        let (rpm_c, rpm_a) = (self.rpm_calota, self.rpm_agitador);
+        for idx in 0..self.globos.len() {
+            if self.globos[idx].globo.estado() == Some(Fase::Loading) {
+                let semente = self.alocar_semente(idx as u32);
+                let x = self.globos[idx].deslocamento_x;
+                self.globos[idx] = InstanciaGlobo::nova(
+                    semente,
+                    rpm_c,
+                    rpm_a,
+                    x,
+                    self.ambiente_atual,
+                    self.modo_fisica,
+                );
+            }
+        }
+        self.perf.texto_sujo = true;
     }
 
     pub(super) fn alterar_quantidade_globos(&mut self, delta: isize) {
@@ -426,12 +504,15 @@ impl EstadoSorteio {
             return;
         }
         while self.globos.len() < alvo {
-            let semente = self.alocar_semente();
+            let idx = self.globos.len() as u32;
+            let semente = self.alocar_semente(idx);
             self.globos.push(InstanciaGlobo::nova(
                 semente,
                 self.rpm_calota,
                 self.rpm_agitador,
                 0.0,
+                self.ambiente_atual,
+                self.modo_fisica,
             ));
         }
         self.globos.truncate(alvo);
@@ -463,10 +544,16 @@ impl EstadoSorteio {
         let n = self.globos.len();
         let xs = multi_globo::posicoes_x_globos(n);
         let (rpm_c, rpm_a) = (self.rpm_calota, self.rpm_agitador);
-        for (inst, x) in self.globos.iter_mut().zip(xs) {
-            let semente = self.proxima_semente;
-            self.proxima_semente = self.proxima_semente.wrapping_add(1009);
-            *inst = InstanciaGlobo::nova(semente, rpm_c, rpm_a, x);
+        for (idx, x) in xs.into_iter().enumerate() {
+            let semente = self.alocar_semente(idx as u32);
+            self.globos[idx] = InstanciaGlobo::nova(
+                semente,
+                rpm_c,
+                rpm_a,
+                x,
+                self.ambiente_atual,
+                self.modo_fisica,
+            );
         }
         self.perf.texto_sujo = true;
     }
@@ -478,9 +565,16 @@ impl EstadoSorteio {
         }
         let terminado = self.globos[idx].globo.estado() == Some(Fase::Finished);
         if terminado {
-            let semente = self.alocar_semente();
+            let semente = self.alocar_semente(idx as u32);
             let x = self.globos[idx].deslocamento_x;
-            self.globos[idx] = InstanciaGlobo::nova(semente, self.rpm_calota, self.rpm_agitador, x);
+            self.globos[idx] = InstanciaGlobo::nova(
+                semente,
+                self.rpm_calota,
+                self.rpm_agitador,
+                x,
+                self.ambiente_atual,
+                self.modo_fisica,
+            );
         }
         if let Some(ciclo) = self.globos[idx].globo.ciclo.as_mut() {
             ciclo.iniciar();
@@ -728,6 +822,12 @@ struct BotaoMusicaTopo;
 struct TextoBotaoMusicaTopo;
 
 #[derive(Component)]
+struct BotaoLocalTopo;
+
+#[derive(Component)]
+struct TextoBotaoLocalTopo;
+
+#[derive(Component)]
 struct HudInfoTecnica;
 
 #[derive(Component)]
@@ -877,7 +977,18 @@ pub fn run() {
         .and_then(|i| args.get(i + 1)?.parse::<usize>().ok())
         .unwrap_or(1)
         .clamp(1, multi_globo::MAX_GLOBOS);
-    let mut estado_inicial = EstadoSorteio::novo(2026, qtd_globos);
+    let semente_fixa_cli = args
+        .iter()
+        .position(|a| a == "--semente")
+        .and_then(|i| args.get(i + 1)?.parse::<u64>().ok());
+    let localidade_inicial = localidade::EstadoLocalidadeSorteio::iniciar_com_cidade_br_aleatoria();
+    let mut estado_inicial = EstadoSorteio::novo(
+        semente_fixa_cli,
+        qtd_globos,
+        localidade_inicial.localidade.clone(),
+        localidade_inicial.ambiente,
+        localidade_inicial.modo_fisica,
+    );
     estado_inicial.mostrar_colisores = mostrar_colisores;
     estado_inicial.ocultar_toda_ui = sem_hud;
     estado_inicial.mostrar_info = mostrar_info;
@@ -885,6 +996,7 @@ pub fn run() {
         estado_inicial.iniciar_todos_globos();
     }
     let mut app = App::new();
+    app.insert_resource(localidade_inicial);
     app.insert_resource(AudioInicialMudo(sem_audio));
     app.insert_resource(config_grafica);
     if let Some(captura) = captura {
@@ -938,6 +1050,7 @@ pub fn run() {
                 atualizar_metricas_frame,
                 atualizar_hud.after(teclas),
                 interagir_botao_musica_topo.after(teclas),
+                atualizar_localidade_e_pilula_topo.after(teclas),
                 atualizar_hud_desempenho.after(teclas).after(atualizar_metricas_frame),
                 placar_tv::marcar_cabeca_camera_mesa,
                 placar_tv::marcar_telas_tv_mesa,
@@ -1028,6 +1141,7 @@ fn montar_cena(
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut imagens: ResMut<Assets<Image>>,
     estado: Res<EstadoSorteio>,
+    localidade_estado: Res<localidade::EstadoLocalidadeSorteio>,
     config_grafica: Res<graficos_ui::ConfigGrafica>,
     foco: Option<Res<FocoInicial>>,
     audio_mudo: Option<Res<AudioInicialMudo>>,
@@ -1248,6 +1362,43 @@ fn montar_cena(
                         TextoBotaoMusicaTopo,
                     ));
                 });
+
+                pill.spawn((
+                    Node {
+                        width: Val::Px(1.0),
+                        height: Val::Px(14.0),
+                        ..default()
+                    },
+                    BackgroundColor(Color::srgba(0.86, 0.72, 0.44, 0.40)),
+                ));
+
+                pill.spawn((
+                    Node {
+                        height: Val::Px(24.0),
+                        padding: UiRect::axes(Val::Px(10.0), Val::Px(0.0)),
+                        justify_content: JustifyContent::Center,
+                        align_items: AlignItems::Center,
+                        border_radius: BorderRadius::all(Val::Px(6.0)),
+                        border: UiRect::all(Val::Px(1.0)),
+                        ..default()
+                    },
+                    BackgroundColor(Color::srgb(0.14, 0.28, 0.44)),
+                    BorderColor::all(Color::srgba(0.55, 0.80, 0.98, 0.45)),
+                    Hovered::default(),
+                    BotaoLocalTopo,
+                ))
+                .with_children(|btn| {
+                    btn.spawn((
+                        Text::new(localidade_estado.rotulo_pilula_topo()),
+                        TextFont {
+                            font: fonte_hud.clone().into(),
+                            font_size: 11.8.into(),
+                            ..default()
+                        },
+                        TextColor(Color::srgb(0.96, 0.98, 1.0)),
+                        TextoBotaoLocalTopo,
+                    ));
+                });
             });
         });
 
@@ -1447,6 +1598,7 @@ fn passo_fixo(time: Res<Time<Fixed>>, mut estado: ResMut<EstadoSorteio>) {
 fn teclas(
     keys: Res<ButtonInput<KeyCode>>,
     mut estado: ResMut<EstadoSorteio>,
+    mut localidade_estado: ResMut<localidade::EstadoLocalidadeSorteio>,
     mut placar: ResMut<placar_tv::EstadoPlacarTv>,
     mut audio: ResMut<audio_sorteio::EstadoAudioSorteio>,
     mut graficos: ResMut<graficos_ui::ConfigGrafica>,
@@ -1519,6 +1671,9 @@ fn teclas(
     }
     if keys.just_pressed(KeyCode::KeyR) {
         estado.reiniciar_todos_globos();
+    }
+    if keys.just_pressed(KeyCode::KeyL) {
+        localidade_estado.sortear_nova_cidade_brasileira();
     }
     // Ajuste fino de RPM em teclas dedicadas (aplicado a todos os globos ativos)
     let mut mudou = false;
@@ -1800,6 +1955,7 @@ fn atualizar_metricas_frame(time_real: Res<Time<Real>>, mut estado: ResMut<Estad
 #[allow(clippy::type_complexity)]
 fn atualizar_hud(
     estado: Res<EstadoSorteio>,
+    localidade_estado: Res<localidade::EstadoLocalidadeSorteio>,
     audio: Res<audio_sorteio::EstadoAudioSorteio>,
     graficos: Res<graficos_ui::ConfigGrafica>,
     mut barra_topo: Query<&mut Visibility, (With<BarraSuperiorPublica>, Without<HudInfoTecnica>)>,
@@ -1851,26 +2007,44 @@ fn atualizar_hud(
         "tempo real".to_string()
     };
     let total_bolas: usize = estado.globos.iter().map(|g| g.globo.scene.balls.len()).sum();
+    let params_amb = calcular_parametros_ambientais(&estado.ambiente_atual, estado.modo_fisica);
     **texto = format!(
         "INFO TÉCNICA & ATALHOS [I]\n\
          Globos: {} / {} ({total_bolas} bolas) · Estado G1: {} ({velocidade})\n\
+         Local [L]: {} ({:.0} m) · {} · {}\n\
+         Clima: {:.1}°C · {:.1} hPa · {:.0}% RH · poeira {:.0}/{:.0} µg/m³\n\
+         Física local: g={:.4} m/s² · ρ={:.3} kg/m³ · e×{:.3} · μ×{:.3}\n\
          Rotores: roda {:.0} rpm · hastes {:.0} rpm  ([ / ] e ; / ')\n\
-         G1 acima centro: {:.0}% · energia: {:.3} J · semente {}\n\
+         G1 acima centro: {:.0}% · energia: {:.3} J · semente {} ({})\n\
          Física: {:.2} / {:.2} ms · Áudio: {}  ([M] música · [-/+] vol)\n\n\
          ATALHOS RÁPIDOS\n\
          [Q/E] +/- Globos · [1..6] Iniciar G1..G6 · [ESPAÇO] Todos\n\
-         [P] Pausa · [C] Lenta · [R] Reiniciar · [H] Ocultar UI\n\
+         [P] Pausa · [C] Lenta · [R] Reiniciar · [L] Nova cidade BR · [H] UI\n\
          [G] Gráficos · [T] Claro/Escuro · [F] FPS · [B] Placar · [V] CAM 2\n\
          [F1] 3/4 · [F2] Catraca · [F3] Frontal · [F4] Palco · [F8] Colisores\n\
          Mouse Dir / A-D: Órbita · Meio / Setas: Pan · Roda: Zoom",
         estado.globos.len(),
         multi_globo::MAX_GLOBOS,
         globo0.estado().map_or("aguardando", |e| e.rotulo()),
+        estado.localidade_atual.rotulo_curto(),
+        estado.ambiente_atual.altitude_m,
+        estado.modo_fisica.rotulo(),
+        localidade_estado.origem.rotulo(),
+        estado.ambiente_atual.temperatura_c,
+        estado.ambiente_atual.pressao_sup_hpa,
+        estado.ambiente_atual.umidade_pct,
+        estado.ambiente_atual.pm10_ug_m3,
+        estado.ambiente_atual.poeira_ug_m3,
+        -params_amb.env.gravity.y,
+        params_amb.env.air_density,
+        params_amb.cor_scale,
+        params_amb.mu_scale,
         estado.rpm_calota,
         estado.rpm_agitador,
         100.0 * t.fracao_acima_do_centro,
         t.energia_cinetica_j,
         estado.globos[0].semente,
+        estado.ultimo_hash_curto,
         estado.perf.cpu_media_ms,
         passo_ms,
         audio.ctrl.rotulo_hud(),
@@ -1920,6 +2094,55 @@ fn interagir_botao_musica_topo(
         && txt.as_str() != rotulo
     {
         **txt = rotulo.to_string();
+    }
+}
+
+fn atualizar_localidade_e_pilula_topo(
+    mouse: Res<ButtonInput<MouseButton>>,
+    mut estado: ResMut<EstadoSorteio>,
+    mut localidade_estado: ResMut<localidade::EstadoLocalidadeSorteio>,
+    mut q_btn: Query<(&Hovered, &mut BackgroundColor), With<BotaoLocalTopo>>,
+    mut q_txt: Query<&mut Text, With<TextoBotaoLocalTopo>>,
+) {
+    let mut hover = false;
+    let mut clicou = false;
+    if !estado.ocultar_toda_ui
+        && let Ok((hov, _)) = q_btn.single()
+    {
+        hover = hov.get();
+        if hover && mouse.just_pressed(MouseButton::Left) {
+            clicou = true;
+        }
+    }
+    if clicou {
+        localidade_estado.sortear_nova_cidade_brasileira();
+    }
+
+    localidade_estado.drenar_respostas();
+    if localidade_estado.mudou_leitura {
+        localidade_estado.mudou_leitura = false;
+        estado.sincronizar_ambiente_local(
+            localidade_estado.localidade.clone(),
+            localidade_estado.ambiente,
+            localidade_estado.modo_fisica,
+        );
+    }
+
+    let cor = if hover {
+        Color::srgb(0.20, 0.38, 0.58)
+    } else {
+        Color::srgb(0.14, 0.28, 0.44)
+    };
+    if let Ok((_, mut bg)) = q_btn.single_mut()
+        && bg.0 != cor
+    {
+        bg.0 = cor;
+    }
+    let rotulo = localidade_estado.rotulo_pilula_topo();
+    if let Ok(mut txt) = q_txt.single_mut()
+        && txt.as_str() != rotulo
+    {
+        **txt = rotulo;
     }
 }
 
