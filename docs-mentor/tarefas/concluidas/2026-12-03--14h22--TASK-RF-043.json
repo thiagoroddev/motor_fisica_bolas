@@ -1,0 +1,199 @@
+{
+  "id": "TASK-RF-043",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Normalizar malha e materiais das placas laterais de acrilico da catraca sem artefatos",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "P"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "RF-7",
+  "requisitos": [
+    "RF-7"
+  ],
+  "sem_requisito_motivo": null,
+  "criada_em": "03/12/26 12:27",
+  "iniciada_em": "03/12/26 12:27",
+  "commit_base": "43cfdc5e0ed171271fd98bfd64b44a84ceb91197",
+  "concluida_em": "03/12/26 14:22",
+  "plano": {
+    "muda": [
+      "ferramentas/blender/preparar_globo_th.py - normaliza bmesh de placa-lateral, cadeira e caixa-coletara-principal (0 faces degeneradas, dissolve_limit 1 grau, split_edges > 30 graus, triangulate BEAUTY), corrige explicitamente 36 normais planas invertidas em placa-lateral e 3 em cadeira, cria material acrilico_denso (Alpha 0.62) para leitura nitida da cadeira central e substitui heuristica min(arestas) por classificacao real de chapa vs borda",
+      "assets/sorteio/* - reexporta assets/sorteio/globo_stresa_th.glb e ajusta cotas reais de pino_trava em assets/sorteio/globo_stresa.json (y_pino_topo_m: 0.7238, curso_pino_m: 0.020)",
+      "src/physics/globe.rs - ajusta o colisor cilindrico pino trava exatamente as cotas reais do pino visual no GLB (diametro 4.34 mm x altura 17.24 mm, rounding 0.00217, half_extents (0.0, 0.00645, 0.0)) eliminando batente invisivel"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "placa-lateral, cadeira e caixa-coletara-principal saem com 0 faces degeneradas e 100% das normais planas orientadas para fora (0 fatias radiais)",
+        "teste": "nao se aplica: auditoria Blender (placa-lateral: 889 tris, 36 normais corrigidas, 0 degeneradas; cadeira: 386 tris, 3 normais corrigidas) e rf043-placa-lateral-macro.png"
+      },
+      {
+        "texto": "cadeira central exibe formato 3D claramente legivel com o novo material acrilico_denso (Alpha 0.62)",
+        "teste": "nao se aplica: validacao visual em rf043-placa-lateral-macro.png e rf043-catraca-frontal.png"
+      },
+      {
+        "texto": "Colisor do pino trava tem exatamente o tamanho fisico do pino visual (Ø 4.34 mm x 17.24 mm) e mantem 100% dos testes fisicos de sorteio aprovados",
+        "teste": "src/physics/globe.rs > cargo test globe && cargo test sorteio"
+      },
+      {
+        "texto": "Todos os 4 gates formais (tipos, lint, testes, build) passam verdes e DIR-ADR-006-01 e respeitada",
+        "teste": "cargo test --quiet"
+      }
+    ],
+    "pedido_original": "o acrilico das placas laterais da catraca estao com defeitos visiveis. normalize para que fique faces limpas; crie um material de acrilico mais denso que seja mais facil de ver, a cadeira central esta quase invisivel, nao da pra ver seu formato; deixe o colisor do pino do tamanho do pino.",
+    "solucao_sugerida": "Normalizar as faces de placa-lateral, criar material acrilico mais denso para a cadeira central e reduzir o colisor do pino_trava ao tamanho real do pino visual.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Corrigir normais planas explicitamente por plano X + acrilico_denso no pipeline preparar_globo_th.py sem editar os .blend fonte",
+        "pegaria_o_caso": "Sim: eliminou as 36 normais invertidas (causa real das fatias radiais) e destacou o berco da cadeira com Alpha 0.62 de forma reproduzivel",
+        "custo": "Baixo; 100% procedural no script Blender"
+      },
+      {
+        "pratica": "Alinhar o RoundedBox analitico de pino trava em globe.rs/globo_stresa.json as cotas reais medidas do GLB (Ø 4.34 mm x 17.24 mm) validando com a suite fisica completa",
+        "pegaria_o_caso": "Sim: elimina o paredao invisivel (antes 36 mm x 58 mm) mantendo fronteira analitica continua conforme DIR-ADR-006-01 e 100% dos testes fisicos verdes",
+        "custo": "Baixo; 2 arquivos (JSON + 5 linhas em globe.rs)"
+      }
+    ],
+    "problema_canonico": "Coplanar normal orientation enforcement, dense translucent PBR calibration & visual-collider alignment",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar; corrigir as 36 normais invertidas tambem resolveu as fatias radiais que pareciam inevitaveis em placa-lateral.",
+      "o_que_preocupa": "Pino real de 17.24 mm e bem menor que o batente anterior (58 mm), exigindo validar que nenhuma bola quicando pule por cima — validado com 24/24 testes de globe e 39/39 testes de sorteio verdes.",
+      "o_que_existe_pronto_80_porcento": "bmesh no Blender e RoundedBox analitico do solver proprio em src/physics/globe.rs"
+    },
+    "impacto": "Pipeline Blender (preparar_globo_th.py -> globo_stresa_th.glb), configuracao geometrica (assets/sorteio/globo_stresa.json) e fronteira analitica do pino-trava (src/physics/globe.rs).",
+    "riscos": [
+      "Reducao da altura do colisor pino trava (58 mm -> 17.24 mm) poderia deixar bola veloz quicar por cima (validado: 24 testes de globe + 39 de sorteio passam sem falha)"
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram normalizar as placas laterais de acrilico, criar acrilico mais denso para a cadeira central e ajustar o colisor do pino ao tamanho visual; alterei apenas preparar_globo_th.py, globo_stresa.json e as 5 linhas do pino trava em globe.rs.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "misto",
+      "porque_nao_automatizado": "Ausencia de fatias radiais em AlphaMode::Blend, legibilidade do acrilico_denso da cadeira e alinhamento visual do colisor F8 com o pino exigem inspecao de capturas em GPU real.",
+      "roteiro": "Abrir modo sorteio em release, aproximar com F2 para conferir placa-lateral sem fatias radiais, cadeira central bem legivel em acrilico_denso, e iniciar sorteio (ou ativar F8) verificando a bola encostando diretamente no pino fisico real.",
+      "artefato": "/home/thiagorod/.gemini/antigravity/brain/90aec3ff-c483-495d-9b37-c1e138d41310/placa-lateral-acrilico-limpo-v1.md",
+      "casos": null
+    },
+    "composicao": null
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 4.22s",
+      "executado_em": "03/12/26 13:19",
+      "commit_execucao": "43cfdc5e0ed171271fd98bfd64b44a84ceb91197",
+      "arvore_hash": "5f15b3b85a2392959ab49c335c790d262636657d",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-043-tipos-1796314769750.log",
+      "chave_cache": "4df806cfaff85cf2fda346e7c898072317c7c2a144aa14341aece2daa8c4623d",
+      "digest_insumos": "5f15b3b85a2392959ab49c335c790d262636657d",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 4.27s",
+      "executado_em": "03/12/26 13:19",
+      "commit_execucao": "43cfdc5e0ed171271fd98bfd64b44a84ceb91197",
+      "arvore_hash": "5f15b3b85a2392959ab49c335c790d262636657d",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-043-lint-1796314776333.log",
+      "chave_cache": "6f9d39aa43b2151ff9210ad0a98eb9fbf89074764156944afec51ae133b1efc1",
+      "digest_insumos": "5f15b3b85a2392959ab49c335c790d262636657d",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 215 tests\ntest biomecanica::flight::tests::reinicio_restaura_rig_e_voo_aerodinamico ... ok\ntest biomecanica::flight::tests::aerodinamica_aplica_arrasto_e_magnus_com_decaimento ... ok\n... [215 linhas omitidas] ...\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.27s\n     Running unittests src/main.rs (../../repo-outros-ubuntu/Engines/bevy/target/debug/deps/sala_bolas-9e633eae2d5ab0a0)",
+      "executado_em": "03/12/26 13:20",
+      "commit_execucao": "43cfdc5e0ed171271fd98bfd64b44a84ceb91197",
+      "arvore_hash": "5f15b3b85a2392959ab49c335c790d262636657d",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-043-testes-1796314812048.log",
+      "chave_cache": "4aeac3e4547312e10891b367d7430e6c2b0e67b356bcfe2431fd5b233195331d",
+      "digest_insumos": "5f15b3b85a2392959ab49c335c790d262636657d",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 26.48s",
+      "executado_em": "03/12/26 13:20",
+      "commit_execucao": "43cfdc5e0ed171271fd98bfd64b44a84ceb91197",
+      "arvore_hash": "5f15b3b85a2392959ab49c335c790d262636657d",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-043-build-1796314841032.log",
+      "chave_cache": "87f3371ef5b1247079f213dc671ed3ca1cb61ada33e049d731d1356fb6e772bd",
+      "digest_insumos": "5f15b3b85a2392959ab49c335c790d262636657d",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor aprovou apos validacao visual de placa-lateral limpa, acrilico_denso na cadeira e colisor exato do pino_trava com 4 gates verdes",
+      "executado_em": "03/12/26 14:22",
+      "commit_execucao": "43cfdc5e0ed171271fd98bfd64b44a84ceb91197",
+      "arvore_hash": "5f15b3b85a2392959ab49c335c790d262636657d",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "03/12/26 14:22",
+  "validacao_motivo": "Mantenedor aprovou apos validacao visual de placa-lateral limpa, acrilico_denso na cadeira e colisor exato do pino_trava com 4 gates verdes",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-03--14h22--TASK-RF-043--estudo-humano.md",
+  "memoria_operacional": {
+    "resultado": "Concluido: 36 normais planas invertidas corrigidas em placa-lateral (zerando fatias radiais), material acrilico_denso (Alpha 0.62) aplicado a cadeira central para leitura clara do formato 3D, e colisor de pino_trava alinhado 1:1 ao pino real (Ø 4.34 mm x 17.24 mm) com 24/24 testes de globe e 39/39 de sorteio aprovados.",
+    "aprendizados": [
+      "Em malhas com arestas nao-manifold, `bmesh.ops.recalc_face_normals` pode deixar subconjuntos de triangulos planos invertidos; em chapas alinhadas a um eixo (como placa-lateral em YZ), forcar o sinal explicito da normal por plano X apos a triangulacao garante 100% de uniformidade sob AlphaMode::Blend.",
+      "Usar `acrilico_denso` (Alpha 0.62, Roughness 0.22) em pecas volumetricas centrais (`cadeira`) separa visualmente a geometria interna das chapas externas (`acrilico_calha`, Alpha 0.34).",
+      "Um cilindro analitico fino (`Ø 4.34 mm x 17.24 mm`, topo 15 mm acima da base da bola de 50 mm) e suficiente para parar a bola na calha em V sem gerar batente invisivel."
+    ],
+    "limites_conhecidos": [
+      "O colisor do pino agora reflete o tamanho real (17.24 mm); caso a inclinacao da calha ou a velocidade de chegada seja aumentada no futuro, revalidar que bolas quicando nao passem por cima do topo em y = 0.7238 m."
+    ]
+  }
+}

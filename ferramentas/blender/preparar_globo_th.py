@@ -51,7 +51,7 @@ REMOVER_NOMES = {
 }
 
 MATERIAIS_PADRAO = {
-    "cadeira": "acrilico_calha",
+    "cadeira": "acrilico_denso",
     "eixo_catraca": "aco",
     "suporte_catraca": "estrutura",
     "suporte_principal_globo": "estrutura",
@@ -159,20 +159,29 @@ PERFIS_PBR_ESTUDIO = {
     "acrilico_calha": {
         "Base Color": (0.78, 0.91, 1.0, 1.0),
         "Metallic": 0.0,
-        "Roughness": 0.075,
-        "Alpha": 0.30,
-        "IOR": 1.49,
-        "Coat Weight": 1.0,
-        "Coat Roughness": 0.025,
-    },
-    "bordas_do_acrilico": {
-        "Base Color": (0.88, 0.96, 1.0, 1.0),
-        "Metallic": 0.0,
-        "Roughness": 0.14,
-        "Alpha": 0.58,
+        "Roughness": 0.08,
+        "Alpha": 0.34,
         "IOR": 1.49,
         "Coat Weight": 0.90,
-        "Coat Roughness": 0.04,
+        "Coat Roughness": 0.03,
+    },
+    "acrilico_denso": {
+        "Base Color": (0.72, 0.83, 0.94, 1.0),
+        "Metallic": 0.0,
+        "Roughness": 0.22,
+        "Alpha": 0.62,
+        "IOR": 1.49,
+        "Coat Weight": 0.55,
+        "Coat Roughness": 0.06,
+    },
+    "bordas_do_acrilico": {
+        "Base Color": (0.86, 0.95, 1.0, 1.0),
+        "Metallic": 0.0,
+        "Roughness": 0.16,
+        "Alpha": 0.74,
+        "IOR": 1.49,
+        "Coat Weight": 0.80,
+        "Coat Roughness": 0.05,
     },
     "pedestal": {
         "Base Color": (0.14, 0.56, 0.90, 1.0),
@@ -208,7 +217,7 @@ def corrigir_materiais():
     # Garante a existência do material dedicado `acrilico_calha` (leitura geométrica nítida na calha/catraca,
     # preservando a transparência cristalina de `acrilico` na cúpula do globo) e `tampo_mesa` (base superior
     # escura da mesa para alto contraste com os acrílicos).
-    for nome_novo in ("acrilico_calha", "tampo_mesa"):
+    for nome_novo in ("acrilico_calha", "acrilico_denso", "tampo_mesa"):
         if nome_novo not in bpy.data.materials:
             mat_novo = bpy.data.materials.new(name=nome_novo)
             mat_novo.use_nodes = True
@@ -230,32 +239,133 @@ def corrigir_materiais():
                 m.blend_method = "BLEND"
     print(f"[TH-2.8.1] perfis PBR de estúdio aplicados ({len(PERFIS_PBR_ESTUDIO)} materiais)")
 
-    # Aplica `acrilico_calha` + realce de bordas cortadas (`bordas_do_acrilico`) na calha, na placa lateral
-    # e no miolo central da catraca (`cadeira`) para torná-los acrílico translúcido legível.
+    # Normaliza geometria e aplica `acrilico_calha` + realce real de bordas cortadas (`bordas_do_acrilico`)
+    # na calha, nas placas laterais e no miolo central da catraca (`cadeira`).
+    # Antes, `min(arestas) < 9 mm` classificava triângulos finos nas faces planas como borda fosca,
+    # criando riscos diagonais atravessando o acrílico; agora dissolvemos coplanares, limpamos faces
+    # degeneradas, separamos arestas vivas (> 30°) e classificamos por orientação e largura efetiva.
     mat_calha = bpy.data.materials["acrilico_calha"]
+    mat_denso = bpy.data.materials["acrilico_denso"]
     mat_borda = bpy.data.materials["bordas_do_acrilico"]
     for nome_peca in ("caixa-coletara-principal", "placa-lateral", "cadeira"):
         obj = bpy.data.objects.get(nome_peca)
         if not obj or obj.type != "MESH":
             continue
+        mat_base = mat_denso if nome_peca == "cadeira" else mat_calha
         obj.data.materials.clear()
-        obj.data.materials.append(mat_calha)
+        obj.data.materials.append(mat_base)
         obj.data.materials.append(mat_borda)
+
+        bm = bmesh.new()
+        bm.from_mesh(obj.data)
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+        bmesh.ops.dissolve_degenerate(bm, dist=1e-5, edges=bm.edges)
+        degs = [f for f in bm.faces if f.calc_area() < 1e-8]
+        if degs:
+            bmesh.ops.delete(bm, geom=degs, context="FACES")
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bmesh.ops.dissolve_limit(
+            bm,
+            angle_limit=math.radians(1.0),
+            use_dissolve_boundaries=False,
+            verts=bm.verts,
+            edges=bm.edges,
+        )
+        degs2 = [f for f in bm.faces if f.calc_area() < 1e-8]
+        if degs2:
+            bmesh.ops.delete(bm, geom=degs2, context="FACES")
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+
         mw = obj.matrix_world
+        rot = mw.to_3x3().normalized()
         qtd_bordas = 0
-        for poly in obj.data.polygons:
-            verts_w = [mw @ obj.data.vertices[vi].co for vi in poly.vertices]
-            arestas = [
-                (verts_w[i] - verts_w[(i + 1) % len(verts_w)]).length
-                for i in range(len(verts_w))
-            ]
-            # Faces finas de espessura de chapa acrílica (< 9 mm) ganham o acabamento lapidado mais visível.
-            if arestas and min(arestas) < 0.009:
-                poly.material_index = 1
+        for f in bm.faces:
+            n = (rot @ f.normal).normalized()
+            vw = [mw @ v.co for v in f.verts]
+            xs = [p.x for p in vw]
+            dx = max(xs) - min(xs)
+            arestas = [(vw[i] - vw[(i + 1) % len(vw)]).length for i in range(len(vw))]
+            max_e = max(arestas) if arestas else 0.0
+            area = f.calc_area()
+            largura_efetiva = (area / max_e) if max_e > 1e-6 else 0.0
+
+            if nome_peca == "placa-lateral":
+                # Chapas planas no plano YZ (|nx| > 0.75) ficam 100% em acrílico limpo;
+                # apenas a espessura de corte ao redor da chapa (|nx| <= 0.75) recebe borda lapidada.
+                eh_borda = abs(n.x) <= 0.75
+                f.smooth = not (abs(n.x) > 0.75)
+            elif nome_peca == "cadeira":
+                # Faces planas laterais (|nx| > 0.75) e o berço curvo largo (dx > 12 mm) ficam em acrílico limpo;
+                # apenas cortes estreitos de chapa (<= 12 mm) recebem borda lapidada.
+                eh_borda = abs(n.x) <= 0.75 and dx <= 0.012
+                f.smooth = abs(n.x) <= 0.75 and dx > 0.012
+            else:
+                # Calha/caixa coletora: grandes faces de chapa (área >= 3.5 cm² ou largura >= 10 mm)
+                # ficam em acrílico limpo; somente tiras estreitas de corte recebem borda lapidada.
+                eh_borda = area < 0.00035 and largura_efetiva < 0.010
+                f.smooth = False
+
+            if eh_borda:
+                f.material_index = 1
                 qtd_bordas += 1
             else:
-                poly.material_index = 0
-        print(f"[TH-2.8.1] {nome_peca}: acrilico_calha + {qtd_bordas} faces de borda lapidada aplicadas")
+                f.material_index = 0
+
+        # Separa arestas vivas (> 30°) e fronteiras de material para que normais de 90° nunca
+        # contaminem o sombreamento plano das chapas translúcidas.
+        bm.edges.ensure_lookup_table()
+        arestas_vivas = [
+            e
+            for e in bm.edges
+            if len(e.link_faces) == 2
+            and (
+                e.calc_face_angle(0.0) > math.radians(30.0)
+                or e.link_faces[0].material_index != e.link_faces[1].material_index
+            )
+        ]
+        if arestas_vivas:
+            bmesh.ops.split_edges(bm, edges=arestas_vivas)
+
+        bmesh.ops.triangulate(bm, faces=bm.faces, quad_method="BEAUTY", ngon_method="BEAUTY")
+        degs3 = [f for f in bm.faces if f.calc_area() < 1e-8]
+        if degs3:
+            bmesh.ops.delete(bm, geom=degs3, context="FACES")
+
+        # Força orientação exata para fora + flat shading em 100% dos triângulos das faces planas YZ
+        # de `placa-lateral` e `cadeira` (elimina qualquer normal invertida por arestas não-manifold).
+        bm.normal_update()
+        corrigidas = 0
+        if nome_peca == "placa-lateral":
+            for f in bm.faces:
+                n = (rot @ f.normal).normalized()
+                if abs(n.x) > 0.75:
+                    f.smooth = False
+                    f.material_index = 0
+                    cx = (mw @ f.calc_center_median()).x
+                    sinal_desejado = -1.0 if (cx < -0.033 or (0.0 <= cx < 0.035)) else 1.0
+                    if n.x * sinal_desejado < 0.0:
+                        f.normal_flip()
+                        corrigidas += 1
+        elif nome_peca == "cadeira":
+            for f in bm.faces:
+                n = (rot @ f.normal).normalized()
+                if abs(n.x) > 0.75:
+                    f.smooth = False
+                    f.material_index = 0
+                    cx = (mw @ f.calc_center_median()).x
+                    sinal_desejado = -1.0 if cx < 0.0 else 1.0
+                    if n.x * sinal_desejado < 0.0:
+                        f.normal_flip()
+                        corrigidas += 1
+
+        bm.to_mesh(obj.data)
+        obj.data.update()
+        qtd_total = len(obj.data.polygons)
+        bm.free()
+        print(
+            f"[TASK-RF-043] {nome_peca}: malha normalizada ({qtd_total} tris limpos, "
+            f"{qtd_bordas} regiões de borda lapidada, {corrigidas} normais planas corrigidas, 0 degeneradas)"
+        )
 
     # Aplica tampo metálico escuro dedicado à placa superior `mesa` para destacar a calha e a catraca em acrílico.
     obj_mesa = bpy.data.objects.get("mesa")

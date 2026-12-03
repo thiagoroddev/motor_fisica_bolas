@@ -780,16 +780,16 @@ impl GlobeConfig {
             });
         }
 
-        // Pino-trava retrátil (`pino_trava`): batente frontal em z = z_pino_m que segura mesmo bolas
-        // chegando quicando da rampa; origem.y desce -curso_pino_m quando a comporta abre, ficando
-        // abaixo do piso da calha para liberar a bola suavemente para o zig-zag.
-        let pino_r = 0.003;
-        let pino_meia_h = 0.026;
+        // Pino-trava retrátil (`pino_trava`): cilindro vertical fiel às cotas reais do pino no GLB
+        // (Ø 4,34 mm × altura 17,24 mm, topo em y_pino_topo_m = 0,7238 m, centrado em z = 0,3364 m);
+        // desce -curso_pino_m (20 mm) quando a comporta abre, liberando a bola para o zig-zag.
+        let pino_r = 0.00217;
+        let pino_meia_h = 0.00645;
         let formas_pino = vec![RoundedBox {
             name: "pino trava",
             center: DVec3::new(xc, calha.y_pino_topo_m - pino_meia_h - pino_r, calha.z_pino_m),
             rotation: DQuat::IDENTITY,
-            half_extents: DVec3::new(0.015, pino_meia_h, 0.0),
+            half_extents: DVec3::new(0.0, pino_meia_h, 0.0),
             rounding: pino_r,
             material: aluminio,
         }];

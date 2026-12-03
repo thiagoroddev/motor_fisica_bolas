@@ -172,8 +172,8 @@
       "y_frente_m": 0.7077,
       "angulo_v_graus": 17.0,
       "z_pino_m": 0.3364,
-      "y_pino_topo_m": 0.762,
-      "curso_pino_m": 0.06
+      "y_pino_topo_m": 0.7238,
+      "curso_pino_m": 0.020
     },
     "origem": "Cotas medidas diretamente do modelo th-2.7 (globo_stresa_th.glb): furo circular Ø 55,2 mm em z = 54,7 mm, catraca rotativa com pivô em (y = 0,86981, z = 0,04820) girando 0° (fechada/repouso) <-> -48,6° (aberta sob o furo), calha frontal em V sobre a mesa com pino-trava retrátil em z = 336,4 mm."
   },
