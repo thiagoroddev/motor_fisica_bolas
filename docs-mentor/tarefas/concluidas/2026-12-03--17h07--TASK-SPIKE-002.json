@@ -1,0 +1,209 @@
+{
+  "id": "TASK-SPIKE-002",
+  "revisao_incremental_requerida": false,
+  "tipo": "SPIKE",
+  "titulo": "SPIKE headless de física ambiental na bola de sorteio (66 g)",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "P"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": "SPIKE exploratório de viabilidade física vinculado ao épico PLAN-2026-12-03--ambiente-real-loca antes da criação das tarefas de produção.",
+  "criada_em": "03/12/26 16:39",
+  "iniciada_em": "03/12/26 16:40",
+  "commit_base": "c8c95884f80e0f493cfcba93048711fcd11c4704",
+  "concluida_em": "03/12/26 17:07",
+  "plano": {
+    "muda": [
+      "src/physics/spike_ambiente.rs - módulo #[cfg(test)] descartável com equações WGS84/Magnus-Tetens/Sutherland e bateria headless de 200 sorteios em 6 cidades × 10 sementes",
+      "src/physics/mod.rs - declaração condicional #[cfg(test)] mod spike_ambiente; sem alteração no binário de produção",
+      "docs-mentor/rascunhos/analises/relatorios/2026-12-03--spike-fisica-ambiental-sorteio.md - relatório quantitativo completo e veredito Go/No-Go para a Fatia 4",
+      "assets/sorteio/* - tolera backups .blend locais nao rastreados sem altera-los"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Responder com números reais (6 cidades × 10 sementes em --release) se g(φ,h), ρ(T,P,RH)/μ_ar, e(T) e μ(RH,poeira) preservam 100% da calibração do globo Stresa (tubos < 1s, 6/6 na bandeja, 0 fora, 0 pulo no pino_trava) e produzem divergência caótica reproduzível.",
+        "teste": "src/physics/spike_ambiente.rs > spike_equacoes_ambientais_e_determinismo"
+      }
+    ],
+    "pedido_original": "minha ideia era apenas tornar a semente aleatoria, vc sugeriu incluir nos calculos fisicos também, isso precisa de pesquisa de formulas e testes. vamos testar. fatia 3 pra ver na fisica, spike.",
+    "solucao_sugerida": "Testar em SPIKE headless na física como gravidade local, pressão/densidade do ar, temperatura, umidade e poeira afetam a bola de 66 g no globo antes de decidir o que entra no produto.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Análise analítica de ordem de grandeza sem simulação completa (apenas comparar forças F_d, W e e² no papel)",
+        "pegaria_o_caso": "Parcialmente: estima magnitude das forças, mas não detecta falhas não-lineares de contato como a bola pulando o pino_trava de 17,24 mm nem capturas vazias.",
+        "custo": "Baixo, porém cego para regressões dinâmicas caóticas."
+      },
+      {
+        "pratica": "Alterar diretamente o solver de produção e testar manualmente na janela 3D",
+        "pegaria_o_caso": "Não com confiança estatística: falhas 1-em-10 como o pulo de pino em Oslo/La Paz passariam despercebidas em 2 ou 3 cliques manuais.",
+        "custo": "Alto risco de regressão silenciosa na calibração do globo."
+      }
+    ],
+    "saida_do_laboratorio": {
+      "tipo": "relatorio",
+      "artefato": null,
+      "teste_de_contrato": null
+    },
+    "problema_canonico": "Análise de sensibilidade paramétrica e estabilidade em sistema dinâmico caótico multi-corpo (DEM)",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar: rodar o SPIKE antes de acoplar qualquer variável ao solver evitou regressões reais.",
+      "o_que_preocupa": "Redução de atrito na calha frontal por umidade/poeira mostrou margem estreita no pino_trava de 17,24 mm.",
+      "o_que_existe_pronto_80_porcento": "O próprio Globe + FluidEnvironment + BallCondition.cor_scale já existentes em src/physics/."
+    },
+    "impacto": "Apenas compilação de teste (#[cfg(test)] em src/physics/mod.rs e src/physics/spike_ambiente.rs) e relatório em docs-mentor/; zero alteração no binário de produção.",
+    "riscos": [
+      "Falso positivo de instrumentação no detector de pino_trava (mitigado com contraprova subpasso-a-subpasso exata no plano z = z_pino_m)."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram testar o impacto físico real via SPIKE antes de decidir o que entra; entregamos um módulo #[cfg(test)] isolado + relatório quantitativo de 200 sorteios em --release, que é o menor escopo capaz de provar estabilidade e divergência caótica sem tocar no runtime do produto.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": null,
+      "roteiro": null,
+      "artefato": "docs-mentor/rascunhos/analises/relatorios/2026-12-03--spike-fisica-ambiental-sorteio.md",
+      "casos": null
+    },
+    "composicao": null
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 19.87s",
+      "executado_em": "03/12/26 16:58",
+      "commit_execucao": "c8c95884f80e0f493cfcba93048711fcd11c4704",
+      "arvore_hash": "7878d64b42b0658eeb83a7725f6b3f229db75b38",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-002-tipos-1796327913359.log",
+      "chave_cache": "76fb05dcc04b5dbae8b04b6f06c76e0b1f9213775e1c63bc0b48c29b9e8ce9da",
+      "digest_insumos": "7878d64b42b0658eeb83a7725f6b3f229db75b38",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 1.91s",
+      "executado_em": "03/12/26 16:58",
+      "commit_execucao": "c8c95884f80e0f493cfcba93048711fcd11c4704",
+      "arvore_hash": "7878d64b42b0658eeb83a7725f6b3f229db75b38",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-002-lint-1796327917509.log",
+      "chave_cache": "cae5466b21cbe2b13fd2289a046c76b91ad20dc00d209a54f4076970065f7a51",
+      "digest_insumos": "7878d64b42b0658eeb83a7725f6b3f229db75b38",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 219 tests\ntest biomecanica::flight::tests::aerodinamica_aplica_arrasto_e_magnus_com_decaimento ... ok\ntest biomecanica::flight::tests::reinicio_restaura_rig_e_voo_aerodinamico ... ok\n... [220 linhas omitidas] ...\n   Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `test` profile [optimized + debuginfo] target(s) in 48.93s\n     Running unittests src/main.rs (../../repo-outros-ubuntu/Engines/bevy/target/debug/deps/sala_bolas-9e633eae2d5ab0a0)",
+      "executado_em": "03/12/26 16:59",
+      "commit_execucao": "c8c95884f80e0f493cfcba93048711fcd11c4704",
+      "arvore_hash": "7878d64b42b0658eeb83a7725f6b3f229db75b38",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-002-testes-1796327999457.log",
+      "chave_cache": "db15ac55a3d61d0c4978b854f36f63211d7751bf9d1bb5bb8e11672f0a7cb34e",
+      "digest_insumos": "7878d64b42b0658eeb83a7725f6b3f229db75b38",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 49.73s",
+      "executado_em": "03/12/26 17:00",
+      "commit_execucao": "c8c95884f80e0f493cfcba93048711fcd11c4704",
+      "arvore_hash": "7878d64b42b0658eeb83a7725f6b3f229db75b38",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-002-build-1796328051479.log",
+      "chave_cache": "f9e61f176ac2de3f7814a2e81b7146e5e86e43e031f75bebc89ba4f2e639ddae",
+      "digest_insumos": "7878d64b42b0658eeb83a7725f6b3f229db75b38",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "não se aplica",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": null,
+      "executado_em": "03/12/26 17:06",
+      "commit_execucao": "c8c95884f80e0f493cfcba93048711fcd11c4704",
+      "arvore_hash": "7878d64b42b0658eeb83a7725f6b3f229db75b38",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": "SPIKE headless automatizado validado com 200 sorteios em --release e 6 contraprovas exatas; mantenedor autorizou fechamento e push.",
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [
+    {
+      "tipo": "requisito_contradito",
+      "onde": "src/physics/globe.rs (pino_trava) / src/physics/spike_ambiente.rs",
+      "descricao": "A redução do coeficiente de atrito na calha frontal (μ_mul < 1,0 nos modos B/B2/Estresse) provocou passagem real da bola sobre o pino_trava erguido (1/10 em La Paz Modo B, 1/10 em Oslo Modo B2 e 3/10 em Oslo Estresse), confirmada subpasso-a-subpasso no plano z_pino_m. Já o Modo A (g + ρ_indoor, sem alterar μ nem e) teve 0/50 ocorrências.",
+      "destino": "descartado",
+      "ref": "Modificador de atrito mu(RH, poeira) descartado da fisica de producao; umidade e poeira entrarao apenas na geracao da semente (Fatia 2)."
+    }
+  ],
+  "validacao": "dispensado",
+  "validado_em": "03/12/26 17:06",
+  "validacao_motivo": "SPIKE headless automatizado validado com 200 sorteios em --release e 6 contraprovas exatas; mantenedor autorizou fechamento e push.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-03--17h07--TASK-SPIKE-002--estudo-humano.md",
+  "plano_ref": {
+    "arquivo": "docs-mentor/rascunhos/planejamentos/2026-12-03--ambiente-real-localidade-e-entropia-sorteio.md",
+    "sha256": "e04c390c3f8f4cfa624a06524f82a87e12e11414238d0aad7354d4153820daed",
+    "secao": null,
+    "manifesto": {
+      "docs-mentor/rascunhos/planejamentos/2026-12-03--ambiente-real-localidade-e-entropia-sorteio.md": "e04c390c3f8f4cfa624a06524f82a87e12e11414238d0aad7354d4153820daed"
+    }
+  },
+  "produto_tocado_motivo": "src/physics/spike_ambiente.rs mantido exclusivamente em #[cfg(test)] (zero impacto no binario de producao) como referencia reproduzivel do SPIKE de 200 sorteios. [arquivos: src/physics/mod.rs, assets/sorteio/banheira-bola-catraca.blend, assets/sorteio/banheira-bola-catraca.blend1, assets/sorteio/banheira-bola-catraca.glb, assets/sorteio/globo3-catraca-completo-editato-th-2.2.blend, assets/sorteio/globo3-catraca-completo-editato-th-2.2.blend1, assets/sorteio/globo3-catraca-completo-editato-th-2.3.blend, assets/sorteio/globo3-catraca-completo-editato-th-2.3.blend1, assets/sorteio/globo3-catraca-completo-editato-th-2.4.blend, assets/sorteio/globo3-catraca-completo-editato-th-2.4.blend1, assets/sorteio/globo3-catraca-completo-editato-th-2.5.blend, assets/sorteio/globo3-catraca-completo-editato-th-2.5.blend1, assets/sorteio/globo3-catraca-completo-editato-th-2.6.blend, assets/sorteio/globo3-catraca-completo-editato-th-2.6.blend1, assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend, assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend1, assets/sorteio/globo3-catraca-completo-editato-th-2.7.glb, assets/sorteio/globo3-catraca-completo-editato-th-2.8-atual.blend, assets/sorteio/globo3-catraca-completo-editato-th-2.8.1-atual.blend, assets/sorteio/globo3-catraca-completo-editato-th-2.blend, assets/sorteio/globo_stresa.blend, assets/sorteio/globo_stresa.blend1, assets/sorteio/globo_stresa2.blend, src/physics/spike_ambiente.rs]",
+  "memoria_operacional": {
+    "resultado": "SPIKE concluido com 200 sorteios em --release + 6 contraprovas exatas de pino_trava. Modo A (Estudio Climatizado: g WGS84 + rho_ar + viscosidade Sutherland) aprovou 50/50 com 100% de divergencia caotica real e 0 regressao; e(T) gerou 1 captura vazia em calor extremo e mu(RH, poeira) causou passagens reais pelo pino_trava (1/10 a 3/10).",
+    "aprendizados": [
+      "Gravidade local WGS84 + densidade do ar umido sao suficientes para produzir 100% de divergencia caotica (50/50 sementes) sem alterar nenhum parametro de material do globo.",
+      "Reduzir o atrito na calha frontal (mu_mul < 1.0) reduz a margem do pino_trava (17.24 mm) e permite que a bola ultrapasse o pino ainda erguido; validacao subpasso-a-subpasso em z_pino_m provou que os 5 casos eram fisicamente reais.",
+      "Variacoes termicas de COR da borracha natural deslocam a fracao de bolas acima do centro (12.8% no frio vs 10.2% no calor) e provocam captura vazia em calor extremo (38 C)."
+    ],
+    "limites_conhecidos": [
+      "O SPIKE avaliou o ambiente atmosferico/gravimetrico (S10/S11); a frente S12 de vibracao estrutural do proprio globo (motor + impactos) permanece separada para a Fatia 5.",
+      "Codigo do SPIKE reside exclusivamente em #[cfg(test)] (src/physics/spike_ambiente.rs) e nao altera o binario de producao."
+    ]
+  }
+}

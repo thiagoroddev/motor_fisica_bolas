@@ -4,10 +4,11 @@
 
 Historico completo por mes: [2026-12](./0-indice-2026-12.md) · [2026-11](./0-indice-2026-11.md) · [2026-10](./0-indice-2026-10.md)
 
-As 51 mais recentes, da mais nova para a mais antiga.
+As 52 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
+| 03/12/26 17:07 | [`TASK-SPIKE-002`](./2026-12-03--17h07--TASK-SPIKE-002--estudo-humano.md) | SPIKE | SPIKE headless de física ambiental na bola de sorteio (66 g) | - | concluida | dispensado |
 | 03/12/26 14:57 | [`TASK-RF-044`](./2026-12-03--14h57--TASK-RF-044--estudo-humano.md) | RF | Botao clicavel na barra superior com atalho [M] para ativar/desativar somente a musica | - | concluida | aprovado |
 | 03/12/26 14:22 | [`TASK-RF-043`](./2026-12-03--14h22--TASK-RF-043--estudo-humano.md) | RF | Normalizar malha e materiais das placas laterais de acrilico da catraca sem artefatos | - | concluida | aprovado |
 | 03/12/26 12:19 | [`TASK-RF-042`](./2026-12-03--12h19--TASK-RF-042--estudo-humano.md) | RF | Unificar parafuso eixo_catraca sem fenda e modo cenario So Chao (Antes) com diagnostico de FPS | - | concluida | aprovado |

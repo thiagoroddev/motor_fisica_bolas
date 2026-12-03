@@ -16,6 +16,9 @@ pub mod sorteio;
 pub mod telemetry;
 
 #[cfg(test)]
+mod spike_ambiente;
+
+#[cfg(test)]
 mod tests {
     use super::ai_calibration::*;
     use super::math::*;
