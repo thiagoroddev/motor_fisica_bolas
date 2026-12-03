@@ -4,10 +4,11 @@
 
 Historico completo por mes: [2026-12](./0-indice-2026-12.md) · [2026-11](./0-indice-2026-11.md) · [2026-10](./0-indice-2026-10.md)
 
-As 50 mais recentes, da mais nova para a mais antiga.
+As 51 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
+| 03/12/26 14:57 | [`TASK-RF-044`](./2026-12-03--14h57--TASK-RF-044--estudo-humano.md) | RF | Botao clicavel na barra superior com atalho [M] para ativar/desativar somente a musica | - | concluida | aprovado |
 | 03/12/26 14:22 | [`TASK-RF-043`](./2026-12-03--14h22--TASK-RF-043--estudo-humano.md) | RF | Normalizar malha e materiais das placas laterais de acrilico da catraca sem artefatos | - | concluida | aprovado |
 | 03/12/26 12:19 | [`TASK-RF-042`](./2026-12-03--12h19--TASK-RF-042--estudo-humano.md) | RF | Unificar parafuso eixo_catraca sem fenda e modo cenario So Chao (Antes) com diagnostico de FPS | - | concluida | aprovado |
 | 03/12/26 10:37 | [`TASK-RF-041`](./2026-12-03--10h37--TASK-RF-041--estudo-humano.md) | RF | Padrao grafico SMAA sem SSR, correcao de Feixes Volumetricos, estrutura cinza fosca, catraca acrilica e digitos 3 e 8 | - | concluida | aprovado |

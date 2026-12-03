@@ -33,6 +33,9 @@ pub(super) struct EventosAudio {
 #[derive(Debug, Clone)]
 pub(super) struct ControladorAudio {
     pub mudo: bool,
+    /// Liga/desliga exclusivamente a trilha musical em loop (`[M]` e botão na barra superior),
+    /// preservando os efeitos sonoros do sorteio (`sfx_inicio`, `sfx_captura`, `sfx_conclusao`).
+    pub musica_ativa: bool,
     pub volume_geral: f32,
     ducking_s: f32,
     volume_trilha_suave: f32,
@@ -44,6 +47,7 @@ impl ControladorAudio {
     pub fn novo(mudo_inicial: bool) -> Self {
         let mut c = Self {
             mudo: mudo_inicial,
+            musica_ativa: !mudo_inicial,
             volume_geral: 0.75,
             ducking_s: 0.0,
             volume_trilha_suave: 0.0,
@@ -54,8 +58,21 @@ impl ControladorAudio {
         c
     }
 
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn alternar_mudo(&mut self) {
         self.mudo = !self.mudo;
+    }
+
+    /// Alterna somente a trilha musical de fundo, mantendo os efeitos sonoros ativos.
+    pub fn alternar_musica(&mut self) {
+        self.musica_ativa = !self.musica_ativa;
+        if self.musica_ativa && self.mudo {
+            self.mudo = false;
+        }
+    }
+
+    pub fn musica_tocando(&self) -> bool {
+        !self.mudo && self.musica_ativa
     }
 
     pub fn ajustar_volume(&mut self, delta: f32) {
@@ -67,7 +84,7 @@ impl ControladorAudio {
 
     /// Volume alvo da trilha de fundo de acordo com a fase do sorteio e o *ducking* ativo.
     pub fn volume_trilha_alvo(&self, fase: Option<FaseSorteio>) -> f32 {
-        if self.mudo {
+        if !self.musica_tocando() {
             return 0.0;
         }
         let base_fase = match fase {
@@ -90,7 +107,7 @@ impl ControladorAudio {
 
     /// Volume atual suavizado da trilha de fundo.
     pub fn volume_trilha_atual(&self) -> f32 {
-        if self.mudo { 0.0 } else { self.volume_trilha_suave }
+        if !self.musica_tocando() { 0.0 } else { self.volume_trilha_suave }
     }
 
     /// Atualiza transições do sorteio, temporizador de *ducking* e suavização de volume.
@@ -143,10 +160,12 @@ impl ControladorAudio {
         eventos
     }
 
-    /// Texto curto para a HUD técnica (ex.: `"75%"` ou `"MUDO"`).
+    /// Texto curto para a HUD técnica (ex.: `"75%"`, `"75% (música OFF)"` ou `"MUDO"`).
     pub fn rotulo_hud(&self) -> String {
         if self.mudo {
             "MUDO".to_string()
+        } else if !self.musica_ativa {
+            format!("{:.0}% (música OFF)", self.volume_geral * 100.0)
         } else {
             format!("{:.0}%", self.volume_geral * 100.0)
         }
@@ -207,7 +226,8 @@ pub(super) fn atualizar_audio_sorteio(
     let eventos = audio.ctrl.atualizar(fase, total_sorteadas, time_real.delta_secs());
 
     if let Ok(mut sink) = trilha_q.single_mut() {
-        if estado.pausado {
+        let pausar_trilha = estado.pausado || !audio.ctrl.musica_tocando();
+        if pausar_trilha {
             if !sink.is_paused() {
                 sink.pause();
             }
@@ -301,5 +321,27 @@ mod tests {
         // Reduzir abaixo de 0 satura em 0.0
         c.ajustar_volume(-5.0);
         assert_eq!(c.volume_geral, 0.0);
+    }
+
+    #[test]
+    fn controlador_audio_alterna_musica_sem_afetar_efeitos() {
+        let mut c = ControladorAudio::novo(false);
+        assert!(c.musica_tocando());
+        assert!(c.volume_trilha_atual() > 0.0);
+        assert!(c.volume_sfx() > 0.0);
+
+        // Desativar somente a música zera a trilha e mantém efeitos sonoros ativos
+        c.alternar_musica();
+        assert!(!c.musica_tocando());
+        assert_eq!(c.volume_trilha_atual(), 0.0);
+        assert_eq!(c.volume_trilha_alvo(Some(FaseSorteio::Mixing)), 0.0);
+        assert!(c.volume_sfx() > 0.0);
+        assert!(c.rotulo_hud().contains("música OFF"));
+
+        // Religar a música restaura o volume alvo da trilha
+        c.alternar_musica();
+        assert!(c.musica_tocando());
+        assert!(c.volume_trilha_alvo(Some(FaseSorteio::Mixing)) > 0.0);
+        assert!(c.volume_sfx() > 0.0);
     }
 }

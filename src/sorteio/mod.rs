@@ -28,6 +28,7 @@ use bevy::{
     gltf::GltfAssetLabel,
     input::mouse::{AccumulatedMouseMotion, AccumulatedMouseScroll},
     light::NotShadowCaster,
+    picking::hover::Hovered,
     post_process::bloom::{Bloom, BloomPrefilter},
     prelude::*,
     render::{
@@ -721,6 +722,12 @@ enum TipoPecaMovel {
 struct BarraSuperiorPublica;
 
 #[derive(Component)]
+struct BotaoMusicaTopo;
+
+#[derive(Component)]
+struct TextoBotaoMusicaTopo;
+
+#[derive(Component)]
 struct HudInfoTecnica;
 
 #[derive(Component)]
@@ -930,6 +937,7 @@ pub fn run() {
                 desenhar_colisores,
                 atualizar_metricas_frame,
                 atualizar_hud.after(teclas),
+                interagir_botao_musica_topo.after(teclas),
                 atualizar_hud_desempenho.after(teclas).after(atualizar_metricas_frame),
                 placar_tv::marcar_cabeca_camera_mesa,
                 placar_tv::marcar_telas_tv_mesa,
@@ -1172,7 +1180,8 @@ fn montar_cena(
             wrap.spawn((
                 Node {
                     height: Val::Px(36.0),
-                    padding: UiRect::axes(Val::Px(18.0), Val::Px(0.0)),
+                    padding: UiRect::axes(Val::Px(14.0), Val::Px(0.0)),
+                    column_gap: Val::Px(10.0),
                     justify_content: JustifyContent::Center,
                     align_items: AlignItems::Center,
                     border_radius: BorderRadius::all(Val::Px(10.0)),
@@ -1185,16 +1194,60 @@ fn montar_cena(
             .with_children(|pill| {
                 pill.spawn((
                     Text::new(
-                        "SORTEIO · STRESA   |   [ESPAÇO] Todos   [1..6] Individual   [Q/E] Globos   [P] Pausa   [R] Reiniciar   ·   \
-                         [G] Gráficos   [T] Claro/Escuro   [F] FPS   [I] Info   [H] Ocultar UI",
+                        "SORTEIO · STRESA  |  [ESPAÇO] Todos  [1..6] Indiv.  [Q/E] Globos  [P] Pausa  [R] Reiniciar  ·  \
+                         [G] Gráficos  [T] Tema  [F] FPS  [I] Info  [H] Ocultar UI",
                     ),
                     TextFont {
                         font: fonte_hud.clone().into(),
-                        font_size: 12.5.into(),
+                        font_size: 12.2.into(),
                         ..default()
                     },
                     TextColor(Color::srgb(0.94, 0.96, 1.0)),
                 ));
+
+                // Separador sutil + botão clicável dedicado para ativar/desativar somente a música (`[M]`).
+                pill.spawn((
+                    Node {
+                        width: Val::Px(1.0),
+                        height: Val::Px(18.0),
+                        ..default()
+                    },
+                    BackgroundColor(Color::srgba(0.86, 0.72, 0.44, 0.40)),
+                ));
+
+                let musica_inicial = !audio_mudo.as_deref().is_some_and(|m| m.0);
+                let cor_btn_musica = if musica_inicial {
+                    Color::srgb(0.88, 0.44, 0.12)
+                } else {
+                    Color::srgb(0.18, 0.22, 0.30)
+                };
+                pill.spawn((
+                    Node {
+                        height: Val::Px(24.0),
+                        padding: UiRect::axes(Val::Px(10.0), Val::Px(0.0)),
+                        justify_content: JustifyContent::Center,
+                        align_items: AlignItems::Center,
+                        border_radius: BorderRadius::all(Val::Px(6.0)),
+                        border: UiRect::all(Val::Px(1.0)),
+                        ..default()
+                    },
+                    BackgroundColor(cor_btn_musica),
+                    BorderColor::all(Color::srgba(0.95, 0.82, 0.56, 0.45)),
+                    Hovered::default(),
+                    BotaoMusicaTopo,
+                ))
+                .with_children(|btn| {
+                    btn.spawn((
+                        Text::new(if musica_inicial { "Música [M]: ON" } else { "Música [M]: OFF" }),
+                        TextFont {
+                            font: fonte_hud.clone().into(),
+                            font_size: 11.8.into(),
+                            ..default()
+                        },
+                        TextColor(Color::srgb(0.98, 0.99, 1.0)),
+                        TextoBotaoMusicaTopo,
+                    ));
+                });
             });
         });
 
@@ -1442,7 +1495,7 @@ fn teclas(
         graficos.alternar_tema();
     }
     if keys.just_pressed(KeyCode::KeyM) {
-        audio.ctrl.alternar_mudo();
+        audio.ctrl.alternar_musica();
     }
     if keys.just_pressed(KeyCode::Minus) || keys.just_pressed(KeyCode::NumpadSubtract) {
         audio.ctrl.ajustar_volume(-audio_sorteio::PASSO_VOLUME);
@@ -1799,7 +1852,7 @@ fn atualizar_hud(
          Globos: {} / {} ({total_bolas} bolas) · Estado G1: {} ({velocidade})\n\
          Rotores: roda {:.0} rpm · hastes {:.0} rpm  ([ / ] e ; / ')\n\
          G1 acima centro: {:.0}% · energia: {:.3} J · semente {}\n\
-         Física: {:.2} / {:.2} ms · Áudio: {}  ([M] mudo · [-/+] vol)\n\n\
+         Física: {:.2} / {:.2} ms · Áudio: {}  ([M] música · [-/+] vol)\n\n\
          ATALHOS RÁPIDOS\n\
          [Q/E] +/- Globos · [1..6] Iniciar G1..G6 · [ESPAÇO] Todos\n\
          [P] Pausa · [C] Lenta · [R] Reiniciar · [H] Ocultar UI\n\
@@ -1818,6 +1871,52 @@ fn atualizar_hud(
         passo_ms,
         audio.ctrl.rotulo_hud(),
     );
+}
+
+fn interagir_botao_musica_topo(
+    mouse: Res<ButtonInput<MouseButton>>,
+    estado: Res<EstadoSorteio>,
+    mut audio: ResMut<audio_sorteio::EstadoAudioSorteio>,
+    mut q_btn: Query<(&Hovered, &mut BackgroundColor), With<BotaoMusicaTopo>>,
+    mut q_txt: Query<&mut Text, With<TextoBotaoMusicaTopo>>,
+) {
+    let mut clicou = false;
+    let mut hover = false;
+    if !estado.ocultar_toda_ui
+        && let Ok((hov, _)) = q_btn.single()
+    {
+        hover = hov.get();
+        if hover && mouse.just_pressed(MouseButton::Left) {
+            clicou = true;
+        }
+    }
+    if clicou {
+        audio.ctrl.alternar_musica();
+    }
+
+    let ativa = audio.ctrl.musica_tocando();
+    let cor = if ativa {
+        if hover {
+            Color::srgb(0.98, 0.54, 0.18)
+        } else {
+            Color::srgb(0.88, 0.44, 0.12)
+        }
+    } else if hover {
+        Color::srgb(0.28, 0.34, 0.44)
+    } else {
+        Color::srgb(0.18, 0.22, 0.30)
+    };
+    if let Ok((_, mut bg)) = q_btn.single_mut()
+        && bg.0 != cor
+    {
+        bg.0 = cor;
+    }
+    let rotulo = if ativa { "Música [M]: ON" } else { "Música [M]: OFF" };
+    if let Ok(mut txt) = q_txt.single_mut()
+        && txt.as_str() != rotulo
+    {
+        **txt = rotulo.to_string();
+    }
 }
 
 fn atualizar_hud_desempenho(
