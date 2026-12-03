@@ -259,6 +259,8 @@ pub(super) struct ConfigGrafica {
     pub ibl: bool,
     pub ibl_intensidade: f32,
     pub rugosidade_piso: f32,
+    /// Ativa/desativa as câmeras secundárias de close-up (TVs frontais + CAM 2 + rotação física PTZ).
+    pub cameras_tv: bool,
     // Deferred PBR (SSR / SSAO)
     pub ssr: bool,
     pub ssao: bool,
@@ -303,6 +305,7 @@ impl Default for ConfigGrafica {
             ibl: true,
             ibl_intensidade: 160.0,
             rugosidade_piso: 0.08,
+            cameras_tv: true,
             ssr: true,
             ssao: true,
             ssr_antes_msaa: None,
@@ -340,6 +343,7 @@ impl ConfigGrafica {
                 self.ibl = true;
                 self.ibl_intensidade = if self.tema == TemaEstudio::Escuro { 160.0 } else { 400.0 };
                 self.rugosidade_piso = if self.tema == TemaEstudio::Escuro { 0.08 } else { 0.18 };
+                self.cameras_tv = true;
                 self.ssr = true;
                 self.ssao = true;
                 self.aa = ModoAA::Taa;
@@ -365,6 +369,7 @@ impl ConfigGrafica {
                 self.ibl = true;
                 self.ibl_intensidade = if self.tema == TemaEstudio::Escuro { 320.0 } else { 400.0 };
                 self.rugosidade_piso = if self.tema == TemaEstudio::Escuro { 0.12 } else { 0.20 };
+                self.cameras_tv = true;
                 self.ssr = false;
                 self.ssao = true;
                 self.aa = ModoAA::Smaa;
@@ -387,6 +392,7 @@ impl ConfigGrafica {
                 self.contact_shadows = false;
                 self.neon_globo = false;
                 self.ibl = false;
+                self.cameras_tv = false;
                 self.ssr = false;
                 self.ssao = false;
                 self.aa = ModoAA::Off;
@@ -529,6 +535,7 @@ pub(super) enum AcaoGrafica {
     CiclarFiltroSombra,
     ToggleContactShadows,
     ToggleNeonGlobo,
+    ToggleCamerasTv,
     CiclarCorLedPrimaria,
     CiclarCorLedSecundaria,
     ToggleIbl,
@@ -855,6 +862,7 @@ pub(super) fn montar_painel_graficos(
                         });
 
                     secao(lista, &fonte, "ILUMINAÇÃO & ESTÚDIO");
+                    linha_toggle(lista, &fonte, "Câmeras TV (PiP)", AcaoGrafica::ToggleCamerasTv, 68.0);
                     linha_toggle(lista, &fonte, "Área (RectLight)", AcaoGrafica::ToggleRectLights, 68.0);
                     linha_toggle(lista, &fonte, "Feixes Volumétr.", AcaoGrafica::ToggleVolumetric, 68.0);
                     linha_toggle(lista, &fonte, "Sombras Holofote", AcaoGrafica::ToggleSombras, 68.0);
@@ -1146,6 +1154,10 @@ pub(super) fn interagir_painel_graficos(
             config.neon_globo = !config.neon_globo;
             config.marcar_sujo();
         }
+        AcaoGrafica::ToggleCamerasTv => {
+            config.cameras_tv = !config.cameras_tv;
+            config.marcar_sujo();
+        }
         AcaoGrafica::CiclarCorLedPrimaria => {
             config.cor_led_primaria = config.cor_led_primaria.proxima();
             config.marcar_sujo();
@@ -1281,6 +1293,7 @@ pub(super) fn atualizar_textos_painel_graficos(
             AcaoGrafica::CiclarFiltroSombra => config.filtro_sombra.rotulo().to_string(),
             AcaoGrafica::ToggleContactShadows => on_off(config.contact_shadows).to_string(),
             AcaoGrafica::ToggleNeonGlobo => on_off(config.neon_globo).to_string(),
+            AcaoGrafica::ToggleCamerasTv => on_off(config.cameras_tv).to_string(),
             AcaoGrafica::CiclarCorLedPrimaria => config.cor_led_primaria.rotulo().to_string(),
             AcaoGrafica::CiclarCorLedSecundaria => config.cor_led_secundaria.rotulo().to_string(),
             AcaoGrafica::ToggleIbl => on_off(config.ibl).to_string(),
@@ -1315,6 +1328,7 @@ pub(super) fn atualizar_textos_painel_graficos(
             AcaoGrafica::ToggleSombras => if config.sombras { BOTAO_ON } else { BOTAO_OFF },
             AcaoGrafica::ToggleContactShadows => if config.contact_shadows { BOTAO_ON } else { BOTAO_OFF },
             AcaoGrafica::ToggleNeonGlobo => if config.neon_globo { BOTAO_ON } else { BOTAO_OFF },
+            AcaoGrafica::ToggleCamerasTv => if config.cameras_tv { BOTAO_ON } else { BOTAO_OFF },
             AcaoGrafica::CiclarCorLedPrimaria => config.cor_led_primaria.cor_pilula_ui(),
             AcaoGrafica::CiclarCorLedSecundaria => config.cor_led_secundaria.cor_pilula_ui(),
             AcaoGrafica::ToggleIbl => if config.ibl { BOTAO_ON } else { BOTAO_OFF },
@@ -1429,7 +1443,7 @@ pub(super) fn aplicar_config_grafica(
     q_cam_principal: Query<(Entity, &super::OrbitaGlobo), With<CameraPrincipalSorteio>>,
     q_cam_pip: Query<Entity, With<super::placar_tv::CameraCatracaPip>>,
     mut q_spots: Query<(&PapelLuz, &mut SpotLight)>,
-    mut q_rects: Query<(&PapelLuz, &mut RectLight)>,
+    mut q_rects: Query<(&PapelLuz, &mut RectLight, &mut Visibility), Without<PapelMaterialCena>>,
     mut q_points: Query<(&PapelLuz, &mut PointLight)>,
     mut q_fog_vol: Query<&mut FogVolume, With<VolumeNeblinaEstudio>>,
     mut q_malhas_tema: Query<(&PapelMaterialCena, &MeshMaterial3d<StandardMaterial>, &mut Visibility)>,
@@ -1682,7 +1696,7 @@ pub(super) fn aplicar_config_grafica(
         if config.precisa_deferred() {
             ep.insert((DepthPrepass, DeferredPrepass));
         } else {
-            ep.remove::<DeferredPrepass>();
+            ep.remove::<(DeferredPrepass, DepthPrepass)>();
         }
     }
 
@@ -1710,11 +1724,13 @@ pub(super) fn aplicar_config_grafica(
         }
     }
 
-    for (papel, mut rect) in &mut q_rects {
+    for (papel, mut rect, mut vis) in &mut q_rects {
         if !config.rect_lights {
             rect.intensity = 0.0;
+            *vis = Visibility::Hidden;
             continue;
         }
+        *vis = Visibility::Inherited;
         match papel {
             PapelLuz::RectSoftboxEsq => {
                 rect.color = if escuro { Color::srgb(0.96, 0.92, 0.86) } else { Color::srgb(1.0, 0.98, 0.95) };

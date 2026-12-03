@@ -182,11 +182,12 @@
       "TASK-RF-036",
       "TASK-RF-037",
       "TASK-RF-038",
-      "TASK-RF-039"
+      "TASK-RF-039",
+      "TASK-RF-040"
     ],
     "adr": null,
     "criado_em": "15/11/26 07:07",
-    "implementado_em": "02/12/26 21:44",
+    "implementado_em": "03/12/26 00:02",
     "pendente_de_validacao": false
   }
 ]

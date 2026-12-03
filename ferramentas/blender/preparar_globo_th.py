@@ -175,13 +175,22 @@ PERFIS_PBR_ESTUDIO = {
         "Coat Roughness": 0.04,
     },
     "pedestal": {
-        "Base Color": (0.008, 0.038, 0.145, 1.0),
-        "Metallic": 0.18,
-        "Roughness": 0.20,
+        "Base Color": (0.14, 0.56, 0.90, 1.0),
+        "Metallic": 0.16,
+        "Roughness": 0.24,
         "Alpha": 1.0,
         "IOR": 1.5,
-        "Coat Weight": 0.85,
-        "Coat Roughness": 0.06,
+        "Coat Weight": 0.72,
+        "Coat Roughness": 0.08,
+    },
+    "tampo_mesa": {
+        "Base Color": (0.042, 0.052, 0.072, 1.0),
+        "Metallic": 0.22,
+        "Roughness": 0.44,
+        "Alpha": 1.0,
+        "IOR": 1.5,
+        "Coat Weight": 0.06,
+        "Coat Roughness": 0.22,
     },
     "Material.001": {
         "Base Color": (0.035, 0.038, 0.044, 1.0),
@@ -197,10 +206,12 @@ PERFIS_PBR_ESTUDIO = {
 
 def corrigir_materiais():
     # Garante a existência do material dedicado `acrilico_calha` (leitura geométrica nítida na calha/catraca,
-    # preservando a transparência cristalina de `acrilico` na cúpula do globo).
-    if "acrilico_calha" not in bpy.data.materials:
-        mat_calha = bpy.data.materials.new(name="acrilico_calha")
-        mat_calha.use_nodes = True
+    # preservando a transparência cristalina de `acrilico` na cúpula do globo) e `tampo_mesa` (base superior
+    # escura da mesa para alto contraste com os acrílicos).
+    for nome_novo in ("acrilico_calha", "tampo_mesa"):
+        if nome_novo not in bpy.data.materials:
+            mat_novo = bpy.data.materials.new(name=nome_novo)
+            mat_novo.use_nodes = True
 
     # Aplica perfis PBR calibrados de estúdio claro e garante Roughness válido em [0, 1].
     for m in bpy.data.materials:
@@ -245,6 +256,13 @@ def corrigir_materiais():
             else:
                 poly.material_index = 0
         print(f"[TH-2.8.1] {nome_peca}: acrilico_calha + {qtd_bordas} faces de borda lapidada aplicadas")
+
+    # Aplica tampo metálico escuro dedicado à placa superior `mesa` para destacar a calha e a catraca em acrílico.
+    obj_mesa = bpy.data.objects.get("mesa")
+    if obj_mesa and obj_mesa.type == "MESH":
+        obj_mesa.data.materials.clear()
+        obj_mesa.data.materials.append(bpy.data.materials["tampo_mesa"])
+        print("[TASK-RF-040] mesa: material tampo_mesa (grafite metálico escuro) aplicado")
 
     # Limpa slot vazio (None) em camara
     cam = bpy.data.objects["camara"]

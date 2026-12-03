@@ -60,7 +60,6 @@ const COR_PONTO_VIVO: Color = Color::srgb(0.22, 0.92, 0.56);
 const COR_PONTO_REC: Color = Color::srgb(0.96, 0.22, 0.22);
 const COR_PONTO_ESPERA: Color = Color::srgb(0.98, 0.76, 0.28);
 const COR_PONTO_FIM: Color = Color::srgb(0.42, 0.84, 1.0);
-const COR_REALCE_ULTIMA: Color = Color::srgba(0.95, 0.80, 0.46, 0.34);
 
 /// Máquina de estado pura da `CAM 2` (abre quando há bolinha na catraca/calha, segura a cauda
 /// breve na saída para mostrar a queda e fecha automaticamente desativando o render secundário).
@@ -180,19 +179,141 @@ impl EstadoMonitorPip {
     }
 }
 
+/// Estado de animação suave por globo: quadrado de destaque da bola em exibição (calha/catraca)
+/// e entrada animada (pop-in) de cada bola 2D ao cair na caixa coletora zig-zag.
+#[derive(Debug, Clone)]
+pub(super) struct AnimacaoPlacarGlobo {
+    /// Progresso `[0..1]` do quadrado de destaque (expande quando há bola na calha/catraca, retrai ao cair na caixa).
+    pub progresso_destaque: f32,
+    /// Último número exibido no destaque (mantido durante o fade-out suave após a bola cair na caixa).
+    pub numero_destaque: Option<usize>,
+    /// Progresso `[0..1]` da entrada suave de cada um dos 6 slots da lista final.
+    pub progresso_slots: [f32; TOTAL_SLOTS],
+    /// Último número confirmado em cada slot (para disparar a animação somente na entrada de uma bola nova).
+    pub numeros_slots: [Option<usize>; TOTAL_SLOTS],
+}
+
+impl Default for AnimacaoPlacarGlobo {
+    fn default() -> Self {
+        Self {
+            progresso_destaque: 0.0,
+            numero_destaque: None,
+            progresso_slots: [1.0; TOTAL_SLOTS],
+            numeros_slots: [None; TOTAL_SLOTS],
+        }
+    }
+}
+
+impl AnimacaoPlacarGlobo {
+    /// Avança as animações do quadrado de destaque e dos 6 slots finais com `dt` real.
+    pub fn atualizar(&mut self, bola_em_exibicao: Option<usize>, confirmadas_na_caixa: &[usize], dt_s: f32) {
+        let dt = dt_s.max(0.0);
+        if let Some(num) = bola_em_exibicao {
+            self.numero_destaque = Some(num);
+            self.progresso_destaque = (self.progresso_destaque + dt / 0.28).min(1.0);
+        } else {
+            self.progresso_destaque = (self.progresso_destaque - dt / 0.26).max(0.0);
+            if self.progresso_destaque <= 0.001 {
+                self.numero_destaque = None;
+            }
+        }
+
+        for s in 0..TOTAL_SLOTS {
+            let atual = confirmadas_na_caixa.get(s).copied();
+            if atual != self.numeros_slots[s] {
+                self.numeros_slots[s] = atual;
+                self.progresso_slots[s] = if atual.is_some() { 0.0 } else { 1.0 };
+            } else if atual.is_some() && self.progresso_slots[s] < 1.0 {
+                self.progresso_slots[s] = (self.progresso_slots[s] + dt / 0.34).min(1.0);
+            }
+        }
+    }
+
+    /// Fator suavizado `[0..1]` para expansão/retração do quadrado de destaque (cubic ease-out).
+    pub fn fator_destaque(&self) -> f32 {
+        let t = self.progresso_destaque.clamp(0.0, 1.0);
+        1.0 - (1.0 - t).powi(3)
+    }
+
+    /// Escala suave de entrada da esfera 2D no slot `s` (pop-in suave com leve overshoot).
+    pub fn escala_slot(&self, s: usize) -> f32 {
+        let Some(p) = self.progresso_slots.get(s).copied() else {
+            return 1.0;
+        };
+        if self.numeros_slots.get(s).copied().flatten().is_none() || p >= 1.0 {
+            return 1.0;
+        }
+        let t = p.clamp(0.0, 1.0);
+        // Ease-out-back suave: começa em 0,28 e assenta em 1,0 com leve respiro (máx ~1,07).
+        let c1 = 1.15_f32;
+        let c3 = c1 + 1.0;
+        let back = 1.0 + c3 * (t - 1.0).powi(3) + c1 * (t - 1.0).powi(2);
+        (0.28 + 0.72 * back).clamp(0.25, 1.08)
+    }
+}
+
+/// Modo de exibição atual da tela 3D frontal de cada mesa (`tv_mesa_tela`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ModoTelaTv {
+    /// Câmeras TV desativadas no painel `[G]` -> tela escura apagada e câmera física imóvel.
+    Desligada,
+    /// Bola na catraca/calha ou preview `[V]` ativo -> vídeo 3D ao vivo (`RenderTarget::Image`).
+    AoVivo,
+    /// Ociosa antes da 1ª bola cair na caixa -> tela 2D `"AGUARDANDO SORTEIO"` (`0 ms` de GPU).
+    Aguardando,
+    /// Ociosa após sorteio -> tela 2D `"BOLA SORTEADA"` com a última bola 2D colorida (`0 ms` de GPU).
+    UltimaSorteada(usize),
+}
+
 /// Recursos e cache de sprites 2D + texturas/materiais RenderTarget das 1..6 TVs frontais e `CAM 2`.
 #[derive(Resource)]
 pub(super) struct EstadoPlacarTv {
     pub visivel: bool,
     pub preview_camera: bool,
     pub monitores: [EstadoMonitorPip; MAX_GLOBOS],
+    pub animacoes: [AnimacaoPlacarGlobo; MAX_GLOBOS],
+    texturas_tv: [Handle<Image>; MAX_GLOBOS],
     materiais_tv: [Handle<StandardMaterial>; MAX_GLOBOS],
+    tela_aguardando: Handle<Image>,
+    telas_tv_bolas: HashMap<usize, Handle<Image>>,
+    modo_tv: [ModoTelaTv; MAX_GLOBOS],
     rodizio_frame: usize,
     slots_vazios: [Handle<Image>; TOTAL_SLOTS],
     sprites_bolas: HashMap<usize, Handle<Image>>,
     ultimo_snapshot_sorteadas: Vec<usize>,
+    ultima_bola_exibida: Option<usize>,
     ultima_fase: Option<FaseSorteio>,
     ultimo_pausado: bool,
+}
+
+impl EstadoPlacarTv {
+    pub(super) fn slot_vazio(&self, indice: usize) -> Handle<Image> {
+        self.slots_vazios[indice.min(TOTAL_SLOTS - 1)].clone()
+    }
+
+    pub(super) fn obter_ou_criar_sprite(
+        &mut self,
+        numero: usize,
+        cor: [f32; 3],
+        imagens: &mut Assets<Image>,
+    ) -> Handle<Image> {
+        self.sprites_bolas
+            .entry(numero)
+            .or_insert_with(|| imagens.add(textura_esfera_placar(numero, cor)))
+            .clone()
+    }
+
+    fn obter_ou_criar_tela_tv_bola(
+        &mut self,
+        numero: usize,
+        cor: [f32; 3],
+        imagens: &mut Assets<Image>,
+    ) -> Handle<Image> {
+        self.telas_tv_bolas
+            .entry(numero)
+            .or_insert_with(|| imagens.add(textura_tv_bola_sorteada(numero, cor)))
+            .clone()
+    }
 }
 
 /// Marca a câmera secundária 3D posicionada na mini câmera da mesa do globo `globo` (Render-to-Texture).
@@ -227,13 +348,15 @@ pub(super) struct TextoTituloPlacar;
 #[derive(Component)]
 pub(super) struct TextoSubstatusPlacar;
 
+/// Quadrado animado de destaque (antes das 6 bolinhas) no placar inferior de 1 globo.
 #[derive(Component)]
-pub(super) struct SlotBolaPlacar {
-    indice: usize,
-}
+pub(super) struct DestaqueGloboPrincipalUi;
 
 #[derive(Component)]
-pub(super) struct MolduraSlotPlacar {
+pub(super) struct ImagemDestaqueGloboPrincipal;
+
+#[derive(Component)]
+pub(super) struct SlotBolaPlacar {
     indice: usize,
 }
 
@@ -442,7 +565,181 @@ pub(super) fn textura_esfera_placar(numero: usize, cor: [f32; 3]) -> Image {
     )
 }
 
-/// Monta o placar televisivo (barra inferior fixa + monitor `CAM 2` PiP + 1..6 câmeras/TVs das mesas).
+/// Matriz compacta 5×7 para textos nítidos em telas 2D das TVs das mesas (sem dependência externa).
+fn glifo_5x7(ch: char) -> [u8; 7] {
+    match ch {
+        'A' => [0b01110, 0b10001, 0b10001, 0b11111, 0b10001, 0b10001, 0b10001],
+        'B' => [0b11110, 0b10001, 0b10001, 0b11110, 0b10001, 0b10001, 0b11110],
+        'C' => [0b01110, 0b10001, 0b10000, 0b10000, 0b10000, 0b10001, 0b01110],
+        'D' => [0b11110, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b11110],
+        'E' => [0b11111, 0b10000, 0b10000, 0b11110, 0b10000, 0b10000, 0b11111],
+        'F' => [0b11111, 0b10000, 0b10000, 0b11110, 0b10000, 0b10000, 0b10000],
+        'G' => [0b01110, 0b10001, 0b10000, 0b10111, 0b10001, 0b10001, 0b01110],
+        'I' => [0b01110, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110],
+        'L' => [0b10000, 0b10000, 0b10000, 0b10000, 0b10000, 0b10000, 0b11111],
+        'N' => [0b10001, 0b11001, 0b10101, 0b10011, 0b10001, 0b10001, 0b10001],
+        'O' => [0b01110, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01110],
+        'R' => [0b11110, 0b10001, 0b10001, 0b11110, 0b10100, 0b10010, 0b10001],
+        'S' => [0b01111, 0b10000, 0b10000, 0b01110, 0b00001, 0b00001, 0b11110],
+        'T' => [0b11111, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100],
+        'U' => [0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01110],
+        '0' => [0b01110, 0b10011, 0b10101, 0b10101, 0b11001, 0b10001, 0b01110],
+        '1' => [0b00100, 0b01100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110],
+        '2' => [0b01110, 0b10001, 0b00001, 0b00110, 0b01000, 0b10000, 0b11111],
+        '3' => [0b11110, 0b00001, 0b00001, 0b01110, 0b00001, 0b00001, 0b11110],
+        '4' => [0b00010, 0b00110, 0b01010, 0b10010, 0b11111, 0b00010, 0b00010],
+        '5' => [0b11111, 0b10000, 0b11110, 0b00001, 0b00001, 0b10001, 0b01110],
+        '6' => [0b01110, 0b10000, 0b11110, 0b10001, 0b10001, 0b10001, 0b01110],
+        '7' => [0b11111, 0b00001, 0b00010, 0b00100, 0b01000, 0b01000, 0b01000],
+        '8' => [0b01110, 0b10001, 0b10001, 0b01110, 0b10001, 0b10001, 0b01110],
+        '9' => [0b01110, 0b10001, 0b10001, 0b01111, 0b00001, 0b00001, 0b01110],
+        _ => [0; 7],
+    }
+}
+
+/// Desenha uma linha de texto centralizada no buffer RGBA (`larg × alt`) com escala inteira.
+fn desenhar_texto_tv(
+    dados: &mut [u8],
+    larg: u32,
+    alt: u32,
+    texto: &str,
+    y_topo: u32,
+    escala: u32,
+    cor: [u8; 3],
+) {
+    let chars: Vec<char> = texto.chars().collect();
+    if chars.is_empty() {
+        return;
+    }
+    let passo_x = 6 * escala;
+    let largura_total = chars.len() as u32 * passo_x - escala;
+    let x_ini = larg.saturating_sub(largura_total) / 2;
+
+    for (ci, ch) in chars.iter().enumerate() {
+        let g = glifo_5x7(*ch);
+        let ox = x_ini + ci as u32 * passo_x;
+        for (row, &bits) in g.iter().enumerate() {
+            for col in 0..5u32 {
+                if (bits & (1 << (4 - col))) == 0 {
+                    continue;
+                }
+                for dy in 0..escala {
+                    let py = y_topo + row as u32 * escala + dy;
+                    if py >= alt {
+                        continue;
+                    }
+                    for dx in 0..escala {
+                        let px = ox + col * escala + dx;
+                        if px >= larg {
+                            continue;
+                        }
+                        let i = ((py * larg + px) * 4) as usize;
+                        dados[i] = cor[0];
+                        dados[i + 1] = cor[1];
+                        dados[i + 2] = cor[2];
+                        dados[i + 3] = 255;
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Fundo broadcast safira escuro com filetes dourado (topo) e ciano (base) para as TVs 2D das mesas.
+fn criar_fundo_tela_tv(larg: u32, alt: u32) -> Vec<u8> {
+    let mut dados = vec![0u8; (larg * alt * 4) as usize];
+    let cx = larg as f32 * 0.5;
+    let cy = alt as f32 * 0.52;
+    let max_d = cx.hypot(cy);
+    for y in 0..alt {
+        for x in 0..larg {
+            let idx = ((y * larg + x) * 4) as usize;
+            if y < 6 {
+                dados[idx..idx + 4].copy_from_slice(&[235, 198, 122, 255]);
+                continue;
+            }
+            if y >= alt - 6 {
+                dados[idx..idx + 4].copy_from_slice(&[92, 212, 255, 255]);
+                continue;
+            }
+            let d = ((x as f32 - cx).hypot(y as f32 - cy) / max_d).clamp(0.0, 1.0);
+            let brilho = (1.0 - d * d).max(0.0);
+            let r = (10.0 + 18.0 * brilho) as u8;
+            let g = (22.0 + 38.0 * brilho) as u8;
+            let b = (48.0 + 66.0 * brilho) as u8;
+            dados[idx..idx + 4].copy_from_slice(&[r, g, b, 255]);
+        }
+    }
+    dados
+}
+
+/// Tela 2D estática `"AGUARDANDO SORTEIO"` exibida nas TVs antes da 1ª bola (`0 ms` de GPU).
+fn textura_tv_aguardando() -> Image {
+    let (larg, alt) = (PIP_LARGURA, PIP_ALTURA);
+    let mut dados = criar_fundo_tela_tv(larg, alt);
+    desenhar_texto_tv(&mut dados, larg, alt, "AGUARDANDO", 104, 5, [238, 202, 124]);
+    desenhar_texto_tv(&mut dados, larg, alt, "SORTEIO", 158, 5, [215, 236, 255]);
+    Image::new(
+        Extent3d { width: larg, height: alt, depth_or_array_layers: 1 },
+        TextureDimension::D2,
+        dados,
+        TextureFormat::Rgba8UnormSrgb,
+        RenderAssetUsages::RENDER_WORLD,
+    )
+}
+
+/// Tela 2D broadcast `"BOLA SORTEADA"` com a esfera 2D colorida da última bola confirmada na caixa
+/// (`0 ms` de GPU fora da captura, gerada no máximo 1× por número).
+pub(super) fn textura_tv_bola_sorteada(numero: usize, cor: [f32; 3]) -> Image {
+    let (larg, alt) = (PIP_LARGURA, PIP_ALTURA);
+    let mut dados = criar_fundo_tela_tv(larg, alt);
+    desenhar_texto_tv(&mut dados, larg, alt, "BOLA SORTEADA", 24, 4, [242, 206, 126]);
+
+    // Compõe o sprite 2D HD da esfera colorida centralizado na TV (`160×160` sobre `480×300`).
+    let sprite = textura_esfera_placar(numero, cor);
+    if let Some(sp) = sprite.data.as_ref() {
+        let ox = (larg - TAMANHO_SPRITE) / 2;
+        let oy = 76;
+        for sy in 0..TAMANHO_SPRITE {
+            let dy = oy + sy;
+            if dy >= alt {
+                continue;
+            }
+            for sx in 0..TAMANHO_SPRITE {
+                let dx = ox + sx;
+                if dx >= larg {
+                    continue;
+                }
+                let si = ((sy * TAMANHO_SPRITE + sx) * 4) as usize;
+                let a = sp[si + 3] as f32 / 255.0;
+                if a <= 0.004 {
+                    continue;
+                }
+                let di = ((dy * larg + dx) * 4) as usize;
+                for c in 0..3 {
+                    let fg = sp[si + c] as f32;
+                    let bg = dados[di + c] as f32;
+                    dados[di + c] = (bg + (fg - bg) * a).clamp(0.0, 255.0) as u8;
+                }
+                dados[di + 3] = 255;
+            }
+        }
+    }
+
+    let legenda = format!("BOLA {numero:02}");
+    desenhar_texto_tv(&mut dados, larg, alt, &legenda, 250, 4, [242, 246, 255]);
+
+    Image::new(
+        Extent3d { width: larg, height: alt, depth_or_array_layers: 1 },
+        TextureDimension::D2,
+        dados,
+        TextureFormat::Rgba8UnormSrgb,
+        RenderAssetUsages::RENDER_WORLD,
+    )
+}
+
+/// Monta o placar televisivo (barra inferior fixa + monitor `CAM 2` PiP + 1..6 câmeras/TVs das mesas)
+/// e devolve os handles dos 6 slots vazios numerados para reuso imediato no placar lateral multi-globo.
 pub(super) fn montar_placar_tv(
     commands: &mut Commands,
     imagens: &mut Assets<Image>,
@@ -450,8 +747,9 @@ pub(super) fn montar_placar_tv(
     fonte: Handle<Font>,
     cubemap_ibl: Handle<Image>,
     visivel_inicial: bool,
-) {
+) -> [Handle<Image>; TOTAL_SLOTS] {
     let slots_vazios = std::array::from_fn(|i| imagens.add(textura_slot_vazio(i + 1)));
+    let tela_aguardando = imagens.add(textura_tv_aguardando());
     let texturas_tv: [Handle<Image>; MAX_GLOBOS] = std::array::from_fn(|i| {
         if i == 0 {
             imagens.add(criar_textura_pip(PIP_LARGURA, PIP_ALTURA))
@@ -459,11 +757,11 @@ pub(super) fn montar_placar_tv(
             imagens.add(criar_textura_pip(TV_EXTRA_LARGURA, TV_EXTRA_ALTURA))
         }
     });
-    let materiais_tv: [Handle<StandardMaterial>; MAX_GLOBOS] = std::array::from_fn(|i| {
+    let materiais_tv: [Handle<StandardMaterial>; MAX_GLOBOS] = std::array::from_fn(|_| {
         materiais.add(StandardMaterial {
-            // Compensa levemente a compressão do ACES Fitted da câmera principal sem disparar Bloom (> 1,10).
+            // Começa exibindo a tela 2D estática `"AGUARDANDO SORTEIO"` (`0 ms` de GPU até a captura).
             base_color: Color::linear_rgb(1.16, 1.16, 1.16),
-            base_color_texture: Some(texturas_tv[i].clone()),
+            base_color_texture: Some(tela_aguardando.clone()),
             unlit: true,
             ..default()
         })
@@ -546,11 +844,10 @@ pub(super) fn montar_placar_tv(
                 ));
             });
 
-            // Corpo principal da barra inferior (702×87 px fixos)
+            // Corpo principal da barra inferior (largura acompanha suavemente a abertura do quadrado de destaque)
             raiz.spawn((
                 Node {
-                    width: Val::Px(702.0),
-                    height: Val::Px(87.0),
+                    height: Val::Px(90.0),
                     flex_direction: FlexDirection::Column,
                     border_radius: BorderRadius::all(Val::Px(14.0)),
                     overflow: Overflow::clip(),
@@ -569,13 +866,12 @@ pub(super) fn montar_placar_tv(
                 ));
 
                 dock.spawn(Node {
-                    width: Val::Percent(100.0),
-                    height: Val::Px(84.0),
+                    height: Val::Px(87.0),
                     padding: UiRect {
                         left: Val::Px(18.0),
                         right: Val::Px(18.0),
-                        top: Val::Px(10.0),
-                        bottom: Val::Px(10.0),
+                        top: Val::Px(8.0),
+                        bottom: Val::Px(8.0),
                     },
                     align_items: AlignItems::Center,
                     column_gap: Val::Px(16.0),
@@ -634,6 +930,38 @@ pub(super) fn montar_placar_tv(
                             ));
                         });
 
+                    // Quadrado animado de destaque (1 globo): fica à esquerda do traço separador,
+                    // ao lado de "SORTEIO · AO VIVO" com margem limpa, separando destaque da lista final.
+                    linha
+                        .spawn((
+                            Node {
+                                display: Display::None,
+                                width: Val::Px(0.0),
+                                height: Val::Px(70.0),
+                                margin: UiRect::left(Val::Px(0.0)),
+                                justify_content: JustifyContent::Center,
+                                align_items: AlignItems::Center,
+                                border_radius: BorderRadius::all(Val::Px(10.0)),
+                                border: UiRect::all(Val::Px(2.0)),
+                                overflow: Overflow::clip(),
+                                ..default()
+                            },
+                            BackgroundColor(Color::srgba(0.08, 0.17, 0.32, 0.0)),
+                            BorderColor::all(Color::srgba(0.96, 0.80, 0.44, 0.0)),
+                            DestaqueGloboPrincipalUi,
+                        ))
+                        .with_children(|dest| {
+                            dest.spawn((
+                                ImageNode::new(slots_vazios[0].clone()),
+                                Node {
+                                    width: Val::Px(0.0),
+                                    height: Val::Px(0.0),
+                                    ..default()
+                                },
+                                ImagemDestaqueGloboPrincipal,
+                            ));
+                        });
+
                     linha.spawn((
                         Node {
                             width: Val::Px(2.0),
@@ -644,11 +972,11 @@ pub(super) fn montar_placar_tv(
                         BackgroundColor(Color::srgba(0.92, 0.78, 0.48, 0.36)),
                     ));
 
-                    // 6 slots horizontais das dezenas sorteadas (6×64 + 5×10 = 434 px fixos)
+                    // 6 esferas limpas da lista final (à direita do traço separador)
                     linha
                         .spawn(Node {
-                            width: Val::Px(434.0),
-                            height: Val::Px(64.0),
+                            width: Val::Px(422.0),
+                            height: Val::Px(62.0),
                             flex_shrink: 0.0,
                             align_items: AlignItems::Center,
                             column_gap: Val::Px(10.0),
@@ -657,24 +985,19 @@ pub(super) fn montar_placar_tv(
                         .with_children(|slots| {
                             for (i, sprite_vazio) in slots_vazios.iter().enumerate() {
                                 slots
-                                    .spawn((
-                                        Node {
-                                            width: Val::Px(64.0),
-                                            height: Val::Px(64.0),
-                                            justify_content: JustifyContent::Center,
-                                            align_items: AlignItems::Center,
-                                            border_radius: BorderRadius::all(Val::Px(999.0)),
-                                            ..default()
-                                        },
-                                        BackgroundColor(Color::NONE),
-                                        MolduraSlotPlacar { indice: i },
-                                    ))
+                                    .spawn(Node {
+                                        width: Val::Px(62.0),
+                                        height: Val::Px(62.0),
+                                        justify_content: JustifyContent::Center,
+                                        align_items: AlignItems::Center,
+                                        ..default()
+                                    })
                                     .with_children(|moldura| {
                                         moldura.spawn((
                                             ImageNode::new(sprite_vazio.clone()),
                                             Node {
-                                                width: Val::Px(58.0),
-                                                height: Val::Px(58.0),
+                                                width: Val::Px(56.0),
+                                                height: Val::Px(56.0),
                                                 ..default()
                                             },
                                             SlotBolaPlacar { indice: i },
@@ -861,22 +1184,30 @@ pub(super) fn montar_placar_tv(
             ));
         });
 
+    let retorno_slots = slots_vazios.clone();
     commands.insert_resource(EstadoPlacarTv {
         visivel: visivel_inicial,
         preview_camera: false,
         monitores: std::array::from_fn(|_| EstadoMonitorPip::default()),
+        animacoes: std::array::from_fn(|_| AnimacaoPlacarGlobo::default()),
+        texturas_tv,
         materiais_tv,
+        tela_aguardando,
+        telas_tv_bolas: HashMap::new(),
+        modo_tv: [ModoTelaTv::Aguardando; MAX_GLOBOS],
         rodizio_frame: 0,
         slots_vazios,
         sprites_bolas: HashMap::new(),
         ultimo_snapshot_sorteadas: Vec::new(),
+        ultima_bola_exibida: None,
         ultima_fase: None,
         ultimo_pausado: false,
     });
+    retorno_slots
 }
 
 /// Localiza se há alguma bolinha na "cadeira" (catraca ou calha em V sob exibição de 3 s) em um globo.
-fn detectar_bola_na_cadeira_globo(globo: &Globe) -> Option<(usize, Vec3)> {
+pub(super) fn detectar_bola_na_cadeira_globo(globo: &Globe) -> Option<(usize, Vec3)> {
     // Prioriza a bola já pousada na calha (Suporte), depois a bola entrando na catraca (Captura).
     let mut na_catraca = None;
     for (k, b) in globo.scene.balls.iter().enumerate() {
@@ -891,7 +1222,25 @@ fn detectar_bola_na_cadeira_globo(globo: &Globe) -> Option<(usize, Vec3)> {
     na_catraca
 }
 
-/// Atualiza a barra inferior de transmissão e o estado das 1..6 câmeras de close-up (`CAM 2` + TVs).
+/// Retorna, na ordem cronológica de sorteio, apenas as bolas que **já caíram da calha para dentro
+/// da caixa coletora zig-zag** (`Lugar::Canaleta` ou `Lugar::Bandeja`), mantendo fora da lista final
+/// a bola que ainda está em exibição na catraca/calha.
+pub(super) fn bolas_confirmadas_na_caixa(globo: &Globe) -> Vec<usize> {
+    let y_mesa = globo.config.medidas().y_mesa;
+    globo
+        .numeros_sorteados()
+        .into_iter()
+        .filter(|&num| {
+            let Some(b) = globo.scene.balls.get(num.saturating_sub(1)) else {
+                return false;
+            };
+            matches!(globo.config.lugar(b.kin.pos), Lugar::Canaleta | Lugar::Bandeja)
+                || b.kin.pos.y < y_mesa - 0.004
+        })
+        .collect()
+}
+
+/// Atualiza a barra inferior de transmissão, animações 2D (quadrado de destaque + 6 slots) e o estado das 1..6 câmeras.
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub(super) fn atualizar_barra_placar_tv(
     time_real: Res<Time<Real>>,
@@ -901,11 +1250,30 @@ pub(super) fn atualizar_barra_placar_tv(
     mut q_raiz: Query<&mut Visibility, (With<RaizPlacarTv>, Without<FaixaOrdemCrescente>)>,
     mut q_ordem_box: Query<&mut Visibility, (With<FaixaOrdemCrescente>, Without<RaizPlacarTv>)>,
     mut q_ordem_txt: Query<&mut Text, (With<TextoOrdemCrescente>, Without<TextoTituloPlacar>, Without<TextoSubstatusPlacar>)>,
-    mut q_ponto: Query<&mut BackgroundColor, (With<PontoStatusAoVivo>, Without<MolduraSlotPlacar>)>,
+    mut q_ponto: Query<&mut BackgroundColor, (With<PontoStatusAoVivo>, Without<DestaqueGloboPrincipalUi>)>,
     mut q_titulo: Query<&mut Text, (With<TextoTituloPlacar>, Without<TextoOrdemCrescente>, Without<TextoSubstatusPlacar>)>,
     mut q_sub: Query<&mut Text, (With<TextoSubstatusPlacar>, Without<TextoOrdemCrescente>, Without<TextoTituloPlacar>)>,
-    mut q_slots: Query<(&SlotBolaPlacar, &mut ImageNode)>,
-    mut q_molduras: Query<(&MolduraSlotPlacar, &mut BackgroundColor), Without<PontoStatusAoVivo>>,
+    mut q_destaque: Query<
+        (&mut Node, &mut BackgroundColor, &mut BorderColor),
+        (
+            With<DestaqueGloboPrincipalUi>,
+            Without<PontoStatusAoVivo>,
+            Without<ImagemDestaqueGloboPrincipal>,
+            Without<SlotBolaPlacar>,
+        ),
+    >,
+    mut q_img_destaque: Query<
+        (&mut ImageNode, &mut Node),
+        (
+            With<ImagemDestaqueGloboPrincipal>,
+            Without<DestaqueGloboPrincipalUi>,
+            Without<SlotBolaPlacar>,
+        ),
+    >,
+    mut q_slots: Query<
+        (&SlotBolaPlacar, &mut ImageNode, &mut Node),
+        (Without<DestaqueGloboPrincipalUi>, Without<ImagemDestaqueGloboPrincipal>),
+    >,
 ) {
     let vis_raiz = if placar.visivel && !estado.ocultar_toda_ui && estado.globos.len() == 1 {
         Visibility::Inherited
@@ -920,47 +1288,57 @@ pub(super) fn atualizar_barra_placar_tv(
     let preview = placar.preview_camera;
     let mut mudou_captura = false;
     let mut bola_na_cadeira_g0 = None;
-    for (idx, inst) in estado.globos.iter().enumerate().take(MAX_GLOBOS) {
-        let sort_i = inst.globo.numeros_sorteados();
-        let bola_i = detectar_bola_na_cadeira_globo(&inst.globo);
-        if idx == 0 {
-            bola_na_cadeira_g0 = bola_i;
-        }
-        let mudou_i = placar.monitores[idx].atualizar(&sort_i, bola_i, preview, dt_real);
-        if idx == 0 {
-            mudou_captura = mudou_i;
+    let mut confirmadas_g0 = Vec::new();
+    for idx in 0..MAX_GLOBOS {
+        if let Some(inst) = estado.globos.get(idx) {
+            let sort_i = inst.globo.numeros_sorteados();
+            let confirmadas_i = bolas_confirmadas_na_caixa(&inst.globo);
+            let bola_i = detectar_bola_na_cadeira_globo(&inst.globo);
+            let mudou_i = placar.monitores[idx].atualizar(&sort_i, bola_i, preview, dt_real);
+            placar.animacoes[idx].atualizar(bola_i.map(|(n, _)| n), &confirmadas_i, dt_real);
+            if idx == 0 {
+                bola_na_cadeira_g0 = bola_i;
+                confirmadas_g0 = confirmadas_i;
+                mudou_captura = mudou_i;
+            }
+        } else {
+            placar.animacoes[idx] = AnimacaoPlacarGlobo::default();
         }
     }
 
-    let sorteadas = estado.globo_principal().numeros_sorteados();
     let fase = estado.globo_principal().estado();
+    let num_exibida_g0 = bola_na_cadeira_g0.map(|(n, _)| n);
 
-    // Garante sprite em cache para cada bola sorteada ou na cadeira (gera no máximo 1× por número).
-    for &num in &sorteadas {
-        placar.sprites_bolas.entry(num).or_insert_with(|| {
-            let cor = estado.globo_principal().config.cor_da_bola(num);
-            imagens.add(textura_esfera_placar(num, cor))
-        });
+    // Garante sprite em cache para cada bola confirmada ou em exibição no G1 (gera no máximo 1× por número).
+    for &num in &confirmadas_g0 {
+        let cor = estado.globo_principal().config.cor_da_bola(num);
+        placar.obter_ou_criar_sprite(num, cor, &mut imagens);
     }
-    if let Some((num, _)) = bola_na_cadeira_g0 {
-        placar.sprites_bolas.entry(num).or_insert_with(|| {
-            let cor = estado.globo_principal().config.cor_da_bola(num);
-            imagens.add(textura_esfera_placar(num, cor))
-        });
+    if let Some(num) = num_exibida_g0 {
+        let cor = estado.globo_principal().config.cor_da_bola(num);
+        placar.obter_ou_criar_sprite(num, cor, &mut imagens);
     }
 
     if mudou_captura
-        || sorteadas != placar.ultimo_snapshot_sorteadas
+        || confirmadas_g0 != placar.ultimo_snapshot_sorteadas
+        || num_exibida_g0 != placar.ultima_bola_exibida
         || fase != placar.ultima_fase
         || estado.pausado != placar.ultimo_pausado
     {
-        placar.ultimo_snapshot_sorteadas = sorteadas.clone();
+        placar.ultimo_snapshot_sorteadas = confirmadas_g0.clone();
+        placar.ultima_bola_exibida = num_exibida_g0;
         placar.ultima_fase = fase;
         placar.ultimo_pausado = estado.pausado;
 
-        let qtd = sorteadas.len();
+        let qtd = confirmadas_g0.len();
         let (cor_ponto, titulo, subtitulo) = if estado.pausado {
             (COR_PONTO_ESPERA, "SORTEIO PAUSADO", format!("Pausado  ·  {qtd} / {TOTAL_SLOTS}"))
+        } else if let Some(num_ex) = num_exibida_g0 {
+            (
+                COR_PONTO_VIVO,
+                "SORTEIO · AO VIVO",
+                format!("Exibindo bola {num_ex:02}  ·  {qtd} / {TOTAL_SLOTS}"),
+            )
         } else {
             match fase {
                 None | Some(FaseSorteio::Loading) => (
@@ -991,9 +1369,8 @@ pub(super) fn atualizar_barra_placar_tv(
             **s = subtitulo;
         }
 
-        let idx_ultima = qtd.checked_sub(1);
-        for (slot, mut img) in &mut q_slots {
-            if let Some(&num) = sorteadas.get(slot.indice) {
+        for (slot, mut img, _) in &mut q_slots {
+            if let Some(&num) = confirmadas_g0.get(slot.indice) {
                 if let Some(handle) = placar.sprites_bolas.get(&num) {
                     img.image = handle.clone();
                 }
@@ -1001,21 +1378,57 @@ pub(super) fn atualizar_barra_placar_tv(
                 img.image = placar.slots_vazios[slot.indice].clone();
             }
         }
-        for (moldura, mut bg) in &mut q_molduras {
-            bg.0 = if idx_ultima == Some(moldura.indice) {
-                COR_REALCE_ULTIMA
-            } else {
-                Color::NONE
-            };
-        }
 
         let mostrar_ordem = qtd >= TOTAL_SLOTS;
         if let Ok(mut vis) = q_ordem_box.single_mut() {
             *vis = if mostrar_ordem { Visibility::Inherited } else { Visibility::Hidden };
         }
         if mostrar_ordem && let Ok(mut txt) = q_ordem_txt.single_mut() {
-            **txt = formatar_ordem_crescente(&sorteadas);
+            **txt = formatar_ordem_crescente(&confirmadas_g0);
         }
+    }
+
+    // Quadrado animado de destaque no placar inferior (1 globo): fica à esquerda do traço separador,
+    // ao lado de "SORTEIO · AO VIVO" com margem limpa, expandindo na calha e retraindo ao cair na caixa.
+    let f_dest = placar.animacoes[0].fator_destaque();
+    if let Ok((mut node, mut bg, mut borda)) = q_destaque.single_mut() {
+        if f_dest <= 0.005 {
+            node.display = Display::None;
+            node.width = Val::Px(0.0);
+            node.margin = UiRect::axes(Val::Px(0.0), Val::Px(0.0));
+        } else {
+            node.display = Display::Flex;
+            node.width = Val::Px(70.0 * f_dest);
+            node.height = Val::Px(70.0);
+            node.margin = UiRect {
+                left: Val::Px(4.0 * f_dest),
+                right: Val::Px(4.0 * f_dest),
+                ..default()
+            };
+            bg.0 = Color::srgba(0.08, 0.17, 0.32, 0.94 * f_dest);
+            *borda = BorderColor::all(Color::srgba(0.96, 0.80, 0.44, 0.94 * f_dest));
+        }
+    }
+    if let Ok((mut img, mut node)) = q_img_destaque.single_mut() {
+        if f_dest > 0.005
+            && let Some(num) = placar.animacoes[0].numero_destaque
+        {
+            let cor = estado.globo_principal().config.cor_da_bola(num);
+            img.image = placar.obter_ou_criar_sprite(num, cor, &mut imagens);
+            let tam = (62.0 * f_dest).clamp(0.0, 64.0);
+            node.width = Val::Px(tam);
+            node.height = Val::Px(tam);
+        } else {
+            node.width = Val::Px(0.0);
+            node.height = Val::Px(0.0);
+        }
+    }
+
+    // Aplica escala suave de entrada (pop-in) nas bolas 2D do placar clássico ao caírem na caixa.
+    for (slot, _, mut node) in &mut q_slots {
+        let tam = (56.0 * placar.animacoes[0].escala_slot(slot.indice)).clamp(16.0, 60.0);
+        node.width = Val::Px(tam);
+        node.height = Val::Px(tam);
     }
 }
 
@@ -1065,11 +1478,16 @@ pub(super) fn marcar_telas_tv_mesa(
     }
 }
 
-/// Atualiza o monitor HUD `CAM 2` (1 globo), as 1..6 câmeras de TV das mesas e as cabeças PTZ 3D.
+/// Atualiza o monitor HUD `CAM 2` (1 globo), as 1..6 câmeras sob demanda (`0 ms` ociosas),
+/// os materiais das TVs frontais (`AoVivo` / `"BOLA SORTEADA"` / `"AGUARDANDO"` / `Desligada`)
+/// e a rotação física das mini câmeras PTZ.
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub(super) fn atualizar_monitor_pip_tv(
     estado: Res<super::EstadoSorteio>,
+    config_grafica: Res<super::graficos_ui::ConfigGrafica>,
     mut placar: ResMut<EstadoPlacarTv>,
+    mut materiais: ResMut<Assets<StandardMaterial>>,
+    mut imagens: ResMut<Assets<Image>>,
     mut q_cam: Query<(&CameraCatracaPip, &mut Camera, &mut Transform), Without<CabecaCameraMesa>>,
     mut q_cabeca: Query<(&GloboId, &mut Transform), (With<CabecaCameraMesa>, Without<CameraCatracaPip>)>,
     mut q_card: Query<(&mut Visibility, &mut Node, &mut BackgroundColor), With<CardMonitorPip>>,
@@ -1079,23 +1497,30 @@ pub(super) fn atualizar_monitor_pip_tv(
     mut q_prog: Query<&mut Text, (With<TextoProgressoPip>, Without<TextoOrdemPip>, Without<TextoNumeroPip>)>,
 ) {
     let n = estado.globos.len().clamp(1, MAX_GLOBOS);
-    let rodizio = placar.rodizio_frame % n;
+    let cameras_ligadas = config_grafica.cameras_tv;
     placar.rodizio_frame = placar.rodizio_frame.wrapping_add(1);
 
     let (pip_vis, entrada, opacidade) = placar.monitores[0].animacao();
-    let mostrar_pip = !estado.ocultar_toda_ui && n == 1 && placar.visivel && pip_vis;
+    let mostrar_pip = cameras_ligadas && !estado.ocultar_toda_ui && n == 1 && placar.visivel && pip_vis;
 
-    // Cada cabeça física 3D gira em coordenadas locais do seu globo em sincronia com a sua bola!
-    for (gid, mut tf_cabeca) in &mut q_cabeca {
-        if let Some(mon) = placar.monitores.get(gid.0) {
-            *tf_cabeca = Transform::from_translation(PIVO_CAMERA_MESA).looking_at(mon.alvo_camera, Vec3::Y);
+    // Quando `Câmeras TV` está OFF no painel `[G]`, nem a cabeça física PTZ se move!
+    if cameras_ligadas {
+        for (gid, mut tf_cabeca) in &mut q_cabeca {
+            if let Some(mon) = placar.monitores.get(gid.0) {
+                *tf_cabeca = Transform::from_translation(PIVO_CAMERA_MESA).looking_at(mon.alvo_camera, Vec3::Y);
+            }
         }
     }
 
-    // Cada globo `0..n` atualiza sua TV frontal a 60 FPS quando <= 2 capturam simultaneamente,
-    // intercalando em 30 FPS (pares/ímpares) se 3..6 capturarem juntos para manter 58–60 FPS na tela principal,
-    // e rodando em rodízio leve (1 ociosa por frame) fora da captura para nenhuma TV ficar apagada.
-    let capturas_ativas = (0..n).filter(|&i| placar.monitores[i].ativo).count();
+    // 1. Câmeras secundárias sob demanda:
+    //    - `cameras_tv == false` -> TODAS desligadas (`0,00 ms` GPU).
+    //    - Ociosa (`!mon.ativo`) -> desligada (`0,00 ms` GPU; TV exibe tela 2D `"BOLA SORTEADA"` ou `"AGUARDANDO"`).
+    //    - Captura ativa (`mon.ativo`) -> 60 FPS (até 2 capturas) ou 30 FPS intercalado (3..6 capturas simultâneas).
+    let capturas_ativas = if cameras_ligadas {
+        (0..n).filter(|&i| placar.monitores[i].ativo).count()
+    } else {
+        0
+    };
     let paridade = placar.rodizio_frame & 1;
     for (cam_pip, mut cam, mut tf) in &mut q_cam {
         let idx = cam_pip.globo;
@@ -1103,13 +1528,17 @@ pub(super) fn atualizar_monitor_pip_tv(
             cam.is_active = false;
             continue;
         };
+        if !cameras_ligadas {
+            cam.is_active = false;
+            continue;
+        }
         let mon = &placar.monitores[idx];
         let ativa_agora = if idx == 0 && mostrar_pip {
             true
         } else if mon.ativo {
             capturas_ativas <= 2 || (idx & 1) == paridade
         } else {
-            capturas_ativas == 0 && rodizio == idx
+            false
         };
         cam.is_active = ativa_agora;
         if ativa_agora {
@@ -1119,6 +1548,49 @@ pub(super) fn atualizar_monitor_pip_tv(
             let dir = (alvo_mundo - pivo_mundo).normalize_or(Vec3::NEG_X);
             let pos_lente = pivo_mundo + dir * AVANCO_LENTE_PIP_M;
             *tf = Transform::from_translation(pos_lente).looking_at(alvo_mundo, Vec3::Y);
+        }
+    }
+
+    // 2. Atualiza a textura/estado de cada TV 3D frontal apenas quando o modo muda (zero re-extração à toa).
+    for idx in 0..MAX_GLOBOS {
+        let novo_modo = if !cameras_ligadas {
+            ModoTelaTv::Desligada
+        } else if let Some(inst) = estado.globos.get(idx) {
+            if placar.monitores[idx].ativo || (idx == 0 && mostrar_pip) {
+                ModoTelaTv::AoVivo
+            } else if let Some(ultima) = bolas_confirmadas_na_caixa(&inst.globo).last().copied() {
+                ModoTelaTv::UltimaSorteada(ultima)
+            } else {
+                ModoTelaTv::Aguardando
+            }
+        } else {
+            ModoTelaTv::Desligada
+        };
+
+        if novo_modo == placar.modo_tv[idx] {
+            continue;
+        }
+        placar.modo_tv[idx] = novo_modo;
+        let textura_alvo = match novo_modo {
+            ModoTelaTv::Desligada => None,
+            ModoTelaTv::AoVivo => Some(placar.texturas_tv[idx].clone()),
+            ModoTelaTv::Aguardando => Some(placar.tela_aguardando.clone()),
+            ModoTelaTv::UltimaSorteada(num) => {
+                let cor = estado
+                    .globos
+                    .get(idx)
+                    .map_or([0.93, 0.90, 0.82], |g| g.globo.config.cor_da_bola(num));
+                Some(placar.obter_ou_criar_tela_tv_bola(num, cor, &mut imagens))
+            }
+        };
+        if let Some(mut mat) = materiais.get_mut(&placar.materiais_tv[idx]) {
+            if let Some(tex) = textura_alvo {
+                mat.base_color = Color::linear_rgb(1.16, 1.16, 1.16);
+                mat.base_color_texture = Some(tex);
+            } else {
+                mat.base_color = Color::srgb(0.014, 0.018, 0.028);
+                mat.base_color_texture = None;
+            }
         }
     }
 
@@ -1233,5 +1705,45 @@ mod tests {
             "anel deveria preservar o azul da bola 45: {:?}",
             &dados[idx_anel..idx_anel + 4]
         );
+    }
+
+    #[test]
+    fn animacao_placar_destaque_expande_na_calha_e_retrai_ao_cair_na_caixa() {
+        let mut anim = AnimacaoPlacarGlobo::default();
+        assert_eq!(anim.fator_destaque(), 0.0);
+        assert_eq!(anim.numero_destaque, None);
+
+        // 1. Bola 49 sai do globo e fica na calha (ainda NÃO entrou na caixa): destaque expande suavemente
+        anim.atualizar(Some(49), &[], 0.14);
+        assert_eq!(anim.numero_destaque, Some(49));
+        assert!(anim.fator_destaque() > 0.5 && anim.fator_destaque() < 1.0);
+        assert_eq!(anim.numeros_slots[0], None);
+
+        anim.atualizar(Some(49), &[], 0.30);
+        assert!((anim.fator_destaque() - 1.0).abs() < 1e-4);
+
+        // 2. Bola 49 cai na caixa coletora: sai da calha -> destaque começa a retrair e slot 0 inicia pop-in
+        anim.atualizar(None, &[49], 0.05);
+        assert_eq!(anim.numero_destaque, Some(49)); // preserva sprite durante fade-out
+        assert!(anim.fator_destaque() < 1.0 && anim.fator_destaque() > 0.0);
+        assert_eq!(anim.numeros_slots[0], Some(49));
+        assert!(anim.escala_slot(0) < 0.6);
+
+        // 3. Após concluir as animações, destaque some por completo e slot 0 estabiliza em escala 1.0
+        anim.atualizar(None, &[49], 0.40);
+        assert_eq!(anim.fator_destaque(), 0.0);
+        assert_eq!(anim.numero_destaque, None);
+        assert!((anim.escala_slot(0) - 1.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn textura_tv_bola_sorteada_gera_cartao_broadcast_com_texto_e_esfera() {
+        let img = textura_tv_bola_sorteada(49, [0.95, 0.55, 0.08]);
+        assert_eq!((img.width(), img.height()), (PIP_LARGURA, PIP_ALTURA));
+        let dados = img.data.as_ref().expect("bytes da tela 2D");
+        // Topo tem filete dourado e centro tem a esfera 2D opaca.
+        assert!(dados[0] > 200 && dados[1] > 160);
+        let centro_idx = (((PIP_ALTURA / 2) * PIP_LARGURA + (PIP_LARGURA / 2)) * 4) as usize;
+        assert_eq!(dados[centro_idx + 3], 255);
     }
 }

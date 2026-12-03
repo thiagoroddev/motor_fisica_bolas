@@ -939,9 +939,13 @@ pub fn run() {
                     .after(teclas)
                     .after(multi_globo::interagir_ui_multi_globo)
                     .after(multi_globo::marcar_podio_escalavel),
-                multi_globo::atualizar_ui_multi_globo
+                multi_globo::atualizar_barra_e_cards_multi_globo
                     .after(teclas)
-                    .after(multi_globo::interagir_ui_multi_globo),
+                    .after(multi_globo::interagir_ui_multi_globo)
+                    .after(placar_tv::atualizar_barra_placar_tv),
+                multi_globo::atualizar_bolas_e_destaques_multi_globo
+                    .after(placar_tv::atualizar_barra_placar_tv)
+                    .after(multi_globo::atualizar_barra_e_cards_multi_globo),
             ),
         )
         .run();
@@ -1186,7 +1190,7 @@ fn montar_cena(
                 HudDesempenhoTexto,
             ));
         });
-    placar_tv::montar_placar_tv(
+    let slots_vazios = placar_tv::montar_placar_tv(
         &mut commands,
         &mut imagens,
         &mut materials,
@@ -1194,7 +1198,7 @@ fn montar_cena(
         cubemap_ibl,
         true,
     );
-    multi_globo::montar_ui_multi_globo(&mut commands, fonte_hud.clone());
+    multi_globo::montar_ui_multi_globo(&mut commands, fonte_hud.clone(), slots_vazios);
     graficos_ui::montar_painel_graficos(&mut commands, fonte_hud, &config_grafica);
     audio_sorteio::montar_audio_sorteio(&mut commands, &asset_server, audio_mudo.is_some_and(|m| m.0));
 }

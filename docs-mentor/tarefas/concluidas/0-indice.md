@@ -4,10 +4,11 @@
 
 Historico completo por mes: [2026-12](./0-indice-2026-12.md) · [2026-11](./0-indice-2026-11.md) · [2026-10](./0-indice-2026-10.md)
 
-As 46 mais recentes, da mais nova para a mais antiga.
+As 47 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
+| 03/12/26 00:02 | [`TASK-RF-040`](./2026-12-03--00h02--TASK-RF-040--estudo-humano.md) | RF | Placar multi-globo colorido na lateral com destaque animado, regra de caixa coletora e contraste da mesa | - | concluida | aprovado |
 | 02/12/26 21:44 | [`TASK-RF-039`](./2026-12-02--21h44--TASK-RF-039--estudo-humano.md) | RF | Multiplicacao de globos (1 a 6 em linha reta) para estresse 240 Hz e auditoria de aleatoriedade | - | concluida | aprovado |
 | 02/12/26 20:04 | [`TASK-RF-038`](./2026-12-02--20h04--TASK-RF-038--estudo-humano.md) | RF | ACES Fitted padrao, LEDs sincronizados, UI publica limpa e mapa de atalhos | - | concluida | aprovado |
 | 02/12/26 19:33 | [`TASK-RF-037`](./2026-12-02--19h33--TASK-RF-037--estudo-humano.md) | RF | Corrigir z-fighting de malhas 3D do globo no Blender (motor frontal e teto interno da mesa) | - | concluida | aprovado |

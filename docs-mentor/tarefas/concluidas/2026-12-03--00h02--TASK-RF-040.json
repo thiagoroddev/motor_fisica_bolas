@@ -1,0 +1,198 @@
+{
+  "id": "TASK-RF-040",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Placar multi-globo colorido na lateral com destaque animado, regra de caixa coletora e contraste da mesa",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "M"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "RF-7",
+  "requisitos": [
+    "RF-7"
+  ],
+  "sem_requisito_motivo": null,
+  "criada_em": "02/12/26 22:04",
+  "iniciada_em": "02/12/26 22:04",
+  "commit_base": "3100411cf8250ee45e0ef4038a0079670dc3a903",
+  "concluida_em": "03/12/26 00:02",
+  "plano": {
+    "muda": [
+      "src/sorteio/placar_tv.rs - adiciona bolas_confirmadas_na_caixa (filtra apenas bolas em Lugar::Canaleta/Bandeja), AnimacaoPlacarGlobo (destaque suave na calha + pop-in dos 6 slots ao cair na caixa), quadrado animado de destaque no placar de 1 globo, remove anel grosso da ultima bola na lista, adiciona telas 2D BOLA SORTEADA / AGUARDANDO com custo 0 ms fora da captura, TVs apagadas e camera fisica imovel quando cameras_tv=false e testes unitarios",
+      "src/sorteio/multi_globo.rs - move os 2..6 placares para pilha vertical na lateral direita com esferas 2D HD coloridas compactas (sem borda grossa na ultima da lista), quadrado animado de destaque a esquerda (antes das 6 posicoes) que some ao cair na caixa, slide-in suave, sistemas ECS divididos e enquadramento deslocado sem sobreposicao em G6",
+      "src/sorteio/graficos_ui.rs - adiciona toggle Cameras TV (PiP) no painel [G] (OFF no preset Base, ON em Show/Equilibrado), remove DepthPrepass das subcameras fora do Deferred e oculta RectLights desligadas",
+      "src/sorteio/mod.rs - repassa slots_vazios para montar_ui_multi_globo e registra atualizar_barra_e_cards_multi_globo e atualizar_bolas_e_destaques_multi_globo em ordem apos atualizar_barra_placar_tv",
+      "ferramentas/blender/preparar_globo_th.py - altera pedestal para azul-bebe neon e cria material dedicado tampo_mesa (grafite fosco escuro) para a base superior da mesa destacando os acrilicos",
+      "assets/sorteio/globo_stresa_th.glb - reexportado com pedestal azul-bebe neon e tampo escuro",
+      "assets/sorteio/* - tolera backups .blend locais nao rastreados sem altera-los"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Bola recem-sorteada na catraca/calha aparece primeiro apenas no quadrado animado de destaque (e CAM 2/TV) sem entrar nos 6 slots finais, migrando com animacao suave para a lista final somente ao cair na caixa coletora",
+        "teste": "src/sorteio/placar_tv.rs > animacao_placar_destaque_expande_na_calha_e_retrai_ao_cair_na_caixa"
+      },
+      {
+        "texto": "Em 2..6 globos a coluna lateral direita exibe as 6 esferas 2D coloridas empilhadas com quadrado de destaque a esquerda e camera enquadrada sem sobrepor G6",
+        "teste": "src/sorteio/multi_globo.rs > posicoes_simetricas_para_1_a_6_globos_em_linha_reta"
+      },
+      {
+        "texto": "Pedestal em azul-bebe neon e tampo superior escuro (tampo_mesa) aumentam o contraste visual da calha e catraca de acrilico sem alterar src/physics/",
+        "teste": "nao se aplica: validado visualmente em --release (rf040-1globo-calha.png, rf040-1globo-pos-caixa.png, rf040-6globos-destaque-calha.png e rf040-6globos-pos-caixa.png)"
+      }
+    ],
+    "pedido_original": "a UI de multiplos globos regrediu, nao mostra as bolas bonitas com cor. tem que mostrar igual, e so manter menor pra caber ate 6. e pode colocar ate na lateral direita se tiver mais de um, um em cima do outro, ai sobra espaco pra destacar a ultima sorteada no quadrado no inicio antes das 6 posicoes, com animacao suave. primeiro mostra o que foi sorteada, quando ela cair na caixa que insere na lista final. mude o azul do pedestal pro tom do neon azul bebe e a base superior branca da mesa deixe mais escura para enxergar os acrilicos.",
+    "solucao_sugerida": "Empilhar os 2..6 placares coloridos na lateral direita com quadrado animado de destaque a esquerda das 6 bolinhas, condicionar a entrada na lista final a queda na caixa coletora e escurecer o tampo superior da mesa + pedestal azul-bebe neon.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Alterar src/physics/sorteio.rs para adiar c.sorteadas ate Bandeja",
+        "pegaria_o_caso": "Quebraria contratos e testes existentes do ciclo fisico que precisam registrar a captura assim que a bola sai da camara",
+        "custo": "Alto risco de regressao em testes da fisica"
+      },
+      {
+        "pratica": "Filtrar na camada de apresentacao pela zona fisica real GlobeConfig::lugar(pos) (Canaleta/Bandeja vs Captura/Suporte) e reutilizar os sprites 2D HD ja cacheados em EstadoPlacarTv",
+        "pegaria_o_caso": "Resolve 100% do comportamento de apresentacao pre-caixa vs pos-caixa mantendo src/physics/ intacto e zero VRAM extra",
+        "custo": "Baixo; 100% Data-Oriented em Bevy ECS"
+      }
+    ],
+    "problema_canonico": "Diegetic Event-Driven Broadcast HUD State Transition & Material Contrast Calibration",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar: usar o evento fisico real da caixa coletora na apresentacao evita acoplar regra de UI dentro do solver fisico",
+      "o_que_preocupa": "Com 6 cards na lateral direita, o globo G6 poderia ficar atras da coluna e o tampo metalico poderia refletir o telao azul em angulo rasante; ambos resolvidos deslocando alvo.x (+0,68 m) e usando tampo grafite mais fosco (Roughness 0,44)",
+      "o_que_existe_pronto_80_porcento": "textura_esfera_placar, slots_vazios e GlobeConfig::lugar(pos) ja existem prontos no projeto"
+    },
+    "impacto": "Camada de apresentacao do --sorteio (src/sorteio/placar_tv.rs, multi_globo.rs, mod.rs) e materiais PBR do modelo 3D em ferramentas/blender/preparar_globo_th.py -> assets/sorteio/globo_stresa_th.glb. Zero alteracao em src/physics/.",
+    "riscos": [
+      "Limite de 16 parametros por sistema Bevy ECS ao animar barra + cards + destaques + 6 slots: mitigado dividindo em dois sistemas coesos (atualizar_barra_e_cards_multi_globo e atualizar_bolas_e_destaques_multi_globo)"
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram restaurar as bolas 2D coloridas na lateral direita com quadrado animado de destaque antes das 6 posicoes, inserir na lista final somente ao cair na caixa coletora e ajustar cores da mesa/pedestal; reaproveitei 100% dos sprites e zonas fisicas existentes sem novas crates nem mexer em src/physics/.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": null,
+      "roteiro": null,
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 7.48s",
+      "executado_em": "02/12/26 23:47",
+      "commit_execucao": "3100411cf8250ee45e0ef4038a0079670dc3a903",
+      "arvore_hash": "ad93022838e01cbbb216d3d736e67057310cbb4d",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-040-tipos-1796266075265.log",
+      "chave_cache": "f0f3c950e26dca537da2f830e9cc776fe04a8a360123e5b37f2a2be3e73e94bd",
+      "digest_insumos": "ad93022838e01cbbb216d3d736e67057310cbb4d",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 4.46s",
+      "executado_em": "02/12/26 23:48",
+      "commit_execucao": "3100411cf8250ee45e0ef4038a0079670dc3a903",
+      "arvore_hash": "ad93022838e01cbbb216d3d736e67057310cbb4d",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-040-lint-1796266081958.log",
+      "chave_cache": "2874da49843b4d2acd5d1f6c58358f9849ee065fc9477da75746a1b764c028c9",
+      "digest_insumos": "ad93022838e01cbbb216d3d736e67057310cbb4d",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 213 tests\ntest biomecanica::flight::tests::aerodinamica_aplica_arrasto_e_magnus_com_decaimento ... ok\ntest biomecanica::flight::tests::reinicio_restaura_rig_e_voo_aerodinamico ... ok\n... [214 linhas omitidas] ...\n   Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `test` profile [optimized + debuginfo] target(s) in 25.02s\n     Running unittests src/main.rs (../../repo-outros-ubuntu/Engines/bevy/target/debug/deps/sala_bolas-9e633eae2d5ab0a0)",
+      "executado_em": "02/12/26 23:48",
+      "commit_execucao": "3100411cf8250ee45e0ef4038a0079670dc3a903",
+      "arvore_hash": "ad93022838e01cbbb216d3d736e67057310cbb4d",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-040-testes-1796266137247.log",
+      "chave_cache": "b15a2a7123fed4966935e34de7e55f109f82bc74dead56b834c0541c5ce484bf",
+      "digest_insumos": "ad93022838e01cbbb216d3d736e67057310cbb4d",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 38.04s",
+      "executado_em": "02/12/26 23:49",
+      "commit_execucao": "3100411cf8250ee45e0ef4038a0079670dc3a903",
+      "arvore_hash": "ad93022838e01cbbb216d3d736e67057310cbb4d",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-040-build-1796266177723.log",
+      "chave_cache": "c88dd6ce942bb994d61d35bca050d39e9acf6c3d7c1701873ad9c9f8bbe39baa",
+      "digest_insumos": "ad93022838e01cbbb216d3d736e67057310cbb4d",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Validado visualmente pelo mantenedor em --release (95 FPS no Base sem cameras TV, quadrado de destaque ao lado de SORTEIO AO VIVO antes do traco, traco separador lateral, lista limpa sem borda grossa, telas 2D BOLA SORTEADA e pedestal azul-bebe + tampo escuro)",
+      "executado_em": "03/12/26 00:02",
+      "commit_execucao": "3100411cf8250ee45e0ef4038a0079670dc3a903",
+      "arvore_hash": "ad93022838e01cbbb216d3d736e67057310cbb4d",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "03/12/26 00:02",
+  "validacao_motivo": "Validado visualmente pelo mantenedor em --release (95 FPS no Base sem cameras TV, quadrado de destaque ao lado de SORTEIO AO VIVO antes do traco, traco separador lateral, lista limpa sem borda grossa, telas 2D BOLA SORTEADA e pedestal azul-bebe + tampo escuro)",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-03--00h02--TASK-RF-040--estudo-humano.md",
+  "memoria_operacional": {
+    "resultado": "Placar colorido na lateral (2..6 globos) e placar inferior (1 globo) unificados com quadrado animado de destaque antes das 6 posicoes (sem anel grosso na lista), insercao pos-caixa coletora, telas 2D BOLA SORTEADA/AGUARDANDO com 0 ms de GPU fora da captura, toggle Cameras TV (PiP) em [G] (apaga TVs e congela cameras fisicas) e pedestal azul-bebe + tampo escuro.",
+    "aprendizados": [
+      "Manter subcamera 3D ativa em rodizio ocioso a cada frame dobra o tempo de renderizacao; desligar fora da captura e exibir cartao 2D cacheado reduz custo ocioso a 0 ms.",
+      "Remover DepthPrepass das subcameras ao sair do Deferred e ocultar RectLights desligadas limpa completamente o preset Base."
+    ],
+    "limites_conhecidos": [
+      "A janela principal usa VSync padrao (PresentMode::AutoVsync), limitando o teto exibido a taxa de atualizacao do monitor; em monitores 120/144 Hz ou sem VSync, o ganho do modo Base sem subcameras aparece integralmente."
+    ]
+  }
+}
