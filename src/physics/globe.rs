@@ -730,27 +730,18 @@ impl GlobeConfig {
                 (0.0, -1.0),
                 acrilico,
             ),
-            // Rampa traseira de recepção (desce 23° da saída da catraca até o trilho em V).
-            placa_yz(
-                "calha rampa",
-                xc,
-                calha.largura_interna_m,
-                (calha.y_tras_m, calha.z_tras_m),
-                (calha.y_meio_m, calha.z_meio_m),
-                esp_calha,
-                (1.0, 0.4),
-                acrilico,
-            ),
         ];
-        // Trilho frontal em V inclinado (auto-centraliza a bola em x = xc e leva até o pino-trava).
-        let dz_v = calha.z_frente_m - calha.z_meio_m;
-        let dy_v = calha.y_frente_m - calha.y_meio_m;
+        // Trilho contínuo em V inclinado (mesma inclinação suave de 7,8° desde o fundo da torre até
+        // o pino-trava, sem rampa íngreme de 23° nem degrau lateral na transição): auto-centraliza a
+        // bola em x = xc e evita embalo excessivo contra o pino-trava.
+        let dz_v = calha.z_frente_m - calha.z_tras_m;
+        let dy_v = calha.y_frente_m - calha.y_tras_m;
         let comp_v = dz_v.hypot(dy_v);
         let inc_v_x = -dy_v.atan2(dz_v); // rotação positiva em X faz +Z descer
         let ang_v = calha.angulo_v_graus.to_radians();
         let larg_aba_v = meia_calha / ang_v.cos();
         let meia_esp_v = 0.5 * esp_calha;
-        let centro_v = DVec3::new(xc, 0.5 * (calha.y_meio_m + calha.y_frente_m), 0.5 * (calha.z_meio_m + calha.z_frente_m));
+        let centro_v = DVec3::new(xc, 0.5 * (calha.y_tras_m + calha.y_frente_m), 0.5 * (calha.z_tras_m + calha.z_frente_m));
         for lado in [-1.0, 1.0] {
             let rot_v = DQuat::from_rotation_x(inc_v_x).mul_quat(DQuat::from_rotation_z(lado * ang_v));
             formas_calha.push(RoundedBox {
@@ -780,11 +771,11 @@ impl GlobeConfig {
             });
         }
 
-        // Pino-trava retrátil (`pino_trava`): cilindro vertical fiel às cotas reais do pino no GLB
-        // (Ø 4,34 mm × altura 17,24 mm, topo em y_pino_topo_m = 0,7238 m, centrado em z = 0,3364 m);
-        // desce -curso_pino_m (20 mm) quando a comporta abre, liberando a bola para o zig-zag.
+        // Pino-trava retrátil (`pino_trava`): cilindro vertical com Ø 4,34 mm × altura 25,24 mm,
+        // topo em y_pino_topo_m = 0,7318 m (22,5 mm acima da base da bola, próximo ao equador R = 25 mm),
+        // centrado em z = 0,3364 m; desce -curso_pino_m (28 mm) quando a comporta abre.
         let pino_r = 0.00217;
-        let pino_meia_h = 0.00645;
+        let pino_meia_h = 0.01045;
         let formas_pino = vec![RoundedBox {
             name: "pino trava",
             center: DVec3::new(xc, calha.y_pino_topo_m - pino_meia_h - pino_r, calha.z_pino_m),

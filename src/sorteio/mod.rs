@@ -1619,10 +1619,14 @@ fn mover_pecas(
                 transform.rotation = Quat::from_rotation_x(inst.globo.angulo_catraca() as f32);
             }
             TipoPecaMovel::PinoTrava => {
+                let curso = inst.globo.config.captura.calha.curso_pino_m as f32;
                 let frac = (inst.globo.deslocamento_pino_trava()
                     / inst.globo.config.captura.calha.curso_pino_m)
                     .clamp(-1.0, 0.0);
-                transform.translation = peca.origem + Vec3::Y * (frac as f32 * 0.020);
+                // Alonga visualmente o pino em +8 mm (17,24 -> 25,24 mm) mantendo a base fixa no trilho,
+                // em alinhamento 1:1 com o colisor físico `y_pino_topo_m = 0,7318 m`.
+                transform.scale.y = 25.24 / 17.24;
+                transform.translation = peca.origem + Vec3::Y * (0.004 + frac as f32 * curso);
             }
         }
     }

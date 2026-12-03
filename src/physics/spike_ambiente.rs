@@ -515,33 +515,41 @@ fn spike_bateria_completa_fisica_ambiental() {
     );
 }
 
-/// Re-verifica exclusivamente os 5 casos que acusaram alerta de pino-trava na rodada anterior,
-/// agora com detector subpasso-a-subpasso exato no plano `z = z_pino_m`.
+/// Re-simulação completa (110 sorteios em --release) de TODOS os cenários com variação de atrito/COR
+/// onde antes houve pulo de pino (Modo B 5 cidades, Modo B2 3 extremos e Estresse Exagerado 3 extremos).
 #[test]
-#[ignore = "Verificação pontual rápida (~25 s em --release) dos 5 casos de pino-trava"]
-fn spike_verificar_casos_pino_trava() {
-    let casos = [
-        ("La Paz (Modo B)", CIDADES_SPIKE[2], ModoAmbiental::AmbienteAberto, 2027),
-        ("Oslo (Modo B2)", CIDADES_SPIKE[3], ModoAmbiental::IsoladoAtritoUmidadePoeira, 2035),
-        ("Oslo (Estresse)", CIDADES_SPIKE[3], ModoAmbiental::EstresseExagerado, 2026),
-        ("Oslo (Estresse)", CIDADES_SPIKE[3], ModoAmbiental::EstresseExagerado, 2027),
-        ("Oslo (Estresse)", CIDADES_SPIKE[3], ModoAmbiental::EstresseExagerado, 2033),
-        ("Cairo (Estresse)", CIDADES_SPIKE[4], ModoAmbiental::EstresseExagerado, 2026),
-    ];
-    std::thread::scope(|s| {
-        let handles: Vec<_> = casos
-            .iter()
-            .map(|&(label, cidade, modo, sem)| {
-                let params = calcular_parametros(cidade, modo);
-                s.spawn(move || (label, sem, rodar_ensaio(sem, params, 135.0)))
-            })
-            .collect();
-        for h in handles {
-            let (label, sem, r) = h.join().expect("thread");
-            println!(
-                "{label:<18} sem={sem}: pulou_pino_exato={} concluido={} bandeja={} fora={} vazias={} nums={:?}",
-                r.pulou_pino, r.concluido, r.bolas_na_bandeja, r.bolas_fora_max, r.capturas_vazias, r.numeros
-            );
+#[ignore = "Re-teste completo de 110 sorteios (--release) para comprovar 0/110 pulos de pino após ajuste de rampa e pino"]
+fn spike_reteste_pino_completo() {
+    let sementes: Vec<u64> = (2026..=2035).collect();
+    let limite_s = 135.0;
+    let inicio_total = std::time::Instant::now();
+    let cabecalho = "| Cidade          | g(m/s²) | ρ_ar  | e_mul | μ_mul | 6/6   | Tubos  | KE_mix  | Acima | Fo | Du | Vz | Pl | PenM   | Div   |";
+    let divisor   = "|-----------------|---------|-------|-------|-------|-------|--------|---------|-------|----|----|----|----|--------|-------|";
+
+    println!("\n=== RE-TESTE TASK-BG-004 · Modo B · Ambiente Aberto (5 cidades × 10 sementes = 50 sorteios) ===");
+    println!("{cabecalho}\n{divisor}");
+    for &cidade in CIDADES_SPIKE {
+        let params = calcular_parametros(cidade, ModoAmbiental::AmbienteAberto);
+        let res = rodar_lote_paralelo(&sementes, params, limite_s);
+        imprimir_resumo_linha(cidade.nome, params, &res, None);
+    }
+
+    let extremos = [CIDADES_SPIKE[2], CIDADES_SPIKE[3], CIDADES_SPIKE[4]];
+    for &modo in &[
+        ModoAmbiental::IsoladoAtritoUmidadePoeira,
+        ModoAmbiental::EstresseExagerado,
+    ] {
+        println!("\n=== RE-TESTE TASK-BG-004 · {} (3 extremos × 10 sementes = 30 sorteios) ===", modo.rotulo());
+        println!("{cabecalho}\n{divisor}");
+        for &cidade in &extremos {
+            let params = calcular_parametros(cidade, modo);
+            let res = rodar_lote_paralelo(&sementes, params, limite_s);
+            imprimir_resumo_linha(cidade.nome, params, &res, None);
         }
-    });
+    }
+
+    println!(
+        "\nTempo total do re-teste (110 sorteios): {:.1} s",
+        inicio_total.elapsed().as_secs_f64()
+    );
 }
