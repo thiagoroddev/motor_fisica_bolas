@@ -1,0 +1,203 @@
+{
+  "id": "TASK-RF-042",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Unificar parafuso eixo_catraca sem fenda e modo cenario So Chao (Antes) com diagnostico de FPS",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "M"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "RF-7",
+  "requisitos": [
+    "RF-7"
+  ],
+  "sem_requisito_motivo": null,
+  "criada_em": "03/12/26 11:12",
+  "iniciada_em": "03/12/26 11:12",
+  "commit_base": "4d79a6b02a51f29818da1ea14090d13de3454ee1",
+  "concluida_em": "03/12/26 12:19",
+  "plano": {
+    "muda": [
+      "ferramentas/blender/preparar_globo_th.py - adiciona unificar_eixo_catraca() via bmesh removendo as duas tampas internas na fenda de 10.54 mm e unindo os aneis com bridge_loops + normais suaves",
+      "assets/sorteio/* - reexporta assets/sorteio/globo_stresa_th.glb com eixo_catraca continuo sem alterar os .blend originais",
+      "src/sorteio/graficos_ui.rs - implementa ModoCenario (EstudioTv | SoChaoAntes) com snapshot de restauracao, toggle VSync (Monitor) ON/OFF ao vivo, componente PapelMaterialCena::AcessorioTvCam, sistema dedicado aplicar_modo_cenario, remocao efetiva de GeneratedEnvironmentMapLight/Hdr quando inativos, guards de Changed e teste unitario",
+      "src/sorteio/mod.rs - marca raiz do estudio (RaizEstudioTv), spawna PisoSimplesAntes (Plane3d 10x8 fosco) e 2 LuzDirecionalAntes, adiciona flags --so-chao e --sem-vsync, log de FPS na captura e guards de Visibility",
+      "src/sorteio/placar_tv.rs - adiciona guards de Changed em Node, Visibility e Camera.is_active (6 cameras PiP) evitando relayout Taffy e re-extracao desnecessarios por frame",
+      "src/sorteio/multi_globo.rs - adiciona guards de Changed em Node e Visibility evitando relayout Taffy incondicional por frame"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Parafuso eixo_catraca aparece como eixo cilindrico continuo sem divisao central atraves da cadeira em acrilico",
+        "teste": "nao se aplica: auditoria Blender (fenda 10.54 mm fechada com 32 faces continuas) e close-up frontal em release (rf042-parafuso-unificado.png)"
+      },
+      {
+        "texto": "Botao Cenario (ESTUDIO TV / SO CHAO (ANTES)) no painel [G] alterna ao vivo entre estudio completo e cena minima original e restaura todos os toggles ao voltar",
+        "teste": "src/sorteio/graficos_ui.rs > alternar_cenario_so_chao_e_restaurar_estudio"
+      },
+      {
+        "texto": "Diagnostico de FPS em release explica e comprova numericamente onde estavam os FPS (280 FPS / 3.57 ms em So Chao e 276 FPS / 3.62 ms em Estudio Base sem quantizacao VSync vs 95.9 FPS sob Fifo 4/5 x 119.93 Hz) e entrega toggle VSync ao vivo em [G]",
+        "teste": "nao se aplica: medicao empirica em release na RX 6600 (rf042-so-chao-fps.png, rf042-estudio-base-fps.png e rf042-so-chao-novsync.png)"
+      },
+      {
+        "texto": "Motor de fisica em src/physics/ permanece 100% intacto e todos os 4 gates formais passam verdes",
+        "teste": "cargo test --quiet"
+      }
+    ],
+    "pedido_original": "o parafuso esta dividido ao meio, pq eu modelei so a metade e espelhei, ai com material solido da cadeira esqueci de conectar, precisa ajustar pra parecer um parafuso completo sem essa divisao. E preciso que tenha um botao que permita trocar o estudio pelo que era antes, sem luzes so o chao e o globo, sem camera, basicamente seria carregar o modelo anterior que so tinha um globo no chao sem paredes. Os FPS nao podem ter sumido assim magicamente.",
+    "solucao_sugerida": "Unir o parafuso espelhado no pipeline Blender e manter o modelo atual com um botao para desativar o estudio/luzes/cameras voltando ao modo simples (so chao + globo) para comparar FPS.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Alternar visibilidade e pilha grafica (EstudioTv vs SoChaoAntes) sobre o mesmo globo atualizado em vez de manter dois .glb divergentes",
+        "pegaria_o_caso": "Sim: preserva todas as melhorias de fisica, materiais e parafuso unificado no mesmo globo, zerando draw calls do estudio (156 malhas), 11 luzes clustered, Hdr, IBL e acessorios TV/PTZ em 1 clique",
+        "custo": "Baixo; sem duplicacao de assets binarios"
+      },
+      {
+        "pratica": "Auditar GPU busy%, clock e PresentMode (VSync Fifo vs AutoNoVsync) em vez de especular sobre queda de FPS",
+        "pegaria_o_caso": "Sim: provou que o motor roda a 280 FPS (3.57 ms) em So Chao e 276 FPS (3.62 ms) em Estudio Base, e que 95.9 FPS (10.43 ms) era quantizacao exata 4/5 x 119.93 Hz do VSync Fifo no Wayland dual-monitor (120 Hz + 60 Hz)",
+        "custo": "Baixo; adiciona toggle VSync (Monitor) no painel [G] e elimina mutacoes desnecessarias de Node/Camera por frame"
+      }
+    ],
+    "problema_canonico": "Procedural bmesh loop bridging + scene render-pipeline toggling & VSync frame-pacing diagnosis",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar; manter o globo melhorado e alternar apenas a camada de cenario/iluminacao evita divergencia de assets e provou com precisao onde estava a percepcao de queda de FPS.",
+      "o_que_preocupa": "Com VSync desligado (280 FPS), a GPU pode consumir mais energia em modo ocioso; por isso VSync permanece ON por padrao, com toggle explicito em [G] para benchmark real.",
+      "o_que_existe_pronto_80_porcento": "bmesh.ops.bridge_loops no Blender e Visibility/PresentMode/ConfigGrafica nativos no Bevy 0.20"
+    },
+    "impacto": "Pipeline Blender do globo (preparar_globo_th.py -> globo_stresa_th.glb) e camada de apresentacao/UI do sorteio (graficos_ui.rs, mod.rs, placar_tv.rs, multi_globo.rs). Zero impacto em src/physics/.",
+    "riscos": [
+      "Remover/reinserir Hdr e PresentMode em runtime no Bevy 0.20 (validado em release na RX 6600 Vulkan sem crash)",
+      "Guards de Changed em UI nao devem impedir atualizacao visual durante animacoes (mitigado comparando valor exato antes de pular escrita)"
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram unir o parafuso partido, criar um botao para voltar ao cenario simples (so chao + globo) e descobrir para onde foram os FPS; alterei apenas o script Blender do globo e a camada visual/UI do sorteio (incluindo guards de Changed e toggle VSync para comprovar os 280 FPS), sem novas dependencias nem tocar em src/physics/.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "misto",
+      "porque_nao_automatizado": "A continuidade visual do parafuso atraves da catraca acrilica e a medicao real de FPS/frame time em GPU fisica (RX 6600 Vulkan / Wayland) exigem capturas e telemetria em release.",
+      "roteiro": "Abrir modo sorteio em release, dar zoom na catraca para confirmar eixo_catraca continuo, alternar Cenario entre ESTUDIO TV e SO CHAO (ANTES), alternar VSync ON/OFF observando o salto para ~280 FPS e voltar para ESTUDIO TV verificando restauracao integral dos efeitos.",
+      "artefato": "/home/thiagorod/.gemini/antigravity/brain/90aec3ff-c483-495d-9b37-c1e138d41310/parafuso-cenario-fps-v1.md",
+      "casos": null
+    },
+    "composicao": null
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 1.02s",
+      "executado_em": "03/12/26 11:55",
+      "commit_execucao": "4d79a6b02a51f29818da1ea14090d13de3454ee1",
+      "arvore_hash": "1488c2730dd512b951e745a5384fb2d0d48fc61d",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-042-tipos-1796309729262.log",
+      "chave_cache": "a37a84505924f3b072610285259f9a78e952880e6d967a650afab4c6f30b6a81",
+      "digest_insumos": "1488c2730dd512b951e745a5384fb2d0d48fc61d",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 2.13s",
+      "executado_em": "03/12/26 11:55",
+      "commit_execucao": "4d79a6b02a51f29818da1ea14090d13de3454ee1",
+      "arvore_hash": "1488c2730dd512b951e745a5384fb2d0d48fc61d",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-042-lint-1796309733656.log",
+      "chave_cache": "d31db93dd85a7ce161e72d6795d6fcb793332e00e893e0318b3fd8f1c7931ee4",
+      "digest_insumos": "1488c2730dd512b951e745a5384fb2d0d48fc61d",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 215 tests\ntest biomecanica::flight::tests::reinicio_restaura_rig_e_voo_aerodinamico ... ok\ntest biomecanica::flight::tests::aerodinamica_aplica_arrasto_e_magnus_com_decaimento ... ok\n... [216 linhas omitidas] ...\n   Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `test` profile [optimized + debuginfo] target(s) in 29.96s\n     Running unittests src/main.rs (../../repo-outros-ubuntu/Engines/bevy/target/debug/deps/sala_bolas-9e633eae2d5ab0a0)",
+      "executado_em": "03/12/26 11:56",
+      "commit_execucao": "4d79a6b02a51f29818da1ea14090d13de3454ee1",
+      "arvore_hash": "1488c2730dd512b951e745a5384fb2d0d48fc61d",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-042-testes-1796309795362.log",
+      "chave_cache": "2cfbd59d80d7129752fffe8f938a2b4d2a8c682e0e458a017ed666b7ca420c6f",
+      "digest_insumos": "1488c2730dd512b951e745a5384fb2d0d48fc61d",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 47.48s",
+      "executado_em": "03/12/26 11:57",
+      "commit_execucao": "4d79a6b02a51f29818da1ea14090d13de3454ee1",
+      "arvore_hash": "1488c2730dd512b951e745a5384fb2d0d48fc61d",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-042-build-1796309845151.log",
+      "chave_cache": "5725ee7a35ebe6a2f9fc186009ad1e5aaa66318ea40af41229d53d26c69431c5",
+      "digest_insumos": "1488c2730dd512b951e745a5384fb2d0d48fc61d",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor validou ao vivo (120 FPS no modo simples) e aprovou o fechamento apos comparativo visual e 4 gates verdes",
+      "executado_em": "03/12/26 12:19",
+      "commit_execucao": "4d79a6b02a51f29818da1ea14090d13de3454ee1",
+      "arvore_hash": "1488c2730dd512b951e745a5384fb2d0d48fc61d",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "03/12/26 12:19",
+  "validacao_motivo": "Mantenedor validou ao vivo (120 FPS no modo simples) e aprovou o fechamento apos comparativo visual e 4 gates verdes",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-03--12h19--TASK-RF-042--estudo-humano.md",
+  "memoria_operacional": {
+    "resultado": "Concluido: parafuso eixo_catraca unificado sem fenda (10.54 mm fechada com 32 faces), modo Cenario So Chao (Antes) + toggle VSync (Monitor) adicionados ao painel [G], higiene de Changed em UI/cameras aplicada e diagnostico empirico provou 280 FPS (3.57 ms) em So Chao e 276 FPS (3.62 ms) em Estudio Base sem quantizacao VSync.",
+    "aprendizados": [
+      "No Ubuntu Wayland com monitores de taxas mistas (119.93 Hz + 59.91 Hz), PresentMode::AutoVsync (Fifo) pode quantizar 1 em cada 5 frames para 2x VSync (4/5 x 119.93 = 95.94 FPS / 10.43 ms) mesmo quando o motor entrega 280 FPS reais (3.57 ms/frame) com GPU a 9%.",
+      "Sempre medir gpu_busy_percent + PresentMode::AutoNoVsync antes de atribuir queda de FPS a malhas 3D: o estudio completo de 156 malhas custou apenas 0.05 ms (3.57 ms -> 3.62 ms).",
+      "Evitar mutacoes incondicionais por frame em Node, Visibility, Camera.is_active e ResMut<ConfigGrafica> no Bevy 0.20, pois disparam relayout Taffy e deteccao Changed<T> desnecessarios."
+    ],
+    "limites_conhecidos": [
+      "Com VSync OFF (Livre) o app pode ultrapassar 270 FPS em modo Base/So Chao elevando consumo energetico; por isso o padrao permanece VSync ON com alternancia em 1 clique no painel [G]."
+    ]
+  }
+}

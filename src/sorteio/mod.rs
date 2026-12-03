@@ -766,6 +766,7 @@ struct FocoInicial {
 fn capturar_e_sair(
     mut commands: Commands,
     time: Res<Time>,
+    estado: Res<EstadoSorteio>,
     captura: Option<ResMut<Captura>>,
     mut saida: MessageWriter<AppExit>,
 ) {
@@ -773,6 +774,14 @@ fn capturar_e_sair(
         return;
     };
     if !captura.pedida && time.elapsed_secs() >= captura.segundos {
+        eprintln!(
+            "[CAPTURA] {} | FPS={:.1} | 1%low={:.1} | frame={:.2}ms | fisica={:.2}ms",
+            captura.caminho,
+            estado.perf.fps,
+            estado.perf.fps_1pct_low,
+            estado.perf.frame_ms,
+            estado.perf.cpu_media_ms,
+        );
         commands
             .spawn(bevy::render::view::screenshot::Screenshot::primary_window())
             .observe(bevy::render::view::screenshot::save_to_disk(captura.caminho.clone()));
@@ -808,6 +817,7 @@ pub fn run() {
     let sem_hud = args.iter().any(|a| a == "--sem-hud" || a == "--sem-ui");
     let sem_audio = args.iter().any(|a| a == "--sem-audio");
     let sem_painel = args.iter().any(|a| a == "--sem-painel");
+    let sem_vsync = args.iter().any(|a| a == "--sem-vsync");
     let mostrar_info = args.iter().any(|a| a == "--info");
     let stress_graficos = args.iter().any(|a| a == "--stress-graficos");
     let mut config_grafica = graficos_ui::ConfigGrafica::default();
@@ -847,6 +857,13 @@ pub fn run() {
         config_grafica.volumetric_fog = false;
         config_grafica.marcar_sujo();
     }
+    if args.iter().any(|a| a == "--so-chao") {
+        config_grafica.definir_cenario(graficos_ui::ModoCenario::SoChaoAntes);
+    }
+    if sem_vsync {
+        config_grafica.vsync = false;
+        config_grafica.marcar_sujo();
+    }
     let qtd_globos = args
         .iter()
         .position(|a| a == "--globos")
@@ -880,6 +897,11 @@ pub fn run() {
             primary_window: Some(Window {
                 title: "Globo de sorteio · Stresa".into(),
                 resolution: (1480, 920).into(),
+                present_mode: if sem_vsync {
+                    bevy::window::PresentMode::AutoNoVsync
+                } else {
+                    bevy::window::PresentMode::AutoVsync
+                },
                 ..default()
             }),
             ..default()
@@ -933,6 +955,8 @@ pub fn run() {
                     .after(graficos_ui::interagir_painel_graficos)
                     .after(graficos_ui::executar_stress_graficos)
                     .after(graficos_ui::classificar_malhas_tema),
+                graficos_ui::aplicar_modo_cenario
+                    .after(graficos_ui::aplicar_config_grafica),
                 graficos_ui::sincronizar_ibl_cameras.after(graficos_ui::aplicar_config_grafica),
             ),
         )
@@ -1009,6 +1033,43 @@ fn montar_cena(
     commands.spawn((
         WorldAssetRoot(asset_server.load(GltfAssetLabel::Scene(0).from_asset(MODELO_ESTUDIO))),
         Transform::IDENTITY,
+        Visibility::Inherited,
+        graficos_ui::RaizEstudioTv,
+    ));
+
+    // Piso simples fosco do modelo anterior (5420f2a), visível apenas quando `Cenário = Só Chão (Antes)`.
+    commands.spawn((
+        Mesh3d(meshes.add(Plane3d::default().mesh().size(10.0, 8.0))),
+        MeshMaterial3d(materials.add(StandardMaterial {
+            base_color: Color::srgb(0.30, 0.32, 0.36),
+            perceptual_roughness: 0.90,
+            ..default()
+        })),
+        Transform::from_xyz(0.0, -0.02, 0.0),
+        Visibility::Hidden,
+        graficos_ui::PisoSimplesAntes,
+    ));
+
+    // Par de DirectionalLight simples do modelo anterior (5420f2a), ativas apenas em `Só Chão (Antes)`.
+    commands.spawn((
+        DirectionalLight {
+            illuminance: 0.0,
+            shadow_maps_enabled: false,
+            ..default()
+        },
+        Transform::from_xyz(-3.0, 5.0, 4.0).looking_at(Vec3::new(0.0, centro.y, centro.z), Vec3::Y),
+        Visibility::Hidden,
+        graficos_ui::LuzDirecionalAntes { chave: true },
+    ));
+    commands.spawn((
+        DirectionalLight {
+            illuminance: 0.0,
+            shadow_maps_enabled: false,
+            ..default()
+        },
+        Transform::from_xyz(3.0, 4.0, -2.0).looking_at(Vec3::new(0.0, centro.y, centro.z), Vec3::Y),
+        Visibility::Hidden,
+        graficos_ui::LuzDirecionalAntes { chave: false },
     ));
 
     // Cores por final e seis marcações de dado em borracha natural maciça fosca-aveludada (compartilhadas entre 1..6 globos).
@@ -1045,6 +1106,7 @@ fn montar_cena(
     // Iluminação completa de palco de TV controlada pelo painel `[G]` (SpotLights + VolumetricLight + RectLights + PointLights + FogVolume).
     graficos_ui::montar_luzes_estudio(&mut commands, centro);
     let cubemap_ibl = imagens.add(carregar_cubemap_estudio_hdr(ARQUIVO_ESTUDIO_IBL));
+    commands.insert_resource(graficos_ui::MapaAmbienteEstudio(cubemap_ibl.clone()));
     let (alvo, yaw, pitch, distancia) = if estado.globos.len() > 1 {
         multi_globo::enquadramento_camera_para_globos(estado.globos.len())
     } else {
@@ -1687,23 +1749,32 @@ fn atualizar_hud(
     mut card_info: Query<(&mut Visibility, &mut Node), (With<HudInfoTecnica>, Without<BarraSuperiorPublica>)>,
     mut txt_info: Query<&mut Text, With<HudInfoTecnicaTexto>>,
 ) {
-    if let Ok(mut vis) = barra_topo.single_mut() {
-        *vis = if !estado.ocultar_toda_ui {
-            Visibility::Inherited
-        } else {
-            Visibility::Hidden
-        };
+    let vis_topo = if !estado.ocultar_toda_ui {
+        Visibility::Inherited
+    } else {
+        Visibility::Hidden
+    };
+    if let Ok(mut vis) = barra_topo.single_mut()
+        && *vis != vis_topo
+    {
+        *vis = vis_topo;
     }
     let mostrar_info = !estado.ocultar_toda_ui && estado.mostrar_info;
+    let vis_info = if mostrar_info {
+        Visibility::Inherited
+    } else {
+        Visibility::Hidden
+    };
     if let Ok((mut vis, mut node)) = card_info.single_mut() {
-        *vis = if mostrar_info {
-            Visibility::Inherited
-        } else {
-            Visibility::Hidden
-        };
+        if *vis != vis_info {
+            *vis = vis_info;
+        }
         if mostrar_info {
             // Reposiciona automaticamente à direita do painel `[G]` se aberto, ou à esquerda se fechado.
-            node.left = Val::Px(if graficos.painel_visivel { 318.0 } else { 16.0 });
+            let left = Val::Px(if graficos.painel_visivel { 318.0 } else { 16.0 });
+            if node.left != left {
+                node.left = left;
+            }
         }
     }
     if !mostrar_info {
@@ -1755,8 +1826,11 @@ fn atualizar_hud_desempenho(
     mut texto_q: Query<&mut Text, With<HudDesempenhoTexto>>,
 ) {
     let visivel = !estado.ocultar_toda_ui && estado.mostrar_perf;
-    if let Ok(mut vis) = painel.single_mut() {
-        *vis = if visivel { Visibility::Inherited } else { Visibility::Hidden };
+    let vis_perf = if visivel { Visibility::Inherited } else { Visibility::Hidden };
+    if let Ok(mut vis) = painel.single_mut()
+        && *vis != vis_perf
+    {
+        *vis = vis_perf;
     }
     if !visivel || !estado.perf.texto_sujo {
         return;

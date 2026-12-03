@@ -4,10 +4,11 @@
 
 Historico completo por mes: [2026-12](./0-indice-2026-12.md) · [2026-11](./0-indice-2026-11.md) · [2026-10](./0-indice-2026-10.md)
 
-As 48 mais recentes, da mais nova para a mais antiga.
+As 49 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
+| 03/12/26 12:19 | [`TASK-RF-042`](./2026-12-03--12h19--TASK-RF-042--estudo-humano.md) | RF | Unificar parafuso eixo_catraca sem fenda e modo cenario So Chao (Antes) com diagnostico de FPS | - | concluida | aprovado |
 | 03/12/26 10:37 | [`TASK-RF-041`](./2026-12-03--10h37--TASK-RF-041--estudo-humano.md) | RF | Padrao grafico SMAA sem SSR, correcao de Feixes Volumetricos, estrutura cinza fosca, catraca acrilica e digitos 3 e 8 | - | concluida | aprovado |
 | 03/12/26 00:02 | [`TASK-RF-040`](./2026-12-03--00h02--TASK-RF-040--estudo-humano.md) | RF | Placar multi-globo colorido na lateral com destaque animado, regra de caixa coletora e contraste da mesa | - | concluida | aprovado |
 | 02/12/26 21:44 | [`TASK-RF-039`](./2026-12-02--21h44--TASK-RF-039--estudo-humano.md) | RF | Multiplicacao de globos (1 a 6 em linha reta) para estresse 240 Hz e auditoria de aleatoriedade | - | concluida | aprovado |

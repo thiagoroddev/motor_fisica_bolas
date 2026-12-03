@@ -688,7 +688,9 @@ pub(super) fn atualizar_barra_e_cards_multi_globo(
 
     let confirmadas_g0_len = super::placar_tv::bolas_confirmadas_na_caixa(estado.globo_principal()).len();
     if let Ok((mut vis, mut node)) = q_raiz.single_mut() {
-        *vis = vis_raiz;
+        if *vis != vis_raiz {
+            *vis = vis_raiz;
+        }
         // Em 1 globo, a pílula compacta fica colada (~7 px) acima do placar clássico (`bottom: 18 + 90 = 108 px`).
         let bottom_1_globo = if !placar.visivel {
             18.0
@@ -697,17 +699,31 @@ pub(super) fn atualizar_barra_e_cards_multi_globo(
         } else {
             115.0
         };
-        node.bottom = Val::Px(if modo_multi { 14.0 } else { bottom_1_globo });
+        let novo_bottom = Val::Px(if modo_multi { 14.0 } else { bottom_1_globo });
+        if node.bottom != novo_bottom {
+            node.bottom = novo_bottom;
+        }
     }
     let disp_multi = if modo_multi { Display::Flex } else { Display::None };
     for mut node in &mut q_somente_multi {
-        node.display = disp_multi;
+        if node.display != disp_multi {
+            node.display = disp_multi;
+        }
     }
     if let Ok((mut vis, mut node)) = q_faixa.single_mut() {
         let exibir_coluna = !estado.ocultar_toda_ui && (modo_multi || *progresso_painel > 0.01);
-        node.display = if exibir_coluna { Display::Flex } else { Display::None };
-        node.right = Val::Px(16.0 - (1.0 - ease_painel) * 64.0);
-        *vis = if exibir_coluna { Visibility::Inherited } else { Visibility::Hidden };
+        let novo_disp = if exibir_coluna { Display::Flex } else { Display::None };
+        let novo_right = Val::Px(16.0 - (1.0 - ease_painel) * 64.0);
+        let nova_vis = if exibir_coluna { Visibility::Inherited } else { Visibility::Hidden };
+        if node.display != novo_disp {
+            node.display = novo_disp;
+        }
+        if exibir_coluna && node.right != novo_right {
+            node.right = novo_right;
+        }
+        if *vis != nova_vis {
+            *vis = nova_vis;
+        }
     }
 
     if estado.ocultar_toda_ui || !modo_multi {

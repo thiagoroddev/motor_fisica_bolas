@@ -433,8 +433,54 @@ def preparar_agitador():
     return agitador
 
 
+def unificar_eixo_catraca(eixo):
+    """Remove as duas tampas internas da fenda central de `eixo_catraca` (metade espelhada)
+    e une os dois anéis cilíndricos em um único eixo contínuo sem divisão aparente."""
+    bm = bmesh.new()
+    bm.from_mesh(eixo.data)
+    mw = eixo.matrix_world
+    xs_neg = [(mw @ v.co).x for v in bm.verts if (mw @ v.co).x < 0.0]
+    xs_pos = [(mw @ v.co).x for v in bm.verts if (mw @ v.co).x > 0.0]
+    if not xs_neg or not xs_pos:
+        bm.free()
+        return
+    neg_max = max(xs_neg)
+    pos_min = min(xs_pos)
+    fenda = pos_min - neg_max
+    if fenda <= 0.0005:
+        bm.free()
+        return
+
+    tampas = [
+        f
+        for f in bm.faces
+        if all(abs((mw @ v.co).x - neg_max) < 0.0005 for v in f.verts)
+        or all(abs((mw @ v.co).x - pos_min) < 0.0005 for v in f.verts)
+    ]
+    if len(tampas) != 2:
+        bm.free()
+        return
+
+    bmesh.ops.delete(bm, geom=tampas, context="FACES_ONLY")
+    bm.edges.ensure_lookup_table()
+    bordas = [e for e in bm.edges if e.is_boundary]
+    if len(bordas) >= 6:
+        res = bmesh.ops.bridge_loops(bm, edges=bordas)
+        for f in res.get("faces", []):
+            f.smooth = True
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bm.to_mesh(eixo.data)
+        eixo.data.update()
+        print(
+            f"[TH-2.7] eixo_catraca unificado: fenda central de {fenda * 1000.0:.2f} mm fechada "
+            f"com {len(res.get('faces', []))} faces contínuas"
+        )
+    bm.free()
+
+
 def preparar_catraca():
     eixo = bpy.data.objects["eixo_catraca"]
+    unificar_eixo_catraca(eixo)
     eixo_pts = [eixo.matrix_world @ v.co for v in eixo.data.vertices]
     eixo_ctr = Vector(
         (

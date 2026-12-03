@@ -17,6 +17,7 @@ use bevy::{
         smaa::{Smaa, SmaaPreset},
         taa::TemporalAntiAliasing,
     },
+    camera::Hdr,
     core_pipeline::prepass::{DeferredPrepass, DepthPrepass, MotionVectorPrepass, NormalPrepass},
     input::mouse::AccumulatedMouseScroll,
     light::{FogVolume, RectLight, ShadowFilteringMethod, VolumetricFog, VolumetricLight},
@@ -37,7 +38,55 @@ use bevy::{
         view::{ColorGrading, DebandDither, Tonemapping},
     },
     ui::ScrollPosition,
+    window::{PresentMode, PrimaryWindow},
 };
+
+/// Modo de cenário ativo: estúdio completo de TV ou cena mínima original ("Só Chão" de antes do estúdio).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum ModoCenario {
+    EstudioTv,
+    SoChaoAntes,
+}
+
+impl ModoCenario {
+    pub fn alternar(self) -> Self {
+        match self {
+            Self::EstudioTv => Self::SoChaoAntes,
+            Self::SoChaoAntes => Self::EstudioTv,
+        }
+    }
+
+    pub fn rotulo(self) -> &'static str {
+        match self {
+            Self::EstudioTv => "ESTÚDIO TV",
+            Self::SoChaoAntes => "SÓ CHÃO (ANTES)",
+        }
+    }
+}
+
+/// Snapshot dos toggles gráficos salvos ao entrar em `ModoCenario::SoChaoAntes`,
+/// para restaurar o estúdio exatamente como estava ao voltar.
+#[derive(Debug, Clone)]
+struct EstadoAntesSoChao {
+    rect_lights: bool,
+    volumetric_fog: bool,
+    sombras: bool,
+    contact_shadows: bool,
+    neon_globo: bool,
+    ibl: bool,
+    cameras_tv: bool,
+    ssr: bool,
+    ssao: bool,
+    aa: ModoAA,
+    cas: bool,
+    tonemapping: ModoTonemapping,
+    bloom: bool,
+    dof: bool,
+    motion_blur: bool,
+    vignette: bool,
+    chromatic_aberration: bool,
+    deband_dither: bool,
+}
 
 /// Tema visual do estúdio (alternável em tempo real sem recarregar a cena).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -246,6 +295,9 @@ pub(super) enum PresetGrafico {
 pub(super) struct ConfigGrafica {
     pub painel_visivel: bool,
     pub mouse_sobre_painel: bool,
+    pub cenario: ModoCenario,
+    estado_antes_so_chao: Option<EstadoAntesSoChao>,
+    pub vsync: bool,
     pub tema: TemaEstudio,
     pub cor_led_primaria: CorLed,
     pub cor_led_secundaria: CorLed,
@@ -293,6 +345,9 @@ impl Default for ConfigGrafica {
         let mut c = Self {
             painel_visivel: true,
             mouse_sobre_painel: false,
+            cenario: ModoCenario::EstudioTv,
+            estado_antes_so_chao: None,
+            vsync: true,
             tema: TemaEstudio::Escuro,
             cor_led_primaria: CorLed::Ciano,
             cor_led_secundaria: CorLed::Ouro,
@@ -331,7 +386,90 @@ impl Default for ConfigGrafica {
 }
 
 impl ConfigGrafica {
+    pub fn definir_cenario(&mut self, destino: ModoCenario) {
+        if self.cenario == destino {
+            return;
+        }
+        match destino {
+            ModoCenario::SoChaoAntes => {
+                self.estado_antes_so_chao = Some(EstadoAntesSoChao {
+                    rect_lights: self.rect_lights,
+                    volumetric_fog: self.volumetric_fog,
+                    sombras: self.sombras,
+                    contact_shadows: self.contact_shadows,
+                    neon_globo: self.neon_globo,
+                    ibl: self.ibl,
+                    cameras_tv: self.cameras_tv,
+                    ssr: self.ssr,
+                    ssao: self.ssao,
+                    aa: self.aa,
+                    cas: self.cas,
+                    tonemapping: self.tonemapping,
+                    bloom: self.bloom,
+                    dof: self.dof,
+                    motion_blur: self.motion_blur,
+                    vignette: self.vignette,
+                    chromatic_aberration: self.chromatic_aberration,
+                    deband_dither: self.deband_dither,
+                });
+                self.cenario = ModoCenario::SoChaoAntes;
+                self.rect_lights = false;
+                self.volumetric_fog = false;
+                self.sombras = false;
+                self.contact_shadows = false;
+                self.neon_globo = false;
+                self.ibl = false;
+                self.cameras_tv = false;
+                self.ssr = false;
+                self.ssao = false;
+                self.ssr_antes_msaa = None;
+                self.ssao_antes_msaa = None;
+                self.aa = ModoAA::Off;
+                self.cas = false;
+                self.tonemapping = ModoTonemapping::None;
+                self.bloom = false;
+                self.dof = false;
+                self.motion_blur = false;
+                self.vignette = false;
+                self.chromatic_aberration = false;
+                self.deband_dither = false;
+            }
+            ModoCenario::EstudioTv => {
+                self.cenario = ModoCenario::EstudioTv;
+                if let Some(prev) = self.estado_antes_so_chao.take() {
+                    self.rect_lights = prev.rect_lights;
+                    self.volumetric_fog = prev.volumetric_fog;
+                    self.sombras = prev.sombras;
+                    self.contact_shadows = prev.contact_shadows;
+                    self.neon_globo = prev.neon_globo;
+                    self.ibl = prev.ibl;
+                    self.cameras_tv = prev.cameras_tv;
+                    self.ssr = prev.ssr;
+                    self.ssao = prev.ssao;
+                    self.aa = prev.aa;
+                    self.cas = prev.cas;
+                    self.tonemapping = prev.tonemapping;
+                    self.bloom = prev.bloom;
+                    self.dof = prev.dof;
+                    self.motion_blur = prev.motion_blur;
+                    self.vignette = prev.vignette;
+                    self.chromatic_aberration = prev.chromatic_aberration;
+                    self.deband_dither = prev.deband_dither;
+                }
+            }
+        }
+        self.normalizar_compatibilidade();
+        self.marcar_sujo();
+    }
+
+    pub fn alternar_cenario(&mut self) {
+        let proximo = self.cenario.alternar();
+        self.definir_cenario(proximo);
+    }
+
     pub fn aplicar_preset(&mut self, preset: PresetGrafico) {
+        self.cenario = ModoCenario::EstudioTv;
+        self.estado_antes_so_chao = None;
         match preset {
             PresetGrafico::ShowMaximo => {
                 self.rect_lights = true;
@@ -415,6 +553,9 @@ impl ConfigGrafica {
     }
 
     pub fn alternar_tema(&mut self) {
+        if self.cenario == ModoCenario::SoChaoAntes {
+            self.definir_cenario(ModoCenario::EstudioTv);
+        }
         self.tema = self.tema.alternar();
         match self.tema {
             TemaEstudio::Escuro => {
@@ -486,6 +627,25 @@ impl ConfigGrafica {
 #[derive(Component)]
 pub(super) struct CameraPrincipalSorteio;
 
+/// Raiz da cena `estudio_tv.glb` (ocultada no modo `Só Chão (Antes)` para eliminar as 156 malhas do estúdio).
+#[derive(Component)]
+pub(super) struct RaizEstudioTv;
+
+/// Plano de chão simples fosco original (`Plane3d` 10×8 m), exibido apenas no modo `Só Chão (Antes)`.
+#[derive(Component)]
+pub(super) struct PisoSimplesAntes;
+
+/// Par de `DirectionalLight` simples do modelo original pré-estúdio (`5420f2a`).
+#[derive(Component, Clone, Copy)]
+pub(super) struct LuzDirecionalAntes {
+    pub chave: bool,
+}
+
+/// Handle do cubemap HDRI do estúdio, permitindo remover `GeneratedEnvironmentMapLight`
+/// completamente da câmera quando IBL está OFF ou no modo `Só Chão`.
+#[derive(Resource, Clone)]
+pub(super) struct MapaAmbienteEstudio(pub Handle<Image>);
+
 /// Papéis das luzes cenográficas para ajuste dinâmico de tema Claro/Escuro e toggles.
 #[derive(Component, Clone, Copy, PartialEq, Eq)]
 pub(super) enum PapelLuz {
@@ -522,11 +682,15 @@ pub(super) enum PapelMaterialCena {
     NeonGloboPrimario,
     NeonGloboSecundario,
     AcrilicoCamara,
+    /// Peças de câmera PTZ e TV 3D acopladas à mesa (`cam_mesa_*` / `tv_mesa_*`), ocultas em `Só Chão`.
+    AcessorioTvCam,
 }
 
 /// Ações dos botões clicáveis no painel interativo `[G]`.
 #[derive(Component, Clone, Copy, PartialEq, Eq)]
 pub(super) enum AcaoGrafica {
+    AlternarCenario,
+    ToggleVsync,
     AlternarTema,
     Preset(PresetGrafico),
     ToggleRectLights,
@@ -849,6 +1013,8 @@ pub(super) fn montar_painel_graficos(
                 ))
                 .with_children(|lista| {
                     secao(lista, &fonte, "TEMA & PRESETS");
+                    linha_toggle(lista, &fonte, "Cenário", AcaoGrafica::AlternarCenario, 128.0);
+                    linha_toggle(lista, &fonte, "VSync (Monitor)", AcaoGrafica::ToggleVsync, 88.0);
                     linha_toggle(lista, &fonte, "Modo Estúdio", AcaoGrafica::AlternarTema, 118.0);
                     // Linha dos 3 presets rápidos
                     lista
@@ -1092,13 +1258,19 @@ pub(super) fn interagir_painel_graficos(
     q_pilulas: Query<(&Hovered, &AcaoGrafica), With<PilulaBotaoGrafico>>,
 ) {
     let mostrar = config.painel_visivel && !estado.ocultar_toda_ui;
+    let mut hover_painel = false;
     if let Ok((hov, mut vis)) = q_raiz.single_mut() {
-        *vis = if mostrar { Visibility::Inherited } else { Visibility::Hidden };
-        config.mouse_sobre_painel = mostrar && hov.get();
+        let nova_vis = if mostrar { Visibility::Inherited } else { Visibility::Hidden };
+        if *vis != nova_vis {
+            *vis = nova_vis;
+        }
+        hover_painel = mostrar && hov.get();
+    }
+    if config.mouse_sobre_painel != hover_painel {
+        config.mouse_sobre_painel = hover_painel;
     }
 
     if !mostrar {
-        config.mouse_sobre_painel = false;
         return;
     }
 
@@ -1109,13 +1281,18 @@ pub(super) fn interagir_painel_graficos(
     let clicou = mouse.just_pressed(MouseButton::Left);
     let mut acao_clicada = None;
     for (hov, &acao, mut bg) in &mut q_botoes {
-        if hov.get() {
-            bg.0 = if clicou { BOTAO_ON } else { BOTAO_HOVER };
+        let cor = if hov.get() {
             if clicou {
                 acao_clicada = Some(acao);
+                BOTAO_ON
+            } else {
+                BOTAO_HOVER
             }
         } else {
-            bg.0 = BOTAO_MINI;
+            BOTAO_MINI
+        };
+        if bg.0 != cor {
+            bg.0 = cor;
         }
     }
     if clicou && acao_clicada.is_none() {
@@ -1131,6 +1308,11 @@ pub(super) fn interagir_painel_graficos(
         return;
     };
     match acao {
+        AcaoGrafica::AlternarCenario => config.alternar_cenario(),
+        AcaoGrafica::ToggleVsync => {
+            config.vsync = !config.vsync;
+            config.marcar_sujo();
+        }
         AcaoGrafica::AlternarTema => config.alternar_tema(),
         AcaoGrafica::Preset(p) => config.aplicar_preset(p),
         AcaoGrafica::ToggleRectLights => {
@@ -1289,6 +1471,8 @@ pub(super) fn atualizar_textos_painel_graficos(
 
     for (v, mut txt) in &mut q_valores {
         **txt = match v.0 {
+            AcaoGrafica::AlternarCenario => config.cenario.rotulo().to_string(),
+            AcaoGrafica::ToggleVsync => if config.vsync { "ON (VSync)" } else { "OFF (Livre)" }.to_string(),
             AcaoGrafica::AlternarTema => config.tema.rotulo().to_string(),
             AcaoGrafica::ToggleRectLights => on_off(config.rect_lights).to_string(),
             AcaoGrafica::ToggleVolumetric => on_off(config.volumetric_fog).to_string(),
@@ -1322,6 +1506,11 @@ pub(super) fn atualizar_textos_painel_graficos(
 
     for (p, mut bg) in &mut q_pilulas {
         bg.0 = match p.0 {
+            AcaoGrafica::AlternarCenario => match config.cenario {
+                ModoCenario::EstudioTv => BOTAO_ON,
+                ModoCenario::SoChaoAntes => Color::srgb(0.14, 0.56, 0.50),
+            },
+            AcaoGrafica::ToggleVsync => if config.vsync { BOTAO_ON } else { BOTAO_CLARO },
             AcaoGrafica::AlternarTema => match config.tema {
                 TemaEstudio::Escuro => BOTAO_ON,
                 TemaEstudio::Claro => BOTAO_CLARO,
@@ -1401,6 +1590,8 @@ fn classificar_nome_malha(nome: &str) -> Option<PapelMaterialCena> {
         Some(PapelMaterialCena::NeonGloboSecundario)
     } else if nome == "camara" {
         Some(PapelMaterialCena::AcrilicoCamara)
+    } else if nome.starts_with("cam_mesa_") || nome.starts_with("tv_mesa_") {
+        Some(PapelMaterialCena::AcessorioTvCam)
     } else {
         None
     }
@@ -1468,6 +1659,7 @@ pub(super) fn aplicar_config_grafica(
     }
     config.sujo = false;
 
+    let so_chao = config.cenario == ModoCenario::SoChaoAntes;
     let escuro = config.tema == TemaEstudio::Escuro;
     let c1 = config.cor_led_primaria.linear_rgb();
     let c2 = config.cor_led_secundaria.linear_rgb();
@@ -1478,7 +1670,7 @@ pub(super) fn aplicar_config_grafica(
     // No Bevy 0.20, `PreparedMaterial` grava `OpaqueRendererMethod` apenas quando o asset é criado/modificado:
     // ao alternar Deferred <-> Forward em runtime, tocamos todos os `StandardMaterial` para forçar
     // re-extração imediata no mesmo frame antes de remover/inserir `DeferredPrepass` nas câmeras.
-    let usar_deferred = config.precisa_deferred();
+    let usar_deferred = !so_chao && config.precisa_deferred();
     if *ultimo_deferred != Some(usar_deferred) {
         *ultimo_deferred = Some(usar_deferred);
         *metodo_opaco = if usar_deferred {
@@ -1494,192 +1686,235 @@ pub(super) fn aplicar_config_grafica(
     }
 
     // 2. Ambiente e cor de fundo da sala
-    clear_color.0 = if escuro {
+    clear_color.0 = if so_chao {
+        Color::srgb(0.22, 0.24, 0.28)
+    } else if escuro {
         Color::srgb(0.015, 0.022, 0.042)
     } else {
         Color::srgb(0.46, 0.51, 0.58)
     };
-    ambient.color = if escuro {
+    ambient.color = if so_chao {
+        Color::WHITE
+    } else if escuro {
         Color::srgb(0.55, 0.70, 0.95)
     } else {
         Color::srgb(0.95, 0.96, 1.0)
     };
-    ambient.brightness = if escuro { 14.0 } else { 42.0 };
+    ambient.brightness = if so_chao {
+        80.0
+    } else if escuro {
+        14.0
+    } else {
+        42.0
+    };
 
     // 3. Configuração completa da câmera principal
     if let Ok((cam_ent, orbita)) = q_cam_principal.single() {
         let mut ec = commands.entity(cam_ent);
 
-        // Prepasses exigidos pelos recursos selecionados
-        if config.ssr || config.ssao || config.contact_shadows || config.aa == ModoAA::Taa || config.motion_blur {
-            ec.insert(DepthPrepass);
+        if so_chao {
+            // Cena mínima pré-estúdio (`5420f2a`): remove `Hdr` e toda a pilha de pós-processamento
+            // para evitar render target Rgba16Float e passagens extras de GPU.
+            ec.remove::<(
+                Hdr,
+                DepthPrepass,
+                DeferredPrepass,
+                MotionVectorPrepass,
+                NormalPrepass,
+                Fxaa,
+                Smaa,
+                TemporalAntiAliasing,
+                TemporalJitter,
+                MipBias,
+            )>();
+            ec.remove::<(
+                ContrastAdaptiveSharpening,
+                ScreenSpaceReflections,
+                ScreenSpaceAmbientOcclusion,
+                ContactShadows,
+                VolumetricFog,
+                Bloom,
+                DepthOfField,
+                MotionBlur,
+                Vignette,
+                ChromaticAberration,
+                ColorGrading,
+            )>();
+            ec.insert((Msaa::Off, Tonemapping::None, DebandDither::Disabled));
         } else {
-            ec.remove::<DepthPrepass>();
-        }
-        if config.precisa_deferred() {
-            ec.insert(DeferredPrepass);
-        } else {
-            ec.remove::<DeferredPrepass>();
-        }
-        if config.aa == ModoAA::Taa || config.motion_blur {
-            ec.insert(MotionVectorPrepass);
-        } else {
-            ec.remove::<MotionVectorPrepass>();
-        }
-        if !config.ssao {
-            ec.remove::<NormalPrepass>();
-        }
+            ec.insert(Hdr);
 
-        // Anti-Aliasing (respeitando Msaa::Off quando SSR/SSAO/TAA estão ativos)
-        let msaa = if config.precisa_msaa_off() {
-            Msaa::Off
-        } else {
-            Msaa::Sample4
-        };
-        ec.insert(msaa);
-        ec.remove::<(Fxaa, Smaa, TemporalAntiAliasing, TemporalJitter, MipBias)>();
-        match config.aa {
-            ModoAA::Off | ModoAA::Msaa4 => {}
-            ModoAA::Fxaa => {
-                ec.insert(Fxaa::default());
+            // Prepasses exigidos pelos recursos selecionados
+            if config.ssr || config.ssao || config.contact_shadows || config.aa == ModoAA::Taa || config.motion_blur {
+                ec.insert(DepthPrepass);
+            } else {
+                ec.remove::<DepthPrepass>();
             }
-            ModoAA::Smaa => {
-                ec.insert(Smaa { preset: SmaaPreset::High });
+            if config.precisa_deferred() {
+                ec.insert(DeferredPrepass);
+            } else {
+                ec.remove::<DeferredPrepass>();
             }
-            ModoAA::Taa => {
-                ec.insert(TemporalAntiAliasing::default());
+            if config.aa == ModoAA::Taa || config.motion_blur {
+                ec.insert(MotionVectorPrepass);
+            } else {
+                ec.remove::<MotionVectorPrepass>();
             }
-        }
-        ec.insert(ContrastAdaptiveSharpening {
-            enabled: config.cas,
-            sharpening_strength: 0.45,
-            denoise: true,
-        });
-
-        // SSR, SSAO, ContactShadows e VolumetricFog (calibrados para alta fidelidade e 60–110+ FPS).
-        // Recursos estocásticos (jitter volumétrico e SSAO Low) dependem de TAA para suavização temporal;
-        // sem TAA, desligamos jitter volumétrico e elevamos SSAO para Medium, evitando granulação/pixelado.
-        let taa_ativo = config.aa == ModoAA::Taa;
-        if config.ssr {
-            ec.insert(ScreenSpaceReflections {
-                min_perceptual_roughness: 0.0..0.05,
-                max_perceptual_roughness: if taa_ativo { 0.42..0.56 } else { 0.24..0.34 },
-                thickness: 0.22,
-                linear_steps: 20,
-                linear_march_exponent: 1.0,
-                bisection_steps: 3,
-                use_secant: true,
-                edge_fadeout: 0.08..0.22,
-            });
-        } else {
-            ec.remove::<ScreenSpaceReflections>();
-        }
-        if config.ssao {
-            ec.insert(ScreenSpaceAmbientOcclusion {
-                quality_level: if taa_ativo {
-                    ScreenSpaceAmbientOcclusionQualityLevel::Low
-                } else {
-                    ScreenSpaceAmbientOcclusionQualityLevel::Medium
-                },
-                constant_object_thickness: 0.16,
-                ..default()
-            });
-        } else {
-            ec.remove::<ScreenSpaceAmbientOcclusion>();
-        }
-        if config.contact_shadows {
-            ec.insert(ContactShadows {
-                linear_steps: 8,
-                thickness: 0.04,
-                length: 0.20,
-            });
-        } else {
-            ec.remove::<ContactShadows>();
-        }
-        if config.volumetric_fog {
-            ec.insert(VolumetricFog {
-                ambient_color: Color::BLACK,
-                ambient_intensity: 0.0,
-                jitter: if taa_ativo { 0.5 } else { 0.0 },
-                step_count: if taa_ativo { 28 } else { 32 },
-            });
-        } else {
-            ec.remove::<VolumetricFog>();
-        }
-
-        // Filtro de sombra, Tonemapping, DebandDither, ColorGrading
-        ec.insert(config.filtro_sombra.para_bevy());
-        ec.insert(config.tonemapping.para_bevy());
-        let sem_tonemap = config.tonemapping == ModoTonemapping::None;
-        ec.insert(if config.deband_dither && !sem_tonemap {
-            DebandDither::Enabled
-        } else {
-            DebandDither::Disabled
-        });
-
-        let mut grading = ColorGrading::default();
-        if !sem_tonemap {
-            grading.global.exposure = config.exposicao;
-            grading.global.post_saturation = config.saturacao;
-            if escuro {
-                grading.shadows.gamma = 1.04;
-                grading.highlights.gain = 1.04;
+            if !config.ssao {
+                ec.remove::<NormalPrepass>();
             }
-        }
-        ec.insert(grading);
 
-        // Bloom, DOF, MotionBlur, Vignette, ChromaticAberration
-        if config.bloom {
-            ec.insert(Bloom {
-                intensity: config.bloom_intensidade,
-                low_frequency_boost: 0.50,
-                prefilter: BloomPrefilter {
-                    threshold: if escuro { 1.10 } else { 1.35 },
-                    threshold_softness: 0.40,
-                },
-                ..default()
+            // Anti-Aliasing (respeitando Msaa::Off quando SSR/SSAO/TAA estão ativos)
+            let msaa = if config.precisa_msaa_off() {
+                Msaa::Off
+            } else {
+                Msaa::Sample4
+            };
+            ec.insert(msaa);
+            ec.remove::<(Fxaa, Smaa, TemporalAntiAliasing, TemporalJitter, MipBias)>();
+            match config.aa {
+                ModoAA::Off | ModoAA::Msaa4 => {}
+                ModoAA::Fxaa => {
+                    ec.insert(Fxaa::default());
+                }
+                ModoAA::Smaa => {
+                    ec.insert(Smaa { preset: SmaaPreset::High });
+                }
+                ModoAA::Taa => {
+                    ec.insert(TemporalAntiAliasing::default());
+                }
+            }
+            ec.insert(ContrastAdaptiveSharpening {
+                enabled: config.cas,
+                sharpening_strength: 0.45,
+                denoise: true,
             });
-        } else {
-            ec.remove::<Bloom>();
-        }
-        if config.dof {
-            ec.insert(DepthOfField {
-                mode: DepthOfFieldMode::Bokeh,
-                focal_distance: orbita.distancia.clamp(0.45, 5.0),
-                aperture_f_stops: 2.8,
-                sensor_height: 0.024,
-                max_circle_of_confusion_diameter: 18.0,
-                max_depth: 12.0,
+
+            // SSR, SSAO, ContactShadows e VolumetricFog (calibrados para alta fidelidade e 60–110+ FPS).
+            // Recursos estocásticos (jitter volumétrico e SSAO Low) dependem de TAA para suavização temporal;
+            // sem TAA, desligamos jitter volumétrico e elevamos SSAO para Medium, evitando granulação/pixelado.
+            let taa_ativo = config.aa == ModoAA::Taa;
+            if config.ssr {
+                ec.insert(ScreenSpaceReflections {
+                    min_perceptual_roughness: 0.0..0.05,
+                    max_perceptual_roughness: if taa_ativo { 0.42..0.56 } else { 0.24..0.34 },
+                    thickness: 0.22,
+                    linear_steps: 20,
+                    linear_march_exponent: 1.0,
+                    bisection_steps: 3,
+                    use_secant: true,
+                    edge_fadeout: 0.08..0.22,
+                });
+            } else {
+                ec.remove::<ScreenSpaceReflections>();
+            }
+            if config.ssao {
+                ec.insert(ScreenSpaceAmbientOcclusion {
+                    quality_level: if taa_ativo {
+                        ScreenSpaceAmbientOcclusionQualityLevel::Low
+                    } else {
+                        ScreenSpaceAmbientOcclusionQualityLevel::Medium
+                    },
+                    constant_object_thickness: 0.16,
+                    ..default()
+                });
+            } else {
+                ec.remove::<ScreenSpaceAmbientOcclusion>();
+            }
+            if config.contact_shadows {
+                ec.insert(ContactShadows {
+                    linear_steps: 8,
+                    thickness: 0.04,
+                    length: 0.20,
+                });
+            } else {
+                ec.remove::<ContactShadows>();
+            }
+            if config.volumetric_fog {
+                ec.insert(VolumetricFog {
+                    ambient_color: Color::BLACK,
+                    ambient_intensity: 0.0,
+                    jitter: if taa_ativo { 0.5 } else { 0.0 },
+                    step_count: if taa_ativo { 28 } else { 32 },
+                });
+            } else {
+                ec.remove::<VolumetricFog>();
+            }
+
+            // Filtro de sombra, Tonemapping, DebandDither, ColorGrading
+            ec.insert(config.filtro_sombra.para_bevy());
+            ec.insert(config.tonemapping.para_bevy());
+            let sem_tonemap = config.tonemapping == ModoTonemapping::None;
+            ec.insert(if config.deband_dither && !sem_tonemap {
+                DebandDither::Enabled
+            } else {
+                DebandDither::Disabled
             });
-        } else {
-            ec.remove::<DepthOfField>();
-        }
-        if config.motion_blur {
-            ec.insert(MotionBlur {
-                shutter_angle: 0.45,
-                samples: 3,
-            });
-        } else {
-            ec.remove::<MotionBlur>();
-        }
-        if config.vignette {
-            ec.insert(Vignette {
-                intensity: if escuro { 0.34 } else { 0.16 },
-                radius: 0.85,
-                smoothness: 0.45,
-                ..default()
-            });
-        } else {
-            ec.remove::<Vignette>();
-        }
-        if config.chromatic_aberration {
-            ec.insert(ChromaticAberration {
-                intensity: 0.012,
-                max_samples: 8,
-                ..default()
-            });
-        } else {
-            ec.remove::<ChromaticAberration>();
+
+            let mut grading = ColorGrading::default();
+            if !sem_tonemap {
+                grading.global.exposure = config.exposicao;
+                grading.global.post_saturation = config.saturacao;
+                if escuro {
+                    grading.shadows.gamma = 1.04;
+                    grading.highlights.gain = 1.04;
+                }
+            }
+            ec.insert(grading);
+
+            // Bloom, DOF, MotionBlur, Vignette, ChromaticAberration
+            if config.bloom {
+                ec.insert(Bloom {
+                    intensity: config.bloom_intensidade,
+                    low_frequency_boost: 0.50,
+                    prefilter: BloomPrefilter {
+                        threshold: if escuro { 1.10 } else { 1.35 },
+                        threshold_softness: 0.40,
+                    },
+                    ..default()
+                });
+            } else {
+                ec.remove::<Bloom>();
+            }
+            if config.dof {
+                ec.insert(DepthOfField {
+                    mode: DepthOfFieldMode::Bokeh,
+                    focal_distance: orbita.distancia.clamp(0.45, 5.0),
+                    aperture_f_stops: 2.8,
+                    sensor_height: 0.024,
+                    max_circle_of_confusion_diameter: 18.0,
+                    max_depth: 12.0,
+                });
+            } else {
+                ec.remove::<DepthOfField>();
+            }
+            if config.motion_blur {
+                ec.insert(MotionBlur {
+                    shutter_angle: 0.45,
+                    samples: 3,
+                });
+            } else {
+                ec.remove::<MotionBlur>();
+            }
+            if config.vignette {
+                ec.insert(Vignette {
+                    intensity: if escuro { 0.34 } else { 0.16 },
+                    radius: 0.85,
+                    smoothness: 0.45,
+                    ..default()
+                });
+            } else {
+                ec.remove::<Vignette>();
+            }
+            if config.chromatic_aberration {
+                ec.insert(ChromaticAberration {
+                    intensity: 0.012,
+                    max_samples: 8,
+                    ..default()
+                });
+            } else {
+                ec.remove::<ChromaticAberration>();
+            }
         }
     }
 
@@ -1794,14 +2029,21 @@ pub(super) fn aplicar_config_grafica(
         };
     }
 
-    // 6. Atualiza materiais do estúdio e LEDs neon do globo em 1 frame (sem recarregar GLB)
+    // 6. Atualiza materiais do estúdio, LEDs neon e visibilidade dos acessórios de câmera/TV em 1 frame
     for (papel, mat_h, mut vis) in &mut q_malhas_tema {
         if matches!(papel, PapelMaterialCena::NeonGloboPrimario | PapelMaterialCena::NeonGloboSecundario) {
-            *vis = if config.neon_globo {
+            *vis = if config.neon_globo && !so_chao {
                 Visibility::Inherited
             } else {
                 Visibility::Hidden
             };
+        } else if *papel == PapelMaterialCena::AcessorioTvCam {
+            *vis = if so_chao {
+                Visibility::Hidden
+            } else {
+                Visibility::Inherited
+            };
+            continue;
         }
         let Some(mut mat) = materiais.get_mut(&mat_h.0) else {
             continue;
@@ -1907,21 +2149,96 @@ pub(super) fn aplicar_config_grafica(
                 mat.clearcoat = if config.ssr { 0.65 } else { 0.18 };
                 mat.reflectance = if config.ssr { 0.42 } else { 0.16 };
             }
+            PapelMaterialCena::AcessorioTvCam => {}
         }
     }
 }
 
-/// Atualiza a intensidade do IBL nas duas câmeras (principal e `CAM 2`) sempre que `ConfigGrafica` muda.
-pub(super) fn sincronizar_ibl_cameras(
+/// Alterna visibilidade do estúdio completo (`estudio_tv.glb` + 11 luzes de palco + `FogVolume`)
+/// versus a cena mínima original (`Plane3d` fosco + 2 `DirectionalLight` simples).
+/// Separado de `aplicar_config_grafica` para manter baixa contagem de parâmetros ECS.
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+pub(super) fn aplicar_modo_cenario(
     config: Res<ConfigGrafica>,
-    mut q_ibl: Query<&mut GeneratedEnvironmentMapLight>,
+    mut q_janela: Query<&mut Window, With<PrimaryWindow>>,
+    mut q_estudio: Query<&mut Visibility, (With<RaizEstudioTv>, Without<PisoSimplesAntes>, Without<LuzDirecionalAntes>, Without<PapelLuz>, Without<VolumeNeblinaEstudio>)>,
+    mut q_piso_antes: Query<&mut Visibility, (With<PisoSimplesAntes>, Without<RaizEstudioTv>, Without<LuzDirecionalAntes>, Without<PapelLuz>, Without<VolumeNeblinaEstudio>)>,
+    mut q_luzes_antes: Query<(&LuzDirecionalAntes, &mut DirectionalLight, &mut Visibility), (Without<RaizEstudioTv>, Without<PisoSimplesAntes>, Without<PapelLuz>, Without<VolumeNeblinaEstudio>)>,
+    mut q_luzes_estudio: Query<(&PapelLuz, &mut Visibility), (Without<RaizEstudioTv>, Without<PisoSimplesAntes>, Without<LuzDirecionalAntes>, Without<VolumeNeblinaEstudio>)>,
+    mut q_fog_vis: Query<&mut Visibility, (With<VolumeNeblinaEstudio>, Without<RaizEstudioTv>, Without<PisoSimplesAntes>, Without<LuzDirecionalAntes>, Without<PapelLuz>)>,
+    mut ultimo_estado: Local<Option<(ModoCenario, bool, bool, bool)>>,
 ) {
-    if !config.is_changed() {
+    let estado_atual = (config.cenario, config.sombras, config.rect_lights, config.vsync);
+    if *ultimo_estado == Some(estado_atual) {
         return;
     }
-    let intensidade = if config.ibl { config.ibl_intensidade } else { 0.0 };
-    for mut ibl in &mut q_ibl {
-        ibl.intensity = intensidade;
+    *ultimo_estado = Some(estado_atual);
+
+    if let Ok(mut janela) = q_janela.single_mut() {
+        let modo = if config.vsync {
+            PresentMode::AutoVsync
+        } else {
+            PresentMode::AutoNoVsync
+        };
+        if janela.present_mode != modo {
+            janela.present_mode = modo;
+        }
+    }
+
+    let so_chao = config.cenario == ModoCenario::SoChaoAntes;
+    for mut vis in &mut q_estudio {
+        *vis = if so_chao { Visibility::Hidden } else { Visibility::Inherited };
+    }
+    for mut vis in &mut q_piso_antes {
+        *vis = if so_chao { Visibility::Inherited } else { Visibility::Hidden };
+    }
+    for (papel, mut dir, mut vis) in &mut q_luzes_antes {
+        if so_chao {
+            *vis = Visibility::Inherited;
+            dir.illuminance = if papel.chave { 9_000.0 } else { 4_000.0 };
+            dir.shadow_maps_enabled = papel.chave && config.sombras;
+        } else {
+            *vis = Visibility::Hidden;
+            dir.illuminance = 0.0;
+            dir.shadow_maps_enabled = false;
+        }
+    }
+    for (papel, mut vis) in &mut q_luzes_estudio {
+        let eh_rect = matches!(papel, PapelLuz::RectSoftboxEsq | PapelLuz::RectSoftboxDir | PapelLuz::RectTelao);
+        let ocultar = so_chao || (eh_rect && !config.rect_lights);
+        *vis = if ocultar { Visibility::Hidden } else { Visibility::Inherited };
+    }
+    for mut vis in &mut q_fog_vis {
+        *vis = if so_chao { Visibility::Hidden } else { Visibility::Inherited };
+    }
+}
+
+/// Atualiza ou remove completamente o IBL nas câmeras (`Camera3d`) para evitar leitura de cubemap
+/// quando `IBL` está desligado ou no modo `Só Chão (Antes)`.
+pub(super) fn sincronizar_ibl_cameras(
+    mut commands: Commands,
+    config: Res<ConfigGrafica>,
+    mapa: Option<Res<MapaAmbienteEstudio>>,
+    q_cams: Query<Entity, With<Camera3d>>,
+    mut ultimo: Local<Option<(bool, u32)>>,
+) {
+    let ativo = config.ibl && config.cenario == ModoCenario::EstudioTv;
+    let chave = (ativo, config.ibl_intensidade.to_bits());
+    if *ultimo == Some(chave) {
+        return;
+    }
+    *ultimo = Some(chave);
+
+    for ent in &q_cams {
+        if ativo && let Some(ref ibl_res) = mapa {
+            commands.entity(ent).insert(GeneratedEnvironmentMapLight {
+                environment_map: ibl_res.0.clone(),
+                intensity: config.ibl_intensidade,
+                ..default()
+            });
+        } else {
+            commands.entity(ent).remove::<GeneratedEnvironmentMapLight>();
+        }
     }
 }
 
@@ -2132,5 +2449,38 @@ mod tests {
         cfg.selecionar_aa(prox);
         assert_eq!(cfg.aa, ModoAA::Taa);
         assert!(cfg.ssr && cfg.ssao);
+    }
+
+    #[test]
+    fn alternar_cenario_so_chao_e_restaurar_estudio() {
+        let mut cfg = ConfigGrafica::default();
+        assert_eq!(cfg.cenario, ModoCenario::EstudioTv);
+        assert!(cfg.cameras_tv && cfg.volumetric_fog && cfg.ssao && cfg.aa == ModoAA::Smaa);
+
+        // Entrar em Só Chão (Antes) desativa todos os recursos pesados do estúdio/câmeras
+        cfg.alternar_cenario();
+        assert_eq!(cfg.cenario, ModoCenario::SoChaoAntes);
+        assert!(
+            !cfg.cameras_tv
+                && !cfg.rect_lights
+                && !cfg.volumetric_fog
+                && !cfg.sombras
+                && !cfg.contact_shadows
+                && !cfg.neon_globo
+                && !cfg.ibl
+                && !cfg.ssr
+                && !cfg.ssao
+                && !cfg.bloom
+                && !cfg.cas
+        );
+        assert_eq!(cfg.aa, ModoAA::Off);
+        assert_eq!(cfg.tonemapping, ModoTonemapping::None);
+
+        // Voltar para Estúdio TV restaura exatamente a configuração anterior
+        cfg.alternar_cenario();
+        assert_eq!(cfg.cenario, ModoCenario::EstudioTv);
+        assert!(cfg.cameras_tv && cfg.volumetric_fog && cfg.ssao && cfg.cas && cfg.bloom);
+        assert_eq!(cfg.aa, ModoAA::Smaa);
+        assert_eq!(cfg.tonemapping, ModoTonemapping::AcesFitted);
     }
 }

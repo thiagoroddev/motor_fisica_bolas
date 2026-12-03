@@ -1280,7 +1280,9 @@ pub(super) fn atualizar_barra_placar_tv(
     } else {
         Visibility::Hidden
     };
-    if let Ok(mut vis) = q_raiz.single_mut() {
+    if let Ok(mut vis) = q_raiz.single_mut()
+        && *vis != vis_raiz
+    {
         *vis = vis_raiz;
     }
 
@@ -1393,20 +1395,33 @@ pub(super) fn atualizar_barra_placar_tv(
     let f_dest = placar.animacoes[0].fator_destaque();
     if let Ok((mut node, mut bg, mut borda)) = q_destaque.single_mut() {
         if f_dest <= 0.005 {
-            node.display = Display::None;
-            node.width = Val::Px(0.0);
-            node.margin = UiRect::axes(Val::Px(0.0), Val::Px(0.0));
+            if node.display != Display::None {
+                node.display = Display::None;
+                node.width = Val::Px(0.0);
+                node.margin = UiRect::axes(Val::Px(0.0), Val::Px(0.0));
+            }
         } else {
-            node.display = Display::Flex;
-            node.width = Val::Px(70.0 * f_dest);
-            node.height = Val::Px(70.0);
-            node.margin = UiRect {
+            let w = Val::Px(70.0 * f_dest);
+            let h = Val::Px(70.0);
+            let m = UiRect {
                 left: Val::Px(4.0 * f_dest),
                 right: Val::Px(4.0 * f_dest),
                 ..default()
             };
-            bg.0 = Color::srgba(0.08, 0.17, 0.32, 0.94 * f_dest);
-            *borda = BorderColor::all(Color::srgba(0.96, 0.80, 0.44, 0.94 * f_dest));
+            let cor_bg = Color::srgba(0.08, 0.17, 0.32, 0.94 * f_dest);
+            let cor_borda = BorderColor::all(Color::srgba(0.96, 0.80, 0.44, 0.94 * f_dest));
+            if node.display != Display::Flex || node.width != w || node.height != h || node.margin != m {
+                node.display = Display::Flex;
+                node.width = w;
+                node.height = h;
+                node.margin = m;
+            }
+            if bg.0 != cor_bg {
+                bg.0 = cor_bg;
+            }
+            if *borda != cor_borda {
+                *borda = cor_borda;
+            }
         }
     }
     if let Ok((mut img, mut node)) = q_img_destaque.single_mut() {
@@ -1414,11 +1429,16 @@ pub(super) fn atualizar_barra_placar_tv(
             && let Some(num) = placar.animacoes[0].numero_destaque
         {
             let cor = estado.globo_principal().config.cor_da_bola(num);
-            img.image = placar.obter_ou_criar_sprite(num, cor, &mut imagens);
-            let tam = (62.0 * f_dest).clamp(0.0, 64.0);
-            node.width = Val::Px(tam);
-            node.height = Val::Px(tam);
-        } else {
+            let h = placar.obter_ou_criar_sprite(num, cor, &mut imagens);
+            if img.image != h {
+                img.image = h;
+            }
+            let tam = Val::Px((62.0 * f_dest).clamp(0.0, 64.0));
+            if node.width != tam || node.height != tam {
+                node.width = tam;
+                node.height = tam;
+            }
+        } else if node.width != Val::Px(0.0) || node.height != Val::Px(0.0) {
             node.width = Val::Px(0.0);
             node.height = Val::Px(0.0);
         }
@@ -1426,9 +1446,11 @@ pub(super) fn atualizar_barra_placar_tv(
 
     // Aplica escala suave de entrada (pop-in) nas bolas 2D do placar clássico ao caírem na caixa.
     for (slot, _, mut node) in &mut q_slots {
-        let tam = (56.0 * placar.animacoes[0].escala_slot(slot.indice)).clamp(16.0, 60.0);
-        node.width = Val::Px(tam);
-        node.height = Val::Px(tam);
+        let tam = Val::Px((56.0 * placar.animacoes[0].escala_slot(slot.indice)).clamp(16.0, 60.0));
+        if node.width != tam || node.height != tam {
+            node.width = tam;
+            node.height = tam;
+        }
     }
 }
 
@@ -1525,11 +1547,15 @@ pub(super) fn atualizar_monitor_pip_tv(
     for (cam_pip, mut cam, mut tf) in &mut q_cam {
         let idx = cam_pip.globo;
         let Some(inst) = estado.globos.get(idx) else {
-            cam.is_active = false;
+            if cam.is_active {
+                cam.is_active = false;
+            }
             continue;
         };
         if !cameras_ligadas {
-            cam.is_active = false;
+            if cam.is_active {
+                cam.is_active = false;
+            }
             continue;
         }
         let mon = &placar.monitores[idx];
@@ -1540,7 +1566,9 @@ pub(super) fn atualizar_monitor_pip_tv(
         } else {
             false
         };
-        cam.is_active = ativa_agora;
+        if cam.is_active != ativa_agora {
+            cam.is_active = ativa_agora;
+        }
         if ativa_agora {
             let desloc = Vec3::X * inst.deslocamento_x;
             let pivo_mundo = PIVO_CAMERA_MESA + desloc;
@@ -1595,9 +1623,15 @@ pub(super) fn atualizar_monitor_pip_tv(
     }
 
     if let Ok((mut vis, mut node, mut bg)) = q_card.single_mut() {
-        *vis = if mostrar_pip { Visibility::Inherited } else { Visibility::Hidden };
+        let vis_card = if mostrar_pip { Visibility::Inherited } else { Visibility::Hidden };
+        if *vis != vis_card {
+            *vis = vis_card;
+        }
         if mostrar_pip {
-            node.right = Val::Px(16.0 - (1.0 - entrada) * 70.0);
+            let right = Val::Px(16.0 - (1.0 - entrada) * 70.0);
+            if node.right != right {
+                node.right = right;
+            }
             bg.0 = Color::srgba(0.035, 0.072, 0.155, 0.92 * opacidade);
         }
     }
