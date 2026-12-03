@@ -19,6 +19,7 @@ use std::time::{Duration, Instant};
 
 mod audio_sorteio;
 mod graficos_ui;
+mod multi_globo;
 mod placar_tv;
 
 use bevy::{
@@ -310,11 +311,54 @@ fn carregar_cubemap_estudio_hdr(caminho: &str) -> Image {
     img
 }
 
-/// Estado do modo: o globo, o controle e o que a interpolação precisa.
+/// Uma máquina física independente de globo de sorteio (60 bolas + rotores + ciclo próprio).
+pub(super) struct InstanciaGlobo {
+    pub semente: u64,
+    pub globo: Globe,
+    pub anterior: Vec<(Vec3, Quat)>,
+    pub angulos_anteriores: (f64, f64),
+    pub deslocamento_x: f32,
+    pub concluido_registrado: bool,
+}
+
+impl InstanciaGlobo {
+    fn nova(semente: u64, rpm_calota: f64, rpm_agitador: f64, deslocamento_x: f32) -> Self {
+        let mut config = carregar_config();
+        config.bolas.semente = semente;
+        let mut globo = Globe::novo_sorteio(config, false);
+        globo.definir_rpm(rpm_calota, rpm_agitador);
+        let anterior = globo
+            .scene
+            .balls
+            .iter()
+            .map(|b| (vec3(b.kin.pos), quat(b.kin.rot)))
+            .collect();
+        let angulos_anteriores = (globo.angulo_roda(), globo.angulo_agitador());
+        Self {
+            semente,
+            globo,
+            anterior,
+            angulos_anteriores,
+            deslocamento_x,
+            concluido_registrado: false,
+        }
+    }
+}
+
+/// Assets 3D compartilhados entre todos os globos (1 malha de esfera + 60 materiais + 1 cena glTF),
+/// permitindo multiplicar até 6 globos em < 1 ms sem duplicar texturas na VRAM.
+#[derive(Resource)]
+struct RecursosVisuaisGlobo {
+    cena_globo: Handle<WorldAsset>,
+    malha_bola: Handle<Mesh>,
+    materiais_bolas: Vec<Handle<StandardMaterial>>,
+}
+
+/// Estado do modo: 1 a 6 globos independentes em linha reta, controles e auditoria de aleatoriedade.
 #[derive(Resource)]
 struct EstadoSorteio {
-    globo: Globe,
-    semente: u64,
+    pub(super) globos: Vec<InstanciaGlobo>,
+    proxima_semente: u64,
     pausado: bool,
     escala_tempo: f64,
     rpm_calota: f64,
@@ -327,24 +371,29 @@ struct EstadoSorteio {
     mostrar_perf: bool,
     /// Exibe os colisores analíticos reais em wireframe 3D (`[F8]`).
     mostrar_colisores: bool,
-    /// Pose de cada bola no começo do último passo fixo, para interpolar o desenho
-    anterior: Vec<(Vec3, Quat)>,
-    angulos_anteriores: (f64, f64),
+    /// Sinaliza que o número de globos mudou e a câmera deve reenquadrar automaticamente.
+    reframe_pendente: bool,
+    /// Auditoria cumulativa de aleatoriedade entre globos e sorteios concluídos.
+    pub(super) auditoria: multi_globo::AuditoriaAleatoriedade,
     /// Telemetria estável em janela de 0,5 s + histórico dos últimos 5 s.
     perf: MetricasPerf,
 }
 
 impl EstadoSorteio {
-    fn novo(semente: u64) -> Self {
-        let mut config = carregar_config();
-        config.bolas.semente = semente;
-        let (rpm_calota, rpm_agitador) = (config.roda_de_pas.rpm, config.agitador.rpm);
-        let globo = Globe::novo_sorteio(config, false);
-        let anterior = globo.scene.balls.iter().map(|b| (vec3(b.kin.pos), quat(b.kin.rot))).collect();
-        let angulos_anteriores = (globo.angulo_roda(), globo.angulo_agitador());
+    fn novo(semente_base: u64, qtd_inicial: usize) -> Self {
+        let config_padrao = carregar_config();
+        let (rpm_calota, rpm_agitador) = (config_padrao.roda_de_pas.rpm, config_padrao.agitador.rpm);
+        let n = qtd_inicial.clamp(1, multi_globo::MAX_GLOBOS);
+        let xs = multi_globo::posicoes_x_globos(n);
+        let mut proxima_semente = semente_base;
+        let mut globos = Vec::with_capacity(n);
+        for x in xs {
+            globos.push(InstanciaGlobo::nova(proxima_semente, rpm_calota, rpm_agitador, x));
+            proxima_semente = proxima_semente.wrapping_add(1009);
+        }
         Self {
-            globo,
-            semente,
+            globos,
+            proxima_semente,
             pausado: false,
             escala_tempo: 1.0,
             rpm_calota,
@@ -353,9 +402,87 @@ impl EstadoSorteio {
             mostrar_info: false,
             mostrar_perf: true,
             mostrar_colisores: false,
-            anterior,
-            angulos_anteriores,
+            reframe_pendente: n > 1,
+            auditoria: multi_globo::AuditoriaAleatoriedade::default(),
             perf: MetricasPerf { texto_sujo: true, ..Default::default() },
+        }
+    }
+
+    pub(super) fn globo_principal(&self) -> &Globe {
+        &self.globos[0].globo
+    }
+
+    fn alocar_semente(&mut self) -> u64 {
+        let s = self.proxima_semente;
+        self.proxima_semente = self.proxima_semente.wrapping_add(1009);
+        s
+    }
+
+    pub(super) fn alterar_quantidade_globos(&mut self, delta: isize) {
+        let atual = self.globos.len() as isize;
+        let alvo = (atual + delta).clamp(1, multi_globo::MAX_GLOBOS as isize) as usize;
+        if alvo == self.globos.len() {
+            return;
+        }
+        while self.globos.len() < alvo {
+            let semente = self.alocar_semente();
+            self.globos.push(InstanciaGlobo::nova(
+                semente,
+                self.rpm_calota,
+                self.rpm_agitador,
+                0.0,
+            ));
+        }
+        self.globos.truncate(alvo);
+        let xs = multi_globo::posicoes_x_globos(alvo);
+        for (inst, x) in self.globos.iter_mut().zip(xs) {
+            inst.deslocamento_x = x;
+        }
+        self.reframe_pendente = true;
+        self.perf.texto_sujo = true;
+    }
+
+    pub(super) fn iniciar_todos_globos(&mut self) {
+        use crate::physics::sorteio::EstadoSorteio as Fase;
+        let todos_terminados = self
+            .globos
+            .iter()
+            .all(|g| g.globo.estado() == Some(Fase::Finished));
+        if todos_terminados {
+            self.reiniciar_todos_globos();
+        }
+        for inst in &mut self.globos {
+            if let Some(ciclo) = inst.globo.ciclo.as_mut() {
+                ciclo.iniciar();
+            }
+        }
+    }
+
+    pub(super) fn reiniciar_todos_globos(&mut self) {
+        let n = self.globos.len();
+        let xs = multi_globo::posicoes_x_globos(n);
+        let (rpm_c, rpm_a) = (self.rpm_calota, self.rpm_agitador);
+        for (inst, x) in self.globos.iter_mut().zip(xs) {
+            let semente = self.proxima_semente;
+            self.proxima_semente = self.proxima_semente.wrapping_add(1009);
+            *inst = InstanciaGlobo::nova(semente, rpm_c, rpm_a, x);
+        }
+        self.perf.texto_sujo = true;
+    }
+
+    pub(super) fn disparar_globo_individual(&mut self, idx: usize) {
+        use crate::physics::sorteio::EstadoSorteio as Fase;
+        if idx >= self.globos.len() {
+            return;
+        }
+        let terminado = self.globos[idx].globo.estado() == Some(Fase::Finished);
+        if terminado {
+            let semente = self.alocar_semente();
+            let x = self.globos[idx].deslocamento_x;
+            self.globos[idx] = InstanciaGlobo::nova(semente, self.rpm_calota, self.rpm_agitador, x);
+        }
+        if let Some(ciclo) = self.globos[idx].globo.ciclo.as_mut() {
+            ciclo.iniciar();
         }
     }
 }
@@ -560,9 +687,10 @@ fn textura_bola(numero: usize, cor: [f32; 3]) -> Image {
     )
 }
 
-/// Bola desenhada: índice na cena física.
+/// Bola desenhada: índice do globo (`0..6`) e índice da bola na cena física (`0..60`).
 #[derive(Component)]
 struct BolaVisual {
+    globo: usize,
     indice: usize,
 }
 
@@ -713,12 +841,18 @@ pub fn run() {
         };
         config_grafica.marcar_sujo();
     }
-    let mut estado_inicial = EstadoSorteio::novo(2026);
+    let qtd_globos = args
+        .iter()
+        .position(|a| a == "--globos")
+        .and_then(|i| args.get(i + 1)?.parse::<usize>().ok())
+        .unwrap_or(1)
+        .clamp(1, multi_globo::MAX_GLOBOS);
+    let mut estado_inicial = EstadoSorteio::novo(2026, qtd_globos);
     estado_inicial.mostrar_colisores = mostrar_colisores;
     estado_inicial.ocultar_toda_ui = sem_hud;
     estado_inicial.mostrar_info = mostrar_info;
-    if iniciar_auto && let Some(ciclo) = estado_inicial.globo.ciclo.as_mut() {
-        ciclo.iniciar();
+    if iniciar_auto {
+        estado_inicial.iniciar_todos_globos();
     }
     let mut app = App::new();
     app.insert_resource(AudioInicialMudo(sem_audio));
@@ -770,10 +904,12 @@ pub fn run() {
                 atualizar_hud.after(teclas),
                 atualizar_hud_desempenho.after(teclas).after(atualizar_metricas_frame),
                 placar_tv::marcar_cabeca_camera_mesa,
+                placar_tv::marcar_telas_tv_mesa,
                 placar_tv::atualizar_barra_placar_tv.after(teclas),
                 placar_tv::atualizar_monitor_pip_tv
                     .after(placar_tv::atualizar_barra_placar_tv)
-                    .after(placar_tv::marcar_cabeca_camera_mesa),
+                    .after(placar_tv::marcar_cabeca_camera_mesa)
+                    .after(placar_tv::marcar_telas_tv_mesa),
                 audio_sorteio::atualizar_audio_sorteio.after(teclas),
                 capturar_e_sair,
             ),
@@ -794,6 +930,20 @@ pub fn run() {
                 graficos_ui::sincronizar_ibl_cameras.after(graficos_ui::aplicar_config_grafica),
             ),
         )
+        .add_systems(
+            Update,
+            (
+                multi_globo::marcar_podio_escalavel,
+                multi_globo::interagir_ui_multi_globo.after(teclas),
+                sincronizar_cena_multi_globo
+                    .after(teclas)
+                    .after(multi_globo::interagir_ui_multi_globo)
+                    .after(multi_globo::marcar_podio_escalavel),
+                multi_globo::atualizar_ui_multi_globo
+                    .after(teclas)
+                    .after(multi_globo::interagir_ui_multi_globo),
+            ),
+        )
         .run();
 }
 
@@ -801,6 +951,31 @@ pub fn run() {
 /// impedindo espiral da morte do `FixedUpdate` quando há um pico pontual de GPU ou SO.
 fn configurar_relogio(mut tempo_virtual: ResMut<Time<Virtual>>) {
     tempo_virtual.set_max_delta(Duration::from_secs_f32(1.0 / 30.0));
+}
+
+fn spawn_entidades_globo(
+    commands: &mut Commands,
+    recursos: &RecursosVisuaisGlobo,
+    idx: usize,
+    inst: &InstanciaGlobo,
+) {
+    commands.spawn((
+        WorldAssetRoot(recursos.cena_globo.clone()),
+        Transform::from_xyz(inst.deslocamento_x, 0.0, 0.0),
+        multi_globo::RaizGlobo3d { indice: idx },
+    ));
+    let desloc = Vec3::X * inst.deslocamento_x;
+    for (k, (pos, rot)) in inst.anterior.iter().enumerate() {
+        let Some(mat) = recursos.materiais_bolas.get(k) else {
+            continue;
+        };
+        commands.spawn((
+            Mesh3d(recursos.malha_bola.clone()),
+            MeshMaterial3d(mat.clone()),
+            Transform::from_translation(*pos + desloc).with_rotation(*rot),
+            BolaVisual { globo: idx, indice: k },
+        ));
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -815,12 +990,10 @@ fn montar_cena(
     foco: Option<Res<FocoInicial>>,
     audio_mudo: Option<Res<AudioInicialMudo>>,
 ) {
-    let centro = vec3(estado.globo.config.centro());
-
-    commands.spawn((
-        WorldAssetRoot(asset_server.load(GltfAssetLabel::Scene(0).from_asset(MODELO_GLOBO))),
-        Transform::IDENTITY,
-    ));
+    let globo0 = estado.globo_principal();
+    let centro = vec3(globo0.config.centro());
+    let cena_globo: Handle<WorldAsset> =
+        asset_server.load(GltfAssetLabel::Scene(0).from_asset(MODELO_GLOBO));
 
     // Sala compacta de estúdio/palco de TV em glTF 2.0 portátil (pódio encostado em Y = 0,000 m).
     commands.spawn((
@@ -828,38 +1001,58 @@ fn montar_cena(
         Transform::IDENTITY,
     ));
 
-    // Cores por final e seis marcações de dado em borracha natural maciça fosca-aveludada (sem verniz).
-    let raio = estado.globo.scene.balls.first().map_or(0.025, |b| b.profile.radius) as f32;
+    // Cores por final e seis marcações de dado em borracha natural maciça fosca-aveludada (compartilhadas entre 1..6 globos).
+    let raio = globo0.scene.balls.first().map_or(0.025, |b| b.profile.radius) as f32;
     let malha_bola = meshes.add(Sphere::new(raio).mesh().uv(40, 24));
-    for (k, (pos, rot)) in estado.anterior.iter().enumerate() {
+    let mut materiais_bolas = Vec::with_capacity(globo0.scene.balls.len());
+    for k in 0..globo0.scene.balls.len() {
         let final_numero = ((k + 1) % 10).to_string();
-        let cor = estado.globo.config.bolas.cores_por_final.get(&final_numero).copied().unwrap_or([0.93, 0.90, 0.82]);
+        let cor = globo0
+            .config
+            .bolas
+            .cores_por_final
+            .get(&final_numero)
+            .copied()
+            .unwrap_or([0.93, 0.90, 0.82]);
         let cor_bola = materials.add(StandardMaterial {
             base_color_texture: Some(imagens.add(textura_bola(k + 1, cor))),
             perceptual_roughness: 0.74,
             reflectance: 0.22,
             ..default()
         });
-        commands.spawn((
-            Mesh3d(malha_bola.clone()),
-            MeshMaterial3d(cor_bola),
-            Transform::from_translation(*pos).with_rotation(*rot),
-            BolaVisual { indice: k },
-        ));
+        materiais_bolas.push(cor_bola);
     }
+    let recursos = RecursosVisuaisGlobo {
+        cena_globo,
+        malha_bola,
+        materiais_bolas,
+    };
+    for (idx, inst) in estado.globos.iter().enumerate() {
+        spawn_entidades_globo(&mut commands, &recursos, idx, inst);
+    }
+    commands.insert_resource(recursos);
 
     // Iluminação completa de palco de TV controlada pelo painel `[G]` (SpotLights + VolumetricLight + RectLights + PointLights + FogVolume).
     graficos_ui::montar_luzes_estudio(&mut commands, centro);
     let cubemap_ibl = imagens.add(carregar_cubemap_estudio_hdr(ARQUIVO_ESTUDIO_IBL));
-    let (alvo, yaw, pitch, distancia) = match foco.as_deref() {
-        Some(FocoInicial { preset: 2, distancia }) => (Vec3::new(0.0, 0.80, 0.14), 1.48, 0.06, distancia.unwrap_or(0.72)),
-        Some(FocoInicial { preset: 3, distancia }) => (Vec3::new(0.0, 1.05, 0.05), 0.0, 0.04, distancia.unwrap_or(2.10)),
-        Some(FocoInicial { preset: 4, distancia }) => (Vec3::new(0.0, 1.12, -0.30), -0.26, 0.10, distancia.unwrap_or(3.85)),
-        Some(FocoInicial { distancia, .. }) => (Vec3::new(0.0, 0.98, 0.05), -0.38, 0.10, distancia.unwrap_or(2.15)),
-        None => (Vec3::new(0.0, 0.98, 0.05), -0.35, 0.10, 2.15),
+    let (alvo, yaw, pitch, distancia) = if estado.globos.len() > 1 {
+        multi_globo::enquadramento_camera_para_globos(estado.globos.len())
+    } else {
+        match foco.as_deref() {
+            Some(FocoInicial { preset: 2, distancia }) => (Vec3::new(0.0, 0.80, 0.14), 1.48, 0.06, distancia.unwrap_or(0.72)),
+            Some(FocoInicial { preset: 3, distancia }) => (Vec3::new(0.0, 1.05, 0.05), 0.0, 0.04, distancia.unwrap_or(2.10)),
+            Some(FocoInicial { preset: 4, distancia }) => (Vec3::new(0.0, 1.12, -0.30), -0.26, 0.10, distancia.unwrap_or(3.85)),
+            Some(FocoInicial { distancia, .. }) => (Vec3::new(0.0, 0.98, 0.05), -0.38, 0.10, distancia.unwrap_or(2.15)),
+            None => (Vec3::new(0.0, 0.98, 0.05), -0.35, 0.10, 2.15),
+        }
     };
+    let fov_inicial = multi_globo::fov_vertical_para_globos(estado.globos.len()).to_radians();
     commands.spawn((
         Camera3d::default(),
+        Projection::Perspective(PerspectiveProjection {
+            fov: fov_inicial,
+            ..default()
+        }),
         IsDefaultUiCamera,
         graficos_ui::CameraPrincipalSorteio,
         Hdr,
@@ -920,7 +1113,7 @@ fn montar_cena(
             .with_children(|pill| {
                 pill.spawn((
                     Text::new(
-                        "SORTEIO · STRESA   |   [ESPAÇO] Iniciar   [P] Pausa   [R] Reiniciar   ·   \
+                        "SORTEIO · STRESA   |   [ESPAÇO] Todos   [1..6] Individual   [Q/E] Globos   [P] Pausa   [R] Reiniciar   ·   \
                          [G] Gráficos   [T] Claro/Escuro   [F] FPS   [I] Info   [H] Ocultar UI",
                     ),
                     TextFont {
@@ -993,30 +1186,137 @@ fn montar_cena(
                 HudDesempenhoTexto,
             ));
         });
-    placar_tv::montar_placar_tv(&mut commands, &mut imagens, fonte_hud.clone(), cubemap_ibl, true);
+    placar_tv::montar_placar_tv(
+        &mut commands,
+        &mut imagens,
+        &mut materials,
+        fonte_hud.clone(),
+        cubemap_ibl,
+        true,
+    );
+    multi_globo::montar_ui_multi_globo(&mut commands, fonte_hud.clone());
     graficos_ui::montar_painel_graficos(&mut commands, fonte_hud, &config_grafica);
     audio_sorteio::montar_audio_sorteio(&mut commands, &asset_server, audio_mudo.is_some_and(|m| m.0));
 }
 
-/// Passo fixo de 240 Hz em 4 subpassos, com a escala de tempo da câmera lenta.
-fn passo_fixo(time: Res<Time<Fixed>>, mut estado: ResMut<EstadoSorteio>) {
-    let estado = &mut *estado;
-    estado.anterior.clear();
-    for b in &estado.globo.scene.balls {
-        estado.anterior.push((vec3(b.kin.pos), quat(b.kin.rot)));
+/// Sincroniza entidades 3D (`RaizGlobo3d` + 60 `BolaVisual`), largura do pódio e enquadramento da câmera
+/// sempre que o usuário adiciona ou remove globos (`1..=6`).
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+fn sincronizar_cena_multi_globo(
+    mut commands: Commands,
+    mut estado: ResMut<EstadoSorteio>,
+    mut config_grafica: ResMut<graficos_ui::ConfigGrafica>,
+    recursos: Option<Res<RecursosVisuaisGlobo>>,
+    mut q_raizes: Query<(Entity, &multi_globo::RaizGlobo3d, &mut Transform), (Without<multi_globo::PodioEstudioEscalavel>, Without<OrbitaGlobo>)>,
+    q_bolas: Query<(Entity, &BolaVisual)>,
+    mut q_podio: Query<&mut Transform, (With<multi_globo::PodioEstudioEscalavel>, Without<multi_globo::RaizGlobo3d>, Without<OrbitaGlobo>)>,
+    mut q_cam: Query<(&mut OrbitaGlobo, &mut Projection), With<graficos_ui::CameraPrincipalSorteio>>,
+) {
+    let Some(recursos) = recursos else {
+        return;
+    };
+    let n = estado.globos.len();
+
+    // 1. Verifica quais índices 0..n já possuem cena 3D e remove excedentes (>= n)
+    let mut presentes = [false; multi_globo::MAX_GLOBOS];
+    for (ent, raiz, mut tf) in &mut q_raizes {
+        if raiz.indice < n {
+            presentes[raiz.indice] = true;
+            tf.translation.x = estado.globos[raiz.indice].deslocamento_x;
+        } else {
+            commands.entity(ent).despawn();
+        }
     }
-    estado.angulos_anteriores = (estado.globo.angulo_roda(), estado.globo.angulo_agitador());
+    for (ent, bola) in &q_bolas {
+        if bola.globo >= n {
+            commands.entity(ent).despawn();
+        }
+    }
+
+    let mut spawnou = false;
+    for (idx, inst) in estado.globos.iter().enumerate() {
+        if !presentes[idx] {
+            spawn_entidades_globo(&mut commands, &recursos, idx, inst);
+            spawnou = true;
+        }
+    }
+    if spawnou {
+        config_grafica.sujo = true;
+    }
+
+    // 2. Alonga suavemente o pódio do estúdio em X para apoiar todos os 1..6 globos sem flutuar
+    let sx = multi_globo::escala_x_podio(n);
+    for mut tf in &mut q_podio {
+        tf.scale.x = sx;
+    }
+
+    // 3. Reenquadra câmera e FOV automaticamente quando a quantidade de globos muda
+    if estado.reframe_pendente {
+        estado.reframe_pendente = false;
+        let (alvo, yaw, pitch, distancia) = multi_globo::enquadramento_camera_para_globos(n);
+        let fov = multi_globo::fov_vertical_para_globos(n).to_radians();
+        if let Ok((mut orbita, mut proj)) = q_cam.single_mut() {
+            orbita.alvo = alvo;
+            orbita.yaw = yaw;
+            orbita.pitch = pitch;
+            orbita.distancia = distancia;
+            if let Projection::Perspective(ref mut p) = *proj {
+                p.fov = fov;
+            }
+        }
+    }
+}
+
+/// Passo fixo de 240 Hz em 4 subpassos (paralelizado via `ComputeTaskPool` para 2..6 globos).
+fn passo_fixo(time: Res<Time<Fixed>>, mut estado: ResMut<EstadoSorteio>) {
+    use crate::physics::sorteio::EstadoSorteio as Fase;
+    let estado = &mut *estado;
+    for inst in &mut estado.globos {
+        inst.anterior.clear();
+        for b in &inst.globo.scene.balls {
+            inst.anterior.push((vec3(b.kin.pos), quat(b.kin.rot)));
+        }
+        inst.angulos_anteriores = (inst.globo.angulo_roda(), inst.globo.angulo_agitador());
+    }
     if estado.pausado {
         return;
     }
-    let subpassos = estado.globo.config.simulacao.subpassos.max(1);
-    let dt = time.delta_secs_f64() * estado.escala_tempo / subpassos as f64;
+    let dt_base = time.delta_secs_f64() * estado.escala_tempo;
     let inicio = Instant::now();
-    for _ in 0..subpassos {
-        estado.globo.passo(dt);
+    if estado.globos.len() == 1 {
+        let inst = &mut estado.globos[0];
+        let subpassos = inst.globo.config.simulacao.subpassos.max(1);
+        let dt = dt_base / subpassos as f64;
+        for _ in 0..subpassos {
+            inst.globo.passo(dt);
+        }
+    } else {
+        bevy::tasks::ComputeTaskPool::get().scope(|s| {
+            for inst in &mut estado.globos {
+                s.spawn(async move {
+                    let subpassos = inst.globo.config.simulacao.subpassos.max(1);
+                    let dt = dt_base / subpassos as f64;
+                    for _ in 0..subpassos {
+                        inst.globo.passo(dt);
+                    }
+                });
+            }
+        });
     }
     let cpu_ms = inicio.elapsed().as_secs_f32() * 1e3;
     estado.perf.registrar_passo_fixo(cpu_ms);
+
+    // Registra sorteios concluídos na auditoria de aleatoriedade (1× por conclusão)
+    let mut concluidos = Vec::new();
+    for inst in &mut estado.globos {
+        if !inst.concluido_registrado && inst.globo.estado() == Some(Fase::Finished) {
+            inst.concluido_registrado = true;
+            concluidos.push(inst.globo.numeros_sorteados());
+        }
+    }
+    for nums in concluidos {
+        estado.auditoria.registrar_jogo_concluido(nums);
+    }
 }
 
 fn teclas(
@@ -1026,8 +1326,30 @@ fn teclas(
     mut audio: ResMut<audio_sorteio::EstadoAudioSorteio>,
     mut graficos: ResMut<graficos_ui::ConfigGrafica>,
 ) {
-    if keys.just_pressed(KeyCode::Space) && let Some(ciclo) = estado.globo.ciclo.as_mut() {
-        ciclo.iniciar();
+    if keys.just_pressed(KeyCode::Space) {
+        estado.iniciar_todos_globos();
+    }
+    if keys.just_pressed(KeyCode::KeyQ) {
+        estado.alterar_quantidade_globos(1);
+    }
+    if keys.just_pressed(KeyCode::KeyE) {
+        estado.alterar_quantidade_globos(-1);
+    }
+    // Teclas `1..6`: disparam/reiniciam cada globo de forma independente
+    for (idx, tecla) in [
+        KeyCode::Digit1,
+        KeyCode::Digit2,
+        KeyCode::Digit3,
+        KeyCode::Digit4,
+        KeyCode::Digit5,
+        KeyCode::Digit6,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        if keys.just_pressed(tecla) {
+            estado.disparar_globo_individual(idx);
+        }
     }
     if keys.just_pressed(KeyCode::KeyP) {
         estado.pausado = !estado.pausado;
@@ -1071,27 +1393,9 @@ fn teclas(
         estado.mostrar_colisores = !estado.mostrar_colisores;
     }
     if keys.just_pressed(KeyCode::KeyR) {
-        let (pausado, escala) = (estado.pausado, estado.escala_tempo);
-        let (rpm_calota, rpm_agitador) = (estado.rpm_calota, estado.rpm_agitador);
-        let (ocultar_toda_ui, mostrar_info, mostrar_perf, mostrar_colisores) = (
-            estado.ocultar_toda_ui,
-            estado.mostrar_info,
-            estado.mostrar_perf,
-            estado.mostrar_colisores,
-        );
-        let semente = estado.semente + 1;
-        *estado = EstadoSorteio::novo(semente);
-        estado.pausado = pausado;
-        estado.escala_tempo = escala;
-        estado.rpm_calota = rpm_calota;
-        estado.rpm_agitador = rpm_agitador;
-        estado.ocultar_toda_ui = ocultar_toda_ui;
-        estado.mostrar_info = mostrar_info;
-        estado.mostrar_perf = mostrar_perf;
-        estado.mostrar_colisores = mostrar_colisores;
-        estado.globo.definir_rpm(rpm_calota, rpm_agitador);
+        estado.reiniciar_todos_globos();
     }
-    // Ajuste fino de RPM em teclas dedicadas (liberando 1..6 para controle individual de globos na TASK-RF-039)
+    // Ajuste fino de RPM em teclas dedicadas (aplicado a todos os globos ativos)
     let mut mudou = false;
     for (tecla, calota, agitador) in [
         (KeyCode::BracketLeft, -PASSO_RPM, 0.0),
@@ -1107,23 +1411,56 @@ fn teclas(
     }
     if mudou {
         let (c, a) = (estado.rpm_calota, estado.rpm_agitador);
-        estado.globo.definir_rpm(c, a);
+        for inst in &mut estado.globos {
+            inst.globo.definir_rpm(c, a);
+        }
     }
 }
 
-/// Marca, uma vez, os nós do modelo que giram com os rotores (pelos nomes do glTF).
-fn marcar_pecas_do_modelo(mut commands: Commands, nos: Query<(Entity, &Name), Without<PecaGiratoria>>) {
+/// Sobe a cadeia `ChildOf` até encontrar o ancestral `RaizGlobo3d`, identificando a qual globo
+/// (`0..6`) pertence qualquer sub-malha carregada de `globo_stresa_th.glb`.
+fn encontrar_globo_id(
+    mut ent: Entity,
+    pais: &Query<&ChildOf>,
+    raizes: &Query<&multi_globo::RaizGlobo3d>,
+) -> Option<usize> {
+    for _ in 0..16 {
+        if let Ok(r) = raizes.get(ent) {
+            return Some(r.indice);
+        }
+        let Ok(p) = pais.get(ent) else {
+            return None;
+        };
+        ent = p.parent();
+    }
+    None
+}
+
+/// Marca, uma vez, os nós de cada globo que giram com os rotores (pelos nomes do glTF + `GloboId`).
+fn marcar_pecas_do_modelo(
+    mut commands: Commands,
+    nos: Query<(Entity, &Name), Without<PecaGiratoria>>,
+    pais: Query<&ChildOf>,
+    raizes: Query<&multi_globo::RaizGlobo3d>,
+) {
     for (entidade, nome) in &nos {
         let peca = match nome.as_str() {
             "roda_de_pas" => PecaGiratoria::Calota,
             "agitador" => PecaGiratoria::Agitador,
             _ => continue,
         };
-        commands.entity(entidade).insert(peca);
+        if let Some(id) = encontrar_globo_id(entidade, &pais, &raizes) {
+            commands.entity(entidade).insert((peca, multi_globo::GloboId(id)));
+        }
     }
 }
 
-fn marcar_pecas_moveis(mut commands: Commands, nos: Query<(Entity, &Name, &Transform), Without<PecaMovel>>) {
+fn marcar_pecas_moveis(
+    mut commands: Commands,
+    nos: Query<(Entity, &Name, &Transform), Without<PecaMovel>>,
+    pais: Query<&ChildOf>,
+    raizes: Query<&multi_globo::RaizGlobo3d>,
+) {
     for (entidade, nome, transform) in &nos {
         let tipo = match nome.as_str() {
             "travas" => TipoPecaMovel::Travas,
@@ -1131,22 +1468,35 @@ fn marcar_pecas_moveis(mut commands: Commands, nos: Query<(Entity, &Name, &Trans
             "pino_trava" => TipoPecaMovel::PinoTrava,
             _ => continue,
         };
-        commands.entity(entidade).insert(PecaMovel { origem: transform.translation, tipo });
+        if let Some(id) = encontrar_globo_id(entidade, &pais, &raizes) {
+            commands.entity(entidade).insert((
+                PecaMovel { origem: transform.translation, tipo },
+                multi_globo::GloboId(id),
+            ));
+        }
     }
 }
 
-fn mover_pecas(estado: Res<EstadoSorteio>, mut pecas: Query<(&PecaMovel, &mut Transform)>) {
-    for (peca, mut transform) in &mut pecas {
+fn mover_pecas(
+    estado: Res<EstadoSorteio>,
+    mut pecas: Query<(&PecaMovel, &multi_globo::GloboId, &mut Transform)>,
+) {
+    for (peca, gid, mut transform) in &mut pecas {
+        let Some(inst) = estado.globos.get(gid.0) else {
+            continue;
+        };
         match peca.tipo {
             TipoPecaMovel::Travas => {
-                let deslocamento = if estado.globo.travas_abertas() { -0.08 } else { 0.0 };
+                let deslocamento = if inst.globo.travas_abertas() { -0.08 } else { 0.0 };
                 transform.translation = peca.origem + Vec3::Z * deslocamento;
             }
             TipoPecaMovel::CatracaRotativa => {
-                transform.rotation = Quat::from_rotation_x(estado.globo.angulo_catraca() as f32);
+                transform.rotation = Quat::from_rotation_x(inst.globo.angulo_catraca() as f32);
             }
             TipoPecaMovel::PinoTrava => {
-                let frac = (estado.globo.deslocamento_pino_trava() / estado.globo.config.captura.calha.curso_pino_m).clamp(-1.0, 0.0);
+                let frac = (inst.globo.deslocamento_pino_trava()
+                    / inst.globo.config.captura.calha.curso_pino_m)
+                    .clamp(-1.0, 0.0);
                 transform.translation = peca.origem + Vec3::Y * (frac as f32 * 0.020);
             }
         }
@@ -1173,36 +1523,54 @@ fn interpolar_angulo(anterior: f64, atual: f64, alfa: f64) -> f32 {
     (anterior + delta * alfa) as f32
 }
 
-fn girar_pecas(time: Res<Time<Fixed>>, estado: Res<EstadoSorteio>, mut pecas: Query<(&PecaGiratoria, &mut Transform)>) {
+fn girar_pecas(
+    time: Res<Time<Fixed>>,
+    estado: Res<EstadoSorteio>,
+    mut pecas: Query<(&PecaGiratoria, &multi_globo::GloboId, &mut Transform)>,
+) {
     let alfa = time.overstep_fraction_f64();
-    let calota = interpolar_angulo(estado.angulos_anteriores.0, estado.globo.angulo_roda(), alfa);
-    let agitador = interpolar_angulo(estado.angulos_anteriores.1, estado.globo.angulo_agitador(), alfa);
-    for (peca, mut transform) in &mut pecas {
+    for (peca, gid, mut transform) in &mut pecas {
+        let Some(inst) = estado.globos.get(gid.0) else {
+            continue;
+        };
         let angulo = match peca {
-            PecaGiratoria::Calota => calota,
-            PecaGiratoria::Agitador => agitador,
+            PecaGiratoria::Calota => {
+                interpolar_angulo(inst.angulos_anteriores.0, inst.globo.angulo_roda(), alfa)
+            }
+            PecaGiratoria::Agitador => {
+                interpolar_angulo(inst.angulos_anteriores.1, inst.globo.angulo_agitador(), alfa)
+            }
         };
         transform.rotation = Quat::from_rotation_z(angulo);
     }
 }
 
-fn desenhar_bolas(time: Res<Time<Fixed>>, estado: Res<EstadoSorteio>, mut bolas: Query<(&BolaVisual, &mut Transform)>) {
+fn desenhar_bolas(
+    time: Res<Time<Fixed>>,
+    estado: Res<EstadoSorteio>,
+    mut bolas: Query<(&BolaVisual, &mut Transform)>,
+) {
     let alfa = time.overstep_fraction_f64() as f32;
     for (bola, mut transform) in &mut bolas {
-        let (Some(b), Some((pos0, rot0))) = (estado.globo.scene.balls.get(bola.indice), estado.anterior.get(bola.indice)) else {
+        let Some(inst) = estado.globos.get(bola.globo) else {
             continue;
         };
-        transform.translation = pos0.lerp(vec3(b.kin.pos), alfa);
+        let (Some(b), Some((pos0, rot0))) = (inst.globo.scene.balls.get(bola.indice), inst.anterior.get(bola.indice)) else {
+            continue;
+        };
+        transform.translation = pos0.lerp(vec3(b.kin.pos), alfa) + Vec3::X * inst.deslocamento_x;
         transform.rotation = rot0.slerp(quat(b.kin.rot), alfa);
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn orbitar_camera(
     time: Res<Time>,
     keys: Res<ButtonInput<KeyCode>>,
     mouse: Res<ButtonInput<MouseButton>>,
     movimento: Res<AccumulatedMouseMotion>,
     roda: Res<AccumulatedMouseScroll>,
+    estado: Res<EstadoSorteio>,
     graficos: Res<graficos_ui::ConfigGrafica>,
     mut cameras: Query<(&mut OrbitaGlobo, &mut Transform)>,
 ) {
@@ -1231,10 +1599,15 @@ fn orbitar_camera(
         orbita.distancia = 2.10;
     }
     if keys.just_pressed(KeyCode::F4) {
-        orbita.alvo = Vec3::new(0.0, 1.12, -0.30);
-        orbita.yaw = -0.26;
-        orbita.pitch = 0.10;
-        orbita.distancia = 3.85;
+        let (alvo, yaw, pitch, dist) = if estado.globos.len() > 1 {
+            multi_globo::enquadramento_camera_para_globos(estado.globos.len())
+        } else {
+            (Vec3::new(0.0, 1.12, -0.30), -0.26, 0.10, 3.85)
+        };
+        orbita.alvo = alvo;
+        orbita.yaw = yaw;
+        orbita.pitch = pitch;
+        orbita.distancia = dist;
     }
 
     // Órbita com botão direito do mouse ou teclas A/D
@@ -1272,18 +1645,18 @@ fn orbitar_camera(
     }
 
     if roda.delta.y != 0.0 && !graficos.mouse_sobre_painel {
-        orbita.distancia = (orbita.distancia * (1.0 - 0.1 * roda.delta.y)).clamp(0.40, 4.90);
+        orbita.distancia = (orbita.distancia * (1.0 - 0.1 * roda.delta.y)).clamp(0.40, 5.65);
     }
     let direcao = Vec3::new(
         orbita.yaw.sin() * orbita.pitch.cos(),
         orbita.pitch.sin(),
         orbita.yaw.cos() * orbita.pitch.cos(),
     );
-    // Mantém a câmera dentro do estúdio compacto (raio útil 4,90 m, piso -0,20 m, teto 4,10 m).
+    // Mantém a câmera dentro do estúdio compacto (raio útil 5,65 m dentro da parede de 6,10 m).
     let mut pos = orbita.alvo + direcao * orbita.distancia;
     let raio_xz = pos.x.hypot(pos.z);
-    if raio_xz > 4.90 {
-        let escala = 4.90 / raio_xz;
+    if raio_xz > 5.65 {
+        let escala = 5.65 / raio_xz;
         pos.x *= escala;
         pos.z *= escala;
     }
@@ -1329,7 +1702,8 @@ fn atualizar_hud(
     let Ok(mut texto) = txt_info.single_mut() else {
         return;
     };
-    let t = estado.globo.telemetria();
+    let globo0 = estado.globo_principal();
+    let t = globo0.telemetria();
     let passo_ms = 1e3 / FIXED_HZ;
     let velocidade = if estado.pausado {
         "pausado".to_string()
@@ -1338,25 +1712,27 @@ fn atualizar_hud(
     } else {
         "tempo real".to_string()
     };
+    let total_bolas: usize = estado.globos.iter().map(|g| g.globo.scene.balls.len()).sum();
     **texto = format!(
         "INFO TÉCNICA & ATALHOS [I]\n\
-         Estado: {} ({velocidade}) · Semente {}\n\
+         Globos: {} / {} ({total_bolas} bolas) · Estado G1: {} ({velocidade})\n\
          Rotores: roda {:.0} rpm · hastes {:.0} rpm  ([ / ] e ; / ')\n\
-         Bolas: {} · acima centro: {:.0}% · energia: {:.3} J\n\
+         G1 acima centro: {:.0}% · energia: {:.3} J · semente {}\n\
          Física: {:.2} / {:.2} ms · Áudio: {}  ([M] mudo · [-/+] vol)\n\n\
          ATALHOS RÁPIDOS\n\
-         [ESPAÇO] Iniciar · [P] Pausa · [C] Lenta · [R] Reiniciar\n\
-         [H] Ocultar TODA UI · [G] Gráficos · [T] Claro/Escuro\n\
-         [F] FPS · [B] Placar · [V] Prévia CAM 2 · [F8] Colisores\n\
-         [F1] 3/4 · [F2] Catraca · [F3] Frontal · [F4] Palco\n\
+         [Q/E] +/- Globos · [1..6] Iniciar G1..G6 · [ESPAÇO] Todos\n\
+         [P] Pausa · [C] Lenta · [R] Reiniciar · [H] Ocultar UI\n\
+         [G] Gráficos · [T] Claro/Escuro · [F] FPS · [B] Placar · [V] CAM 2\n\
+         [F1] 3/4 · [F2] Catraca · [F3] Frontal · [F4] Palco · [F8] Colisores\n\
          Mouse Dir / A-D: Órbita · Meio / Setas: Pan · Roda: Zoom",
-        estado.globo.estado().map_or("aguardando", |e| e.rotulo()),
-        estado.semente,
+        estado.globos.len(),
+        multi_globo::MAX_GLOBOS,
+        globo0.estado().map_or("aguardando", |e| e.rotulo()),
         estado.rpm_calota,
         estado.rpm_agitador,
-        estado.globo.scene.balls.len(),
         100.0 * t.fracao_acima_do_centro,
         t.energia_cinetica_j,
+        estado.globos[0].semente,
         estado.perf.cpu_media_ms,
         passo_ms,
         audio.ctrl.rotulo_hud(),
@@ -1381,17 +1757,30 @@ fn atualizar_hud_desempenho(
     };
 
     let passo_ms = 1e3 / FIXED_HZ as f32;
-    let subpassos = estado.globo.config.simulacao.subpassos.max(1);
-    let stats = estado.globo.scene.last_stats;
-    let ilhas_ativas = stats.ilhas.saturating_sub(stats.ilhas_dormindo);
+    let subpassos = estado.globo_principal().config.simulacao.subpassos.max(1);
+    let total_bolas: usize = estado.globos.iter().map(|g| g.globo.scene.balls.len()).sum();
+    let pares_contato: usize = estado
+        .globos
+        .iter()
+        .map(|g| g.globo.scene.last_stats.pares_em_contato)
+        .sum();
+    let ilhas_ativas: usize = estado
+        .globos
+        .iter()
+        .map(|g| {
+            let s = g.globo.scene.last_stats;
+            s.ilhas.saturating_sub(s.ilhas_dormindo)
+        })
+        .sum();
     let p = &estado.perf;
 
     **texto = format!(
-        "DESEMPENHO [F]\n\
+        "DESEMPENHO [F]  ({}× globo · {total_bolas} bolas)\n\
          FPS: {:3.0}   |   1% low: {:3.0}   |   mín 5s: {:3.0}\n\
          Frame: {:4.1} ms  (pior 5s: {:4.1} ms)\n\
          Física: {:4.2} / {:.2} ms  ({:.0} Hz × {} sub)\n\
-         Contatos: {} pares · {} ilhas  |  {:.0} rpm",
+         Contatos: {pares_contato} pares · {ilhas_ativas} ilhas  |  {:.0} rpm",
+        estado.globos.len(),
         p.fps,
         p.fps_1pct_low,
         if p.fps_min_5s.is_finite() { p.fps_min_5s } else { 0.0 },
@@ -1401,9 +1790,7 @@ fn atualizar_hud_desempenho(
         passo_ms,
         FIXED_HZ,
         subpassos,
-        stats.pares_em_contato,
-        ilhas_ativas,
-        estado.globo.rpm_atual_roda(),
+        estado.globo_principal().rpm_atual_roda(),
     );
 }
 
@@ -1418,29 +1805,32 @@ fn desenhar_colisores(estado: Res<EstadoSorteio>, mut gizmos: Gizmos) {
         (4, 5), (5, 7), (7, 6), (6, 4),
         (0, 4), (1, 5), (2, 6), (3, 7),
     ];
-    for (idx_rotor, rotor) in estado.globo.scene.fronteiras.rotores.iter().enumerate() {
-        let cor = match idx_rotor {
-            0 => Color::srgb(0.0, 0.85, 1.0),   // roda_de_pas traseiras (ciano)
-            1 => Color::srgb(0.15, 1.0, 0.25),  // agitador: hastes + pedestal + pás (verde)
-            2 => Color::srgb(1.0, 0.55, 0.05),  // estrutura zig-zag/bandeja (laranja)
-            3 => Color::srgb(1.0, 0.15, 0.85),  // catraca rotativa (magenta)
-            4 => Color::srgb(1.0, 0.92, 0.10),  // calha em V (amarelo)
-            _ => Color::srgb(1.0, 0.20, 0.20),  // pino trava (vermelho)
-        };
-        let rot_r = rotor.rotacao(0.0);
-        for forma in &rotor.formas {
-            let centro = vec3(rotor.origem + rot_r.mul_vec3(forma.center));
-            let rot = quat(rot_r.mul_quat(forma.rotation));
-            let meias = vec3(forma.half_extents) + Vec3::splat(forma.rounding as f32);
-            let mut cantos = [Vec3::ZERO; 8];
-            for (i, canto) in cantos.iter_mut().enumerate() {
-                let sx = if (i & 1) == 0 { -1.0 } else { 1.0 };
-                let sy = if (i & 2) == 0 { -1.0 } else { 1.0 };
-                let sz = if (i & 4) == 0 { -1.0 } else { 1.0 };
-                *canto = centro + rot * Vec3::new(sx * meias.x, sy * meias.y, sz * meias.z);
-            }
-            for (a, b) in ARESTAS {
-                gizmos.line(cantos[a], cantos[b], cor);
+    for inst in &estado.globos {
+        let desloc = Vec3::X * inst.deslocamento_x;
+        for (idx_rotor, rotor) in inst.globo.scene.fronteiras.rotores.iter().enumerate() {
+            let cor = match idx_rotor {
+                0 => Color::srgb(0.0, 0.85, 1.0),   // roda_de_pas traseiras (ciano)
+                1 => Color::srgb(0.15, 1.0, 0.25),  // agitador: hastes + pedestal + pás (verde)
+                2 => Color::srgb(1.0, 0.55, 0.05),  // estrutura zig-zag/bandeja (laranja)
+                3 => Color::srgb(1.0, 0.15, 0.85),  // catraca rotativa (magenta)
+                4 => Color::srgb(1.0, 0.92, 0.10),  // calha em V (amarelo)
+                _ => Color::srgb(1.0, 0.20, 0.20),  // pino trava (vermelho)
+            };
+            let rot_r = rotor.rotacao(0.0);
+            for forma in &rotor.formas {
+                let centro = vec3(rotor.origem + rot_r.mul_vec3(forma.center)) + desloc;
+                let rot = quat(rot_r.mul_quat(forma.rotation));
+                let meias = vec3(forma.half_extents) + Vec3::splat(forma.rounding as f32);
+                let mut cantos = [Vec3::ZERO; 8];
+                for (i, canto) in cantos.iter_mut().enumerate() {
+                    let sx = if (i & 1) == 0 { -1.0 } else { 1.0 };
+                    let sy = if (i & 2) == 0 { -1.0 } else { 1.0 };
+                    let sz = if (i & 4) == 0 { -1.0 } else { 1.0 };
+                    *canto = centro + rot * Vec3::new(sx * meias.x, sy * meias.y, sz * meias.z);
+                }
+                for (a, b) in ARESTAS {
+                    gizmos.line(cantos[a], cantos[b], cor);
+                }
             }
         }
     }

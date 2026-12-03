@@ -1,0 +1,217 @@
+{
+  "id": "TASK-RF-039",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Multiplicacao de globos (1 a 6 em linha reta) para estresse 240 Hz e auditoria de aleatoriedade",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "G"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "RF-7",
+  "requisitos": [
+    "RF-7"
+  ],
+  "sem_requisito_motivo": null,
+  "criada_em": "02/12/26 18:57",
+  "iniciada_em": "02/12/26 20:05",
+  "commit_base": "4e557be68f095e21132232bf3defcafe01b94778",
+  "concluida_em": "02/12/26 21:44",
+  "plano": {
+    "muda": [
+      "src/sorteio/multi_globo.rs - novo modulo ECS/UI para 1 a 6 globos em linha reta (posicoes simetricas, escala X do podio, enquadramento/FOV, auditoria de aleatoriedade, pilula inicial compacta colada acima do placar 'Quantidade de Globos Aumentar [Q] : Diminuir [E]' com Display::None nos controles extras em 1 globo e expansao completa com cards G1..G6 em 2..6 globos)",
+      "src/sorteio/mod.rs - refatora EstadoSorteio para Vec<InstanciaGlobo> (1..=6) com sementes distintas, reuso de malha/materiais das 60 bolas, execucao paralela a 240 Hz via ComputeTaskPool::get().scope, marcacao com GloboId, atalhos Q (+globo)/E (-globo) e 1..6, registro de marcar_telas_tv_mesa e flag CLI --globos",
+      "src/sorteio/placar_tv.rs - cria 6 cameras secundarias RenderTarget::Image + 6 materiais de TV 3D individuais (tv_mesa_tela), gira cada cam_mesa_cabeca em coordenadas locais do seu globo, intercala 60/30 FPS e rodizio ocioso, e oculta placar classico + HUD CAM 2 quando ha 2..6 globos",
+      "src/sorteio/audio_sorteio.rs - le estado.globo_principal() para manter trilha e SFX estaveis em modo 1..6 globos",
+      "src/sorteio/graficos_ui.rs - sincroniza DeferredPrepass/Tonemapping em todas as 1..6 cameras CameraCatracaPip, vincula tv_mesa_led_base a cor LED primaria personalizavel e ajusta margem inferior do painel [G] para 134 px",
+      "ferramentas/blender/gerar_estudio_tv.py - remove a mini camera fixa do estudio_tv.glb (agora pertence a cada globo)",
+      "ferramentas/blender/preparar_globo_th.py - incorpora a mini camera PTZ (cam_mesa_cabeca), modela a TV broadcast 3D em relevo na frente do pedestal (tv_mesa_tela 16:10 UV-mapeada + moldura chanfrada + LED) e aplica acrilico_calha + bordas lapidadas na calha/catraca mantendo a cupula do globo cristalina",
+      "assets/sorteio/estudio_tv.glb - reexportado sem a mini camera fixa no mundo",
+      "assets/sorteio/globo_stresa_th.glb - reexportado com mini camera PTZ, TV frontal 3D e acrilico legivel na calha/catraca",
+      "assets/sorteio/* - tolera backups .blend locais nao rastreados sem altera-los"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Posicoes horizontais dos 1 a 6 globos ficam simetricas em linha reta e cabem inteiras no enquadramento do estudio com podio alargado",
+        "teste": "src/sorteio/multi_globo.rs > posicoes_simetricas_para_1_a_6_globos_em_linha_reta"
+      },
+      {
+        "texto": "Auditoria de aleatoriedade mede dezenas unicas, cobertura do universo (1..60), divergencia percentual e pares de jogos identicos",
+        "teste": "src/sorteio/multi_globo.rs > auditoria_aleatoriedade_mede_divergencia_e_jogos_identicos"
+      },
+      {
+        "texto": "6 globos simultaneos (360 bolas a 240 Hz) rodam em paralelo via ComputeTaskPool mantendo passo fisico < 4,17 ms e ~60 FPS com resultados independentes por globo",
+        "teste": "nao se aplica: medido ao vivo em --release (multi-v2-6globos.png: 60 FPS, fisica 2,93 / 4,17 ms, 6/6 dezenas unicas 100% divergentes)"
+      }
+    ],
+    "pedido_original": "Ainda vou permitir multiplicar a caixa de sorteio, para virar teste de estresse, e verificar capacidade de aleatoriedade dos sorteios, com botoes na tela e teclas de atalho para fazer aparecer mais e iniciar o sorteio de cada uma de forma independente ou ao mesmo tempo, maximo de 6 pq precisa caber na tela tudo ao mesmo tempo em linha reta uma ao lado da outra",
+    "solucao_sugerida": "Multiplicacao de 1 a 6 globos de sorteio em linha reta na mesma tela com botoes e atalhos para adicionar/remover, iniciar cada globo individualmente ou todos ao mesmo tempo, e verificar desempenho sob estresse e aleatoriedade.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Executar os 6 globos sequencialmente em uma unica thread no FixedUpdate",
+        "pegaria_o_caso": "Funcionaria funcionalmente, mas 6 x 1,5 ms = ~9 ms/passo excederia o orcamento de 4,17 ms a 240 Hz causando camera lenta involutaria",
+        "custo": "Perda de tempo real a 240 Hz em 6 globos"
+      },
+      {
+        "pratica": "Instancias independentes em Vec<InstanciaGlobo> paralelizadas via bevy::tasks::ComputeTaskPool::get().scope compartilhando 1 malha + 60 materiais de bola",
+        "pegaria_o_caso": "Mantem 6 globos (360 bolas) em 2,93 ms/passo (< 4,17 ms) a 60 FPS reais, sem nenhuma crate nova e sem tocar em src/physics/",
+        "custo": "Baixo; 100% idiomatico em Bevy ECS"
+      }
+    ],
+    "problema_canonico": "Parallel Multi-Instance Physics Stress Benchmark & Empirical RNG Divergence Inspector",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar: paralelizar os globos via ComputeTaskPool e alongar o podio em X evita tanto gargalo de CPU quanto globos flutuando fora do podio circular",
+      "o_que_preocupa": "Limites antigos da camera (raio 4,90 m) impediam enquadrar 6 globos inteiros lado a lado; ampliado com seguranca para 5,65 m (parede em 6,10 m) com FOV progressivo 45-54 graus",
+      "o_que_existe_pronto_80_porcento": "Globe autocontido em src/physics/globe.rs e ComputeTaskPool nativo do Bevy 0.20"
+    },
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "Bevy ComputeTaskPool::scope para simulacao paralela de ilhas/cenas independentes",
+        "Instanciamento compartilhado de Handles<Mesh>/<StandardMaterial> em Bevy ECS"
+      ],
+      "motivo_descarte": "Rayon externo foi descartado porque o proprio Bevy ja fornece ComputeTaskPool nativo zero-dependencia",
+      "o_que_resta_construir": "Modulo multi_globo.rs com geometria em linha, deck interativo G1..G6 e auditoria de aleatoriedade"
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "Solver continuo Globe 100% autocontido e ComputeTaskPool nativo do Bevy",
+      "custo_estimado": "Zero",
+      "dependencias_ou_infra": "Nenhuma nova dependencia externa",
+      "tempo_substituido": "Semanas caso a fisica tivesse estado global ou precisasse reescrever o solver"
+    },
+    "impacto": "Camada de apresentacao/orquestracao do modo --sorteio (src/sorteio/multi_globo.rs, mod.rs, placar_tv.rs, audio_sorteio.rs, graficos_ui.rs). Zero alteracao em src/physics/.",
+    "riscos": [
+      "Sobreposicao de pecas animadas entre globos diferentes: mitigada marcando cada peca com GloboId(idx) subindo a hierarquia ChildOf ate RaizGlobo3d",
+      "Sobrecarga de GPU/VRAM ao multiplicar globos: mitigada compartilhando 1 Handle<Mesh> e 60 Handle<StandardMaterial> entre todos os globos"
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram multiplicar o globo de 1 a 6 em linha reta na mesma tela com botoes/atalhos independentes e simultaneos, teste de estresse e verificacao de aleatoriedade; criei o modulo isolado multi_globo.rs e paralelizei o passo_fixo em mod.rs sem adicionar crates externas nem alterar src/physics/.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": null,
+      "roteiro": null,
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 10.60s",
+      "executado_em": "02/12/26 21:26",
+      "commit_execucao": "4e557be68f095e21132232bf3defcafe01b94778",
+      "arvore_hash": "bf79a50e5729432674a9a2ba6647b99d23eec341",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-039-tipos-1796257596275.log",
+      "chave_cache": "c442acfcaeb511641f6401fdbf8d1cabb4a3afda07e233d4512d38a4aeb714b9",
+      "digest_insumos": "bf79a50e5729432674a9a2ba6647b99d23eec341",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 2.06s",
+      "executado_em": "02/12/26 21:26",
+      "commit_execucao": "4e557be68f095e21132232bf3defcafe01b94778",
+      "arvore_hash": "bf79a50e5729432674a9a2ba6647b99d23eec341",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-039-lint-1796257600564.log",
+      "chave_cache": "6c6c9fe57e168642c29ee586330ffd1cf1523cfd0d57e15d53c0a78fbf002f35",
+      "digest_insumos": "bf79a50e5729432674a9a2ba6647b99d23eec341",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 211 tests\ntest biomecanica::flight::tests::aerodinamica_aplica_arrasto_e_magnus_com_decaimento ... ok\ntest biomecanica::flight::tests::reinicio_restaura_rig_e_voo_aerodinamico ... ok\n... [212 linhas omitidas] ...\n   Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `test` profile [optimized + debuginfo] target(s) in 48.23s\n     Running unittests src/main.rs (../../repo-outros-ubuntu/Engines/bevy/target/debug/deps/sala_bolas-9e633eae2d5ab0a0)",
+      "executado_em": "02/12/26 21:27",
+      "commit_execucao": "4e557be68f095e21132232bf3defcafe01b94778",
+      "arvore_hash": "bf79a50e5729432674a9a2ba6647b99d23eec341",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-039-testes-1796257678223.log",
+      "chave_cache": "9d96f4c79b315371b6bf5a6cd5ca56b774c461ccc1fce12d539c8540562a4937",
+      "digest_insumos": "bf79a50e5729432674a9a2ba6647b99d23eec341",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 31.84s",
+      "executado_em": "02/12/26 21:28",
+      "commit_execucao": "4e557be68f095e21132232bf3defcafe01b94778",
+      "arvore_hash": "bf79a50e5729432674a9a2ba6647b99d23eec341",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-039-build-1796257712519.log",
+      "chave_cache": "939064643dde8cb1494a4cdb3cd57d96666fcc895c0a88e137708aceea1f6513",
+      "digest_insumos": "bf79a50e5729432674a9a2ba6647b99d23eec341",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Validado visualmente pelo mantenedor em --release (1x e 6x globos, TVs 3D individuais, mini-cameras PTZ por mesa, UI compacta Aumentar[Q]/Diminuir[E] colada ao placar e acrilico da calha/catraca)",
+      "executado_em": "02/12/26 21:44",
+      "commit_execucao": "4e557be68f095e21132232bf3defcafe01b94778",
+      "arvore_hash": "bf79a50e5729432674a9a2ba6647b99d23eec341",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "02/12/26 21:44",
+  "validacao_motivo": "Validado visualmente pelo mantenedor em --release (1x e 6x globos, TVs 3D individuais, mini-cameras PTZ por mesa, UI compacta Aumentar[Q]/Diminuir[E] colada ao placar e acrilico da calha/catraca)",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-02--21h44--TASK-RF-039--estudo-humano.md",
+  "memoria_operacional": {
+    "resultado": "Modo multi-globo (1 a 6 globos em linha reta, 360 bolas a 240 Hz em paralelo via ComputeTaskPool) entregue com mini-camera PTZ e TV broadcast 3D individual por mesa (RenderTarget::Image ao vivo), acrilico de calha/catraca com leitura geometrica aprimorada, UI inicial compacta colada ao placar (Aumentar [Q] : Diminuir [E]) e auditoria de aleatoriedade ao vivo.",
+    "aprendizados": [
+      "No pipeline Deferred do Bevy 0.20, todas as cameras RenderTarget::Image precisam receber DepthPrepass+DeferredPrepass; usar iteracao (for pip_ent in &q_cam_pip) em vez de single() evita cameras secundarias renderizarem so geometria transparente.",
+      "Em Bevy UI FlexBox, ocultar elementos opcionais com Display::None (e nao apenas Visibility::Hidden) evita espaco fantasma no layout.",
+      "Intercalar subcameras TV ativas (60 FPS ate 2 globos, 30 FPS em 3..6 capturas simultaneas e rodizio ocioso) mantem 50-60 FPS mesmo com 6 TVs 3D ao vivo + pilha grafica completa."
+    ],
+    "limites_conhecidos": [
+      "Com 2..6 globos, o monitor HUD CAM 2 da lateral direita e o placar unico ficam ocultos porque cada mesa passa a exibir seu proprio close-up na TV 3D frontal e o deck inferior mostra os resultados de G1..G6."
+    ]
+  }
+}

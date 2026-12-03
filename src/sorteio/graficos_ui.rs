@@ -772,7 +772,7 @@ pub(super) fn montar_painel_graficos(
                 position_type: PositionType::Absolute,
                 left: Val::Px(16.0),
                 top: Val::Px(64.0),
-                bottom: Val::Px(124.0),
+                bottom: Val::Px(134.0),
                 width: Val::Px(286.0),
                 flex_direction: FlexDirection::Column,
                 border_radius: BorderRadius::all(Val::Px(12.0)),
@@ -1374,6 +1374,7 @@ fn classificar_nome_malha(nome: &str) -> Option<PapelMaterialCena> {
         || nome == "globo_neon_emenda"
         || nome == "globo_neon_mesa_frente"
         || nome == "globo_neon_vitrine_base"
+        || nome == "tv_mesa_led_base"
     {
         Some(PapelMaterialCena::NeonGloboPrimario)
     } else if nome == "globo_neon_tubos_topo"
@@ -1669,8 +1670,8 @@ pub(super) fn aplicar_config_grafica(
         }
     }
 
-    // 4. Sincroniza `CAM 2` PiP com o método opaco (Deferred/Forward) e tonemapping
-    if let Ok(pip_ent) = q_cam_pip.single() {
+    // 4. Sincroniza todas as 1..6 câmeras de TV/`CAM 2` com o método opaco (Deferred/Forward) e tonemapping
+    for pip_ent in &q_cam_pip {
         let mut ep = commands.entity(pip_ent);
         ep.insert(config.tonemapping.para_bevy());
         ep.insert(if config.tonemapping == ModoTonemapping::None {

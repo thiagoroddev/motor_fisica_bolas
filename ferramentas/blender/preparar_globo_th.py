@@ -148,22 +148,31 @@ PERFIS_PBR_ESTUDIO = {
         "Coat Roughness": 0.025,
     },
     "acrilico_das_pecas": {
-        "Base Color": (0.91, 0.965, 1.0, 1.0),
+        "Base Color": (0.85, 0.94, 1.0, 1.0),
         "Metallic": 0.0,
-        "Roughness": 0.055,
-        "Alpha": 0.14,
+        "Roughness": 0.065,
+        "Alpha": 0.24,
         "IOR": 1.49,
         "Coat Weight": 1.0,
         "Coat Roughness": 0.03,
     },
-    "bordas_do_acrilico": {
-        "Base Color": (0.86, 0.95, 1.0, 1.0),
+    "acrilico_calha": {
+        "Base Color": (0.78, 0.91, 1.0, 1.0),
         "Metallic": 0.0,
-        "Roughness": 0.08,
-        "Alpha": 0.34,
+        "Roughness": 0.075,
+        "Alpha": 0.30,
         "IOR": 1.49,
         "Coat Weight": 1.0,
-        "Coat Roughness": 0.035,
+        "Coat Roughness": 0.025,
+    },
+    "bordas_do_acrilico": {
+        "Base Color": (0.88, 0.96, 1.0, 1.0),
+        "Metallic": 0.0,
+        "Roughness": 0.14,
+        "Alpha": 0.58,
+        "IOR": 1.49,
+        "Coat Weight": 0.90,
+        "Coat Roughness": 0.04,
     },
     "pedestal": {
         "Base Color": (0.008, 0.038, 0.145, 1.0),
@@ -187,6 +196,12 @@ PERFIS_PBR_ESTUDIO = {
 
 
 def corrigir_materiais():
+    # Garante a existência do material dedicado `acrilico_calha` (leitura geométrica nítida na calha/catraca,
+    # preservando a transparência cristalina de `acrilico` na cúpula do globo).
+    if "acrilico_calha" not in bpy.data.materials:
+        mat_calha = bpy.data.materials.new(name="acrilico_calha")
+        mat_calha.use_nodes = True
+
     # Aplica perfis PBR calibrados de estúdio claro e garante Roughness válido em [0, 1].
     for m in bpy.data.materials:
         if m.node_tree and (p := m.node_tree.nodes.get("Principled BSDF")):
@@ -203,6 +218,33 @@ def corrigir_materiais():
             if (m.name.startswith("acrilico") or m.name == "bordas_do_acrilico") and hasattr(m, "blend_method"):
                 m.blend_method = "BLEND"
     print(f"[TH-2.8.1] perfis PBR de estúdio aplicados ({len(PERFIS_PBR_ESTUDIO)} materiais)")
+
+    # Aplica `acrilico_calha` + realce de bordas cortadas (`bordas_do_acrilico`) na calha e na placa lateral
+    # da catraca para tornar sua geometria imediatamente legível sem ofuscar o interior do globo.
+    mat_calha = bpy.data.materials["acrilico_calha"]
+    mat_borda = bpy.data.materials["bordas_do_acrilico"]
+    for nome_peca in ("caixa-coletara-principal", "placa-lateral"):
+        obj = bpy.data.objects.get(nome_peca)
+        if not obj or obj.type != "MESH":
+            continue
+        obj.data.materials.clear()
+        obj.data.materials.append(mat_calha)
+        obj.data.materials.append(mat_borda)
+        mw = obj.matrix_world
+        qtd_bordas = 0
+        for poly in obj.data.polygons:
+            verts_w = [mw @ obj.data.vertices[vi].co for vi in poly.vertices]
+            arestas = [
+                (verts_w[i] - verts_w[(i + 1) % len(verts_w)]).length
+                for i in range(len(verts_w))
+            ]
+            # Faces finas de espessura de chapa acrílica (< 9 mm) ganham o acabamento lapidado mais visível.
+            if arestas and min(arestas) < 0.009:
+                poly.material_index = 1
+                qtd_bordas += 1
+            else:
+                poly.material_index = 0
+        print(f"[TH-2.8.1] {nome_peca}: acrilico_calha + {qtd_bordas} faces de borda lapidada aplicadas")
 
     # Limpa slot vazio (None) em camara
     cam = bpy.data.objects["camara"]
@@ -655,7 +697,12 @@ def auditar_geometria():
         < 5e-4
     ]
     assert len(faces_topo_ped) == 0, f"pedestal ainda possui {len(faces_topo_ped)} faces coplanares em z=0,678"
-    print("[AUDITORIA] Anti-z-fighting OK: motor_externo (tampas únicas) e pedestal/mesa (sem plano coplanar em z=0,678)")
+    assert bpy.data.objects.get("cam_mesa_cabeca") is not None, "nó articulado cam_mesa_cabeca ausente no globo"
+    tela_tv = bpy.data.objects.get("tv_mesa_tela")
+    assert tela_tv is not None and tela_tv.type == "MESH" and len(tela_tv.data.uv_layers) > 0, (
+        "tela da TV frontal (`tv_mesa_tela`) ausente ou sem mapa UV"
+    )
+    print("[AUDITORIA] Anti-z-fighting + mini câmera PTZ + TV frontal UV OK")
 
 
 def renderizar_conferencia(pasta):
@@ -772,6 +819,204 @@ def adicionar_leds_neon_acrilico():
     print("[TH-2.7] 7 frisos LED neon adicionados ao acrílico e base do globo")
 
 
+def adicionar_mini_camera_mesa():
+    """Adiciona a mini câmera broadcast PTZ sobre o tampo da mesa (`cam_mesa_*`).
+
+    Vive dentro de `globo_stresa_th.glb` para que cada instância no modo multi-globo (1..6) possua
+    sua própria câmera posicionada corretamente e com cabeça articulada (`cam_mesa_cabeca`) girando
+    em coordenadas locais daquele globo.
+    """
+    def criar_mat(nome, cor_rgb, metallic=0.0, roughness=0.35, coat=0.0, coat_roughness=0.1, emissive=None, emission_strength=0.0):
+        mat = bpy.data.materials.new(name=nome)
+        mat.use_nodes = True
+        bsdf = mat.node_tree.nodes["Principled BSDF"]
+        bsdf.inputs["Base Color"].default_value = (*cor_rgb, 1.0)
+        bsdf.inputs["Metallic"].default_value = metallic
+        bsdf.inputs["Roughness"].default_value = roughness
+        if "Coat Weight" in bsdf.inputs:
+            bsdf.inputs["Coat Weight"].default_value = coat
+            bsdf.inputs["Coat Roughness"].default_value = coat_roughness
+        if emissive is not None and "Emission Color" in bsdf.inputs:
+            bsdf.inputs["Emission Color"].default_value = (*emissive, 1.0)
+            bsdf.inputs["Emission Strength"].default_value = emission_strength
+        return mat
+
+    m_truss = criar_mat("cam_mesa_haste_mat", (0.72, 0.75, 0.80), metallic=0.92, roughness=0.22)
+    m_champanhe = criar_mat("cam_mesa_champanhe", (0.86, 0.74, 0.50), metallic=0.90, roughness=0.20)
+    m_corpo = criar_mat("cam_mesa_corpo_mat", (0.06, 0.075, 0.11), metallic=0.80, roughness=0.28)
+    m_vidro = criar_mat("cam_mesa_vidro", (0.04, 0.06, 0.11), metallic=0.15, roughness=0.06, coat=1.0, coat_roughness=0.03)
+    m_tally = criar_mat("cam_mesa_tally_led", (1.0, 0.12, 0.10), roughness=0.15, emissive=(1.0, 0.10, 0.08), emission_strength=4.0)
+
+    def suavizar(obj):
+        for p in obj.data.polygons:
+            p.use_smooth = True
+
+    # Coordenadas em Z-up do Blender (X_bl = X_jogo, Y_bl = -Z_jogo, Z_bl = Y_jogo)
+    z_mesa = 0.6930
+    cam_x = 0.235
+    cam_y_bl = -0.300
+    cam_z_bl = z_mesa + 0.072  # 0.765 m (pivô PTZ da cabeça)
+    alvo_calha_bl = Vector((0.001, -0.300, 0.736))
+    pos_cam_bl = Vector((cam_x, cam_y_bl, cam_z_bl))
+    dir_cam = (alvo_calha_bl - pos_cam_bl).normalized()
+    # +Y local no Blender vira -Z no glTF Y-up (convenção exata de Transform::looking_at no Bevy)
+    rot_cabeca_padrao = dir_cam.to_track_quat("Y", "Z").to_euler()
+
+    # Base circular rente ao tampo + haste vertical + pivô esférico
+    bpy.ops.mesh.primitive_cylinder_add(vertices=28, radius=0.028, depth=0.008, location=(cam_x, cam_y_bl, z_mesa + 0.004))
+    base = bpy.context.active_object
+    base.name = "cam_mesa_base"
+    base.data.materials.append(m_truss)
+    suavizar(base)
+
+    bpy.ops.mesh.primitive_cylinder_add(vertices=18, radius=0.007, depth=0.058, location=(cam_x, cam_y_bl, z_mesa + 0.036))
+    haste = bpy.context.active_object
+    haste.name = "cam_mesa_haste"
+    haste.data.materials.append(m_truss)
+    suavizar(haste)
+
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, radius=0.011, location=(cam_x, cam_y_bl, z_mesa + 0.062))
+    junta = bpy.context.active_object
+    junta.name = "cam_mesa_pivo"
+    junta.data.materials.append(m_champanhe)
+    suavizar(junta)
+
+    # Nó articulado pai da cabeça (`cam_mesa_cabeca`)
+    cabeca = bpy.data.objects.new("cam_mesa_cabeca", None)
+    bpy.context.collection.objects.link(cabeca)
+    cabeca.location = pos_cam_bl
+    cabeca.rotation_euler = rot_cabeca_padrao
+
+    def anexar(obj):
+        obj.parent = cabeca
+
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, 0.0, 0.0))
+    corpo = bpy.context.active_object
+    corpo.name = "cam_mesa_corpo"
+    corpo.scale = (0.044, 0.066, 0.042)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    corpo.data.materials.append(m_corpo)
+    anexar(corpo)
+
+    bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.017, depth=0.026, location=(0.0, 0.044, 0.0), rotation=(math.pi * 0.5, 0.0, 0.0))
+    barril = bpy.context.active_object
+    barril.name = "cam_mesa_lente_barril"
+    barril.data.materials.append(m_corpo)
+    suavizar(barril)
+    anexar(barril)
+
+    bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.0185, depth=0.005, location=(0.0, 0.048, 0.0), rotation=(math.pi * 0.5, 0.0, 0.0))
+    anel = bpy.context.active_object
+    anel.name = "cam_mesa_anel_foco"
+    anel.data.materials.append(m_champanhe)
+    suavizar(anel)
+    anexar(anel)
+
+    bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.014, depth=0.004, location=(0.0, 0.056, 0.0), rotation=(math.pi * 0.5, 0.0, 0.0))
+    vidro = bpy.context.active_object
+    vidro.name = "cam_mesa_vidro"
+    vidro.data.materials.append(m_vidro)
+    suavizar(vidro)
+    anexar(vidro)
+
+    bpy.ops.mesh.primitive_cylinder_add(vertices=14, radius=0.0045, depth=0.007, location=(0.0, 0.0, 0.0245))
+    tally = bpy.context.active_object
+    tally.name = "cam_mesa_tally"
+    tally.data.materials.append(m_tally)
+    suavizar(tally)
+    anexar(tally)
+    print("[TASK-RF-039] mini câmera PTZ (`cam_mesa_cabeca`) incorporada ao globo")
+
+
+def adicionar_tv_frontal_mesa():
+    """Modela um monitor/TV broadcast em relevo na face frontal azul do pedestal, logo abaixo
+    da caixa coletora zig-zag, com tela 16:10 UV-mapeada (`tv_mesa_tela`) para o RenderTarget da câmera.
+    """
+    def criar_mat(nome, cor_rgb, metallic=0.0, roughness=0.35, coat=0.0, coat_roughness=0.1):
+        mat = bpy.data.materials.new(name=nome)
+        mat.use_nodes = True
+        bsdf = mat.node_tree.nodes["Principled BSDF"]
+        bsdf.inputs["Base Color"].default_value = (*cor_rgb, 1.0)
+        bsdf.inputs["Metallic"].default_value = metallic
+        bsdf.inputs["Roughness"].default_value = roughness
+        if "Coat Weight" in bsdf.inputs:
+            bsdf.inputs["Coat Weight"].default_value = coat
+            bsdf.inputs["Coat Roughness"].default_value = coat_roughness
+        return mat
+
+    m_suporte = criar_mat("tv_mesa_suporte_mat", (0.03, 0.035, 0.05), metallic=0.82, roughness=0.36)
+    m_moldura = criar_mat("tv_mesa_moldura_mat", (0.045, 0.055, 0.08), metallic=0.78, roughness=0.22, coat=0.55, coat_roughness=0.08)
+    m_friso = criar_mat("tv_mesa_friso_mat", (0.84, 0.74, 0.52), metallic=0.92, roughness=0.18)
+    m_tela_padrao = criar_mat("tv_mesa_tela_mat", (0.03, 0.05, 0.10), metallic=0.0, roughness=0.12)
+    m_led = bpy.data.materials.get("globo_neon_primario") or m_friso
+
+    # Face frontal do pedestal está em Y_bl = -0.330; caixa zig-zag termina em Z_bl = 0.393.
+    # TV fica centralizada em X = 0.0, Z_bl = 0.205 (altura 0.338 m -> Z ∈ [0.036, 0.374]).
+    z_centro = 0.205
+    larg_ext = 0.556
+    alt_ext = 0.338
+    y_pedestal = -0.330
+
+    # 1. Suporte/pescoço traseiro encaixado na frente do pedestal (dá volume/sombra de TV montada)
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, y_pedestal - 0.011, z_centro))
+    suporte = bpy.context.active_object
+    suporte.name = "tv_mesa_suporte"
+    suporte.scale = (0.470, 0.022, 0.258)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    suporte.data.materials.append(m_suporte)
+
+    # 2. Carcaça principal da TV em relevo (protuberância até Y_bl = -0.379) com chanfro sutil nas bordas
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, y_pedestal - 0.035, z_centro))
+    moldura = bpy.context.active_object
+    moldura.name = "tv_mesa_moldura"
+    moldura.scale = (larg_ext, 0.028, alt_ext)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    bm = bmesh.new()
+    bm.from_mesh(moldura.data)
+    bmesh.ops.bevel(bm, geom=list(bm.edges), offset=0.0045, segments=2, affect="EDGES", clamp_overlap=True)
+    bm.to_mesh(moldura.data)
+    bm.free()
+    moldura.data.update()
+    moldura.data.materials.append(m_moldura)
+
+    # 3. Frisos metálicos finos superior e inferior + filete LED neon na base da moldura
+    y_friso = y_pedestal - 0.049
+    for nome_f, dz, esp_z, mat_f in (
+        ("tv_mesa_friso_topo", alt_ext * 0.5 - 0.003, 0.005, m_friso),
+        ("tv_mesa_friso_base", -alt_ext * 0.5 + 0.003, 0.005, m_friso),
+        ("tv_mesa_led_base", -alt_ext * 0.5 - 0.002, 0.0045, m_led),
+    ):
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, y_friso, z_centro + dz))
+        f_obj = bpy.context.active_object
+        f_obj.name = nome_f
+        f_obj.scale = (larg_ext - 0.016, 0.006, esp_z)
+        bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+        f_obj.data.materials.append(mat_f)
+
+    # 4. Tela plana 16:10 (`0.512 × 0.320 m`) com UVs exatos voltados para -Y_bl (+Z_bevy = frente)
+    tela_w = 0.512
+    tela_h = 0.320
+    y_tela = y_pedestal - 0.0505  # 1,5 mm à frente da carcaça (-0.379) para zero z-fighting
+    mesh_tela = bpy.data.meshes.new("tv_mesa_tela_mesh")
+    bm = bmesh.new()
+    v_bl = bm.verts.new((-tela_w * 0.5, y_tela, z_centro - tela_h * 0.5))
+    v_br = bm.verts.new((tela_w * 0.5, y_tela, z_centro - tela_h * 0.5))
+    v_tr = bm.verts.new((tela_w * 0.5, y_tela, z_centro + tela_h * 0.5))
+    v_tl = bm.verts.new((-tela_w * 0.5, y_tela, z_centro + tela_h * 0.5))
+    face = bm.faces.new((v_bl, v_br, v_tr, v_tl))
+    uv_layer = bm.loops.layers.uv.new("UVMap")
+    uvs = ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))
+    for loop, uv in zip(face.loops, uvs):
+        loop[uv_layer].uv = uv
+    bm.normal_update()
+    bm.to_mesh(mesh_tela)
+    bm.free()
+    tela = bpy.data.objects.new("tv_mesa_tela", mesh_tela)
+    bpy.context.collection.objects.link(tela)
+    tela.data.materials.append(m_tela_padrao)
+    print(f"[TASK-RF-039] TV broadcast frontal modelada (tela {tela_w:.3f}×{tela_h:.3f} m em Y_bl={y_tela:.4f})")
+
+
 def main():
     entrada, saida, render_dir = argumentos()
     bpy.ops.wm.open_mainfile(filepath=entrada)
@@ -783,8 +1028,10 @@ def main():
     preparar_catraca()
     preparar_demais_nos()
     sanear_malhas_zfighting()
-    auditar_geometria()
     adicionar_leds_neon_acrilico()
+    adicionar_mini_camera_mesa()
+    adicionar_tv_frontal_mesa()
+    auditar_geometria()
 
     bpy.ops.export_scene.gltf(
         filepath=saida,

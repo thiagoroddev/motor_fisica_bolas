@@ -202,8 +202,8 @@ pub(super) fn atualizar_audio_sorteio(
     mut audio: ResMut<EstadoAudioSorteio>,
     mut trilha_q: Query<&mut AudioSink, With<TrilhaFundoSorteio>>,
 ) {
-    let fase = estado.globo.estado();
-    let total_sorteadas = estado.globo.numeros_sorteados().len();
+    let fase = estado.globo_principal().estado();
+    let total_sorteadas = estado.globo_principal().numeros_sorteados().len();
     let eventos = audio.ctrl.atualizar(fase, total_sorteadas, time_real.delta_secs());
 
     if let Ok(mut sink) = trilha_q.single_mut() {

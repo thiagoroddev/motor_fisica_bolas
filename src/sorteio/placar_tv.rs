@@ -18,16 +18,21 @@ use bevy::{
     render::render_resource::{Extent3d, TextureDimension, TextureFormat, TextureUsages},
 };
 
-use crate::physics::globe::Lugar;
+use crate::physics::globe::{Globe, Lugar};
 use crate::physics::sorteio::EstadoSorteio as FaseSorteio;
+
+use super::multi_globo::{GloboId, MAX_GLOBOS, RaizGlobo3d};
 
 /// Quantidade oficial de dezenas exibidas na barra inferior.
 const TOTAL_SLOTS: usize = 6;
 /// Resolução dos sprites 2D procedurais das bolas (alta nitidez).
 const TAMANHO_SPRITE: u32 = 160;
-/// Resolução do RenderTarget da `CAM 2` (PiP 16:10 leve para manter 110–120 FPS).
+/// Resolução do RenderTarget principal `CAM 2` / TV do G1 (PiP 16:10).
 const PIP_LARGURA: u32 = 480;
 const PIP_ALTURA: u32 = 300;
+/// Resolução leve das TVs 3D dos globos adicionais `G2..G6` (16:10, 0,4 ms por câmera).
+const TV_EXTRA_LARGURA: u32 = 320;
+const TV_EXTRA_ALTURA: u32 = 200;
 
 /// Pivô PTZ da cabeça articulada da mini câmera 3D sobre o tampo da mesa (`cam_mesa_cabeca`).
 pub(super) const PIVO_CAMERA_MESA: Vec3 = Vec3::new(0.235, 0.765, 0.300);
@@ -175,12 +180,14 @@ impl EstadoMonitorPip {
     }
 }
 
-/// Recursos e cache de sprites 2D + textura RenderTarget da `CAM 2`.
+/// Recursos e cache de sprites 2D + texturas/materiais RenderTarget das 1..6 TVs frontais e `CAM 2`.
 #[derive(Resource)]
 pub(super) struct EstadoPlacarTv {
     pub visivel: bool,
     pub preview_camera: bool,
-    pub monitor_pip: EstadoMonitorPip,
+    pub monitores: [EstadoMonitorPip; MAX_GLOBOS],
+    materiais_tv: [Handle<StandardMaterial>; MAX_GLOBOS],
+    rodizio_frame: usize,
     slots_vazios: [Handle<Image>; TOTAL_SLOTS],
     sprites_bolas: HashMap<usize, Handle<Image>>,
     ultimo_snapshot_sorteadas: Vec<usize>,
@@ -188,13 +195,19 @@ pub(super) struct EstadoPlacarTv {
     ultimo_pausado: bool,
 }
 
-/// Marca a câmera secundária 3D posicionada na mini câmera da mesa (Render-to-Texture PiP).
+/// Marca a câmera secundária 3D posicionada na mini câmera da mesa do globo `globo` (Render-to-Texture).
 #[derive(Component)]
-pub(super) struct CameraCatracaPip;
+pub(super) struct CameraCatracaPip {
+    pub globo: usize,
+}
 
-/// Marca o nó articulado `cam_mesa_cabeca` em `estudio_tv.glb` para girar fisicamente com a `CAM 2`.
+/// Marca o nó articulado `cam_mesa_cabeca` em `globo_stresa_th.glb` para girar fisicamente com a câmera.
 #[derive(Component)]
 pub(super) struct CabecaCameraMesa;
+
+/// Marca a malha `tv_mesa_tela` já vinculada ao `StandardMaterial` RenderTarget do seu globo.
+#[derive(Component)]
+pub(super) struct TelaTvMesa;
 
 #[derive(Component)]
 pub(super) struct RaizPlacarTv;
@@ -262,11 +275,11 @@ pub(super) fn formatar_ordem_crescente(sorteadas: &[usize]) -> String {
     format!("ORDEM CRESCENTE   ·   {}", partes.join("  ·  "))
 }
 
-/// Cria a textura GPU `RenderTarget::Image` usada pela `CAM 2` (PiP 480×300).
-fn criar_textura_pip() -> Image {
+/// Cria uma textura GPU `RenderTarget::Image` usada pela `CAM 2` e pelas TVs frontais das mesas.
+fn criar_textura_pip(largura: u32, altura: u32) -> Image {
     let tamanho = Extent3d {
-        width: PIP_LARGURA,
-        height: PIP_ALTURA,
+        width: largura,
+        height: altura,
         depth_or_array_layers: 1,
     };
     let mut img = Image::new_fill(
@@ -429,45 +442,66 @@ pub(super) fn textura_esfera_placar(numero: usize, cor: [f32; 3]) -> Image {
     )
 }
 
-/// Monta o placar televisivo (barra inferior fixa + monitor `CAM 2` PiP + câmera secundária 3D).
+/// Monta o placar televisivo (barra inferior fixa + monitor `CAM 2` PiP + 1..6 câmeras/TVs das mesas).
 pub(super) fn montar_placar_tv(
     commands: &mut Commands,
     imagens: &mut Assets<Image>,
+    materiais: &mut Assets<StandardMaterial>,
     fonte: Handle<Font>,
     cubemap_ibl: Handle<Image>,
     visivel_inicial: bool,
 ) {
     let slots_vazios = std::array::from_fn(|i| imagens.add(textura_slot_vazio(i + 1)));
-    let textura_pip = imagens.add(criar_textura_pip());
+    let texturas_tv: [Handle<Image>; MAX_GLOBOS] = std::array::from_fn(|i| {
+        if i == 0 {
+            imagens.add(criar_textura_pip(PIP_LARGURA, PIP_ALTURA))
+        } else {
+            imagens.add(criar_textura_pip(TV_EXTRA_LARGURA, TV_EXTRA_ALTURA))
+        }
+    });
+    let materiais_tv: [Handle<StandardMaterial>; MAX_GLOBOS] = std::array::from_fn(|i| {
+        materiais.add(StandardMaterial {
+            // Compensa levemente a compressão do ACES Fitted da câmera principal sem disparar Bloom (> 1,10).
+            base_color: Color::linear_rgb(1.16, 1.16, 1.16),
+            base_color_texture: Some(texturas_tv[i].clone()),
+            unlit: true,
+            ..default()
+        })
+    });
+    let textura_pip = texturas_tv[0].clone();
 
-    // 0. CÂMERA SECUNDÁRIA 3D NA MINI CÂMERA DA MESA (Render-to-Texture PiP, inativa fora da captura)
+    // 0. ATÉ 6 CÂMERAS SECUNDÁRIAS 3D NAS MINI CÂMERAS DAS MESAS (Render-to-Texture individual por globo).
+    // Cada câmera fica ativa a 60 FPS durante captura/preview ou em rodízio leve (1 ociosa/frame)
+    // para que todas as TVs frontais exibam imagem ao vivo sem derrubar o frame rate.
     let dir_inicial = (ALVO_CATRACA_PIP - PIVO_CAMERA_MESA).normalize_or(Vec3::NEG_X);
     let pos_lente_inicial = PIVO_CAMERA_MESA + dir_inicial * AVANCO_LENTE_PIP_M;
-    commands.spawn((
-        Camera3d::default(),
-        Camera {
-            order: -1,
-            is_active: false,
-            ..default()
-        },
-        RenderTarget::Image(textura_pip.clone().into()),
-        Projection::Perspective(PerspectiveProjection {
-            fov: 32.0_f32.to_radians(),
-            near: 0.015,
-            far: 14.0,
-            ..default()
-        }),
-        bevy::camera::Hdr,
-        bevy::render::view::Tonemapping::AcesFitted,
-        Msaa::Off,
-        GeneratedEnvironmentMapLight {
-            environment_map: cubemap_ibl,
-            intensity: 400.0,
-            ..default()
-        },
-        Transform::from_translation(pos_lente_inicial).looking_at(ALVO_CATRACA_PIP, Vec3::Y),
-        CameraCatracaPip,
-    ));
+    for (idx, tex_tv) in texturas_tv.iter().enumerate() {
+        commands.spawn((
+            Camera3d::default(),
+            Camera {
+                order: -(idx as isize) - 1,
+                is_active: false,
+                ..default()
+            },
+            RenderTarget::Image(tex_tv.clone().into()),
+            Projection::Perspective(PerspectiveProjection {
+                fov: 32.0_f32.to_radians(),
+                near: 0.015,
+                far: 14.0,
+                ..default()
+            }),
+            bevy::camera::Hdr,
+            bevy::render::view::Tonemapping::AcesFitted,
+            Msaa::Off,
+            GeneratedEnvironmentMapLight {
+                environment_map: cubemap_ibl.clone(),
+                intensity: 400.0,
+                ..default()
+            },
+            Transform::from_translation(pos_lente_inicial).looking_at(ALVO_CATRACA_PIP, Vec3::Y),
+            CameraCatracaPip { globo: idx },
+        ));
+    }
 
     // 1. BARRA INFERIOR CENTRALIZADA (dimensões estritamente fixas: nunca oscila de tamanho)
     commands
@@ -830,7 +864,9 @@ pub(super) fn montar_placar_tv(
     commands.insert_resource(EstadoPlacarTv {
         visivel: visivel_inicial,
         preview_camera: false,
-        monitor_pip: EstadoMonitorPip::default(),
+        monitores: std::array::from_fn(|_| EstadoMonitorPip::default()),
+        materiais_tv,
+        rodizio_frame: 0,
         slots_vazios,
         sprites_bolas: HashMap::new(),
         ultimo_snapshot_sorteadas: Vec::new(),
@@ -839,9 +875,8 @@ pub(super) fn montar_placar_tv(
     });
 }
 
-/// Localiza se há alguma bolinha na "cadeira" (catraca ou calha em V sob exibição de 3 s).
-fn detectar_bola_na_cadeira(estado: &super::EstadoSorteio) -> Option<(usize, Vec3)> {
-    let globo = &estado.globo;
+/// Localiza se há alguma bolinha na "cadeira" (catraca ou calha em V sob exibição de 3 s) em um globo.
+fn detectar_bola_na_cadeira_globo(globo: &Globe) -> Option<(usize, Vec3)> {
     // Prioriza a bola já pousada na calha (Suporte), depois a bola entrando na catraca (Captura).
     let mut na_catraca = None;
     for (k, b) in globo.scene.balls.iter().enumerate() {
@@ -856,7 +891,7 @@ fn detectar_bola_na_cadeira(estado: &super::EstadoSorteio) -> Option<(usize, Vec
     na_catraca
 }
 
-/// Atualiza a barra inferior de transmissão e o estado do monitor `CAM 2` a partir do globo.
+/// Atualiza a barra inferior de transmissão e o estado das 1..6 câmeras de close-up (`CAM 2` + TVs).
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub(super) fn atualizar_barra_placar_tv(
     time_real: Res<Time<Real>>,
@@ -872,7 +907,7 @@ pub(super) fn atualizar_barra_placar_tv(
     mut q_slots: Query<(&SlotBolaPlacar, &mut ImageNode)>,
     mut q_molduras: Query<(&MolduraSlotPlacar, &mut BackgroundColor), Without<PontoStatusAoVivo>>,
 ) {
-    let vis_raiz = if placar.visivel && !estado.ocultar_toda_ui {
+    let vis_raiz = if placar.visivel && !estado.ocultar_toda_ui && estado.globos.len() == 1 {
         Visibility::Inherited
     } else {
         Visibility::Hidden
@@ -881,23 +916,35 @@ pub(super) fn atualizar_barra_placar_tv(
         *vis = vis_raiz;
     }
 
-    let sorteadas = estado.globo.numeros_sorteados();
-    let fase = estado.globo.estado();
     let dt_real = time_real.delta_secs();
-    let bola_na_cadeira = detectar_bola_na_cadeira(&estado);
     let preview = placar.preview_camera;
-    let mudou_captura = placar.monitor_pip.atualizar(&sorteadas, bola_na_cadeira, preview, dt_real);
+    let mut mudou_captura = false;
+    let mut bola_na_cadeira_g0 = None;
+    for (idx, inst) in estado.globos.iter().enumerate().take(MAX_GLOBOS) {
+        let sort_i = inst.globo.numeros_sorteados();
+        let bola_i = detectar_bola_na_cadeira_globo(&inst.globo);
+        if idx == 0 {
+            bola_na_cadeira_g0 = bola_i;
+        }
+        let mudou_i = placar.monitores[idx].atualizar(&sort_i, bola_i, preview, dt_real);
+        if idx == 0 {
+            mudou_captura = mudou_i;
+        }
+    }
+
+    let sorteadas = estado.globo_principal().numeros_sorteados();
+    let fase = estado.globo_principal().estado();
 
     // Garante sprite em cache para cada bola sorteada ou na cadeira (gera no máximo 1× por número).
     for &num in &sorteadas {
         placar.sprites_bolas.entry(num).or_insert_with(|| {
-            let cor = estado.globo.config.cor_da_bola(num);
+            let cor = estado.globo_principal().config.cor_da_bola(num);
             imagens.add(textura_esfera_placar(num, cor))
         });
     }
-    if let Some((num, _)) = bola_na_cadeira {
+    if let Some((num, _)) = bola_na_cadeira_g0 {
         placar.sprites_bolas.entry(num).or_insert_with(|| {
-            let cor = estado.globo.config.cor_da_bola(num);
+            let cor = estado.globo_principal().config.cor_da_bola(num);
             imagens.add(textura_esfera_placar(num, cor))
         });
     }
@@ -972,48 +1019,106 @@ pub(super) fn atualizar_barra_placar_tv(
     }
 }
 
-/// Marca uma vez o nó glTF `cam_mesa_cabeca` da mini câmera na mesa para acompanhar a bola fisicamente.
+/// Marca uma vez o nó glTF `cam_mesa_cabeca` de cada globo (`GloboId`) para girar fisicamente com a bola.
 pub(super) fn marcar_cabeca_camera_mesa(
     mut commands: Commands,
     nos: Query<(Entity, &Name), Without<CabecaCameraMesa>>,
+    pais: Query<&ChildOf>,
+    raizes: Query<&RaizGlobo3d>,
 ) {
     for (entidade, nome) in &nos {
-        if nome.as_str() == "cam_mesa_cabeca" {
-            commands.entity(entidade).insert(CabecaCameraMesa);
+        if nome.as_str() == "cam_mesa_cabeca"
+            && let Some(id) = super::encontrar_globo_id(entidade, &pais, &raizes)
+        {
+            commands.entity(entidade).insert((CabecaCameraMesa, GloboId(id)));
         }
     }
 }
 
-/// Atualiza o monitor `CAM 2` (visibilidade, deslize suave, textos, câmera PiP e rotação física da mini câmera).
+/// Vincula a malha `tv_mesa_tela` de cada globo ao seu material `RenderTarget` dedicado (`G1..G6`).
+#[allow(clippy::type_complexity)]
+pub(super) fn marcar_telas_tv_mesa(
+    mut commands: Commands,
+    placar: Res<EstadoPlacarTv>,
+    mut malhas: Query<
+        (Entity, Option<&Name>, Option<&ChildOf>, &mut MeshMaterial3d<StandardMaterial>),
+        Without<TelaTvMesa>,
+    >,
+    nomes_pais: Query<&Name>,
+    pais: Query<&ChildOf>,
+    raizes: Query<&RaizGlobo3d>,
+) {
+    for (entidade, nome_prop, pai_direto, mut mat) in &mut malhas {
+        let eh_tela = nome_prop.is_some_and(|n| n.as_str() == "tv_mesa_tela")
+            || pai_direto
+                .and_then(|p| nomes_pais.get(p.parent()).ok())
+                .is_some_and(|n| n.as_str() == "tv_mesa_tela");
+        if !eh_tela {
+            continue;
+        }
+        if let Some(id) = super::encontrar_globo_id(entidade, &pais, &raizes)
+            && let Some(mat_tv) = placar.materiais_tv.get(id)
+        {
+            mat.0 = mat_tv.clone();
+            commands.entity(entidade).insert((TelaTvMesa, GloboId(id)));
+        }
+    }
+}
+
+/// Atualiza o monitor HUD `CAM 2` (1 globo), as 1..6 câmeras de TV das mesas e as cabeças PTZ 3D.
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub(super) fn atualizar_monitor_pip_tv(
     estado: Res<super::EstadoSorteio>,
-    placar: Res<EstadoPlacarTv>,
-    mut q_cam: Query<(&mut Camera, &mut Transform), (With<CameraCatracaPip>, Without<CabecaCameraMesa>)>,
-    mut q_cabeca: Query<&mut Transform, (With<CabecaCameraMesa>, Without<CameraCatracaPip>)>,
+    mut placar: ResMut<EstadoPlacarTv>,
+    mut q_cam: Query<(&CameraCatracaPip, &mut Camera, &mut Transform), Without<CabecaCameraMesa>>,
+    mut q_cabeca: Query<(&GloboId, &mut Transform), (With<CabecaCameraMesa>, Without<CameraCatracaPip>)>,
     mut q_card: Query<(&mut Visibility, &mut Node, &mut BackgroundColor), With<CardMonitorPip>>,
     mut q_icone: Query<&mut ImageNode, With<IconeBolaPip>>,
     mut q_ordem: Query<&mut Text, (With<TextoOrdemPip>, Without<TextoNumeroPip>, Without<TextoProgressoPip>)>,
     mut q_num: Query<&mut Text, (With<TextoNumeroPip>, Without<TextoOrdemPip>, Without<TextoProgressoPip>)>,
     mut q_prog: Query<&mut Text, (With<TextoProgressoPip>, Without<TextoOrdemPip>, Without<TextoNumeroPip>)>,
 ) {
-    let (pip_vis, entrada, opacidade) = placar.monitor_pip.animacao();
-    let mostrar_pip = !estado.ocultar_toda_ui && placar.visivel && pip_vis;
-    let alvo = placar.monitor_pip.alvo_camera;
+    let n = estado.globos.len().clamp(1, MAX_GLOBOS);
+    let rodizio = placar.rodizio_frame % n;
+    placar.rodizio_frame = placar.rodizio_frame.wrapping_add(1);
 
-    // A cabeça física 3D na mesa gira sempre em sincronia exata com o alvo rastreado pela CAM 2!
-    if let Ok(mut tf_cabeca) = q_cabeca.single_mut() {
-        *tf_cabeca = Transform::from_translation(PIVO_CAMERA_MESA).looking_at(alvo, Vec3::Y);
+    let (pip_vis, entrada, opacidade) = placar.monitores[0].animacao();
+    let mostrar_pip = !estado.ocultar_toda_ui && n == 1 && placar.visivel && pip_vis;
+
+    // Cada cabeça física 3D gira em coordenadas locais do seu globo em sincronia com a sua bola!
+    for (gid, mut tf_cabeca) in &mut q_cabeca {
+        if let Some(mon) = placar.monitores.get(gid.0) {
+            *tf_cabeca = Transform::from_translation(PIVO_CAMERA_MESA).looking_at(mon.alvo_camera, Vec3::Y);
+        }
     }
 
-    // Liga a câmera secundária 3D SOMENTE quando o monitor está visível (0 ms de GPU fora da captura),
-    // posicionada exatamente na ponta da objetiva física giratória.
-    if let Ok((mut cam, mut tf)) = q_cam.single_mut() {
-        cam.is_active = mostrar_pip;
-        if mostrar_pip {
-            let dir = (alvo - PIVO_CAMERA_MESA).normalize_or(Vec3::NEG_X);
-            let pos_lente = PIVO_CAMERA_MESA + dir * AVANCO_LENTE_PIP_M;
-            *tf = Transform::from_translation(pos_lente).looking_at(alvo, Vec3::Y);
+    // Cada globo `0..n` atualiza sua TV frontal a 60 FPS quando <= 2 capturam simultaneamente,
+    // intercalando em 30 FPS (pares/ímpares) se 3..6 capturarem juntos para manter 58–60 FPS na tela principal,
+    // e rodando em rodízio leve (1 ociosa por frame) fora da captura para nenhuma TV ficar apagada.
+    let capturas_ativas = (0..n).filter(|&i| placar.monitores[i].ativo).count();
+    let paridade = placar.rodizio_frame & 1;
+    for (cam_pip, mut cam, mut tf) in &mut q_cam {
+        let idx = cam_pip.globo;
+        let Some(inst) = estado.globos.get(idx) else {
+            cam.is_active = false;
+            continue;
+        };
+        let mon = &placar.monitores[idx];
+        let ativa_agora = if idx == 0 && mostrar_pip {
+            true
+        } else if mon.ativo {
+            capturas_ativas <= 2 || (idx & 1) == paridade
+        } else {
+            capturas_ativas == 0 && rodizio == idx
+        };
+        cam.is_active = ativa_agora;
+        if ativa_agora {
+            let desloc = Vec3::X * inst.deslocamento_x;
+            let pivo_mundo = PIVO_CAMERA_MESA + desloc;
+            let alvo_mundo = mon.alvo_camera + desloc;
+            let dir = (alvo_mundo - pivo_mundo).normalize_or(Vec3::NEG_X);
+            let pos_lente = pivo_mundo + dir * AVANCO_LENTE_PIP_M;
+            *tf = Transform::from_translation(pos_lente).looking_at(alvo_mundo, Vec3::Y);
         }
     }
 
@@ -1029,7 +1134,7 @@ pub(super) fn atualizar_monitor_pip_tv(
         return;
     }
 
-    if let Some((ordem, numero)) = placar.monitor_pip.bola_exibida {
+    if let Some((ordem, numero)) = placar.monitores[0].bola_exibida {
         if let Ok(mut img) = q_icone.single_mut()
             && let Some(handle) = placar.sprites_bolas.get(&numero)
         {
