@@ -291,6 +291,11 @@ impl MaterialConfig {
 }
 
 /// Geometria do globo lida do JSON embutido no binário.
+/// Folgas dos sensores do ciclo acima do fundo do trilho, junto ao pino (o centro de uma bola apoiada
+/// fica cerca de 26 mm acima dele). Calibradas na TASK-RF-031, quando valiam 0,768 e 0,775 m absolutos.
+const SENSOR_SUPORTE_ACIMA_DO_TRILHO_M: f64 = 0.0598;
+const SENSOR_COMPORTA_ACIMA_DO_TRILHO_M: f64 = 0.0668;
+
 /// Raio do colisor do pino-trava (Ø 4,34 mm).
 pub const PINO_TRAVA_RAIO_M: f64 = 0.00217;
 /// Meia altura do trecho reto do colisor do pino-trava; com as pontas arredondadas, 25,24 mm no total.
@@ -416,6 +421,23 @@ impl GlobeConfig {
     }
 
     /// Face de cima da bandeja no ponto `x`, medido do eixo do canal (m, no mundo).
+    /// Altura do fundo do trilho em V da calha em `z`: reta contínua de `z_tras_m` a `z_frente_m`.
+    fn y_do_trilho(&self, z: f64) -> f64 {
+        let c = &self.captura.calha;
+        let t = ((z - c.z_tras_m) / (c.z_frente_m - c.z_tras_m)).clamp(0.0, 1.0);
+        c.y_tras_m + (c.y_frente_m - c.y_tras_m) * t
+    }
+
+    /// Altura acima da qual uma bola junto ao pino já não está apoiada na calha (sensor do suporte).
+    fn limite_y_bola_no_suporte(&self) -> f64 {
+        self.y_do_trilho(self.captura.calha.z_pino_m) + SENSOR_SUPORTE_ACIMA_DO_TRILHO_M
+    }
+
+    /// Altura abaixo da qual uma bola sobre o pino impede a comporta de subir.
+    fn limite_y_comporta_ocupada(&self) -> f64 {
+        self.y_do_trilho(self.captura.calha.z_pino_m) + SENSOR_COMPORTA_ACIMA_DO_TRILHO_M
+    }
+
     fn y_da_bandeja(&self, x: f64) -> f64 {
         let b = &self.base.bandeja;
         let t = ((x - b.x_inicio_m) / (b.x_fim_m - b.x_inicio_m)).clamp(0.0, 1.0);
@@ -1177,6 +1199,8 @@ impl Globe {
         let xc = m.centro.x + calha.x_centro_m;
         let pivo = DVec3::new(m.centro.x, cat.pivo_y_m, cat.pivo_z_m);
         let bolso = pivo + DQuat::from_rotation_x(self.angulo_catraca()).mul_vec3(DVec3::new(0.0, 0.032, 0.042));
+        let (limite_suporte, limite_comporta) =
+            (self.config.limite_y_bola_no_suporte(), self.config.limite_y_comporta_ocupada());
         let mut e = Entradas {
             angulo_agitador: self.angulo_agitador(),
             sentido_agitador: self.config.agitador.sentido,
@@ -1193,7 +1217,7 @@ impl Globe {
                 && p.z >= calha.z_pino_m - r - 0.008
                 && p.z <= m.z_zig_zag + 0.025
                 && p.y > m.y_mesa - 0.025
-                && p.y < 0.775
+                && p.y < limite_comporta
             {
                 e.comporta_livre = false;
             }
@@ -1209,7 +1233,7 @@ impl Globe {
                 Lugar::Suporte => {
                     if p.z >= calha.z_pino_m - 2.0 * r - 0.018
                         && p.z <= calha.z_frente_m + 0.005
-                        && p.y <= 0.768
+                        && p.y <= limite_suporte
                         && b.kin.vel.length() < 0.25
                         && e.bola_no_suporte.is_none()
                     {
@@ -1743,6 +1767,25 @@ mod tests {
         let dt = g.config.passo_s();
         for _ in 0..(1.0 / dt) as usize { g.passo(dt); }
         assert!(g.scene.balls[0].kin.pos.z < inicio - 0.01, "bola não escoou em direção à saída");
+    }
+
+    #[test]
+    fn sensores_da_calha_mantem_as_alturas_atuais() {
+        let config = carregar_config();
+        assert!((config.limite_y_bola_no_suporte() - 0.768).abs() < 1e-5, "{}", config.limite_y_bola_no_suporte());
+        assert!((config.limite_y_comporta_ocupada() - 0.775).abs() < 1e-5, "{}", config.limite_y_comporta_ocupada());
+    }
+
+    #[test]
+    fn sensores_da_calha_acompanham_o_trilho() {
+        let config = carregar_config();
+        let mut mais_alta = config.clone();
+        for y in [&mut mais_alta.captura.calha.y_tras_m, &mut mais_alta.captura.calha.y_frente_m] {
+            *y += 0.010;
+        }
+        let subiu = |antes: f64, depois: f64| (depois - antes - 0.010).abs() < 1e-9;
+        assert!(subiu(config.limite_y_bola_no_suporte(), mais_alta.limite_y_bola_no_suporte()), "sensor do suporte não acompanhou");
+        assert!(subiu(config.limite_y_comporta_ocupada(), mais_alta.limite_y_comporta_ocupada()), "sensor da comporta não acompanhou");
     }
 
     #[test]

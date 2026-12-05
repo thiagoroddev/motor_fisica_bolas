@@ -1,0 +1,223 @@
+{
+  "id": "TASK-REF-001",
+  "revisao_incremental_requerida": false,
+  "tipo": "REF",
+  "titulo": "Sensores do ciclo (bola no suporte e comporta ocupada) calculados a partir do trilho da calha, sem alturas fixas (RG-001-A03)",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": "compacto",
+  "valor": "desejavel",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "P"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "RG-001-A03",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "05/12/26 17:07",
+  "iniciada_em": "05/12/26 17:08",
+  "commit_base": "3e2d3bf935b5b668858c97f03625853f321ba535",
+  "concluida_em": "05/12/26 17:16",
+  "plano": {
+    "muda": [
+      "src/physics/globe.rs - altura do fundo do trilho da calha por z (reta de z_tras a z_frente, o trilho continuo da TASK-BG-004); limites de altura dos sensores 'bola no suporte' e 'comporta ocupada' passam a ser o trilho no pino mais uma folga nomeada, no lugar de 0,768 e 0,775 m; testes de caracterizacao e de acompanhamento do trilho",
+      "assets/sorteio/* - tolera backups .blend/.glb locais nao rastreados do mantenedor, sem altera-los nem commita-los (precedente TASK-RF-045)"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Na geometria atual, os limites calculados ficam a menos de 0,01 mm dos antigos (0,768 e 0,775 m).",
+        "teste": "src/physics/globe.rs > sensores_da_calha_mantem_as_alturas_atuais"
+      },
+      {
+        "texto": "Se o trilho da calha subir 10 mm no JSON, os dois limites sobem 10 mm.",
+        "teste": "src/physics/globe.rs > sensores_da_calha_acompanham_o_trilho"
+      },
+      {
+        "texto": "Sorteios completos continuam verdes (suite inteira, inclusive Ambiente Real).",
+        "teste": "task gates"
+      }
+    ],
+    "impacto": "Sensores do ciclo do sorteio em globe.rs; comportamento igual na geometria atual.",
+    "riscos": [
+      "Mudanca minima nos limites (0,008 mm) - coberta pelos sorteios completos da suite."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram tirar as alturas fixas dos sensores; proponho uma funcao de altura do trilho e duas folgas nomeadas no mesmo arquivo.",
+    "pedido_original": "ok pode abrir essa tarefa.",
+    "solucao_sugerida": null,
+    "problema_canonico": "Constante magica acoplada a geometria configuravel (CD-06): limite derivado da fonte unica.",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar.",
+      "o_que_preocupa": "Diferenca de 0,008 mm nos limites pode, em tese, mudar uma decisao de sensor num caso de borda; os testes de sorteio completo cobrem.",
+      "o_que_existe_pronto_80_porcento": "CalhaConfig ja traz z_tras, y_tras, z_frente e y_frente."
+    },
+    "alternativas_profissionais": [
+      {
+        "pratica": "Limite = trilho no pino + folga nomeada (escolhida)",
+        "pegaria_o_caso": "Sim: mudanca de altura da calha no JSON move os sensores.",
+        "custo": "Uma funcao e duas constantes."
+      },
+      {
+        "pratica": "Manter os literais e so documentar",
+        "pegaria_o_caso": "Nao.",
+        "custo": "Zero, mas mantem o acoplamento."
+      }
+    ],
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": null,
+      "roteiro": null,
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null
+  },
+  "gates": {
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": "05/12/26 17:09",
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 250 tests\ntest biomecanica::flight::tests::aerodinamica_aplica_arrasto_e_magnus_com_decaimento ... ok\ntest biomecanica::flight::tests::reinicio_restaura_rig_e_voo_aerodinamico ... ok\n... [250 linhas omitidas] ...\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.23s\n     Running unittests src/main.rs (../../repo-outros-ubuntu/Engines/bevy/target/debug/deps/sala_bolas-56aa61a639e0794f)",
+      "executado_em": "05/12/26 17:10",
+      "commit_execucao": "3e2d3bf935b5b668858c97f03625853f321ba535",
+      "arvore_hash": "68c22d236e8b2a328b49a262230a8e9d005edd70",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-REF-001-testes-1796501440496.log",
+      "chave_cache": "9da0ce328ec7596bf12c42c67eb58e5dfa3c8476b03986acdc9c8580f23ac863",
+      "digest_insumos": "68c22d236e8b2a328b49a262230a8e9d005edd70",
+      "vermelho_dispensado": null
+    },
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 1.64s",
+      "executado_em": "05/12/26 17:10",
+      "commit_execucao": "3e2d3bf935b5b668858c97f03625853f321ba535",
+      "arvore_hash": "68c22d236e8b2a328b49a262230a8e9d005edd70",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-REF-001-tipos-1796501407608.log",
+      "chave_cache": "57e8f67a791714db2dbecf872e68b6ac58758acb28aa5687ee4a6b6577699ee6",
+      "digest_insumos": "68c22d236e8b2a328b49a262230a8e9d005edd70",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.22s",
+      "executado_em": "05/12/26 17:10",
+      "commit_execucao": "3e2d3bf935b5b668858c97f03625853f321ba535",
+      "arvore_hash": "68c22d236e8b2a328b49a262230a8e9d005edd70",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-REF-001-lint-1796501409987.log",
+      "chave_cache": "b54d339cec4e968c917816bb694a7e0fa24491a2ec2a404aef2aff2381cf081c",
+      "digest_insumos": "68c22d236e8b2a328b49a262230a8e9d005edd70",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 32.34s",
+      "executado_em": "05/12/26 17:11",
+      "commit_execucao": "3e2d3bf935b5b668858c97f03625853f321ba535",
+      "arvore_hash": "68c22d236e8b2a328b49a262230a8e9d005edd70",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-REF-001-build-1796501476227.log",
+      "chave_cache": "b3089d43b406e774c89d1025f8c508be8bc72a5b7890e7390b489eb7ce549870",
+      "digest_insumos": "68c22d236e8b2a328b49a262230a8e9d005edd70",
+      "vermelho_dispensado": null
+    }
+  },
+  "achados": [],
+  "validacao": "nao_requer",
+  "validado_em": null,
+  "validacao_motivo": "Perfil enxuto: validação manual aconselhada, sem bloqueio para esta mudança.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-05--17h16--TASK-REF-001--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "05/12/26 17:11",
+    "commit_base": "3e2d3bf935b5b668858c97f03625853f321ba535",
+    "digest_do_codigo": "f62f11a8cf7258eec32c5fb03f659efcc7376c9e94848a02361f51bc23be59b2",
+    "duracao_ms": 914,
+    "linhas_adicionadas": 136330,
+    "arquivos": [
+      "assets/sorteio/banheira-bola-catraca.blend",
+      "assets/sorteio/banheira-bola-catraca.blend1",
+      "assets/sorteio/banheira-bola-catraca.glb",
+      "assets/sorteio/globo_stresa.blend",
+      "assets/sorteio/globo_stresa.blend1",
+      "assets/sorteio/globo_stresa2.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.2.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.2.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.3.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.3.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.4.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.4.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.5.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.5.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.6.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.6.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.glb",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.8-atual.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.8.1-atual.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.blend",
+      "src/physics/globe.rs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:port-oop-to-bevy-ecs",
+      "padrao:rust",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Diff de src/physics/globe.rs: y_do_trilho, limite_y_bola_no_suporte, limite_y_comporta_ocupada, folgas nomeadas e uso em Globe::entradas; testes de caracterizacao e de acompanhamento do trilho.",
+    "achados": [
+      {
+        "nivel": "observacao",
+        "arquivo": "src/physics/globe.rs",
+        "linha": null,
+        "problema": "As outras margens de Globe::entradas (0,045, 0,008, 0,018, 0,025 m, 0,25 m/s, bolso 0,032/0,042) seguem literais.",
+        "sugestao": "Manter: ja sao relativas a pontos do JSON (z_pino, z_zig_zag, y_mesa, pivo da catraca), nao alturas absolutas.",
+        "destino": "descartar",
+        "motivo": "O acoplamento do RG-001-A03 era das alturas absolutas; as demais acompanham a geometria."
+      }
+    ]
+  }
+}
