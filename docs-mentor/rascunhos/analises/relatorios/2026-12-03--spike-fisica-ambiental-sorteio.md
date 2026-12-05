@@ -107,3 +107,19 @@ Para descartar qualquer artefato de amostragem de `50 ms`, re-executamos os 5 ca
 Correção geométrica (`TASK-BG-004`): rampa interna a 7,83° em trilho V contínuo e pino 8 mm mais alto (topo 22,5 mm acima da base da bola). Reteste (`spike_reteste_pino_completo`, `--release`): **110 de 110** sorteios perfeitos nos modos B, B2 e Estresse Exagerado, sem pulo de pino, captura vazia ou bola fora.
 
 Com isso, `e(T)` e `μ(RH, poeira)` entraram no modo padrão `Ambiente Real` da `TASK-RF-045`. A captura vazia de Cairo no modo B1 (seção 2.4) não se repetiu no reteste do modo B (que inclui `e(T)`), mas o modo B1 isolado não foi reexecutado.
+
+---
+
+## 5. Reteste pelo caminho de produção · `TASK-TEST-001` (05/12/2026)
+
+A revisão geral `RG-001` (achado `RG-001-A02`) mostrou que este SPIKE tinha cópias próprias das fórmulas e da montagem do globo, diferentes da produção: atrito pela poeira em vez do maior entre poeira e PM10, sem limites de entrada, ordem de montagem diferente. O reteste da seção 4 validou essa cópia.
+
+Na `TASK-TEST-001` o SPIKE passou a usar `ambiente.rs` e `Globe::novo_sorteio_com_parametros` (a mesma montagem do jogo), e o reteste ganhou asserção. Resultado em `--release` (380 s):
+
+| Modo | Sorteios | Resultado |
+|---|---|---|
+| B · Ambiente Real (5 cidades) | 50 | 50/50, 0 pulos de pino, 0 vazias, 0 fora |
+| B2 · só atrito (3 extremos) | 30 | 30/30 |
+| Estresse exagerado (3 extremos) | 30 | 30/30 |
+
+A suíte normal ganhou `sorteio_completo_no_ambiente_real_segura_o_pino` (Cairo, modo padrão do jogo). Mutação de controle: com o pino 16 mm mais baixo, esse teste acusa 6 pulos de pino.

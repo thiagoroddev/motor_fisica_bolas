@@ -4,12 +4,14 @@
 //! Objetivo: responder com números reais se aplicar gravidade `g(φ, h)`, densidade/viscosidade do ar
 //! úmido `ρ(T, P, RH)` / `μ_ar(T)`, variação térmica viscoelástica de restituição `e(T)` e variação
 //! limitada de atrito `μ(RH, poeira)` em cidades extremas preserva 100% da calibração do globo Stresa
-//! (10 tubos, mistura, retenção no `pino_trava` de 17,24 mm e chegada na bandeja) e gera divergência
+//! (10 tubos, mistura, retenção no `pino_trava` e chegada na bandeja) e gera divergência
 //! caótica reproduzível para a mesma semente.
 
+use super::ambiente::{
+    calcular_parametros_ambientais, densidade_ar_umido, gravidade_wgs84, viscosidade_sutherland, AmbienteLocal,
+    ModoFisicaAmbiental, ParametrosFisicosAmbientais,
+};
 use super::globe::{carregar_config, Globe, ROTOR_PINO};
-use super::math::DVec3;
-use super::solver::FluidEnvironment;
 use super::sorteio::EstadoSorteio;
 
 #[derive(Debug, Clone, Copy)]
@@ -20,7 +22,24 @@ struct PerfilCidade {
     temp_c: f64,
     pressao_sup_hpa: f64,
     umidade_pct: f64,
-    poeira_ug_m3: f64,
+    /// Carga de partículas do ensaio; entra como poeira e como PM10 (a produção usa o maior).
+    particulado_ug_m3: f64,
+}
+
+impl PerfilCidade {
+    fn ambiente(self) -> AmbienteLocal {
+        AmbienteLocal {
+            latitude_deg: self.lat_deg,
+            longitude_deg: 0.0,
+            altitude_m: self.alt_m,
+            temperatura_c: self.temp_c,
+            pressao_sup_hpa: self.pressao_sup_hpa,
+            umidade_pct: self.umidade_pct,
+            pm2_5_ug_m3: self.particulado_ug_m3,
+            pm10_ug_m3: self.particulado_ug_m3,
+            poeira_ug_m3: self.particulado_ug_m3,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,11 +48,11 @@ enum ModoAmbiental {
     PadraoIsa,
     /// Modo A (Estúdio Climatizado): `g(φ, h)` + `ρ(21 °C, P_sup, 50% RH)` + `μ_ar(21 °C)` — só leis exatas
     EstudioClimatizado,
-    /// Modo B1 (Isolado térmico): `g + ρ(clima)` + `e(T)` na borracha natural (`±6–8%`), atrito intacto
+    /// Modo B1 (Isolado térmico): `g + ρ(clima)` + `e(T)` na borracha natural, atrito intacto
     IsoladoCorTermico,
     /// Modo B2 (Isolado tribológico): `g + ρ(clima)` + `μ(RH, poeira)` (`±5%`), COR intacto
     IsoladoAtritoUmidadePoeira,
-    /// Modo B (Ambiente Aberto Completo): `g + ρ(clima) + e(T) + μ(RH, poeira)`
+    /// Modo B (Ambiente Aberto Completo): o modo padrão do jogo, `AmbienteRealCompleto`
     AmbienteAberto,
     /// Teste de estresse exagerado (`e(T)` até `0,85..1,12` e `μ` até `±15%`) para achar limiar de quebra
     EstresseExagerado,
@@ -52,125 +71,39 @@ impl ModoAmbiental {
     }
 }
 
-/// Gravidade normal WGS84 (Somigliana) + correção de ar livre por altitude (`m/s²`).
-fn gravidade_wgs84(lat_deg: f64, alt_m: f64) -> f64 {
-    let phi = lat_deg.to_radians();
-    let s2 = phi.sin().powi(2);
-    let g0 = 9.780_325_335_9 * (1.0 + 0.001_931_852_652_41 * s2)
-        / (1.0 - 0.006_694_379_990_14 * s2).sqrt();
-    g0 - 3.086e-6 * alt_m
+/// Fatores exagerados do ensaio de estresse: só existem no laboratório, para achar o limiar de quebra.
+fn fator_cor_estresse(temp_c: f64) -> f64 {
+    (1.0 + 0.0065 * (temp_c - 20.0)).clamp(0.85, 1.12)
 }
 
-/// Densidade do ar úmido (`kg/m³`) via pressão de vapor de Magnus-Tetens e lei dos gases ideais.
-fn densidade_ar_umido(temp_c: f64, pressao_sup_hpa: f64, umidade_pct: f64) -> f64 {
-    let es_hpa = 6.1094 * ((17.625 * temp_c) / (temp_c + 243.04)).exp();
-    let pv = (umidade_pct.clamp(0.0, 100.0) / 100.0) * es_hpa * 100.0;
-    let p = pressao_sup_hpa * 100.0;
-    let pd = (p - pv).max(0.0);
-    let t_k = temp_c + 273.15;
-    pd / (287.058 * t_k) + pv / (461.495 * t_k)
+fn fator_atrito_estresse(umidade_pct: f64, particulado_ug_m3: f64) -> f64 {
+    let delta_rh = ((50.0 - umidade_pct.clamp(0.0, 100.0)) / 50.0) * 0.12;
+    let delta_poeira = -(((particulado_ug_m3 - 20.0).max(0.0) / 150.0).min(1.0)) * 0.12;
+    (1.0 + delta_rh + delta_poeira).clamp(0.85, 1.15)
 }
 
-/// Viscosidade dinâmica do ar (`Pa·s`) pela lei de Sutherland.
-fn viscosidade_sutherland(temp_c: f64) -> f64 {
-    let t = temp_c + 273.15;
-    let t0 = 291.15;
-    let mu0 = 1.827e-5;
-    let c = 120.0;
-    mu0 * ((t0 + c) / (t + c)) * (t / t0).powf(1.5)
-}
-
-/// Fator multiplicativo conservador sobre o COR da borracha natural por temperatura (`20 °C = 1,00`).
-fn fator_cor_temperatura(temp_c: f64, estresse: bool) -> f64 {
-    if estresse {
-        (1.0 + 0.0065 * (temp_c - 20.0)).clamp(0.85, 1.12)
-    } else {
-        (1.0 + 0.0035 * (temp_c - 20.0)).clamp(0.92, 1.06)
+/// Parâmetros de cada modo do ensaio, derivados das fórmulas de produção (`ambiente.rs`).
+fn calcular_parametros(cidade: PerfilCidade, modo: ModoAmbiental) -> ParametrosFisicosAmbientais {
+    let amb = cidade.ambiente();
+    let real = calcular_parametros_ambientais(&amb, ModoFisicaAmbiental::AmbienteRealCompleto);
+    match modo {
+        ModoAmbiental::PadraoIsa => calcular_parametros_ambientais(&amb, ModoFisicaAmbiental::PadraoIsa),
+        ModoAmbiental::EstudioClimatizado => calcular_parametros_ambientais(&amb, ModoFisicaAmbiental::EstudioClimatizado),
+        ModoAmbiental::AmbienteAberto => real,
+        ModoAmbiental::IsoladoCorTermico => ParametrosFisicosAmbientais { mu_scale: 1.0, ..real },
+        ModoAmbiental::IsoladoAtritoUmidadePoeira => ParametrosFisicosAmbientais { cor_scale: 1.0, ..real },
+        ModoAmbiental::EstresseExagerado => ParametrosFisicosAmbientais {
+            cor_scale: fator_cor_estresse(cidade.temp_c),
+            mu_scale: fator_atrito_estresse(cidade.umidade_pct, cidade.particulado_ug_m3),
+            ..real
+        },
     }
 }
 
-/// Fator multiplicativo limitado sobre o atrito borracha–acrílico/borracha por umidade e poeira.
-fn fator_atrito_umidade_poeira(umidade_pct: f64, poeira_ug_m3: f64, estresse: bool) -> f64 {
-    let (ganho_rh, ganho_poeira, lim) = if estresse {
-        (0.12, 0.12, 0.15)
-    } else {
-        (0.04, 0.04, 0.05)
-    };
-    let delta_rh = ((50.0 - umidade_pct.clamp(0.0, 100.0)) / 50.0) * ganho_rh;
-    let delta_poeira = -(((poeira_ug_m3 - 20.0).max(0.0) / 150.0).min(1.0)) * ganho_poeira;
-    (1.0 + delta_rh + delta_poeira).clamp(1.0 - lim, 1.0 + lim)
-}
-
-#[derive(Debug, Clone, Copy)]
-struct ParametrosAplicados {
-    env: FluidEnvironment,
-    cor_scale: f64,
-    mu_scale: f64,
-}
-
-fn calcular_parametros(cidade: PerfilCidade, modo: ModoAmbiental) -> ParametrosAplicados {
-    if modo == ModoAmbiental::PadraoIsa {
-        return ParametrosAplicados {
-            env: FluidEnvironment::default(),
-            cor_scale: 1.0,
-            mu_scale: 1.0,
-        };
-    }
-
-    let g = gravidade_wgs84(cidade.lat_deg, cidade.alt_m);
-    let (t_ar, rh_ar) = match modo {
-        ModoAmbiental::EstudioClimatizado => (21.0, 50.0),
-        _ => (cidade.temp_c, cidade.umidade_pct),
-    };
-    let env = FluidEnvironment {
-        air_density: densidade_ar_umido(t_ar, cidade.pressao_sup_hpa, rh_ar),
-        dynamic_viscosity: viscosidade_sutherland(t_ar),
-        gravity: DVec3::new(0.0, -g, 0.0),
-        ..FluidEnvironment::default()
-    };
-
-    let cor_scale = match modo {
-        ModoAmbiental::IsoladoCorTermico | ModoAmbiental::AmbienteAberto => {
-            fator_cor_temperatura(cidade.temp_c, false)
-        }
-        ModoAmbiental::EstresseExagerado => fator_cor_temperatura(cidade.temp_c, true),
-        _ => 1.0,
-    };
-
-    let mu_scale = match modo {
-        ModoAmbiental::IsoladoAtritoUmidadePoeira | ModoAmbiental::AmbienteAberto => {
-            fator_atrito_umidade_poeira(cidade.umidade_pct, cidade.poeira_ug_m3, false)
-        }
-        ModoAmbiental::EstresseExagerado => {
-            fator_atrito_umidade_poeira(cidade.umidade_pct, cidade.poeira_ug_m3, true)
-        }
-        _ => 1.0,
-    };
-
-    ParametrosAplicados {
-        env,
-        cor_scale,
-        mu_scale,
-    }
-}
-
-fn montar_globo_com_ambiente(semente: u64, params: ParametrosAplicados) -> Globe {
+fn montar_globo_com_ambiente(semente: u64, params: ParametrosFisicosAmbientais) -> Globe {
     let mut config = carregar_config();
     config.bolas.semente = semente;
-    if (params.mu_scale - 1.0).abs() > 1e-12 {
-        config.materiais.acrilico.mu_static *= params.mu_scale;
-        config.materiais.acrilico.mu_kinetic *= params.mu_scale;
-    }
-    let mut globo = Globe::novo_sorteio(config, true);
-    globo.scene.env = params.env;
-    for b in &mut globo.scene.balls {
-        b.cond.cor_scale = params.cor_scale;
-        if (params.mu_scale - 1.0).abs() > 1e-12 {
-            b.profile.static_friction_base *= params.mu_scale;
-            b.profile.kinetic_friction_base *= params.mu_scale;
-        }
-    }
-    globo
+    Globe::novo_sorteio_com_parametros(config, true, params)
 }
 
 #[derive(Debug, Clone)]
@@ -191,7 +124,7 @@ struct ResultadoEnsaio {
     penetracao_max_mm: f64,
 }
 
-fn rodar_ensaio(semente: u64, params: ParametrosAplicados, limite_s: f64) -> ResultadoEnsaio {
+fn rodar_ensaio(semente: u64, params: ParametrosFisicosAmbientais, limite_s: f64) -> ResultadoEnsaio {
     let mut globo = montar_globo_com_ambiente(semente, params);
     let dt = globo.config.passo_s();
     let amostra = (0.05 / dt).round() as usize;
@@ -280,7 +213,7 @@ const CIDADES_SPIKE: &[PerfilCidade] = &[
         temp_c: 21.0,
         pressao_sup_hpa: 928.0,
         umidade_pct: 68.0,
-        poeira_ug_m3: 15.0,
+        particulado_ug_m3: 15.0,
     },
     PerfilCidade {
         nome: "Manaus/AM",
@@ -289,7 +222,7 @@ const CIDADES_SPIKE: &[PerfilCidade] = &[
         temp_c: 33.0,
         pressao_sup_hpa: 1001.0,
         umidade_pct: 85.0,
-        poeira_ug_m3: 10.0,
+        particulado_ug_m3: 10.0,
     },
     PerfilCidade {
         nome: "La Paz (BO)",
@@ -298,7 +231,7 @@ const CIDADES_SPIKE: &[PerfilCidade] = &[
         temp_c: 10.0,
         pressao_sup_hpa: 652.0,
         umidade_pct: 45.0,
-        poeira_ug_m3: 25.0,
+        particulado_ug_m3: 25.0,
     },
     PerfilCidade {
         nome: "Oslo (NO)",
@@ -307,7 +240,7 @@ const CIDADES_SPIKE: &[PerfilCidade] = &[
         temp_c: 2.0,
         pressao_sup_hpa: 1015.0,
         umidade_pct: 70.0,
-        poeira_ug_m3: 8.0,
+        particulado_ug_m3: 8.0,
     },
     PerfilCidade {
         nome: "Cairo (EG)",
@@ -316,11 +249,11 @@ const CIDADES_SPIKE: &[PerfilCidade] = &[
         temp_c: 38.0,
         pressao_sup_hpa: 1008.0,
         umidade_pct: 20.0,
-        poeira_ug_m3: 150.0,
+        particulado_ug_m3: 150.0,
     },
 ];
 
-fn rodar_lote_paralelo(sementes: &[u64], params: ParametrosAplicados, limite_s: f64) -> Vec<ResultadoEnsaio> {
+fn rodar_lote_paralelo(sementes: &[u64], params: ParametrosFisicosAmbientais, limite_s: f64) -> Vec<ResultadoEnsaio> {
     std::thread::scope(|s| {
         let handles: Vec<_> = sementes
             .iter()
@@ -332,7 +265,7 @@ fn rodar_lote_paralelo(sementes: &[u64], params: ParametrosAplicados, limite_s: 
 
 fn imprimir_resumo_linha(
     rotulo: &str,
-    params: ParametrosAplicados,
+    params: ParametrosFisicosAmbientais,
     resultados: &[ResultadoEnsaio],
     referencia_isa: Option<&[ResultadoEnsaio]>,
 ) {
@@ -463,6 +396,20 @@ fn spike_equacoes_ambientais_e_determinismo() {
     assert_ne!(bits(&g1), bits(&g_isa), "La Paz (g + ρ) deve divergir do padrão ISA");
 }
 
+/// Um sorteio completo no modo padrão do jogo (`AmbienteRealCompleto`), pela montagem de produção,
+/// no Cairo: a cidade mais desfavorável ao pino (quique mais alto pelo calor, atrito mais baixo pela
+/// poeira). Roda no `cargo test` normal (RG-001-A02).
+#[test]
+fn sorteio_completo_no_ambiente_real_segura_o_pino() {
+    let cairo = CIDADES_SPIKE[4];
+    let params = calcular_parametros(cairo, ModoAmbiental::AmbienteAberto);
+    assert!(params.cor_scale > 1.0 && params.mu_scale < 1.0, "o caso tem que ser o desfavorável: {params:?}");
+    let r = rodar_ensaio(2026, params, 135.0);
+    assert!(r.concluido, "o sorteio não terminou: {r:?}");
+    assert_eq!((r.numeros.len(), r.repetidas, r.bolas_na_bandeja), (6, 0, 6), "{r:?}");
+    assert_eq!((r.pulou_pino, r.capturas_vazias, r.bolas_fora_max), (0, 0, 0), "{r:?}");
+}
+
 /// Bateria completa do SPIKE (rodar com: `cargo test --release spike_bateria_completa -- --ignored --nocapture`).
 #[test]
 #[ignore = "Bateria pesada do SPIKE (150+ sorteios completos); rodar em --release com --ignored --nocapture"]
@@ -526,12 +473,28 @@ fn spike_reteste_pino_completo() {
     let cabecalho = "| Cidade          | g(m/s²) | ρ_ar  | e_mul | μ_mul | 6/6   | Tubos  | KE_mix  | Acima | Fo | Du | Vz | Pl | PenM   | Div   |";
     let divisor   = "|-----------------|---------|-------|-------|-------|-------|--------|---------|-------|----|----|----|----|--------|-------|";
 
+    let mut falhas: Vec<String> = Vec::new();
+    let mut conferir = |rotulo: &str, res: &[ResultadoEnsaio]| {
+        for r in res {
+            if !r.concluido
+                || r.bolas_na_bandeja != 6
+                || r.repetidas > 0
+                || r.pulou_pino > 0
+                || r.capturas_vazias > 0
+                || r.bolas_fora_max > 0
+            {
+                falhas.push(format!("{rotulo} semente {}", r.semente));
+            }
+        }
+    };
+
     println!("\n=== RE-TESTE TASK-BG-004 · Modo B · Ambiente Aberto (5 cidades × 10 sementes = 50 sorteios) ===");
     println!("{cabecalho}\n{divisor}");
     for &cidade in CIDADES_SPIKE {
         let params = calcular_parametros(cidade, ModoAmbiental::AmbienteAberto);
         let res = rodar_lote_paralelo(&sementes, params, limite_s);
         imprimir_resumo_linha(cidade.nome, params, &res, None);
+        conferir(cidade.nome, &res);
     }
 
     let extremos = [CIDADES_SPIKE[2], CIDADES_SPIKE[3], CIDADES_SPIKE[4]];
@@ -545,6 +508,7 @@ fn spike_reteste_pino_completo() {
             let params = calcular_parametros(cidade, modo);
             let res = rodar_lote_paralelo(&sementes, params, limite_s);
             imprimir_resumo_linha(cidade.nome, params, &res, None);
+            conferir(cidade.nome, &res);
         }
     }
 
@@ -552,4 +516,5 @@ fn spike_reteste_pino_completo() {
         "\nTempo total do re-teste (110 sorteios): {:.1} s",
         inicio_total.elapsed().as_secs_f64()
     );
+    assert!(falhas.is_empty(), "sorteios com falha: {falhas:?}");
 }

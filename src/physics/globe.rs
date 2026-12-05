@@ -19,7 +19,7 @@
 
 use serde::Deserialize;
 
-use super::ambiente::{calcular_parametros_ambientais, AmbienteLocal, ModoFisicaAmbiental};
+use super::ambiente::{calcular_parametros_ambientais, AmbienteLocal, ModoFisicaAmbiental, ParametrosFisicosAmbientais};
 use super::body_contact::RoundedBox;
 use super::kinematic::{
     FormaId, Fronteiras, FuroVertical, Limite, PerfilFrontal, Placa, Rotor, Tambor, TuboVertical,
@@ -988,7 +988,7 @@ impl Globe {
     /// atrito limitado conforme `modo`). Com `ambiente = None` ou `PadraoIsa`, é bit-a-bit idêntico
     /// a `novo_sorteio`.
     pub fn novo_sorteio_com_ambiente(
-        mut config: GlobeConfig,
+        config: GlobeConfig,
         automatico: bool,
         ambiente: Option<AmbienteLocal>,
         modo: ModoFisicaAmbiental,
@@ -996,6 +996,16 @@ impl Globe {
         let params = ambiente
             .map(|amb| calcular_parametros_ambientais(&amb, modo))
             .unwrap_or_default();
+        Self::novo_sorteio_com_parametros(config, automatico, params)
+    }
+
+    /// Sorteio completo com os parâmetros físicos já calculados (gravidade e ar, quique e atrito).
+    /// É a montagem única do modo e dos ensaios do laboratório (`spike_ambiente`).
+    pub fn novo_sorteio_com_parametros(
+        mut config: GlobeConfig,
+        automatico: bool,
+        params: ParametrosFisicosAmbientais,
+    ) -> Self {
         if (params.mu_scale - 1.0).abs() > 1e-12 {
             config.materiais.acrilico.mu_static *= params.mu_scale;
             config.materiais.acrilico.mu_kinetic *= params.mu_scale;

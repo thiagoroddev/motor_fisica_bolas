@@ -1,0 +1,242 @@
+{
+  "id": "TASK-TEST-001",
+  "revisao_incremental_requerida": false,
+  "tipo": "TEST",
+  "titulo": "SPIKE ambiental passa a testar o código de produção e a suíte ganha sorteio completo no modo Ambiente Real (RG-001-A02)",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": "compacto",
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "M"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "RG-001-A02",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "05/12/26 15:57",
+  "iniciada_em": "05/12/26 15:57",
+  "commit_base": "efea9efbff3fb445ce9925c4c0a2b95c5cf70b68",
+  "concluida_em": "05/12/26 16:23",
+  "plano": {
+    "muda": [
+      "src/physics/globe.rs - Globe::novo_sorteio_com_parametros extraida de novo_sorteio_com_ambiente (mesma montagem, recebendo os parametros fisicos prontos)",
+      "src/physics/spike_ambiente.rs - apaga as copias das formulas e da montagem; modos do SPIKE derivam de calcular_parametros_ambientais e montam pelo Globe::novo_sorteio_com_parametros; so os fatores do estresse exagerado ficam como formula de laboratorio; perfil de cidade com particulado unico (poeira e PM10); teste novo nao ignorado com sorteio completo no modo Ambiente Real",
+      "docs-mentor/rascunhos/analises/relatorios/2026-12-03--spike-fisica-ambiental-sorteio.md - registra o reteste dos 110 sorteios pelo caminho de producao",
+      "assets/sorteio/* - tolera backups .blend/.glb locais nao rastreados do mantenedor, sem altera-los nem commita-los (precedente TASK-RF-045)"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "spike_ambiente.rs nao define mais formulas de gravidade, ar, quique e atrito nem monta o globo por conta propria; usa ambiente.rs e Globe::novo_sorteio_com_parametros.",
+        "teste": "src/physics/spike_ambiente.rs > spike_equacoes_ambientais_e_determinismo"
+      },
+      {
+        "texto": "Na suite normal, um sorteio completo no modo Ambiente Real (producao) numa cidade extrema conclui 6 bolas distintas na bandeja sem pulo de pino.",
+        "teste": "src/physics/spike_ambiente.rs > sorteio_completo_no_ambiente_real_segura_o_pino"
+      },
+      {
+        "texto": "Reteste dos 110 sorteios (modos B, B2 e estresse) pelo caminho de producao: 0 pulos de pino, 0 capturas vazias, 0 bolas fora.",
+        "teste": "src/physics/spike_ambiente.rs > spike_reteste_pino_completo"
+      },
+      {
+        "texto": "Testes, lint, tipos e build verdes.",
+        "teste": "task gates TASK-TEST-001"
+      }
+    ],
+    "impacto": "Testes do modo sorteio; produção ganha uma funcao de montagem extraida, sem mudar comportamento.",
+    "riscos": [
+      "Mudanca de montagem alterar o resultado bit a bit (mitigado: novo_sorteio_com_ambiente chama a funcao extraida e os testes de determinismo seguem verdes)."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram corrigir o A02 mantendo a regra de producao; proponho remover as copias do SPIKE, uma funcao extraida em globe.rs e um teste novo.",
+    "pedido_original": "RG-001-A02, pq isso é problema? (...) PM10 (produção)",
+    "solucao_sugerida": "Manter a regra de producao (maior entre poeira e PM10).",
+    "problema_canonico": "Teste contra duplicata do codigo (test double divergente): a evidencia precisa exercitar o caminho de producao.",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar; a decisao sobre a particula foi do mantenedor.",
+      "o_que_preocupa": "O sorteio completo na suite normal aumenta o tempo do cargo test em alguns segundos.",
+      "o_que_existe_pronto_80_porcento": "rodar_ensaio do SPIKE (detector de pulo de pino) e calcular_parametros_ambientais de producao."
+    },
+    "alternativas_profissionais": [
+      {
+        "pratica": "SPIKE sobre o codigo de producao + 1 sorteio completo na suite (escolhida)",
+        "pegaria_o_caso": "Sim: regressao no modo padrao passa a quebrar o cargo test.",
+        "custo": "Alguns segundos a mais na suite."
+      },
+      {
+        "pratica": "So rerodar o reteste ignorado",
+        "pegaria_o_caso": "Nao protege a suite normal.",
+        "custo": "6 minutos a cada conferencia manual."
+      }
+    ],
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": null,
+      "roteiro": null,
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null
+  },
+  "gates": {
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 247 tests\ntest biomecanica::flight::tests::aerodinamica_aplica_arrasto_e_magnus_com_decaimento ... ok\ntest biomecanica::flight::tests::transicao_pos_impacto_ativa_voo_continuo ... ok\n... [248 linhas omitidas] ...\n   Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `test` profile [optimized + debuginfo] target(s) in 8.82s\n     Running unittests src/main.rs (../../repo-outros-ubuntu/Engines/bevy/target/debug/deps/sala_bolas-56aa61a639e0794f)",
+      "executado_em": "05/12/26 16:05",
+      "commit_execucao": "efea9efbff3fb445ce9925c4c0a2b95c5cf70b68",
+      "arvore_hash": "5ebc756703cea836b1920474774fdd5064f21a0f",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-TEST-001-testes-1796497546347.log",
+      "chave_cache": "c645e3fd9200d86a89cd4fb8aea33af2f2c53e5e1287ccceb94de8d6adcf4b8c",
+      "digest_insumos": "5ebc756703cea836b1920474774fdd5064f21a0f",
+      "vermelho_dispensado": {
+        "dispensado_em": "05/12/26 16:04",
+        "motivo": "Teste de regressao sobre comportamento que ja funcionava (passa verde por definicao). Prova por mutacao em 05/12/2026: com o topo do pino-trava 16 mm mais baixo (y_pino_topo_m 0.7318 -> 0.7158 em globo_stresa.json), sorteio_completo_no_ambiente_real_segura_o_pino falha com pulou_pino 6. Mutacao de quique x1,6 nao derrubou o teste: o pino segura mesmo com quique muito maior, e experimento temporario confirmou que quique e atrito mudam a trajetoria."
+      }
+    },
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 4.66s",
+      "executado_em": "05/12/26 16:06",
+      "commit_execucao": "efea9efbff3fb445ce9925c4c0a2b95c5cf70b68",
+      "arvore_hash": "5ebc756703cea836b1920474774fdd5064f21a0f",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-TEST-001-tipos-1796497564340.log",
+      "chave_cache": "a219684ae4261a2bb4f9e7551742423c54172d2eaf1e2fb65d8ecc22ba11a0f9",
+      "digest_insumos": "5ebc756703cea836b1920474774fdd5064f21a0f",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 6.29s",
+      "executado_em": "05/12/26 16:06",
+      "commit_execucao": "efea9efbff3fb445ce9925c4c0a2b95c5cf70b68",
+      "arvore_hash": "5ebc756703cea836b1920474774fdd5064f21a0f",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-TEST-001-lint-1796497574637.log",
+      "chave_cache": "b07ea5572244548d53b1eae6b94f39c45913090bb6466879d13a6d8e493db510",
+      "digest_insumos": "5ebc756703cea836b1920474774fdd5064f21a0f",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 1m 08s",
+      "executado_em": "05/12/26 16:16",
+      "commit_execucao": "efea9efbff3fb445ce9925c4c0a2b95c5cf70b68",
+      "arvore_hash": "5ebc756703cea836b1920474774fdd5064f21a0f",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-TEST-001-build-1796498209546.log",
+      "chave_cache": "054598942b5cbfcd179245d2f7bf497dfe33f91553f6aeefd0b3c83822c0608b",
+      "digest_insumos": "5ebc756703cea836b1920474774fdd5064f21a0f",
+      "vermelho_dispensado": null
+    }
+  },
+  "achados": [],
+  "validacao": "nao_requer",
+  "validado_em": null,
+  "validacao_motivo": "Perfil enxuto: validação manual aconselhada, sem bloqueio para esta mudança.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-05--16h23--TASK-TEST-001--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "05/12/26 16:17",
+    "commit_base": "efea9efbff3fb445ce9925c4c0a2b95c5cf70b68",
+    "digest_do_codigo": "946480807d2e3b24ab65d80fb300822cdbb8e4dd0a1786a390abd556b40c0dcf",
+    "duracao_ms": 919,
+    "linhas_adicionadas": 136386,
+    "arquivos": [
+      "assets/sorteio/banheira-bola-catraca.blend",
+      "assets/sorteio/banheira-bola-catraca.blend1",
+      "assets/sorteio/banheira-bola-catraca.glb",
+      "assets/sorteio/globo_stresa.blend",
+      "assets/sorteio/globo_stresa.blend1",
+      "assets/sorteio/globo_stresa2.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.2.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.2.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.3.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.3.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.4.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.4.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.5.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.5.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.6.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.6.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.glb",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.8-atual.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.8.1-atual.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.blend",
+      "src/physics/globe.rs",
+      "src/physics/spike_ambiente.rs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:port-oop-to-bevy-ecs",
+      "padrao:rust",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Diff de src/physics/globe.rs (novo_sorteio_com_parametros extraida; novo_sorteio_com_ambiente delega) e src/physics/spike_ambiente.rs (copias removidas, modos derivados de calcular_parametros_ambientais, perfil com particulado unico, teste novo de sorteio completo no Ambiente Real, reteste com assercao). Reuso: rodar_ensaio e o detector de pulo de pino existentes.",
+    "achados": [
+      {
+        "nivel": "observacao",
+        "arquivo": "src/physics/spike_ambiente.rs",
+        "linha": null,
+        "problema": "O teste novo deixa o cargo test mais lento (um sorteio completo a mais, cerca de 22 s em paralelo).",
+        "sugestao": "Aceitar: e o unico teste da suite normal que cobre o modo padrao do jogo.",
+        "destino": "descartar",
+        "motivo": "Custo previsto no plano; a alternativa (so o reteste ignorado) nao protege a suite."
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "src/physics/spike_ambiente.rs",
+        "linha": null,
+        "problema": "Os fatores do estresse exagerado continuam como formula propria do laboratorio.",
+        "sugestao": "Manter: nao existem na producao, so servem para achar o limiar de quebra.",
+        "destino": "descartar",
+        "motivo": "Previsto no plano; documentado no codigo."
+      }
+    ]
+  }
+}
