@@ -1,5 +1,8 @@
 node_modules/
 
+# Saida de compilacao do cargo
+/target/
+
 # Logs e saidas temporarias do mentor
 .mentor-saidas/
 

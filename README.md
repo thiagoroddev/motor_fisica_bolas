@@ -57,7 +57,7 @@ blender --background --factory-startup --python ferramentas/blender/preparar_glo
 
 > **Contato entre bolas (TASK-RF-027):** o passo de cena (`src/physics/scene.rs`) junta em ilhas as bolas em contato ou ao alcance no subpasso e integra cada ilha em micro-passos, com a lei do par de `src/physics/ball_contact.rs` (Hertz composto, atrito com histórico, freio de rolamento e de pivô). A bola isolada segue o passo de uma bola, sem mudança. O benchmark grava `telemetry/benchmark_contato.json`; a decisão está na ADR `docs-mentor/decisoes/2026-11-15--contato-entre-bolas-no-passo-de-cena.md` (DIR-ADR-005-01).
 
-> **Nota sobre compilação rápida:** O arquivo `.cargo/config.toml` aponta para `../../repo-outros-ubuntu/Engines/bevy/target`, reutilizando o cache do Bevy, e grava no binário o caminho do `libmujoco` do `vendor/`. Os dois caminhos precisam ser atualizados ao mover as pastas. Recompilações após editar parâmetros levam apenas **~1 a 3 segundos**.
+> **Nota sobre compilação rápida:** O build vai para o `target/` padrão, na raiz do projeto. O arquivo `.cargo/config.toml` grava no binário o caminho do `libmujoco` do `vendor/`, que precisa ser atualizado ao mover o repositório. Recompilações após editar parâmetros levam apenas **~1 a 3 segundos**.
 
 ---
 
