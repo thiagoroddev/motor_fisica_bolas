@@ -10,7 +10,7 @@
 //!
 //! As bolas começam nos tubos e o ciclo de sorteio é iniciado pelo operador.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeSet, VecDeque};
 use std::time::{Duration, Instant};
 
 mod atalhos;
@@ -47,6 +47,8 @@ use crate::physics::ambiente::{
 use crate::physics::globe::{carregar_config, Globe};
 
 const FIXED_HZ: f64 = 240.0;
+/// Quanto o Espaço espera o clima da cidade antes de soltar as bolas com o clima salvo.
+const ESPERA_MAXIMA_DO_CLIMA_S: f64 = 5.0;
 const PASSO_RPM: f64 = 5.0;
 /// Intervalo entre atualizações do painel de desempenho (s): evita tremulação a 60 Hz.
 const JANELA_PERF_S: f64 = 0.5;
@@ -397,6 +399,11 @@ struct EstadoSorteio {
     pub(super) auditoria: multi_globo::AuditoriaAleatoriedade,
     /// Telemetria estável em janela de 0,5 s + histórico dos últimos 5 s.
     perf: MetricasPerf,
+    /// O clima da cidade já chegou ou a consulta terminou; falso enquanto o Open-Meteo responde.
+    clima_pronto: bool,
+    /// Globos cujo início foi pedido enquanto o clima ainda era consultado.
+    inicio_pendente: BTreeSet<usize>,
+    espera_do_clima_s: f64,
 }
 
 impl EstadoSorteio {
@@ -431,6 +438,9 @@ impl EstadoSorteio {
             reframe_pendente: n > 1,
             auditoria: multi_globo::AuditoriaAleatoriedade::default(),
             perf: MetricasPerf { texto_sujo: true, ..Default::default() },
+            clima_pronto: true,
+            inicio_pendente: BTreeSet::new(),
+            espera_do_clima_s: 0.0,
         };
         for (idx, x) in xs.into_iter().enumerate() {
             let semente = estado.alocar_semente(idx as u32);
@@ -538,14 +548,54 @@ impl EstadoSorteio {
         if todos_terminados {
             self.reiniciar_todos_globos();
         }
-        for inst in &mut self.globos {
-            if let Some(ciclo) = inst.globo.ciclo.as_mut() {
-                ciclo.iniciar();
-            }
+        for idx in 0..self.globos.len() {
+            self.pedir_inicio(idx);
         }
     }
 
+    /// Solta o globo agora, ou o deixa esperando o clima da cidade se a consulta ainda corre.
+    fn pedir_inicio(&mut self, idx: usize) {
+        if !self.clima_pronto {
+            self.inicio_pendente.insert(idx);
+        } else if let Some(ciclo) = self.globos.get_mut(idx).and_then(|g| g.globo.ciclo.as_mut()) {
+            ciclo.iniciar();
+        }
+    }
+
+    /// Algum globo pediu para começar e espera o clima (o placar avisa).
+    pub(super) fn aguardando_clima(&self) -> bool {
+        !self.inicio_pendente.is_empty()
+    }
+
+    /// Solta os globos que esperavam quando o clima chega ou quando o limite passa. Devolve
+    /// `true` quando desistiu de esperar: o sorteio sai com o clima salvo.
+    fn avancar_espera_do_clima(&mut self, dt: f64) -> bool {
+        if self.inicio_pendente.is_empty() {
+            self.espera_do_clima_s = 0.0;
+            return false;
+        }
+        self.espera_do_clima_s += dt;
+        let desistiu = !self.clima_pronto && self.espera_do_clima_s >= ESPERA_MAXIMA_DO_CLIMA_S;
+        if self.clima_pronto || desistiu {
+            for idx in std::mem::take(&mut self.inicio_pendente) {
+                if let Some(ciclo) = self.globos.get_mut(idx).and_then(|g| g.globo.ciclo.as_mut()) {
+                    ciclo.iniciar();
+                }
+            }
+            self.espera_do_clima_s = 0.0;
+        }
+        desistiu
+    }
+
+    /// Algum globo já começou e ainda não terminou: cidade e clima não podem mudar agora.
+    pub(super) fn sorteio_em_andamento(&self) -> bool {
+        self.globos
+            .iter()
+            .any(|g| g.globo.ciclo.as_ref().is_some_and(|c| c.iniciado() && !c.concluido()))
+    }
+
     pub(super) fn reiniciar_todos_globos(&mut self) {
+        self.inicio_pendente.clear();
         let n = self.globos.len();
         let xs = multi_globo::posicoes_x_globos(n);
         let (rpm_c, rpm_a) = (self.rpm_calota, self.rpm_agitador);
@@ -581,9 +631,7 @@ impl EstadoSorteio {
                 self.modo_fisica,
             );
         }
-        if let Some(ciclo) = self.globos[idx].globo.ciclo.as_mut() {
-            ciclo.iniciar();
-        }
+        self.pedir_inicio(idx);
     }
 }
 
@@ -1795,7 +1843,14 @@ fn teclas(
     }
     if keys.just_pressed(KeyCode::KeyL) {
         if keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]) {
-            localidade_estado.sortear_nova_cidade_brasileira();
+            if estado.sorteio_em_andamento() {
+                let atual = localidade_estado.localidade.cidade.clone();
+                let sorteada = localidade_estado.catalogo().sortear_cidade_brasileira(Some(&atual));
+                painel_local.abrir_com_escolha_bloqueada(sorteada);
+                painel_atalhos.visivel = false;
+            } else {
+                localidade_estado.sortear_nova_cidade_brasileira();
+            }
         } else {
             painel_local.alternar();
             painel_atalhos.visivel = false;
@@ -2261,8 +2316,26 @@ fn interagir_botao_musica_topo(
     }
 }
 
+/// Aplica ao sorteio o que mudou na localidade, nunca no meio de um sorteio, e solta os globos que
+/// esperavam o clima.
+fn sincronizar_localidade(estado: &mut EstadoSorteio, localidade: &mut localidade::EstadoLocalidadeSorteio, dt: f64) {
+    localidade.drenar_busca();
+    if !estado.sorteio_em_andamento() {
+        localidade.drenar_clima();
+        if localidade.mudou_leitura {
+            localidade.mudou_leitura = false;
+            estado.sincronizar_ambiente_local(localidade.localidade.clone(), localidade.ambiente, localidade.modo_fisica);
+        }
+    }
+    estado.clima_pronto = localidade.origem != localidade::OrigemLeitura::Carregando;
+    if estado.avancar_espera_do_clima(dt) {
+        localidade.desistir_da_consulta();
+    }
+}
+
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn atualizar_localidade_e_pilula_topo(
+    tempo_real: Res<Time<Real>>,
     mouse: Res<ButtonInput<MouseButton>>,
     mut estado: ResMut<EstadoSorteio>,
     mut localidade_estado: ResMut<localidade::EstadoLocalidadeSorteio>,
@@ -2288,15 +2361,7 @@ fn atualizar_localidade_e_pilula_topo(
         painel_atalhos.visivel = false;
     }
 
-    localidade_estado.drenar_respostas();
-    if localidade_estado.mudou_leitura {
-        localidade_estado.mudou_leitura = false;
-        estado.sincronizar_ambiente_local(
-            localidade_estado.localidade.clone(),
-            localidade_estado.ambiente,
-            localidade_estado.modo_fisica,
-        );
-    }
+    sincronizar_localidade(&mut estado, &mut localidade_estado, tempo_real.delta_secs_f64());
 
     let cor = if hover {
         Color::srgb(0.20, 0.38, 0.58)
@@ -2498,6 +2563,60 @@ mod tests {
             app.update();
         }
         panic!("a foto do passo {PASSOS_ATE_A_FOTO} não saiu");
+    }
+
+    #[test]
+    fn espaco_espera_o_clima_ou_o_limite() {
+        let modo = ModoFisicaAmbiental::default();
+        let iniciado = |e: &EstadoSorteio| e.globo_principal().ciclo.as_ref().is_some_and(|c| c.iniciado());
+
+        let mut chega = EstadoSorteio::novo(Some(7), 1, localidade_de_teste(), AmbienteLocal::default(), modo);
+        chega.clima_pronto = false;
+        chega.iniciar_todos_globos();
+        assert!(!iniciado(&chega) && chega.aguardando_clima(), "não solta antes do clima");
+        assert!(!chega.avancar_espera_do_clima(1.0));
+        assert!(!iniciado(&chega));
+        chega.clima_pronto = true;
+        assert!(!chega.avancar_espera_do_clima(1.0 / 60.0));
+        assert!(iniciado(&chega) && !chega.aguardando_clima(), "o clima chegou: solta");
+
+        let mut nao_chega = EstadoSorteio::novo(Some(7), 1, localidade_de_teste(), AmbienteLocal::default(), modo);
+        nao_chega.clima_pronto = false;
+        nao_chega.iniciar_todos_globos();
+        assert!(!nao_chega.avancar_espera_do_clima(4.9));
+        assert!(nao_chega.avancar_espera_do_clima(0.2), "passou do limite: desiste e solta com o clima salvo");
+        assert!(iniciado(&nao_chega));
+    }
+
+    #[test]
+    fn clima_atrasado_nao_muda_sorteio_em_andamento() {
+        let mut localidade = localidade::EstadoLocalidadeSorteio::iniciar_com_cidade_br_aleatoria();
+        // Outra cidade, para a resposta real da cidade inicial não se misturar com a simulada.
+        let inicial = localidade.localidade.cidade.clone();
+        localidade.localidade = localidade.catalogo().sortear_cidade_brasileira(Some(&inicial));
+        let mut estado = EstadoSorteio::novo(
+            Some(7),
+            1,
+            localidade.localidade.clone(),
+            localidade.ambiente,
+            ModoFisicaAmbiental::default(),
+        );
+        estado.iniciar_todos_globos();
+        assert!(estado.sorteio_em_andamento());
+
+        let mut clima_novo = localidade.ambiente;
+        clima_novo.temperatura_c += 9.0;
+        localidade.simular_resposta_do_clima(clima_novo, true);
+        let semente = estado.globos[0].semente;
+        sincronizar_localidade(&mut estado, &mut localidade, 1.0 / 60.0);
+        assert_eq!(estado.globos[0].semente, semente, "o globo em andamento não foi trocado");
+        assert_ne!(estado.ambiente_atual.temperatura_c, clima_novo.temperatura_c);
+        assert_ne!(localidade.ambiente.temperatura_c, clima_novo.temperatura_c, "o clima novo espera o fim do sorteio");
+
+        estado.reiniciar_todos_globos();
+        sincronizar_localidade(&mut estado, &mut localidade, 1.0 / 60.0);
+        assert_eq!(estado.ambiente_atual.temperatura_c, clima_novo.temperatura_c, "entra no sorteio seguinte");
+        assert_ne!(estado.globos[0].semente, semente);
     }
 
     /// Espaço e, dentro da espera inicial de 1 s, chega o clima da cidade (RG-001-A01).

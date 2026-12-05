@@ -33,6 +33,8 @@ pub(super) struct PainelLocal {
     texto_anterior: String,
     parado_s: f32,
     ultimo_buscado: Option<(String, AlcanceBusca)>,
+    /// Cidade escolhida durante um sorteio: espera "Encerrar sorteio e trocar".
+    escolha_bloqueada: Option<Localidade>,
 }
 
 impl PainelLocal {
@@ -49,6 +51,41 @@ impl PainelLocal {
         self.focar_campo = true;
         self.listas_sujas = true;
     }
+
+    /// Abre já com a trava visível, para uma troca pedida durante o sorteio (`Shift+L`).
+    pub fn abrir_com_escolha_bloqueada(&mut self, escolhida: Localidade) {
+        self.abrir();
+        self.escolha_bloqueada = Some(escolhida);
+    }
+
+    fn fechar(&mut self) {
+        self.visivel = false;
+        self.escolha_bloqueada = None;
+    }
+}
+
+/// Troca o local se não houver sorteio em andamento; senão guarda a escolha e mostra a trava.
+fn escolher_local(
+    estado: &super::EstadoSorteio,
+    localidade: &mut EstadoLocalidadeSorteio,
+    painel: &mut PainelLocal,
+    escolhida: Localidade,
+) {
+    if estado.sorteio_em_andamento() {
+        painel.escolha_bloqueada = Some(escolhida);
+    } else {
+        localidade.definir_localidade(escolhida);
+        painel.fechar();
+    }
+}
+
+/// O usuário aceitou perder o sorteio em andamento para trocar de local.
+fn encerrar_e_trocar(estado: &mut super::EstadoSorteio, localidade: &mut EstadoLocalidadeSorteio, painel: &mut PainelLocal) {
+    if let Some(escolhida) = painel.escolha_bloqueada.take() {
+        estado.reiniciar_todos_globos();
+        localidade.definir_localidade(escolhida);
+        painel.fechar();
+    }
 }
 
 #[derive(Component)]
@@ -62,6 +99,13 @@ pub(super) struct TextoStatusBusca;
 
 #[derive(Component)]
 pub(super) struct TextoLocalAtual;
+
+/// Aviso de sorteio em andamento com o botão "Encerrar sorteio e trocar"; some sem escolha bloqueada.
+#[derive(Component)]
+pub(super) struct LinhaAvisoTrava;
+
+#[derive(Component)]
+pub(super) struct TextoAvisoTrava;
 
 /// Corpo de um dos quatro grupos de dados do local atual (`0..4`).
 #[derive(Component)]
@@ -86,6 +130,7 @@ pub(super) enum AcaoPainelLocal {
     Estado(String),
     Cidade(Box<Localidade>),
     SortearBrasil,
+    EncerrarETrocar,
 }
 
 /// Termo a buscar agora, ou `None`: precisa de 2 letras, 0,4 s sem digitar e ser diferente da última
@@ -267,6 +312,27 @@ pub(super) fn spawn_painel_local(commands: &mut Commands, fonte: &Handle<Font>, 
                     ..default()
                 })
                 .with_children(|corpo| {
+                    corpo
+                        .spawn((
+                            Node {
+                                display: Display::None,
+                                width: Val::Percent(100.0),
+                                padding: UiRect::all(Val::Px(8.0)),
+                                column_gap: Val::Px(10.0),
+                                align_items: AlignItems::Center,
+                                justify_content: JustifyContent::SpaceBetween,
+                                border_radius: BorderRadius::all(Val::Px(6.0)),
+                                border: UiRect::all(Val::Px(1.0)),
+                                ..default()
+                            },
+                            BackgroundColor(Color::srgba(0.30, 0.20, 0.04, 0.85)),
+                            BorderColor::all(SECAO_COR),
+                            LinhaAvisoTrava,
+                        ))
+                        .with_children(|aviso| {
+                            aviso.spawn((Text::new(""), fonte_de(fonte, 11.0), TextColor(TEXTO_PRINCIPAL), TextoAvisoTrava));
+                            botao(aviso, fonte, "Encerrar sorteio e trocar", AcaoPainelLocal::EncerrarETrocar);
+                        });
                     titulo_secao(corpo, fonte, "BUSCAR CIDADE PELO NOME");
                     corpo
                         .spawn(Node {
@@ -412,7 +478,7 @@ pub(super) fn spawn_painel_local(commands: &mut Commands, fonte: &Handle<Font>, 
 pub(super) fn interagir_painel_local(
     mouse: Res<ButtonInput<MouseButton>>,
     teclas: Res<ButtonInput<KeyCode>>,
-    estado: Res<super::EstadoSorteio>,
+    mut estado: ResMut<super::EstadoSorteio>,
     mut painel: ResMut<PainelLocal>,
     mut localidade: ResMut<EstadoLocalidadeSorteio>,
     mut foco: ResMut<InputFocus>,
@@ -421,7 +487,7 @@ pub(super) fn interagir_painel_local(
     mut q_botoes: Query<(&Hovered, &AcaoPainelLocal, &mut BackgroundColor)>,
 ) {
     if painel.visivel && teclas.just_pressed(KeyCode::Escape) {
-        painel.visivel = false;
+        painel.fechar();
     }
     let mostrar = painel.visivel && !estado.ocultar_toda_ui;
     let campo = q_campo.single().ok();
@@ -471,14 +537,13 @@ pub(super) fn interagir_painel_local(
     }
 
     match acao_clicada {
-        Some(AcaoPainelLocal::Fechar) => painel.visivel = false,
+        Some(AcaoPainelLocal::Fechar) => painel.fechar(),
         Some(AcaoPainelLocal::Alcance(a)) => painel.alcance = a,
         Some(AcaoPainelLocal::Resultado(idx)) => {
             if let EstadoBusca::Resultados(achadas) = &localidade.busca
                 && let Some(escolhida) = achadas.get(idx).cloned()
             {
-                localidade.definir_localidade(escolhida);
-                painel.visivel = false;
+                escolher_local(&estado, &mut localidade, &mut painel, escolhida);
             }
         }
         Some(AcaoPainelLocal::Pais(codigo)) => {
@@ -491,13 +556,14 @@ pub(super) fn interagir_painel_local(
             painel.listas_sujas = true;
         }
         Some(AcaoPainelLocal::Cidade(escolhida)) => {
-            localidade.definir_localidade(*escolhida);
-            painel.visivel = false;
+            escolher_local(&estado, &mut localidade, &mut painel, *escolhida);
         }
         Some(AcaoPainelLocal::SortearBrasil) => {
-            localidade.sortear_nova_cidade_brasileira();
-            painel.visivel = false;
+            let atual = localidade.localidade.cidade.clone();
+            let sorteada = localidade.catalogo().sortear_cidade_brasileira(Some(&atual));
+            escolher_local(&estado, &mut localidade, &mut painel, sorteada);
         }
+        Some(AcaoPainelLocal::EncerrarETrocar) => encerrar_e_trocar(&mut estado, &mut localidade, &mut painel),
         None => {}
     }
 }
@@ -546,9 +612,26 @@ pub(super) fn atualizar_painel_local(
     mut q_slots: Query<(&AcaoPainelLocal, &mut Node)>,
     q_estados: Query<Entity, With<LinhaEstados>>,
     q_cidades: Query<Entity, With<LinhaCidades>>,
+    mut q_linha_aviso: Query<&mut Node, (With<LinhaAvisoTrava>, Without<AcaoPainelLocal>)>,
+    mut q_texto_aviso: Query<
+        &mut Text,
+        (With<TextoAvisoTrava>, Without<TextoStatusBusca>, Without<TextoLocalAtual>, Without<TextoSlotResultado>, Without<CorpoDadoLocal>),
+    >,
 ) {
     if !painel.visivel {
         return;
+    }
+    if let Ok(mut linha) = q_linha_aviso.single_mut() {
+        let display = if painel.escolha_bloqueada.is_some() { Display::Flex } else { Display::None };
+        if linha.display != display {
+            linha.display = display;
+        }
+    }
+    if let (Ok(mut txt), Some(escolhida)) = (q_texto_aviso.single_mut(), painel.escolha_bloqueada.as_ref()) {
+        let novo = format!("Sorteio em andamento: termine ou encerre para trocar para {}.", escolhida.rotulo_curto());
+        if txt.as_str() != novo {
+            **txt = novo;
+        }
     }
     if let Ok(mut txt) = q_status.single_mut() {
         let novo = texto_status(&localidade.busca, painel.alcance);
@@ -628,6 +711,38 @@ pub(super) fn atualizar_painel_local(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn troca_de_local_travada_durante_o_sorteio() {
+        let mut localidade = EstadoLocalidadeSorteio::iniciar_com_cidade_br_aleatoria();
+        let atual = localidade.localidade.clone();
+        let mut estado = super::super::EstadoSorteio::novo(
+            Some(7),
+            1,
+            atual.clone(),
+            localidade.ambiente,
+            ModoFisicaAmbiental::default(),
+        );
+        let outra = localidade.catalogo().sortear_cidade_brasileira(Some(&atual.cidade));
+        let mut painel = PainelLocal::default();
+        painel.abrir();
+
+        estado.iniciar_todos_globos();
+        escolher_local(&estado, &mut localidade, &mut painel, outra.clone());
+        assert_eq!(localidade.localidade, atual, "durante o sorteio o local não muda");
+        assert_eq!(painel.escolha_bloqueada.as_ref(), Some(&outra));
+        assert!(painel.visivel, "o painel fica aberto mostrando a trava");
+
+        encerrar_e_trocar(&mut estado, &mut localidade, &mut painel);
+        assert_eq!(localidade.localidade, outra);
+        assert!(!estado.sorteio_em_andamento(), "os globos voltaram aos tubos");
+        assert!(!painel.visivel && painel.escolha_bloqueada.is_none());
+
+        let terceira = localidade.catalogo().sortear_cidade_brasileira(Some(&outra.cidade));
+        painel.abrir();
+        escolher_local(&estado, &mut localidade, &mut painel, terceira.clone());
+        assert_eq!(localidade.localidade, terceira, "sem sorteio a troca é direta");
+    }
 
     #[test]
     fn busca_espera_e_nao_repete_termo() {

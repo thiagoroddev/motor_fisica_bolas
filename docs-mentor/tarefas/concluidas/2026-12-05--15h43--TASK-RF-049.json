@@ -1,0 +1,290 @@
+{
+  "id": "TASK-RF-049",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Pílula de local ao vivo/salvo, espera pelo clima antes de soltar as bolas e nada muda durante o sorteio",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "G"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": "Projeto sem catalogo de requisitos (docs-mentor/requisitos.json inexistente); escopo combinado com o mantenedor em 05/12/2026 na validacao da TASK-BG-006.",
+  "criada_em": "05/12/26 14:24",
+  "iniciada_em": "05/12/26 15:29",
+  "commit_base": "0c7550ed67352b1a0b20a074a7f62c2939b31375",
+  "concluida_em": "05/12/26 15:43",
+  "plano": {
+    "muda": [
+      "src/sorteio/localidade.rs - leitura ao vivo informa se a qualidade do ar respondeu (origem AoVivoParcial, selo cinza 'Online parcial'); drenar_respostas separado em drenar_clima e drenar_busca; desistir_da_consulta; helper de teste simular_resposta_do_clima",
+      "src/sorteio/mod.rs - inicio pendente ate o clima chegar ou 5 s (ESPERA_MAXIMA_DO_CLIMA_S); sorteio_em_andamento; sincronizar_localidade extraida (clima so entra fora do sorteio); Shift+L durante o sorteio abre o painel com a trava",
+      "src/sorteio/painel_local.rs - escolha bloqueada durante o sorteio com aviso e botao 'Encerrar sorteio e trocar'",
+      "src/sorteio/placar_tv.rs - fase 'Aguardando clima de <cidade>...' no placar",
+      "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Como funciona o sorteio e a aleatoriedade.md - espera pelo clima, pilula e trava",
+      "assets/sorteio/* - tolera backups .blend/.glb locais nao rastreados do mantenedor, sem altera-los nem commita-los (precedente TASK-RF-045)"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Espaco com a consulta em andamento nao solta as bolas; solta quando o clima chega ou quando passam 5 s, usando o clima salvo nesse caso.",
+        "teste": "src/sorteio/mod.rs > espaco_espera_o_clima_ou_o_limite"
+      },
+      {
+        "texto": "Clima que chega com o sorteio em andamento nao muda o globo nem a origem exibida; entra no sorteio seguinte.",
+        "teste": "src/sorteio/mod.rs > clima_atrasado_nao_muda_sorteio_em_andamento"
+      },
+      {
+        "texto": "Com sorteio em andamento, escolher local e Shift+L sao recusados; 'Encerrar sorteio e trocar' reinicia os globos e aplica a cidade.",
+        "teste": "src/sorteio/mod.rs > troca_de_local_travada_durante_o_sorteio"
+      },
+      {
+        "texto": "Falha so da qualidade do ar conta como dado salvo (pilula cinza), nao como ao vivo.",
+        "teste": "src/sorteio/localidade.rs > qualidade_do_ar_salva_nao_conta_como_ao_vivo"
+      },
+      {
+        "texto": "Validacao manual: pilula verde/cinza/ambar, aviso no placar durante a espera, trava e botao no painel.",
+        "teste": "validacao manual"
+      },
+      {
+        "texto": "Testes, lint, tipos e build verdes.",
+        "teste": "task gates TASK-RF-049"
+      }
+    ],
+    "impacto": "Modo --sorteio: inicio do sorteio, troca de local, pilula, placar e cartao [I].",
+    "riscos": [
+      "Espera de ate 5 s no inicio.",
+      "Estado de sorteio em andamento precisa considerar todos os globos."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram rotulo ao vivo/salvo, uso do ao vivo quando disponivel e consistencia; proponho mudancas em 4 arquivos existentes, sem arquivo novo nem dependencia.",
+    "pedido_original": "ai com dados reais ativados, vai usa-lo sempre que disponivel, se ser problema usa o salvo e aparece no label (...) pra ter consistencia, vai ter trava (...) qual e a melhor opcao (...) Aprovar as duas",
+    "solucao_sugerida": "Label unico ao vivo (verde) / padrao (cinza); usar o ao vivo sempre que disponivel; trava de troca de local durante o sorteio.",
+    "problema_canonico": "Consistencia de estado durante uma transacao (o sorteio): mudancas externas so entram entre transacoes; estado de carregamento com tempo limite e fallback.",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar; a trava com saida explicita foi a recomendacao aceita pelo mantenedor.",
+      "o_que_preocupa": "Espera de ate 5 s ao apertar Espaco logo apos trocar de cidade.",
+      "o_que_existe_pronto_80_porcento": "Pilula Local, painel_local, CicloSorteio::iniciado (TASK-BG-006) e o placar com fases."
+    },
+    "alternativas_profissionais": [
+      {
+        "pratica": "Trava com botao explicito (escolhida)",
+        "pegaria_o_caso": "Sim: um rotulo so continua verdadeiro.",
+        "custo": "Aviso e botao no painel."
+      },
+      {
+        "pratica": "Trocar de local reinicia o sorteio sozinho",
+        "pegaria_o_caso": "Sim, mas apaga sorteio por clique acidental.",
+        "custo": "Precisaria de confirmacao."
+      },
+      {
+        "pratica": "Rotulo por globo",
+        "pegaria_o_caso": "Mostra a inconsistencia em vez de evita-la.",
+        "custo": "Mais elementos na tela; descartado pelo mantenedor."
+      }
+    ],
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": null,
+      "roteiro": null,
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null,
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "Estado de carregamento com tempo limite e alternativa (padrao loading/timeout/fallback de interfaces) - adotado no inicio pendente",
+        "Consistencia transacional: mudancas externas so entram entre transacoes (o sorteio) - adotado em sincronizar_localidade",
+        "Confirmacao explicita para acao destrutiva (padrao 'Encerrar e trocar') - adotado no painel",
+        "bevy_ui_widgets Dialog/ModalDialog (Bevy 0.20) para o aviso de trava"
+      ],
+      "motivo_descarte": "Dialog/ModalDialog do Bevy traria um modal sobre a cena e foco proprio; o aviso dentro do painel ja aberto resolve com menos estados. Os demais padroes foram adotados.",
+      "o_que_resta_construir": "Mesmo com os padroes: integrar o inicio pendente ao ciclo do globo, a definicao de sorteio em andamento para varios globos e o adiamento do canal de clima sem perder respostas."
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "CicloSorteio::iniciado (TASK-BG-006), canal de clima e definir_localidade, painel de local e placar com fases.",
+      "custo_estimado": "Zero em dinheiro e licenca.",
+      "dependencias_ou_infra": "Nenhuma dependencia nova.",
+      "tempo_substituido": "Menos de 1 dia; nao ha biblioteca que substitua a regra de negocio do sorteio."
+    }
+  },
+  "gates": {
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 246 tests\ntest biomecanica::flight::tests::aerodinamica_aplica_arrasto_e_magnus_com_decaimento ... ok\ntest biomecanica::flight::tests::quique_no_gramado_conserva_limites_de_energia_fifa ... ok\n... [247 linhas omitidas] ...\n   Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `test` profile [optimized + debuginfo] target(s) in 10.28s\n     Running unittests src/main.rs (../../repo-outros-ubuntu/Engines/bevy/target/debug/deps/sala_bolas-56aa61a639e0794f)",
+      "executado_em": "05/12/26 15:35",
+      "commit_execucao": "0c7550ed67352b1a0b20a074a7f62c2939b31375",
+      "arvore_hash": "2bdffa4efc4bf55985b1a7784d4612115ab30475",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-049-testes-1796495703173.log",
+      "chave_cache": "171c40e902ae534cd72b3d47fbd87e104253008f5279447fa2816cb773351be5",
+      "digest_insumos": "2bdffa4efc4bf55985b1a7784d4612115ab30475",
+      "vermelho_dispensado": {
+        "dispensado_em": "05/12/26 15:34",
+        "motivo": "Testes escritos depois do codigo nesta tarefa; prova por mutacao em 05/12/2026: com sorteio_em_andamento() devolvendo sempre false e pedir_inicio soltando o globo sem esperar o clima, falham espaco_espera_o_clima_ou_o_limite ('nao solta antes do clima'), clima_atrasado_nao_muda_sorteio_em_andamento e troca_de_local_travada_durante_o_sorteio ('durante o sorteio o local nao muda')."
+      }
+    },
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 2.39s",
+      "executado_em": "05/12/26 15:35",
+      "commit_execucao": "0c7550ed67352b1a0b20a074a7f62c2939b31375",
+      "arvore_hash": "2bdffa4efc4bf55985b1a7784d4612115ab30475",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-049-tipos-1796495707885.log",
+      "chave_cache": "816616b20d70b961178f4534de1b498b83dde1229e97c1dfce6e36fe3a9b7974",
+      "digest_insumos": "2bdffa4efc4bf55985b1a7784d4612115ab30475",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 4.78s",
+      "executado_em": "05/12/26 15:35",
+      "commit_execucao": "0c7550ed67352b1a0b20a074a7f62c2939b31375",
+      "arvore_hash": "2bdffa4efc4bf55985b1a7784d4612115ab30475",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-049-lint-1796495714787.log",
+      "chave_cache": "6e554dd34b443ffe50806a7baee55fa97237f9b76ad5e898ff5992135c434ef3",
+      "digest_insumos": "2bdffa4efc4bf55985b1a7784d4612115ab30475",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 29.81s",
+      "executado_em": "05/12/26 15:35",
+      "commit_execucao": "0c7550ed67352b1a0b20a074a7f62c2939b31375",
+      "arvore_hash": "2bdffa4efc4bf55985b1a7784d4612115ab30475",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-049-build-1796495747642.log",
+      "chave_cache": "97e58a10cd17dfbcf624b6882c28abcb35daf7d6a0f8184950e5c195f2e9ce39",
+      "digest_insumos": "2bdffa4efc4bf55985b1a7784d4612115ab30475",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor seguiu o roteiro: placar mostrou Aguardando clima antes de soltar, troca de local travada durante o sorteio com aviso, Encerrar sorteio e trocar reiniciou e trocou a cidade, Shift+L abriu o painel com a trava.",
+      "executado_em": "05/12/26 15:43",
+      "commit_execucao": "0c7550ed67352b1a0b20a074a7f62c2939b31375",
+      "arvore_hash": "bdcbdb90caf7a3933bb18b621e97eef912784af8",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "05/12/26 15:43",
+  "validacao_motivo": "Mantenedor seguiu o roteiro: placar mostrou Aguardando clima antes de soltar, troca de local travada durante o sorteio com aviso, Encerrar sorteio e trocar reiniciou e trocou a cidade, Shift+L abriu o painel com a trava.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-05--15h43--TASK-RF-049--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "05/12/26 15:36",
+    "commit_base": "0c7550ed67352b1a0b20a074a7f62c2939b31375",
+    "digest_do_codigo": "7d833d6fcb379ae68bef186b8eeae9734a209f20002c4e2bb5b133b68ae5e322",
+    "duracao_ms": 944,
+    "linhas_adicionadas": 136635,
+    "arquivos": [
+      "assets/sorteio/banheira-bola-catraca.blend",
+      "assets/sorteio/banheira-bola-catraca.blend1",
+      "assets/sorteio/banheira-bola-catraca.glb",
+      "assets/sorteio/globo_stresa.blend",
+      "assets/sorteio/globo_stresa.blend1",
+      "assets/sorteio/globo_stresa2.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.2.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.2.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.3.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.3.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.4.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.4.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.5.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.5.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.6.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.6.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.glb",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.8-atual.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.8.1-atual.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.blend",
+      "src/sorteio/localidade.rs",
+      "src/sorteio/mod.rs",
+      "src/sorteio/painel_local.rs",
+      "src/sorteio/placar_tv.rs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:port-oop-to-bevy-ecs",
+      "padrao:rust",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Diff de src/sorteio/localidade.rs (AoVivoParcial, drenar_clima/drenar_busca, desistir_da_consulta), src/sorteio/mod.rs (inicio pendente, ESPERA_MAXIMA_DO_CLIMA_S, sorteio_em_andamento, sincronizar_localidade, Shift+L travado), src/sorteio/painel_local.rs (escolher_local, encerrar_e_trocar, aviso de trava) e src/sorteio/placar_tv.rs (AGUARDANDO CLIMA). Reuso: CicloSorteio::iniciado (TASK-BG-006), definir_localidade e reiniciar_todos_globos.",
+    "achados": [
+      {
+        "nivel": "observacao",
+        "arquivo": "src/sorteio/mod.rs",
+        "linha": null,
+        "problema": "A espera de 5 s e medida no relogio real do quadro; com a janela travada por muito tempo, um unico quadro longo pode passar do limite de uma vez.",
+        "sugestao": "Manter: o pior caso e soltar com o clima salvo, o que e o comportamento previsto.",
+        "destino": "descartar",
+        "motivo": "Resultado seguro e sinalizado pelo selo cinza."
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "src/sorteio/painel_local.rs",
+        "linha": null,
+        "problema": "O aviso de trava e o botao Encerrar nao tem teste visual automatizado.",
+        "sugestao": "Cobrir pela validacao manual; a decisao (escolher_local, encerrar_e_trocar) tem teste.",
+        "destino": "descartar",
+        "motivo": "Renderizacao do Bevy nao roda no teste sem janela."
+      }
+    ]
+  }
+}

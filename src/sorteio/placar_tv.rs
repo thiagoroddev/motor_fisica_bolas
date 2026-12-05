@@ -284,6 +284,7 @@ pub(super) struct EstadoPlacarTv {
     ultima_bola_exibida: Option<usize>,
     ultima_fase: Option<FaseSorteio>,
     ultimo_pausado: bool,
+    ultimo_aguardando_clima: bool,
 }
 
 impl EstadoPlacarTv {
@@ -1202,6 +1203,7 @@ pub(super) fn montar_placar_tv(
         ultima_bola_exibida: None,
         ultima_fase: None,
         ultimo_pausado: false,
+        ultimo_aguardando_clima: false,
     });
     retorno_slots
 }
@@ -1326,11 +1328,13 @@ pub(super) fn atualizar_barra_placar_tv(
         || num_exibida_g0 != placar.ultima_bola_exibida
         || fase != placar.ultima_fase
         || estado.pausado != placar.ultimo_pausado
+        || estado.aguardando_clima() != placar.ultimo_aguardando_clima
     {
         placar.ultimo_snapshot_sorteadas = confirmadas_g0.clone();
         placar.ultima_bola_exibida = num_exibida_g0;
         placar.ultima_fase = fase;
         placar.ultimo_pausado = estado.pausado;
+        placar.ultimo_aguardando_clima = estado.aguardando_clima();
 
         let qtd = confirmadas_g0.len();
         let (cor_ponto, titulo, subtitulo) = if estado.pausado {
@@ -1343,6 +1347,11 @@ pub(super) fn atualizar_barra_placar_tv(
             )
         } else {
             match fase {
+                None | Some(FaseSorteio::Loading) if estado.aguardando_clima() => (
+                    COR_PONTO_ESPERA,
+                    "AGUARDANDO CLIMA",
+                    format!("Consultando o clima de {}  ·  {qtd} / {TOTAL_SLOTS}", estado.localidade_atual.rotulo_curto()),
+                ),
                 None | Some(FaseSorteio::Loading) => (
                     COR_PONTO_ESPERA,
                     "AGUARDANDO INÍCIO",

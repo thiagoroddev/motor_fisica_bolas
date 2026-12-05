@@ -70,6 +70,8 @@ impl Localidade {
 pub enum OrigemLeitura {
     Carregando,
     AoVivo,
+    /// Clima ao vivo, mas a qualidade do ar falhou e veio do clima salvo (ou do padrão).
+    AoVivoParcial,
     /// Médias históricas reais salvas no catálogo para a cidade.
     ClimaSalvo,
     /// Cidade sem clima salvo (veio da busca): padrão do motor na altitude dela.
@@ -81,6 +83,7 @@ impl OrigemLeitura {
         match self {
             Self::Carregando => "consultando Open-Meteo...",
             Self::AoVivo => "Open-Meteo ao vivo",
+            Self::AoVivoParcial => "Open-Meteo ao vivo; qualidade do ar do clima salvo",
             Self::ClimaSalvo => "clima salvo (média anual real)",
             Self::Padrao => "padrão do motor (cidade sem clima salvo)",
         }
@@ -226,6 +229,18 @@ impl CatalogoLocalidades {
 struct LeituraAoVivo {
     ambiente: AmbienteLocal,
     hora: String,
+    /// A consulta de qualidade do ar também respondeu.
+    ar_ao_vivo: bool,
+}
+
+impl LeituraAoVivo {
+    fn origem(&self) -> OrigemLeitura {
+        if self.ar_ao_vivo {
+            OrigemLeitura::AoVivo
+        } else {
+            OrigemLeitura::AoVivoParcial
+        }
+    }
 }
 
 struct RespostaClimaWorker {
@@ -311,7 +326,7 @@ impl EstadoLocalidadeSorteio {
         {
             self.ambiente = leitura.ambiente;
             self.hora_leitura = leitura.hora.clone();
-            self.origem = OrigemLeitura::AoVivo;
+            self.origem = leitura.origem();
             self.mudou_leitura = true;
             return;
         }
@@ -325,7 +340,7 @@ impl EstadoLocalidadeSorteio {
         &self.catalogo
     }
 
-    /// Procura cidades pelo nome em segundo plano; a resposta chega por `drenar_respostas`.
+    /// Procura cidades pelo nome em segundo plano; a resposta chega por `drenar_busca`.
     pub fn buscar(&mut self, termo: &str, alcance: AlcanceBusca) {
         self.geracao_busca += 1;
         self.busca = EstadoBusca::Carregando;
@@ -368,8 +383,25 @@ impl EstadoLocalidadeSorteio {
         });
     }
 
-    /// Drena respostas HTTP concluídas sem bloquear o frame. Retorna `true` se o ambiente atual mudou.
-    pub fn drenar_respostas(&mut self) -> bool {
+    /// Para de esperar a consulta do clima e assume a reserva da cidade; a resposta que chegar
+    /// depois ainda entra por `drenar_clima`.
+    pub fn desistir_da_consulta(&mut self) {
+        if self.origem == OrigemLeitura::Carregando {
+            self.origem = origem_de_reserva(&self.localidade);
+        }
+    }
+
+    /// Recebe as respostas da busca por nome, sem bloquear o quadro.
+    pub fn drenar_busca(&mut self) {
+        let respostas_busca: Vec<RespostaBuscaWorker> =
+            self.rx_busca.lock().map(|rx| rx.try_iter().collect()).unwrap_or_default();
+        for resp in respostas_busca {
+            self.receber_busca(resp);
+        }
+    }
+
+    /// Recebe as respostas do clima, sem bloquear o quadro. Retorna `true` se o ambiente atual mudou.
+    pub fn drenar_clima(&mut self) -> bool {
         let mut atualizou = false;
         let chave_atual = self.localidade.chave_cache();
         if let Ok(rx) = self.rx.lock() {
@@ -378,7 +410,7 @@ impl EstadoLocalidadeSorteio {
                     if resp.chave == chave_atual {
                         self.ambiente = leitura.ambiente;
                         self.hora_leitura = leitura.hora.clone();
-                        self.origem = OrigemLeitura::AoVivo;
+                        self.origem = leitura.origem();
                         self.mudou_leitura = true;
                         atualizou = true;
                     }
@@ -390,12 +422,14 @@ impl EstadoLocalidadeSorteio {
                 }
             }
         }
-        let respostas_busca: Vec<RespostaBuscaWorker> =
-            self.rx_busca.lock().map(|rx| rx.try_iter().collect()).unwrap_or_default();
-        for resp in respostas_busca {
-            self.receber_busca(resp);
-        }
         atualizou
+    }
+
+    /// Entrega uma resposta de clima pelo mesmo canal da consulta real, sem rede.
+    #[cfg(test)]
+    pub(super) fn simular_resposta_do_clima(&self, ambiente: AmbienteLocal, ar_ao_vivo: bool) {
+        let leitura = LeituraAoVivo { ambiente, hora: "15:00 - 05/12/26".into(), ar_ao_vivo };
+        let _ = self.tx.send(RespostaClimaWorker { chave: self.localidade.chave_cache(), leitura: Some(leitura) });
     }
 
     /// Cidade com temperatura, umidade e pressão em uso (ex.: `Curitiba, PR · 18°C · 82% · 914 hPa`);
@@ -418,6 +452,7 @@ impl EstadoLocalidadeSorteio {
         match self.origem {
             OrigemLeitura::AoVivo if self.hora_leitura.is_empty() => ("Online".to_string(), CorSelo::Online),
             OrigemLeitura::AoVivo => (format!("Online ({})", self.hora_leitura), CorSelo::Online),
+            OrigemLeitura::AoVivoParcial => (format!("Online parcial ({})", self.hora_leitura), CorSelo::Offline),
             OrigemLeitura::ClimaSalvo => {
                 let periodo = self.localidade.clima_salvo.as_ref().map_or("", |c| c.periodo.as_str());
                 (format!("offline ({periodo})"), CorSelo::Offline)
@@ -585,11 +620,13 @@ fn consultar_open_meteo(loc: &Localidade) -> Option<LeituraAoVivo> {
         "https://air-quality-api.open-meteo.com/v1/air-quality?latitude={:.4}&longitude={:.4}&current=pm2_5,pm10,dust",
         loc.lat, loc.lon
     );
+    let mut ar_ao_vivo = false;
     if let Ok(resp_ar) = agent.get(&url_ar).call()
         && let Ok(corpo_ar) = resp_ar.into_string()
         && let Ok(ar) = serde_json::from_str::<OpenMeteoAirResp>(&corpo_ar)
         && let Some(c_ar) = ar.current
     {
+        ar_ao_vivo = true;
         if let Some(v) = c_ar.pm2_5 {
             amb.pm2_5_ug_m3 = v;
         }
@@ -601,7 +638,7 @@ fn consultar_open_meteo(loc: &Localidade) -> Option<LeituraAoVivo> {
         }
     }
 
-    Some(LeituraAoVivo { ambiente: amb, hora })
+    Some(LeituraAoVivo { ambiente: amb, hora, ar_ao_vivo })
 }
 
 #[cfg(test)]
@@ -731,7 +768,7 @@ mod tests {
         // Falha da consulta ao vivo, sem depender da rede: a resposta vazia entra pelo canal.
         estado.localidade = do_catalogo.clone();
         estado.tx.send(RespostaClimaWorker { chave: do_catalogo.chave_cache(), leitura: None }).unwrap();
-        estado.drenar_respostas();
+        estado.drenar_clima();
         assert_eq!(estado.origem, OrigemLeitura::ClimaSalvo);
 
         let da_busca = Localidade {
@@ -745,7 +782,7 @@ mod tests {
         };
         estado.localidade = da_busca.clone();
         estado.tx.send(RespostaClimaWorker { chave: da_busca.chave_cache(), leitura: None }).unwrap();
-        estado.drenar_respostas();
+        estado.drenar_clima();
         assert_eq!(estado.origem, OrigemLeitura::Padrao);
         assert_eq!(ambiente_de_reserva(&da_busca), AmbienteLocal::padrao_na_altitude(-10.0, -40.0, 500.0));
     }
@@ -773,6 +810,37 @@ mod tests {
         estado.ambiente.umidade_pct = 40.0;
         estado.ambiente.pressao_sup_hpa = 917.1;
         assert_eq!(estado.rotulo_local(), format!("{cidade} · 28°C · 40% · 917 hPa"));
+    }
+
+    #[test]
+    fn qualidade_do_ar_salva_nao_conta_como_ao_vivo() {
+        let mut estado = EstadoLocalidadeSorteio::iniciar_com_cidade_br_aleatoria();
+        let inicial = estado.localidade.cidade.clone();
+        estado.localidade = estado.catalogo.todas().iter().find(|l| l.cidade != inicial).cloned().unwrap();
+        let clima = ambiente_de_reserva(&estado.localidade);
+
+        estado.simular_resposta_do_clima(clima, false);
+        estado.drenar_clima();
+        assert_eq!(estado.origem, OrigemLeitura::AoVivoParcial);
+        assert_eq!(estado.selo_origem(), ("Online parcial (15:00 - 05/12/26)".to_string(), CorSelo::Offline));
+
+        estado.simular_resposta_do_clima(clima, true);
+        estado.drenar_clima();
+        assert_eq!(estado.selo_origem().1, CorSelo::Online);
+    }
+
+    #[test]
+    fn desistir_da_consulta_assume_a_reserva_e_aceita_resposta_tardia() {
+        let mut estado = EstadoLocalidadeSorteio::iniciar_com_cidade_br_aleatoria();
+        let inicial = estado.localidade.cidade.clone();
+        estado.localidade = estado.catalogo.todas().iter().find(|l| l.cidade != inicial).cloned().unwrap();
+        estado.origem = OrigemLeitura::Carregando;
+        estado.desistir_da_consulta();
+        assert_eq!(estado.origem, OrigemLeitura::ClimaSalvo);
+
+        estado.simular_resposta_do_clima(ambiente_de_reserva(&estado.localidade), true);
+        assert!(estado.drenar_clima());
+        assert_eq!(estado.origem, OrigemLeitura::AoVivo);
     }
 
     #[test]
