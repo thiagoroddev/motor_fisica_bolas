@@ -1,0 +1,231 @@
+{
+  "id": "TASK-RF-050",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Motor do globo detalhado: caixa de rolamentos superior e motor eletrico inferior com cara de motor (so visual)",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "M"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": "Melhoria visual do ativo 3D pedida pelo mantenedor; nenhum requisito do catalogo cobre aparencia do motor.",
+  "criada_em": "05/12/26 20:15",
+  "iniciada_em": "05/12/26 20:15",
+  "commit_base": "7efb519ee95b2be98b1310c779c9b605c43de7d9",
+  "concluida_em": "05/12/26 20:42",
+  "plano": {
+    "muda": [
+      "ferramentas/blender/preparar_globo_th.py - nova funcao detalhar_motor(): pecas novas (prefixo motor_det_) na caixa de rolamentos superior (nervuras, tampa com circulo de parafusos, bujao de graxa, polia com canais em V, encoder com cabo) e no motor eletrico inferior (aletas de refrigeracao, tampa do ventilador com grade, caixa de ligacao com prensa-cabo, pes parafusados, plaqueta, olhal, polia em V com chaveta); limite de 10 mil triangulos verificado na auditoria",
+      "assets/sorteio/globo_stresa_th.glb - regenerado pelo script com o motor detalhado",
+      "assets/sorteio/* - tolera backups .blend/.glb locais nao rastreados do mantenedor, sem altera-los nem commita-los (precedente TASK-RF-045)"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "O motor superior e o inferior ganham detalhes mecanicos reconheciveis (aletas, tampa ventilada, caixa de ligacao, parafusos, polias em V), conferidos em render de antes e depois.",
+        "teste": "validacao manual: renders e app --sorteio"
+      },
+      {
+        "texto": "As pecas novas somam no maximo 10 mil triangulos; a auditoria do script falha se passar.",
+        "teste": "ferramentas/blender/preparar_globo_th.py > auditar_geometria"
+      },
+      {
+        "texto": "A fisica nao muda: suite inteira verde, inclusive sorteios completos.",
+        "teste": "task gates"
+      }
+    ],
+    "impacto": "Somente visual: o GLB do globo ganha malhas novas sem colisor; nenhum codigo Rust muda.",
+    "riscos": [
+      "Custo de render por globo (modelo instanciado por globo) - limitado a 10 mil triangulos.",
+      "Regenerar o GLB pode trazer diferencas se o script nao reproduzir o arquivo atual - conferido regenerando antes de detalhar."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram mais detalhe nas duas partes do motor; proponho uma funcao no gerador que ja existe, do mesmo jeito que entraram LEDs, mini camera e TV da mesa.",
+    "pedido_original": "melhore a aparencia do motor, está muito simplorio sem cara de motor, precisa de mais detalhes. na pare superior fora do globo, e na ponta da parte inferior. com mcp blender. 15 mil não deve ser meta, é limite, limite a 10 mil",
+    "solucao_sugerida": "Usar o MCP do Blender.",
+    "problema_canonico": "Detalhamento hard-surface de ativo low-poly (greebling funcional) com orcamento de poligonos.",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar; o MCP serve para iterar ao vivo, mas o resultado precisa ficar no script para sobreviver a regeneracao do GLB.",
+      "o_que_preocupa": "Orcamento de triangulos com varios globos na cena.",
+      "o_que_existe_pronto_80_porcento": "Pipeline preparar_globo_th.py com funcoes de acessorios (adicionar_mini_camera_mesa) e materiais aco/aluminio/estrutura."
+    },
+    "alternativas_profissionais": [
+      {
+        "pratica": "Pecas procedurais no script gerador (escolhida)",
+        "pegaria_o_caso": "Sim, reproduzivel a cada regeneracao.",
+        "custo": "Uma funcao Python."
+      },
+      {
+        "pratica": "Modelar a mao no .blend do mantenedor",
+        "pegaria_o_caso": "Sim, mas altera o arquivo de origem do mantenedor.",
+        "custo": "Edicao no .blend nao versionado."
+      },
+      {
+        "pratica": "Normal map/textura em vez de geometria",
+        "pegaria_o_caso": "Parcialmente: silhueta continua lisa.",
+        "custo": "Bake e UVs."
+      }
+    ],
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "manual",
+      "porque_nao_automatizado": "Aparencia so humano confere; a auditoria cobre o limite de triangulos.",
+      "roteiro": "Rodar --sorteio, orbitar ate o motor e conferir a caixa superior e o motor inferior.",
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 1.41s",
+      "executado_em": "05/12/26 20:21",
+      "commit_execucao": "7efb519ee95b2be98b1310c779c9b605c43de7d9",
+      "arvore_hash": "3a9d98611252262c9eaee0e80d3b0775489190bf",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-050-tipos-1796512904634.log",
+      "chave_cache": "c597ef83aa7f26f9eb5304b17f7f92df6cf2ad18566b9ce6aa3e267b8a8b45b4",
+      "digest_insumos": "3a9d98611252262c9eaee0e80d3b0775489190bf",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.25s",
+      "executado_em": "05/12/26 20:21",
+      "commit_execucao": "7efb519ee95b2be98b1310c779c9b605c43de7d9",
+      "arvore_hash": "3a9d98611252262c9eaee0e80d3b0775489190bf",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-050-lint-1796512906927.log",
+      "chave_cache": "329a42135d11bf0d11629b26d34e828fd14ab283875441ce24654be6465656ef",
+      "digest_insumos": "3a9d98611252262c9eaee0e80d3b0775489190bf",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 250 tests\ntest biomecanica::flight::tests::aerodinamica_aplica_arrasto_e_magnus_com_decaimento ... ok\ntest biomecanica::flight::tests::quique_no_gramado_conserva_limites_de_energia_fifa ... ok\n... [250 linhas omitidas] ...\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.30s\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-56aa61a639e0794f)",
+      "executado_em": "05/12/26 20:22",
+      "commit_execucao": "7efb519ee95b2be98b1310c779c9b605c43de7d9",
+      "arvore_hash": "3a9d98611252262c9eaee0e80d3b0775489190bf",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-050-testes-1796512938410.log",
+      "chave_cache": "93afb9c85f1b7aca8a87c65801250997673302001880ece9476b87a2b49414e0",
+      "digest_insumos": "3a9d98611252262c9eaee0e80d3b0775489190bf",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 1.63s",
+      "executado_em": "05/12/26 20:22",
+      "commit_execucao": "7efb519ee95b2be98b1310c779c9b605c43de7d9",
+      "arvore_hash": "3a9d98611252262c9eaee0e80d3b0775489190bf",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-050-build-1796512942066.log",
+      "chave_cache": "f23bb188ca4928a2f1c540571e40ecc41e93c1438684ea9d5355df47123e5ed2",
+      "digest_insumos": "3a9d98611252262c9eaee0e80d3b0775489190bf",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor rodou o modo --sorteio, orbitou ate o motor e conferiu a caixa de rolamentos superior e o motor eletrico inferior detalhados; validou em 05/12/26.",
+      "executado_em": "05/12/26 20:41",
+      "commit_execucao": "7efb519ee95b2be98b1310c779c9b605c43de7d9",
+      "arvore_hash": "3a9d98611252262c9eaee0e80d3b0775489190bf",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "05/12/26 20:41",
+  "validacao_motivo": "Mantenedor rodou o modo --sorteio, orbitou ate o motor e conferiu a caixa de rolamentos superior e o motor eletrico inferior detalhados; validou em 05/12/26.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-05--20h42--TASK-RF-050--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "05/12/26 20:42",
+    "commit_base": "7efb519ee95b2be98b1310c779c9b605c43de7d9",
+    "digest_do_codigo": "f5e5e3ff8a09fad2cc0d2391a82d2ac81312ec0fa02cca9a96c321df985d4bc5",
+    "duracao_ms": 923,
+    "linhas_adicionadas": 136579,
+    "arquivos": [
+      "assets/sorteio/banheira-bola-catraca.blend",
+      "assets/sorteio/banheira-bola-catraca.blend1",
+      "assets/sorteio/banheira-bola-catraca.glb",
+      "assets/sorteio/globo_stresa.blend",
+      "assets/sorteio/globo_stresa.blend1",
+      "assets/sorteio/globo_stresa2.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.2.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.2.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.3.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.3.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.4.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.4.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.5.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.5.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.6.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.6.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.glb",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.8-atual.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.8.1-atual.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.blend",
+      "ferramentas/blender/preparar_globo_th.py"
+    ],
+    "carregado": [
+      "habilidade:revisao"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "detalhar_motor(), _MalhaDetalhe, _material_detalhe_motor, _cabo_detalhe_motor e a checagem de orcamento em auditar_geometria() em ferramentas/blender/preparar_globo_th.py; GLB regenerado (assets/sorteio/globo_stresa_th.glb) e ausencia de mudanca no codigo Rust.",
+    "achados": []
+  }
+}

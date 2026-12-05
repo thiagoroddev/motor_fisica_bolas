@@ -784,8 +784,291 @@ def sanear_malhas_zfighting():
         print(f"[TASK-RF-037] coletor-zig-zag-caixa: {ajustados} vértices superiores recuados 1 mm sob o tampo")
 
 
+# Detalhes mecânicos do motor (TASK-RF-050): só visual, sem colisor. Coordenadas Z-up do Blender,
+# eixos dos dois conjuntos paralelos a Y (para trás do globo).
+EIXO_MOTOR_SUPERIOR = (0.0, 1.295)  # (x, z) da caixa de rolamentos no eixo do globo
+EIXO_MOTOR_INFERIOR = (0.0, 0.773)  # (x, z) do motor elétrico sobre a mesa
+LIMITE_TRIANGULOS_DETALHE_MOTOR = 10_000
+PREFIXO_DETALHE_MOTOR = "motor_det_"
+
+
+class _MalhaDetalhe:
+    """Acumula primitivas num único bmesh com um slot de material por nome."""
+
+    def __init__(self, materiais):
+        self.bm = bmesh.new()
+        self.materiais = list(materiais)
+
+    def _marcar(self, antes, material, suave):
+        indice = self.materiais.index(material)
+        for f in set(self.bm.faces) - antes:
+            f.material_index = indice
+            f.smooth = suave
+
+    def cilindro_y(self, material, raio, y0, y1, x, z, segmentos=32, raio_final=None, rot_graus=0.0):
+        antes = set(self.bm.faces)
+        m = (
+            Matrix.Translation(((x, (y0 + y1) * 0.5, z)))
+            @ Matrix.Rotation(math.radians(-90.0), 4, "X")
+            @ Matrix.Rotation(math.radians(rot_graus), 4, "Z")
+        )
+        bmesh.ops.create_cone(
+            self.bm, cap_ends=True, segments=segmentos, radius1=raio,
+            radius2=raio if raio_final is None else raio_final, depth=y1 - y0, matrix=m,
+        )
+        self._marcar(antes, material, segmentos > 8)
+
+    def cilindro(self, material, raio, inicio, fim, segmentos=12):
+        """Cilindro entre dois pontos quaisquer (prensa-cabo, haste do olhal, bico de graxa)."""
+        antes = set(self.bm.faces)
+        a, b = Vector(inicio), Vector(fim)
+        rot = (b - a).to_track_quat("Z", "Y").to_matrix().to_4x4()
+        m = Matrix.Translation((a + b) * 0.5) @ rot
+        bmesh.ops.create_cone(self.bm, cap_ends=True, segments=segmentos, radius1=raio, radius2=raio,
+                              depth=(b - a).length, matrix=m)
+        self._marcar(antes, material, segmentos > 8)
+
+    def caixa(self, material, centro, dimensoes, rot_y_graus=0.0, chanfro=0.0):
+        antes = set(self.bm.faces)
+        m = (
+            Matrix.Translation(centro)
+            @ Matrix.Rotation(math.radians(rot_y_graus), 4, "Y")
+            @ Matrix.Diagonal((*dimensoes, 1.0))
+        )
+        geo = bmesh.ops.create_cube(self.bm, size=1.0, matrix=m)
+        if chanfro > 0.0:
+            arestas = list({e for v in geo["verts"] for e in v.link_edges})
+            bmesh.ops.bevel(self.bm, geom=arestas, offset=chanfro, segments=1, affect="EDGES")
+        self._marcar(antes, material, False)
+
+    def anel_y(self, material, raio, largura_radial, y0, y1, x, z, segmentos=32):
+        """Anel de seção retangular em torno de um eixo paralelo a Y (grade, colarinhos, flanges)."""
+        antes = set(self.bm.faces)
+        r_in, r_out = raio - largura_radial * 0.5, raio + largura_radial * 0.5
+        perfil = [(r_in, y0), (r_out, y0), (r_out, y1), (r_in, y1)]
+        aneis = []
+        for i in range(segmentos):
+            a = 2.0 * math.pi * i / segmentos
+            c, s = math.cos(a), math.sin(a)
+            aneis.append([self.bm.verts.new((x + r * c, y, z + r * s)) for r, y in perfil])
+        for i in range(segmentos):
+            atual, prox = aneis[i], aneis[(i + 1) % segmentos]
+            for k in range(4):
+                self.bm.faces.new((atual[k], atual[(k + 1) % 4], prox[(k + 1) % 4], prox[k]))
+        self._marcar(antes, material, True)
+
+    def anel_vertical(self, material, centro, raio, espessura, segmentos=16):
+        """Olhal de içamento: anel no plano YZ."""
+        antes = set(self.bm.faces)
+        cx, cy, cz = centro
+        aneis = []
+        for i in range(segmentos):
+            a = 2.0 * math.pi * i / segmentos
+            dy, dz = math.cos(a), math.sin(a)
+            perfil = []
+            for k in range(4):
+                b = 2.0 * math.pi * k / 4 + math.pi / 4
+                r = raio + espessura * 0.5 * math.cos(b)
+                perfil.append(self.bm.verts.new((cx + espessura * 0.5 * math.sin(b), cy + r * dy, cz + r * dz)))
+            aneis.append(perfil)
+        for i in range(segmentos):
+            atual, prox = aneis[i], aneis[(i + 1) % segmentos]
+            for k in range(4):
+                self.bm.faces.new((atual[k], atual[(k + 1) % 4], prox[(k + 1) % 4], prox[k]))
+        self._marcar(antes, material, True)
+
+    def parafuso_y(self, material, x, z, y_base, sentido, raio=0.0035, altura=0.003):
+        """Cabeça sextavada com arruela, saindo da face `y_base` no sentido +1 ou -1 de Y."""
+        y_arruela = y_base + sentido * 0.0008
+        self.cilindro_y(material, raio * 1.4, min(y_base, y_arruela), max(y_base, y_arruela), x, z, segmentos=12)
+        y_topo = y_arruela + sentido * altura
+        self.cilindro_y(material, raio, min(y_arruela, y_topo), max(y_arruela, y_topo), x, z, segmentos=6, rot_graus=30.0)
+
+    def parafuso_z(self, material, x, y, z_base, raio=0.0035, altura=0.003):
+        self.cilindro(material, raio * 1.4, (x, y, z_base), (x, y, z_base + 0.0008), segmentos=12)
+        self.cilindro(material, raio, (x, y, z_base + 0.0008), (x, y, z_base + 0.0008 + altura), segmentos=6)
+
+    def criar_objeto(self, nome, colecao):
+        malha = bpy.data.meshes.new(nome)
+        self.bm.to_mesh(malha)
+        self.bm.free()
+        for nome_mat in self.materiais:
+            malha.materials.append(bpy.data.materials[nome_mat])
+        malha.set_sharp_from_angle(angle=math.radians(35.0))
+        obj = bpy.data.objects.new(nome, malha)
+        colecao.objects.link(obj)
+        return obj
+
+
+def _material_detalhe_motor(nome, cor_rgb, metallic, roughness):
+    if (mat := bpy.data.materials.get(nome)) is not None:
+        return mat
+    mat = bpy.data.materials.new(name=nome)
+    mat.use_nodes = True
+    bsdf = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    bsdf.inputs["Base Color"].default_value = (*cor_rgb, 1.0)
+    bsdf.inputs["Metallic"].default_value = metallic
+    bsdf.inputs["Roughness"].default_value = roughness
+    return mat
+
+
+def _cabo_detalhe_motor(nome, pontos, raio, material, colecao):
+    curva = bpy.data.curves.new(nome, "CURVE")
+    curva.dimensions = "3D"
+    curva.bevel_depth = raio
+    curva.bevel_resolution = 1
+    curva.resolution_u = 6
+    spline = curva.splines.new("BEZIER")
+    spline.bezier_points.add(len(pontos) - 1)
+    for bp, p in zip(spline.bezier_points, pontos):
+        bp.co = p
+        bp.handle_left_type = bp.handle_right_type = "AUTO"
+    temp = bpy.data.objects.new(nome + "_curva", curva)
+    colecao.objects.link(temp)
+    avaliado = temp.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    malha = bpy.data.meshes.new_from_object(avaliado)
+    bpy.data.objects.remove(temp, do_unlink=True)
+    bpy.data.curves.remove(curva)
+    malha.name = nome
+    malha.materials.clear()
+    malha.materials.append(material)
+    for p in malha.polygons:
+        p.use_smooth = True
+    obj = bpy.data.objects.new(nome, malha)
+    colecao.objects.link(obj)
+    return obj
+
+
+def detalhar_motor():
+    """Dá cara de motor ao conjunto de tração (TASK-RF-050), sem tocar nas malhas do mantenedor.
+
+    - Caixa de rolamentos superior (no eixo do globo): nervuras e colarinhos, parafusos da flange,
+      tampa do rolamento com parafusos, bico de graxa, sensor de rotação com cabo e flanges da polia.
+    - Motor elétrico inferior: aletas de refrigeração, tampa do ventilador com grade na ponta,
+      caixa de ligação com prensa-cabo e cabo, pés parafusados, plaqueta, olhal e flanges da polia.
+    Idempotente: remove os `motor_det_*` anteriores antes de recriar.
+    """
+    for o in [o for o in bpy.data.objects if o.name.startswith(PREFIXO_DETALHE_MOTOR)]:
+        bpy.data.objects.remove(o, do_unlink=True)
+    colecao = bpy.data.objects["motor_externo"].users_collection[0]
+    _material_detalhe_motor("motor_borracha", (0.025, 0.027, 0.03), 0.0, 0.62)
+    _material_detalhe_motor("motor_plaqueta", (0.08, 0.10, 0.16), 0.55, 0.35)
+    mats = ("estrutura", "aluminio", "aco", "motor_borracha", "motor_plaqueta")
+
+    # --- Caixa de rolamentos superior: carcaça r=58 mm de y=0,330 a 0,465; flange r=78 mm até y=0,343
+    sup = _MalhaDetalhe(mats)
+    xs, zs = EIXO_MOTOR_SUPERIOR
+    for k in range(12):
+        a = math.radians(15.0 + 30.0 * k)
+        r = 0.0615
+        sup.caixa("estrutura", (xs + r * math.cos(a), 0.4035, zs + r * math.sin(a)), (0.007, 0.115, 0.0035),
+                  rot_y_graus=-math.degrees(a))
+    sup.anel_y("aluminio", 0.0605, 0.006, 0.343, 0.350, xs, zs)
+    sup.anel_y("aluminio", 0.0605, 0.006, 0.455, 0.465, xs, zs)
+    for k in range(8):
+        a = math.radians(45.0 * k)
+        sup.parafuso_y("aco", xs + 0.069 * math.cos(a), zs + 0.069 * math.sin(a), 0.343, +1, raio=0.0042, altura=0.0035)
+    # Tampa do rolamento entre a carcaça e o colar traseiro (parte_motor, r=54 mm a partir de y=0,482)
+    sup.cilindro_y("aluminio", 0.040, 0.465, 0.482, xs, zs)
+    for k in range(6):
+        a = math.radians(30.0 + 60.0 * k)
+        sup.parafuso_y("aco", xs + 0.047 * math.cos(a), zs + 0.047 * math.sin(a), 0.482, -1, raio=0.003)
+    # Colar traseiro (parte_motor): frisos e parafusos na face da polia
+    sup.anel_y("aluminio", 0.0555, 0.003, 0.490, 0.494, xs, zs)
+    sup.anel_y("aluminio", 0.0555, 0.003, 0.544, 0.548, xs, zs)
+    for k in range(6):
+        a = math.radians(60.0 * k)
+        sup.parafuso_y("aco", xs + 0.050 * math.cos(a), zs + 0.050 * math.sin(a), 0.556, +1, raio=0.0025)
+    # Bico de graxa no topo da carcaça, perto da flange
+    z_topo = zs + 0.058
+    sup.cilindro("aco", 0.0040, (xs, 0.365, z_topo - 0.001), (xs, 0.365, z_topo + 0.003), segmentos=6)
+    sup.cilindro("aco", 0.0018, (xs, 0.365, z_topo + 0.003), (xs, 0.365, z_topo + 0.008), segmentos=10)
+    sup.cilindro("aco", 0.0026, (xs, 0.365, z_topo + 0.008), (xs, 0.365, z_topo + 0.0105), segmentos=10)
+    # Sensor de rotação no topo (os braços do suporte chegam pelas laterais), com prensa-cabo atrás
+    sup.caixa("motor_borracha", (xs, 0.425, z_topo + 0.007), (0.020, 0.030, 0.014), chanfro=0.0012)
+    sup.caixa("aluminio", (xs, 0.425, z_topo + 0.0145), (0.014, 0.022, 0.0012))
+    sup.cilindro("aco", 0.0035, (xs, 0.440, z_topo + 0.007), (xs, 0.446, z_topo + 0.007), segmentos=6)
+    # Flanges da polia (r=42 mm de y=0,560 a 0,572)
+    sup.cilindro_y("aluminio", 0.0455, 0.5585, 0.5600, xs, zs)
+    sup.cilindro_y("aluminio", 0.0455, 0.5720, 0.5735, xs, zs)
+    sup.criar_objeto(PREFIXO_DETALHE_MOTOR + "superior", colecao)
+
+    # --- Motor elétrico inferior: carcaça r=47 mm de y=0,330 a 0,550, anéis r=53 mm nas pontas
+    inf = _MalhaDetalhe(mats)
+    xi, zi = EIXO_MOTOR_INFERIOR
+    for k in range(24):
+        graus = 15.0 * k
+        if abs(graus - 270.0) <= 50.0 or graus == 0.0:  # pés embaixo, plaqueta em +X
+            continue
+        a = math.radians(graus)
+        r = 0.0508
+        # A coluna do suporte atravessa o topo do motor em y=0,42..0,46: as aletas de cima param nela.
+        trechos = [(0.341, 0.415), (0.465, 0.539)] if 60.0 <= graus <= 120.0 else [(0.341, 0.539)]
+        for y0, y1 in trechos:
+            inf.caixa("aluminio", (xi + r * math.cos(a), (y0 + y1) * 0.5, zi + r * math.sin(a)),
+                      (0.0076, y1 - y0, 0.0022), rot_y_graus=-graus)
+    # Tampa do ventilador na ponta da frente, com grade de anéis e raios
+    inf.cilindro_y("estrutura", 0.051, 0.306, 0.330, xi, zi)
+    inf.cilindro_y("estrutura", 0.046, 0.300, 0.306, xi, zi, raio_final=0.051)
+    inf.cilindro_y("motor_borracha", 0.0445, 0.2992, 0.3000, xi, zi)
+    for r in (0.016, 0.027, 0.038):
+        inf.anel_y("estrutura", r, 0.0035, 0.2975, 0.3000, xi, zi)
+    for k in range(8):
+        a = math.radians(22.5 + 45.0 * k)
+        inf.caixa("estrutura", (xi + 0.026 * math.cos(a), 0.29875, zi + 0.026 * math.sin(a)), (0.040, 0.0025, 0.0028),
+                  rot_y_graus=-math.degrees(a))
+    inf.cilindro_y("aluminio", 0.010, 0.2965, 0.3000, xi, zi)
+    # Caixa de ligação no topo, à frente da coluna, com tampa parafusada e prensa-cabo em +X
+    z_base_cx = zi + 0.0535
+    inf.caixa("estrutura", (xi, 0.380, z_base_cx + 0.003), (0.040, 0.048, 0.006))
+    inf.caixa("estrutura", (xi, 0.380, z_base_cx + 0.016), (0.036, 0.044, 0.020), chanfro=0.0015)
+    inf.caixa("aluminio", (xi, 0.380, z_base_cx + 0.028), (0.039, 0.047, 0.004), chanfro=0.0010)
+    for dx in (-0.0155, 0.0155):
+        for dy in (-0.0195, 0.0195):
+            inf.parafuso_z("aco", xi + dx, 0.380 + dy, z_base_cx + 0.030, raio=0.0018, altura=0.0015)
+    # Prensa-cabo em -X: o lado +X fica livre para a plaqueta
+    inf.cilindro("motor_borracha", 0.0048, (xi - 0.018, 0.380, z_base_cx + 0.016), (xi - 0.025, 0.380, z_base_cx + 0.016))
+    inf.cilindro("aco", 0.0062, (xi - 0.018, 0.380, z_base_cx + 0.016), (xi - 0.021, 0.380, z_base_cx + 0.016), segmentos=6)
+    # Pés parafusados na base (topo da base em z=0,718)
+    for lado in (-1.0, 1.0):
+        for yp in (0.370, 0.510):
+            inf.caixa("estrutura", (xi + lado * 0.040, yp, 0.7315), (0.036, 0.034, 0.027), chanfro=0.0010)
+            inf.parafuso_z("aco", xi + lado * 0.050, yp, 0.745, raio=0.0034)
+    # Plaqueta de identificação em +X, com rebites
+    inf.caixa("aluminio", (xi + 0.0496, 0.415, zi), (0.0012, 0.046, 0.021), chanfro=0.0003)
+    inf.caixa("motor_plaqueta", (xi + 0.0503, 0.415, zi + 0.002), (0.0004, 0.036, 0.011))
+    for dy in (-0.0195, 0.0195):
+        inf.cilindro("aco", 0.0012, (xi + 0.0500, 0.415 + dy, zi), (xi + 0.0510, 0.415 + dy, zi), segmentos=8)
+    # Olhal de içamento atrás da coluna
+    inf.cilindro("aco", 0.0030, (xi, 0.500, zi + 0.050), (xi, 0.500, zi + 0.062), segmentos=10)
+    inf.anel_vertical("aco", (xi, 0.500, zi + 0.0705), 0.0075, 0.0030)
+    # Flanges da polia (r=32 mm de y=0,560 a 0,572)
+    inf.cilindro_y("aluminio", 0.0355, 0.5585, 0.5600, xi, zi)
+    inf.cilindro_y("aluminio", 0.0355, 0.5720, 0.5735, xi, zi)
+    inf.criar_objeto(PREFIXO_DETALHE_MOTOR + "inferior", colecao)
+
+    # --- Cabos: caixa de ligação até a mesa; sensor de rotação descendo pela coluna até o motor
+    borracha = bpy.data.materials["motor_borracha"]
+    z_cabo = z_base_cx + 0.016
+    _cabo_detalhe_motor(PREFIXO_DETALHE_MOTOR + "cabo_motor", [
+        (xi - 0.025, 0.380, z_cabo), (xi - 0.042, 0.380, z_cabo - 0.004),
+        (xi - 0.060, 0.372, 0.760), (xi - 0.062, 0.360, 0.721),
+    ], 0.0028, borracha, colecao)
+    _cabo_detalhe_motor(PREFIXO_DETALHE_MOTOR + "cabo_sensor", [
+        (xs, 0.446, z_topo + 0.007), (xs + 0.030, 0.468, zs + 0.050), (xs + 0.047, 0.472, zs),
+        (0.035, 0.455, 1.200), (0.029, 0.450, 1.100), (0.029, 0.450, z_base_cx + 0.004),
+    ], 0.0020, borracha, colecao)
+
+    tris = sum(
+        sum(len(p.vertices) - 2 for p in o.data.polygons)
+        for o in bpy.data.objects if o.name.startswith(PREFIXO_DETALHE_MOTOR)
+    )
+    print(f"[TASK-RF-050] motor detalhado: {tris} triângulos (limite {LIMITE_TRIANGULOS_DETALHE_MOTOR})")
+    return tris
+
+
 def auditar_geometria():
-    animados = ("roda_de_pas", "agitador", "travas", "catraca_rotativa", "pino_trava")
+    animados =("roda_de_pas", "agitador", "travas", "catraca_rotativa", "pino_trava")
     for nome in animados:
         o = bpy.data.objects.get(nome)
         assert o is not None, f"nó animado ausente: {nome}"
@@ -804,6 +1087,15 @@ def auditar_geometria():
         assert len(o.data.materials) > 0 and all(m is not None for m in o.data.materials), (
             f"material faltante em {o.name}"
         )
+
+    # Orçamento do detalhe do motor (TASK-RF-050): o modelo se repete a cada globo da cena
+    tris_motor = sum(
+        sum(len(p.vertices) - 2 for p in o.data.polygons)
+        for o in bpy.data.objects if o.type == "MESH" and o.name.startswith(PREFIXO_DETALHE_MOTOR)
+    )
+    assert 0 < tris_motor <= LIMITE_TRIANGULOS_DETALHE_MOTOR, (
+        f"detalhe do motor com {tris_motor} triângulos (limite {LIMITE_TRIANGULOS_DETALHE_MOTOR})"
+    )
 
     # Auditoria de folga 360° das pás do agitador dentro da malha de camara
     cam = bpy.data.objects["camara"]
@@ -1205,6 +1497,7 @@ def main():
     adicionar_leds_neon_acrilico()
     adicionar_mini_camera_mesa()
     adicionar_tv_frontal_mesa()
+    detalhar_motor()
     auditar_geometria()
 
     bpy.ops.export_scene.gltf(

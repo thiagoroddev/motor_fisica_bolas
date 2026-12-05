@@ -1,0 +1,4 @@
+{
+  "escopo_examinado": "detalhar_motor(), _MalhaDetalhe, _material_detalhe_motor, _cabo_detalhe_motor e a checagem de orcamento em auditar_geometria() em ferramentas/blender/preparar_globo_th.py; GLB regenerado (assets/sorteio/globo_stresa_th.glb) e ausencia de mudanca no codigo Rust.",
+  "achados": []
+}
