@@ -852,6 +852,23 @@ enum PecaGiratoria {
 }
 
 /// Posições iniciais dos nós móveis, necessárias para aplicar deslocamentos relativos.
+/// Faixa vertical da malha `pino_trava` no próprio nó do `.glb`, medida no arquivo: a origem do nó
+/// fica 13,82 mm abaixo da base do pino, não no centro dele.
+const PINO_MALHA_Y_MIN_M: f32 = 0.01382;
+const PINO_MALHA_ALTURA_M: f32 = 0.01724;
+
+/// Escala vertical e deslocamento que fazem o pino desenhado ocupar a mesma faixa do colisor
+/// (do topo `y_pino_topo_m` para baixo, na altura total do colisor), com o pino levantado.
+fn transformacao_do_pino(origem_y: f32, y_pino_topo_m: f64) -> (f32, f32) {
+    use crate::physics::globe::{PINO_TRAVA_MEIA_ALTURA_M, PINO_TRAVA_RAIO_M};
+    let altura_colisor = (2.0 * (PINO_TRAVA_MEIA_ALTURA_M + PINO_TRAVA_RAIO_M)) as f32;
+    let escala = altura_colisor / PINO_MALHA_ALTURA_M;
+    let base_colisor = y_pino_topo_m as f32 - altura_colisor;
+    // A escala estica a partir da origem do nó, que fica abaixo da malha: a base sobe junto.
+    let deslocamento = base_colisor - (origem_y + escala * PINO_MALHA_Y_MIN_M);
+    (escala, deslocamento)
+}
+
 #[derive(Component)]
 struct PecaMovel {
     origem: Vec3,
@@ -1963,10 +1980,9 @@ fn mover_pecas(
                 let frac = (inst.globo.deslocamento_pino_trava()
                     / inst.globo.config.captura.calha.curso_pino_m)
                     .clamp(-1.0, 0.0);
-                // Alonga visualmente o pino em +8 mm (17,24 -> 25,24 mm) mantendo a base fixa no trilho,
-                // em alinhamento 1:1 com o colisor físico `y_pino_topo_m = 0,7318 m`.
-                transform.scale.y = 25.24 / 17.24;
-                transform.translation = peca.origem + Vec3::Y * (0.004 + frac as f32 * curso);
+                let (escala, deslocamento) = transformacao_do_pino(peca.origem.y, inst.globo.config.captura.calha.y_pino_topo_m);
+                transform.scale.y = escala;
+                transform.translation = peca.origem + Vec3::Y * (deslocamento + frac as f32 * curso);
             }
         }
     }
@@ -2563,6 +2579,30 @@ mod tests {
             app.update();
         }
         panic!("a foto do passo {PASSOS_ATE_A_FOTO} não saiu");
+    }
+
+    #[test]
+    fn pino_desenhado_coincide_com_o_colisor() {
+        use crate::physics::globe::{PINO_TRAVA_MEIA_ALTURA_M, PINO_TRAVA_RAIO_M};
+        // Nó e malha `pino_trava` lidos do próprio `.glb`.
+        let glb = std::fs::read(format!("assets/{MODELO_GLOBO}")).expect("globo_stresa_th.glb");
+        let tamanho_json = u32::from_le_bytes(glb[12..16].try_into().unwrap()) as usize;
+        let gltf: serde_json::Value = serde_json::from_slice(&glb[20..20 + tamanho_json]).unwrap();
+        let no = gltf["nodes"].as_array().unwrap().iter().find(|n| n["name"] == "pino_trava").expect("nó pino_trava");
+        let origem_y = no["translation"][1].as_f64().unwrap() as f32;
+        let malha = &gltf["meshes"][no["mesh"].as_u64().unwrap() as usize];
+        let posicoes = &gltf["accessors"][malha["primitives"][0]["attributes"]["POSITION"].as_u64().unwrap() as usize];
+        let (y_min, y_max) = (posicoes["min"][1].as_f64().unwrap() as f32, posicoes["max"][1].as_f64().unwrap() as f32);
+        assert!((y_min - PINO_MALHA_Y_MIN_M).abs() < 1e-5, "malha mudou: y_min {y_min}");
+        assert!((y_max - y_min - PINO_MALHA_ALTURA_M).abs() < 1e-5, "malha mudou: altura {}", y_max - y_min);
+
+        let topo_colisor = carregar_config().captura.calha.y_pino_topo_m as f32;
+        let base_colisor = topo_colisor - (2.0 * (PINO_TRAVA_MEIA_ALTURA_M + PINO_TRAVA_RAIO_M)) as f32;
+        let (escala, deslocamento) = transformacao_do_pino(origem_y, carregar_config().captura.calha.y_pino_topo_m);
+        let base_desenho = origem_y + deslocamento + escala * y_min;
+        let topo_desenho = origem_y + deslocamento + escala * y_max;
+        assert!((base_desenho - base_colisor).abs() < 1e-4, "base desenhada {base_desenho} x colisor {base_colisor}");
+        assert!((topo_desenho - topo_colisor).abs() < 1e-4, "topo desenhado {topo_desenho} x colisor {topo_colisor}");
     }
 
     #[test]

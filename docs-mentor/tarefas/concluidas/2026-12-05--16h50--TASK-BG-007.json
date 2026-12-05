@@ -1,0 +1,239 @@
+{
+  "id": "TASK-BG-007",
+  "revisao_incremental_requerida": false,
+  "tipo": "BG",
+  "titulo": "Pino-trava desenhado 10,4 mm acima do colisor: escala e posição calculadas da malha e do colisor (RG-001-A07)",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": "compacto",
+  "valor": "desejavel",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "P"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "RG-001-A07",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "05/12/26 16:40",
+  "iniciada_em": "05/12/26 16:41",
+  "commit_base": "897cbea70d8b5a79761bd1fd77c43cee934e9e36",
+  "concluida_em": "05/12/26 16:50",
+  "plano": {
+    "muda": [
+      "src/physics/globe.rs - raio e meia altura do colisor do pino-trava viram constantes publicas (PINO_TRAVA_RAIO_M, PINO_TRAVA_MEIA_ALTURA_M), sem mudar valores",
+      "src/sorteio/mod.rs - pino visual com escala e deslocamento calculados da faixa da malha no .glb e da altura/topo do colisor (antes: escala 25,24/17,24 e +4 mm supondo origem no centro); teste que le o .glb e confere a faixa",
+      "assets/sorteio/* - tolera backups .blend/.glb locais nao rastreados do mantenedor, sem altera-los nem commita-los (precedente TASK-RF-045)"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "A faixa vertical do pino desenhado coincide com a do colisor (0,7066 a 0,7318 m) e as medidas da malha usadas no codigo batem com o .glb.",
+        "teste": "src/sorteio/mod.rs > pino_desenhado_coincide_com_o_colisor"
+      },
+      {
+        "texto": "A fisica nao muda: suite completa verde, inclusive o sorteio completo no Ambiente Real.",
+        "teste": "task gates"
+      },
+      {
+        "texto": "Validacao manual: com F8 e F2, o pino desenhado e o colisor tem o mesmo topo; a bola encosta no pino sem atravessar o desenho.",
+        "teste": "validacao manual"
+      }
+    ],
+    "impacto": "So o desenho do pino-trava no modo --sorteio.",
+    "riscos": [
+      "Nenhum na fisica; o colisor nao muda."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram melhorar a sobreposicao sem piorar a fisica; proponho corrigir so a transformacao visual do pino, com um teste.",
+    "pedido_original": "o pino está ok, a bola atravessa um pouco só, imperceptível de longe, só melhorar se não for piorar e fazer a bola bater no vento/nada.",
+    "solucao_sugerida": null,
+    "problema_canonico": "Desalinhamento entre malha visual e colisor por suposicao errada da origem do pivo (pivot/origin mismatch).",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar; a correcao e so visual.",
+      "o_que_preocupa": "Constantes medidas da malha precisam acompanhar o .glb; o teste le o arquivo e acusa divergencia.",
+      "o_que_existe_pronto_80_porcento": "Sistema mover_pecas e PecaMovel existentes."
+    },
+    "alternativas_profissionais": [
+      {
+        "pratica": "Calcular escala e deslocamento da malha e do colisor, com teste lendo o .glb (escolhida)",
+        "pegaria_o_caso": "Sim, sem tocar no modelo.",
+        "custo": "Duas constantes medidas e um teste."
+      },
+      {
+        "pratica": "Corrigir a origem e a altura do pino no Blender e reexportar o .glb",
+        "pegaria_o_caso": "Sim, na fonte.",
+        "custo": "Mexer no modelo do mantenedor e reexportar; fora do pedido."
+      }
+    ],
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": null,
+      "roteiro": null,
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null
+  },
+  "gates": {
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": "05/12/26 16:42",
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 248 tests\ntest biomecanica::flight::tests::reinicio_restaura_rig_e_voo_aerodinamico ... ok\ntest biomecanica::flight::tests::aerodinamica_aplica_arrasto_e_magnus_com_decaimento ... ok\n... [248 linhas omitidas] ...\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.22s\n     Running unittests src/main.rs (../../repo-outros-ubuntu/Engines/bevy/target/debug/deps/sala_bolas-56aa61a639e0794f)",
+      "executado_em": "05/12/26 16:46",
+      "commit_execucao": "897cbea70d8b5a79761bd1fd77c43cee934e9e36",
+      "arvore_hash": "e8271bc486f1eb279da5b64866843d3edd56eec0",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-007-testes-1796499964030.log",
+      "chave_cache": "d9c075b36c5041d29bcb61ce8614122371edc08824396a3c562cd58b3e9c8bb9",
+      "digest_insumos": "e8271bc486f1eb279da5b64866843d3edd56eec0",
+      "vermelho_dispensado": null
+    },
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 3.31s",
+      "executado_em": "05/12/26 16:45",
+      "commit_execucao": "897cbea70d8b5a79761bd1fd77c43cee934e9e36",
+      "arvore_hash": "e8271bc486f1eb279da5b64866843d3edd56eec0",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-007-tipos-1796499928835.log",
+      "chave_cache": "78db79dcac8b0ddf88ffd39683e7b31be3f9aa32dfc09d6bc64a3fc992633df7",
+      "digest_insumos": "e8271bc486f1eb279da5b64866843d3edd56eec0",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.24s",
+      "executado_em": "05/12/26 16:45",
+      "commit_execucao": "897cbea70d8b5a79761bd1fd77c43cee934e9e36",
+      "arvore_hash": "e8271bc486f1eb279da5b64866843d3edd56eec0",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-007-lint-1796499931221.log",
+      "chave_cache": "38d19dfc57fd489a141e2bf58a7c22bb3b8f0856e24192f863f9e684800d4271",
+      "digest_insumos": "e8271bc486f1eb279da5b64866843d3edd56eec0",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 1m 26s",
+      "executado_em": "05/12/26 16:47",
+      "commit_execucao": "897cbea70d8b5a79761bd1fd77c43cee934e9e36",
+      "arvore_hash": "e8271bc486f1eb279da5b64866843d3edd56eec0",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-007-build-1796500053346.log",
+      "chave_cache": "3049ccab75ca41dcd472d3caab73e732cac8fa4211bf3c0e5a851e551a756959",
+      "digest_insumos": "e8271bc486f1eb279da5b64866843d3edd56eec0",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor conferiu no app com F2 e F8: o pino desenhado tem o mesmo topo do colisor e a bola encosta sem atravessar o desenho.",
+      "executado_em": "05/12/26 16:50",
+      "commit_execucao": "897cbea70d8b5a79761bd1fd77c43cee934e9e36",
+      "arvore_hash": "e8271bc486f1eb279da5b64866843d3edd56eec0",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "05/12/26 16:50",
+  "validacao_motivo": "Mantenedor conferiu no app com F2 e F8: o pino desenhado tem o mesmo topo do colisor e a bola encosta sem atravessar o desenho.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-05--16h50--TASK-BG-007--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "05/12/26 16:48",
+    "commit_base": "897cbea70d8b5a79761bd1fd77c43cee934e9e36",
+    "digest_do_codigo": "3211e7505f1defa865e45016a110294d3acf6612ae275a897dbc4ddd23ede20a",
+    "duracao_ms": 1007,
+    "linhas_adicionadas": 136336,
+    "arquivos": [
+      "assets/sorteio/banheira-bola-catraca.blend",
+      "assets/sorteio/banheira-bola-catraca.blend1",
+      "assets/sorteio/banheira-bola-catraca.glb",
+      "assets/sorteio/globo_stresa.blend",
+      "assets/sorteio/globo_stresa.blend1",
+      "assets/sorteio/globo_stresa2.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.2.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.2.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.3.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.3.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.4.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.4.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.5.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.5.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.6.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.6.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.glb",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.8-atual.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.8.1-atual.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.blend",
+      "src/physics/globe.rs",
+      "src/sorteio/mod.rs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:port-oop-to-bevy-ecs",
+      "padrao:rust",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Diff de src/physics/globe.rs (constantes PINO_TRAVA_RAIO_M e PINO_TRAVA_MEIA_ALTURA_M) e src/sorteio/mod.rs (transformacao_do_pino, medidas da malha e teste que le o .glb). Colisor e fisica inalterados.",
+    "achados": [
+      {
+        "nivel": "observacao",
+        "arquivo": "src/sorteio/mod.rs",
+        "linha": null,
+        "problema": "As medidas da malha ficam como constantes no codigo, em vez de lidas do Aabb da malha em tempo de execucao.",
+        "sugestao": "Manter: o teste le o .glb e falha se a malha mudar.",
+        "destino": "descartar",
+        "motivo": "Ler o Aabb do glTF em tempo de execucao exigiria esperar o carregamento da cena; o teste cobre a divergencia."
+      }
+    ]
+  }
+}

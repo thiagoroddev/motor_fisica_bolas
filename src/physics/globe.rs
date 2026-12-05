@@ -291,6 +291,11 @@ impl MaterialConfig {
 }
 
 /// Geometria do globo lida do JSON embutido no binário.
+/// Raio do colisor do pino-trava (Ø 4,34 mm).
+pub const PINO_TRAVA_RAIO_M: f64 = 0.00217;
+/// Meia altura do trecho reto do colisor do pino-trava; com as pontas arredondadas, 25,24 mm no total.
+pub const PINO_TRAVA_MEIA_ALTURA_M: f64 = 0.01045;
+
 pub fn carregar_config() -> GlobeConfig {
     serde_json::from_str(GEOMETRIA_JSON).expect("assets/sorteio/globo_stresa.json válido")
 }
@@ -775,8 +780,8 @@ impl GlobeConfig {
         // Pino-trava retrátil (`pino_trava`): cilindro vertical com Ø 4,34 mm × altura 25,24 mm,
         // topo em y_pino_topo_m = 0,7318 m (22,5 mm acima da base da bola, próximo ao equador R = 25 mm),
         // centrado em z = 0,3364 m; desce -curso_pino_m (28 mm) quando a comporta abre.
-        let pino_r = 0.00217;
-        let pino_meia_h = 0.01045;
+        let pino_r = PINO_TRAVA_RAIO_M;
+        let pino_meia_h = PINO_TRAVA_MEIA_ALTURA_M;
         let formas_pino = vec![RoundedBox {
             name: "pino trava",
             center: DVec3::new(xc, calha.y_pino_topo_m - pino_meia_h - pino_r, calha.z_pino_m),

@@ -4,10 +4,11 @@
 
 Historico completo por mes: [2026-12](./0-indice-2026-12.md) · [2026-11](./0-indice-2026-11.md) · [2026-10](./0-indice-2026-10.md)
 
-As 61 mais recentes, da mais nova para a mais antiga.
+As 62 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
+| 05/12/26 16:50 | [`TASK-BG-007`](./2026-12-05--16h50--TASK-BG-007--estudo-humano.md) | BG | Pino-trava desenhado 10,4 mm acima do colisor: escala e posição calculadas da malha e do colisor (RG-001-A07) | - | concluida | aprovado |
 | 05/12/26 16:23 | [`TASK-TEST-001`](./2026-12-05--16h23--TASK-TEST-001--estudo-humano.md) | TEST | SPIKE ambiental passa a testar o código de produção e a suíte ganha sorteio completo no modo Ambiente Real (RG-001-A02) | - | concluida | nao_requer |
 | 05/12/26 15:43 | [`TASK-RF-049`](./2026-12-05--15h43--TASK-RF-049--estudo-humano.md) | RF | Pílula de local ao vivo/salvo, espera pelo clima antes de soltar as bolas e nada muda durante o sorteio | - | concluida | aprovado |
 | 05/12/26 15:27 | [`TASK-RF-048`](./2026-12-05--15h27--TASK-RF-048--estudo-humano.md) | RF | Clima salvo por cidade no catálogo do sorteio, gerado de dados históricos reais (Open-Meteo ERA5 e CAMS) | - | concluida | aprovado |
