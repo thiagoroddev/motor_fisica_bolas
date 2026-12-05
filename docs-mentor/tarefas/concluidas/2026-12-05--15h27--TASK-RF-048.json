@@ -1,0 +1,285 @@
+{
+  "id": "TASK-RF-048",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Clima salvo por cidade no catálogo do sorteio, gerado de dados históricos reais (Open-Meteo ERA5 e CAMS)",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "M"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": "Projeto sem catalogo de requisitos (docs-mentor/requisitos.json inexistente); escopo combinado com o mantenedor em 05/12/2026 na validacao da TASK-BG-006.",
+  "criada_em": "05/12/26 14:24",
+  "iniciada_em": "05/12/26 14:25",
+  "commit_base": "969519dd4f7004ecad33ac2e974c271799711ff3",
+  "concluida_em": "05/12/26 15:27",
+  "plano": {
+    "muda": [
+      "ferramentas/clima/gerar_clima_salvo.py - [NOVO] baixa medias historicas reais de 2024 de cada cidade do catalogo (Open-Meteo Historico ERA5: temperatura, umidade, pressao; Qualidade do Ar CAMS: PM2.5, PM10, poeira), com nova tentativa em 429 e falha de rede, gravacao a cada cidade e retomada",
+      "assets/sorteio/localidades_base.json - cada cidade ganha clima_salvo gerado pelo script (valores, periodo e fonte)",
+      "src/sorteio/localidade.rs - ClimaSalvo e Localidade.clima_salvo; reserva usa o clima salvo da cidade ou o padrao do motor; OrigemLeitura passa a AoVivo / ClimaSalvo / Padrao; textos 'offline' viram 'salvo' e 'padrao'; hora da leitura ao vivo (timezone=auto) e selo_origem; pilula com temperatura, umidade e pressao",
+      "src/physics/ambiente.rs - estimativa_offline passa a padrao_na_altitude (padrao do motor para cidade sem clima salvo)",
+      "src/sorteio/entropia.rs - acompanha o novo nome nos testes",
+      "src/sorteio/mod.rs - acompanha o novo nome no teste da TASK-BG-006; pilula Local ganha selo colorido so na palavra de origem (Online com hora verde, offline com periodo cinza, consultando ambar), pedido do mantenedor na validacao",
+      "src/sorteio/painel_local.rs - linhas e espaco entre as fileiras de paises, estados e cidades; bloco 'Local atual' com o selo e quatro cartoes (clima, ar, posicao e efeito na fisica), pedidos na validacao",
+      "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Como funciona o sorteio e a aleatoriedade.md - reserva por clima salvo e padrao do motor",
+      "assets/sorteio/* - tolera backups .blend/.glb locais nao rastreados do mantenedor, sem altera-los nem commita-los (precedente TASK-RF-045)"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Toda cidade do catalogo tem clima_salvo com temperatura, umidade, pressao e particulados em faixas fisicas plausiveis e com periodo e fonte preenchidos.",
+        "teste": "src/sorteio/localidade.rs > catalogo_tem_clima_salvo_plausivel_em_todas_as_cidades"
+      },
+      {
+        "texto": "Sem internet, a cidade do catalogo usa o proprio clima salvo e a origem e ClimaSalvo; cidade vinda da busca (sem clima salvo) usa o padrao do motor e a origem e Padrao.",
+        "teste": "src/sorteio/localidade.rs > reserva_usa_clima_salvo_ou_padrao"
+      },
+      {
+        "texto": "Selo de origem: 'Online (HH:MM - DD/MM/AA)' com a hora da leitura na cidade, 'offline (2024)' com o periodo do clima salvo, 'offline (padrao)' e 'consultando...'.",
+        "teste": "src/sorteio/localidade.rs > selo_mostra_online_com_hora_e_offline_com_periodo"
+      },
+      {
+        "texto": "Painel de local mostra todos os dados do lugar em uso: clima (temperatura, umidade, pressao), ar (PM2.5, PM10, poeira), posicao (latitude, longitude, altitude) e o efeito na fisica (gravidade, densidade do ar, quique e atrito) conforme o modo fisico.",
+        "teste": "src/sorteio/painel_local.rs > dados_do_local_mostram_clima_ar_posicao_e_efeito_na_fisica"
+      },
+      {
+        "texto": "Validacao manual: sem internet o selo cinza mostra 'offline (2024)'; com internet o selo verde mostra 'Online (hora)'; o painel separa paises, estados e cidades com linhas; nenhuma tela mostra 'estimativa'.",
+        "teste": "validacao manual"
+      },
+      {
+        "texto": "Testes, lint, tipos e build verdes.",
+        "teste": "task gates TASK-RF-048"
+      }
+    ],
+    "impacto": "Modo --sorteio: clima de reserva quando o ao vivo falha e textos de origem do dado.",
+    "riscos": [
+      "Mudanca de valores de reserva altera a fisica das partidas sem internet (esperado e desejado)."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram clima salvo por cidade a partir de dados reais; proponho 1 script gerador, 1 bloco por cidade no catalogo e trocar a reserva em localidade.rs, sem dependencia nova.",
+    "pedido_original": "É o clima padrão salvo no código, que usa dados reais coletados e estimados em algum momento, de uma das 70 cidades (...) Aprovar as duas",
+    "solucao_sugerida": "Clima padrao salvo por cidade a partir de dados reais coletados.",
+    "problema_canonico": "Dado de reserva (fallback) com climatologia: normais/medias historicas por local em vez de constante global.",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar. A janela de 5 anos (ERA5) e 1 ano (CAMS) e escolha minha: suficiente para medias estaveis e leve para 140 consultas.",
+      "o_que_preocupa": "Cidades da busca fora do catalogo continuam sem clima salvo e caem no padrao do motor.",
+      "o_que_existe_pronto_80_porcento": "APIs Open-Meteo de arquivo historico e qualidade do ar (conferidas com curl), estrutura do catalogo e padrao de scripts em ferramentas/."
+    },
+    "alternativas_profissionais": [
+      {
+        "pratica": "Medias historicas reais geradas por script (escolhida)",
+        "pegaria_o_caso": "Sim: dado real, rastreavel e regeneravel.",
+        "custo": "Um script e um bloco por cidade no JSON."
+      },
+      {
+        "pratica": "Normais climatologicas oficiais (INMET 1991-2020)",
+        "pegaria_o_caso": "So para cidades brasileiras com estacao e sem poeira.",
+        "custo": "Fontes diferentes por pais e coleta manual."
+      },
+      {
+        "pratica": "Manter constantes globais (atual)",
+        "pegaria_o_caso": "Nao: mesmo clima para todas as cidades.",
+        "custo": "Zero, mas contraria o pedido."
+      }
+    ],
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": null,
+      "roteiro": null,
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null
+  },
+  "gates": {
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": "05/12/26 14:33",
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 241 tests\ntest biomecanica::flight::tests::aerodinamica_aplica_arrasto_e_magnus_com_decaimento ... ok\ntest biomecanica::flight::tests::reinicio_restaura_rig_e_voo_aerodinamico ... ok\n... [242 linhas omitidas] ...\n   Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `test` profile [optimized + debuginfo] target(s) in 9.43s\n     Running unittests src/main.rs (../../repo-outros-ubuntu/Engines/bevy/target/debug/deps/sala_bolas-56aa61a639e0794f)",
+      "executado_em": "05/12/26 15:22",
+      "commit_execucao": "969519dd4f7004ecad33ac2e974c271799711ff3",
+      "arvore_hash": "c5720edb154391e2d08795306a63417a2c4c4730",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-048-testes-1796494964116.log",
+      "chave_cache": "8cd81250a3e7c9b4c90798836a7487c25d541c721789378f603d4b3ee8dd6f3b",
+      "digest_insumos": "c5720edb154391e2d08795306a63417a2c4c4730",
+      "vermelho_dispensado": null
+    },
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 2.90s",
+      "executado_em": "05/12/26 15:22",
+      "commit_execucao": "969519dd4f7004ecad33ac2e974c271799711ff3",
+      "arvore_hash": "c5720edb154391e2d08795306a63417a2c4c4730",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-048-tipos-1796494922013.log",
+      "chave_cache": "5ba84e13da9699a0795b7012c49691370414c33c63fb3a23cf9c4d2b2c809421",
+      "digest_insumos": "c5720edb154391e2d08795306a63417a2c4c4730",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.23s",
+      "executado_em": "05/12/26 15:22",
+      "commit_execucao": "969519dd4f7004ecad33ac2e974c271799711ff3",
+      "arvore_hash": "c5720edb154391e2d08795306a63417a2c4c4730",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-048-lint-1796494924353.log",
+      "chave_cache": "ab68a8b9719e370495c8704c17372c44af35e152cc31572aa3f4e1f7c67b756a",
+      "digest_insumos": "c5720edb154391e2d08795306a63417a2c4c4730",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 44.81s",
+      "executado_em": "05/12/26 15:23",
+      "commit_execucao": "969519dd4f7004ecad33ac2e974c271799711ff3",
+      "arvore_hash": "c5720edb154391e2d08795306a63417a2c4c4730",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-048-build-1796495011392.log",
+      "chave_cache": "0878612177931a8d4cc78c9ae5378b4480378a51c5e9e0ba3b909f13a3290aec",
+      "digest_insumos": "c5720edb154391e2d08795306a63417a2c4c4730",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor testou: selo cinza offline (2024) e verde Online (hora); painel de local separado por linhas; pilula com temperatura, umidade e pressao; bloco Local atual com clima, ar, posicao e efeito na fisica.",
+      "executado_em": "05/12/26 15:27",
+      "commit_execucao": "969519dd4f7004ecad33ac2e974c271799711ff3",
+      "arvore_hash": "2f88cb5e4e822f9e529041d12af29e551c3c662a",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "05/12/26 15:27",
+  "validacao_motivo": "Mantenedor testou: selo cinza offline (2024) e verde Online (hora); painel de local separado por linhas; pilula com temperatura, umidade e pressao; bloco Local atual com clima, ar, posicao e efeito na fisica.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-05--15h27--TASK-RF-048--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "05/12/26 15:23",
+    "commit_base": "969519dd4f7004ecad33ac2e974c271799711ff3",
+    "digest_do_codigo": "486b59585ba4da95aeea74f8eb10a485622c5f6916e87df5bbf41a97197087af",
+    "duracao_ms": 915,
+    "linhas_adicionadas": 136886,
+    "arquivos": [
+      "assets/sorteio/banheira-bola-catraca.blend",
+      "assets/sorteio/banheira-bola-catraca.blend1",
+      "assets/sorteio/banheira-bola-catraca.glb",
+      "assets/sorteio/globo_stresa.blend",
+      "assets/sorteio/globo_stresa.blend1",
+      "assets/sorteio/globo_stresa2.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.2.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.2.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.3.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.3.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.4.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.4.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.5.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.5.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.6.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.6.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.glb",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.8-atual.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.8.1-atual.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.blend",
+      "assets/sorteio/localidades_base.json",
+      "ferramentas/clima/gerar_clima_salvo.py",
+      "src/physics/ambiente.rs",
+      "src/sorteio/entropia.rs",
+      "src/sorteio/localidade.rs",
+      "src/sorteio/mod.rs",
+      "src/sorteio/painel_local.rs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:port-oop-to-bevy-ecs",
+      "padrao:rust",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Diff de ferramentas/clima/gerar_clima_salvo.py (novo), assets/sorteio/localidades_base.json (clima_salvo nas 70 cidades), src/sorteio/localidade.rs (ClimaSalvo, ambiente_de_reserva, origem_de_reserva, OrigemLeitura, rotulos), src/physics/ambiente.rs (padrao_na_altitude) e ajustes de nome em entropia.rs, mod.rs e painel_local.rs. Reuso: estrutura do catalogo, padrao de scripts em ferramentas/ e consulta ao vivo existente. Inclui os ajustes da validacao: selo de origem na pilula (mod.rs: SeloOrigemTopo, cor_do_selo), hora da leitura (formatar_hora_leitura, timezone=auto) e divisorias no painel de local. Segundo ajuste: pilula com temperatura, umidade e pressao (rotulo_local) e bloco Local atual com dados_do_local no painel; rotulo_local_com_clima removido.",
+    "achados": [
+      {
+        "nivel": "observacao",
+        "arquivo": "ferramentas/clima/gerar_clima_salvo.py",
+        "linha": null,
+        "problema": "Media de um ano so (2024) e menos estavel que uma normal climatologica de varios anos.",
+        "sugestao": "Se for preciso, ampliar o periodo rodando o script em varias sessoes (ele retoma) ou com chave paga.",
+        "destino": "descartar",
+        "motivo": "Limite do plano gratuito; um ano completo cobre o ciclo sazonal e o periodo fica registrado em cada cidade."
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "src/sorteio/localidade.rs",
+        "linha": null,
+        "problema": "Cidades da busca fora do catalogo nao tem clima salvo e caem no padrao do motor.",
+        "sugestao": "Manter; a pilula mostra 'padrao' nesse caso.",
+        "destino": "descartar",
+        "motivo": "Previsto no plano aprovado."
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "src/sorteio/localidade.rs",
+        "linha": null,
+        "problema": "A hora do selo e a do fuso da cidade; para cidades fora do fuso do jogador (Toquio, Manaus) ela difere do relogio do computador.",
+        "sugestao": "Manter: e a hora real da leitura no local do estudio, sem dependencia nova de fuso horario.",
+        "destino": "descartar",
+        "motivo": "Decisao registrada na narrativa; alternativa exigiria crate de fuso horario."
+      }
+    ]
+  }
+}

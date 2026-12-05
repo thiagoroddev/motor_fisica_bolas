@@ -840,6 +840,21 @@ struct BotaoLocalTopo;
 #[derive(Component)]
 struct TextoBotaoLocalTopo;
 
+/// Selo colorido ao lado da cidade na pílula: `Online (hora)` verde, `offline (2024)` cinza.
+#[derive(Component)]
+struct SeloOrigemTopo;
+
+#[derive(Component)]
+struct TextoSeloOrigemTopo;
+
+fn cor_do_selo(cor: localidade::CorSelo) -> Color {
+    match cor {
+        localidade::CorSelo::Online => Color::srgb(0.13, 0.55, 0.30),
+        localidade::CorSelo::Offline => Color::srgb(0.36, 0.39, 0.45),
+        localidade::CorSelo::Consultando => Color::srgb(0.70, 0.50, 0.12),
+    }
+}
+
 #[derive(Component)]
 struct HudInfoTecnica;
 
@@ -1436,7 +1451,8 @@ fn montar_cena(
                 pill.spawn((
                     Node {
                         height: Val::Px(24.0),
-                        padding: UiRect::axes(Val::Px(10.0), Val::Px(0.0)),
+                        padding: UiRect::new(Val::Px(10.0), Val::Px(3.0), Val::Px(0.0), Val::Px(0.0)),
+                        column_gap: Val::Px(6.0),
                         justify_content: JustifyContent::Center,
                         align_items: AlignItems::Center,
                         border_radius: BorderRadius::all(Val::Px(6.0)),
@@ -1459,6 +1475,30 @@ fn montar_cena(
                         TextColor(Color::srgb(0.96, 0.98, 1.0)),
                         TextoBotaoLocalTopo,
                     ));
+                    let (texto_selo, cor_selo) = localidade_estado.selo_origem();
+                    btn.spawn((
+                        Node {
+                            height: Val::Px(18.0),
+                            padding: UiRect::axes(Val::Px(6.0), Val::Px(0.0)),
+                            align_items: AlignItems::Center,
+                            border_radius: BorderRadius::all(Val::Px(4.0)),
+                            ..default()
+                        },
+                        BackgroundColor(cor_do_selo(cor_selo)),
+                        SeloOrigemTopo,
+                    ))
+                    .with_children(|selo| {
+                        selo.spawn((
+                            Text::new(texto_selo),
+                            TextFont {
+                                font: fonte_hud.clone().into(),
+                                font_size: 10.8.into(),
+                                ..default()
+                            },
+                            TextColor(Color::srgb(0.98, 0.99, 1.0)),
+                            TextoSeloOrigemTopo,
+                        ));
+                    });
                 });
             });
         });
@@ -2221,12 +2261,15 @@ fn interagir_botao_musica_topo(
     }
 }
 
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn atualizar_localidade_e_pilula_topo(
     mouse: Res<ButtonInput<MouseButton>>,
     mut estado: ResMut<EstadoSorteio>,
     mut localidade_estado: ResMut<localidade::EstadoLocalidadeSorteio>,
     mut q_btn: Query<(&Hovered, &mut BackgroundColor), With<BotaoLocalTopo>>,
-    mut q_txt: Query<&mut Text, With<TextoBotaoLocalTopo>>,
+    mut q_txt: Query<&mut Text, (With<TextoBotaoLocalTopo>, Without<TextoSeloOrigemTopo>)>,
+    mut q_selo: Query<&mut BackgroundColor, (With<SeloOrigemTopo>, Without<BotaoLocalTopo>)>,
+    mut q_txt_selo: Query<&mut Text, (With<TextoSeloOrigemTopo>, Without<TextoBotaoLocalTopo>)>,
     mut painel_local: ResMut<painel_local::PainelLocal>,
     mut painel_atalhos: ResMut<atalhos::PainelAtalhos>,
 ) {
@@ -2270,6 +2313,17 @@ fn atualizar_localidade_e_pilula_topo(
         && txt.as_str() != rotulo
     {
         **txt = rotulo;
+    }
+    let (texto_selo, cor_selo) = localidade_estado.selo_origem();
+    if let Ok(mut txt) = q_txt_selo.single_mut()
+        && txt.as_str() != texto_selo
+    {
+        **txt = texto_selo;
+    }
+    if let Ok(mut bg) = q_selo.single_mut()
+        && bg.0 != cor_do_selo(cor_selo)
+    {
+        bg.0 = cor_do_selo(cor_selo);
     }
 }
 
@@ -2407,6 +2461,7 @@ mod tests {
             lon: -49.27,
             altitude_m: 934.0,
             municipio: String::new(),
+            clima_salvo: None,
         }
     }
 
@@ -2449,7 +2504,7 @@ mod tests {
     #[test]
     fn clima_que_chega_depois_do_espaco_nao_cancela_o_sorteio() {
         use crate::physics::sorteio::EstadoSorteio as Fase;
-        let clima = AmbienteLocal::estimativa_offline(-25.43, -49.27, 934.0);
+        let clima = AmbienteLocal::padrao_na_altitude(-25.43, -49.27, 934.0);
         let modo = ModoFisicaAmbiental::default();
         let mut iniciado = EstadoSorteio::novo(Some(7), 1, localidade_de_teste(), AmbienteLocal::default(), modo);
         let mut parado = EstadoSorteio::novo(Some(7), 1, localidade_de_teste(), AmbienteLocal::default(), modo);

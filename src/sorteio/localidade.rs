@@ -32,6 +32,22 @@ pub struct Localidade {
     /// Município do distrito, quando vem da busca (ex.: `Monte Verde` fica em `Camanducaia`).
     #[serde(default)]
     pub municipio: String,
+    /// Médias históricas reais da cidade (`ferramentas/clima/gerar_clima_salvo.py`); só no catálogo.
+    #[serde(default)]
+    pub clima_salvo: Option<ClimaSalvo>,
+}
+
+/// Clima de reserva de uma cidade do catálogo, usado quando o clima ao vivo não responde.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ClimaSalvo {
+    pub temperatura_c: f64,
+    pub umidade_pct: f64,
+    pub pressao_sup_hpa: f64,
+    pub pm2_5_ug_m3: f64,
+    pub pm10_ug_m3: f64,
+    pub poeira_ug_m3: f64,
+    pub periodo: String,
+    pub fonte: String,
 }
 
 impl Localidade {
@@ -53,17 +69,47 @@ impl Localidade {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OrigemLeitura {
     Carregando,
-    OnlineOpenMeteo,
-    EstimativaOffline,
+    AoVivo,
+    /// Médias históricas reais salvas no catálogo para a cidade.
+    ClimaSalvo,
+    /// Cidade sem clima salvo (veio da busca): padrão do motor na altitude dela.
+    Padrao,
 }
 
 impl OrigemLeitura {
     pub fn rotulo(self) -> &'static str {
         match self {
             Self::Carregando => "consultando Open-Meteo...",
-            Self::OnlineOpenMeteo => "Open-Meteo ao vivo",
-            Self::EstimativaOffline => "offline (ISA altitude)",
+            Self::AoVivo => "Open-Meteo ao vivo",
+            Self::ClimaSalvo => "clima salvo (média anual real)",
+            Self::Padrao => "padrão do motor (cidade sem clima salvo)",
         }
+    }
+}
+
+/// Ambiente usado enquanto o clima ao vivo não chega ou quando ele falha.
+fn ambiente_de_reserva(loc: &Localidade) -> AmbienteLocal {
+    match &loc.clima_salvo {
+        Some(c) => AmbienteLocal {
+            latitude_deg: loc.lat,
+            longitude_deg: loc.lon,
+            altitude_m: loc.altitude_m,
+            temperatura_c: c.temperatura_c,
+            pressao_sup_hpa: c.pressao_sup_hpa,
+            umidade_pct: c.umidade_pct,
+            pm2_5_ug_m3: c.pm2_5_ug_m3,
+            pm10_ug_m3: c.pm10_ug_m3,
+            poeira_ug_m3: c.poeira_ug_m3,
+        },
+        None => AmbienteLocal::padrao_na_altitude(loc.lat, loc.lon, loc.altitude_m),
+    }
+}
+
+fn origem_de_reserva(loc: &Localidade) -> OrigemLeitura {
+    if loc.clima_salvo.is_some() {
+        OrigemLeitura::ClimaSalvo
+    } else {
+        OrigemLeitura::Padrao
     }
 }
 
@@ -175,9 +221,24 @@ impl CatalogoLocalidades {
     }
 }
 
+/// Clima ao vivo e a hora da leitura no horário da cidade (ex.: `15:00 - 05/12/26`).
+#[derive(Debug, Clone)]
+struct LeituraAoVivo {
+    ambiente: AmbienteLocal,
+    hora: String,
+}
+
 struct RespostaClimaWorker {
     chave: (i32, i32),
-    ambiente: Option<AmbienteLocal>,
+    leitura: Option<LeituraAoVivo>,
+}
+
+/// Cor do selo de origem do clima na pílula do topo.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CorSelo {
+    Online,
+    Offline,
+    Consultando,
 }
 
 struct RespostaBuscaWorker {
@@ -193,7 +254,9 @@ pub struct EstadoLocalidadeSorteio {
     pub ambiente: AmbienteLocal,
     pub origem: OrigemLeitura,
     pub modo_fisica: ModoFisicaAmbiental,
-    cache: HashMap<(i32, i32), (Instant, AmbienteLocal)>,
+    cache: HashMap<(i32, i32), (Instant, LeituraAoVivo)>,
+    /// Hora da leitura ao vivo atual; vazia fora de `AoVivo`.
+    hora_leitura: String,
     rx: Mutex<mpsc::Receiver<RespostaClimaWorker>>,
     tx: mpsc::Sender<RespostaClimaWorker>,
     pub mudou_leitura: bool,
@@ -210,8 +273,7 @@ impl EstadoLocalidadeSorteio {
     pub fn iniciar_com_cidade_br_aleatoria() -> Self {
         let catalogo = CatalogoLocalidades::carregar();
         let localidade = catalogo.sortear_cidade_brasileira(None);
-        let ambiente =
-            AmbienteLocal::estimativa_offline(localidade.lat, localidade.lon, localidade.altitude_m);
+        let ambiente = ambiente_de_reserva(&localidade);
         let (tx, rx) = mpsc::channel();
         let (tx_busca, rx_busca) = mpsc::channel();
         let estado = Self {
@@ -221,6 +283,7 @@ impl EstadoLocalidadeSorteio {
             origem: OrigemLeitura::Carregando,
             modo_fisica: ModoFisicaAmbiental::AmbienteRealCompleto,
             cache: HashMap::new(),
+            hora_leitura: String::new(),
             rx: Mutex::new(rx),
             tx,
             mudou_leitura: false,
@@ -243,19 +306,16 @@ impl EstadoLocalidadeSorteio {
     pub fn definir_localidade(&mut self, nova: Localidade) {
         let chave = nova.chave_cache();
         self.localidade = nova;
-        if let Some((quando, amb_cache)) = self.cache.get(&chave)
+        if let Some((quando, leitura)) = self.cache.get(&chave)
             && quando.elapsed() < TTL_CACHE_CLIMA
         {
-            self.ambiente = *amb_cache;
-            self.origem = OrigemLeitura::OnlineOpenMeteo;
+            self.ambiente = leitura.ambiente;
+            self.hora_leitura = leitura.hora.clone();
+            self.origem = OrigemLeitura::AoVivo;
             self.mudou_leitura = true;
             return;
         }
-        self.ambiente = AmbienteLocal::estimativa_offline(
-            self.localidade.lat,
-            self.localidade.lon,
-            self.localidade.altitude_m,
-        );
+        self.ambiente = ambiente_de_reserva(&self.localidade);
         self.origem = OrigemLeitura::Carregando;
         self.mudou_leitura = true;
         self.disparar_consulta_assincrona();
@@ -300,10 +360,10 @@ impl EstadoLocalidadeSorteio {
         let tx = self.tx.clone();
         let loc = self.localidade.clone();
         std::thread::spawn(move || {
-            let ambiente = consultar_open_meteo(&loc);
+            let leitura = consultar_open_meteo(&loc);
             let _ = tx.send(RespostaClimaWorker {
                 chave: loc.chave_cache(),
-                ambiente,
+                leitura,
             });
         });
     }
@@ -314,16 +374,17 @@ impl EstadoLocalidadeSorteio {
         let chave_atual = self.localidade.chave_cache();
         if let Ok(rx) = self.rx.lock() {
             while let Ok(resp) = rx.try_recv() {
-                if let Some(amb) = resp.ambiente {
-                    self.cache.insert(resp.chave, (Instant::now(), amb));
+                if let Some(leitura) = resp.leitura {
                     if resp.chave == chave_atual {
-                        self.ambiente = amb;
-                        self.origem = OrigemLeitura::OnlineOpenMeteo;
+                        self.ambiente = leitura.ambiente;
+                        self.hora_leitura = leitura.hora.clone();
+                        self.origem = OrigemLeitura::AoVivo;
                         self.mudou_leitura = true;
                         atualizou = true;
                     }
+                    self.cache.insert(resp.chave, (Instant::now(), leitura));
                 } else if resp.chave == chave_atual {
-                    self.origem = OrigemLeitura::EstimativaOffline;
+                    self.origem = origem_de_reserva(&self.localidade);
                     self.mudou_leitura = true;
                     atualizou = true;
                 }
@@ -337,20 +398,38 @@ impl EstadoLocalidadeSorteio {
         atualizou
     }
 
-    /// Cidade com a temperatura, ou o andamento da leitura (ex.: `Curitiba, PR · 18°C`).
-    pub fn rotulo_local_com_clima(&self) -> String {
+    /// Cidade com temperatura, umidade e pressão em uso (ex.: `Curitiba, PR · 18°C · 82% · 914 hPa`);
+    /// só a cidade enquanto consulta.
+    pub fn rotulo_local(&self) -> String {
         match self.origem {
-            OrigemLeitura::OnlineOpenMeteo => {
-                format!("{} · {:.0}°C", self.localidade.rotulo_curto(), self.ambiente.temperatura_c)
-            }
-            OrigemLeitura::Carregando => format!("{} · ...", self.localidade.rotulo_curto()),
-            OrigemLeitura::EstimativaOffline => format!("{} (offline)", self.localidade.rotulo_curto()),
+            OrigemLeitura::Carregando => self.localidade.rotulo_curto(),
+            _ => format!(
+                "{} · {:.0}°C · {:.0}% · {:.0} hPa",
+                self.localidade.rotulo_curto(),
+                self.ambiente.temperatura_c,
+                self.ambiente.umidade_pct,
+                self.ambiente.pressao_sup_hpa
+            ),
         }
     }
 
-    /// Rótulo compacto exibido na pílula da barra superior.
+    /// De onde vem o clima em uso: `Online (15:00 - 05/12/26)`, `offline (2024)` ou `consultando...`.
+    pub fn selo_origem(&self) -> (String, CorSelo) {
+        match self.origem {
+            OrigemLeitura::AoVivo if self.hora_leitura.is_empty() => ("Online".to_string(), CorSelo::Online),
+            OrigemLeitura::AoVivo => (format!("Online ({})", self.hora_leitura), CorSelo::Online),
+            OrigemLeitura::ClimaSalvo => {
+                let periodo = self.localidade.clima_salvo.as_ref().map_or("", |c| c.periodo.as_str());
+                (format!("offline ({periodo})"), CorSelo::Offline)
+            }
+            OrigemLeitura::Padrao => ("offline (padrão)".to_string(), CorSelo::Offline),
+            OrigemLeitura::Carregando => ("consultando...".to_string(), CorSelo::Consultando),
+        }
+    }
+
+    /// Texto da pílula da barra superior; o selo de origem vai ao lado, com cor própria.
     pub fn rotulo_pilula_topo(&self) -> String {
-        format!("Local [L]: {}", self.rotulo_local_com_clima())
+        format!("Local [L]: {}", self.rotulo_local())
     }
 }
 
@@ -381,6 +460,8 @@ struct OpenMeteoWeatherResp {
 
 #[derive(Deserialize)]
 struct OpenMeteoWeatherCurrent {
+    /// Início do intervalo de 15 min da leitura, no horário da cidade (`timezone=auto`).
+    time: Option<String>,
     temperature_2m: Option<f64>,
     relative_humidity_2m: Option<f64>,
     surface_pressure: Option<f64>,
@@ -431,6 +512,7 @@ fn localidades_da_busca(corpo: &str, ufs_por_nome: &HashMap<String, String>) -> 
                 lon: item.longitude,
                 altitude_m: item.elevation.unwrap_or(0.0),
                 municipio: item.admin2.unwrap_or_default(),
+                clima_salvo: None,
             }
         })
         .collect();
@@ -460,7 +542,16 @@ fn buscar_cidades(termo: &str, alcance: AlcanceBusca, ufs_por_nome: &HashMap<Str
 /// Consulta exclusivamente variáveis que atuam dentro do globo:
 /// temperatura, umidade relativa, pressão de superfície, altitude e particulados (`pm2_5`, `pm10`, `dust`).
 /// Sem vento externo, sem vento solar e sem sismos.
-fn consultar_open_meteo(loc: &Localidade) -> Option<AmbienteLocal> {
+/// `2026-12-05T15:00` → `15:00 - 05/12/26`.
+fn formatar_hora_leitura(iso: &str) -> Option<String> {
+    let (data, hora) = iso.split_once('T')?;
+    let mut partes = data.split('-');
+    let (ano, mes, dia) = (partes.next()?, partes.next()?, partes.next()?);
+    let ano_curto = ano.get(ano.len().checked_sub(2)?..)?;
+    Some(format!("{} - {dia}/{mes}/{ano_curto}", hora.get(..5)?))
+}
+
+fn consultar_open_meteo(loc: &Localidade) -> Option<LeituraAoVivo> {
     let agent = ureq::AgentBuilder::new()
         .timeout_connect(TIMEOUT_HTTP)
         .timeout_read(TIMEOUT_HTTP)
@@ -468,15 +559,17 @@ fn consultar_open_meteo(loc: &Localidade) -> Option<AmbienteLocal> {
         .build();
 
     let url_clima = format!(
-        "https://api.open-meteo.com/v1/forecast?latitude={:.4}&longitude={:.4}&current=temperature_2m,relative_humidity_2m,surface_pressure",
+        "https://api.open-meteo.com/v1/forecast?latitude={:.4}&longitude={:.4}&current=temperature_2m,relative_humidity_2m,surface_pressure&timezone=auto",
         loc.lat, loc.lon
     );
     let corpo_clima = agent.get(&url_clima).call().ok()?.into_string().ok()?;
     let clima: OpenMeteoWeatherResp = serde_json::from_str(&corpo_clima).ok()?;
     let atual = clima.current?;
+    let hora = atual.time.as_deref().and_then(formatar_hora_leitura).unwrap_or_default();
 
-    let altitude_m = clima.elevation.unwrap_or(loc.altitude_m);
-    let mut amb = AmbienteLocal::estimativa_offline(loc.lat, loc.lon, altitude_m);
+    // Base de reserva: o que a API não trouxer (por exemplo, a poeira) fica com o clima salvo.
+    let mut amb = ambiente_de_reserva(loc);
+    amb.altitude_m = clima.elevation.unwrap_or(loc.altitude_m);
     if let Some(t) = atual.temperature_2m {
         amb.temperatura_c = t;
     }
@@ -487,7 +580,7 @@ fn consultar_open_meteo(loc: &Localidade) -> Option<AmbienteLocal> {
         amb.pressao_sup_hpa = p;
     }
 
-    // Qualidade do ar / poeira (best-effort: se falhar, mantém clima real + estimativa base de poeira).
+    // Qualidade do ar / poeira (best-effort: se falhar, mantém o clima ao vivo e a poeira de reserva).
     let url_ar = format!(
         "https://air-quality-api.open-meteo.com/v1/air-quality?latitude={:.4}&longitude={:.4}&current=pm2_5,pm10,dust",
         loc.lat, loc.lon
@@ -508,7 +601,7 @@ fn consultar_open_meteo(loc: &Localidade) -> Option<AmbienteLocal> {
         }
     }
 
-    Some(amb)
+    Some(LeituraAoVivo { ambiente: amb, hora })
 }
 
 #[cfg(test)]
@@ -601,6 +694,85 @@ mod tests {
         let achadas = buscar_cidades("Monte Verde", AlcanceBusca::Brasil, &ufs).expect("API respondeu");
         assert!(achadas.iter().all(|l| l.codigo_pais == "BR"));
         assert!(achadas.iter().any(|l| l.uf == "MG" && l.municipio == "Camanducaia"), "{achadas:?}");
+    }
+
+    #[test]
+    fn catalogo_tem_clima_salvo_plausivel_em_todas_as_cidades() {
+        for l in CatalogoLocalidades::carregar().todas() {
+            let c = l.clima_salvo.as_ref().unwrap_or_else(|| panic!("{} sem clima salvo", l.cidade));
+            assert!((-30.0..=40.0).contains(&c.temperatura_c), "{}: {} °C", l.cidade, c.temperatura_c);
+            assert!((5.0..=100.0).contains(&c.umidade_pct), "{}: {}%", l.cidade, c.umidade_pct);
+            for (nome, v) in [("PM2.5", c.pm2_5_ug_m3), ("PM10", c.pm10_ug_m3), ("poeira", c.poeira_ug_m3)] {
+                assert!((0.0..=500.0).contains(&v), "{}: {nome} {v}", l.cidade);
+            }
+            let pela_altitude = AmbienteLocal::padrao_na_altitude(l.lat, l.lon, l.altitude_m).pressao_sup_hpa;
+            assert!(
+                (c.pressao_sup_hpa - pela_altitude).abs() < 60.0,
+                "{}: {} hPa salvos contra {pela_altitude:.0} hPa pela altitude",
+                l.cidade,
+                c.pressao_sup_hpa
+            );
+            assert!(!c.periodo.is_empty() && !c.fonte.is_empty(), "{} sem período ou fonte", l.cidade);
+        }
+    }
+
+    #[test]
+    fn reserva_usa_clima_salvo_ou_padrao() {
+        let mut estado = EstadoLocalidadeSorteio::iniciar_com_cidade_br_aleatoria();
+        let inicial = estado.localidade.cidade.clone();
+        let do_catalogo = estado.catalogo.todas().iter().find(|l| l.cidade != inicial).cloned().unwrap();
+        let salvo = do_catalogo.clima_salvo.clone().expect("cidade do catálogo tem clima salvo");
+        let reserva = ambiente_de_reserva(&do_catalogo);
+        assert_eq!(
+            (reserva.temperatura_c, reserva.umidade_pct, reserva.pressao_sup_hpa, reserva.pm10_ug_m3),
+            (salvo.temperatura_c, salvo.umidade_pct, salvo.pressao_sup_hpa, salvo.pm10_ug_m3)
+        );
+
+        // Falha da consulta ao vivo, sem depender da rede: a resposta vazia entra pelo canal.
+        estado.localidade = do_catalogo.clone();
+        estado.tx.send(RespostaClimaWorker { chave: do_catalogo.chave_cache(), leitura: None }).unwrap();
+        estado.drenar_respostas();
+        assert_eq!(estado.origem, OrigemLeitura::ClimaSalvo);
+
+        let da_busca = Localidade {
+            cidade: "Vila Nova".into(),
+            lat: -10.0,
+            lon: -40.0,
+            altitude_m: 500.0,
+            municipio: String::new(),
+            clima_salvo: None,
+            ..do_catalogo
+        };
+        estado.localidade = da_busca.clone();
+        estado.tx.send(RespostaClimaWorker { chave: da_busca.chave_cache(), leitura: None }).unwrap();
+        estado.drenar_respostas();
+        assert_eq!(estado.origem, OrigemLeitura::Padrao);
+        assert_eq!(ambiente_de_reserva(&da_busca), AmbienteLocal::padrao_na_altitude(-10.0, -40.0, 500.0));
+    }
+
+    #[test]
+    fn selo_mostra_online_com_hora_e_offline_com_periodo() {
+        assert_eq!(formatar_hora_leitura("2026-12-05T15:00").as_deref(), Some("15:00 - 05/12/26"));
+        assert_eq!(formatar_hora_leitura("lixo"), None);
+
+        let mut estado = EstadoLocalidadeSorteio::iniciar_com_cidade_br_aleatoria();
+        let cidade = estado.localidade.rotulo_curto();
+        estado.origem = OrigemLeitura::Carregando;
+        assert_eq!(estado.selo_origem(), ("consultando...".to_string(), CorSelo::Consultando));
+        assert_eq!(estado.rotulo_local(), cidade, "sem temperatura enquanto consulta");
+
+        estado.origem = OrigemLeitura::ClimaSalvo;
+        assert_eq!(estado.selo_origem(), ("offline (2024)".to_string(), CorSelo::Offline));
+        estado.origem = OrigemLeitura::Padrao;
+        assert_eq!(estado.selo_origem(), ("offline (padrão)".to_string(), CorSelo::Offline));
+
+        estado.origem = OrigemLeitura::AoVivo;
+        estado.hora_leitura = "15:00 - 05/12/26".into();
+        assert_eq!(estado.selo_origem(), ("Online (15:00 - 05/12/26)".to_string(), CorSelo::Online));
+        estado.ambiente.temperatura_c = 28.4;
+        estado.ambiente.umidade_pct = 40.0;
+        estado.ambiente.pressao_sup_hpa = 917.1;
+        assert_eq!(estado.rotulo_local(), format!("{cidade} · 28°C · 40% · 917 hPa"));
     }
 
     #[test]

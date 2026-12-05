@@ -44,9 +44,9 @@ impl Default for AmbienteLocal {
 }
 
 impl AmbienteLocal {
-    /// Constrói um ambiente offline coerente para uma localidade (pressão barométrica aproximada
-    /// pela fórmula hipsométrica ISA a partir da altitude, mantendo 20 °C / 55% RH até a API responder).
-    pub fn estimativa_offline(latitude_deg: f64, longitude_deg: f64, altitude_m: f64) -> Self {
+    /// Padrão do motor para uma localidade sem clima salvo: estúdio a 21 °C e 55% de umidade, ar
+    /// limpo, e pressão de superfície pela fórmula hipsométrica ISA a partir da altitude.
+    pub fn padrao_na_altitude(latitude_deg: f64, longitude_deg: f64, altitude_m: f64) -> Self {
         let pressao_sup_hpa =
             1013.25 * (1.0 - 2.25577e-5 * altitude_m.clamp(-400.0, 9000.0)).powf(5.25588);
         Self {
@@ -216,7 +216,7 @@ mod tests {
 
     #[test]
     fn modo_isa_preserva_padrao_exato_do_motor() {
-        let amb = AmbienteLocal::estimativa_offline(-16.50, -68.15, 3640.0);
+        let amb = AmbienteLocal::padrao_na_altitude(-16.50, -68.15, 3640.0);
         let p_isa = calcular_parametros_ambientais(&amb, ModoFisicaAmbiental::PadraoIsa);
         assert_eq!(p_isa.cor_scale, 1.0);
         assert_eq!(p_isa.mu_scale, 1.0);

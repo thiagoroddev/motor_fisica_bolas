@@ -107,7 +107,7 @@ mod tests {
     fn sementes_consecutivas_na_mesma_cidade_sao_distintas_e_nao_nulas() {
         let cat = CatalogoLocalidades::carregar();
         let loc = cat.sortear_cidade_brasileira(None);
-        let amb = AmbienteLocal::estimativa_offline(loc.lat, loc.lon, loc.altitude_m);
+        let amb = AmbienteLocal::padrao_na_altitude(loc.lat, loc.lon, loc.altitude_m);
         let s1 = gerar_semente_criptografica(&loc, &amb, 0, 1);
         let s2 = gerar_semente_criptografica(&loc, &amb, 0, 2);
         assert_ne!(s1.semente_u64, 0);
@@ -120,7 +120,7 @@ mod tests {
     fn derivacao_pura_e_deterministica_e_sensivel_ao_ambiente() {
         let cat = CatalogoLocalidades::carregar();
         let loc = cat.sortear_cidade_brasileira(None);
-        let amb1 = AmbienteLocal::estimativa_offline(loc.lat, loc.lon, loc.altitude_m);
+        let amb1 = AmbienteLocal::padrao_na_altitude(loc.lat, loc.lon, loc.altitude_m);
         let mut amb2 = amb1;
         amb2.pressao_sup_hpa += 0.1;
 

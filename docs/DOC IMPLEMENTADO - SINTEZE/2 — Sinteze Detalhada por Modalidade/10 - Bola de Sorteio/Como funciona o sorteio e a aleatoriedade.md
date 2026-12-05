@@ -69,7 +69,7 @@ Desde a `TASK-RF-045`, a semente vem de `gerar_semente_criptografica()` (`src/so
 | 256 bits do CSPRNG do sistema operacional | `getrandom` | Imprevisibilidade real, inclusive 100% offline |
 | Instante atual em nanossegundos + índice do globo + contador da sessão | relógio do SO e `EstadoSorteio` | Garante sementes distintas entre globos e entre sorteios seguidos |
 | País, UF e cidade do estúdio | `assets/sorteio/localidades_base.json` | Liga o sorteio à localidade escolhida |
-| Latitude, longitude, altitude, temperatura, pressão de superfície, umidade, `PM2.5`, `PM10` e poeira | Open-Meteo (ou estimativa offline por altitude) | Dados reais do ambiente da cidade |
+| Latitude, longitude, altitude, temperatura, pressão de superfície, umidade, `PM2.5`, `PM10` e poeira | Open-Meteo ao vivo (ou o clima salvo da cidade) | Dados reais do ambiente da cidade |
 
 Os 8 primeiros bytes do digest viram a `semente: u64` (nunca zero) e os 12 primeiros caracteres hexadecimais aparecem no cartão `[I]` para auditoria. A função pura `derivar_semente_de_insumos()` é determinística e testada (`entropia.rs`).
 
@@ -87,7 +87,11 @@ A estrutura `AuditoriaAleatoriedade` acompanha os sorteios em andamento e conclu
 
 ### Abertura e troca de cidade
 - Ao abrir o `--sorteio`, o app **sorteia uma cidade brasileira** do catálogo embutido (27 UFs) usando `getrandom`, sem esperar a internet.
-- Uma thread separada consulta o Open-Meteo (timeout de 3 s, cache de 10 min). Até a resposta chegar, ou se não houver rede, vale uma estimativa offline: pressão pela altitude (fórmula ISA), 21 °C e 55% de umidade.
+- Uma thread separada consulta o Open-Meteo (timeout de 3 s, cache de 10 min). Até a resposta chegar, ou se não houver rede, vale o **clima salvo** da cidade (`TASK-RF-048`): médias reais de 2024 gravadas no catálogo `assets/sorteio/localidades_base.json` por `ferramentas/clima/gerar_clima_salvo.py` (temperatura, umidade e pressão da reanálise ERA5; PM2.5, PM10 e poeira do modelo CAMS, ambos via Open-Meteo).
+- Cidade achada pela busca e fora do catálogo não tem clima salvo: vale o **padrão do motor** (21 °C, 55% de umidade, ar limpo e pressão pela altitude na fórmula ISA).
+- A pílula do topo mostra temperatura, umidade e pressão; o painel `[L]` mostra o bloco **Local atual** com clima, ar, posição e o efeito na física (gravidade, densidade do ar, quique e atrito).
+- A pílula do topo traz um selo de origem: verde `Online (15:00 - 05/12/26)` com a hora da leitura no horário da cidade, cinza `offline (2024)` com o período do clima salvo (ou `offline (padrão)`), âmbar `consultando...`; o cartão `[I]` mostra a origem por extenso.
+- Se só a consulta de qualidade do ar falhar, o clima vem ao vivo e a poeira fica com a do clima salvo.
 - A pílula `Local [L]` na barra superior mostra a cidade e a temperatura. Clicar nela ou apertar `[L]` abre o painel **Local do estúdio** (`src/sorteio/painel_local.rs`, `TASK-RF-046`):
   - **Busca pelo nome** na geocodificação do Open-Meteo (a mesma base que fornece o clima), em **Brasil** (padrão) ou **Mundo**. Só entram lugares habitados (`feature_code` `PPL*`), os mais populosos primeiro, no máximo 8; distritos mostram o município (ex.: Monte Verde · Camanducaia · MG). A busca dispara com 2 letras ou mais, depois de 0,4 s sem digitar.
   - **Lista offline** País → Estado → Cidade com o catálogo embutido, para quando não há internet.

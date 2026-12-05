@@ -7,6 +7,8 @@ use bevy::prelude::*;
 use bevy::text::{EditableText, LineBreak, TextCursorStyle};
 use bevy::ui_widgets::TextInput;
 
+use crate::physics::ambiente::{calcular_parametros_ambientais, AmbienteLocal, ModoFisicaAmbiental};
+
 use super::graficos_ui::{
     BOTAO_HOVER, BOTAO_MINI, BOTAO_ON, PAINEL_BG, PAINEL_BORDA, SECAO_COR, TEXTO_PRINCIPAL, TEXTO_SUAVE,
 };
@@ -61,6 +63,10 @@ pub(super) struct TextoStatusBusca;
 #[derive(Component)]
 pub(super) struct TextoLocalAtual;
 
+/// Corpo de um dos quatro grupos de dados do local atual (`0..4`).
+#[derive(Component)]
+pub(super) struct CorpoDadoLocal(usize);
+
 #[derive(Component)]
 pub(super) struct LinhaEstados;
 
@@ -111,6 +117,41 @@ fn rotulo_resultado(l: &Localidade) -> String {
     format!("{}{municipio} · {regiao}, {} · {:.0} m", l.cidade, l.pais, l.altitude_m)
 }
 
+/// Os dados do local em uso, em quatro grupos: clima, ar, posição e o que eles mudam na física.
+fn dados_do_local(amb: &AmbienteLocal, modo: ModoFisicaAmbiental) -> [(&'static str, String); 4] {
+    let fisica = calcular_parametros_ambientais(amb, modo);
+    [
+        (
+            "CLIMA",
+            format!(
+                "Temperatura {:.1} °C\nUmidade {:.0}%\nPressão {:.1} hPa",
+                amb.temperatura_c, amb.umidade_pct, amb.pressao_sup_hpa
+            ),
+        ),
+        (
+            "AR",
+            format!(
+                "PM2.5 {:.1} µg/m³\nPM10 {:.1} µg/m³\nPoeira {:.1} µg/m³",
+                amb.pm2_5_ug_m3, amb.pm10_ug_m3, amb.poeira_ug_m3
+            ),
+        ),
+        (
+            "POSIÇÃO",
+            format!(
+                "Latitude {:.2}°\nLongitude {:.2}°\nAltitude {:.0} m",
+                amb.latitude_deg, amb.longitude_deg, amb.altitude_m
+            ),
+        ),
+        (
+            "NA FÍSICA",
+            format!(
+                "Gravidade {:.4} m/s²\nAr {:.3} kg/m³\nQuique ×{:.3}\nAtrito ×{:.3}",
+                -fisica.env.gravity.y, fisica.env.air_density, fisica.cor_scale, fisica.mu_scale
+            ),
+        ),
+    ]
+}
+
 fn texto_status(busca: &EstadoBusca, alcance: AlcanceBusca) -> String {
     let onde = match alcance {
         AlcanceBusca::Brasil => "no Brasil",
@@ -154,6 +195,19 @@ fn botao(pai: &mut ChildSpawnerCommands, fonte: &Handle<Font>, texto: &str, acao
 
 fn titulo_secao(pai: &mut ChildSpawnerCommands, fonte: &Handle<Font>, texto: &str) {
     pai.spawn((Text::new(texto), fonte_de(fonte, 11.0), TextColor(SECAO_COR)));
+}
+
+/// Linha fina que separa as fileiras de países, estados e cidades.
+fn divisoria(pai: &mut ChildSpawnerCommands) {
+    pai.spawn((
+        Node {
+            width: Val::Percent(100.0),
+            height: Val::Px(1.0),
+            margin: UiRect::vertical(Val::Px(3.0)),
+            ..default()
+        },
+        BackgroundColor(PAINEL_BORDA),
+    ));
 }
 
 fn linha_de_chips() -> Node {
@@ -293,20 +347,61 @@ pub(super) fn spawn_painel_local(commands: &mut Commands, fonte: &Handle<Font>, 
                             botao(linha, fonte, nome, AcaoPainelLocal::Pais(codigo.clone()));
                         }
                     });
+                    divisoria(corpo);
                     corpo.spawn((linha_de_chips(), LinhaEstados));
+                    divisoria(corpo);
                     corpo.spawn((linha_de_chips(), LinhaCidades));
 
+                    divisoria(corpo);
+                    corpo
+                        .spawn(Node {
+                            column_gap: Val::Px(8.0),
+                            align_items: AlignItems::Center,
+                            ..default()
+                        })
+                        .with_children(|linha| {
+                            titulo_secao(linha, fonte, "LOCAL ATUAL");
+                            linha.spawn((Text::new(""), fonte_de(fonte, 11.0), TextColor(TEXTO_PRINCIPAL), TextoLocalAtual));
+                        });
                     corpo
                         .spawn(Node {
                             width: Val::Percent(100.0),
-                            margin: UiRect::top(Val::Px(4.0)),
                             column_gap: Val::Px(10.0),
-                            align_items: AlignItems::Center,
+                            ..default()
+                        })
+                        .with_children(|grade| {
+                            let titulos = dados_do_local(&AmbienteLocal::default(), ModoFisicaAmbiental::default()).map(|(t, _)| t);
+                            for (idx, titulo) in titulos.into_iter().enumerate() {
+                                grade
+                                    .spawn(Node {
+                                        flex_grow: 1.0,
+                                        flex_basis: Val::Px(0.0),
+                                        flex_direction: FlexDirection::Column,
+                                        row_gap: Val::Px(2.0),
+                                        padding: UiRect::all(Val::Px(6.0)),
+                                        border_radius: BorderRadius::all(Val::Px(6.0)),
+                                        ..default()
+                                    })
+                                    .insert(BackgroundColor(Color::srgba(0.02, 0.03, 0.05, 0.55)))
+                                    .with_children(|cartao| {
+                                        cartao.spawn((Text::new(titulo), fonte_de(fonte, 10.5), TextColor(SECAO_COR)));
+                                        cartao.spawn((
+                                            Text::new(""),
+                                            fonte_de(fonte, 10.5),
+                                            TextColor(TEXTO_SUAVE),
+                                            CorpoDadoLocal(idx),
+                                        ));
+                                    });
+                            }
+                        });
+                    corpo
+                        .spawn(Node {
+                            width: Val::Percent(100.0),
+                            margin: UiRect::top(Val::Px(2.0)),
                             ..default()
                         })
                         .with_children(|rodape| {
                             botao(rodape, fonte, "Sortear cidade brasileira [Shift+L]", AcaoPainelLocal::SortearBrasil);
-                            rodape.spawn((Text::new(""), fonte_de(fonte, 11.0), TextColor(TEXTO_SUAVE), TextoLocalAtual));
                         });
                 });
         });
@@ -444,9 +539,10 @@ pub(super) fn atualizar_painel_local(
     asset_server: Res<AssetServer>,
     mut painel: ResMut<PainelLocal>,
     localidade: Res<EstadoLocalidadeSorteio>,
-    mut q_status: Query<&mut Text, (With<TextoStatusBusca>, Without<TextoLocalAtual>, Without<TextoSlotResultado>)>,
-    mut q_atual: Query<&mut Text, (With<TextoLocalAtual>, Without<TextoStatusBusca>, Without<TextoSlotResultado>)>,
-    mut q_slots_txt: Query<(&TextoSlotResultado, &mut Text), (Without<TextoStatusBusca>, Without<TextoLocalAtual>)>,
+    mut q_status: Query<&mut Text, (With<TextoStatusBusca>, Without<TextoLocalAtual>, Without<TextoSlotResultado>, Without<CorpoDadoLocal>)>,
+    mut q_atual: Query<&mut Text, (With<TextoLocalAtual>, Without<TextoStatusBusca>, Without<TextoSlotResultado>, Without<CorpoDadoLocal>)>,
+    mut q_slots_txt: Query<(&TextoSlotResultado, &mut Text), (Without<TextoStatusBusca>, Without<TextoLocalAtual>, Without<CorpoDadoLocal>)>,
+    mut q_dados: Query<(&CorpoDadoLocal, &mut Text), (Without<TextoStatusBusca>, Without<TextoLocalAtual>, Without<TextoSlotResultado>)>,
     mut q_slots: Query<(&AcaoPainelLocal, &mut Node)>,
     q_estados: Query<Entity, With<LinhaEstados>>,
     q_cidades: Query<Entity, With<LinhaCidades>>,
@@ -461,9 +557,16 @@ pub(super) fn atualizar_painel_local(
         }
     }
     if let Ok(mut txt) = q_atual.single_mut() {
-        let novo = format!("Atual: {}", localidade.rotulo_local_com_clima());
+        let novo = format!("{} · {}", localidade.localidade.rotulo_curto(), localidade.selo_origem().0);
         if txt.as_str() != novo {
             **txt = novo;
+        }
+    }
+    let dados = dados_do_local(&localidade.ambiente, localidade.modo_fisica);
+    for (corpo, mut txt) in &mut q_dados {
+        let novo = &dados[corpo.0].1;
+        if txt.as_str() != novo {
+            **txt = novo.clone();
         }
     }
 
@@ -543,6 +646,24 @@ mod tests {
     }
 
     #[test]
+    fn dados_do_local_mostram_clima_ar_posicao_e_efeito_na_fisica() {
+        let mut la_paz = AmbienteLocal::padrao_na_altitude(-16.49, -68.12, 3640.0);
+        la_paz.temperatura_c = 10.6;
+        la_paz.umidade_pct = 56.0;
+        la_paz.pressao_sup_hpa = 668.9;
+        let real = dados_do_local(&la_paz, ModoFisicaAmbiental::AmbienteRealCompleto);
+        assert_eq!(real.clone().map(|(t, _)| t), ["CLIMA", "AR", "POSIÇÃO", "NA FÍSICA"]);
+        assert_eq!(real[0].1, "Temperatura 10.6 °C\nUmidade 56%\nPressão 668.9 hPa");
+        assert!(real[2].1.ends_with("Altitude 3640 m"), "{}", real[2].1);
+        let g = crate::physics::ambiente::gravidade_wgs84(-16.49, 3640.0);
+        assert!(real[3].1.starts_with(&format!("Gravidade {g:.4} m/s²")), "{}", real[3].1);
+        assert!(real[3].1.contains("Quique ×0.967"), "a borracha fria quica menos: {}", real[3].1);
+
+        let estudio = dados_do_local(&la_paz, ModoFisicaAmbiental::EstudioClimatizado);
+        assert!(estudio[3].1.contains("Quique ×1.000"), "no estúdio climatizado o quique não muda: {}", estudio[3].1);
+    }
+
+    #[test]
     fn rotulo_mostra_municipio_so_quando_e_distrito() {
         let mut l = Localidade {
             pais: "Brasil".into(),
@@ -554,6 +675,7 @@ mod tests {
             lon: -46.03,
             altitude_m: 1551.0,
             municipio: "Camanducaia".into(),
+            clima_salvo: None,
         };
         assert_eq!(rotulo_resultado(&l), "Monte Verde · Camanducaia · MG, Brasil · 1551 m");
         l.municipio = "Monte Verde".into();
