@@ -1557,7 +1557,8 @@ fn passo_fixo(time: Res<Time<Fixed>>, mut estado: ResMut<EstadoSorteio>) {
     if estado.pausado {
         return;
     }
-    let dt_base = time.delta_secs_f64() * estado.escala_tempo;
+    // Passo sempre do mesmo tamanho: a câmera lenta só muda quantos passos rodam por segundo.
+    let dt_base = time.delta_secs_f64();
     let inicio = Instant::now();
     if estado.globos.len() == 1 {
         let inst = &mut estado.globos[0];
@@ -1595,6 +1596,13 @@ fn passo_fixo(time: Res<Time<Fixed>>, mut estado: ResMut<EstadoSorteio>) {
     }
 }
 
+/// A câmera lenta desacelera o relógio virtual: o `FixedUpdate` roda menos passos por segundo,
+/// todos de 1/240 s, e a mesma semente segue dando o mesmo sorteio em qualquer velocidade.
+fn alternar_camera_lenta(estado: &mut EstadoSorteio, tempo_virtual: &mut Time<Virtual>) {
+    estado.escala_tempo = crate::toggle_slow_motion(estado.escala_tempo);
+    tempo_virtual.set_relative_speed_f64(estado.escala_tempo);
+}
+
 fn teclas(
     keys: Res<ButtonInput<KeyCode>>,
     mut estado: ResMut<EstadoSorteio>,
@@ -1602,6 +1610,7 @@ fn teclas(
     mut placar: ResMut<placar_tv::EstadoPlacarTv>,
     mut audio: ResMut<audio_sorteio::EstadoAudioSorteio>,
     mut graficos: ResMut<graficos_ui::ConfigGrafica>,
+    mut tempo_virtual: ResMut<Time<Virtual>>,
 ) {
     if keys.just_pressed(KeyCode::Space) {
         estado.iniciar_todos_globos();
@@ -1632,7 +1641,7 @@ fn teclas(
         estado.pausado = !estado.pausado;
     }
     if keys.just_pressed(KeyCode::KeyC) {
-        estado.escala_tempo = crate::toggle_slow_motion(estado.escala_tempo);
+        alternar_camera_lenta(&mut estado, &mut tempo_virtual);
     }
     if keys.just_pressed(KeyCode::KeyB) {
         placar.visivel = !placar.visivel;
@@ -1849,7 +1858,8 @@ fn desenhar_bolas(
 
 #[allow(clippy::too_many_arguments)]
 fn orbitar_camera(
-    time: Res<Time>,
+    // Relógio real: a câmera não desacelera junto com a câmera lenta da física.
+    time: Res<Time<Real>>,
     keys: Res<ButtonInput<KeyCode>>,
     mouse: Res<ButtonInput<MouseButton>>,
     movimento: Res<AccumulatedMouseMotion>,
@@ -2248,7 +2258,91 @@ fn desenhar_colisores(estado: Res<EstadoSorteio>, mut gizmos: Gizmos) {
 
 #[cfg(test)]
 mod tests {
+    use bevy::time::TimeUpdateStrategy;
+
     use super::*;
+
+    const PASSOS_ATE_A_FOTO: u32 = 480;
+
+    /// Conta os passos fixos e fotografa as 60 bolas (bits de `pos`) no passo `PASSOS_ATE_A_FOTO`.
+    #[derive(Resource, Default)]
+    struct Registro {
+        passos: u32,
+        foto: Option<Vec<[u64; 3]>>,
+    }
+
+    fn registrar(mut registro: ResMut<Registro>, estado: Res<EstadoSorteio>) {
+        registro.passos += 1;
+        if registro.passos == PASSOS_ATE_A_FOTO {
+            let bolas = &estado.globo_principal().scene.balls;
+            registro.foto = Some(bolas.iter().map(|b| [b.kin.pos.x.to_bits(), b.kin.pos.y.to_bits(), b.kin.pos.z.to_bits()]).collect());
+        }
+    }
+
+    /// Só o passo fixo do sorteio, relógio manual de 1/60 s e 1 globo com semente fixa já disparado.
+    fn app_passo_fixo() -> App {
+        let localidade = localidade::Localidade {
+            pais: "Brasil".into(),
+            codigo_pais: "BR".into(),
+            estado: "Paraná".into(),
+            uf: "PR".into(),
+            cidade: "Curitiba".into(),
+            lat: -25.43,
+            lon: -49.27,
+            altitude_m: 934.0,
+        };
+        let mut estado = EstadoSorteio::novo(Some(7), 1, localidade, AmbienteLocal::default(), ModoFisicaAmbiental::default());
+        estado.iniciar_todos_globos();
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins)
+            .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs_f64(1.0 / 60.0)))
+            .insert_resource(Time::<Fixed>::from_hz(FIXED_HZ))
+            .insert_resource(estado)
+            .init_resource::<Registro>()
+            .add_systems(FixedUpdate, (passo_fixo, registrar.after(passo_fixo)));
+        app
+    }
+
+    fn alternar(app: &mut App) {
+        app.world_mut().resource_scope(|world, mut estado: Mut<EstadoSorteio>| {
+            alternar_camera_lenta(&mut estado, &mut world.resource_mut::<Time<Virtual>>());
+        });
+    }
+
+    fn passos(app: &App) -> u32 {
+        app.world().resource::<Registro>().passos
+    }
+
+    fn rodar_ate_a_foto(app: &mut App) -> Vec<[u64; 3]> {
+        for _ in 0..4 * PASSOS_ATE_A_FOTO {
+            if let Some(foto) = app.world().resource::<Registro>().foto.clone() {
+                return foto;
+            }
+            app.update();
+        }
+        panic!("a foto do passo {PASSOS_ATE_A_FOTO} não saiu");
+    }
+
+    #[test]
+    fn camera_lenta_nao_altera_a_trajetoria() {
+        let mut normal = app_passo_fixo();
+        let foto_normal = rodar_ate_a_foto(&mut normal);
+
+        let mut lenta = app_passo_fixo();
+        while passos(&lenta) < PASSOS_ATE_A_FOTO / 4 {
+            lenta.update();
+        }
+        alternar(&mut lenta);
+        let antes = passos(&lenta);
+        for _ in 0..40 {
+            lenta.update();
+        }
+        let em_40_quadros = passos(&lenta) - antes;
+
+        let foto_lenta = rodar_ate_a_foto(&mut lenta);
+        assert!(foto_normal == foto_lenta, "a câmera lenta mudou a posição das bolas no passo {PASSOS_ATE_A_FOTO}");
+        assert!((38..=42).contains(&em_40_quadros), "a 0,25× deveriam rodar ~40 passos em 40 quadros, rodaram {em_40_quadros}");
+    }
 
     #[test]
     fn textura_bola_desenha_seis_circulos_de_dado_sem_distorcao() {

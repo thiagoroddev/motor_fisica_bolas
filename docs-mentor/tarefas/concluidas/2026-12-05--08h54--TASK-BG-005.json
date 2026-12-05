@@ -1,0 +1,252 @@
+{
+  "id": "TASK-BG-005",
+  "revisao_incremental_requerida": false,
+  "tipo": "BG",
+  "titulo": "Câmera lenta do sorteio altera o resultado: manter passo fixo e reduzir só a frequência de passos",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": "compacto",
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "P"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "05/12/26 08:35",
+  "iniciada_em": "05/12/26 08:35",
+  "commit_base": "cee55d66091673366d836024299e28f92e1ad956",
+  "concluida_em": "05/12/26 08:54",
+  "plano": {
+    "muda": [
+      "src/sorteio/mod.rs - passo_fixo deixa de multiplicar o dt por escala_tempo (passo sempre 1/240 s em 4 subpassos); nova funcao alternar_camera_lenta ajusta escala_tempo e Time<Virtual>::set_relative_speed_f64 (camera lenta passa a rodar menos passos fixos por segundo, do mesmo tamanho); teclas recebe Time<Virtual>; orbitar_camera passa a usar Time<Real>; teste novo camera_lenta_nao_altera_a_trajetoria com relogio manual",
+      "assets/sorteio/* - tolera backups .blend/.glb locais nao rastreados do mantenedor, sem altera-los nem commita-los (mesmo precedente da TASK-RF-045)"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Com a mesma semente fixa, ligar a camera lenta no meio da mistura produz as 60 bolas em posicoes identicas bit a bit as de uma execucao sem camera lenta, apos o mesmo numero de passos fixos. O teste falha antes da correcao.",
+        "teste": "src/sorteio/mod.rs > camera_lenta_nao_altera_a_trajetoria"
+      },
+      {
+        "texto": "A camera lenta continua deixando a simulacao 4x mais lenta em tempo de parede: em 0,25x roda 1 passo fixo por quadro de 1/60 s em vez de 4.",
+        "teste": "src/sorteio/mod.rs > camera_lenta_nao_altera_a_trajetoria"
+      },
+      {
+        "texto": "Testes, lint, tipos e build verdes, sem regressao na suite existente.",
+        "teste": "task gates TASK-BG-005"
+      }
+    ],
+    "impacto": "Modo --sorteio: integracao da fisica por passo fixo, tecla [C] e camera orbital. Nenhum outro modo e tocado.",
+    "riscos": [
+      "Sistemas visuais em Update que usam Res<Time> desacelerarem na camera lenta (mitigado migrando para Time<Real>; audio, placar e metricas ja usam Time<Real>).",
+      "set_max_delta de 1/30 s no relogio virtual continua valendo; em 0,25x o delta virtual por quadro e menor, sem efeito colateral esperado."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram corrigir a camera lenta do sorteio; proponho mudar 1 arquivo (cerca de 20 linhas) e 1 teste. Os outros modos com o mesmo padrao ficam como achado, sem crescer o escopo.",
+    "pedido_original": "Sim, planejar (correcao da camera lenta, apos o achado de que [C] multiplica o dt por 0,25 e muda o resultado do sorteio)",
+    "solucao_sugerida": null,
+    "problema_canonico": "Passo fixo desacoplado da escala de tempo (Fix Your Timestep, Glenn Fiedler): determinismo exige dt constante; a escala de tempo muda so a frequencia de passos.",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar no sorteio. O mesmo antipadrao existe no modo interativo, no carrinho e na biomecanica; ficou fora por proporcionalidade e vai como achado.",
+      "o_que_preocupa": "Sistemas em Update que leem Res<Time> (virtual) passam a desacelerar junto na camera lenta; por isso orbitar_camera e capturar_e_sair migram para Time<Real>.",
+      "o_que_existe_pronto_80_porcento": "Time<Virtual>::set_relative_speed e o FixedUpdate do proprio Bevy; o padrao de teste com TimeUpdateStrategy::ManualDuration ja existe em src/desafio/mod.rs."
+    },
+    "alternativas_profissionais": [
+      {
+        "pratica": "Time<Virtual>::set_relative_speed do Bevy (escolhida)",
+        "pegaria_o_caso": "Sim: o FixedUpdate passa a rodar menos vezes por segundo com o mesmo dt, e a interpolacao por overstep_fraction ja existente mantem a animacao suave.",
+        "custo": "Poucas linhas; exige migrar sistemas visuais que usam Time virtual para Time<Real>."
+      },
+      {
+        "pratica": "Acumulador proprio de passos no sistema do sorteio",
+        "pegaria_o_caso": "Sim, mas reimplementa o que o FixedUpdate ja faz.",
+        "custo": "Codigo duplicado de relogio e risco de divergir do resto do motor."
+      },
+      {
+        "pratica": "Gravar a trajetoria e reproduzir em camera lenta",
+        "pegaria_o_caso": "Sim, com resultado identico por construcao.",
+        "custo": "Buffer de replay e memoria proporcional a duracao; grande demais para o problema."
+      }
+    ],
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": null,
+      "roteiro": null,
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null
+  },
+  "gates": {
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 227 tests\ntest biomecanica::flight::tests::aerodinamica_aplica_arrasto_e_magnus_com_decaimento ... ok\ntest biomecanica::flight::tests::reinicio_restaura_rig_e_voo_aerodinamico ... ok\n... [227 linhas omitidas] ...\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.23s\n     Running unittests src/main.rs (../../repo-outros-ubuntu/Engines/bevy/target/debug/deps/sala_bolas-56aa61a639e0794f)",
+      "executado_em": "05/12/26 08:41",
+      "commit_execucao": "cee55d66091673366d836024299e28f92e1ad956",
+      "arvore_hash": "86d66e1682c8b6f7e34c691f25f63311e840ce60",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-005-testes-1796470867519.log",
+      "chave_cache": "a3289ac81f31b6fecd125fcf689716ef222923eb7129a0b31024b0336fa03f76",
+      "digest_insumos": "86d66e1682c8b6f7e34c691f25f63311e840ce60",
+      "vermelho_dispensado": null
+    },
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 9.85s",
+      "executado_em": "05/12/26 08:40",
+      "commit_execucao": "cee55d66091673366d836024299e28f92e1ad956",
+      "arvore_hash": "86d66e1682c8b6f7e34c691f25f63311e840ce60",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-005-tipos-1796470831206.log",
+      "chave_cache": "1050e77be99f3ae2e8fcea6451188b2f097ad8c0e45d8303227d15ad837df907",
+      "digest_insumos": "86d66e1682c8b6f7e34c691f25f63311e840ce60",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 2.22s",
+      "executado_em": "05/12/26 08:40",
+      "commit_execucao": "cee55d66091673366d836024299e28f92e1ad956",
+      "arvore_hash": "86d66e1682c8b6f7e34c691f25f63311e840ce60",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-005-lint-1796470835526.log",
+      "chave_cache": "355da3e0da6dacfc4014f20608beac1a628869963df147918830955691ae6258",
+      "digest_insumos": "86d66e1682c8b6f7e34c691f25f63311e840ce60",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 21.48s",
+      "executado_em": "05/12/26 08:41",
+      "commit_execucao": "cee55d66091673366d836024299e28f92e1ad956",
+      "arvore_hash": "86d66e1682c8b6f7e34c691f25f63311e840ce60",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-005-build-1796470891099.log",
+      "chave_cache": "ef91df9485b927638da750bb3cb5f5ffbd4a113e6e1a1f44b9949cd83ebb2c88",
+      "digest_insumos": "86d66e1682c8b6f7e34c691f25f63311e840ce60",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor rodou cargo run --release -- --sorteio --semente 123 duas vezes: as mesmas 6 bolas com e sem camera lenta [C] durante a mistura, animacao suave e camera orbital em velocidade normal.",
+      "executado_em": "05/12/26 08:54",
+      "commit_execucao": "cee55d66091673366d836024299e28f92e1ad956",
+      "arvore_hash": "86d66e1682c8b6f7e34c691f25f63311e840ce60",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "05/12/26 08:54",
+  "validacao_motivo": "Mantenedor rodou cargo run --release -- --sorteio --semente 123 duas vezes: as mesmas 6 bolas com e sem camera lenta [C] durante a mistura, animacao suave e camera orbital em velocidade normal.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-05--08h54--TASK-BG-005--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "05/12/26 08:43",
+    "commit_base": "cee55d66091673366d836024299e28f92e1ad956",
+    "digest_do_codigo": "54718af2996919c50a1700917b909c4bb5ea81dc5a6b2f9ee84ab0bd4b65f9c1",
+    "duracao_ms": 918,
+    "linhas_adicionadas": 136382,
+    "arquivos": [
+      "assets/sorteio/banheira-bola-catraca.blend",
+      "assets/sorteio/banheira-bola-catraca.blend1",
+      "assets/sorteio/banheira-bola-catraca.glb",
+      "assets/sorteio/globo_stresa.blend",
+      "assets/sorteio/globo_stresa.blend1",
+      "assets/sorteio/globo_stresa2.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.2.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.2.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.3.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.3.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.4.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.4.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.5.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.5.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.6.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.6.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.glb",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.8-atual.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.8.1-atual.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.blend",
+      "src/sorteio/mod.rs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:port-oop-to-bevy-ecs",
+      "padrao:rust",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Diff de src/sorteio/mod.rs: passo_fixo (dt sem escala), alternar_camera_lenta, parametro Time<Virtual> em teclas, Time<Real> em orbitar_camera e o teste camera_lenta_nao_altera_a_trajetoria. Reuso: toggle_slow_motion de src/main.rs e o padrao TimeUpdateStrategy::ManualDuration de src/desafio/mod.rs. Sem dado pessoal nem log novo.",
+    "achados": [
+      {
+        "nivel": "observacao",
+        "arquivo": "src/sorteio/mod.rs",
+        "linha": 1574,
+        "problema": "O teste cobre so o caminho de 1 globo; o caminho paralelo de 2 a 6 globos (ComputeTaskPool) nao e exercitado.",
+        "sugestao": "Nenhuma mudanca agora: os dois caminhos leem o mesmo dt_base, e cada globo e independente.",
+        "destino": "descartar",
+        "motivo": "Os dois ramos recebem o mesmo dt_base na mesma funcao; um teste multi-globo dobraria o custo sem cobrir regra nova."
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "src/sorteio/mod.rs",
+        "linha": 875,
+        "problema": "capturar_e_sair continua no relogio virtual, ao contrario do plano.",
+        "sugestao": "Manter: captura.segundos marca um instante da simulacao, e a captura automatica nao usa camera lenta.",
+        "destino": "descartar",
+        "motivo": "Trocar para Time<Real> mudaria o instante da foto em maquinas lentas por causa do max_delta de 1/30 s; desvio registrado no desfecho."
+      }
+    ]
+  }
+}

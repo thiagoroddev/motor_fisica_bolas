@@ -73,8 +73,8 @@ Todos os portoes foram respondidos ou dispensados com motivo.
 - `qualidade.metas_nao_funcionais.confiabilidade.meta`: Zero panics no loop de física, ausência de NaN e divisão por zero
 - `qualidade.metas_nao_funcionais.confiabilidade.aferida_em`: 2026-10-19
 - `qualidade.metas_nao_funcionais.confiabilidade.resultado`: conforme
-- `qualidade.metas_nao_funcionais.seguranca.meta`: Execução local sem dependências de rede e sem segredos expostos
-- `qualidade.metas_nao_funcionais.seguranca.aferida_em`: 2026-10-19
+- `qualidade.metas_nao_funcionais.seguranca.meta`: Execução local com rede de saída opcional apenas em funções específicas, sem segredos expostos e com funcionamento offline garantido
+- `qualidade.metas_nao_funcionais.seguranca.aferida_em`: 2026-12-04
 - `qualidade.metas_nao_funcionais.seguranca.resultado`: conforme
 - `qualidade.metas_nao_funcionais.manutenibilidade.meta`: Arquitetura modular em Rust com fichas técnicas e auditoria por bola
 - `qualidade.metas_nao_funcionais.manutenibilidade.aferida_em`: 2026-10-19
