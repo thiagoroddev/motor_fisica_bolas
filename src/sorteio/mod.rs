@@ -5,18 +5,15 @@
 //! `assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend` via
 //! `ferramentas/blender/preparar_globo_th.py`.
 //!
-//! Passo fixo de 240 Hz com 4 subpassos, como os outros modos. Teclas:
-//! - Sorteio: `Espaço` inicia, `P` pausa, `C` câmera lenta (0,25×), `R` reinicia;
-//! - Interface: `H` oculta/restaura TODA a UI, `G` gráficos, `T` claro/escuro, `F` FPS, `I` info técnica,
-//!   `B` placar, `V` prévia CAM 2, `M` mudo (`-`/`+` volume);
-//! - Câmera: `F1..F4` presets, botão direito ou `A`/`D` órbita, botão meio ou setas pan, roda zoom;
-//! - Debug/rotores: `F8` colisores, `[`/`]` rpm roda, `;`/`'` rpm hastes (`1..6` livres para multi-globo).
+//! Passo fixo de 240 Hz com 4 subpassos, como os outros modos. As teclas estão catalogadas num lugar
+//! só, `atalhos.rs`, que também gera o painel `[K]`.
 //!
 //! As bolas começam nos tubos e o ciclo de sorteio é iniciado pelo operador.
 
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
+mod atalhos;
 mod audio_sorteio;
 mod entropia;
 mod graficos_ui;
@@ -824,6 +821,14 @@ struct BotaoMusicaTopo;
 #[derive(Component)]
 struct TextoBotaoMusicaTopo;
 
+/// Botões da barra superior que abrem e fecham painéis, cada um mostrando a própria tecla.
+#[derive(Component, Clone, Copy, PartialEq, Eq)]
+enum BotaoPainelTopo {
+    Atalhos,
+    Graficos,
+    Info,
+}
+
 #[derive(Component)]
 struct BotaoLocalTopo;
 
@@ -933,6 +938,9 @@ pub fn run() {
     if args.iter().any(|a| a == "--painel-local") {
         painel_local_inicial.abrir();
     }
+    let painel_atalhos_inicial = atalhos::PainelAtalhos {
+        visivel: args.iter().any(|a| a == "--atalhos"),
+    };
     let stress_graficos = args.iter().any(|a| a == "--stress-graficos");
     let mut config_grafica = graficos_ui::ConfigGrafica::default();
     if sem_painel {
@@ -1089,12 +1097,15 @@ pub fn run() {
             ),
         )
         .insert_resource(painel_local_inicial)
+        .insert_resource(painel_atalhos_inicial)
         .add_systems(
             Update,
             (
                 painel_local::interagir_painel_local.after(teclas),
                 painel_local::buscar_ao_digitar.after(painel_local::interagir_painel_local),
                 painel_local::atualizar_painel_local.after(painel_local::buscar_ao_digitar),
+                atalhos::interagir_painel_atalhos.after(teclas),
+                interagir_botoes_painel_topo.after(teclas),
             ),
         )
         .add_systems(
@@ -1323,10 +1334,7 @@ fn montar_cena(
             ))
             .with_children(|pill| {
                 pill.spawn((
-                    Text::new(
-                        "SORTEIO · STRESA  |  [ESPAÇO] Todos  [1..6] Indiv.  [Q/E] Globos  [P] Pausa  [R] Reiniciar  ·  \
-                         [G] Gráficos  [T] Tema  [F] FPS  [I] Info  [H] Ocultar UI",
-                    ),
+                    Text::new("SORTEIO · STRESA"),
                     TextFont {
                         font: fonte_hud.clone().into(),
                         font_size: 12.2.into(),
@@ -1334,6 +1342,38 @@ fn montar_cena(
                     },
                     TextColor(Color::srgb(0.94, 0.96, 1.0)),
                 ));
+                for (botao, rotulo) in [
+                    (BotaoPainelTopo::Atalhos, "Atalhos [K]"),
+                    (BotaoPainelTopo::Graficos, "Gráficos [G]"),
+                    (BotaoPainelTopo::Info, "Info [I]"),
+                ] {
+                    pill.spawn((
+                        Node {
+                            height: Val::Px(24.0),
+                            padding: UiRect::axes(Val::Px(10.0), Val::Px(0.0)),
+                            justify_content: JustifyContent::Center,
+                            align_items: AlignItems::Center,
+                            border_radius: BorderRadius::all(Val::Px(6.0)),
+                            border: UiRect::all(Val::Px(1.0)),
+                            ..default()
+                        },
+                        BackgroundColor(Color::srgb(0.18, 0.22, 0.30)),
+                        BorderColor::all(Color::srgba(0.95, 0.82, 0.56, 0.30)),
+                        Hovered::default(),
+                        botao,
+                    ))
+                    .with_children(|btn| {
+                        btn.spawn((
+                            Text::new(rotulo),
+                            TextFont {
+                                font: fonte_hud.clone().into(),
+                                font_size: 11.8.into(),
+                                ..default()
+                            },
+                            TextColor(Color::srgb(0.98, 0.99, 1.0)),
+                        ));
+                    });
+                }
 
                 // Separador sutil + botão clicável dedicado para ativar/desativar somente a música (`[M]`).
                 pill.spawn((
@@ -1419,8 +1459,9 @@ fn montar_cena(
         });
 
     painel_local::spawn_painel_local(&mut commands, &fonte_hud, &localidade_estado.catalogo().paises());
+    atalhos::spawn_painel_atalhos(&mut commands, &fonte_hud);
 
-    // 2. Cartão de informações técnicas e mapa completo de teclas (`[I]`, oculto por padrão)
+    // 2. Cartão de informações técnicas (`[I]`, oculto por padrão)
     commands
         .spawn((
             Node {
@@ -1636,6 +1677,7 @@ fn teclas(
     mut graficos: ResMut<graficos_ui::ConfigGrafica>,
     mut tempo_virtual: ResMut<Time<Virtual>>,
     mut painel_local: ResMut<painel_local::PainelLocal>,
+    mut painel_atalhos: ResMut<atalhos::PainelAtalhos>,
 ) {
     if keys.just_pressed(KeyCode::Space) {
         estado.iniciar_todos_globos();
@@ -1711,7 +1753,12 @@ fn teclas(
             localidade_estado.sortear_nova_cidade_brasileira();
         } else {
             painel_local.alternar();
+            painel_atalhos.visivel = false;
         }
+    }
+    if keys.just_pressed(KeyCode::KeyK) {
+        painel_atalhos.visivel = !painel_atalhos.visivel;
+        painel_local.visivel = false;
     }
     // Ajuste fino de RPM em teclas dedicadas (aplicado a todos os globos ativos)
     let mut mudou = false;
@@ -2049,20 +2096,14 @@ fn atualizar_hud(
     let total_bolas: usize = estado.globos.iter().map(|g| g.globo.scene.balls.len()).sum();
     let params_amb = calcular_parametros_ambientais(&estado.ambiente_atual, estado.modo_fisica);
     **texto = format!(
-        "INFO TÉCNICA & ATALHOS [I]\n\
+        "INFO TÉCNICA [I]\n\
          Globos: {} / {} ({total_bolas} bolas) · Estado G1: {} ({velocidade})\n\
-         Local [L]: {} ({:.0} m) · {} · {}\n\
+         Local: {} ({:.0} m) · {} · {}\n\
          Clima: {:.1}°C · {:.1} hPa · {:.0}% RH · poeira {:.0}/{:.0} µg/m³\n\
          Física local: g={:.4} m/s² · ρ={:.3} kg/m³ · e×{:.3} · μ×{:.3}\n\
-         Rotores: roda {:.0} rpm · hastes {:.0} rpm  ([ / ] e ; / ')\n\
+         Rotores: roda {:.0} rpm · hastes {:.0} rpm\n\
          G1 acima centro: {:.0}% · energia: {:.3} J · semente {} ({})\n\
-         Física: {:.2} / {:.2} ms · Áudio: {}  ([M] música · [-/+] vol)\n\n\
-         ATALHOS RÁPIDOS\n\
-         [Q/E] +/- Globos · [1..6] Iniciar G1..G6 · [ESPAÇO] Todos\n\
-         [P] Pausa · [C] Lenta · [R] Reiniciar · [L] Local · [Shift+L] Cidade BR · [H] UI\n\
-         [G] Gráficos · [T] Claro/Escuro · [F] FPS · [B] Placar · [V] CAM 2\n\
-         [F1] 3/4 · [F2] Catraca · [F3] Frontal · [F4] Palco · [F8] Colisores\n\
-         Mouse Dir / A-D: Órbita · Meio / Setas: Pan · Roda: Zoom",
+         Física: {:.2} / {:.2} ms · Áudio: {}",
         estado.globos.len(),
         multi_globo::MAX_GLOBOS,
         globo0.estado().map_or("aguardando", |e| e.rotulo()),
@@ -2089,6 +2130,44 @@ fn atualizar_hud(
         passo_ms,
         audio.ctrl.rotulo_hud(),
     );
+}
+
+/// Clique nos botões `Atalhos [K]`, `Gráficos [G]` e `Info [I]`; aceso enquanto o painel está aberto.
+fn interagir_botoes_painel_topo(
+    mouse: Res<ButtonInput<MouseButton>>,
+    mut estado: ResMut<EstadoSorteio>,
+    mut graficos: ResMut<graficos_ui::ConfigGrafica>,
+    mut painel_atalhos: ResMut<atalhos::PainelAtalhos>,
+    mut painel_local: ResMut<painel_local::PainelLocal>,
+    mut q_btn: Query<(&Hovered, &BotaoPainelTopo, &mut BackgroundColor)>,
+) {
+    let clicou = !estado.ocultar_toda_ui && mouse.just_pressed(MouseButton::Left);
+    for (hov, botao, mut bg) in &mut q_btn {
+        if clicou && hov.get() {
+            match botao {
+                BotaoPainelTopo::Atalhos => {
+                    painel_atalhos.visivel = !painel_atalhos.visivel;
+                    painel_local.visivel = false;
+                }
+                BotaoPainelTopo::Graficos => graficos.painel_visivel = !graficos.painel_visivel,
+                BotaoPainelTopo::Info => estado.mostrar_info = !estado.mostrar_info,
+            }
+        }
+        let aberto = match botao {
+            BotaoPainelTopo::Atalhos => painel_atalhos.visivel,
+            BotaoPainelTopo::Graficos => graficos.painel_visivel,
+            BotaoPainelTopo::Info => estado.mostrar_info,
+        };
+        let cor = match (aberto, hov.get()) {
+            (true, true) => Color::srgb(0.98, 0.54, 0.18),
+            (true, false) => Color::srgb(0.88, 0.44, 0.12),
+            (false, true) => Color::srgb(0.28, 0.34, 0.44),
+            (false, false) => Color::srgb(0.18, 0.22, 0.30),
+        };
+        if bg.0 != cor {
+            bg.0 = cor;
+        }
+    }
 }
 
 fn interagir_botao_musica_topo(
@@ -2144,6 +2223,7 @@ fn atualizar_localidade_e_pilula_topo(
     mut q_btn: Query<(&Hovered, &mut BackgroundColor), With<BotaoLocalTopo>>,
     mut q_txt: Query<&mut Text, With<TextoBotaoLocalTopo>>,
     mut painel_local: ResMut<painel_local::PainelLocal>,
+    mut painel_atalhos: ResMut<atalhos::PainelAtalhos>,
 ) {
     let mut hover = false;
     let mut clicou = false;
@@ -2157,6 +2237,7 @@ fn atualizar_localidade_e_pilula_topo(
     }
     if clicou {
         painel_local.abrir();
+        painel_atalhos.visivel = false;
     }
 
     localidade_estado.drenar_respostas();

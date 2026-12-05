@@ -745,7 +745,7 @@ pub(super) fn atualizar_barra_e_cards_multi_globo(
 
     if let Ok(mut txt) = q_resumo.single_mut() {
         **txt = if resumo.total_sorteadas_ativas == 0 && resumo.sorteios_concluidos == 0 {
-            format!("{total_bolas} bolas · [1..{n}] individual · [ESPAÇO] todos")
+            format!("{total_bolas} bolas · aguardando início")
         } else {
             format!(
                 "{total_bolas} bolas · Únicas: {}/{} ({:.0}%) · Universo: {}/60 · Jogos iguais: {} ({} concl.)",

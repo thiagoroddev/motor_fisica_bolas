@@ -1,0 +1,260 @@
+{
+  "id": "TASK-RF-047",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Catálogo único de atalhos [K] no sorteio e barra superior com botões que mostram a própria tecla",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "M"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": "Projeto sem catalogo de requisitos (docs-mentor/requisitos.json inexistente); escopo definido pelo mantenedor em 05/12/2026 e pelo epico PLAN-2026-12-03--ambiente-real-loca.",
+  "criada_em": "05/12/26 11:23",
+  "iniciada_em": "05/12/26 11:55",
+  "commit_base": "caf6e6e21f04efcde0b4636f8978419ab0c1f298",
+  "concluida_em": "05/12/26 12:13",
+  "plano": {
+    "muda": [
+      "src/sorteio/atalhos.rs - [NOVO] tabela unica de atalhos por categoria (tecla, acao, KeyCodes, Shift) e painel 'Atalhos [K]' em UI nativa, com Esc e botao Fechar",
+      "src/sorteio/mod.rs - barra superior troca a lista de atalhos por botoes clicaveis que mostram a propria tecla (Atalhos [K], Graficos [G], Info [I]), acesos com o painel aberto; cartao [I] so com informacao tecnica; tecla K; paineis de atalhos e de local nao abrem juntos (tecla, botao e pilula); opcao de desenvolvimento --atalhos para captura; cabecalho do modulo aponta para atalhos.rs",
+      "src/sorteio/multi_globo.rs - remove a linha de dicas '[1..n] individual · [ESPACO] todos' (os botoes G1 [1].. ja mostram as teclas)",
+      "assets/sorteio/* - tolera backups .blend/.glb locais nao rastreados do mantenedor, sem altera-los nem commita-los (precedente TASK-RF-045)"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Nenhuma combinacao de tecla aparece em dois atalhos do catalogo.",
+        "teste": "src/sorteio/atalhos.rs > catalogo_sem_tecla_repetida"
+      },
+      {
+        "texto": "Toda tecla tratada em src/sorteio/mod.rs e src/sorteio/painel_local.rs esta no catalogo (exceto modificadores Shift).",
+        "teste": "src/sorteio/atalhos.rs > catalogo_cobre_todas_as_teclas_tratadas"
+      },
+      {
+        "texto": "Validacao manual: barra superior so com botoes que mostram a tecla e funcionam ao clicar; K abre o catalogo por categoria; cartao [I] sem lista de atalhos; painel de globos sem linha de dicas.",
+        "teste": "validacao manual"
+      },
+      {
+        "texto": "Testes, lint, tipos e build verdes.",
+        "teste": "task gates TASK-RF-047"
+      }
+    ],
+    "impacto": "Modo --sorteio: barra superior, cartao [I], painel de globos e novo painel [K]. Nenhuma tecla muda de funcao.",
+    "riscos": [
+      "Paineis centrais se sobreporem (mitigado: abrir um fecha o outro).",
+      "Catalogo divergir do codigo (mitigado pelo teste de cobertura)."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram um lugar so para os atalhos; proponho 1 arquivo novo (tabela + painel) e remover as listas repetidas em mod.rs e multi_globo.rs.",
+    "pedido_original": "reveja as outras UIs, tem coisa repetida (mostra atalhos em dois lugares, melhor ter uma UI so dos atalhos por categoria); todo comando deve mostrar o atalho, mas catalogo de atalho deixe em um so lugar",
+    "solucao_sugerida": "Uma UI so dos atalhos, por categoria; cada comando visivel mostra a propria tecla.",
+    "problema_canonico": "Fonte unica da verdade (single source of truth) para mapa de teclas, com folha de atalhos (cheat sheet) gerada dela.",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar. A tabela guarda os KeyCodes para um teste garantir que o catalogo acompanha o codigo.",
+      "o_que_preocupa": "O teste le o texto de mod.rs e painel_local.rs; uma tecla tratada em outro arquivo no futuro escaparia ate o arquivo entrar na lista do teste.",
+      "o_que_existe_pronto_80_porcento": "Estilo e botoes do painel de graficos e do painel de local; padrao de botao clicavel da pilula de musica."
+    },
+    "alternativas_profissionais": [
+      {
+        "pratica": "Tabela unica + painel gerado dela (escolhida)",
+        "pegaria_o_caso": "Sim: uma lista, por categoria, e um teste contra divergencia.",
+        "custo": "1 arquivo novo; teclas continuam tratadas em teclas()."
+      },
+      {
+        "pratica": "Mapa de acoes dirigido por dados (ex.: leafwing-input-manager)",
+        "pegaria_o_caso": "Sim e permitiria remapear teclas.",
+        "custo": "Dependencia nova e reescrita de todo o tratamento de teclas; grande demais para tirar duplicacao."
+      },
+      {
+        "pratica": "So apagar a lista da barra e manter a do cartao [I]",
+        "pegaria_o_caso": "Parcialmente: tira a duplicacao mas mantem atalhos misturados com informacao tecnica e sem categorias.",
+        "custo": "Minimo, mas nao atende 'UI so dos atalhos por categoria'."
+      }
+    ],
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": null,
+      "roteiro": null,
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null
+  },
+  "gates": {
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": "05/12/26 11:56",
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 236 tests\ntest biomecanica::flight::tests::aerodinamica_aplica_arrasto_e_magnus_com_decaimento ... ok\ntest biomecanica::flight::tests::reinicio_restaura_rig_e_voo_aerodinamico ... ok\n... [237 linhas omitidas] ...\n   Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `test` profile [optimized + debuginfo] target(s) in 16.15s\n     Running unittests src/main.rs (../../repo-outros-ubuntu/Engines/bevy/target/debug/deps/sala_bolas-56aa61a639e0794f)",
+      "executado_em": "05/12/26 12:01",
+      "commit_execucao": "caf6e6e21f04efcde0b4636f8978419ab0c1f298",
+      "arvore_hash": "085133deafdc00560ec64e5bdf6fc83f650cf661",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-047-testes-1796482875709.log",
+      "chave_cache": "01bf22ae28d9970f03b8c0496e34e32bdd3460127223c16e072278b0e92cc88d",
+      "digest_insumos": "085133deafdc00560ec64e5bdf6fc83f650cf661",
+      "vermelho_dispensado": null
+    },
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 3.78s",
+      "executado_em": "05/12/26 12:00",
+      "commit_execucao": "caf6e6e21f04efcde0b4636f8978419ab0c1f298",
+      "arvore_hash": "085133deafdc00560ec64e5bdf6fc83f650cf661",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-047-tipos-1796482825349.log",
+      "chave_cache": "e9e7d86879b7ed3e80017fba52a494fd51a39e9c4e5afeccaa857e77345b3b3b",
+      "digest_insumos": "085133deafdc00560ec64e5bdf6fc83f650cf661",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 2.09s",
+      "executado_em": "05/12/26 12:00",
+      "commit_execucao": "caf6e6e21f04efcde0b4636f8978419ab0c1f298",
+      "arvore_hash": "085133deafdc00560ec64e5bdf6fc83f650cf661",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-047-lint-1796482829582.log",
+      "chave_cache": "3ef11af2af33e6ca44a1d7d9b5c39005b53c910035540777834487e34c4ba68a",
+      "digest_insumos": "085133deafdc00560ec64e5bdf6fc83f650cf661",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 34.80s",
+      "executado_em": "05/12/26 12:01",
+      "commit_execucao": "caf6e6e21f04efcde0b4636f8978419ab0c1f298",
+      "arvore_hash": "085133deafdc00560ec64e5bdf6fc83f650cf661",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-047-build-1796482912906.log",
+      "chave_cache": "8055b05289bcf303c6bff196988d452bb8027c6b1fe3d1515303af44a7443b3d",
+      "digest_insumos": "085133deafdc00560ec64e5bdf6fc83f650cf661",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor seguiu o roteiro: botoes Atalhos [K], Graficos [G] e Info [I] abrem e fecham e acendem; K mostra o catalogo por categoria, Esc e Fechar fecham, L troca para o painel de local; cartao [I] sem atalhos; painel de globos sem linha de dicas.",
+      "executado_em": "05/12/26 12:13",
+      "commit_execucao": "caf6e6e21f04efcde0b4636f8978419ab0c1f298",
+      "arvore_hash": "085133deafdc00560ec64e5bdf6fc83f650cf661",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "05/12/26 12:13",
+  "validacao_motivo": "Mantenedor seguiu o roteiro: botoes Atalhos [K], Graficos [G] e Info [I] abrem e fecham e acendem; K mostra o catalogo por categoria, Esc e Fechar fecham, L troca para o painel de local; cartao [I] sem atalhos; painel de globos sem linha de dicas.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-05--12h13--TASK-RF-047--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "05/12/26 12:02",
+    "commit_base": "caf6e6e21f04efcde0b4636f8978419ab0c1f298",
+    "digest_do_codigo": "4edb4f2aee3f37b832c0d62a9f5144d78af4290756f03cf3a361a79fe9545676",
+    "duracao_ms": 2274,
+    "linhas_adicionadas": 136698,
+    "arquivos": [
+      "assets/sorteio/banheira-bola-catraca.blend",
+      "assets/sorteio/banheira-bola-catraca.blend1",
+      "assets/sorteio/banheira-bola-catraca.glb",
+      "assets/sorteio/globo_stresa.blend",
+      "assets/sorteio/globo_stresa.blend1",
+      "assets/sorteio/globo_stresa2.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.2.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.2.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.3.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.3.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.4.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.4.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.5.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.5.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.6.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.6.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.glb",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.8-atual.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.8.1-atual.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.blend",
+      "src/sorteio/atalhos.rs",
+      "src/sorteio/mod.rs",
+      "src/sorteio/multi_globo.rs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:port-oop-to-bevy-ecs",
+      "padrao:rust",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Diff de src/sorteio/atalhos.rs (tabela e painel K), src/sorteio/mod.rs (barra superior, cartao I, tecla K, exclusividade dos paineis, --atalhos, cabecalho) e src/sorteio/multi_globo.rs (linha de dicas). Reuso: paleta do painel de graficos e padrao de botao clicavel da pilula de musica.",
+    "achados": [
+      {
+        "nivel": "observacao",
+        "arquivo": "src/sorteio/atalhos.rs",
+        "linha": null,
+        "problema": "O teste de cobertura vigia so mod.rs e painel_local.rs; tecla tratada em outro arquivo escaparia.",
+        "sugestao": "Ao tratar tecla em arquivo novo, inclui-lo em FONTES_COM_TECLAS.",
+        "destino": "descartar",
+        "motivo": "Hoje so esses dois arquivos leem teclado no modo sorteio (conferido por grep); limite registrado na narrativa."
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "src/sorteio/mod.rs",
+        "linha": null,
+        "problema": "A tecla K continua tratada em teclas() e o painel lista K a partir da tabela; a tabela nao dirige o tratamento.",
+        "sugestao": "Manter: mapa de acoes dirigido por dados foi alternativa descartada no plano.",
+        "destino": "descartar",
+        "motivo": "Decisao do Portao 1; o teste de cobertura cobre a divergencia."
+      }
+    ]
+  }
+}
