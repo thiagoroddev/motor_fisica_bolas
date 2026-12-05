@@ -1,0 +1,239 @@
+{
+  "id": "TASK-BG-006",
+  "revisao_incremental_requerida": false,
+  "tipo": "BG",
+  "titulo": "Clima que chega durante a espera inicial descarta o sorteio recém-iniciado (RG-001-A01)",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": "compacto",
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "P"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "RG-001-A01",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "05/12/26 12:40",
+  "iniciada_em": "05/12/26 12:41",
+  "commit_base": "46f3d756d71ed843eb9967698f7d0bd1f5b32228",
+  "concluida_em": "05/12/26 14:22",
+  "plano": {
+    "muda": [
+      "src/physics/sorteio.rs - CicloSorteio::iniciado() expoe se o inicio ja foi pedido",
+      "src/sorteio/mod.rs - sincronizar_ambiente_local preserva o pedido de inicio ao renovar um globo em Loading (o globo novo recebe clima e semente novos e parte sozinho); teste novo; helper de localidade de teste compartilhado",
+      "assets/sorteio/* - tolera backups .blend/.glb locais nao rastreados do mantenedor, sem altera-los nem commita-los (precedente TASK-RF-045)"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Apos iniciar_todos_globos, a chegada do clima (sincronizar_ambiente_local) nao impede o sorteio de sair de Loading em 1,5 s simulados; o teste falha antes da correcao.",
+        "teste": "src/sorteio/mod.rs > clima_que_chega_depois_do_espaco_nao_cancela_o_sorteio"
+      },
+      {
+        "texto": "Globo nao iniciado continua sendo renovado parado quando o clima chega (comportamento atual preservado).",
+        "teste": "src/sorteio/mod.rs > clima_que_chega_depois_do_espaco_nao_cancela_o_sorteio"
+      },
+      {
+        "texto": "Testes, lint, tipos e build verdes.",
+        "teste": "task gates TASK-BG-006"
+      }
+    ],
+    "impacto": "Modo --sorteio: renovacao de globos quando o clima ou a cidade mudam.",
+    "riscos": [
+      "Atraso de ate 1 s no inicio quando o clima chega na janela (aceito)."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram corrigir o A01; proponho um metodo de leitura em CicloSorteio, duas linhas na renovacao e um teste.",
+    "pedido_original": "Commitar e corrigir A01",
+    "solucao_sugerida": null,
+    "problema_canonico": "Perda de intencao do usuario ao recriar estado (reinicializacao que descarta comando pendente).",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar. A alternativa de nao renovar globos ja iniciados manteria o clima antigo no sorteio pedido, contrariando a TASK-RF-045 (o sorteio usa o clima real da cidade).",
+      "o_que_preocupa": "O globo renovado recomeca a espera inicial de 1 s; o sorteio atrasa ate 1 s, sem perder o comando.",
+      "o_que_existe_pronto_80_porcento": "CicloSorteio::iniciar() e o fluxo de renovacao existentes."
+    },
+    "alternativas_profissionais": [
+      {
+        "pratica": "Renovar e repassar o pedido de inicio (escolhida)",
+        "pegaria_o_caso": "Sim: o sorteio parte com o clima novo.",
+        "custo": "Um metodo de leitura e duas linhas."
+      },
+      {
+        "pratica": "Nao renovar globos ja iniciados",
+        "pegaria_o_caso": "Sim para nao cancelar, mas o sorteio usaria o clima antigo.",
+        "custo": "Contraria a TASK-RF-045."
+      }
+    ],
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": null,
+      "roteiro": null,
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null
+  },
+  "gates": {
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": "05/12/26 12:42",
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 237 tests\ntest biomecanica::flight::tests::reinicio_restaura_rig_e_voo_aerodinamico ... ok\ntest biomecanica::flight::tests::aerodinamica_aplica_arrasto_e_magnus_com_decaimento ... ok\n... [237 linhas omitidas] ...\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.21s\n     Running unittests src/main.rs (../../repo-outros-ubuntu/Engines/bevy/target/debug/deps/sala_bolas-56aa61a639e0794f)",
+      "executado_em": "05/12/26 12:44",
+      "commit_execucao": "46f3d756d71ed843eb9967698f7d0bd1f5b32228",
+      "arvore_hash": "041acbcf100a603ae0ebf940e463fd9bfa238de8",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-006-testes-1796485461959.log",
+      "chave_cache": "c2136db6d3445bd160a580ba8452bf7350beee9bd73db86a3eca75f482550039",
+      "digest_insumos": "041acbcf100a603ae0ebf940e463fd9bfa238de8",
+      "vermelho_dispensado": null
+    },
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 8.89s",
+      "executado_em": "05/12/26 12:43",
+      "commit_execucao": "46f3d756d71ed843eb9967698f7d0bd1f5b32228",
+      "arvore_hash": "041acbcf100a603ae0ebf940e463fd9bfa238de8",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-006-tipos-1796485421372.log",
+      "chave_cache": "c93a7f4554053bde407af171fe617ddbd51d192d40c48d140f19d00736640aa0",
+      "digest_insumos": "041acbcf100a603ae0ebf940e463fd9bfa238de8",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 2.79s",
+      "executado_em": "05/12/26 12:43",
+      "commit_execucao": "46f3d756d71ed843eb9967698f7d0bd1f5b32228",
+      "arvore_hash": "041acbcf100a603ae0ebf940e463fd9bfa238de8",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-006-lint-1796485426248.log",
+      "chave_cache": "24e1ec55dc3da777cc6c7404699a36d4eeae49a00e7ac921cda796c810d1dadb",
+      "digest_insumos": "041acbcf100a603ae0ebf940e463fd9bfa238de8",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 37.66s",
+      "executado_em": "05/12/26 12:45",
+      "commit_execucao": "46f3d756d71ed843eb9967698f7d0bd1f5b32228",
+      "arvore_hash": "041acbcf100a603ae0ebf940e463fd9bfa238de8",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-006-build-1796485502785.log",
+      "chave_cache": "b7099cf0437a2cc806654c0412f107c286b478a625cfc5da9a1ca51a5f4f1f4f",
+      "digest_insumos": "041acbcf100a603ae0ebf940e463fd9bfa238de8",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor escolheu cidade no painel [L] e apertou Espaco o mais rapido possivel, varias vezes; as bolas sempre desceram dos tubos.",
+      "executado_em": "05/12/26 14:22",
+      "commit_execucao": "46f3d756d71ed843eb9967698f7d0bd1f5b32228",
+      "arvore_hash": "041acbcf100a603ae0ebf940e463fd9bfa238de8",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "05/12/26 14:22",
+  "validacao_motivo": "Mantenedor escolheu cidade no painel [L] e apertou Espaco o mais rapido possivel, varias vezes; as bolas sempre desceram dos tubos.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-05--14h22--TASK-BG-006--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "05/12/26 12:45",
+    "commit_base": "46f3d756d71ed843eb9967698f7d0bd1f5b32228",
+    "digest_do_codigo": "7327690edc680f655c6bcbf247974ab391fe7675466bda3913fac17f6b4114bf",
+    "duracao_ms": 990,
+    "linhas_adicionadas": 136325,
+    "arquivos": [
+      "assets/sorteio/banheira-bola-catraca.blend",
+      "assets/sorteio/banheira-bola-catraca.blend1",
+      "assets/sorteio/banheira-bola-catraca.glb",
+      "assets/sorteio/globo_stresa.blend",
+      "assets/sorteio/globo_stresa.blend1",
+      "assets/sorteio/globo_stresa2.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.2.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.2.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.3.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.3.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.4.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.4.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.5.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.5.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.6.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.6.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.glb",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.8-atual.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.8.1-atual.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.blend",
+      "src/physics/sorteio.rs",
+      "src/sorteio/mod.rs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:port-oop-to-bevy-ecs",
+      "padrao:rust",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Diff de src/physics/sorteio.rs (CicloSorteio::iniciado) e src/sorteio/mod.rs (sincronizar_ambiente_local preserva o pedido de inicio; teste novo; helper localidade_de_teste). Reuso: CicloSorteio::iniciar e o fluxo de renovacao existentes.",
+    "achados": [
+      {
+        "nivel": "observacao",
+        "arquivo": "src/sorteio/mod.rs",
+        "linha": null,
+        "problema": "O globo renovado recomeca a espera inicial de 1 s, atrasando o sorteio quando o clima chega na janela.",
+        "sugestao": "Aceitar: o atraso e limitado a 1 s e o comando nao se perde.",
+        "destino": "descartar",
+        "motivo": "Efeito colateral declarado e aceito no plano."
+      }
+    ]
+  }
+}

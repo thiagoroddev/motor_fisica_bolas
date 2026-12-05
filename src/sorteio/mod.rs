@@ -482,6 +482,8 @@ impl EstadoSorteio {
         let (rpm_c, rpm_a) = (self.rpm_calota, self.rpm_agitador);
         for idx in 0..self.globos.len() {
             if self.globos[idx].globo.estado() == Some(Fase::Loading) {
+                // Quem já apertou Espaço continua com o sorteio pedido, agora com o clima novo.
+                let iniciado = self.globos[idx].globo.ciclo.as_ref().is_some_and(|c| c.iniciado());
                 let semente = self.alocar_semente(idx as u32);
                 let x = self.globos[idx].deslocamento_x;
                 self.globos[idx] = InstanciaGlobo::nova(
@@ -492,6 +494,9 @@ impl EstadoSorteio {
                     self.ambiente_atual,
                     self.modo_fisica,
                 );
+                if iniciado && let Some(ciclo) = self.globos[idx].globo.ciclo.as_mut() {
+                    ciclo.iniciar();
+                }
             }
         }
         self.perf.texto_sujo = true;
@@ -2391,9 +2396,8 @@ mod tests {
         }
     }
 
-    /// Só o passo fixo do sorteio, relógio manual de 1/60 s e 1 globo com semente fixa já disparado.
-    fn app_passo_fixo() -> App {
-        let localidade = localidade::Localidade {
+    fn localidade_de_teste() -> localidade::Localidade {
+        localidade::Localidade {
             pais: "Brasil".into(),
             codigo_pais: "BR".into(),
             estado: "Paraná".into(),
@@ -2403,8 +2407,13 @@ mod tests {
             lon: -49.27,
             altitude_m: 934.0,
             municipio: String::new(),
-        };
-        let mut estado = EstadoSorteio::novo(Some(7), 1, localidade, AmbienteLocal::default(), ModoFisicaAmbiental::default());
+        }
+    }
+
+    /// Só o passo fixo do sorteio, relógio manual de 1/60 s e 1 globo com semente fixa já disparado.
+    fn app_passo_fixo() -> App {
+        let mut estado =
+            EstadoSorteio::novo(Some(7), 1, localidade_de_teste(), AmbienteLocal::default(), ModoFisicaAmbiental::default());
         estado.iniciar_todos_globos();
         let mut app = App::new();
         app.add_plugins(MinimalPlugins)
@@ -2434,6 +2443,27 @@ mod tests {
             app.update();
         }
         panic!("a foto do passo {PASSOS_ATE_A_FOTO} não saiu");
+    }
+
+    /// Espaço e, dentro da espera inicial de 1 s, chega o clima da cidade (RG-001-A01).
+    #[test]
+    fn clima_que_chega_depois_do_espaco_nao_cancela_o_sorteio() {
+        use crate::physics::sorteio::EstadoSorteio as Fase;
+        let clima = AmbienteLocal::estimativa_offline(-25.43, -49.27, 934.0);
+        let modo = ModoFisicaAmbiental::default();
+        let mut iniciado = EstadoSorteio::novo(Some(7), 1, localidade_de_teste(), AmbienteLocal::default(), modo);
+        let mut parado = EstadoSorteio::novo(Some(7), 1, localidade_de_teste(), AmbienteLocal::default(), modo);
+        iniciado.iniciar_todos_globos();
+        iniciado.sincronizar_ambiente_local(localidade_de_teste(), clima, modo);
+        parado.sincronizar_ambiente_local(localidade_de_teste(), clima, modo);
+
+        let dt = iniciado.globo_principal().config.passo_s();
+        for _ in 0..(1.5 / dt) as usize {
+            iniciado.globos[0].globo.passo(dt);
+            parado.globos[0].globo.passo(dt);
+        }
+        assert_ne!(iniciado.globo_principal().estado(), Some(Fase::Loading), "o clima cancelou o sorteio pedido");
+        assert_eq!(parado.globo_principal().estado(), Some(Fase::Loading), "globo não iniciado tem que continuar parado");
     }
 
     #[test]

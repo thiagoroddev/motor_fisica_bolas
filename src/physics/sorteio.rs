@@ -203,6 +203,11 @@ impl CicloSorteio {
         self.iniciar = true;
     }
 
+    /// O início já foi pedido (tecla ou modo automático), mesmo que a espera inicial ainda corra.
+    pub fn iniciado(&self) -> bool {
+        self.iniciar
+    }
+
     pub fn concluido(&self) -> bool {
         self.estado == EstadoSorteio::Finished
     }

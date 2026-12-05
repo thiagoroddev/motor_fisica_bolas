@@ -4,10 +4,11 @@
 
 Historico completo por mes: [2026-12](./0-indice-2026-12.md) · [2026-11](./0-indice-2026-11.md) · [2026-10](./0-indice-2026-10.md)
 
-As 57 mais recentes, da mais nova para a mais antiga.
+As 58 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
+| 05/12/26 14:22 | [`TASK-BG-006`](./2026-12-05--14h22--TASK-BG-006--estudo-humano.md) | BG | Clima que chega durante a espera inicial descarta o sorteio recém-iniciado (RG-001-A01) | - | concluida | aprovado |
 | 05/12/26 12:13 | [`TASK-RF-047`](./2026-12-05--12h13--TASK-RF-047--estudo-humano.md) | RF | Catálogo único de atalhos [K] no sorteio e barra superior com botões que mostram a própria tecla | - | concluida | aprovado |
 | 05/12/26 11:53 | [`TASK-RF-046`](./2026-12-05--11h53--TASK-RF-046--estudo-humano.md) | RF | Seletor de local do estúdio no sorteio: busca por nome (Open-Meteo), lista offline País → Estado → Cidade e cidade brasileira aleatória | - | concluida | aprovado |
 | 05/12/26 08:54 | [`TASK-BG-005`](./2026-12-05--08h54--TASK-BG-005--estudo-humano.md) | BG | Câmera lenta do sorteio altera o resultado: manter passo fixo e reduzir só a frequência de passos | - | concluida | aprovado |
