@@ -234,7 +234,7 @@
           "ressalva",
           "reprovada"
         ],
-        "nota": "Desde TASK-RF-045 o modo --sorteio faz requisicoes HTTPS de saida (ureq, timeout 3 s) a api.open-meteo.com e air-quality-api.open-meteo.com, enviando apenas latitude/longitude de cidades publicas do catalogo; sem chave de API, sem segredos, sem dado pessoal e com fallback offline imediato. Em 04/12/2026 o mantenedor aceitou dependencia de rede para funcoes especificas e redefiniu a meta."
+        "nota": "Desde TASK-RF-045 o modo --sorteio faz requisicoes HTTPS de saida (ureq, timeout 3 s) a api.open-meteo.com e air-quality-api.open-meteo.com, enviando apenas latitude/longitude de cidades publicas; desde TASK-RF-046 tambem consulta geocoding-api.open-meteo.com com o nome de cidade digitado no painel Local [L]; sem chave de API, sem segredos, sem dado pessoal e com fallback offline imediato. Em 04/12/2026 o mantenedor aceitou dependencia de rede para funcoes especificas e redefiniu a meta."
       },
       "manutenibilidade": {
         "pergunta": "Outra pessoa mexe nisso em 6 meses?",
@@ -604,10 +604,10 @@
   },
   "contagens": {
     "_gerado_por_script": true,
-    "tarefas_concluidas": 53,
-    "tarefas_abertas": 8,
+    "tarefas_concluidas": 54,
+    "tarefas_abertas": 9,
     "tarefas_no_ciclo": 0,
-    "tarefas_na_reserva": 8,
+    "tarefas_na_reserva": 9,
     "validacoes_pendentes": 0,
     "requisitos_total": 8,
     "requisitos_implementados": 5,
@@ -615,7 +615,7 @@
     "divida_tecnica_aberta": 0,
     "riscos_aceitos_ativos": 0,
     "riscos_aceitos_vencidos": 0,
-    "tarefas_desde_revisao_geral": 53,
+    "tarefas_desde_revisao_geral": 54,
     "adrs": 6,
     "ferramentas_sem_padrao": 0,
     "campos_nulos_do_contexto": 47,

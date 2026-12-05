@@ -88,7 +88,11 @@ A estrutura `AuditoriaAleatoriedade` acompanha os sorteios em andamento e conclu
 ### Abertura e troca de cidade
 - Ao abrir o `--sorteio`, o app **sorteia uma cidade brasileira** do catálogo embutido (27 UFs) usando `getrandom`, sem esperar a internet.
 - Uma thread separada consulta o Open-Meteo (timeout de 3 s, cache de 10 min). Até a resposta chegar, ou se não houver rede, vale uma estimativa offline: pressão pela altitude (fórmula ISA), 21 °C e 55% de umidade.
-- A pílula `Local [L]` na barra superior mostra a cidade e a temperatura. Clicar nela ou apertar `[L]` sorteia outra cidade brasileira.
+- A pílula `Local [L]` na barra superior mostra a cidade e a temperatura. Clicar nela ou apertar `[L]` abre o painel **Local do estúdio** (`src/sorteio/painel_local.rs`, `TASK-RF-046`):
+  - **Busca pelo nome** na geocodificação do Open-Meteo (a mesma base que fornece o clima), em **Brasil** (padrão) ou **Mundo**. Só entram lugares habitados (`feature_code` `PPL*`), os mais populosos primeiro, no máximo 8; distritos mostram o município (ex.: Monte Verde · Camanducaia · MG). A busca dispara com 2 letras ou mais, depois de 0,4 s sem digitar.
+  - **Lista offline** País → Estado → Cidade com o catálogo embutido, para quando não há internet.
+  - **Sortear cidade brasileira**, também por `[Shift+L]`.
+  - Enquanto o campo de busca tem o foco, os atalhos do jogo e a câmera por teclado ficam desligados; `Esc` fecha o painel.
 
 ### O que muda na física da bola (`src/physics/ambiente.rs`)
 No modo padrão `Ambiente Real`, o globo recebe:

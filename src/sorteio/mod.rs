@@ -22,6 +22,7 @@ mod entropia;
 mod graficos_ui;
 mod localidade;
 mod multi_globo;
+mod painel_local;
 mod placar_tv;
 
 use bevy::{
@@ -29,6 +30,7 @@ use bevy::{
     camera::Hdr,
     gltf::GltfAssetLabel,
     input::mouse::{AccumulatedMouseMotion, AccumulatedMouseScroll},
+    input_focus::InputFocus,
     light::NotShadowCaster,
     picking::hover::Hovered,
     post_process::bloom::{Bloom, BloomPrefilter},
@@ -39,6 +41,7 @@ use bevy::{
         },
         view::Tonemapping,
     },
+    ui_widgets::TextInput,
 };
 
 use crate::physics::ambiente::{
@@ -926,6 +929,10 @@ pub fn run() {
     let sem_painel = args.iter().any(|a| a == "--sem-painel");
     let sem_vsync = args.iter().any(|a| a == "--sem-vsync");
     let mostrar_info = args.iter().any(|a| a == "--info");
+    let mut painel_local_inicial = painel_local::PainelLocal::default();
+    if args.iter().any(|a| a == "--painel-local") {
+        painel_local_inicial.abrir();
+    }
     let stress_graficos = args.iter().any(|a| a == "--stress-graficos");
     let mut config_grafica = graficos_ui::ConfigGrafica::default();
     if sem_painel {
@@ -1038,14 +1045,14 @@ pub fn run() {
         .add_systems(
             Update,
             (
-                teclas,
+                teclas.run_if(sem_texto_em_foco),
                 marcar_pecas_do_modelo,
                 acrilico_sem_sombra,
                 desenhar_bolas,
                 girar_pecas.after(marcar_pecas_do_modelo),
                 mover_pecas.after(marcar_pecas_moveis),
                 marcar_pecas_moveis,
-                orbitar_camera,
+                orbitar_camera.run_if(sem_texto_em_foco),
                 desenhar_colisores,
                 atualizar_metricas_frame,
                 atualizar_hud.after(teclas),
@@ -1079,6 +1086,15 @@ pub fn run() {
                 graficos_ui::aplicar_modo_cenario
                     .after(graficos_ui::aplicar_config_grafica),
                 graficos_ui::sincronizar_ibl_cameras.after(graficos_ui::aplicar_config_grafica),
+            ),
+        )
+        .insert_resource(painel_local_inicial)
+        .add_systems(
+            Update,
+            (
+                painel_local::interagir_painel_local.after(teclas),
+                painel_local::buscar_ao_digitar.after(painel_local::interagir_painel_local),
+                painel_local::atualizar_painel_local.after(painel_local::buscar_ao_digitar),
             ),
         )
         .add_systems(
@@ -1402,6 +1418,8 @@ fn montar_cena(
             });
         });
 
+    painel_local::spawn_painel_local(&mut commands, &fonte_hud, &localidade_estado.catalogo().paises());
+
     // 2. Cartão de informações técnicas e mapa completo de teclas (`[I]`, oculto por padrão)
     commands
         .spawn((
@@ -1596,6 +1614,11 @@ fn passo_fixo(time: Res<Time<Fixed>>, mut estado: ResMut<EstadoSorteio>) {
     }
 }
 
+/// Enquanto um campo de texto tem o foco, as teclas digitadas não acionam atalhos do jogo.
+fn sem_texto_em_foco(foco: Res<InputFocus>, campos: Query<(), With<TextInput>>) -> bool {
+    foco.get().is_none_or(|e| !campos.contains(e))
+}
+
 /// A câmera lenta desacelera o relógio virtual: o `FixedUpdate` roda menos passos por segundo,
 /// todos de 1/240 s, e a mesma semente segue dando o mesmo sorteio em qualquer velocidade.
 fn alternar_camera_lenta(estado: &mut EstadoSorteio, tempo_virtual: &mut Time<Virtual>) {
@@ -1603,6 +1626,7 @@ fn alternar_camera_lenta(estado: &mut EstadoSorteio, tempo_virtual: &mut Time<Vi
     tempo_virtual.set_relative_speed_f64(estado.escala_tempo);
 }
 
+#[allow(clippy::too_many_arguments)]
 fn teclas(
     keys: Res<ButtonInput<KeyCode>>,
     mut estado: ResMut<EstadoSorteio>,
@@ -1611,6 +1635,7 @@ fn teclas(
     mut audio: ResMut<audio_sorteio::EstadoAudioSorteio>,
     mut graficos: ResMut<graficos_ui::ConfigGrafica>,
     mut tempo_virtual: ResMut<Time<Virtual>>,
+    mut painel_local: ResMut<painel_local::PainelLocal>,
 ) {
     if keys.just_pressed(KeyCode::Space) {
         estado.iniciar_todos_globos();
@@ -1682,7 +1707,11 @@ fn teclas(
         estado.reiniciar_todos_globos();
     }
     if keys.just_pressed(KeyCode::KeyL) {
-        localidade_estado.sortear_nova_cidade_brasileira();
+        if keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]) {
+            localidade_estado.sortear_nova_cidade_brasileira();
+        } else {
+            painel_local.alternar();
+        }
     }
     // Ajuste fino de RPM em teclas dedicadas (aplicado a todos os globos ativos)
     let mut mudou = false;
@@ -1867,6 +1896,7 @@ fn orbitar_camera(
     estado: Res<EstadoSorteio>,
     graficos: Res<graficos_ui::ConfigGrafica>,
     mut cameras: Query<(&mut OrbitaGlobo, &mut Transform)>,
+    painel_local: Res<painel_local::PainelLocal>,
 ) {
     let Ok((mut orbita, mut transform)) = cameras.single_mut() else {
         return;
@@ -1938,7 +1968,7 @@ fn orbitar_camera(
         orbita.alvo.y -= vel_pan;
     }
 
-    if roda.delta.y != 0.0 && !graficos.mouse_sobre_painel {
+    if roda.delta.y != 0.0 && !graficos.mouse_sobre_painel && !painel_local.mouse_sobre {
         orbita.distancia = (orbita.distancia * (1.0 - 0.1 * roda.delta.y)).clamp(0.40, 5.65);
     }
     let direcao = Vec3::new(
@@ -2029,7 +2059,7 @@ fn atualizar_hud(
          Física: {:.2} / {:.2} ms · Áudio: {}  ([M] música · [-/+] vol)\n\n\
          ATALHOS RÁPIDOS\n\
          [Q/E] +/- Globos · [1..6] Iniciar G1..G6 · [ESPAÇO] Todos\n\
-         [P] Pausa · [C] Lenta · [R] Reiniciar · [L] Nova cidade BR · [H] UI\n\
+         [P] Pausa · [C] Lenta · [R] Reiniciar · [L] Local · [Shift+L] Cidade BR · [H] UI\n\
          [G] Gráficos · [T] Claro/Escuro · [F] FPS · [B] Placar · [V] CAM 2\n\
          [F1] 3/4 · [F2] Catraca · [F3] Frontal · [F4] Palco · [F8] Colisores\n\
          Mouse Dir / A-D: Órbita · Meio / Setas: Pan · Roda: Zoom",
@@ -2113,6 +2143,7 @@ fn atualizar_localidade_e_pilula_topo(
     mut localidade_estado: ResMut<localidade::EstadoLocalidadeSorteio>,
     mut q_btn: Query<(&Hovered, &mut BackgroundColor), With<BotaoLocalTopo>>,
     mut q_txt: Query<&mut Text, With<TextoBotaoLocalTopo>>,
+    mut painel_local: ResMut<painel_local::PainelLocal>,
 ) {
     let mut hover = false;
     let mut clicou = false;
@@ -2125,7 +2156,7 @@ fn atualizar_localidade_e_pilula_topo(
         }
     }
     if clicou {
-        localidade_estado.sortear_nova_cidade_brasileira();
+        painel_local.abrir();
     }
 
     localidade_estado.drenar_respostas();
@@ -2290,6 +2321,7 @@ mod tests {
             lat: -25.43,
             lon: -49.27,
             altitude_m: 934.0,
+            municipio: String::new(),
         };
         let mut estado = EstadoSorteio::novo(Some(7), 1, localidade, AmbienteLocal::default(), ModoFisicaAmbiental::default());
         estado.iniciar_todos_globos();
@@ -2321,6 +2353,21 @@ mod tests {
             app.update();
         }
         panic!("a foto do passo {PASSOS_ATE_A_FOTO} não saiu");
+    }
+
+    #[test]
+    fn atalhos_desligados_com_texto_em_foco() {
+        use bevy::ecs::system::RunSystemOnce;
+        let mut world = World::new();
+        world.init_resource::<InputFocus>();
+        let campo = world.spawn(TextInput).id();
+        let outro = world.spawn_empty().id();
+
+        assert!(world.run_system_once(sem_texto_em_foco).unwrap(), "sem foco nenhum");
+        world.resource_mut::<InputFocus>().set(outro, bevy::input_focus::FocusCause::Navigated);
+        assert!(world.run_system_once(sem_texto_em_foco).unwrap(), "foco em algo que não é campo de texto");
+        world.resource_mut::<InputFocus>().set(campo, bevy::input_focus::FocusCause::Navigated);
+        assert!(!world.run_system_once(sem_texto_em_foco).unwrap(), "digitando no campo");
     }
 
     #[test]

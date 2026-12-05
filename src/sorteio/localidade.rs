@@ -13,6 +13,10 @@ use crate::physics::ambiente::{AmbienteLocal, ModoFisicaAmbiental};
 const CATALOGO_JSON: &str = include_str!("../../assets/sorteio/localidades_base.json");
 const TTL_CACHE_CLIMA: Duration = Duration::from_secs(600);
 const TIMEOUT_HTTP: Duration = Duration::from_secs(3);
+const URL_GEOCODIFICACAO: &str = "https://geocoding-api.open-meteo.com/v1/search";
+/// A API devolve montanhas e rios com o mesmo nome; pede-se mais e filtra-se para lugares habitados.
+const PEDIDOS_POR_BUSCA: usize = 30;
+pub const MAX_RESULTADOS_BUSCA: usize = 8;
 
 /// Uma localidade selecionável para o estúdio do sorteio.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -25,6 +29,9 @@ pub struct Localidade {
     pub lat: f64,
     pub lon: f64,
     pub altitude_m: f64,
+    /// Município do distrito, quando vem da busca (ex.: `Monte Verde` fica em `Camanducaia`).
+    #[serde(default)]
+    pub municipio: String,
 }
 
 impl Localidade {
@@ -58,6 +65,25 @@ impl OrigemLeitura {
             Self::EstimativaOffline => "offline (ISA altitude)",
         }
     }
+}
+
+/// Onde a busca por nome procura: só no Brasil (padrão) ou no mundo todo.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum AlcanceBusca {
+    #[default]
+    Brasil,
+    Mundo,
+}
+
+/// Os quatro estados da busca por nome, na ordem em que a tela os mostra.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub enum EstadoBusca {
+    #[default]
+    Vazia,
+    Carregando,
+    Resultados(Vec<Localidade>),
+    Nenhum,
+    Erro,
 }
 
 /// Catálogo embutido no binário (todas as 27 UFs brasileiras + países de referência).
@@ -102,11 +128,61 @@ impl CatalogoLocalidades {
     pub fn todas(&self) -> &[Localidade] {
         &self.itens
     }
+
+    /// Países do catálogo como `(código, nome)`, Brasil primeiro e os demais em ordem alfabética.
+    pub fn paises(&self) -> Vec<(String, String)> {
+        let mut paises: Vec<(String, String)> = Vec::new();
+        for l in &self.itens {
+            if !paises.iter().any(|(codigo, _)| *codigo == l.codigo_pais) {
+                paises.push((l.codigo_pais.clone(), l.pais.clone()));
+            }
+        }
+        paises.sort_by(|a, b| (a.0 != "BR", &a.1).cmp(&(b.0 != "BR", &b.1)));
+        paises
+    }
+
+    /// Estados de um país como `(UF, nome)`, em ordem alfabética do nome.
+    pub fn estados(&self, codigo_pais: &str) -> Vec<(String, String)> {
+        let mut estados: Vec<(String, String)> = Vec::new();
+        for l in self.itens.iter().filter(|l| l.codigo_pais == codigo_pais) {
+            if !estados.iter().any(|(uf, _)| *uf == l.uf) {
+                estados.push((l.uf.clone(), l.estado.clone()));
+            }
+        }
+        estados.sort_by(|a, b| a.1.cmp(&b.1));
+        estados
+    }
+
+    /// Cidades de um estado, em ordem alfabética.
+    pub fn cidades(&self, codigo_pais: &str, uf: &str) -> Vec<Localidade> {
+        let mut cidades: Vec<Localidade> = self
+            .itens
+            .iter()
+            .filter(|l| l.codigo_pais == codigo_pais && l.uf == uf)
+            .cloned()
+            .collect();
+        cidades.sort_by(|a, b| a.cidade.cmp(&b.cidade));
+        cidades
+    }
+
+    /// Nome do estado brasileiro → UF, tirado do próprio catálogo (que cobre as 27 UFs).
+    fn ufs_brasileiras_por_nome(&self) -> HashMap<String, String> {
+        self.itens
+            .iter()
+            .filter(|l| l.codigo_pais == "BR")
+            .map(|l| (l.estado.clone(), l.uf.clone()))
+            .collect()
+    }
 }
 
 struct RespostaClimaWorker {
     chave: (i32, i32),
     ambiente: Option<AmbienteLocal>,
+}
+
+struct RespostaBuscaWorker {
+    geracao: u64,
+    resultado: Option<Vec<Localidade>>,
 }
 
 /// Estado global da localidade, ambiente físico atual e canal assíncrono com o worker HTTP.
@@ -121,6 +197,11 @@ pub struct EstadoLocalidadeSorteio {
     rx: Mutex<mpsc::Receiver<RespostaClimaWorker>>,
     tx: mpsc::Sender<RespostaClimaWorker>,
     pub mudou_leitura: bool,
+    pub busca: EstadoBusca,
+    /// Cresce a cada busca nova; resposta de geração antiga é descartada.
+    geracao_busca: u64,
+    rx_busca: Mutex<mpsc::Receiver<RespostaBuscaWorker>>,
+    tx_busca: mpsc::Sender<RespostaBuscaWorker>,
 }
 
 impl EstadoLocalidadeSorteio {
@@ -132,6 +213,7 @@ impl EstadoLocalidadeSorteio {
         let ambiente =
             AmbienteLocal::estimativa_offline(localidade.lat, localidade.lon, localidade.altitude_m);
         let (tx, rx) = mpsc::channel();
+        let (tx_busca, rx_busca) = mpsc::channel();
         let estado = Self {
             catalogo,
             localidade,
@@ -142,6 +224,10 @@ impl EstadoLocalidadeSorteio {
             rx: Mutex::new(rx),
             tx,
             mudou_leitura: false,
+            busca: EstadoBusca::Vazia,
+            geracao_busca: 0,
+            rx_busca: Mutex::new(rx_busca),
+            tx_busca,
         };
         estado.disparar_consulta_assincrona();
         estado
@@ -173,6 +259,41 @@ impl EstadoLocalidadeSorteio {
         self.origem = OrigemLeitura::Carregando;
         self.mudou_leitura = true;
         self.disparar_consulta_assincrona();
+    }
+
+    pub fn catalogo(&self) -> &CatalogoLocalidades {
+        &self.catalogo
+    }
+
+    /// Procura cidades pelo nome em segundo plano; a resposta chega por `drenar_respostas`.
+    pub fn buscar(&mut self, termo: &str, alcance: AlcanceBusca) {
+        self.geracao_busca += 1;
+        self.busca = EstadoBusca::Carregando;
+        let geracao = self.geracao_busca;
+        let termo = termo.to_string();
+        let ufs = self.catalogo.ufs_brasileiras_por_nome();
+        let tx = self.tx_busca.clone();
+        std::thread::spawn(move || {
+            let resultado = buscar_cidades(&termo, alcance, &ufs);
+            let _ = tx.send(RespostaBuscaWorker { geracao, resultado });
+        });
+    }
+
+    /// Volta a busca para vazia e invalida qualquer resposta ainda a caminho.
+    pub fn limpar_busca(&mut self) {
+        self.geracao_busca += 1;
+        self.busca = EstadoBusca::Vazia;
+    }
+
+    fn receber_busca(&mut self, resp: RespostaBuscaWorker) {
+        if resp.geracao != self.geracao_busca {
+            return;
+        }
+        self.busca = match resp.resultado {
+            Some(achadas) if achadas.is_empty() => EstadoBusca::Nenhum,
+            Some(achadas) => EstadoBusca::Resultados(achadas),
+            None => EstadoBusca::Erro,
+        };
     }
 
     fn disparar_consulta_assincrona(&self) {
@@ -208,25 +329,48 @@ impl EstadoLocalidadeSorteio {
                 }
             }
         }
+        let respostas_busca: Vec<RespostaBuscaWorker> =
+            self.rx_busca.lock().map(|rx| rx.try_iter().collect()).unwrap_or_default();
+        for resp in respostas_busca {
+            self.receber_busca(resp);
+        }
         atualizou
+    }
+
+    /// Cidade com a temperatura, ou o andamento da leitura (ex.: `Curitiba, PR · 18°C`).
+    pub fn rotulo_local_com_clima(&self) -> String {
+        match self.origem {
+            OrigemLeitura::OnlineOpenMeteo => {
+                format!("{} · {:.0}°C", self.localidade.rotulo_curto(), self.ambiente.temperatura_c)
+            }
+            OrigemLeitura::Carregando => format!("{} · ...", self.localidade.rotulo_curto()),
+            OrigemLeitura::EstimativaOffline => format!("{} (offline)", self.localidade.rotulo_curto()),
+        }
     }
 
     /// Rótulo compacto exibido na pílula da barra superior.
     pub fn rotulo_pilula_topo(&self) -> String {
-        match self.origem {
-            OrigemLeitura::OnlineOpenMeteo => format!(
-                "Local [L]: {} · {:.0}°C",
-                self.localidade.rotulo_curto(),
-                self.ambiente.temperatura_c
-            ),
-            OrigemLeitura::Carregando => {
-                format!("Local [L]: {} · ...", self.localidade.rotulo_curto())
-            }
-            OrigemLeitura::EstimativaOffline => {
-                format!("Local [L]: {} (offline)", self.localidade.rotulo_curto())
-            }
-        }
+        format!("Local [L]: {}", self.rotulo_local_com_clima())
     }
+}
+
+#[derive(Deserialize)]
+struct OpenMeteoGeoResp {
+    results: Option<Vec<OpenMeteoGeoItem>>,
+}
+
+#[derive(Deserialize)]
+struct OpenMeteoGeoItem {
+    name: String,
+    latitude: f64,
+    longitude: f64,
+    elevation: Option<f64>,
+    feature_code: Option<String>,
+    country_code: Option<String>,
+    country: Option<String>,
+    admin1: Option<String>,
+    admin2: Option<String>,
+    population: Option<u64>,
 }
 
 #[derive(Deserialize)]
@@ -252,6 +396,65 @@ struct OpenMeteoAirCurrent {
     pm2_5: Option<f64>,
     pm10: Option<f64>,
     dust: Option<f64>,
+}
+
+/// Converte a resposta da geocodificação em localidades: só lugares habitados (`PPL*`), os mais
+/// populosos primeiro, UF brasileira pelo catálogo e no máximo `MAX_RESULTADOS_BUSCA`. `None` quando
+/// o corpo não é a resposta esperada.
+fn localidades_da_busca(corpo: &str, ufs_por_nome: &HashMap<String, String>) -> Option<Vec<Localidade>> {
+    let resp: OpenMeteoGeoResp = serde_json::from_str(corpo).ok()?;
+    let mut habitados: Vec<OpenMeteoGeoItem> = resp
+        .results
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|item| item.feature_code.as_deref().is_some_and(|c| c.starts_with("PPL")))
+        .collect();
+    habitados.sort_by_key(|item| std::cmp::Reverse(item.population.unwrap_or(0)));
+    let achadas = habitados
+        .into_iter()
+        .take(MAX_RESULTADOS_BUSCA)
+        .map(|item| {
+            let codigo_pais = item.country_code.unwrap_or_default();
+            let estado = item.admin1.unwrap_or_default();
+            let uf = if codigo_pais == "BR" {
+                ufs_por_nome.get(&estado).cloned().unwrap_or_default()
+            } else {
+                String::new()
+            };
+            Localidade {
+                pais: item.country.unwrap_or_else(|| codigo_pais.clone()),
+                codigo_pais,
+                estado,
+                uf,
+                cidade: item.name,
+                lat: item.latitude,
+                lon: item.longitude,
+                altitude_m: item.elevation.unwrap_or(0.0),
+                municipio: item.admin2.unwrap_or_default(),
+            }
+        })
+        .collect();
+    Some(achadas)
+}
+
+/// Busca por nome na geocodificação do Open-Meteo (a mesma base que fornece o clima).
+fn buscar_cidades(termo: &str, alcance: AlcanceBusca, ufs_por_nome: &HashMap<String, String>) -> Option<Vec<Localidade>> {
+    let agent = ureq::AgentBuilder::new()
+        .timeout_connect(TIMEOUT_HTTP)
+        .timeout_read(TIMEOUT_HTTP)
+        .timeout_write(TIMEOUT_HTTP)
+        .build();
+    let mut pedido = agent
+        .get(URL_GEOCODIFICACAO)
+        .query("name", termo)
+        .query("count", &PEDIDOS_POR_BUSCA.to_string())
+        .query("language", "pt")
+        .query("format", "json");
+    if alcance == AlcanceBusca::Brasil {
+        pedido = pedido.query("countryCode", "BR");
+    }
+    let corpo = pedido.call().ok()?.into_string().ok()?;
+    localidades_da_busca(&corpo, ufs_por_nome)
 }
 
 /// Consulta exclusivamente variáveis que atuam dentro do globo:
@@ -334,5 +537,89 @@ mod tests {
             assert_ne!(loc.cidade, "São Paulo");
             assert!(loc.lat.abs() <= 90.0 && loc.lon.abs() <= 180.0);
         }
+    }
+
+    /// Itens reais de `geocoding-api.open-meteo.com` (05/12/2026), juntos numa resposta: uma montanha,
+    /// uma cidade estrangeira pequena sem UF conhecida e um distrito brasileiro mais populoso.
+    const RESPOSTA_REAL: &str = r#"{"results":[
+        {"id":11268393,"name":"Monte Verde","latitude":20.23547,"longitude":-98.85956,"elevation":2844.0,"feature_code":"MT","country_code":"MX","country":"México","admin1":"Hidalgo"},
+        {"id":8885001,"name":"Curitiba","latitude":19.10498,"longitude":-98.28768,"elevation":2191.0,"feature_code":"PPL","country_code":"MX","country":"México","admin1":"Puebla","admin2":"Coronango","population":75},
+        {"id":6317637,"name":"Monte Verde","latitude":-22.86417,"longitude":-46.035,"elevation":1551.0,"feature_code":"PPLL","country_code":"BR","country":"Brasil","admin1":"Minas Gerais","admin2":"Camanducaia","population":4132}
+    ],"generationtime_ms":0.25}"#;
+
+    #[test]
+    fn busca_le_resposta_real_e_filtra_lugares_habitados() {
+        let ufs = CatalogoLocalidades::carregar().ufs_brasileiras_por_nome();
+        let achadas = localidades_da_busca(RESPOSTA_REAL, &ufs).expect("resposta válida");
+        assert_eq!(achadas.len(), 2, "a montanha (MT) tinha que sair");
+        assert_eq!(achadas[0].municipio, "Camanducaia", "o mais populoso vem primeiro");
+
+        let mv = &achadas[0];
+        assert_eq!((mv.cidade.as_str(), mv.uf.as_str(), mv.municipio.as_str()), ("Monte Verde", "MG", "Camanducaia"));
+        assert_eq!((mv.codigo_pais.as_str(), mv.pais.as_str(), mv.estado.as_str()), ("BR", "Brasil", "Minas Gerais"));
+        assert_eq!((mv.lat, mv.lon, mv.altitude_m), (-22.86417, -46.035, 1551.0));
+        assert_eq!(mv.rotulo_curto(), "Monte Verde, MG");
+
+        let mx = &achadas[1];
+        assert_eq!((mx.uf.as_str(), mx.estado.as_str()), ("", "Puebla"));
+        assert_eq!(mx.rotulo_curto(), "Curitiba, MX");
+
+        assert_eq!(localidades_da_busca(r#"{"generationtime_ms":0.18}"#, &ufs), Some(Vec::new()));
+        assert_eq!(localidades_da_busca("<html>erro</html>", &ufs), None);
+    }
+
+    #[test]
+    fn resposta_de_busca_velha_e_descartada() {
+        let mut estado = EstadoLocalidadeSorteio::iniciar_com_cidade_br_aleatoria();
+        let ufs = estado.catalogo.ufs_brasileiras_por_nome();
+        let achadas = localidades_da_busca(RESPOSTA_REAL, &ufs);
+
+        estado.geracao_busca = 7;
+        estado.busca = EstadoBusca::Carregando;
+        estado.receber_busca(RespostaBuscaWorker { geracao: 6, resultado: achadas.clone() });
+        assert_eq!(estado.busca, EstadoBusca::Carregando, "resposta da geração 6 chegou depois da 7 ter começado");
+
+        estado.receber_busca(RespostaBuscaWorker { geracao: 7, resultado: achadas.clone() });
+        assert_eq!(estado.busca, EstadoBusca::Resultados(achadas.unwrap()));
+
+        estado.geracao_busca = 8;
+        estado.receber_busca(RespostaBuscaWorker { geracao: 8, resultado: Some(Vec::new()) });
+        assert_eq!(estado.busca, EstadoBusca::Nenhum);
+        estado.geracao_busca = 9;
+        estado.receber_busca(RespostaBuscaWorker { geracao: 9, resultado: None });
+        assert_eq!(estado.busca, EstadoBusca::Erro);
+
+        estado.limpar_busca();
+        assert_eq!(estado.busca, EstadoBusca::Vazia);
+        assert_eq!(estado.geracao_busca, 10, "limpar invalida a resposta que ainda estiver a caminho");
+    }
+
+    #[test]
+    #[ignore = "usa a internet: cargo test -- --ignored busca_real"]
+    fn busca_real_no_open_meteo_encontra_distrito_brasileiro() {
+        let ufs = CatalogoLocalidades::carregar().ufs_brasileiras_por_nome();
+        let achadas = buscar_cidades("Monte Verde", AlcanceBusca::Brasil, &ufs).expect("API respondeu");
+        assert!(achadas.iter().all(|l| l.codigo_pais == "BR"));
+        assert!(achadas.iter().any(|l| l.uf == "MG" && l.municipio == "Camanducaia"), "{achadas:?}");
+    }
+
+    #[test]
+    fn catalogo_navega_pais_estado_cidade() {
+        let cat = CatalogoLocalidades::carregar();
+        let paises = cat.paises();
+        assert_eq!(paises[0], ("BR".to_string(), "Brasil".to_string()));
+        assert_eq!(paises.len(), 15);
+        assert!(paises[1..].windows(2).all(|p| p[0].1 <= p[1].1), "estrangeiros em ordem alfabética");
+
+        let estados_br = cat.estados("BR");
+        assert_eq!(estados_br.len(), 27);
+        assert!(estados_br.contains(&("MG".to_string(), "Minas Gerais".to_string())));
+
+        let cidades_mg = cat.cidades("BR", "MG");
+        assert!(!cidades_mg.is_empty());
+        assert!(cidades_mg.iter().all(|c| c.uf == "MG" && c.codigo_pais == "BR"));
+        assert!(cidades_mg.windows(2).all(|c| c[0].cidade <= c[1].cidade));
+
+        assert_eq!(cat.ufs_brasileiras_por_nome().get("Minas Gerais").map(String::as_str), Some("MG"));
     }
 }

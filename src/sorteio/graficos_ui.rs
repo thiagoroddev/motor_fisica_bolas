@@ -739,16 +739,16 @@ pub(super) struct ValorBotaoGrafico(AcaoGrafica);
 pub(super) struct PilulaBotaoGrafico(AcaoGrafica);
 
 // Paleta visual inspirada no inspector do PlayCanvas (grafite fosco + âmbar ativo + ciano).
-const PAINEL_BG: Color = Color::srgba(0.055, 0.070, 0.098, 0.90);
-const PAINEL_BORDA: Color = Color::srgba(0.28, 0.36, 0.48, 0.55);
-const SECAO_COR: Color = Color::srgb(0.95, 0.64, 0.24);
+pub(super) const PAINEL_BG: Color = Color::srgba(0.055, 0.070, 0.098, 0.90);
+pub(super) const PAINEL_BORDA: Color = Color::srgba(0.28, 0.36, 0.48, 0.55);
+pub(super) const SECAO_COR: Color = Color::srgb(0.95, 0.64, 0.24);
 const BOTAO_OFF: Color = Color::srgb(0.16, 0.20, 0.27);
-const BOTAO_ON: Color = Color::srgb(0.92, 0.46, 0.12);
+pub(super) const BOTAO_ON: Color = Color::srgb(0.92, 0.46, 0.12);
 const BOTAO_CLARO: Color = Color::srgb(0.16, 0.52, 0.86);
-const BOTAO_HOVER: Color = Color::srgb(0.24, 0.30, 0.40);
-const BOTAO_MINI: Color = Color::srgb(0.18, 0.23, 0.31);
-const TEXTO_PRINCIPAL: Color = Color::srgb(0.94, 0.96, 1.0);
-const TEXTO_SUAVE: Color = Color::srgb(0.76, 0.82, 0.90);
+pub(super) const BOTAO_HOVER: Color = Color::srgb(0.24, 0.30, 0.40);
+pub(super) const BOTAO_MINI: Color = Color::srgb(0.18, 0.23, 0.31);
+pub(super) const TEXTO_PRINCIPAL: Color = Color::srgb(0.94, 0.96, 1.0);
+pub(super) const TEXTO_SUAVE: Color = Color::srgb(0.76, 0.82, 0.90);
 
 /// Cria todas as luzes nativas do palco (SpotLights + VolumetricLight + RectLights + PointLights + FogVolume).
 pub(super) fn montar_luzes_estudio(commands: &mut Commands, centro_globo: Vec3) {

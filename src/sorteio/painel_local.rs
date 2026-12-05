@@ -1,0 +1,566 @@
+//! Painel "Local do estúdio" (`[L]`): busca por nome na geocodificação do Open-Meteo, lista offline
+//! País → Estado → Cidade do catálogo embutido e sorteio de cidade brasileira (`TASK-RF-046`).
+
+use bevy::input_focus::{FocusCause, InputFocus};
+use bevy::picking::hover::Hovered;
+use bevy::prelude::*;
+use bevy::text::{EditableText, LineBreak, TextCursorStyle};
+use bevy::ui_widgets::TextInput;
+
+use super::graficos_ui::{
+    BOTAO_HOVER, BOTAO_MINI, BOTAO_ON, PAINEL_BG, PAINEL_BORDA, SECAO_COR, TEXTO_PRINCIPAL, TEXTO_SUAVE,
+};
+use super::localidade::{
+    AlcanceBusca, EstadoBusca, EstadoLocalidadeSorteio, Localidade, MAX_RESULTADOS_BUSCA,
+};
+
+const LARGURA_PAINEL: f32 = 600.0;
+const MIN_LETRAS_BUSCA: usize = 2;
+const ESPERA_DIGITACAO_S: f32 = 0.4;
+
+/// Estado do painel. A busca em si mora em `EstadoLocalidadeSorteio`.
+#[derive(Resource, Default)]
+pub(super) struct PainelLocal {
+    pub visivel: bool,
+    pub mouse_sobre: bool,
+    alcance: AlcanceBusca,
+    pais: Option<String>,
+    uf: Option<String>,
+    listas_sujas: bool,
+    focar_campo: bool,
+    texto_anterior: String,
+    parado_s: f32,
+    ultimo_buscado: Option<(String, AlcanceBusca)>,
+}
+
+impl PainelLocal {
+    pub fn alternar(&mut self) {
+        if self.visivel {
+            self.visivel = false;
+        } else {
+            self.abrir();
+        }
+    }
+
+    pub fn abrir(&mut self) {
+        self.visivel = true;
+        self.focar_campo = true;
+        self.listas_sujas = true;
+    }
+}
+
+#[derive(Component)]
+pub(super) struct RaizPainelLocal;
+
+#[derive(Component)]
+pub(super) struct CampoBusca;
+
+#[derive(Component)]
+pub(super) struct TextoStatusBusca;
+
+#[derive(Component)]
+pub(super) struct TextoLocalAtual;
+
+#[derive(Component)]
+pub(super) struct LinhaEstados;
+
+#[derive(Component)]
+pub(super) struct LinhaCidades;
+
+#[derive(Component)]
+pub(super) struct TextoSlotResultado(usize);
+
+/// O que um botão do painel faz quando clicado.
+#[derive(Component, Clone)]
+pub(super) enum AcaoPainelLocal {
+    Fechar,
+    Alcance(AlcanceBusca),
+    Resultado(usize),
+    Pais(String),
+    Estado(String),
+    Cidade(Box<Localidade>),
+    SortearBrasil,
+}
+
+/// Termo a buscar agora, ou `None`: precisa de 2 letras, 0,4 s sem digitar e ser diferente da última
+/// busca feita com o mesmo alcance.
+fn termo_para_buscar(
+    texto: &str,
+    alcance: AlcanceBusca,
+    ultimo_buscado: Option<&(String, AlcanceBusca)>,
+    parado_s: f32,
+) -> Option<String> {
+    let termo = texto.trim();
+    if termo.chars().count() < MIN_LETRAS_BUSCA || parado_s < ESPERA_DIGITACAO_S {
+        return None;
+    }
+    if ultimo_buscado.is_some_and(|(t, a)| t == termo && *a == alcance) {
+        return None;
+    }
+    Some(termo.to_string())
+}
+
+/// Rótulo de um resultado: cidade, município quando é distrito, UF ou estado, país e altitude.
+fn rotulo_resultado(l: &Localidade) -> String {
+    let regiao = if l.uf.is_empty() { l.estado.as_str() } else { l.uf.as_str() };
+    let municipio = if l.municipio.is_empty() || l.municipio == l.cidade {
+        String::new()
+    } else {
+        format!(" · {}", l.municipio)
+    };
+    format!("{}{municipio} · {regiao}, {} · {:.0} m", l.cidade, l.pais, l.altitude_m)
+}
+
+fn texto_status(busca: &EstadoBusca, alcance: AlcanceBusca) -> String {
+    let onde = match alcance {
+        AlcanceBusca::Brasil => "no Brasil",
+        AlcanceBusca::Mundo => "no mundo",
+    };
+    match busca {
+        EstadoBusca::Vazia => format!("Digite ao menos {MIN_LETRAS_BUSCA} letras para buscar {onde}."),
+        EstadoBusca::Carregando => "Buscando...".to_string(),
+        EstadoBusca::Resultados(r) => format!("{} cidade(s) {onde}. Clique para escolher.", r.len()),
+        EstadoBusca::Nenhum => format!("Nenhuma cidade encontrada {onde}."),
+        EstadoBusca::Erro => "Sem resposta da busca (internet?). Use a lista abaixo.".to_string(),
+    }
+}
+
+fn fonte_de(fonte: &Handle<Font>, tamanho: f32) -> TextFont {
+    TextFont {
+        font: fonte.clone().into(),
+        font_size: tamanho.into(),
+        ..default()
+    }
+}
+
+fn botao(pai: &mut ChildSpawnerCommands, fonte: &Handle<Font>, texto: &str, acao: AcaoPainelLocal) {
+    pai.spawn((
+        Hovered::default(),
+        Node {
+            height: Val::Px(22.0),
+            padding: UiRect::axes(Val::Px(8.0), Val::Px(0.0)),
+            justify_content: JustifyContent::Center,
+            align_items: AlignItems::Center,
+            border_radius: BorderRadius::all(Val::Px(5.0)),
+            ..default()
+        },
+        BackgroundColor(BOTAO_MINI),
+        acao,
+    ))
+    .with_children(|b| {
+        b.spawn((Text::new(texto), fonte_de(fonte, 11.0), TextColor(TEXTO_PRINCIPAL)));
+    });
+}
+
+fn titulo_secao(pai: &mut ChildSpawnerCommands, fonte: &Handle<Font>, texto: &str) {
+    pai.spawn((Text::new(texto), fonte_de(fonte, 11.0), TextColor(SECAO_COR)));
+}
+
+fn linha_de_chips() -> Node {
+    Node {
+        width: Val::Percent(100.0),
+        flex_wrap: FlexWrap::Wrap,
+        column_gap: Val::Px(4.0),
+        row_gap: Val::Px(4.0),
+        ..default()
+    }
+}
+
+pub(super) fn spawn_painel_local(commands: &mut Commands, fonte: &Handle<Font>, catalogo_paises: &[(String, String)]) {
+    commands
+        .spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                top: Val::Px(64.0),
+                left: Val::Percent(50.0),
+                margin: UiRect::left(Val::Px(-LARGURA_PAINEL / 2.0)),
+                width: Val::Px(LARGURA_PAINEL),
+                flex_direction: FlexDirection::Column,
+                border_radius: BorderRadius::all(Val::Px(12.0)),
+                border: UiRect::all(Val::Px(1.0)),
+                overflow: Overflow::clip(),
+                ..default()
+            },
+            BackgroundColor(PAINEL_BG),
+            BorderColor::all(PAINEL_BORDA),
+            Hovered::default(),
+            Visibility::Hidden,
+            RaizPainelLocal,
+        ))
+        .with_children(|painel| {
+            painel
+                .spawn((
+                    Node {
+                        width: Val::Percent(100.0),
+                        height: Val::Px(32.0),
+                        padding: UiRect::axes(Val::Px(12.0), Val::Px(0.0)),
+                        justify_content: JustifyContent::SpaceBetween,
+                        align_items: AlignItems::Center,
+                        ..default()
+                    },
+                    BackgroundColor(Color::srgba(0.09, 0.12, 0.18, 0.96)),
+                ))
+                .with_children(|cab| {
+                    cab.spawn((Text::new("LOCAL DO ESTÚDIO [L]"), fonte_de(fonte, 11.5), TextColor(TEXTO_PRINCIPAL)));
+                    botao(cab, fonte, "Fechar [Esc]", AcaoPainelLocal::Fechar);
+                });
+
+            painel
+                .spawn(Node {
+                    flex_direction: FlexDirection::Column,
+                    padding: UiRect::all(Val::Px(12.0)),
+                    row_gap: Val::Px(8.0),
+                    ..default()
+                })
+                .with_children(|corpo| {
+                    titulo_secao(corpo, fonte, "BUSCAR CIDADE PELO NOME");
+                    corpo
+                        .spawn(Node {
+                            width: Val::Percent(100.0),
+                            column_gap: Val::Px(6.0),
+                            align_items: AlignItems::Center,
+                            ..default()
+                        })
+                        .with_children(|linha| {
+                            linha.spawn((
+                                Node {
+                                    flex_grow: 1.0,
+                                    height: Val::Px(26.0),
+                                    padding: UiRect::axes(Val::Px(8.0), Val::Px(4.0)),
+                                    border: UiRect::all(Val::Px(1.0)),
+                                    border_radius: BorderRadius::all(Val::Px(5.0)),
+                                    ..default()
+                                },
+                                TextInput,
+                                EditableText {
+                                    max_characters: Some(40),
+                                    ..default()
+                                },
+                                TextLayout {
+                                    linebreak: LineBreak::NoWrap,
+                                    ..default()
+                                },
+                                TextCursorStyle {
+                                    color: SECAO_COR,
+                                    ..default()
+                                },
+                                fonte_de(fonte, 12.5),
+                                TextColor(TEXTO_PRINCIPAL),
+                                BackgroundColor(Color::srgba(0.02, 0.03, 0.05, 0.92)),
+                                BorderColor::all(PAINEL_BORDA),
+                                CampoBusca,
+                            ));
+                            botao(linha, fonte, "Brasil", AcaoPainelLocal::Alcance(AlcanceBusca::Brasil));
+                            botao(linha, fonte, "Mundo", AcaoPainelLocal::Alcance(AlcanceBusca::Mundo));
+                        });
+                    corpo.spawn((Text::new(""), fonte_de(fonte, 11.0), TextColor(TEXTO_SUAVE), TextoStatusBusca));
+                    corpo
+                        .spawn(Node {
+                            flex_direction: FlexDirection::Column,
+                            row_gap: Val::Px(3.0),
+                            ..default()
+                        })
+                        .with_children(|lista| {
+                            for idx in 0..MAX_RESULTADOS_BUSCA {
+                                lista
+                                    .spawn((
+                                        Hovered::default(),
+                                        Node {
+                                            display: Display::None,
+                                            height: Val::Px(22.0),
+                                            padding: UiRect::axes(Val::Px(8.0), Val::Px(0.0)),
+                                            align_items: AlignItems::Center,
+                                            border_radius: BorderRadius::all(Val::Px(5.0)),
+                                            ..default()
+                                        },
+                                        BackgroundColor(BOTAO_MINI),
+                                        AcaoPainelLocal::Resultado(idx),
+                                    ))
+                                    .with_children(|b| {
+                                        b.spawn((
+                                            Text::new(""),
+                                            fonte_de(fonte, 11.0),
+                                            TextColor(TEXTO_PRINCIPAL),
+                                            TextoSlotResultado(idx),
+                                        ));
+                                    });
+                            }
+                        });
+
+                    titulo_secao(corpo, fonte, "OU ESCOLHA NA LISTA (FUNCIONA SEM INTERNET)");
+                    corpo.spawn(linha_de_chips()).with_children(|linha| {
+                        for (codigo, nome) in catalogo_paises {
+                            botao(linha, fonte, nome, AcaoPainelLocal::Pais(codigo.clone()));
+                        }
+                    });
+                    corpo.spawn((linha_de_chips(), LinhaEstados));
+                    corpo.spawn((linha_de_chips(), LinhaCidades));
+
+                    corpo
+                        .spawn(Node {
+                            width: Val::Percent(100.0),
+                            margin: UiRect::top(Val::Px(4.0)),
+                            column_gap: Val::Px(10.0),
+                            align_items: AlignItems::Center,
+                            ..default()
+                        })
+                        .with_children(|rodape| {
+                            botao(rodape, fonte, "Sortear cidade brasileira [Shift+L]", AcaoPainelLocal::SortearBrasil);
+                            rodape.spawn((Text::new(""), fonte_de(fonte, 11.0), TextColor(TEXTO_SUAVE), TextoLocalAtual));
+                        });
+                });
+        });
+}
+
+/// Visibilidade, foco do campo, `Esc` e cliques em todos os botões do painel.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn interagir_painel_local(
+    mouse: Res<ButtonInput<MouseButton>>,
+    teclas: Res<ButtonInput<KeyCode>>,
+    estado: Res<super::EstadoSorteio>,
+    mut painel: ResMut<PainelLocal>,
+    mut localidade: ResMut<EstadoLocalidadeSorteio>,
+    mut foco: ResMut<InputFocus>,
+    mut q_raiz: Query<(&Hovered, &mut Visibility), With<RaizPainelLocal>>,
+    q_campo: Query<Entity, With<CampoBusca>>,
+    mut q_botoes: Query<(&Hovered, &AcaoPainelLocal, &mut BackgroundColor)>,
+) {
+    if painel.visivel && teclas.just_pressed(KeyCode::Escape) {
+        painel.visivel = false;
+    }
+    let mostrar = painel.visivel && !estado.ocultar_toda_ui;
+    let campo = q_campo.single().ok();
+    if let Ok((hov, mut vis)) = q_raiz.single_mut() {
+        let nova = if mostrar { Visibility::Inherited } else { Visibility::Hidden };
+        if *vis != nova {
+            *vis = nova;
+        }
+        painel.mouse_sobre = mostrar && hov.get();
+    }
+    if !mostrar {
+        if campo.is_some() && foco.get() == campo {
+            foco.clear();
+        }
+        return;
+    }
+    if painel.focar_campo
+        && let Some(campo) = campo
+    {
+        foco.set(campo, FocusCause::Navigated);
+        painel.focar_campo = false;
+    }
+
+    let clicou = mouse.just_pressed(MouseButton::Left);
+    let mut acao_clicada = None;
+    for (hov, acao, mut bg) in &mut q_botoes {
+        let selecionado = match acao {
+            AcaoPainelLocal::Alcance(a) => *a == painel.alcance,
+            AcaoPainelLocal::Pais(p) => painel.pais.as_deref() == Some(p.as_str()),
+            AcaoPainelLocal::Estado(uf) => painel.uf.as_deref() == Some(uf.as_str()),
+            AcaoPainelLocal::Cidade(l) => **l == localidade.localidade,
+            _ => false,
+        };
+        let cor = if hov.get() {
+            if clicou {
+                acao_clicada = Some(acao.clone());
+            }
+            BOTAO_HOVER
+        } else if selecionado {
+            BOTAO_ON
+        } else {
+            BOTAO_MINI
+        };
+        if bg.0 != cor {
+            bg.0 = cor;
+        }
+    }
+
+    match acao_clicada {
+        Some(AcaoPainelLocal::Fechar) => painel.visivel = false,
+        Some(AcaoPainelLocal::Alcance(a)) => painel.alcance = a,
+        Some(AcaoPainelLocal::Resultado(idx)) => {
+            if let EstadoBusca::Resultados(achadas) = &localidade.busca
+                && let Some(escolhida) = achadas.get(idx).cloned()
+            {
+                localidade.definir_localidade(escolhida);
+                painel.visivel = false;
+            }
+        }
+        Some(AcaoPainelLocal::Pais(codigo)) => {
+            painel.pais = Some(codigo);
+            painel.uf = None;
+            painel.listas_sujas = true;
+        }
+        Some(AcaoPainelLocal::Estado(uf)) => {
+            painel.uf = Some(uf);
+            painel.listas_sujas = true;
+        }
+        Some(AcaoPainelLocal::Cidade(escolhida)) => {
+            localidade.definir_localidade(*escolhida);
+            painel.visivel = false;
+        }
+        Some(AcaoPainelLocal::SortearBrasil) => {
+            localidade.sortear_nova_cidade_brasileira();
+            painel.visivel = false;
+        }
+        None => {}
+    }
+}
+
+/// Lê o campo de texto e dispara a busca quando a digitação para.
+pub(super) fn buscar_ao_digitar(
+    tempo: Res<Time<Real>>,
+    mut painel: ResMut<PainelLocal>,
+    mut localidade: ResMut<EstadoLocalidadeSorteio>,
+    q_campo: Query<&EditableText, With<CampoBusca>>,
+) {
+    let Ok(campo) = q_campo.single() else {
+        return;
+    };
+    let texto = campo.value().to_string();
+    if texto != painel.texto_anterior {
+        painel.texto_anterior = texto.clone();
+        painel.parado_s = 0.0;
+        if texto.trim().chars().count() < MIN_LETRAS_BUSCA {
+            painel.ultimo_buscado = None;
+            if localidade.busca != EstadoBusca::Vazia {
+                localidade.limpar_busca();
+            }
+        }
+    } else {
+        painel.parado_s += tempo.delta_secs();
+    }
+    let alcance = painel.alcance;
+    if let Some(termo) = termo_para_buscar(&texto, alcance, painel.ultimo_buscado.as_ref(), painel.parado_s) {
+        localidade.buscar(&termo, alcance);
+        painel.ultimo_buscado = Some((termo, alcance));
+    }
+}
+
+/// Textos do status, dos resultados e do local atual; refaz as linhas de estados e cidades.
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+pub(super) fn atualizar_painel_local(
+    mut commands: Commands,
+    asset_server: Res<AssetServer>,
+    mut painel: ResMut<PainelLocal>,
+    localidade: Res<EstadoLocalidadeSorteio>,
+    mut q_status: Query<&mut Text, (With<TextoStatusBusca>, Without<TextoLocalAtual>, Without<TextoSlotResultado>)>,
+    mut q_atual: Query<&mut Text, (With<TextoLocalAtual>, Without<TextoStatusBusca>, Without<TextoSlotResultado>)>,
+    mut q_slots_txt: Query<(&TextoSlotResultado, &mut Text), (Without<TextoStatusBusca>, Without<TextoLocalAtual>)>,
+    mut q_slots: Query<(&AcaoPainelLocal, &mut Node)>,
+    q_estados: Query<Entity, With<LinhaEstados>>,
+    q_cidades: Query<Entity, With<LinhaCidades>>,
+) {
+    if !painel.visivel {
+        return;
+    }
+    if let Ok(mut txt) = q_status.single_mut() {
+        let novo = texto_status(&localidade.busca, painel.alcance);
+        if txt.as_str() != novo {
+            **txt = novo;
+        }
+    }
+    if let Ok(mut txt) = q_atual.single_mut() {
+        let novo = format!("Atual: {}", localidade.rotulo_local_com_clima());
+        if txt.as_str() != novo {
+            **txt = novo;
+        }
+    }
+
+    let achadas: &[Localidade] = match &localidade.busca {
+        EstadoBusca::Resultados(r) => r,
+        _ => &[],
+    };
+    for (slot, mut txt) in &mut q_slots_txt {
+        let novo = achadas.get(slot.0).map(rotulo_resultado).unwrap_or_default();
+        if txt.as_str() != novo {
+            **txt = novo;
+        }
+    }
+    for (acao, mut node) in &mut q_slots {
+        if let AcaoPainelLocal::Resultado(idx) = acao {
+            let display = if *idx < achadas.len() { Display::Flex } else { Display::None };
+            if node.display != display {
+                node.display = display;
+            }
+        }
+    }
+
+    if !painel.listas_sujas {
+        return;
+    }
+    painel.listas_sujas = false;
+    if painel.pais.is_none() {
+        painel.pais = Some(localidade.localidade.codigo_pais.clone());
+        painel.uf = Some(localidade.localidade.uf.clone());
+    }
+    let fonte: Handle<Font> = asset_server.load("fonts/NotoSans-Regular.ttf");
+    let catalogo = localidade.catalogo();
+    let pais = painel.pais.clone().unwrap_or_default();
+    if let Ok(linha) = q_estados.single() {
+        commands.entity(linha).despawn_related::<Children>();
+        let mut estados = catalogo.estados(&pais);
+        if pais == "BR" {
+            estados.sort_by(|a, b| a.0.cmp(&b.0));
+        }
+        commands.entity(linha).with_children(|l| {
+            for (uf, nome) in &estados {
+                let rotulo = if pais == "BR" { uf } else { nome };
+                botao(l, &fonte, rotulo, AcaoPainelLocal::Estado(uf.clone()));
+            }
+        });
+    }
+    if let Ok(linha) = q_cidades.single() {
+        commands.entity(linha).despawn_related::<Children>();
+        let cidades = painel.uf.as_deref().map(|uf| catalogo.cidades(&pais, uf)).unwrap_or_default();
+        commands.entity(linha).with_children(|l| {
+            for cidade in cidades {
+                let rotulo = cidade.cidade.clone();
+                botao(l, &fonte, &rotulo, AcaoPainelLocal::Cidade(Box::new(cidade)));
+            }
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn busca_espera_e_nao_repete_termo() {
+        let br = AlcanceBusca::Brasil;
+        assert_eq!(termo_para_buscar("P", br, None, 5.0), None, "uma letra só");
+        assert_eq!(termo_para_buscar("Porto", br, None, 0.2), None, "ainda digitando");
+        assert_eq!(termo_para_buscar("  Porto ", br, None, 0.5), Some("Porto".to_string()));
+
+        let feita = ("Porto".to_string(), br);
+        assert_eq!(termo_para_buscar("Porto", br, Some(&feita), 3.0), None, "mesma busca de novo");
+        assert_eq!(
+            termo_para_buscar("Porto", AlcanceBusca::Mundo, Some(&feita), 3.0),
+            Some("Porto".to_string()),
+            "trocar Brasil/Mundo refaz a busca"
+        );
+    }
+
+    #[test]
+    fn rotulo_mostra_municipio_so_quando_e_distrito() {
+        let mut l = Localidade {
+            pais: "Brasil".into(),
+            codigo_pais: "BR".into(),
+            estado: "Minas Gerais".into(),
+            uf: "MG".into(),
+            cidade: "Monte Verde".into(),
+            lat: -22.86,
+            lon: -46.03,
+            altitude_m: 1551.0,
+            municipio: "Camanducaia".into(),
+        };
+        assert_eq!(rotulo_resultado(&l), "Monte Verde · Camanducaia · MG, Brasil · 1551 m");
+        l.municipio = "Monte Verde".into();
+        assert_eq!(rotulo_resultado(&l), "Monte Verde · MG, Brasil · 1551 m");
+        l.uf.clear();
+        l.estado = "Puebla".into();
+        l.pais = "México".into();
+        assert_eq!(rotulo_resultado(&l), "Monte Verde · Puebla, México · 1551 m");
+    }
+}

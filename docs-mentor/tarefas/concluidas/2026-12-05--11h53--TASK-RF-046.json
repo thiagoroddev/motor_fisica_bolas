@@ -1,0 +1,313 @@
+{
+  "id": "TASK-RF-046",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Seletor de local do estúdio no sorteio: busca por nome (Open-Meteo), lista offline País → Estado → Cidade e cidade brasileira aleatória",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "G"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": "Projeto sem catalogo de requisitos (docs-mentor/requisitos.json inexistente); escopo definido pelo mantenedor em 05/12/2026 e pelo epico PLAN-2026-12-03--ambiente-real-loca.",
+  "criada_em": "05/12/26 11:23",
+  "iniciada_em": "05/12/26 11:25",
+  "commit_base": "c5f09aa8d510f88f6cb8aaf52b495508ddcf3b13",
+  "concluida_em": "05/12/26 11:53",
+  "plano": {
+    "muda": [
+      "src/sorteio/localidade.rs - busca de cidades na API de geocodificacao do Open-Meteo (thread, timeout 3 s, filtro Brasil/Mundo, so lugares habitados PPL*), leitura pura da resposta, UF derivada do catalogo, estado da busca (vazia, carregando, resultados, nenhum, erro) com descarte de respostas velhas, e consultas do catalogo por pais, estado e cidade",
+      "src/sorteio/painel_local.rs - [NOVO] painel 'Local do estudio [L]' em UI nativa: campo TextInput com espera de 0,4 s, chips Brasil/Mundo, ate 8 resultados, colunas Pais -> Estado -> Cidade do catalogo offline, botao de cidade brasileira aleatoria [Shift+L], linha do local atual, Esc fecha",
+      "src/sorteio/mod.rs - registra o painel; [L] e clique na pilula abrem o painel; [Shift+L] sorteia cidade BR; trava os atalhos e a camera enquanto um TextInput tem foco; camera nao da zoom com o mouse sobre o painel; opcao de desenvolvimento --painel-local abre o painel na partida (para captura); dica [L] corrigida no cartao [I]",
+      "src/sorteio/graficos_ui.rs - paleta do painel de graficos (fundo, borda, botoes, textos) passa a pub(super) para o painel de local reutilizar",
+      "docs-mentor/contexto.json - perfil de seguranca registra o host geocoding-api.open-meteo.com e o texto digitado enviado na busca",
+      "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Como funciona o sorteio e a aleatoriedade.md - secao de abertura e troca de cidade",
+      "assets/sorteio/* - tolera backups .blend/.glb locais nao rastreados do mantenedor, sem altera-los nem commita-los (precedente TASK-RF-045)"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "A resposta real da API vira localidades: so lugares habitados (feature_code PPL*), UF brasileira derivada do catalogo, municipio no rotulo, lista vazia quando nao ha resultados e None quando o JSON e invalido.",
+        "teste": "src/sorteio/localidade.rs > busca_le_resposta_real_e_filtra_lugares_habitados"
+      },
+      {
+        "texto": "Busca real na rede encontra o distrito Monte Verde de Camanducaia/MG entre os 8 primeiros (teste ignorado por padrao, depende de internet).",
+        "teste": "src/sorteio/localidade.rs > busca_real_no_open_meteo_encontra_distrito_brasileiro"
+      },
+      {
+        "texto": "Resposta de uma busca antiga nao sobrescreve o resultado da busca mais recente.",
+        "teste": "src/sorteio/localidade.rs > resposta_de_busca_velha_e_descartada"
+      },
+      {
+        "texto": "O catalogo offline lista paises, as 27 UFs do Brasil e as cidades de cada UF.",
+        "teste": "src/sorteio/localidade.rs > catalogo_navega_pais_estado_cidade"
+      },
+      {
+        "texto": "A busca so dispara com 2 letras ou mais, depois de 0,4 s sem digitar, e nao repete o mesmo termo.",
+        "teste": "src/sorteio/painel_local.rs > busca_espera_e_nao_repete_termo"
+      },
+      {
+        "texto": "Rotulo do resultado mostra o municipio so quando o lugar e distrito, e o estado por extenso fora do Brasil.",
+        "teste": "src/sorteio/painel_local.rs > rotulo_mostra_municipio_so_quando_e_distrito"
+      },
+      {
+        "texto": "Com um TextInput em foco os atalhos do jogo ficam desligados; sem foco voltam.",
+        "teste": "src/sorteio/mod.rs > atalhos_desligados_com_texto_em_foco"
+      },
+      {
+        "texto": "Validacao manual: buscar, escolher na lista offline, sortear cidade BR, Esc fecha, digitar 'Porto' nao pausa nem reinicia.",
+        "teste": "validacao manual"
+      },
+      {
+        "texto": "Testes, lint, tipos e build verdes.",
+        "teste": "task gates TASK-RF-046"
+      }
+    ],
+    "impacto": "Modo --sorteio: troca de local (busca, lista e aleatoria), atalhos de teclado e camera. A fisica e a semente seguem pelo definir_localidade existente.",
+    "riscos": [
+      "Atalhos dispararem enquanto se digita (mitigado pela trava com teste).",
+      "Respostas de busca chegarem fora de ordem (mitigado por numero de geracao).",
+      "API de busca fora do ar (estado de erro com orientacao para a lista offline)."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram escolher o local com UI amigavel; proponho 1 arquivo novo de painel e extensoes em localidade.rs e mod.rs, sem dependencia nova nem base de municipios embutida.",
+    "pedido_original": "por enquanto faça apenas poder escolher o local, com uma UI/UX amigavel pratica (...) pode usar inteface nativa do bevy; só pode ter cidades que a API que gera os dados cobre",
+    "solucao_sugerida": "Interface nativa do Bevy; cidades vindas da propria Open-Meteo.",
+    "problema_canonico": "Geocodificacao direta (nome -> coordenadas) com busca incremental (debounce) e descarte de respostas fora de ordem.",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar na UI nativa. A busca restrita ao Brasil por padrao e uma decisao minha de UX: a busca mundial esconde distritos brasileiros (Monte Verde/MG nao aparece entre os 30 primeiros sem countryCode=BR).",
+      "o_que_preocupa": "TextInput do Bevy 0.20 e recente; atalhos globais leem ButtonInput mesmo com foco no campo, por isso a trava explicita.",
+      "o_que_existe_pronto_80_porcento": "TextInput e UiWidgetsPlugins do Bevy 0.20 (ja em DefaultPlugins), ureq e o padrao de thread de localidade.rs, definir_localidade e o estilo de botoes do painel de graficos."
+    },
+    "alternativas_profissionais": [
+      {
+        "pratica": "UI nativa do Bevy com TextInput (escolhida pelo mantenedor)",
+        "pegaria_o_caso": "Sim: campo de texto pronto e mesmo visual dos paineis existentes.",
+        "custo": "Listas e colunas montadas a mao com Node; sem dependencia nova."
+      },
+      {
+        "pratica": "bevy_egui",
+        "pegaria_o_caso": "Sim: texto, combobox e rolagem prontos.",
+        "custo": "Visual diferente dos paineis atuais e dependencia nova."
+      },
+      {
+        "pratica": "Embutir os 5.570 municipios do IBGE com coordenadas",
+        "pegaria_o_caso": "So o Brasil, offline.",
+        "custo": "Base de dados grande para manter; a busca Open-Meteo ja cobre tudo com dados de clima garantidos."
+      }
+    ],
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": null,
+      "roteiro": null,
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null,
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "bevy_ui_widgets::TextInput (Bevy 0.20, MIT/Apache-2.0) - adotado",
+        "bevy_egui (MIT/Apache-2.0) - campo de texto, combobox e rolagem prontos",
+        "bevy_feathers (Bevy 0.20, MIT/Apache-2.0, experimental) - kit de componentes com tema proprio",
+        "Open-Meteo Geocoding API (CC BY 4.0, sem chave) - adotada; alternativas Nominatim/OSM (ODbL, 1 req/s, exige User-Agent) e API de localidades do IBGE (sem coordenadas)"
+      ],
+      "motivo_descarte": "bevy_egui traria visual diferente dos paineis nativos e dependencia nova; bevy_feathers e experimental e impoe tema proprio; Nominatim tem politica de uso restritiva para app distribuido; IBGE nao devolve coordenadas nem altitude, exigindo uma segunda consulta.",
+      "o_que_resta_construir": "Mesmo com o TextInput pronto: layout do painel, filtro de lugares habitados, ordem por populacao, descarte de respostas fora de ordem, espera de digitacao e trava dos atalhos globais durante a digitacao."
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "TextInput e UiWidgetsPlugins do Bevy (ja em DefaultPlugins), ureq e o padrao de thread da consulta de clima, definir_localidade, catalogo embutido e paleta do painel de graficos.",
+      "custo_estimado": "Zero em dinheiro e licenca: APIs sem chave e crates ja presentes.",
+      "dependencias_ou_infra": "Nenhuma dependencia nova; so o host geocoding-api.open-meteo.com, opcional (sem rede vale a lista offline).",
+      "tempo_substituido": "Cerca de 1 semana de um campo de texto proprio (cursor, selecao, IME, colar) que o TextInput do Bevy substitui."
+    }
+  },
+  "gates": {
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 234 tests\ntest biomecanica::flight::tests::aerodinamica_aplica_arrasto_e_magnus_com_decaimento ... ok\ntest biomecanica::flight::tests::reinicio_restaura_rig_e_voo_aerodinamico ... ok\n... [235 linhas omitidas] ...\n   Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `test` profile [optimized + debuginfo] target(s) in 25.16s\n     Running unittests src/main.rs (../../repo-outros-ubuntu/Engines/bevy/target/debug/deps/sala_bolas-56aa61a639e0794f)",
+      "executado_em": "05/12/26 11:53",
+      "commit_execucao": "c5f09aa8d510f88f6cb8aaf52b495508ddcf3b13",
+      "arvore_hash": "4cd1abb84d3038615e1fd99e89d22c70370facdb",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-046-testes-1796482401432.log",
+      "chave_cache": "95aa473a979e73130959d4fb1032e6704ddce8f144a168234a7df5cbd763b378",
+      "digest_insumos": "4cd1abb84d3038615e1fd99e89d22c70370facdb",
+      "vermelho_dispensado": {
+        "dispensado_em": "05/12/26 11:52",
+        "motivo": "Vermelho real visto antes da implementacao, mas registrado sem --esperando-vermelho: log docs-mentor/.evidencias/logs/TASK-RF-046-testes-1796480934462.log (3 testes novos falharam com os corpos vazios). Mutacao conferida em 05/12/2026: trocar o filtro starts_with(\"PPL\") por starts_with(\"\") em localidades_da_busca faz busca_le_resposta_real_e_filtra_lugares_habitados falhar com 'a montanha (MT) tinha que sair'."
+      }
+    },
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 2.78s",
+      "executado_em": "05/12/26 11:40",
+      "commit_execucao": "c5f09aa8d510f88f6cb8aaf52b495508ddcf3b13",
+      "arvore_hash": "c31125fc04e1cba71a65de4f47670dfda1db1030",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-046-tipos-1796481613006.log",
+      "chave_cache": "2e4dfac5b363e65803cbb46a0092551e54f8f2e3f874993f5dca45c455f28295",
+      "digest_insumos": "c31125fc04e1cba71a65de4f47670dfda1db1030",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 2.69s",
+      "executado_em": "05/12/26 11:40",
+      "commit_execucao": "c5f09aa8d510f88f6cb8aaf52b495508ddcf3b13",
+      "arvore_hash": "c31125fc04e1cba71a65de4f47670dfda1db1030",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-046-lint-1796481617921.log",
+      "chave_cache": "4f46e19bb3b0a84eff818f2f323be0bf102070ea7abaa4c81079ef249f6450d8",
+      "digest_insumos": "c31125fc04e1cba71a65de4f47670dfda1db1030",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 20.85s",
+      "executado_em": "05/12/26 11:41",
+      "commit_execucao": "c5f09aa8d510f88f6cb8aaf52b495508ddcf3b13",
+      "arvore_hash": "c31125fc04e1cba71a65de4f47670dfda1db1030",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-046-build-1796481686081.log",
+      "chave_cache": "72cc4f9fcb98eb2f5e620a408150c7d03d705899cd421f00f9dd6f676399c48a",
+      "digest_insumos": "c31125fc04e1cba71a65de4f47670dfda1db1030",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor seguiu o roteiro: busca Monte Verde (Camanducaia primeiro), alcance Mundo com Curitiba, lista Pais-Estado-Cidade, digitar Porto sem pausar nem reiniciar, Esc fecha e Shift+L sorteia cidade BR.",
+      "executado_em": "05/12/26 11:53",
+      "commit_execucao": "c5f09aa8d510f88f6cb8aaf52b495508ddcf3b13",
+      "arvore_hash": "4cd1abb84d3038615e1fd99e89d22c70370facdb",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "05/12/26 11:53",
+  "validacao_motivo": "Mantenedor seguiu o roteiro: busca Monte Verde (Camanducaia primeiro), alcance Mundo com Curitiba, lista Pais-Estado-Cidade, digitar Porto sem pausar nem reiniciar, Esc fecha e Shift+L sorteia cidade BR.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-05--11h53--TASK-RF-046--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "05/12/26 11:41",
+    "commit_base": "c5f09aa8d510f88f6cb8aaf52b495508ddcf3b13",
+    "digest_do_codigo": "8ebc263110a43697c7ea33c46e607c971fa05d4a20c11d49d9aa4bf7baf13dae",
+    "duracao_ms": 913,
+    "linhas_adicionadas": 137211,
+    "arquivos": [
+      "assets/sorteio/banheira-bola-catraca.blend",
+      "assets/sorteio/banheira-bola-catraca.blend1",
+      "assets/sorteio/banheira-bola-catraca.glb",
+      "assets/sorteio/globo_stresa.blend",
+      "assets/sorteio/globo_stresa.blend1",
+      "assets/sorteio/globo_stresa2.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.2.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.2.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.3.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.3.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.4.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.4.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.5.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.5.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.6.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.6.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.glb",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.8-atual.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.8.1-atual.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.blend",
+      "src/sorteio/graficos_ui.rs",
+      "src/sorteio/localidade.rs",
+      "src/sorteio/mod.rs",
+      "src/sorteio/painel_local.rs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:port-oop-to-bevy-ecs",
+      "padrao:rust",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Diff de src/sorteio/localidade.rs (busca, parsing, estados da busca, catalogo), src/sorteio/painel_local.rs (painel novo), src/sorteio/mod.rs (registro, teclas L/Shift+L, trava sem_texto_em_foco, zoom, --painel-local) e src/sorteio/graficos_ui.rs (paleta pub(super)). Reuso: definir_localidade, padrao de thread e ureq, estilo de botoes do painel de graficos, TextInput do Bevy. Rede: novo host de geocodificacao registrado no perfil de seguranca; texto enviado e nome de cidade.",
+    "achados": [
+      {
+        "nivel": "recomendacao",
+        "arquivo": "src/sorteio/painel_local.rs",
+        "linha": 480,
+        "problema": "A linha 'Atual' cortava o prefixo 'Local [L]: ' do texto da pilula, acoplando o painel ao formato da barra superior.",
+        "sugestao": "Extrair rotulo_local_com_clima em localidade.rs e usar nos dois lugares.",
+        "destino": "corrigir",
+        "motivo": "Corrigido nesta tarefa antes do registro da revisao."
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "src/sorteio/painel_local.rs",
+        "linha": null,
+        "problema": "O mouse sobre o painel bloqueia so o zoom da camera, nao a orbita com o botao direito.",
+        "sugestao": "Manter igual ao painel de graficos, que tem o mesmo comportamento.",
+        "destino": "descartar",
+        "motivo": "Consistente com o painel existente; orbita usa o botao direito, que o painel nao usa."
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "src/sorteio/painel_local.rs",
+        "linha": null,
+        "problema": "O visual do painel e a digitacao real no TextInput nao tem teste automatizado.",
+        "sugestao": "Cobrir pela validacao manual; captura com --painel-local conferiu o layout.",
+        "destino": "descartar",
+        "motivo": "Renderizacao e entrada de teclado do Bevy nao rodam no ambiente de teste sem janela."
+      }
+    ]
+  }
+}

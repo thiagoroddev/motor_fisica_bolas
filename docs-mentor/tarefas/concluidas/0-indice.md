@@ -4,10 +4,11 @@
 
 Historico completo por mes: [2026-12](./0-indice-2026-12.md) · [2026-11](./0-indice-2026-11.md) · [2026-10](./0-indice-2026-10.md)
 
-As 55 mais recentes, da mais nova para a mais antiga.
+As 56 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
+| 05/12/26 11:53 | [`TASK-RF-046`](./2026-12-05--11h53--TASK-RF-046--estudo-humano.md) | RF | Seletor de local do estúdio no sorteio: busca por nome (Open-Meteo), lista offline País → Estado → Cidade e cidade brasileira aleatória | - | concluida | aprovado |
 | 05/12/26 08:54 | [`TASK-BG-005`](./2026-12-05--08h54--TASK-BG-005--estudo-humano.md) | BG | Câmera lenta do sorteio altera o resultado: manter passo fixo e reduzir só a frequência de passos | - | concluida | aprovado |
 | 03/12/26 19:55 | [`TASK-RF-045`](./2026-12-03--19h55--TASK-RF-045--estudo-humano.md) | RF | Núcleo físico ambiental, entropia BLAKE3, cidade BR aleatória e Open-Meteo | - | concluida | aprovado |
 | 03/12/26 18:54 | [`TASK-BG-004`](./2026-12-03--18h54--TASK-BG-004--estudo-humano.md) | BG | Igualar inclinação da rampa interna da torre ao trilho da calha (pino-trava) | - | concluida | dispensado |
