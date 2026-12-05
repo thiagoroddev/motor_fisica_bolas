@@ -226,15 +226,15 @@
       "seguranca": {
         "pergunta": "Quem pode ver e fazer o que?",
         "vira_meta_como": "matriz de papeis e permissoes",
-        "meta": "Execução local sem dependências de rede e sem segredos expostos",
-        "aferida_em": "2026-10-19",
+        "meta": "Execução local com rede de saída opcional apenas em funções específicas, sem segredos expostos e com funcionamento offline garantido",
+        "aferida_em": "2026-12-04",
         "resultado": "conforme",
         "resultados_possiveis": [
           "conforme",
           "ressalva",
           "reprovada"
         ],
-        "nota": "Sem conexões de rede em tempo de execução"
+        "nota": "Desde TASK-RF-045 o modo --sorteio faz requisicoes HTTPS de saida (ureq, timeout 3 s) a api.open-meteo.com e air-quality-api.open-meteo.com, enviando apenas latitude/longitude de cidades publicas do catalogo; sem chave de API, sem segredos, sem dado pessoal e com fallback offline imediato. Em 04/12/2026 o mantenedor aceitou dependencia de rede para funcoes especificas e redefiniu a meta."
       },
       "manutenibilidade": {
         "pergunta": "Outra pessoa mexe nisso em 6 meses?",

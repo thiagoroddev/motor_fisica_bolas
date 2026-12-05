@@ -97,3 +97,13 @@ Para descartar qualquer artefato de amostragem de `50 ms`, re-executamos os 5 ca
 | **Densidade/viscosidade do ar úmido `ρ(T, P, RH)` / `μ_ar(T)`** | **SIM** | **SIM (padrão)** | Fórmula exata, custo zero (`FluidEnvironment` já usa), `50/50` perfeito no Modo A. |
 | **Temperatura externa no COR `e(T)`** | **SIM** | **NÃO por padrão** *(no máximo opcional desligado)* | Em estúdio climatizado a temperatura da bola não é `2 °C` nem `38 °C`; além disso gerou `1` captura vazia em Cairo (`38 °C`). |
 | **Umidade e poeira no atrito `μ(RH, poeira)`** | **SIM** | **DESCARTADO da física** | Sem lei universal indoor e causou passagens reais sobre o `pino_trava` (`1/10` em B/B2 e `3/10` no estresse). |
+
+---
+
+## 4. Revisão posterior · `TASK-BG-004` (03/12/2026)
+
+**A recomendação da seção 3 para `e(T)` e `μ(RH, poeira)` foi superada.** O mantenedor questionou o resultado: na máquina real, umidade não faria a bola passar pelo pino. O rastreamento 3D dos 5 casos mostrou a bola subindo devagar (8 a 23 cm/s) sobre um pino cujo topo ficava 10,5 mm abaixo do equador dela, embalada pela rampa interna da torre a 23,3°.
+
+Correção geométrica (`TASK-BG-004`): rampa interna a 7,83° em trilho V contínuo e pino 8 mm mais alto (topo 22,5 mm acima da base da bola). Reteste (`spike_reteste_pino_completo`, `--release`): **110 de 110** sorteios perfeitos nos modos B, B2 e Estresse Exagerado, sem pulo de pino, captura vazia ou bola fora.
+
+Com isso, `e(T)` e `μ(RH, poeira)` entraram no modo padrão `Ambiente Real` da `TASK-RF-045`. A captura vazia de Cairo no modo B1 (seção 2.4) não se repetiu no reteste do modo B (que inclui `e(T)`), mas o modo B1 isolado não foi reexecutado.

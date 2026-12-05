@@ -126,3 +126,21 @@ Hoje `Cargo.toml` possui apenas `bevy`, `mujoco-rs`, `serde`, `serde_json`. Para
 
 - **Épico ativo:** pronto para registrar via `mentor plano registrar` e abrir a **Fatia 1 (`TASK-SPIKE-...`)** sob aprovação no Portão 1.
 - Fatias 2 a 5 aguardam refinamento em ondas (*Rolling Wave*) conforme os resultados empíricos da Fatia 1.
+
+---
+
+## 8. Revisão 1 · 03/12/2026 (registrada em 04/12/2026)
+
+O que mudou em relação ao plano original, sem reescrever as seções acima:
+
+| Item | Plano original | O que aconteceu | Motivo |
+|---|---|---|---|
+| `e(T)` e `μ(RH, poeira)` na física | Só depois do SPIKE e, de preferência, fora do padrão | **Entraram no padrão** (`Ambiente Real`), com limites `0,92..1,06` e `±5%` | O SPIKE mostrou pulos reais do `pino_trava`. O mantenedor apontou que isso não ocorreria na máquina real; a causa era geométrica (rampa interna de 23,3° e pino abaixo do equador da bola). Corrigida na `TASK-BG-004`, os 110 sorteios dos cenários que falhavam passaram sem nenhum pulo. |
+| Ordem das fatias | Fatia 1 = SPIKE, depois Fatias 2, 3 e 4 | Fatias 2 e 4 entregues juntas na `TASK-RF-045` | Pedido do mantenedor para avançar numa única entrega. |
+| Tarefa fora do épico | — | `TASK-BG-004` (rampa a 7,83° em trilho V contínuo e pino +8 mm) | Achado do SPIKE. |
+
+**Estado das fatias:**
+- Fatia 1 (SPIKE): concluída (`TASK-SPIKE-002`).
+- Fatias 2 e 4 (semente `BLAKE3`, cidade BR na abertura, Open-Meteo e física ambiental): concluídas (`TASK-RF-045`).
+- Fatia 3 (painel `País → Estado → Cidade`, IBGE, busca por nome, escolha do modo físico na interface): pendente.
+- Fatia 5 (vibração estrutural do globo, `S12`): pendente.

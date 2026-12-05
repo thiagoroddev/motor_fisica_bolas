@@ -9,7 +9,7 @@
 Ao contrário de jogos tradicionais que sorteiam 6 números com um gerador aleatório e depois apenas animam bolas falsas até o resultado pré-escolhido, o modo `--sorteio` simula fisicamente todas as **60 bolas** em um globo Stresa real:
 
 - **Integração contínua em `f64`:** passo fixo de **`240 Hz` com `4` subpassos** (`960 Hz` efetivos, com micro-passos adaptativos nas ilhas de contato conforme `DIR-ADR-005-01` e `DIR-ADR-006-01`).
-- **Fronteiras analíticas reais (`src/physics/globe.rs`):** câmara esférica/cilíndrica, 10 tubos de carga, travas, roda traseira de 4 pás, agitador frontal de 3 hastes em sentido oposto, furo inferior, catraca rotativa, calha frontal em V, pino-trava retrátil (`Ø 4,34 mm × 17,24 mm`) e caixa coletora zig-zag.
+- **Fronteiras analíticas reais (`src/physics/globe.rs`):** câmara esférica/cilíndrica, 10 tubos de carga, travas, roda traseira de 4 pás, agitador frontal de 3 hastes em sentido oposto, furo inferior, catraca rotativa, calha frontal em V, pino-trava retrátil (`Ø 4,34 mm × 25,24 mm`, topo 22,5 mm acima da base da bola, `TASK-BG-004`) e caixa coletora zig-zag.
 - **Zero escolha artificial:** a bola sorteada é literalmente **a bola física que conseguiu entrar pelo furo inferior e assentar no bolso da catraca** durante a janela de captura.
 
 ---
@@ -60,17 +60,20 @@ A resposta está em `posicoes_nos_tubos()` (`src/physics/globe.rs`):
 
 ## 4. Como Cada Globo (G1..G6) e Cada Rodada Geram Sorteios Diferentes
 
-No modo multi-globo (`1` a `6` globos rodando em paralelo via `ComputeTaskPool`), cada instância `InstanciaGlobo` em `src/sorteio/mod.rs` recebe uma **semente exclusiva**, incrementada pelo número primo **`+1009`** em `EstadoSorteio::novo()`, `alocar_semente()` e `reiniciar_todos_globos()`:
+No modo multi-globo (`1` a `6` globos rodando em paralelo via `ComputeTaskPool`), cada instância `InstanciaGlobo` em `src/sorteio/mod.rs` recebe uma **semente exclusiva** gerada por `EstadoSorteio::alocar_semente(globo_idx)` sempre que um globo é criado, reiniciado (`[R]`), disparado de novo após `6/6` ou renovado enquanto ainda está em `Loading` (chegada do clima real da cidade).
 
-| Globo / Evento | Semente inicial (padrão atual) | Observação |
-|---|---:|---|
-| **G1** | `2026` | 1º globo criado na abertura |
-| **G2** | `3035` | `2026 + 1009` |
-| **G3** | `4044` | `3035 + 1009` |
-| **G4** | `5053` | `4044 + 1009` |
-| **G5** | `6062` | `5053 + 1009` |
-| **G6** | `7071` | `6062 + 1009` |
-| **Reinício (`[R]`) ou novo disparo após `6/6`** | `proxima_semente += 1009` | Cada novo sorteio recebe uma semente inédita na sessão |
+Desde a `TASK-RF-045`, a semente vem de `gerar_semente_criptografica()` (`src/sorteio/entropia.rs`), que mistura com **`BLAKE3`**:
+
+| Insumo | Origem | Por que entra |
+|---|---|---|
+| 256 bits do CSPRNG do sistema operacional | `getrandom` | Imprevisibilidade real, inclusive 100% offline |
+| Instante atual em nanossegundos + índice do globo + contador da sessão | relógio do SO e `EstadoSorteio` | Garante sementes distintas entre globos e entre sorteios seguidos |
+| País, UF e cidade do estúdio | `assets/sorteio/localidades_base.json` | Liga o sorteio à localidade escolhida |
+| Latitude, longitude, altitude, temperatura, pressão de superfície, umidade, `PM2.5`, `PM10` e poeira | Open-Meteo (ou estimativa offline por altitude) | Dados reais do ambiente da cidade |
+
+Os 8 primeiros bytes do digest viram a `semente: u64` (nunca zero) e os 12 primeiros caracteres hexadecimais aparecem no cartão `[I]` para auditoria. A função pura `derivar_semente_de_insumos()` é determinística e testada (`entropia.rs`).
+
+**Replay exato:** `--semente <u64>` desliga o misturador e volta ao esquema antigo (`semente`, `semente + 1009`, ...), útil para reproduzir um sorteio específico.
 
 ### Auditoria cumulativa de aleatoriedade (`src/sorteio/multi_globo.rs`)
 A estrutura `AuditoriaAleatoriedade` acompanha os sorteios em andamento e concluídos na sessão, calculando em tempo real:
@@ -80,18 +83,26 @@ A estrutura `AuditoriaAleatoriedade` acompanha os sorteios em andamento e conclu
 
 ---
 
-## 5. Estado Atual vs Uso em Produção (Semente Base Fixa)
+## 5. Localidade do Estúdio e Física Ambiental (`TASK-RF-045`)
 
-Em `src/sorteio/mod.rs`, a inicialização atual usa uma semente base fixa:
+### Abertura e troca de cidade
+- Ao abrir o `--sorteio`, o app **sorteia uma cidade brasileira** do catálogo embutido (27 UFs) usando `getrandom`, sem esperar a internet.
+- Uma thread separada consulta o Open-Meteo (timeout de 3 s, cache de 10 min). Até a resposta chegar, ou se não houver rede, vale uma estimativa offline: pressão pela altitude (fórmula ISA), 21 °C e 55% de umidade.
+- A pílula `Local [L]` na barra superior mostra a cidade e a temperatura. Clicar nela ou apertar `[L]` sorteia outra cidade brasileira.
 
-```rust
-let mut estado_inicial = EstadoSorteio::novo(2026, qtd_globos);
-```
+### O que muda na física da bola (`src/physics/ambiente.rs`)
+No modo padrão `Ambiente Real`, o globo recebe:
 
-### Efeito prático disso hoje
-- **Dentro da mesma execução:** `G1..G6` e cada novo sorteio iniciado com `[R]` ou `[ESPAÇO]` (após `6/6`) geram **sorteios completamente diferentes entre si**.
-- **Entre execuções diferentes (fechar e abrir o app de novo):** como toda a simulação é determinística em `f64` e a semente volta para `2026`, o 1º sorteio de `G1` **repetirá exatamente as mesmas 6 bolas na mesma ordem** sempre que o aplicativo for reaberto.
+| Variável | Efeito no solver |
+|---|---|
+| Latitude + altitude | Gravidade `g(φ, h)` (WGS84 Somigliana + ar livre) |
+| Pressão, temperatura, umidade | Densidade do ar úmido (Magnus-Tetens) e viscosidade (Sutherland) |
+| Temperatura | Multiplicador do coeficiente de restituição da borracha, limitado a `0,92..1,06` |
+| Umidade + poeira (`PM10`/`dust`) | Multiplicador do atrito bola–acrílico e bola–bola, limitado a `±5%` |
 
-### Por que foi feito assim e como evoluir quando desejar
-- **Motivo atual:** reprodutibilidade exata para calibração física, comparação A/B e regressão automatizada nos testes (`cargo test`).
-- **Evolução recomendada para uso livre/jogo:** gerar `semente_base` na abertura a partir da entropia/relógio do sistema operacional (`SystemTime` + mistura de bits) e expor uma flag opcional `--semente <N>` para quando for necessário reproduzir exatamente um sorteio específico.
+Ficaram de fora por decisão do mantenedor: vento externo, vento solar e sismos. Os modos `Estúdio Climatizado` (só gravidade e ar a 21 °C) e `Padrão ISA` existem no código; a escolha pela interface é a Fatia 3 do épico.
+
+### Efeito prático
+- **Dentro da mesma execução:** cada globo e cada novo sorteio recebem semente inédita.
+- **Entre execuções:** o 1º sorteio **não se repete mais** ao reabrir o app, porque a semente nasce do CSPRNG do SO.
+- **Reprodutibilidade para testes:** os testes (`cargo test`) continuam usando `Globe::novo_sorteio` com semente fixa, bit a bit idêntico ao comportamento anterior.
