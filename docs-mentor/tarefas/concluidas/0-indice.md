@@ -4,10 +4,11 @@
 
 Historico completo por mes: [2026-12](./0-indice-2026-12.md) · [2026-11](./0-indice-2026-11.md) · [2026-10](./0-indice-2026-10.md)
 
-As 69 mais recentes, da mais nova para a mais antiga.
+As 70 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
+| 06/12/26 16:12 | [`TASK-CHORE-007`](./2026-12-06--16h12--TASK-CHORE-007--estudo-humano.md) | CHORE | Atualizar mentor-agent para v0.18.0 | - | concluida | dispensado |
 | 06/12/26 15:40 | [`TASK-REF-002`](./2026-12-06--15h40--TASK-REF-002--estudo-humano.md) | REF | E1 F1: física num crate próprio do workspace (crates/nucleo_bolas), sem mudar comportamento, com impressão digital de 8 sorteios e ADR-008 | - | concluida | aprovado |
 | 06/12/26 06:22 | [`TASK-RF-054`](./2026-12-06--06h22--TASK-RF-054--estudo-humano.md) | RF | Sem a coluna do motor, palco fixo para 7 mesas, camera pendurada no aro mirando a catraca, TV com o numero certo e luzes de show so com os feixes | - | concluida | aprovado |
 | 06/12/26 02:57 | [`TASK-RF-053`](./2026-12-06--02h57--TASK-RF-053--estudo-humano.md) | RF | Catraca segura a bola 2 s antes de soltar e rotacao lenta dos rotores em 27 rpm (normal 57) | - | concluida | aprovado |

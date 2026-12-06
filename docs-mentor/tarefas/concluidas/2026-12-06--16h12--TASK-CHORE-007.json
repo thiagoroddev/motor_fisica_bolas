@@ -1,0 +1,121 @@
+{
+  "id": "TASK-CHORE-007",
+  "revisao_incremental_requerida": false,
+  "tipo": "CHORE",
+  "titulo": "Atualizar mentor-agent para v0.18.0",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "desejavel",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "P"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "06/12/26 16:01",
+  "iniciada_em": "06/12/26 16:01",
+  "commit_base": "996966667cf0f76e7f07c59685a42f590164b7fb",
+  "concluida_em": "06/12/26 16:12",
+  "plano": {
+    "muda": [
+      "package.json - devDependency mentor-agent de #v0.17.0 para #v0.18.0",
+      "package-lock.json - resolucao do mentor-agent para o commit da tag v0.18.0",
+      ".mentor/nucleo.md - linha da sugestao de validacao manual em prototipo pede comando com --prefix do worktree",
+      ".mentor/manifesto.json - versao 0.18.0 e hashes novos",
+      ".mentor/scripts/cmd-auditar.ts, cmd-hooks.ts, cmd-revisar.ts, cmd-tarefa.ts, cobertura-incremental.ts, sensivel.ts - correcoes de campo da 0.18.0",
+      "AGENTS.md - bloco do nucleo regenerado pelo instalar",
+      "docs-mentor/contexto.json - versao_do_pacote 0.18.0"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": ".mentor/ identico ao .mentor/ da tag v0.18.0 e manifesto em 0.18.0",
+        "teste": "nao se aplica: conferido por diff -rq contra clone da tag v0.18.0 (mudanca so do mentor, §2)"
+      },
+      {
+        "texto": "mentor verificar e doctor rodam sem erro novo depois da troca",
+        "teste": "nao se aplica: saida de node mentor.mjs verificar e doctor registrada no Desfecho"
+      }
+    ],
+    "pedido_original": "preciso que atualize o mentor agente para a v 18",
+    "solucao_sugerida": null,
+    "alternativas_profissionais": [],
+    "problema_canonico": "atualizacao de dependencia vendorizada (vendored dependency upgrade)",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar",
+      "o_que_preocupa": "instalar --forcar sobrescreve .mentor/; conferido antes que os 8 arquivos alterados nao tinham patch local",
+      "o_que_existe_pronto_80_porcento": "O proprio roteiro de atualizacao do pacote (processos/inicializacao.md): npm i + instalar --forcar"
+    },
+    "impacto": "So o mentor: .mentor/, AGENTS.md, package.json/lock e contexto.json. Nenhum codigo do produto (crates/, src/) muda.",
+    "riscos": [
+      "patch local em .mentor/ perdido pelo --forcar: mitigado, diff contra a tag mostrou so os 8 arquivos da versao",
+      "npm i alterar outras dependencias do lock: conferir diff do package-lock.json"
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram atualizar o mentor para a v0.18; proponho so a tarefa CHORE que o roteiro do pacote exige, sem artefato novo alem do registro, e e do tamanho do pedido porque troca 8 arquivos de .mentor/ por instalacao automatizada.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "inspecao",
+      "porque_nao_automatizado": "Mudanca exclusiva do mentor (§2): nao ha teste do produto que cubra; a conferencia e diff contra a tag e execucao de verificar/doctor.",
+      "roteiro": null,
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null
+  },
+  "gates": {
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test --workspace",
+      "codigo_saida": 0,
+      "saida": "running 109 tests\ntest ambiente::tests::fatores_cor_e_atrito_respeitam_limites_seguros ... ok\ntest ambiente::tests::gravidade_e_ar_umido_conferem_com_referencias_geodesicas ... ok\n... [267 linhas omitidas] ...\n    Finished `test` profile [optimized + debuginfo] target(s) in 2.56s\n     Running unittests src/lib.rs (target/debug/deps/nucleo_bolas-62b0e5acb599176e)\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-d2dd08f85ab1614d)",
+      "executado_em": "06/12/26 16:11",
+      "commit_execucao": "996966667cf0f76e7f07c59685a42f590164b7fb",
+      "arvore_hash": "ebae8b5b0b812cb90ffa6a05fa27572587752eb9",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-CHORE-007-testes-1796584299006.log",
+      "chave_cache": "8a0c2bfdd311654ea682f0d35094b2fe46073501d713e212da96919aee4d0128",
+      "digest_insumos": "ebae8b5b0b812cb90ffa6a05fa27572587752eb9",
+      "vermelho_dispensado": {
+        "dispensado_em": "06/12/26 16:12",
+        "motivo": "Nenhum codigo do produto mudou: atualizacao do pacote mentor-agent para v0.18.0; nao existe comportamento novo que um teste veria falhar antes."
+      }
+    },
+    "validacao_manual": {
+      "rotulo": "não se aplica",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": null,
+      "executado_em": "06/12/26 16:12",
+      "commit_execucao": "996966667cf0f76e7f07c59685a42f590164b7fb",
+      "arvore_hash": "77eb691b9ceeb52735ab80a9c0b141ab6d1d6721",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": "Mudanca exclusiva do mentor (nucleo §2): atualizacao do pacote para v0.18.0 sem nenhum codigo do produto; conferida por diff contra a tag, verificar APROVADO, doctor sem erro e gate testes APROVADO.",
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "dispensado",
+  "validado_em": "06/12/26 16:12",
+  "validacao_motivo": "Mudanca exclusiva do mentor (nucleo §2): atualizacao do pacote para v0.18.0 sem nenhum codigo do produto; conferida por diff contra a tag, verificar APROVADO, doctor sem erro e gate testes APROVADO.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-06--16h12--TASK-CHORE-007--estudo-humano.md"
+}
