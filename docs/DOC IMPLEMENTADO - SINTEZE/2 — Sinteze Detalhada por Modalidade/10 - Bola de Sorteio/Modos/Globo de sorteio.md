@@ -1,0 +1,62 @@
+# Modo globo de sorteio (`--sorteio`)
+
+> **Bola de origem:** bola de sorteio (`CANONICAL_LOTTERY_DRAW`) · **Código:** `src/sorteio/`,
+> `crates/nucleo_bolas/src/globe.rs`, `crates/nucleo_bolas/src/sorteio.rs` ·
+> **Épico:** TASK-RF-023 (fatias TASK-RF-029, TASK-RF-031, TASK-RF-039 a TASK-RF-054)
+
+## Como rodar
+
+```bash
+cargo run --release -- --sorteio
+
+# Medir a CPU do globo: 60 bolas, rotores girando, 30 s no passo real do modo
+cargo run --release -- --benchmark-globo
+
+# Medir a CPU do contato entre bolas: 60 bolas de sorteio numa caixa agitada, 10 s simulados
+cargo run --release -- --benchmark-contato
+
+# Preparar o modelo 3D do globo a partir do .blend do mantenedor (Blender 5.3, sem janela)
+blender --background --factory-startup --python ferramentas/blender/preparar_globo_th.py
+```
+
+Os benchmarks gravam `telemetry/benchmark_globo.json` e `telemetry/benchmark_contato.json`.
+
+## O que é
+
+Globo inspirado na Stresa da Ryo-Catteau, num palco de TV. Uma roda de quatro pás e o cubo com três
+hastes giram em sentidos opostos; as 60 bolas começam nos tubos e o operador inicia o ciclo de
+carga, mistura, captura na catraca e canaleta. Dá para pôr de 1 a 6 globos lado a lado, e o local
+do estúdio (clima e qualidade do ar reais, Open-Meteo, com reserva offline) entra na entropia.
+
+- Modelo do globo: `assets/sorteio/globo_stresa_th.glb`, gerado pelo script do Blender a partir de
+  `assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend`.
+- Palco: `assets/sorteio/estudio_tv.glb`. Parâmetros físicos: `assets/sorteio/globo_stresa.json`.
+
+## Controles
+
+A tecla **`K`** abre no jogo o painel com todos os atalhos. A fonte é `src/sorteio/atalhos.rs`, e um
+teste garante que toda tecla tratada no código aparece ali uma vez só; por isso a lista não é
+copiada aqui. Os mais usados: `Espaço` inicia, `R` reinicia, `P` pausa, `C` câmera lenta, `Q`/`E`
+põem e tiram globos, `F1` a `F4` trocam a câmera, `L` escolhe o local.
+
+Flags de conferência sem operador, lidas em `src/sorteio/mod.rs`: `--captura <arquivo.png>
+[segundos]` salva uma tela e fecha, `--foco <1|2|3> [distância]` escolhe o enquadramento,
+`--iniciar` dispara o sorteio sozinho, `--colisores` liga os wireframes dos colisores,
+`--globos <n>` e `--semente <n>` fixam a quantidade de globos e a semente.
+
+## Regras que não podem quebrar
+
+- As bolas ficam no passo de cena (`crates/nucleo_bolas/src/scene.rs`), com as fronteiras
+  cinemáticas do globo; passo fixo de 240 Hz com 4 subpassos.
+- Câmera lenta reduz a frequência de exibição, nunca o passo: o resultado do sorteio não pode
+  depender dela (TASK-BG-005).
+- O núcleo físico não depende do Bevy e precisa dar o mesmo resultado nos alvos suportados (ADR-008).
+
+## Onde aprofundar
+
+- Aleatoriedade: `../Como funciona o sorteio e a aleatoriedade.md`
+- Bola: `../Ficha técnica e auditoria no código - Bola de Sorteio.md`
+- Pesquisa do modo: `docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Sorteio/`
+- Decisões: `docs-mentor/decisoes/2026-11-16--globo-com-fronteiras-cinematicas.md`,
+  `docs-mentor/decisoes/2026-11-15--contato-entre-bolas-no-passo-de-cena.md`,
+  `docs-mentor/decisoes/2026-12-06--ADR-008--nucleo-independente-e-determinismo-entre-alvos.md`

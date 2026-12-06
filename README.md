@@ -14,9 +14,30 @@ Atualmente suporta sete modalidades canônicas oficiais completas com alternânc
 
 ---
 
+## Modos e comandos
+
+Todos os modos saem do mesmo binário. A lista oficial de flags é a do `cargo run -- --help`; cada
+modo tem uma ficha (como rodar, controles, código e regras) na pasta da bola de onde ele nasce.
+
+| Modo | Comando | Bola de origem | Ficha |
+| :--- | :--- | :--- | :--- |
+| Sala de bolas (principal) | `cargo run` | todas, `B` alterna | [§4 Mapa de teclas](#4-mapa-completo-de-teclas-na-janela-3d) |
+| Sala já com uma bola | `cargo run -- --campo` (ou `--futsal`, `--basquete`, `--ping-pong`, `--golfe`, `--tenis`, `--volei`, `--beisebol`, `--superball`, `--bola-sorteio`) | a escolhida | [§4 Mapa de teclas](#4-mapa-completo-de-teclas-na-janela-3d) |
+| Cobrança de falta com chuteira | `cargo run -- --falta` | Futebol de campo | [Cobrança de falta](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/1- Bola de Futebol de Campo/Modos/Cobranca de falta com chuteira.md>) |
+| Desafio da falta | `cargo run -- --desafio` | Futebol de campo | [Desafio da falta](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/1- Bola de Futebol de Campo/Modos/Desafio da falta.md>) |
+| Bancada do carrinho RC | `cargo run -- --carrinho` | Futebol de campo | [Carrinho RC](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/1- Bola de Futebol de Campo/Modos/Bancada do carrinho RC.md>) |
+| Laboratório biomecânico | `cargo run -- --biomecanica` | Futebol de campo | [Laboratório biomecânico](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/1- Bola de Futebol de Campo/Modos/Laboratorio biomecanico.md>) |
+| Globo de sorteio | `cargo run --release -- --sorteio` | Bola de sorteio | [Globo de sorteio](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Modos/Globo de sorteio.md>) |
+| Calibração sem janela | `cargo run -- --benchmark` (ou `--calibrate`, `--headless`, `--ai-eval`), com a flag de uma bola para rodar só ela | todas | [§7 Telemetria](#7-telemetria-logs-e-calibração-por-ia-headless--runtime) |
+| CPU do globo | `cargo run --release -- --benchmark-globo` | Bola de sorteio | [Globo de sorteio](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Modos/Globo de sorteio.md>) |
+| CPU do contato entre bolas | `cargo run --release -- --benchmark-contato` | Bola de sorteio | [Globo de sorteio](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Modos/Globo de sorteio.md>) |
+| Ajuda | `cargo run -- --help` | — | — |
+
+---
+
 ## 1. Como Rodar o Simulador 3D e os Testes
 
-Na raiz do projeto (`/run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas`):
+Na raiz do projeto:
 
 ```bash
 # Abrir a janela 3D interativa de calibração:
@@ -38,22 +59,9 @@ cargo run -- --benchmark --bola-sorteio
 
 # Medir a CPU do contato entre bolas (60 bolas de sorteio numa caixa agitada, 10 s simulados):
 cargo run --release -- --benchmark-contato
-
-# Abrir o globo de sorteio (Stresa) e medir a CPU dele no passo real do modo:
-cargo run --release -- --sorteio
-cargo run --release -- --benchmark-globo
-
-# Preparar o modelo 3D do globo a partir do .blend do mantenedor (Blender 5.3, sem janela):
-blender --background --factory-startup --python ferramentas/blender/preparar_globo_th.py
 ```
 
-> **Globo de sorteio (TASK-RF-031, em desenvolvimento):** `--sorteio` abre o globo inspirado na Stresa da Ryo-Catteau.
-> - **Peças:** uma roda com 4 pás e o cubo com 3 hastes inclinadas giram em sentidos opostos. O movimento da parede traseira permanece uma hipótese configurável.
-> - **Física:** as 60 bolas ficam no passo de cena, com as fronteiras cinemáticas de `crates/nucleo_bolas/src/kinematic.rs` (DIR-ADR-006-01).
-> - **Modelo 3D:** modelo único em `assets/sorteio/globo_stresa_th.glb`, preparado por `ferramentas/blender/preparar_globo_th.py` a partir de `assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend`. Os parâmetros físicos vivem em `assets/sorteio/globo_stresa.json`.
-> - **Teclas:** `Espaço` inicia a carga e o sorteio; `P` pausa, `C` câmera lenta, `R` reinicia, `F8` mostra/oculta os colisores analíticos em wireframe 3D, `F9` liga/desliga o painel de FPS e desempenho, `X`/`F10` oculta/exibe toda a HUD, `1`/`2` e `3`/`4` ajustam o rpm nominal da roda e das hastes, `A`/`D` ou o botão direito giram a câmera; `F1` (3/4), `F2`/`F` (macro catraca/calha) e `F3` (frontal).
-> - **Conferência sem operador:** `--captura arquivo.png [segundos]` salva uma tela e fecha; `--foco <1|2|3> [distância]` escolhe o enquadramento inicial; `--iniciar` dispara o sorteio automaticamente; `--colisores` liga os wireframes dos colisores na abertura.
-> - **Estado:** a F6b integra o ciclo de carga, captura e canaleta; a fidelidade visual e o funcionamento completo ainda precisam de validação.
+> **Globo de sorteio:** comandos, controles, flags de conferência e regras do modo estão na [ficha do globo](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Modos/Globo de sorteio.md>).
 
 > **Contato entre bolas (TASK-RF-027):** o passo de cena (`crates/nucleo_bolas/src/scene.rs`) junta em ilhas as bolas em contato ou ao alcance no subpasso e integra cada ilha em micro-passos, com a lei do par de `crates/nucleo_bolas/src/ball_contact.rs` (Hertz composto, atrito com histórico, freio de rolamento e de pivô). A bola isolada segue o passo de uma bola, sem mudança. O benchmark grava `telemetry/benchmark_contato.json`; a decisão está na ADR `docs-mentor/decisoes/2026-11-15--contato-entre-bolas-no-passo-de-cena.md` (DIR-ADR-005-01).
 
@@ -137,69 +145,9 @@ Quando uma bola cai de uma altura grande ($10\text{ m}$ a $50\text{ m}$) e o imp
 
 ---
 
-## 4.1. Modo Bancada de Impacto com Carrinho RC
+## 4.1. Modos derivados da bola de futebol de campo
 
-```bash
-cargo run -- --carrinho
-```
-
-Quadra de futsal (40 × 20 m) dentro de uma sala de 44 × 24 × 8 m, com gols de 3 × 2 m nos dois lados, e um carrinho RC 1:10 de plástico ABS (~0,45 m, 1,5 kg) com física própria (`crates/nucleo_bolas/src/rc_car.rs`, modelo de bicicleta em f64). A bola é a de futebol de campo e roda **com os mesmos sistemas do simulador principal**: física, visual, comandos de lançamento, prévia, régua, trilha, HUD e câmera. O modo fica em `src/carrinho/`.
-
-**`Enter`** alterna entre os dois modos. O carrinho fica onde foi deixado.
-
-**Modo carrinho**
-
-| Tecla | Ação |
-| :--- | :--- |
-| **`W` / `↑`** | Acelerar (com o carrinho em ré, freia) |
-| **`S` / `↓`** | Frear; parado, engata a ré |
-| **`A` / `D`** ou **`←` / `→`** | Virar para a esquerda / direita |
-| **`ESPAÇO`** | Freio de mão |
-| **`R`** | Voltar o carrinho ao início |
-| **`M`** | Trocar a massa do carrinho: 0,75 / 1,5 / 3 / 6 kg (mais a do implemento) |
-| **`N`** | Trocar o material das faces de impacto do implemento: ABS, borracha, madeira, aço |
-| **`Tab`** | Trocar o implemento: placa fixa → pistão de soco → lâmina → escavadeira |
-| **`F`** / **`G`** | Pistão: socar / trocar a velocidade do soco (2, 4, 6, 8 m/s) |
-| **`I/K`**, **`J/L`** | Lâmina: inclinar (para trás vira rampa) / girar o ângulo |
-| **`J/L`**, **`I/K`**, **`U/O`**, **`Y/H`** | Escavadeira: giro da base, lança, braço e caçamba |
-| **`P`** | Pausar / continuar tudo (carrinho e bola) |
-| **`C`**, **`-` / `+`** | Câmera lenta, a mesma escala de tempo do simulador principal |
-| **Botão direito do mouse** | Arrastar para girar a câmera (volta para trás do carrinho depois de 2 s) |
-| **Roda do mouse** | Aproximar / afastar a câmera |
-
-**Modo lançador:** as teclas da seção 4, com o HUD e a câmera do simulador principal. Diferenças na arena: a sala fica sempre na medida da quadra, sem céu aberto (`T` e `9` não mudam a sala), e a posição de lançamento fica dentro dela (os presets de 15 m e 35 m ficam abaixo do teto de 8 m). O `P`, o `R` e o `ESPAÇO` do lançador valem só para a bola: o carrinho continua andando enquanto a bola espera o lançamento. O placar conta um gol uma vez até a bola voltar à quadra, e o modo não salva a telemetria em `telemetry/`.
-
-**Contato com a bola e as traves (TASK-RF-003).** A bola bate no carrinho (no chassi e na placa fixa de 30 × 12 × 1,5 cm à frente dele) e nas traves e travessões, redondos de 8 cm. O contato é o mesmo contato contínuo do quique: o tempo de contato, a direção e o giro de saída saem da mola da bola, e o carrinho recebe a força oposta, perdendo velocidade e girando conforme o ponto do impacto. O carrinho também bate nas traves. As redes continuam só visuais.
-
-O rodapé mostra o último impacto: em que peça foi, o ângulo entre a normal e a velocidade relativa (0° é de frente), a velocidade relativa e a normal, a duração do contato, a compressão máxima da bola, a velocidade e o giro com que ela sai, e a reação no corpo (variação de velocidade e impulso).
-
-**Implementos (TASK-RF-004).** Quatro objetos à frente do carrinho, trocados com `Tab`: a placa fixa da fatia 2 (padrão), um pistão de soco de 15 cm de curso na altura do centro da bola (avança na velocidade escolhida e volta devagar), uma lâmina de 34 × 14 cm com inclinação e ângulo (inclinada para trás, vira rampa) e um braço de escavadeira com giro, lança, braço e caçamba. As juntas têm atuador cinemático: seguem o comando com limite de curso e velocidade e não cedem ao impacto; a reação vai para o carrinho e o rodapé mostra o trabalho do atuador no último impacto, que fecha o balanço de energia. Cada implemento soma a sua massa à do carrinho (pistão 0,25 kg, lâmina 0,3 kg, escavadeira 0,6 kg). As peças em movimento podem entrar nas paredes e nas traves, porque o choque do carrinho usa só a carroceria e a parte da frente em repouso. A decisão está em `docs-mentor/decisoes/2026-10-26--implementos-com-atuadores-cinematicos.md`.
-
-Os coeficientes bola–objeto (restituição e atrito do ABS, da borracha, da madeira, do aço e da trave) **não têm medição publicada** e são hipóteses a calibrar (pesquisa 5.1 da base compartilhada do futebol de campo). O carrinho é plano: a parte vertical da reação vai para o piso, sem arfagem nem capotagem. A decisão está em `docs-mentor/decisoes/2026-10-26--contato-da-bola-com-corpos-rigidos.md`.
-
-## 4.2. Modo Desafio da Falta
-
-```bash
-cargo run -- --desafio
-```
-
-Um desafio só: cobrar a falta **por fora da barreira e acertar o ângulo**, com a bola de futebol de campo e a física do solver. A bola fica a 20 m do gol oficial (7,32 × 2,44 m), encostada na meia-lua; a barreira são quatro bonecos de treino a 9,15 m, cobrindo a trave de perto; o alvo é o quadro aceso de 1,0 × 0,9 m no ângulo dessa trave. Sem efeito não há solução: quem passa pela ponta da barreira sem curva sai longe do ângulo. O modo fica em `src/desafio/`.
-
-| Tecla | Ação |
-| :--- | :--- |
-| **`←` / `→`** | Direção da cobrança (até 25° para cada lado) |
-| **`↑` / `↓`** | Altura (2° a 35°) |
-| **`W` / `S`** | Força (65 a 115 km/h) |
-| **`A` / `D`** | Efeito: curva para a esquerda / direita (até 800 rpm) |
-| **`Shift`** | Ajuste fino; o toque curto já anda devagar e a tecla segurada acelera |
-| **`ESPAÇO`** | Chutar; depois do chute, voltar à mira |
-| **`R`** | Repetir a cobrança sem esperar o resultado |
-| **`C`** | Trocar a câmera: atrás da bola / atrás do gol |
-| **`P`** | Pausar / continuar o voo |
-
-**Como se joga.** A linha amarela mostra só os primeiros 6 m do voo e some antes da barreira; o resto se aprende chutando. Cada cobrança deixa um rastro (as três últimas ficam na tela, com a marca de onde a bola cruzou a barreira e a linha do gol) e a faixa de resultado diz o desfecho, o erro em metros em relação ao ângulo e os números do chute: saída, giro, curva lateral, folga na barreira e velocidade na linha. Desfechos: no ângulo por fora (o objetivo), no ângulo por cima da barreira, gol fora do ângulo, trave, barreira e fora. Estrelas pelo número de cobranças até cumprir o objetivo: 3 até a terceira, 2 até a sexta, 1 depois. Nada é gravado em disco.
-
-**Física.** A cobrança é um lançamento direto (`BallLaunchConfig` em `DirectLaunch`): direção, altura, velocidade e giro lateral iniciais; daí em diante o voo é o do solver, com arrasto, Magnus e esteira. Traves, travessão e bonecos são corpos fixos no contato contínuo (`step_ball_with_bodies`). A rede é um corpo leve que a bola arrasta, segurado por mola e amortecedor, com um bolso que fecha em volta da bola: num painel fixo a bola devolveria cerca de 30% da velocidade por conta própria. Massa, rigidez e amortecimento da rede e o material dela **não têm medição publicada** e são hipóteses a calibrar (`src/desafio/campo.rs`). A regra, a prévia e os testes usam o mesmo passo fixo de 1/240 s (`src/desafio/regras.rs`), por isso a prévia coincide com o voo.
+Carrinho RC (`--carrinho`), desafio da falta (`--desafio`), cobrança de falta com chuteira (`--falta`) e laboratório biomecânico (`--biomecanica`) têm ficha própria em [`1- Bola de Futebol de Campo/Modos/`](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/1- Bola de Futebol de Campo/Modos>). Os comandos estão na tabela [Modos e comandos](#modos-e-comandos).
 
 ## 5. Comparativo Físico Canônico: Campo vs Futsal vs Basquete vs Ping-Pong vs Golfe vs Tênis vs Vôlei vs Beisebol vs Super Ball vs Bola de Sorteio
 

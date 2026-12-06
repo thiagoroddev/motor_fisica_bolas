@@ -1,0 +1,222 @@
+{
+  "id": "TASK-DOC-006",
+  "revisao_incremental_requerida": false,
+  "tipo": "DOC",
+  "titulo": "Fichas de modo na pasta da bola de origem, tabela de modos no README e mapa da documentacao",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "G"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "06/12/26 17:16",
+  "iniciada_em": "06/12/26 17:16",
+  "commit_base": "3ebbf7d34fc2c13890f896afe3819c6af0780654",
+  "concluida_em": "06/12/26 17:39",
+  "plano": {
+    "muda": [
+      "`docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/1- Bola de Futebol de Campo/Modos/Cobranca de falta com chuteira.md` - novo: ficha do --falta, montada de src/falta/ (controles, presets 1-5, codigo, links)",
+      "`docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/1- Bola de Futebol de Campo/Modos/Desafio da falta.md` - novo: ficha do --desafio, movida do README §4.2 sem reescrever",
+      "`docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/1- Bola de Futebol de Campo/Modos/Bancada do carrinho RC.md` - novo: ficha do --carrinho, movida do README §4.1 sem reescrever",
+      "`docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/1- Bola de Futebol de Campo/Modos/Laboratorio biomecanico.md` - novo: ficha do --biomecanica, montada de src/biomecanica/ (eixos, controles, codigo, links)",
+      "`docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Modos/Globo de sorteio.md` - novo: ficha do --sorteio, movida do bloco do globo no README §1, com --benchmark-globo e o preparo no Blender",
+      "`README.md` - nova secao 'Modos e comandos' (tabela a partir do --help, cada modo com link para a ficha); §1 sem o bloco do globo; §4.1 e §4.2 viram link; corrige o caminho antigo da raiz (/run/media/th/SSD-Sandisk/.../sala_bolas)",
+      "`docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/0_Indice.md` - secao curta 'Modos de jogo por bola' com links para as fichas",
+      "`docs-mentor/skills/ball-lifecycle-engineer/SKILL.md` - passo novo: modo nascido de uma bola registra a ficha em <bola>/Modos/<modo>.md, com o modelo enxuto da ficha; linha no inventario de onde mexer",
+      "`.claude/skills/ball-lifecycle-engineer/SKILL.md`, `.agents/skills/ball-lifecycle-engineer/SKILL.md`, `.claude/skills/.mentor-skills.json`, `.agents/skills/.mentor-skills.json` - copias regeneradas por node mentor.mjs gerar",
+      "`docs-mentor/referencias.json` - mapa: uma entrada por ficha de modo e por documento-chave (indice das bolas, formulas, pesquisa-modos), com titulo = pergunta que o documento responde; via mentor ref nova",
+      "`docs-mentor/referencias.md` - vista gerada do mapa",
+      "`AGENTS.md` - fora do bloco do nucleo: uma linha apontando o mapa (docs-mentor/referencias.md) e a regra das fichas de modo na pasta da bola no item 6"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Cada um dos 5 modos do --help (--falta, --desafio, --carrinho, --biomecanica, --sorteio) tem ficha na subpasta Modos/ da bola de origem",
+        "teste": "nao se aplica: documentacao; conferido por comando que lista Modos/ das duas bolas e compara com os modos do --help (registrado com task criterio)",
+        "evidencia": {
+          "comando": "python3 -I /tmp/claude-1000/-run-media-thiagorod-HD-Ubuntu-repo-meus-ubuntu-motor-fisica-bolas/ce5ffe3f-e177-4968-8bba-40ff2e3857a7/scratchpad/conferir_docs.py . /tmp/claude-1000/-run-media-thiagorod-HD-Ubuntu-repo-meus-ubuntu-motor-fisica-bolas/ce5ffe3f-e177-4968-8bba-40ff2e3857a7/scratchpad/help.txt",
+          "codigo_saida": 0,
+          "saida": "criterio 1: 5 fichas, modos do --help = ['--biomecanica', '--carrinho', '--desafio', '--falta', '--sorteio']\ncriterio 2: 22 flags na tabela, fora do --help: []\ncriterio 2: 15 links conferidos, quebrados: 0\ncriterio 3: 14 frases-chave conferidas\nAPROVADO",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-DOC-006-criterio-0-1796589227908.log",
+          "executado_em": "06/12/26 17:33"
+        }
+      },
+      {
+        "texto": "Toda flag citada na tabela 'Modos e comandos' do README existe no --help do binario, e todo link da tabela abre um arquivo existente",
+        "teste": "nao se aplica: documentacao; conferido por script que extrai flags e links do README e confere contra cargo run -- --help e o disco (registrado com task criterio)",
+        "evidencia": {
+          "comando": "python3 -I /tmp/claude-1000/-run-media-thiagorod-HD-Ubuntu-repo-meus-ubuntu-motor-fisica-bolas/ce5ffe3f-e177-4968-8bba-40ff2e3857a7/scratchpad/conferir_docs.py . /tmp/claude-1000/-run-media-thiagorod-HD-Ubuntu-repo-meus-ubuntu-motor-fisica-bolas/ce5ffe3f-e177-4968-8bba-40ff2e3857a7/scratchpad/help.txt",
+          "codigo_saida": 0,
+          "saida": "criterio 1: 5 fichas, modos do --help = ['--biomecanica', '--carrinho', '--desafio', '--falta', '--sorteio']\ncriterio 2: 22 flags na tabela, fora do --help: []\ncriterio 2: 15 links conferidos, quebrados: 0\ncriterio 3: 14 frases-chave conferidas\nAPROVADO",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-DOC-006-criterio-1-1796589228183.log",
+          "executado_em": "06/12/26 17:33"
+        }
+      },
+      {
+        "texto": "Conteudo movido do README nao se perde: frases-chave de §4.1, §4.2 e do bloco do globo aparecem nas fichas",
+        "teste": "nao se aplica: documentacao; grep de frases-chave nas fichas (registrado com task criterio)",
+        "evidencia": {
+          "comando": "python3 -I /tmp/claude-1000/-run-media-thiagorod-HD-Ubuntu-repo-meus-ubuntu-motor-fisica-bolas/ce5ffe3f-e177-4968-8bba-40ff2e3857a7/scratchpad/conferir_docs.py . /tmp/claude-1000/-run-media-thiagorod-HD-Ubuntu-repo-meus-ubuntu-motor-fisica-bolas/ce5ffe3f-e177-4968-8bba-40ff2e3857a7/scratchpad/help.txt",
+          "codigo_saida": 0,
+          "saida": "criterio 1: 5 fichas, modos do --help = ['--biomecanica', '--carrinho', '--desafio', '--falta', '--sorteio']\ncriterio 2: 22 flags na tabela, fora do --help: []\ncriterio 2: 15 links conferidos, quebrados: 0\ncriterio 3: 14 frases-chave conferidas\nAPROVADO",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-DOC-006-criterio-2-1796589228460.log",
+          "executado_em": "06/12/26 17:33"
+        }
+      },
+      {
+        "texto": "Skill ball-lifecycle-engineer tem o passo da ficha de modo e as copias batem com a fonte; mapa registrado; verificar APROVADO",
+        "teste": "nao se aplica: documentacao; node mentor.mjs verificar (familias carregamento e integridade referencial)",
+        "evidencia": {
+          "comando": "node mentor.mjs verificar",
+          "codigo_saida": 0,
+          "saida": "APROVADO. Cinco familias: marcadores, tetos de texto, integridade referencial (ponteiros, links e inventario de regras), carregamento (nucleo no AGENTS.md e copias das skills) e diretrizes arquiteturais (ADRs).",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-DOC-006-criterio-3-1796589283059.log",
+          "executado_em": "06/12/26 17:34"
+        }
+      }
+    ],
+    "pedido_original": "Preciso que de uma geral na documentação. Os comandos que rodam os modos, precisam estar no README principal. Os sistemas do jogo implementados precisam estar documentados e atualizados e bem organizados. Pra economizar tokens procurando onde está as coisas. [...] a organização por modalidade de bolas atual já está boa na verdade, cada bola gera modos especificos pra elas, faltou essa conexão de registrar a documentação completa do modo oriundo da bola na pasta dela.",
+    "solucao_sugerida": "Manter a organizacao por bola em docs/DOC IMPLEMENTADO - SINTEZE e registrar a documentacao de cada modo na pasta da bola de origem; comandos dos modos no README.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Pasta por modo separada (docs/modos/<modo>/), proposta inicial",
+        "pegaria_o_caso": "Sim, mas desliga o modo da bola que o origina e cria um quarto lugar de busca; o humano recusou com motivo",
+        "custo": "Mais um lugar a manter e links cruzados com as fichas das bolas"
+      },
+      {
+        "pratica": "Indice para IA no estilo llms.txt (mapa unico com a pergunta que cada documento responde)",
+        "pegaria_o_caso": "Sim para o custo de busca; nao resolve o modo sem ficha. Adotado como complemento via referencias.json",
+        "custo": "Baixo: registro existente do mentor, sem formato novo"
+      }
+    ],
+    "problema_canonico": "espalhamento de documentacao (documentation sprawl) / fonte unica da verdade por assunto",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar na direcao. A tabela do README repete o --help; aceito porque o README orienta humano e o --help segue sendo a fonte, citada na tabela.",
+      "o_que_preocupa": "A ADR de pesquisas por modo separa propriedades da bola de mecanica de jogador; as fichas de modo ficam na pasta da bola mas nao copiam dados, so linkam pesquisa-modos e a ficha tecnica da bola.",
+      "o_que_existe_pronto_80_porcento": "referencias.json do mentor (mapa) e o --help do binario (lista de comandos)"
+    },
+    "impacto": "So documentacao: README, fichas novas sob docs/DOC IMPLEMENTADO - SINTEZE, uma skill do projeto e suas copias, referencias.json e o trecho do projeto no AGENTS.md. Nenhum codigo em src/ ou crates/.",
+    "riscos": [
+      "Ficha de --falta e --biomecanica descrever controle que o codigo nao tem: mitigado montando a partir de src/<modo>/ e do --help, sem memoria",
+      "Link quebrado por nome de pasta com espaco, acento e travessao: mitigado pelo script de links do criterio 2",
+      "Skill editada na copia em vez da fonte: editar so docs-mentor/skills e rodar gerar"
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram organizar a doc dos modos e por os comandos no README; proponho 5 fichas novas (uma por modo, a maior parte movida do README), uma tabela no README, um passo na skill existente e o mapa no registro que o mentor ja tem. E do tamanho do pedido porque nao cria skill, formato nem pasta raiz nova, e nao reescreve as fichas das bolas.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "inspecao",
+      "porque_nao_automatizado": "Documentacao: nao ha teste do produto que cubra; os criterios usam scripts de conferencia contra o --help e o disco, e a leitura humana do README.",
+      "roteiro": null,
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null,
+    "versao": 2,
+    "decisoes_aplicaveis": [
+      {
+        "adr": "docs-mentor/decisoes/2026-10-21--organizacao-das-pesquisas-por-modo-de-jogo.md",
+        "diretriz": "dados de uma bola nao sao copiados entre modos; links entre bola e modo mantidos",
+        "aplicacao": "Ficha de modo linka a ficha tecnica da bola e o dossie em docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/, sem copiar parametros",
+        "excecoes": null
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        "docs-mentor/referencias.json + mentor ref nova (mapa, titulo carrega a pergunta)",
+        "README §4.1 e §4.2 e bloco do globo (conteudo movido)",
+        "cargo run -- --help (fonte dos comandos)",
+        "skill ball-lifecycle-engineer (adaptada, nao duplicada)",
+        "comentarios //! de src/falta/mod.rs e src/biomecanica/mod.rs"
+      ],
+      "novos": [
+        {
+          "artefato": "subpasta Modos/ nas pastas das bolas 1 e 10",
+          "local": "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/<bola>/Modos/",
+          "motivo": "lugar pedido pelo humano para a doc do modo oriundo da bola"
+        }
+      ],
+      "motivo_sem_reuso": null
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "processo obrigatorio de plano",
+          "origem": ".mentor/skills"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "ball-lifecycle-engineer",
+          "motivo": "skill dona da estrutura de docs por bola, a ser adaptada",
+          "origem": "docs-mentor/skills"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "complexidade": "baixa",
+        "dimensao_dominante": "acoplamento",
+        "justificativa": "escopo e lugar decididos pelo humano",
+        "perfil_modelo": "geral",
+        "effort": "baixo"
+      },
+      "execucao": {
+        "complexidade": "media",
+        "dimensao_dominante": "acoplamento",
+        "justificativa": "12 arquivos entre README, fichas, skill e copias, com links em caminhos com espaco e acento; fichas de falta e biomecanica exigem ler o codigo",
+        "perfil_modelo": "geral",
+        "effort": "medio"
+      }
+    },
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "llms.txt: indice em Markdown na raiz para a IA ler primeiro",
+        "Diataxis: separar tutorial, como fazer, referencia e explicacao",
+        "README de entrada + docs por componente (docs-as-code)"
+      ],
+      "motivo_descarte": "Nenhuma adotada inteira: llms.txt pediria um arquivo novo na raiz, e o mentor ja tem referencias.json para o mesmo papel; Diataxis reorganizaria as fichas por bola que o humano aprovou como estao.",
+      "o_que_resta_construir": "So as fichas de modo, a tabela do README e as entradas do mapa; a estrutura (pastas por bola, registro de referencias) ja existia."
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "referencias.json + mentor ref nova (mapa), --help do binario (comandos), catalogo testado src/sorteio/atalhos.rs (teclas do sorteio)",
+      "custo_estimado": "Uma sessao: 5 fichas, uma tabela, um passo de skill e 10 entradas de mapa",
+      "dependencias_ou_infra": "Nenhuma dependencia nova",
+      "tempo_substituido": "Busca da IA por comandos e controles espalhados entre README, fichas por bola, rascunhos e codigo a cada sessao"
+    }
+  },
+  "gates": {},
+  "achados": [],
+  "validacao": "nao_requer",
+  "validado_em": null,
+  "validacao_motivo": "Perfil enxuto: validação manual aconselhada, sem bloqueio para esta mudança.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-06--17h39--TASK-DOC-006--estudo-humano.md",
+  "memoria_operacional": {
+    "resultado": "Cada modo com flag tem ficha na subpasta Modos/ da bola de origem; README com tabela Modos e comandos tirada do --help; mapa da documentacao em docs-mentor/referencias.json; skill ball-lifecycle-engineer com o passo da ficha de modo.",
+    "aprendizados": [
+      "Bloco do globo no README estava desatualizado frente a src/sorteio/atalhos.rs; ficha aponta para o catalogo testado em vez de copiar teclas.",
+      "Links com espaco e travessao precisam de destino entre <>; a vista referencias.md do pacote nao faz isso."
+    ],
+    "limites_conhecidos": [
+      "Tabela do README repete o --help e pode envelhecer; a revisao de documentacao da Onda 2 e quem confere.",
+      "Sala principal nao tem ficha propria; fica no README (§4)."
+    ]
+  }
+}

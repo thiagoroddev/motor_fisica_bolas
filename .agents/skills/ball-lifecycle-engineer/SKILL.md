@@ -42,6 +42,17 @@ Implemente e refine a física diretamente no motor:
 > **A ficha técnica deve ser criada por último!** A função dela não é planejar nem especular: é **auditar e espelhar fielmente o que foi aplicado e validado no código**. 
 > Ela documenta com exatidão as 9 a 10 fórmulas (todas as comuns e as peculiares da bola), valores numéricos reais extraídos do código e o guia rápido de ajuste.
 
+### Passo 4 — Modo de Jogo Nascido da Bola (Ficha em `Modos/`)
+Todo modo com flag própria que usa a bola (`--falta`, `--sorteio`…) ganha uma ficha em `<N> - Bola de <Nome>/Modos/<Modo>.md`, escrita a partir do código, e uma linha na tabela "Modos e comandos" do `README.md` e no `0_Indice.md`. A ficha guarda só o que poupa leitura de código:
+- cabeçalho com a bola de origem (`CANONICAL_*`), as pastas do código e as tarefas;
+- **Como rodar** (comando exato, conferido no `--help`) e pré-requisitos;
+- **O que é**, em poucas linhas;
+- **Controles**. Se o modo já tem catálogo de teclas testado no código (ex.: `src/sorteio/atalhos.rs`), aponte para ele em vez de copiar a lista;
+- **Regras que não podem quebrar** e hipóteses sem medição publicada;
+- **Onde aprofundar**: ficha técnica da bola, dossiê em `pesquisa-modos/`, ADRs.
+
+Parâmetros da bola não são copiados para a ficha do modo; ela aponta para a ficha técnica (ADR de organização das pesquisas por modo de jogo).
+
 ---
 
 ## 2. Inventário Exaustivo de Onde Mexer
@@ -57,6 +68,7 @@ Toda adição ou edição de bola envolve **obrigatoriamente** este conjunto fec
 | **4** | `src/main.rs` | 1. Importar `CANONICAL_*`<br>2. Adicionar slug em `safe_slug` e flags CLI (`--<nome>`)<br>3. Adicionar handles em `BallVisualMaterials`<br>4. Instanciar materiais PBR (cor e rugosidade) em `setup_scene`<br>5. Adicionar braço no `match new_profile.category` em `handle_calibration_inputs` (`[B]`/`[0]`)<br>6. Adicionar limites em `step_physics_fixed` (telemetria de ápice)<br>7. Adicionar faixa na régua de queda em `draw_room_and_trajectory_gizmos` |
 | **5** | `docs/DOC IMPLEMENTADO - SINTEZE/.../<N> - Bola de <Nome>/` | Criar pasta oficial contendo a **estrutura tripartite obrigatória**:<br>• `<N> - Bola de <Nome>.md` (pesquisa e síntese de laboratório)<br>• `Ficha técnica e auditoria no código - <Nome>.md` (fórmulas e valores no Rust)<br>• `Alteraçoes feitas.md` (resumo executivo, checklist e métricas) |
 | **6** | `README.md` | 1. Atualizar introdução com a nova modalidade<br>2. Adicionar comandos CLI no passo 1<br>3. Atualizar tabela de teclas (`[B]`/`[0]`)<br>4. Adicionar linha na tabela comparativa canônica da Seção 5 |
+| **7** | `<N> - Bola de <Nome>/Modos/<Modo>.md`, tabela "Modos e comandos" do `README.md` e `0_Indice.md` | Só quando a bola ganha um modo com flag própria: ficha do modo (Passo 4), linha na tabela de modos e no índice, e entrada no mapa `docs-mentor/referencias.json` (`mentor ref nova`) |
 
 ---
 

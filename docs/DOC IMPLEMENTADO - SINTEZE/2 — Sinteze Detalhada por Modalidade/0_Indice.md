@@ -20,3 +20,13 @@
 
 ---
 
+
+## Modos de jogo por bola
+
+Cada modo que nasce de uma bola tem ficha na subpasta `Modos/` dessa bola: como rodar, controles,
+código e regras. Os comandos de todos os modos estão na tabela "Modos e comandos" do `README.md`.
+
+| Bola | Modos (ficha em `<bola>/Modos/`) |
+| :--- | :--- |
+| 1 - Futebol de campo | [Cobrança de falta com chuteira](<1- Bola de Futebol de Campo/Modos/Cobranca de falta com chuteira.md>) · [Desafio da falta](<1- Bola de Futebol de Campo/Modos/Desafio da falta.md>) · [Bancada do carrinho RC](<1- Bola de Futebol de Campo/Modos/Bancada do carrinho RC.md>) · [Laboratório biomecânico](<1- Bola de Futebol de Campo/Modos/Laboratorio biomecanico.md>) |
+| 10 - Bola de sorteio | [Globo de sorteio](<10 - Bola de Sorteio/Modos/Globo de sorteio.md>) |

@@ -187,6 +187,13 @@ O bloco acima vem de `.mentor/nucleo.md` e vale em toda ferramenta que le este a
 Antigravity e, pelo `@AGENTS.md` do `CLAUDE.md`, o Claude Code. Daqui para baixo, so' o que e'
 deste projeto.
 
+## Onde está a documentação
+
+Comece pelo mapa `docs-mentor/referencias.md`: cada documento-chave com a pergunta que ele
+responde. Comandos de todos os modos: tabela "Modos e comandos" do `README.md`. Cada modo tem ficha
+em `docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/<bola>/Modos/`, na pasta da
+bola de onde nasce.
+
 ## Padrões de Stack e Habilidades de Domínio
 
 Este projeto possui padrões de stack formais em `docs-mentor/padroes-de-stack/` e habilidades canônicas em `docs-mentor/skills/` (espelhadas em `.agents/skills/` e `.claude/skills/`). Ao trabalhar em arquivos do projeto, consulte e aplique obrigatoriamente as diretrizes correspondentes:
@@ -219,5 +226,6 @@ Este projeto possui padrões de stack formais em `docs-mentor/padroes-de-stack/`
 6. **Ciclo de Vida e Criação de Bolas (`ball-lifecycle-engineer`):**
    - Skill: `ball-lifecycle-engineer`
    - Gatilho: ao criar uma nova modalidade de bola, editar parâmetros ou estruturar documentação canônica em `docs/DOC IMPLEMENTADO - SINTEZE/`.
+   - Modo novo com flag própria nascido de uma bola: ficha em `<bola>/Modos/<Modo>.md` (Passo 4 da skill), linha na tabela "Modos e comandos" do `README.md` e no `0_Indice.md`, e entrada no mapa com `node mentor.mjs ref nova`.
 
 
