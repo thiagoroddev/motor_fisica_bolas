@@ -1,11 +1,11 @@
 # Seção 7: Super Ball (`superball` — Elastômero Maciço de Alta Resiliência / Polibutadieno, Síntese Canônica $47,0\text{ mm} / 49,5\text{ g}$ e Classes $20\text{ a }60\text{ mm}$)
 
 > **Fontes Primárias Analisadas (100% Lidas — Novos Arquivos Padronizados Preferidos):**
-> - [`1. Levantamento de características estáticas.md`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/docs/segunda-pesquisa-bolas/pesquisa-bolas/superball/1.%20Levantamento%20de%20caracter%C3%ADsticas%20est%C3%A1ticas.md)
-> - [`2. Levantamento de movimento e comportamento físico.md`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/docs/segunda-pesquisa-bolas/pesquisa-bolas/superball/2.%20Levantamento%20de%20movimento%20e%20comportamento%20f%C3%ADsico.md)
-> - [`3. Síntese em uma única Super Ball.md`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/docs/segunda-pesquisa-bolas/pesquisa-bolas/superball/3.%20S%C3%ADntese%20em%20uma%20%C3%BAnica%20Super%20Ball.md)
-> - [`4. Funções e variáveis para o motor de física.md`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/docs/segunda-pesquisa-bolas/pesquisa-bolas/superball/4.%20Fun%C3%A7%C3%B5es%20e%20vari%C3%A1veis%20para%20o%20motor%20de%20f%C3%ADsica.md)
-> - [`processo de pesquisa - superball.md`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/docs/segunda-pesquisa-bolas/pesquisa-bolas/superball/processo%20de%20pesquisa%20-%20superball.md)
+> - `docs/Pesquisas/pesquisas-estruturadas/pesquisa-bolas/superball/1. Levantamento de características estáticas.md`
+> - `docs/Pesquisas/pesquisas-estruturadas/pesquisa-bolas/superball/2. Levantamento de movimento e comportamento físico.md`
+> - `docs/Pesquisas/pesquisas-estruturadas/pesquisa-bolas/superball/3. Síntese em uma única Super Ball.md`
+> - `docs/Pesquisas/pesquisas-estruturadas/pesquisa-bolas/superball/4. Funções e variáveis para o motor de física.md`
+> - `docs/Pesquisas/pesquisas-estruturadas/pesquisa-bolas/superball/processo de pesquisa - superball.md`
 
 ---
 
@@ -121,7 +121,7 @@ Largada de $h = 0,860 \pm 0,003\text{ m}$ ($v \approx 4,11\text{ m/s}$) sobre co
 
 ## 7.3. Síntese Canônica em Uma Única Super Ball (`SuperBallPhysics` — Preferida)
 
-Conforme definido em [`3. Síntese em uma única Super Ball.md`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/docs/segunda-pesquisa-bolas/pesquisa-bolas/superball/3.%20S%C3%ADntese%20em%20uma%20%C3%BAnica%20Super%20Ball.md) e [`4. Funções e variáveis para o motor de física.md`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/docs/segunda-pesquisa-bolas/pesquisa-bolas/superball/4.%20Fun%C3%A7%C3%B5es%20e%20vari%C3%A1veis%20para%20o%20motor%20de%20f%C3%ADsica.md), em vez de tirar uma média cega de todos os diâmetros, a **`SuperBallPhysics` canônica** adota como núcleo as amostras mais completas de **$46\text{–}48\text{ mm}$** (Cross 2002, Cross 2014 e Tamiya 2010), preservando as amostras de $26\text{ mm}$, $38\text{ mm}$ e $58\text{–}60\text{ mm}$ como presets secundários opcionais.
+Conforme definido em `docs/Pesquisas/pesquisas-estruturadas/pesquisa-bolas/superball/3. Síntese em uma única Super Ball.md` e `docs/Pesquisas/pesquisas-estruturadas/pesquisa-bolas/superball/4. Funções e variáveis para o motor de física.md`, em vez de tirar uma média cega de todos os diâmetros, a **`SuperBallPhysics` canônica** adota como núcleo as amostras mais completas de **$46\text{–}48\text{ mm}$** (Cross 2002, Cross 2014 e Tamiya 2010), preservando as amostras de $26\text{ mm}$, $38\text{ mm}$ e $58\text{–}60\text{ mm}$ como presets secundários opcionais.
 
 ### A. Tabela Canônica de Parâmetros (`SuperBallPhysics`)
 

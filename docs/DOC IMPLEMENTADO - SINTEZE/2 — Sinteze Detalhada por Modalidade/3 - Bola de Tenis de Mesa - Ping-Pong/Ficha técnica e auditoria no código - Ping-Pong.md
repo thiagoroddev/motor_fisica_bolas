@@ -6,7 +6,7 @@ Esta ficha técnica documenta exatamente como a bola de **Tênis de Mesa / Ping-
 
 ## 1. Ficha Geral de Características e Valores no Código
 
-A constante global da bola está definida em [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) como `CANONICAL_TABLE_TENNIS`:
+A constante global da bola está definida em `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) como `CANONICAL_TABLE_TENNIS`:
 
 | Propriedade no Código Rust | Valor Numérico | Unidade | Significado Físico / Norma |
 | :--- | :--- | :--- | :--- |
@@ -32,7 +32,7 @@ A constante global da bola está definida em [`src/physics/profile.rs`](file:///
 ## 2. Tabelas Experimentais (LUTs) da Bola de Ping-Pong
 
 ### A) Tabela de Coeficiente de Restituição Normal (`TABLE_TENNIS_COR_LUT`)
-Localizada em [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs):
+Localizada em `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`):
 
 $$e(v_n) \text{ em superfície de madeira rígida / aço a } 20^\circ\text{C}$$
 
@@ -51,7 +51,7 @@ $$e(v_n) \text{ em superfície de madeira rígida / aço a } 20^\circ\text{C}$$
 ---
 
 ### B) Tabela de Arrasto Aerodinâmico (`TABLE_TENNIS_CD_LUT`)
-Localizada em [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs):
+Localizada em `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`):
 
 $$C_D(v) \text{ em ar ambiente padrão (Túnel de vento J-STAGE / Eur. J. Phys. 2016)}$$
 
@@ -180,9 +180,9 @@ Abaixo está o detalhamento matemático das equações avaliadas pelo solver fí
 
 | O que você quer alterar no Ping-Pong? | Variável no Código | Arquivo e Linhas | Como testar ao vivo no 3D |
 | :--- | :--- | :--- | :--- |
-| **A bola quica fora da norma ITTF T3 (240–265mm de 305mm)** | Ajustar o ponto de $2,45\text{ m/s}$ no LUT | [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) (`TABLE_TENNIS_COR_LUT`) | Ajuste para `0.900` |
-| **O smash amortece pouco no impacto violento** | Baixar o patamar de 25 a 35 m/s no LUT | [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) (`TABLE_TENNIS_COR_LUT`) | Reduzir para `0.550 / 0.450` |
-| **A bola faz curva de topspin fraca demais** | Aumentar $C_{L,\max}$ do Magnus | [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) (`cl_max`) | Aumentar de `0.33` para `0.38` |
-| **A bola perde velocidade rápido demais no ar** | Reduzir escala de arrasto | [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) (`TABLE_TENNIS_CD_LUT`) | Reduzir pontos de $C_D$ |
+| **A bola quica fora da norma ITTF T3 (240–265mm de 305mm)** | Ajustar o ponto de $2,45\text{ m/s}$ no LUT | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`TABLE_TENNIS_COR_LUT`) | Ajuste para `0.900` |
+| **O smash amortece pouco no impacto violento** | Baixar o patamar de 25 a 35 m/s no LUT | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`TABLE_TENNIS_COR_LUT`) | Reduzir para `0.550 / 0.450` |
+| **A bola faz curva de topspin fraca demais** | Aumentar $C_{L,\max}$ do Magnus | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`cl_max`) | Aumentar de `0.33` para `0.38` |
+| **A bola perde velocidade rápido demais no ar** | Reduzir escala de arrasto | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`TABLE_TENNIS_CD_LUT`) | Reduzir pontos de $C_D$ |
 | **Alternar para o Ping-Pong no simulador** | Alternar índice de bola ativa | Teclas interativas | Pressione **`[B]`** ou selecione Ping-Pong |
 

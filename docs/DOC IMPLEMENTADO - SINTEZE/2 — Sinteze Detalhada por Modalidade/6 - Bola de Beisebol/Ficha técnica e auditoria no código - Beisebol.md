@@ -184,9 +184,9 @@ Abaixo está o detalhamento matemático rigoroso das equações avaliadas a cada
 
 | O que você quer alterar no Beisebol? | Variável no Código | Arquivo e Linhas | Como testar ao vivo no 3D |
 | :--- | :--- | :--- | :--- |
-| **A bola quica pouco ou muito na queda de 2m** | Ajustar patamar de $6,26\text{ m/s}$ no LUT | [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) (`BASEBALL_COR_LUT`) | Altere de `0.595` para o valor desejado |
-| **A bola amortece pouco em rebatidas de 90 mph** | Baixar o patamar de $40\text{ m/s}$ no LUT | [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) (`BASEBALL_COR_LUT`) | Ajuste o ponto de $40,0\text{ m/s}$ (atualmente `0.500`) |
-| **A bola curva pouco na bola rápida / slider** | Aumentar $C_{L,\max}$ do Magnus | [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) (`cl_max`) | Altere de `0.35` para `0.40` |
-| **O arrasto do ar está desacelerando rápido demais** | Reduzir os valores da tabela de arrasto | [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) (`BASEBALL_CD_LUT`) | Diminua os patamares de $30\text{--}50\text{ m/s}$ |
-| **A bola rola longe demais na terra batida** | Aumentar a resistência ao rolamento | [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) (`rolling_resistance_base`) | Aumente de `0.026` para `0.035` |
+| **A bola quica pouco ou muito na queda de 2m** | Ajustar patamar de $6,26\text{ m/s}$ no LUT | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`BASEBALL_COR_LUT`) | Altere de `0.595` para o valor desejado |
+| **A bola amortece pouco em rebatidas de 90 mph** | Baixar o patamar de $40\text{ m/s}$ no LUT | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`BASEBALL_COR_LUT`) | Ajuste o ponto de $40,0\text{ m/s}$ (atualmente `0.500`) |
+| **A bola curva pouco na bola rápida / slider** | Aumentar $C_{L,\max}$ do Magnus | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`cl_max`) | Altere de `0.35` para `0.40` |
+| **O arrasto do ar está desacelerando rápido demais** | Reduzir os valores da tabela de arrasto | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`BASEBALL_CD_LUT`) | Diminua os patamares de $30\text{--}50\text{ m/s}$ |
+| **A bola rola longe demais na terra batida** | Aumentar a resistência ao rolamento | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`rolling_resistance_base`) | Aumente de `0.026` para `0.035` |
 | **Alternar para o Beisebol no simulador** | Alternar índice de bola ativa | Teclas interativas | Pressione **`[B]`** ou **`[0]`**, ou passe `--baseball` no CLI |

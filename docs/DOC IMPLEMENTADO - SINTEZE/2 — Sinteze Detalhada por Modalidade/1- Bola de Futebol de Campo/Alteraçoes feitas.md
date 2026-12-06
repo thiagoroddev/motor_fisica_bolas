@@ -147,14 +147,14 @@ O problema que anulava o quique foi identificado e corrigido, e o modelo de **ga
 ---
 
 ### 1. Por que o contato contínuo tinha anulado o quique na sua imagem?
-Na versão anterior da função [`step_continuous_plane_contact`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/solver.rs#L1253-L1436):
+Na versão anterior da função `step_continuous_plane_contact` (`crates/nucleo_bolas/src/solver.rs`):
 - O contato dura cerca de $9.5\text{ ms}$ (vários passos da física). Porém, a velocidade de impacto $v_{\text{imp}}$ estava sendo **recalculada a cada passo** usando a velocidade instantânea da bola.
 - Quando a bola chegava no fundo do amassamento máximo ($\delta_{\max} = 4.95\text{ cm}$ na sua captura) e parava ($v_y \to 0$) para começar a subir, o código lia $v_{\text{imp}} \approx 0.1\text{ m/s}$, fazia o coeficiente de amortecimento $\beta \propto 1/v_{\text{imp}}$ explodir para $8.0$, e o termo $(1 + \beta \dot{\delta})$ **zerava a força da mola na subida** assim que a bola atingia $0.23\text{ m/s}$! Por isso ela subia só $1.2\text{ cm}$ e morria no chão.
 
 ---
 
 ### 2. Como funciona agora o Impulso e Ganho de Aceleração por Amassamento
-Reescrevemos [`step_continuous_plane_contact`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/solver.rs#L1253-L1436) com um integrador simplético **Velocity-Verlet** ($\Delta t \approx 20\,\mu\text{s}$) dividido em duas fases reais:
+Reescrevemos `step_continuous_plane_contact` (`crates/nucleo_bolas/src/solver.rs`) com um integrador simplético **Velocity-Verlet** ($\Delta t \approx 20\,\mu\text{s}$) dividido em duas fases reais:
 
 1. **Endurecimento Pneumático Progressivo (Quanto mais amassa, mais pressão e força acumula):**
    À medida que a bola amassa ($\delta$), além da lei de potência da membrana ($\delta^{1.38}$), o volume interno de ar encolhe adiabaticamente e a carcaça estica, multiplicando a rigidez da mola de forma super-linear com a razão de amassamento $s = \frac{\delta}{R}$:
@@ -167,7 +167,7 @@ Reescrevemos [`step_continuous_plane_contact`](file:///run/media/th/SSD-Sandisk/
      $$e_{\text{retorno}} = e_{\text{base}} + \text{squash\_boost} \cdot (0.25\,s_{\max} + 1.35\,s_{\text{excesso}}) \cdot (1 - 0.45\,e_{\text{base}})$$
    - Você pode calibrar esse efeito catapulta ao vivo com **`[F7]`** (diminui) e **`[F8]`** (aumenta o ganho de aceleração quando a bola amassa).
 
-3. **Telemetria Real e Correção dos Caracteres `[]` no HUD ([`src/main.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/main.rs#L1080-L1196)):**
+3. **Telemetria Real e Correção dos Caracteres `[]` no HUD (`src/main.rs`):**
    - A telemetria agora registra `v_imp` no instante exato em que a bola toca o chão e `v_sai` no instante exato em que ela termina de descomprimir e decola, além de mostrar o **`Pico Acel. Volta (em G)`**.
    - Removemos os acentos que a fonte padrão do Bevy não suportava (aqueles quadradinhos `[]` que apareciam na tela).
 

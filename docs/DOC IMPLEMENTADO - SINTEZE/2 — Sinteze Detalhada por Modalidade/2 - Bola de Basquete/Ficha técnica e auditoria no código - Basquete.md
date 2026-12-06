@@ -6,7 +6,7 @@ Esta ficha técnica documenta exatamente como a bola de **Basquete Oficial (FIBA
 
 ## 1. Ficha Geral de Características e Valores no Código
 
-A constante global da bola está definida em [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) como `CANONICAL_BASKETBALL`:
+A constante global da bola está definida em `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) como `CANONICAL_BASKETBALL`:
 
 | Propriedade no Código Rust | Valor Numérico | Unidade | Significado Físico / Norma |
 | :--- | :--- | :--- | :--- |
@@ -33,7 +33,7 @@ A constante global da bola está definida em [`src/physics/profile.rs`](file:///
 ## 2. Tabelas Experimentais (LUTs) da Bola de Basquete
 
 ### A) Tabela de Coeficiente de Restituição Normal (`BASKETBALL_COR_LUT`)
-Localizada em [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs):
+Localizada em `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`):
 
 $$e(v_n) \text{ em superfície de concreto/madeira rígida a } 0,55\text{ bar e } 20^\circ\text{C}$$
 
@@ -52,7 +52,7 @@ $$e(v_n) \text{ em superfície de concreto/madeira rígida a } 0,55\text{ bar e 
 ---
 
 ### B) Tabela de Arrasto Aerodinâmico (`BASKETBALL_CD_LUT`)
-Localizada em [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs):
+Localizada em `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`):
 
 $$C_D(v) \text{ com transição e crise de arrasto precoce por rugosidade superficial e canais (Zhang et al. 2026)}$$
 
@@ -188,9 +188,9 @@ Abaixo está o detalhamento matemático das equações avaliadas pelo solver fí
 
 | O que você quer alterar no Basquete? | Variável no Código | Arquivo e Linhas | Como testar ao vivo no 3D |
 | :--- | :--- | :--- | :--- |
-| **A bola quica fora da faixa FIBA (1,035–1,085m de 1,80m)** | Ajustar o ponto de $5,94\text{ m/s}$ no LUT | [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) (`BASKETBALL_COR_LUT`) | Ajuste para `0.767` |
-| **O drible está rápido/elástico demais** | Aumentar o amortecimento de choque | [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) (`damping_c`) | Altere de `18.0` para `22.0` |
-| **A bola desliza demais no piso ao quicar** | Aumentar os atritos estático e cinético | [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) (`static_friction_base`) | Ajuste $\mu_s = 0,85, \mu_k = 0,65$ |
-| **A bola rola longe demais na quadra** | Aumentar $C_{rr}$ | [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) (`rolling_resistance_base`) | Altere de `0.025` para `0.030` |
+| **A bola quica fora da faixa FIBA (1,035–1,085m de 1,80m)** | Ajustar o ponto de $5,94\text{ m/s}$ no LUT | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`BASKETBALL_COR_LUT`) | Ajuste para `0.767` |
+| **O drible está rápido/elástico demais** | Aumentar o amortecimento de choque | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`damping_c`) | Altere de `18.0` para `22.0` |
+| **A bola desliza demais no piso ao quicar** | Aumentar os atritos estático e cinético | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`static_friction_base`) | Ajuste $\mu_s = 0,85, \mu_k = 0,65$ |
+| **A bola rola longe demais na quadra** | Aumentar $C_{rr}$ | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`rolling_resistance_base`) | Altere de `0.025` para `0.030` |
 | **Alternar para o Basquete no simulador** | Alternar índice de bola ativa | Teclas interativas | Pressione **`[B]`** ou selecione Basquete |
 

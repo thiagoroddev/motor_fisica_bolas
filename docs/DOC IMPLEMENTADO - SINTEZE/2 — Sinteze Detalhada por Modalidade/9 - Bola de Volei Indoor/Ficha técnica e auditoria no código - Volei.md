@@ -199,10 +199,10 @@ Abaixo está o detalhamento matemático das equações avaliadas pelo solver fí
 
 | O que você quer alterar no Vôlei? | Variável no Código | Arquivo e Linhas | Como testar ao vivo no 3D |
 | :--- | :--- | :--- | :--- |
-| **A bola quica pouco no drop test de 1m** | Elevar o patamar de $4,43\text{ m/s}$ no LUT | [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) (`VOLLEYBALL_COR_LUT`) | Ajuste para `0.800` |
-| **A bola amortece pouco no ataque forte** | Baixar os pontos de alta velocidade no LUT | [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) (`VOLLEYBALL_COR_LUT`) | Ajuste pontos de 20 a 40 m/s |
-| **O saque float desvia pouco no ar** | Aumentar $F_{\text{RMS}}$ do float | [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) (`f_rms`) | Altere de `0.65` para `0.85` |
-| **O topspin mergulha rápido demais na quadra** | Reduzir $C_{L,\max}$ do Magnus | [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) (`cl_max`) | Altere de `0.26` para `0.22` |
-| **O tempo de contato no chão está longo** | Aumentar $k_{\text{membrane}}$ | [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) (`k_membrane`) | Altere de `68_000.0` para `80_000.0` |
+| **A bola quica pouco no drop test de 1m** | Elevar o patamar de $4,43\text{ m/s}$ no LUT | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`VOLLEYBALL_COR_LUT`) | Ajuste para `0.800` |
+| **A bola amortece pouco no ataque forte** | Baixar os pontos de alta velocidade no LUT | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`VOLLEYBALL_COR_LUT`) | Ajuste pontos de 20 a 40 m/s |
+| **O saque float desvia pouco no ar** | Aumentar $F_{\text{RMS}}$ do float | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`f_rms`) | Altere de `0.65` para `0.85` |
+| **O topspin mergulha rápido demais na quadra** | Reduzir $C_{L,\max}$ do Magnus | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`cl_max`) | Altere de `0.26` para `0.22` |
+| **O tempo de contato no chão está longo** | Aumentar $k_{\text{membrane}}$ | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`k_membrane`) | Altere de `68_000.0` para `80_000.0` |
 | **Alternar para o Vôlei no simulador** | Alternar índice de bola ativa | Teclas interativas | Pressione **`[B]`** ou selecione Vôlei |
 

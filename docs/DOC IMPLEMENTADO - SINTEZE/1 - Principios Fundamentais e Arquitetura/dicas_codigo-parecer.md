@@ -5,21 +5,21 @@
 ### 1. O que JÁ foi aplicado do `dicas-codigo.md` no nosso motor (`src/`)
 
 1. **`FixedUpdate` + Interpolação Visual no `Update`:**
-   - O [dicas-codigo.md](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/dicas-codigo.md#L791-L825) recomenda rodar toda a física determinística no `FixedUpdate` e interpolar a posição/rotação visual no `Update`. Já fizemos isso em [`src/main.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/main.rs#L172-L185) (`step_physics_fixed` + `interpolate_ball_visuals` com `overstep_fraction_f64()`).
+   - O `dicas-codigo.md`, linhas 791–825 recomenda rodar toda a física determinística no `FixedUpdate` e interpolar a posição/rotação visual no `Update`. Já fizemos isso em `src/main.rs` (`step_physics_fixed` + `interpolate_ball_visuals` com `overstep_fraction_f64()`).
 2. **Separação *Data-Oriented* (Hot vs. Cold Components sem herança OOP):**
-   - Em vez de classes `dBody` ou `btRigidBody` com ponteiros, separamos cinemática rápida ([`BallKinematics`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/solver.rs#L13-L26)), estado lento ([`BallCondition`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/solver.rs#L58-L76)) e perfil estático ([`BallProfile`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs#L150-L181)).
+   - Em vez de classes `dBody` ou `btRigidBody` com ponteiros, separamos cinemática rápida (`BallKinematics` (`crates/nucleo_bolas/src/solver.rs`)), estado lento (`BallCondition` (`crates/nucleo_bolas/src/solver.rs`)) e perfil estático (`BallProfile` (`crates/nucleo_bolas/src/profile.rs`)).
 3. **Integração Semi-Implícita (Symplectic Euler) + Quatérnions Normalizados:**
-   - Idêntico ao `integrate_velocities` e `integrate_transforms` do [dicas-codigo.md](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/dicas-codigo.md#L922-L980), mas elevado para dupla precisão (`f64` / [`DQuat`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/math.rs#L131-L192)).
+   - Idêntico ao `integrate_velocities` e `integrate_transforms` do `dicas-codigo.md`, linhas 922–980, mas elevado para dupla precisão (`f64` / `DQuat` (`crates/nucleo_bolas/src/math.rs`)).
 4. **Spatial Hash Grid 3D sem alocação no *Hot Loop*:**
-   - O [dicas-codigo.md](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/dicas-codigo.md#L842-L919) mostra um `SpatialGrid` usando `HashMap<(i32, i32, i32), Vec<Entity>>`. No nosso [`SpatialHashGrid`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/solver.rs#L906-L958), fomos um passo além (seguindo também o [otimizacao_calculos.md](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/docs/otimizacao_calculos.md)): usamos *buckets* pré-alocados com `.clear()` e primos de *spatial hashing* (Teschner), tendo **zero alocação de `HashMap`** a cada frame.
+   - O `dicas-codigo.md`, linhas 842–919 mostra um `SpatialGrid` usando `HashMap<(i32, i32, i32), Vec<Entity>>`. No nosso `SpatialHashGrid` (`crates/nucleo_bolas/src/solver.rs`), fomos um passo além (seguindo também o `docs/DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura/otimizacao_calculos.md`): usamos *buckets* pré-alocados com `.clear()` e primos de *spatial hashing* (Teschner), tendo **zero alocação de `HashMap`** a cada frame.
 5. **Sistema de *Sleeping* (Desativação de corpos parados):**
-   - O [dicas-codigo.md](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/dicas-codigo.md#L1215-L1256) ensina a congelar corpos abaixo de um limiar linear/angular para poupar CPU. Já está ativo em [`step_ground_rolling_and_sleep`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/solver.rs#L1060-L1068).
+   - O `dicas-codigo.md`, linhas 1215–1256 ensina a congelar corpos abaixo de um limiar linear/angular para poupar CPU. Já está ativo em `step_ground_rolling_and_sleep` (`crates/nucleo_bolas/src/solver.rs`).
 
 ---
 
 ### 2. Dicas do `dicas-codigo.md` que AINDA NÃO colocamos em `src/` (e que serão ótimas para os próximos passos!)
 
-Olhando para o que você mencionou antes (*"pessoas chutando a bola, soltando, lançando, embaixadinhas, usando tacos, raquetes"*), o [dicas-codigo.md](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/dicas-codigo.md) tem **4 mecânicas prontas** que podemos trazer para o nosso código:
+Olhando para o que você mencionou antes (*"pessoas chutando a bola, soltando, lançando, embaixadinhas, usando tacos, raquetes"*), o `dicas-codigo.md` tem **4 mecânicas prontas** que podemos trazer para o nosso código:
 
 1. **Parâmetros de Rigidez/Amortecimento do Contato via ERP e CFM (Estilo ODE — Linhas 501–576 e 1152–1211):**
    - **O que é:** No ODE (*Open Dynamics Engine*), todo contato tem dois números mágicos muito intuitivos:

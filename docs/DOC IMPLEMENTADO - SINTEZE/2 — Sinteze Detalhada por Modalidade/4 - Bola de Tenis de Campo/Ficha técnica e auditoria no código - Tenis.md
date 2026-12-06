@@ -178,9 +178,9 @@ Abaixo está o detalhamento matemático das equações avaliadas pelo solver fí
 
 | O que você quer alterar no Tênis? | Variável no Código | Arquivo e Linhas | Como testar ao vivo no 3D |
 | :--- | :--- | :--- | :--- |
-| **A bola quica fora da norma ITF (1,35–1,47m de 2,54m)** | Ajustar o ponto de $7,06\text{ m/s}$ no LUT | [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) (`TENNIS_COR_LUT`) | Ajuste para `0.680` |
-| **A bola freia pouco no ar em golpes rápidos** | Aumentar os valores da tabela de arrasto | [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) (`TENNIS_CD_LUT`) | Elevar para `0.62..0.65` |
-| **O topspin mergulha rápido demais na quadra** | Reduzir $C_{L,\max}$ do Magnus | [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) (`cl_max`) | Reduzir de `0.28` para `0.24` |
-| **O tempo de choque na raquete está longo** | Aumentar $k_{\text{membrane}}$ | [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) (`k_membrane`) | Altere de `62_000.0` para `75_000.0` |
+| **A bola quica fora da norma ITF (1,35–1,47m de 2,54m)** | Ajustar o ponto de $7,06\text{ m/s}$ no LUT | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`TENNIS_COR_LUT`) | Ajuste para `0.680` |
+| **A bola freia pouco no ar em golpes rápidos** | Aumentar os valores da tabela de arrasto | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`TENNIS_CD_LUT`) | Elevar para `0.62..0.65` |
+| **O topspin mergulha rápido demais na quadra** | Reduzir $C_{L,\max}$ do Magnus | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`cl_max`) | Reduzir de `0.28` para `0.24` |
+| **O tempo de choque na raquete está longo** | Aumentar $k_{\text{membrane}}$ | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`k_membrane`) | Altere de `62_000.0` para `75_000.0` |
 | **Alternar para o Tênis no simulador** | Alternar índice de bola ativa | Teclas interativas | Pressione **`[B]`** ou selecione Tênis |
 

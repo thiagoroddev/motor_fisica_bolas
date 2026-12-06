@@ -6,7 +6,7 @@ Esta ficha técnica documenta exatamente como a bola de **Futsal Oficial (FIFA Q
 
 ## 1. Ficha Geral de Características e Valores no Código
 
-A constante global da bola está definida em [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) como `CANONICAL_FUTSAL`:
+A constante global da bola está definida em `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) como `CANONICAL_FUTSAL`:
 
 | Propriedade no Código Rust | Valor Numérico | Unidade | Significado Físico / Norma |
 | :--- | :--- | :--- | :--- |
@@ -33,7 +33,7 @@ A constante global da bola está definida em [`src/physics/profile.rs`](file:///
 ## 2. Tabelas Experimentais (LUTs) da Bola de Futsal
 
 ### A) Tabela de Coeficiente de Restituição Normal (`FUTSAL_COR_LUT`)
-Localizada em [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs):
+Localizada em `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`):
 
 $$e(v_n) \text{ em superfície de aço/concreto rígido a } 0,70\text{ bar e } 20^\circ\text{C}$$
 
@@ -51,7 +51,7 @@ $$e(v_n) \text{ em superfície de aço/concreto rígido a } 0,70\text{ bar e } 2
 ---
 
 ### B) Tabela de Arrasto Aerodinâmico (`FUTSAL_CD_LUT`)
-Localizada em [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs):
+Localizada em `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`):
 
 $$C_D(v) \text{ em ambiente fechado de ginásio (sem vento externo)}$$
 
@@ -181,9 +181,9 @@ Abaixo está o detalhamento matemático das equações avaliadas pelo solver fí
 
 | O que você quer alterar no Futsal? | Variável no Código | Arquivo e Linhas | Como testar ao vivo no 3D |
 | :--- | :--- | :--- | :--- |
-| **A bola de futsal quica alto demais de 2m** | Reduzir o ponto de $6,26\text{ m/s}$ no LUT | [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) (`FUTSAL_COR_LUT`) | Aperte **`[F1]`** (baixa `cor_scale`) |
-| **A bola amortece pouco em quedas altas** | Aumentar a perda de alta velocidade | [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) ou via live tuning | Aperte **`[F4]`** (aumenta `high_speed_cor_loss`) |
-| **O tempo de contato está longo demais** | Aumentar $k_{\text{membrane}}$ | [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) (`CANONICAL_FUTSAL.deformation`) | Alterar de `245_000.0` para `280_000.0` |
-| **A bola rola longe demais na quadra** | Aumentar $C_{rr}$ | [`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs) (`rolling_resistance_base`) | Alterar de `0.032` para `0.038` |
+| **A bola de futsal quica alto demais de 2m** | Reduzir o ponto de $6,26\text{ m/s}$ no LUT | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`FUTSAL_COR_LUT`) | Aperte **`[F1]`** (baixa `cor_scale`) |
+| **A bola amortece pouco em quedas altas** | Aumentar a perda de alta velocidade | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) ou via live tuning | Aperte **`[F4]`** (aumenta `high_speed_cor_loss`) |
+| **O tempo de contato está longo demais** | Aumentar $k_{\text{membrane}}$ | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`CANONICAL_FUTSAL.deformation`) | Alterar de `245_000.0` para `280_000.0` |
+| **A bola rola longe demais na quadra** | Aumentar $C_{rr}$ | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`rolling_resistance_base`) | Alterar de `0.032` para `0.038` |
 | **Alternar entre Campo e Futsal no simulador** | Alternar índice de bola ativa | Teclas interativas | Pressione **`[B]`** ou **`[0]`** |
 

@@ -1,13 +1,13 @@
  Seção 8: Bola de Futsal (`futsal` — Tamanho 4 Adulto FIFA Quality Pro / CBFS e Categorias Menores Sub-13 / Sub-09 / Size 58)
 
 > **Fontes Primárias Analisadas (100% Lidas):**
-> - [`Processo de pesquisa - futsal.md`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/docs/segunda-pesquisa-bolas/pesquisa-bolas/futsal/Processo%20de%20pesquisa%20-%20futsal.md)
-> - [`1. Levantamento de características estáticas - futsal.md`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/docs/segunda-pesquisa-bolas/pesquisa-bolas/futsal/1.%20Levantamento%20de%20caracter%C3%ADsticas%20est%C3%A1ticas%20-%20futsal.md)
-> - [`2. Levantamento de movimento e comportamento físico - futsal.md`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/docs/segunda-pesquisa-bolas/pesquisa-bolas/futsal/2.%20Levantamento%20de%20movimento%20e%20comportamento%20f%C3%ADsico%20-%20futsal.md)
-> - [`3. Síntese em uma única bola de futsal.md`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/docs/segunda-pesquisa-bolas/pesquisa-bolas/futsal/3.%20S%C3%ADntese%20em%20uma%20%C3%BAnica%20bola%20de%20futsal.md)
-> - [`4. Funções e variáveis para o motor de física -  futsal.md`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/docs/segunda-pesquisa-bolas/pesquisa-bolas/futsal/4.%20Fun%C3%A7%C3%B5es%20e%20vari%C3%A1veis%20para%20o%20motor%20de%20f%C3%ADsica%20-%20%20futsal.md)
-> - [`outros/2-futsal.md`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/docs/segunda-pesquisa-bolas/pesquisa-bolas/futsal/outros/2-futsal.md)
-> - [`outros/3-futsal (fisica).md`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/docs/segunda-pesquisa-bolas/pesquisa-bolas/futsal/outros/3-futsal%20(fisica).md)
+> - `docs/Pesquisas/pesquisas-estruturadas/pesquisa-bolas/futsal/Processo de pesquisa - futsal.md`
+> - `docs/Pesquisas/pesquisas-estruturadas/pesquisa-bolas/futsal/1. Levantamento de características estáticas - futsal.md`
+> - `docs/Pesquisas/pesquisas-estruturadas/pesquisa-bolas/futsal/2. Levantamento de movimento e comportamento físico - futsal.md`
+> - `docs/Pesquisas/pesquisas-estruturadas/pesquisa-bolas/futsal/3. Síntese em uma única bola de futsal.md`
+> - `docs/Pesquisas/pesquisas-estruturadas/pesquisa-bolas/futsal/4. Funções e variáveis para o motor de física -  futsal.md`
+> - `docs/Pesquisas/pesquisas-estruturadas/pesquisa-bolas/futsal/outros/2-futsal.md`
+> - `docs/Pesquisas/pesquisas-estruturadas/pesquisa-bolas/futsal/outros/3-futsal (fisica).md`
 
 ---
 

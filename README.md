@@ -167,9 +167,9 @@ Carrinho RC (`--carrinho`), desafio da falta (`--desafio`), cobrança de falta c
 ## 6. Onde Editar os Valores Definitivos no Código
 
 Depois de encontrar no teclado (`F1..F6`) o comportamento idêntico aos vídeos:
-- **[`crates/nucleo_bolas/src/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/crates/nucleo_bolas/src/profile.rs):** Contém as constantes e tabelas `CANONICAL_FOOTBALL`, `CANONICAL_FUTSAL`, `CANONICAL_BASKETBALL`, `CANONICAL_TABLE_TENNIS`, `CANONICAL_GOLF`, `CANONICAL_TENNIS`, `CANONICAL_VOLLEYBALL`, `CANONICAL_BASEBALL`, `CANONICAL_SUPERBALL`, `CANONICAL_LOTTERY_DRAW`, e as respectivas LUTs de COR e arrasto.
-- **[`crates/nucleo_bolas/src/solver.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/crates/nucleo_bolas/src/solver.rs):** Contém todas as equações de aerodinâmica (`evaluate_aerodynamics`), colisão oblíqua e impulso (`resolve_oblique_impact`), contato contínuo viscoelástico (`resolve_continuous_contact`) e rolamento (`step_ground_rolling_and_sleep`).
-- **[`crates/nucleo_bolas/src/interactor.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/crates/nucleo_bolas/src/interactor.rs):** Contém as propriedades de interação de Adulto/Criança, partes do pé, raquete e taco.
+- **`crates/nucleo_bolas/src/profile.rs`:** Contém as constantes e tabelas `CANONICAL_FOOTBALL`, `CANONICAL_FUTSAL`, `CANONICAL_BASKETBALL`, `CANONICAL_TABLE_TENNIS`, `CANONICAL_GOLF`, `CANONICAL_TENNIS`, `CANONICAL_VOLLEYBALL`, `CANONICAL_BASEBALL`, `CANONICAL_SUPERBALL`, `CANONICAL_LOTTERY_DRAW`, e as respectivas LUTs de COR e arrasto.
+- **`crates/nucleo_bolas/src/solver.rs`:** Contém todas as equações de aerodinâmica (`evaluate_aerodynamics`), colisão oblíqua e impulso (`resolve_oblique_impact`), contato contínuo viscoelástico (`resolve_continuous_contact`) e rolamento (`step_ground_rolling_and_sleep`).
+- **`crates/nucleo_bolas/src/interactor.rs`:** Contém as propriedades de interação de Adulto/Criança, partes do pé, raquete e taco.
 - **`crates/nucleo_bolas/src/ball_contact.rs` e `crates/nucleo_bolas/src/scene.rs`:** Contêm a lei de contato entre bolas (`PairSpring`, `tangential_spring_force`, `rolling_and_pivot_torque`) e o passo de cena com ilhas e repouso por grupo (`BallScene`). As constantes da mola tangencial ficam no topo de `ball_contact.rs`.
 
 ---
@@ -187,7 +187,7 @@ cargo run -- --benchmark
 # ou: cargo run -- --calibrate / --headless / --ai-eval
 ```
 - **Saída no Terminal:** Tabela resumida com todos os 8 critérios (Status, Medido, Alvo, Tolerância, Erro % e Sugestões de Calibração).
-- **Arquivo JSON Gerado:** [`telemetry/ai_calibration_report.json`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/telemetry/ai_calibration_report.json) pronto para consumo de LLMs ou algoritmos de otimização (Nelder-Mead, Algoritmos Genéticos, Gradiente).
+- **Arquivo JSON Gerado:** `telemetry/ai_calibration_report.json` pronto para consumo de LLMs ou algoritmos de otimização (Nelder-Mead, Algoritmos Genéticos, Gradiente).
 
 ### B) Logs Estruturados no Terminal (`stdout`)
 Durante a simulação interativa (`cargo run`), o motor emite eventos telemetricos em tempo real com prefixos padronizados para fácil captura via script:
