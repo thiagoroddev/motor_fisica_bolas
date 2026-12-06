@@ -2478,8 +2478,11 @@ mod tests {
     #[test]
     fn sorteio_rampa_suave_e_velocidade_lenta_calibrada() {
         let config = carregar_config();
-        assert!((config.roda_de_pas.rpm_lento - 10.125).abs() < 1e-9);
-        assert!((config.agitador.rpm_lento - 10.125).abs() < 1e-9);
+        // Lento a 27 rpm, perto da metade dos 57 da rotação normal (pedido do mantenedor, TASK-RF-053).
+        assert!((config.roda_de_pas.rpm_lento - 27.0).abs() < 1e-9);
+        assert!((config.agitador.rpm_lento - 27.0).abs() < 1e-9);
+        // A catraca aberta segura a bola 2 s antes de fechar e soltá-la no corredor.
+        assert!((config.ciclo.espera_da_catraca_s - 2.0).abs() < 1e-9);
         let mut g = Globe::vazio(config, 1);
         let dt = g.config.passo_s();
         // Transição de mistura = 1 -> 0: nos extremos a variação de RPM é muito menor que no meio.
@@ -2490,7 +2493,7 @@ mod tests {
             amostras.push(g.rpm_atual_roda());
         }
         assert!((amostras[0] - 57.0).abs() < 1e-6);
-        assert!((amostras[10] - 10.125).abs() < 1e-6);
+        assert!((amostras[10] - 27.0).abs() < 1e-6);
         let delta_inicio = (amostras[0] - amostras[1]).abs();
         let delta_meio = (amostras[4] - amostras[5]).abs();
         let delta_fim = (amostras[9] - amostras[10]).abs();

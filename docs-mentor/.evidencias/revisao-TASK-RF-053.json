@@ -1,0 +1,4 @@
+{
+  "escopo_examinado": "Valores ciclo.espera_da_catraca_s, roda_de_pas.rpm_lento e agitador.rpm_lento e o texto de origem do ciclo em assets/sorteio/globo_stresa.json; teste sorteio_rampa_suave_e_velocidade_lenta_calibrada em src/physics/globe.rs.",
+  "achados": []
+}

@@ -1,0 +1,238 @@
+{
+  "id": "TASK-RF-053",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Catraca segura a bola 2 s antes de soltar e rotacao lenta dos rotores em 27 rpm (normal 57)",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "P"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": "Ajuste de calibracao do ciclo do sorteio pedido pelo mantenedor; nenhum requisito do catalogo fixa esses tempos.",
+  "criada_em": "06/12/26 02:41",
+  "iniciada_em": "06/12/26 02:41",
+  "commit_base": "3770eaac19bf94c6024522fdc4ed21fd76e8c560",
+  "concluida_em": "06/12/26 02:57",
+  "plano": {
+    "muda": [
+      "assets/sorteio/globo_stresa.json - ciclo.espera_da_catraca_s 0,5 -> 2,0; roda_de_pas.rpm_lento e agitador.rpm_lento 10,125 -> 27; textos de origem atualizados",
+      "src/physics/globe.rs - teste sorteio_rampa_suave_e_velocidade_lenta_calibrada passa a cobrar 27 rpm na rotacao lenta",
+      "src/physics/sorteio.rs - teste da catraca cobra a espera de 2 s do JSON",
+      "assets/sorteio/* - tolera backups .blend/.glb locais nao rastreados do mantenedor (precedente TASK-RF-045)"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "A rotacao lenta dos dois rotores e 27 rpm (normal 57).",
+        "teste": "src/physics/globe.rs > sorteio_rampa_suave_e_velocidade_lenta_calibrada"
+      },
+      {
+        "texto": "A catraca aberta segura a bola 2 s antes de fechar e soltar.",
+        "teste": "src/physics/sorteio.rs > testes do ciclo"
+      },
+      {
+        "texto": "Sorteios completos continuam fechando 6 bolas, sem captura dupla, com intervalo entre capturas dentro da faixa.",
+        "teste": "task gates (suite inteira)"
+      }
+    ],
+    "impacto": "Tempos do ciclo do modo --sorteio: fase lenta mais curta no tempo e retencao maior na catraca.",
+    "riscos": [
+      "Com 27 rpm a fase lenta dura menos: a captura pode falhar mais vezes. Com 2 s de catraca aberta, as pas giram ~324 graus no lento: risco de segunda bola. Os sorteios completos da suite cobrem."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram dois tempos do ciclo; proponho mudar dois valores no JSON e os testes que os fixam.",
+    "pedido_original": "faça a catraca demorar 2 segundos para soltar a bola. e o rpm da velocidade lenta do motor está em 10, coloque em 27, pq o normal é 57, pra 10 é muita diferença",
+    "solucao_sugerida": "espera da catraca 2 s; rpm lento 27.",
+    "problema_canonico": "Calibracao de parametros do ciclo (fonte unica no JSON).",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar.",
+      "o_que_preocupa": "Interacao entre fase lenta mais rapida e retencao longa na catraca.",
+      "o_que_existe_pronto_80_porcento": "Os dois valores ja sao parametros do globo_stresa.json."
+    },
+    "alternativas_profissionais": [
+      {
+        "pratica": "Mudar os valores no JSON (escolhida)",
+        "pegaria_o_caso": "Sim.",
+        "custo": "Dois numeros e testes."
+      },
+      {
+        "pratica": "Deixar os tempos como opcao do jogador (tecla ou painel) em vez de mudar o padrao",
+        "pegaria_o_caso": "Sim, mas o mantenedor quer o padrao novo; a opcao seria interface a mais sem pedido.",
+        "custo": "Estado, UI e atalho novos."
+      }
+    ],
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "manual",
+      "porque_nao_automatizado": "Ritmo do sorteio so humano avalia; a suite cobre que ele fecha.",
+      "roteiro": "Rodar --sorteio e ver a fase lenta a 27 rpm no HUD e a bola parada 2 s na catraca.",
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null
+  },
+  "gates": {
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": "06/12/26 02:42",
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 253 tests\ntest biomecanica::flight::tests::aerodinamica_aplica_arrasto_e_magnus_com_decaimento ... ok\ntest biomecanica::flight::tests::reinicio_restaura_rig_e_voo_aerodinamico ... ok\n... [254 linhas omitidas] ...\n   Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `test` profile [optimized + debuginfo] target(s) in 22.11s\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-56aa61a639e0794f)",
+      "executado_em": "06/12/26 02:44",
+      "commit_execucao": "3770eaac19bf94c6024522fdc4ed21fd76e8c560",
+      "arvore_hash": "be726703c2956ce81a608fc585d67f7e6de3c957",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-053-testes-1796535849225.log",
+      "chave_cache": "acf785e357071a73b35c4c3bb5d5cab81e7dd5e68beca67deb62b6da89755b2c",
+      "digest_insumos": "be726703c2956ce81a608fc585d67f7e6de3c957",
+      "vermelho_dispensado": null
+    },
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 11.56s",
+      "executado_em": "06/12/26 02:43",
+      "commit_execucao": "3770eaac19bf94c6024522fdc4ed21fd76e8c560",
+      "arvore_hash": "be726703c2956ce81a608fc585d67f7e6de3c957",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-053-tipos-1796535790731.log",
+      "chave_cache": "d1f6a8f9fd1ff045664aa6b24138cd1a6c46e193002141611d08297eff45247f",
+      "digest_insumos": "be726703c2956ce81a608fc585d67f7e6de3c957",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 2.26s",
+      "executado_em": "06/12/26 02:43",
+      "commit_execucao": "3770eaac19bf94c6024522fdc4ed21fd76e8c560",
+      "arvore_hash": "be726703c2956ce81a608fc585d67f7e6de3c957",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-053-lint-1796535795342.log",
+      "chave_cache": "32adfad3d2cdcfdbccc9230dc8af7de2e1f5582788ec97c688d15b70f36ed41f",
+      "digest_insumos": "be726703c2956ce81a608fc585d67f7e6de3c957",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 28.32s",
+      "executado_em": "06/12/26 02:44",
+      "commit_execucao": "3770eaac19bf94c6024522fdc4ed21fd76e8c560",
+      "arvore_hash": "be726703c2956ce81a608fc585d67f7e6de3c957",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-053-build-1796535880000.log",
+      "chave_cache": "56fb23906c3e50c88e67ce757a01da0a635984e8ce356319c7316a0d008a9725",
+      "digest_insumos": "be726703c2956ce81a608fc585d67f7e6de3c957",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor rodou o --sorteio com a catraca segurando a bola 2 s e a fase lenta a 27 rpm, e validou em 06/12/26.",
+      "executado_em": "06/12/26 02:57",
+      "commit_execucao": "3770eaac19bf94c6024522fdc4ed21fd76e8c560",
+      "arvore_hash": "be726703c2956ce81a608fc585d67f7e6de3c957",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "06/12/26 02:57",
+  "validacao_motivo": "Mantenedor rodou o --sorteio com a catraca segurando a bola 2 s e a fase lenta a 27 rpm, e validou em 06/12/26.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-06--02h57--TASK-RF-053--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "06/12/26 02:57",
+    "commit_base": "3770eaac19bf94c6024522fdc4ed21fd76e8c560",
+    "digest_do_codigo": "e3b916ae781847fc38fd149d34ce4e4375d270efccfbe90ab9be7aeecb2c41e5",
+    "duracao_ms": 1577,
+    "linhas_adicionadas": 237313,
+    "arquivos": [
+      "assets/sorteio/banheira-bola-catraca.blend",
+      "assets/sorteio/banheira-bola-catraca.blend1",
+      "assets/sorteio/banheira-bola-catraca.glb",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-2.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-3.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-4.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-5.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-6.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-7.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-8.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06.blend",
+      "assets/sorteio/globo_stresa.blend",
+      "assets/sorteio/globo_stresa.blend1",
+      "assets/sorteio/globo_stresa.json",
+      "assets/sorteio/globo_stresa2.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.2.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.2.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.3.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.3.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.4.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.4.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.5.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.5.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.6.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.6.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.glb",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.8-atual.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.8.1-atual.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.blend",
+      "src/physics/globe.rs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:port-oop-to-bevy-ecs",
+      "padrao:rust",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Valores ciclo.espera_da_catraca_s, roda_de_pas.rpm_lento e agitador.rpm_lento e o texto de origem do ciclo em assets/sorteio/globo_stresa.json; teste sorteio_rampa_suave_e_velocidade_lenta_calibrada em src/physics/globe.rs.",
+    "achados": []
+  }
+}
