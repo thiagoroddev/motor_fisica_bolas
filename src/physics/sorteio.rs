@@ -204,6 +204,17 @@ impl CicloSorteio {
     }
 
     /// O início já foi pedido (tecla ou modo automático), mesmo que a espera inicial ainda corra.
+    /// A última bola sorteada que já está na catraca há pelo menos `segundos` (TASK-RF-054: a TV da mesa
+    /// mostra o número em 2D quando a câmera está desligada).
+    pub fn sorteada_ha_pelo_menos(&self, segundos: f64) -> Option<usize> {
+        self.sorteadas
+            .iter()
+            .zip(&self.instantes_das_capturas)
+            .rev()
+            .find(|(_, instante)| self.tempo - **instante >= segundos)
+            .map(|(bola, _)| *bola)
+    }
+
     pub fn iniciado(&self) -> bool {
         self.iniciar
     }
@@ -414,6 +425,18 @@ impl CicloSorteio {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sorteada_aparece_depois_do_tempo_na_catraca() {
+        let mut ciclo = CicloSorteio::novo(config(), true);
+        assert_eq!(ciclo.sorteada_ha_pelo_menos(1.0), None);
+        ciclo.sorteadas = vec![12, 7];
+        ciclo.instantes_das_capturas = vec![5.0, 14.0];
+        ciclo.tempo = 14.5;
+        assert_eq!(ciclo.sorteada_ha_pelo_menos(1.0), Some(12), "a 7 ainda não fez 1 s na catraca");
+        ciclo.tempo = 15.0;
+        assert_eq!(ciclo.sorteada_ha_pelo_menos(1.0), Some(7));
+    }
 
     fn config() -> CicloConfig {
         CicloConfig {

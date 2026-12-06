@@ -30,7 +30,7 @@ import sys
 
 import bmesh
 import bpy
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Quaternion, Vector
 
 RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 SORTEIO = os.path.join(RAIZ, "assets", "sorteio")
@@ -1157,6 +1157,30 @@ def assentar_bracos_na_carcaca():
     bpy.data.meshes.remove(malha)
 
 
+def remover_coluna_central():
+    """Tira de `motor_externo` a coluna quadrada que subia da mesa atravessando o motor (TASK-RF-054).
+
+    A carcaça superior fica nos dois braços curvos; a coluna era redundante e cortava o motor elétrico.
+    """
+    motor = bpy.data.objects["motor_externo"]
+    mw = motor.matrix_world
+    nomes = [m.name if m else "" for m in motor.data.materials]
+    bm = bmesh.new()
+    bm.from_mesh(motor.data)
+
+    def na_coluna(v):
+        co = mw @ v.co
+        return abs(co.x) <= 0.0265 and 0.4195 <= co.y <= 0.4605 and 0.692 <= co.z <= 1.266
+
+    coluna = [f for f in bm.faces if nomes[f.material_index] == "estrutura" and all(na_coluna(v) for v in f.verts)]
+    bmesh.ops.delete(bm, geom=coluna, context="FACES")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    bm.to_mesh(motor.data)
+    bm.free()
+    motor.data.update()
+    print(f"[TASK-RF-054] coluna central removida ({len(coluna)} faces)")
+
+
 # Correia em V (TASK-RF-052): substitui as duas tiras retas do modelo por um laço fechado.
 RAIO_POLIA_SUPERIOR = 0.042
 RAIO_POLIA_INFERIOR = 0.032
@@ -1262,6 +1286,7 @@ def detalhar_motor():
         bpy.data.objects.remove(o, do_unlink=True)
     colecao = bpy.data.objects["motor_externo"].users_collection[0]
     assentar_bracos_na_carcaca()
+    remover_coluna_central()
     _material_detalhe_motor("motor_borracha", (0.025, 0.027, 0.03), 0.0, 0.62)
     _material_detalhe_motor("motor_plaqueta", (0.08, 0.10, 0.16), 0.55, 0.35)
     mats = ("estrutura", "aluminio", "aco", "motor_borracha", "motor_plaqueta")
@@ -1321,8 +1346,7 @@ def detalhar_motor():
             continue
         a = math.radians(graus)
         r = 0.0508
-        # A coluna do suporte atravessa o topo do motor em y=0,42..0,46: as aletas de cima param nela.
-        trechos = [(0.341, 0.415), (0.465, 0.539)] if 60.0 <= graus <= 120.0 else [(0.341, 0.539)]
+        trechos = [(0.341, 0.539)]
         for y0, y1 in trechos:
             inf.caixa("aluminio", (xi + r * math.cos(a), (y0 + y1) * 0.5, zi + r * math.sin(a)),
                       (0.0076, y1 - y0, 0.0022), rot_y_graus=-graus)
@@ -1358,7 +1382,7 @@ def detalhar_motor():
     inf.caixa("motor_plaqueta", (xi + 0.0503, 0.415, zi + 0.002), (0.0004, 0.036, 0.011))
     for dy in (-0.0195, 0.0195):
         inf.cilindro("aco", 0.0012, (xi + 0.0500, 0.415 + dy, zi), (xi + 0.0510, 0.415 + dy, zi), segmentos=8)
-    # Olhal de içamento atrás da coluna
+    # Olhal de içamento no topo, atrás da caixa de ligação
     inf.cilindro("aco", 0.0030, (xi, 0.500, zi + 0.050), (xi, 0.500, zi + 0.062), segmentos=10)
     inf.anel_vertical("aco", (xi, 0.500, zi + 0.0705), 0.0075, 0.0030)
     # Flanges da polia (r=32 mm de y=0,560 a 0,572), mais altas que a correia em V
@@ -1373,9 +1397,11 @@ def detalhar_motor():
         (xi - 0.025, 0.380, z_cabo), (xi - 0.042, 0.380, z_cabo - 0.004),
         (xi - 0.060, 0.372, 0.760), (xi - 0.062, 0.360, 0.721),
     ], 0.0028, borracha, colecao)
+    # Sem a coluna central (TASK-RF-054), o cabo do sensor desce pelas costas do braço direito até a mesa.
     _cabo_detalhe_motor(PREFIXO_DETALHE_MOTOR + "cabo_sensor", [
-        (xs, 0.446, z_topo + 0.007), (xs + 0.030, 0.468, zs + 0.050), (xs + 0.047, 0.472, zs),
-        (0.035, 0.455, 1.200), (0.029, 0.450, 1.100), (0.029, 0.450, z_base_cx + 0.004),
+        (xs, 0.446, z_topo + 0.007), (xs + 0.030, 0.452, zs + 0.050), (xs + 0.066, 0.446, zs),
+        (0.100, 0.442, 1.200), (0.165, 0.442, 1.100), (0.196, 0.442, 1.000), (0.196, 0.442, 0.800),
+        (0.205, 0.452, 0.715), (0.240, 0.470, 0.6955),
     ], 0.0020, borracha, colecao)
 
     trocar_correias(colecao)
@@ -1906,14 +1932,14 @@ def refazer_mesa():
 
 
 def adicionar_mini_camera_mesa():
-    """Mini câmera moderna num gimbal de dois eixos sobre o tampo da mesa (`cam_mesa_*`).
+    """Mini câmera moderna num gimbal de dois eixos presa no aro da boca do globo (`cam_mesa_*`).
 
     Vive dentro de `globo_stresa_th.glb` para que cada instância no modo multi-globo (1..6) tenha a sua.
-    Três partes (TASK-RF-052, no lugar da câmera em caixa da TASK-RF-039):
-    - base fixa: disco com borracha, coluna e motor de giro;
-    - `cam_mesa_garfo`: garfo em U que o Rust gira só em torno da vertical (eixo de giro);
-    - `cam_mesa_cabeca`: corpo arredondado com lente, pivô no eixo de inclinação; o Rust aponta para o alvo.
-    Os dois nós móveis têm a frente em +Y local, que vira -Z no glTF (convenção de `looking_at` no Bevy).
+    Partes (TASK-RF-052; TASK-RF-054 tirou a câmera da mesa e a prendeu no aro, fixa, apontada para a catraca):
+    - suporte fixo: abraçadeira no aro, cantoneira, plataforma e motor de giro;
+    - `cam_mesa_garfo`: garfo em U, girado só em torno da vertical na direção da catraca;
+    - `cam_mesa_cabeca`: corpo arredondado com lente, pivô no eixo de inclinação, apontado para a catraca.
+    A câmera de vídeo do jogo usa o mesmo pivô e o mesmo alvo (`PIVO_CAMERA_MESA`, `ALVO_CATRACA_PIP`).
     """
     def criar_mat(nome, cor_rgb, metallic=0.0, roughness=0.35, coat=0.0, coat_roughness=0.1, emissive=None, emission_strength=0.0):
         mat = bpy.data.materials.new(name=nome)
@@ -1941,29 +1967,33 @@ def adicionar_mini_camera_mesa():
     colecao = bpy.context.scene.collection
 
     # Coordenadas em Z-up do Blender (X_bl = X_jogo, Y_bl = -Z_jogo, Z_bl = Y_jogo)
-    z_mesa = 0.6930
-    cam_x = 0.235
-    cam_y_bl = -0.300
-    cam_z_bl = z_mesa + 0.072  # 0,765 m: eixo de inclinação (`PIVO_CAMERA_MESA` no Rust)
-    z_giro = 0.739  # topo do motor de giro, origem do garfo
-    alvo_calha_bl = Vector((0.001, -0.300, 0.736))
+    # Câmera pendurada embaixo do aro da boca (r=0,289 a 0,314 m, y=-0,286 a -0,270), de cabeça para baixo, sem
+    # nada apoiando por baixo, olhando para trás e para baixo, para a catraca. Menor que a da mesa (70%).
+    escala = 0.70
+    alvo_catraca_bl = Vector((0.001, -0.055, 0.905))  # `ALVO_CATRACA_PIP` = (0,001; 0,905; 0,055) no jogo
+    r_aro, y_aro = 0.3017, -0.2782
+    z_abracadeira = CENTRO_GLOBO_BL.z - r_aro
+    z_haste = z_abracadeira - 0.017  # base da abraçadeira
+    z_giro = z_haste - 0.012 - 0.008 - 0.0014  # haste, motor de giro invertido e tampa: origem do garfo
+    h = 0.026  # comprimento dos braços do garfo, em medida de modelo (antes da escala)
+    cam_x, cam_y_bl, cam_z_bl = 0.0, y_aro, z_giro - h * escala  # `PIVO_CAMERA_MESA` no Rust
     pos_cam_bl = Vector((cam_x, cam_y_bl, cam_z_bl))
-    dir_cam = (alvo_calha_bl - pos_cam_bl).normalized()
+    dir_cam = (alvo_catraca_bl - pos_cam_bl).normalized()
     dir_horizontal = Vector((dir_cam.x, dir_cam.y, 0.0)).normalized()
 
-    # --- Base fixa: disco chanfrado com anel de borracha, coluna e motor de giro
-    base = _MalhaDetalhe(mats)
-    base.cilindro("cam_mesa_borracha", 0.0285, (cam_x, cam_y_bl, z_mesa), (cam_x, cam_y_bl, z_mesa + 0.0015), segmentos=40)
-    base.cilindro("cam_mesa_corpo_mat", 0.0280, (cam_x, cam_y_bl, z_mesa + 0.0015), (cam_x, cam_y_bl, z_mesa + 0.0055), segmentos=40)
-    base.cilindro("cam_mesa_corpo_mat", 0.0260, (cam_x, cam_y_bl, z_mesa + 0.0055), (cam_x, cam_y_bl, z_mesa + 0.0075), segmentos=40)
-    base.cilindro("cam_mesa_metal", 0.0075, (cam_x, cam_y_bl, z_mesa + 0.0075), (cam_x, cam_y_bl, 0.725), segmentos=20)
-    base.cilindro("cam_mesa_corpo_mat", 0.0165, (cam_x, cam_y_bl, 0.725), (cam_x, cam_y_bl, z_giro - 0.002), segmentos=32)
-    base.cilindro("cam_mesa_metal", 0.0168, (cam_x, cam_y_bl, z_giro - 0.002), (cam_x, cam_y_bl, z_giro), segmentos=32)
-    base.criar_objeto("cam_mesa_base", colecao)
+    # --- Suporte fixo: abraçadeira no ponto mais baixo do aro, haste curta e motor de giro pendurado
+    suporte = _MalhaDetalhe(mats)
+    suporte.caixa("cam_mesa_metal", (cam_x, y_aro, z_abracadeira), (0.022, 0.026, 0.034), chanfro=0.0015, segmentos_chanfro=2)
+    for dx in (-0.006, 0.006):
+        suporte.cilindro("cam_mesa_metal", 0.0022, (cam_x + dx, y_aro - 0.013, z_abracadeira + 0.008),
+                         (cam_x + dx, y_aro - 0.0155, z_abracadeira + 0.008), segmentos=6)
+    suporte.cilindro("cam_mesa_metal", 0.0045, (cam_x, y_aro, z_haste), (cam_x, y_aro, z_haste - 0.012), segmentos=16)
+    suporte.cilindro("cam_mesa_corpo_mat", 0.0116, (cam_x, y_aro, z_haste - 0.012), (cam_x, y_aro, z_haste - 0.020), segmentos=28)
+    suporte.cilindro("cam_mesa_metal", 0.0118, (cam_x, y_aro, z_haste - 0.020), (cam_x, y_aro, z_giro), segmentos=28)
+    suporte.criar_objeto("cam_mesa_base", colecao)
 
-    # --- Garfo (gira só na vertical): placa de baixo e dois braços até o eixo de inclinação
+    # --- Garfo: placa e dois braços até o eixo de inclinação; pendurado, fica de cabeça para baixo
     garfo = _MalhaDetalhe(mats)
-    h = cam_z_bl - z_giro  # altura do eixo de inclinação acima da origem do garfo
     garfo.caixa("cam_mesa_corpo_mat", (0.0, 0.0, 0.0035), (0.058, 0.022, 0.007), chanfro=0.002, segmentos_chanfro=2)
     for lado in (-1.0, 1.0):
         garfo.caixa("cam_mesa_corpo_mat", (lado * 0.0260, 0.0, h * 0.5), (0.005, 0.018, h), chanfro=0.0015, segmentos_chanfro=2)
@@ -1974,7 +2004,8 @@ def adicionar_mini_camera_mesa():
     obj_garfo = garfo.criar_objeto("cam_mesa_garfo", colecao)
     obj_garfo.location = (cam_x, cam_y_bl, z_giro)
     obj_garfo.rotation_mode = "QUATERNION"
-    obj_garfo.rotation_quaternion = dir_horizontal.to_track_quat("Y", "Z")
+    obj_garfo.rotation_quaternion = dir_horizontal.to_track_quat("Y", "Z") @ Quaternion((0.0, 1.0, 0.0), math.pi)
+    obj_garfo.scale = (escala, escala, escala)
 
     # --- Cabeça (aponta para o alvo): corpo arredondado, lente com anel de foco, vidro, tally e respiros
     cabeca = _MalhaDetalhe(mats)
@@ -1993,7 +2024,8 @@ def adicionar_mini_camera_mesa():
     obj_cabeca.location = pos_cam_bl
     obj_cabeca.rotation_mode = "QUATERNION"
     obj_cabeca.rotation_quaternion = dir_cam.to_track_quat("Y", "Z")
-    print("[TASK-RF-052] mini câmera em gimbal (`cam_mesa_garfo` + `cam_mesa_cabeca`) incorporada ao globo")
+    obj_cabeca.scale = (escala, escala, escala)
+    print(f"[TASK-RF-054] mini câmera pendurada no aro da boca, pivô em {tuple(round(c, 4) for c in pos_cam_bl)}")
 
 
 def adicionar_tv_frontal_mesa():

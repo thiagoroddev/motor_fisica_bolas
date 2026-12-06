@@ -1221,12 +1221,10 @@ pub fn run() {
                 interagir_botao_musica_topo.after(teclas),
                 atualizar_localidade_e_pilula_topo.after(teclas),
                 atualizar_hud_desempenho.after(teclas).after(atualizar_metricas_frame),
-                placar_tv::marcar_cabeca_camera_mesa,
                 placar_tv::marcar_telas_tv_mesa,
                 placar_tv::atualizar_barra_placar_tv.after(teclas),
                 placar_tv::atualizar_monitor_pip_tv
                     .after(placar_tv::atualizar_barra_placar_tv)
-                    .after(placar_tv::marcar_cabeca_camera_mesa)
                     .after(placar_tv::marcar_telas_tv_mesa),
                 audio_sorteio::atualizar_audio_sorteio.after(teclas),
                 capturar_e_sair,
@@ -1265,12 +1263,10 @@ pub fn run() {
         .add_systems(
             Update,
             (
-                multi_globo::marcar_podio_escalavel,
                 multi_globo::interagir_ui_multi_globo.after(teclas),
                 sincronizar_cena_multi_globo
                     .after(teclas)
-                    .after(multi_globo::interagir_ui_multi_globo)
-                    .after(multi_globo::marcar_podio_escalavel),
+                    .after(multi_globo::interagir_ui_multi_globo),
                 multi_globo::atualizar_barra_e_cards_multi_globo
                     .after(teclas)
                     .after(multi_globo::interagir_ui_multi_globo)
@@ -1721,9 +1717,8 @@ fn sincronizar_cena_multi_globo(
     mut estado: ResMut<EstadoSorteio>,
     mut config_grafica: ResMut<graficos_ui::ConfigGrafica>,
     recursos: Option<Res<RecursosVisuaisGlobo>>,
-    mut q_raizes: Query<(Entity, &multi_globo::RaizGlobo3d, &mut Transform), (Without<multi_globo::PodioEstudioEscalavel>, Without<OrbitaGlobo>)>,
+    mut q_raizes: Query<(Entity, &multi_globo::RaizGlobo3d, &mut Transform), Without<OrbitaGlobo>>,
     q_bolas: Query<(Entity, &BolaVisual)>,
-    mut q_podio: Query<&mut Transform, (With<multi_globo::PodioEstudioEscalavel>, Without<multi_globo::RaizGlobo3d>, Without<OrbitaGlobo>)>,
     mut q_cam: Query<(&mut OrbitaGlobo, &mut Projection), With<graficos_ui::CameraPrincipalSorteio>>,
 ) {
     let Some(recursos) = recursos else {
@@ -1758,13 +1753,7 @@ fn sincronizar_cena_multi_globo(
         config_grafica.sujo = true;
     }
 
-    // 2. Alonga suavemente o pódio do estúdio em X para apoiar todos os 1..6 globos sem flutuar
-    let sx = multi_globo::escala_x_podio(n);
-    for mut tf in &mut q_podio {
-        tf.scale.x = sx;
-    }
-
-    // 3. Reenquadra câmera e FOV automaticamente quando a quantidade de globos muda
+    // 2. Reenquadra câmera e FOV automaticamente quando a quantidade de globos muda
     if estado.reframe_pendente {
         estado.reframe_pendente = false;
         let (alvo, yaw, pitch, distancia) = multi_globo::enquadramento_camera_para_globos(n);

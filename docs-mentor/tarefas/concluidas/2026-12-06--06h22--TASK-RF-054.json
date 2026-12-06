@@ -1,0 +1,309 @@
+{
+  "id": "TASK-RF-054",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Sem a coluna do motor, palco fixo para 7 mesas, camera pendurada no aro mirando a catraca, TV com o numero certo e luzes de show so com os feixes",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "M"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": "Acabamento visual do globo e do estudio pedido pelo mantenedor; nenhum requisito do catalogo cobre.",
+  "criada_em": "06/12/26 03:05",
+  "iniciada_em": "06/12/26 03:07",
+  "commit_base": "672c7c7e82388670d94077c4ef93c6ec8a6d6841",
+  "concluida_em": "06/12/26 06:22",
+  "plano": {
+    "muda": [
+      "ferramentas/blender/preparar_globo_th.py - remover_coluna_central(): tira de motor_externo a coluna quadrada que subia da mesa atravessando o motor; cabo do sensor passa a descer pelas costas do braco direito; aletas de cima do motor sem o recorte da coluna",
+      "ferramentas/blender/gerar_estudio_tv.py - palco em 2 degraus com contorno de estadio de tamanho fixo para 7 mesas (frisos e LEDs seguindo o contorno), no lugar do podio circular esticado",
+      "src/sorteio/mod.rs e src/sorteio/multi_globo.rs - sai o alongamento do podio em X (escala_x_podio, PodioEstudioEscalavel, marcar_podio_escalavel); teste palco_do_estudio_comporta_7_mesas le o GLB",
+      "assets/sorteio/globo_stresa_th.glb e assets/sorteio/estudio_tv.glb - regenerados",
+      "assets/sorteio/* - tolera backups .blend/.glb locais nao rastreados do mantenedor (precedente TASK-RF-045)",
+      "src/sorteio/placar_tv.rs - PIVO_CAMERA_MESA em x=0,120 (teste contra o no do GLB); TVs e camera da mesa desligam em separado: modo_da_tv mostra a ultima bola em 2D com a camera desligada (teste)",
+      "src/sorteio/graficos_ui.rs - campo camera_mesa e botao 'Camera da mesa' no painel [G] (o botao das TVs vira 'TVs da mesa'); origem_do_feixe poe os SpotLights volumetricos na lente dos holofotes 1 e 8 (teste contra o GLB)",
+      "ferramentas/blender/gerar_estudio_tv.py - holofotes 1 e 8 apontam para onde vai o feixe",
+      "src/physics/sorteio.rs - CicloSorteio::sorteada_ha_pelo_menos (teste); src/sorteio/placar_tv.rs - sem camera, a TV mostra o numero 1 s depois de a bola cair na catraca; com camera, o 2D so volta quando a bola chega a caixa",
+      "src/sorteio/graficos_ui.rs - holofotes de show apagam junto com os feixes volumetricos (eram as manchas no chao)",
+      "ferramentas/blender/preparar_globo_th.py - camera menor (70%) pendurada embaixo do ponto mais baixo do aro da boca (abracadeira, haste e motor de giro invertido, garfo de cabeca para baixo), fixa, apontada para a catraca; sai o pe da mesa",
+      "src/sorteio/placar_tv.rs - PIVO_CAMERA_MESA embaixo do aro (0; 0,9367; 0,2782) e AVANCO_LENTE_PIP_M 0,050; sem rastreio da bola: a camera de video mira ALVO_CATRACA_PIP e a cabeca do gimbal nao se move (saem CabecaCameraMesa, GarfoCameraMesa, rotacao_do_garfo e marcar_cabeca_camera_mesa); com camera, a TV mostra ao vivo so com a bola dentro da catraca e passa ao numero em 2D quando ela sai; lente de 62 graus",
+      "src/sorteio/graficos_ui.rs - banhos coloridos (PointBanhoEsq/Dir) apagam junto com os feixes e ganham fonte pequena (reflexo no piso)",
+      "src/sorteio/placar_tv.rs - CORRECAO: a TV mostrava o indice da bola (0 a 59) no lugar do numero (01 a 60) nos caminhos novos (situacao_da_catraca, numero_ha_pelo_menos), com teste; a camera mostra a catraca de ~1 s antes de abrir ate 1 s depois de fechar (janela_da_catraca, com teste); lente de volta a 32 graus",
+      "src/sorteio/graficos_ui.rs - preenchimento neon sob o globo (PointNeonGlobo) so com feixes e neon ligados, fonte menor",
+      "src/sorteio/graficos_ui.rs - sai a luz esferica de teto (PointSoftboxTeto): o reflexo dela no piso virava um disco branco; preenchimento sob o globo mais suave com feixes ligados (2.500/1.200)",
+      "ALVO_CATRACA_PIP e o alvo da camera no script sobem de 0,865 para 0,905 m: a bola no bolso cabe inteira",
+      "src/sorteio/graficos_ui.rs - contraluz traseiro (SpotRim) com alcance de 3,9 m (antes 13): o eixo dele cai no piso polido na frente da mesa e o reflexo era a bola branca no chao; intensidade maior para compensar no globo"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "O motor eletrico nao e mais atravessado pela coluna central; o cabo do sensor desce pelo braco.",
+        "teste": "validacao manual: render e app"
+      },
+      {
+        "texto": "O palco do estudio tem tamanho fixo e apoia 7 mesas lado a lado.",
+        "teste": "src/sorteio/multi_globo.rs > palco_do_estudio_comporta_7_mesas"
+      },
+      {
+        "texto": "Nada no jogo estica o podio conforme a quantidade de globos.",
+        "teste": "revisao: sem escala_x_podio no codigo"
+      },
+      {
+        "texto": "Suite inteira verde.",
+        "teste": "task gates"
+      },
+      {
+        "texto": "Com a camera desligada e as TVs ligadas, as TVs mostram a ultima bola em 2D; com as TVs desligadas, apagam.",
+        "teste": "src/sorteio/placar_tv.rs > tv_mostra_bolas_em_2d_com_a_camera_desligada"
+      },
+      {
+        "texto": "Os feixes volumetricos nascem na lente dos holofotes, que apontam na direcao do feixe.",
+        "teste": "src/sorteio/graficos_ui.rs > feixe_volumetrico_sai_da_lente_do_holofote"
+      },
+      {
+        "texto": "Com a camera desligada, a TV mostra a bola sorteada 1 s depois de ela cair na catraca.",
+        "teste": "src/physics/sorteio.rs > sorteada_aparece_depois_do_tempo_na_catraca"
+      },
+      {
+        "texto": "Com os feixes desligados, nao sobram manchas de luz no chao.",
+        "teste": "validacao manual: app"
+      },
+      {
+        "texto": "A camera fica presa no aro da boca e a cabeca desenhada aponta para a catraca, como a camera de video.",
+        "teste": "src/sorteio/placar_tv.rs > cabeca_da_camera_aponta_para_a_catraca; pivo_da_camera_coincide_com_o_no_do_glb"
+      },
+      {
+        "texto": "Com a camera ligada, a TV mostra a catraca ao vivo enquanto a bola esta nela e o numero em 2D quando ela sai.",
+        "teste": "validacao manual: app"
+      },
+      {
+        "texto": "A TV mostra o numero da bola sorteada (01 a 60), nunca o indice interno.",
+        "teste": "src/sorteio/placar_tv.rs > tv_usa_o_numero_da_bola_e_nao_o_indice"
+      },
+      {
+        "texto": "A camera mostra a catraca de ~1 s antes de abrir ate 1 s depois de fechar.",
+        "teste": "src/sorteio/placar_tv.rs > camera_ve_a_catraca_de_antes_de_abrir_ate_depois_de_fechar"
+      },
+      {
+        "texto": "Com os feixes desligados nao sobra nenhuma bola de luz no chao.",
+        "teste": "captura do jogo (--captura) com a camera alta antes e depois; validacao manual"
+      }
+    ],
+    "impacto": "Visual do globo e do estudio; o Rust perde o alongamento do podio.",
+    "riscos": [
+      "Com 1 globo o palco fica comprido; aceito pelo mantenedor (tamanho fixo).",
+      "MAX_GLOBOS continua 6: o palco comporta 7 mesas, mas o 7o globo e trabalho do E3 do roteiro."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram tirar a coluna e um chao fixo para 7 mesas; proponho uma funcao no gerador do globo, a troca do podio no gerador do estudio e a remocao do codigo que o esticava.",
+    "pedido_original": "remova o suporte central que atravessa o motor, não precisa mais dele. E o chão do studio precisa comportar 7 mesas, eu reparei que as estrutura do chão muda, melhor deixar de um tamanho fixo, ou não precisa ter degraus | a camera da mesa, deixe mais perto do corredor, para ver a bola inteira quando ela cai na catraca. E permita que a camera seja desligada sem desligar as tv (mantendo botão de desliga pra tv), ai a tv continua mostrando as bolas sorteadas em 2D. o feixe de luz volumetrica não está saindo da lampada | mesmo com feixes desligados, no chão ainda fica essas luzes ... a bola sorteada na tv só aparece quando cai na caixa final, quando a camera está desligada, precisa aparecer quando der 1 segundo da bola na catraca ... a camera precisa ser mais alta, e com lente ampla | prende-la no aro frontal do globo apontada fixamente pra catraca, sem movimentar acompanhando, ai caindo a bola na tv ja mostra o 2D ... A luz no chao ainda permanece com os feixes desligados | coloca no jeito que eu desenhei, a camera pindurada, sem estar apoiada em nada abaixo dela, a camera pode diminuir de tamanho | ainda fica essa central e na mesa; volta a lente ao normal; a camera precisa mostrar a catraca 1 segundo antes de ela abrir e so cortar 1 segundo depois da catraca fechar; GRAVE: a tv esta mostrando numeros diferentes que nao foram sorteados | ainda tem uma luz branca, remova; a luz da mesa com feixes ligado esta muito forte, deixe suave; a camera precisa apontar um pouco mais pra cima | ainda ficou a bola de luz branca no chao ... eu desliguei todas as luzes, nao e pra ter nenhuma",
+    "solucao_sugerida": "Remover a coluna; chao de tamanho fixo ou sem degraus.",
+    "problema_canonico": "Geometria parametrizada pelo maior caso (pior caso fixo) em vez de escala nao uniforme em tempo de execucao.",
+    "discordancia": {
+      "o_que_faria_diferente": "Manter os degraus em tamanho fixo (formato estadio) em vez de tira-los: preserva a altura dos globos e o visual do palco.",
+      "o_que_preocupa": "Palco grande com 1 globo.",
+      "o_que_existe_pronto_80_porcento": "Gerador do estudio reproduzivel; nomes podio_* ja classificados para os materiais."
+    },
+    "alternativas_profissionais": [
+      {
+        "pratica": "Palco fixo em formato estadio para 7 mesas (escolhida)",
+        "pegaria_o_caso": "Sim, sem deformar aneis.",
+        "custo": "Duas funcoes no gerador."
+      },
+      {
+        "pratica": "Tirar os degraus e apoiar as mesas no piso",
+        "pegaria_o_caso": "Sim, mas baixa os globos 20 cm e mexe na camera e nas alturas.",
+        "custo": "Ajustes de altura em varios lugares."
+      },
+      {
+        "pratica": "Manter a escala dinamica com 9-slice (pontas sem deformar)",
+        "pegaria_o_caso": "Sim, mas o chao continuaria mudando.",
+        "custo": "Malha segmentada e codigo de escala."
+      }
+    ],
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "manual",
+      "porque_nao_automatizado": "Aparencia so humano confere; o tamanho do palco tem teste.",
+      "roteiro": "Rodar --sorteio com 1 e 6 globos e ver o palco igual; olhar o motor sem a coluna.",
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null
+  },
+  "gates": {
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": "06/12/26 05:31",
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 260 tests\ntest biomecanica::flight::tests::aerodinamica_aplica_arrasto_e_magnus_com_decaimento ... ok\ntest biomecanica::flight::tests::reinicio_restaura_rig_e_voo_aerodinamico ... ok\n... [261 linhas omitidas] ...\n   Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `test` profile [optimized + debuginfo] target(s) in 54.35s\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-56aa61a639e0794f)",
+      "executado_em": "06/12/26 05:55",
+      "commit_execucao": "672c7c7e82388670d94077c4ef93c6ec8a6d6841",
+      "arvore_hash": "57447890d687510448bc4f4860a9bdaa4d1bf138",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-054-testes-1796547325150.log",
+      "chave_cache": "5843fbbaf9e68846dfd65d1a414e695b54992fbeb42b6fe3c42a9bef6c46b6cc",
+      "digest_insumos": "57447890d687510448bc4f4860a9bdaa4d1bf138",
+      "vermelho_dispensado": null
+    },
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 3.48s",
+      "executado_em": "06/12/26 05:53",
+      "commit_execucao": "672c7c7e82388670d94077c4ef93c6ec8a6d6841",
+      "arvore_hash": "57447890d687510448bc4f4860a9bdaa4d1bf138",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-054-tipos-1796547230913.log",
+      "chave_cache": "1443381ef0dc9c82e0cb5ea649606cb05bf7708ddbe209dfd3c037f224112ea9",
+      "digest_insumos": "57447890d687510448bc4f4860a9bdaa4d1bf138",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 2.14s",
+      "executado_em": "06/12/26 05:53",
+      "commit_execucao": "672c7c7e82388670d94077c4ef93c6ec8a6d6841",
+      "arvore_hash": "57447890d687510448bc4f4860a9bdaa4d1bf138",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-054-lint-1796547235831.log",
+      "chave_cache": "f65f5c8ea39cad3f58cf1805b1d489694f66179e4238c9054200ffb8652a3b91",
+      "digest_insumos": "57447890d687510448bc4f4860a9bdaa4d1bf138",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 31.31s",
+      "executado_em": "06/12/26 05:55",
+      "commit_execucao": "672c7c7e82388670d94077c4ef93c6ec8a6d6841",
+      "arvore_hash": "57447890d687510448bc4f4860a9bdaa4d1bf138",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-054-build-1796547359547.log",
+      "chave_cache": "1848c34949d4abf19be139176fb47a6dc9a02fbe3255c69f04d68e856001e3e4",
+      "digest_insumos": "57447890d687510448bc4f4860a9bdaa4d1bf138",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor validou no jogo motor sem coluna, palco fixo, camera pendurada no aro com janela na catraca, TV com numero correto e chao sem luzes com feixes desligados, em 06/12/26.",
+      "executado_em": "06/12/26 06:22",
+      "commit_execucao": "672c7c7e82388670d94077c4ef93c6ec8a6d6841",
+      "arvore_hash": "57447890d687510448bc4f4860a9bdaa4d1bf138",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "06/12/26 06:22",
+  "validacao_motivo": "Mantenedor validou no jogo motor sem coluna, palco fixo, camera pendurada no aro com janela na catraca, TV com numero correto e chao sem luzes com feixes desligados, em 06/12/26.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-06--06h22--TASK-RF-054--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "06/12/26 06:22",
+    "commit_base": "672c7c7e82388670d94077c4ef93c6ec8a6d6841",
+    "digest_do_codigo": "45bfc4936d1d02a24b85de6efd9ea714b6a016738ad11b01870003fb5d558f99",
+    "duracao_ms": 2308,
+    "linhas_adicionadas": 314115,
+    "arquivos": [
+      "assets/sorteio/banheira-bola-catraca.blend",
+      "assets/sorteio/banheira-bola-catraca.blend1",
+      "assets/sorteio/banheira-bola-catraca.glb",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-10.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-11.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-12.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-13.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-14.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-2.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-3.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-4.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-5.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-6.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-7.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-8.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-9.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06.blend",
+      "assets/sorteio/globo_stresa.blend",
+      "assets/sorteio/globo_stresa.blend1",
+      "assets/sorteio/globo_stresa2.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.2.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.2.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.3.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.3.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.4.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.4.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.5.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.5.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.6.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.6.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.glb",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.8-atual.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.8.1-atual.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.blend",
+      "ferramentas/blender/gerar_estudio_tv.py",
+      "ferramentas/blender/preparar_globo_th.py",
+      "src/physics/sorteio.rs",
+      "src/sorteio/graficos_ui.rs",
+      "src/sorteio/mod.rs",
+      "src/sorteio/multi_globo.rs",
+      "src/sorteio/placar_tv.rs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:port-oop-to-bevy-ecs",
+      "padrao:rust",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "remover_coluna_central e camera pendurada no aro em ferramentas/blender/preparar_globo_th.py; palco em estadio e holofotes de show em ferramentas/blender/gerar_estudio_tv.py; janela_da_catraca, situacao_da_catraca, numero_ha_pelo_menos, modo_da_tv e pivo/mira fixos em src/sorteio/placar_tv.rs; sorteada_ha_pelo_menos em src/physics/sorteio.rs; camera_mesa, origem_do_feixe e luzes em src/sorteio/graficos_ui.rs; remocao do alongamento do podio em src/sorteio/mod.rs e multi_globo.rs; GLBs regenerados.",
+    "achados": []
+  }
+}

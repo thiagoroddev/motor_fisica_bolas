@@ -35,11 +35,14 @@ const TV_EXTRA_LARGURA: u32 = 320;
 const TV_EXTRA_ALTURA: u32 = 200;
 
 /// Pivô PTZ da cabeça articulada da mini câmera 3D sobre o tampo da mesa (`cam_mesa_cabeca`).
-pub(super) const PIVO_CAMERA_MESA: Vec3 = Vec3::new(0.235, 0.765, 0.300);
-/// Avanço da lente virtual da `CAM 2` à frente do pivô (1,5 cm além do vidro frontal de 5,6 cm).
-const AVANCO_LENTE_PIP_M: f32 = 0.072;
+/// Pendurada embaixo do ponto mais baixo do aro da boca do globo, apontada fixa para a catraca (TASK-RF-054; antes
+/// ficava sobre a mesa seguindo a bola). É a origem do nó `cam_mesa_cabeca` no `.glb`.
+pub(super) const PIVO_CAMERA_MESA: Vec3 = Vec3::new(0.0, 0.9367, 0.2782);
+/// Avanço da lente virtual da `CAM 2` à frente do pivô (a câmera pendurada no aro tem 70% do tamanho da antiga).
+const AVANCO_LENTE_PIP_M: f32 = 0.050;
 /// Alvo de espera/retorno da `CAM 2` (catraca sob o globo, pronta para a próxima bola cair).
-pub(super) const ALVO_CATRACA_PIP: Vec3 = Vec3::new(0.001, 0.865, 0.055);
+/// Mira um pouco acima do eixo da catraca (antes 0,865 m), para a bola no bolso caber inteira (TASK-RF-054).
+pub(super) const ALVO_CATRACA_PIP: Vec3 = Vec3::new(0.001, 0.905, 0.055);
 /// Alvo padrão da `CAM 2` (centro da bolinha parada no pino-trava da calha em V).
 pub(super) const ALVO_PADRAO_PIP: Vec3 = Vec3::new(0.001, 0.736, 0.300);
 
@@ -255,7 +258,7 @@ impl AnimacaoPlacarGlobo {
 /// Modo de exibição atual da tela 3D frontal de cada mesa (`tv_mesa_tela`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ModoTelaTv {
-    /// Câmeras TV desativadas no painel `[G]` -> tela escura apagada e câmera física imóvel.
+    /// TVs da mesa desativadas no painel `[G]` -> tela escura apagada.
     Desligada,
     /// Bola na catraca/calha ou preview `[V]` ativo -> vídeo 3D ao vivo (`RenderTarget::Image`).
     AoVivo,
@@ -263,6 +266,55 @@ enum ModoTelaTv {
     Aguardando,
     /// Ociosa após sorteio -> tela 2D `"BOLA SORTEADA"` com a última bola 2D colorida (`0 ms` de GPU).
     UltimaSorteada(usize),
+}
+
+/// Situação da catraca de um globo para a TV e a câmera: a última bola que já saiu dela (a catraca segura cada
+/// bola por `espera_da_catraca_s`) e se a última capturada ainda está lá dentro.
+/// O ciclo guarda o índice da bola (0 a 59); aqui sai o número (01 a 60).
+fn situacao_da_catraca(globo: &Globe) -> (Option<usize>, bool) {
+    let Some(ciclo) = globo.ciclo.as_ref() else {
+        return (None, false);
+    };
+    let saiu = ciclo.sorteada_ha_pelo_menos(globo.config.ciclo.espera_da_catraca_s);
+    let ultima = ciclo.sorteadas.last().copied();
+    (saiu.map(|k| globo.numero(k)), ultima.is_some() && ultima != saiu)
+}
+
+/// Folga da câmera em volta da catraca aberta (TASK-RF-054). A abertura vem ~1 s depois do início de
+/// "Preparando captura": a mistura desce de 1 a 0,30 em (1 - 0,30) × 1,4 s = 0,98 s antes de a gaveta abrir.
+const FOLGA_CAMERA_NA_CATRACA_S: f64 = 1.0;
+
+/// Janela da câmera na catraca: liga ao começar a preparar a captura (~1 s antes de abrir) e segue até
+/// 1 s depois de a catraca fechar. Devolve o novo limite e se a câmera mostra a catraca agora.
+fn janela_da_catraca(vista_ate: f64, tempo: f64, preparando: bool, aberta: bool) -> (f64, bool) {
+    // Sorteio reiniciado: o relógio do globo volta, e um limite antigo não pode segurar a câmera.
+    let mut ate = if vista_ate > tempo + FOLGA_CAMERA_NA_CATRACA_S { 0.0 } else { vista_ate };
+    if preparando || aberta {
+        ate = tempo + FOLGA_CAMERA_NA_CATRACA_S;
+    }
+    (ate, tempo < ate)
+}
+
+/// Número da última bola que já está na catraca há pelo menos `segundos`.
+fn numero_ha_pelo_menos(globo: &Globe, segundos: f64) -> Option<usize> {
+    globo.ciclo.as_ref().and_then(|c| c.sorteada_ha_pelo_menos(segundos)).map(|k| globo.numero(k))
+}
+
+/// Com a câmera da mesa desligada, quanto tempo a bola fica na catraca antes de o número ir para a TV.
+const ESPERA_BOLA_2D_SEM_CAMERA_S: f64 = 1.0;
+
+/// O que a TV de uma mesa mostra: apagada com as TVs desligadas; ao vivo só com a câmera ligada e uma
+/// captura (ou o PiP) em andamento; senão, a última bola sorteada em 2D ou a tela de espera.
+fn modo_da_tv(tvs_ligadas: bool, camera_ligada: bool, ao_vivo_pedido: bool, ultima_sorteada: Option<usize>) -> ModoTelaTv {
+    if !tvs_ligadas {
+        ModoTelaTv::Desligada
+    } else if camera_ligada && ao_vivo_pedido {
+        ModoTelaTv::AoVivo
+    } else if let Some(bola) = ultima_sorteada {
+        ModoTelaTv::UltimaSorteada(bola)
+    } else {
+        ModoTelaTv::Aguardando
+    }
 }
 
 /// Recursos e cache de sprites 2D + texturas/materiais RenderTarget das 1..6 TVs frontais e `CAM 2`.
@@ -285,6 +337,8 @@ pub(super) struct EstadoPlacarTv {
     ultima_fase: Option<FaseSorteio>,
     ultimo_pausado: bool,
     ultimo_aguardando_clima: bool,
+    /// Até quando (relógio de cada globo) a câmera fica na catraca: 1 s depois de ela fechar.
+    vista_da_catraca_ate: [f64; MAX_GLOBOS],
 }
 
 impl EstadoPlacarTv {
@@ -321,21 +375,6 @@ impl EstadoPlacarTv {
 #[derive(Component)]
 pub(super) struct CameraCatracaPip {
     pub globo: usize,
-}
-
-/// Marca o nó articulado `cam_mesa_cabeca` em `globo_stresa_th.glb` para girar fisicamente com a câmera.
-#[derive(Component)]
-pub(super) struct CabecaCameraMesa;
-
-/// Marca o garfo do gimbal (`cam_mesa_garfo`), que acompanha a cabeça só em torno da vertical.
-#[derive(Component)]
-pub(super) struct GarfoCameraMesa;
-
-/// Rotação do garfo do gimbal: a mesma direção horizontal da cabeça, sem a inclinação.
-fn rotacao_do_garfo(alvo: Vec3) -> Quat {
-    let d = alvo - PIVO_CAMERA_MESA;
-    let horizontal = Vec3::new(d.x, 0.0, d.z).normalize_or(Vec3::NEG_X);
-    Transform::IDENTITY.looking_to(horizontal, Vec3::Y).rotation
 }
 
 /// Marca a malha `tv_mesa_tela` já vinculada ao `StandardMaterial` RenderTarget do seu globo.
@@ -1215,6 +1254,7 @@ pub(super) fn montar_placar_tv(
         ultima_fase: None,
         ultimo_pausado: false,
         ultimo_aguardando_clima: false,
+        vista_da_catraca_ate: [0.0; MAX_GLOBOS],
     });
     retorno_slots
 }
@@ -1474,31 +1514,6 @@ pub(super) fn atualizar_barra_placar_tv(
     }
 }
 
-/// Marca uma vez os nós glTF `cam_mesa_cabeca` e `cam_mesa_garfo` de cada globo (`GloboId`) para girarem
-/// fisicamente com a bola.
-#[allow(clippy::type_complexity)]
-pub(super) fn marcar_cabeca_camera_mesa(
-    mut commands: Commands,
-    nos: Query<(Entity, &Name), (Without<CabecaCameraMesa>, Without<GarfoCameraMesa>)>,
-    pais: Query<&ChildOf>,
-    raizes: Query<&RaizGlobo3d>,
-) {
-    for (entidade, nome) in &nos {
-        let cabeca = match nome.as_str() {
-            "cam_mesa_cabeca" => true,
-            "cam_mesa_garfo" => false,
-            _ => continue,
-        };
-        if let Some(id) = super::encontrar_globo_id(entidade, &pais, &raizes) {
-            if cabeca {
-                commands.entity(entidade).insert((CabecaCameraMesa, GloboId(id)));
-            } else {
-                commands.entity(entidade).insert((GarfoCameraMesa, GloboId(id)));
-            }
-        }
-    }
-}
-
 /// Vincula a malha `tv_mesa_tela` de cada globo ao seu material `RenderTarget` dedicado (`G1..G6`).
 #[allow(clippy::type_complexity)]
 pub(super) fn marcar_telas_tv_mesa(
@@ -1539,12 +1554,7 @@ pub(super) fn atualizar_monitor_pip_tv(
     mut placar: ResMut<EstadoPlacarTv>,
     mut materiais: ResMut<Assets<StandardMaterial>>,
     mut imagens: ResMut<Assets<Image>>,
-    mut q_cam: Query<(&CameraCatracaPip, &mut Camera, &mut Transform), Without<CabecaCameraMesa>>,
-    mut q_cabeca: Query<(&GloboId, &mut Transform), (With<CabecaCameraMesa>, Without<CameraCatracaPip>)>,
-    mut q_garfo: Query<
-        (&GloboId, &mut Transform),
-        (With<GarfoCameraMesa>, Without<CabecaCameraMesa>, Without<CameraCatracaPip>),
-    >,
+    mut q_cam: Query<(&CameraCatracaPip, &mut Camera, &mut Transform)>,
     mut q_card: Query<(&mut Visibility, &mut Node, &mut BackgroundColor), With<CardMonitorPip>>,
     mut q_icone: Query<&mut ImageNode, With<IconeBolaPip>>,
     mut q_ordem: Query<&mut Text, (With<TextoOrdemPip>, Without<TextoNumeroPip>, Without<TextoProgressoPip>)>,
@@ -1552,32 +1562,30 @@ pub(super) fn atualizar_monitor_pip_tv(
     mut q_prog: Query<&mut Text, (With<TextoProgressoPip>, Without<TextoOrdemPip>, Without<TextoNumeroPip>)>,
 ) {
     let n = estado.globos.len().clamp(1, MAX_GLOBOS);
-    let cameras_ligadas = config_grafica.cameras_tv;
+    // TVs e câmera da mesa se desligam em separado (TASK-RF-054): sem câmera, as TVs mostram as bolas em 2D.
+    let tvs_ligadas = config_grafica.cameras_tv;
+    let cameras_ligadas = config_grafica.camera_mesa;
     placar.rodizio_frame = placar.rodizio_frame.wrapping_add(1);
 
-    let (pip_vis, entrada, opacidade) = placar.monitores[0].animacao();
-    let mostrar_pip = cameras_ligadas && !estado.ocultar_toda_ui && n == 1 && placar.visivel && pip_vis;
-
-    // Quando `Câmeras TV` está OFF no painel `[G]`, nem a cabeça física PTZ se move!
-    if cameras_ligadas {
-        for (gid, mut tf_cabeca) in &mut q_cabeca {
-            if let Some(mon) = placar.monitores.get(gid.0) {
-                *tf_cabeca = Transform::from_translation(PIVO_CAMERA_MESA).looking_at(mon.alvo_camera, Vec3::Y);
-            }
-        }
-        for (gid, mut tf_garfo) in &mut q_garfo {
-            if let Some(mon) = placar.monitores.get(gid.0) {
-                tf_garfo.rotation = rotacao_do_garfo(mon.alvo_camera);
-            }
-        }
+    // A câmera fica fixa na catraca: o vídeo vale de ~1 s antes de ela abrir até 1 s depois de fechar.
+    let mut janela = [false; MAX_GLOBOS];
+    for (idx, inst) in estado.globos.iter().enumerate().take(MAX_GLOBOS) {
+        let preparando = inst.globo.estado() == Some(FaseSorteio::SlowingForCapture);
+        let aberta = inst.globo.angulo_catraca().abs() > 1e-4;
+        let (ate, ver) = janela_da_catraca(placar.vista_da_catraca_ate[idx], inst.globo.tempo, preparando, aberta);
+        placar.vista_da_catraca_ate[idx] = ate;
+        janela[idx] = ver;
     }
+    let na_catraca = |idx: usize| janela.get(idx).copied().unwrap_or(false);
+    let (_, entrada, opacidade) = placar.monitores[0].animacao();
+    let mostrar_pip = cameras_ligadas && !estado.ocultar_toda_ui && n == 1 && placar.visivel && na_catraca(0);
 
     // 1. Câmeras secundárias sob demanda:
-    //    - `cameras_tv == false` -> TODAS desligadas (`0,00 ms` GPU).
+    //    - `camera_mesa == false` -> TODAS desligadas (`0,00 ms` GPU); com as TVs desligadas, só o PiP liga.
     //    - Ociosa (`!mon.ativo`) -> desligada (`0,00 ms` GPU; TV exibe tela 2D `"BOLA SORTEADA"` ou `"AGUARDANDO"`).
     //    - Captura ativa (`mon.ativo`) -> 60 FPS (até 2 capturas) ou 30 FPS intercalado (3..6 capturas simultâneas).
     let capturas_ativas = if cameras_ligadas {
-        (0..n).filter(|&i| placar.monitores[i].ativo).count()
+        (0..n).filter(|&i| na_catraca(i)).count()
     } else {
         0
     };
@@ -1596,10 +1604,9 @@ pub(super) fn atualizar_monitor_pip_tv(
             }
             continue;
         }
-        let mon = &placar.monitores[idx];
         let ativa_agora = if idx == 0 && mostrar_pip {
             true
-        } else if mon.ativo {
+        } else if tvs_ligadas && na_catraca(idx) {
             capturas_ativas <= 2 || (idx & 1) == paridade
         } else {
             false
@@ -1610,7 +1617,7 @@ pub(super) fn atualizar_monitor_pip_tv(
         if ativa_agora {
             let desloc = Vec3::X * inst.deslocamento_x;
             let pivo_mundo = PIVO_CAMERA_MESA + desloc;
-            let alvo_mundo = mon.alvo_camera + desloc;
+            let alvo_mundo = ALVO_CATRACA_PIP + desloc;
             let dir = (alvo_mundo - pivo_mundo).normalize_or(Vec3::NEG_X);
             let pos_lente = pivo_mundo + dir * AVANCO_LENTE_PIP_M;
             *tf = Transform::from_translation(pos_lente).looking_at(alvo_mundo, Vec3::Y);
@@ -1619,18 +1626,21 @@ pub(super) fn atualizar_monitor_pip_tv(
 
     // 2. Atualiza a textura/estado de cada TV 3D frontal apenas quando o modo muda (zero re-extração à toa).
     for idx in 0..MAX_GLOBOS {
-        let novo_modo = if !cameras_ligadas {
-            ModoTelaTv::Desligada
-        } else if let Some(inst) = estado.globos.get(idx) {
-            if placar.monitores[idx].ativo || (idx == 0 && mostrar_pip) {
-                ModoTelaTv::AoVivo
-            } else if let Some(ultima) = bolas_confirmadas_na_caixa(&inst.globo).last().copied() {
-                ModoTelaTv::UltimaSorteada(ultima)
-            } else {
-                ModoTelaTv::Aguardando
+        let novo_modo = match estado.globos.get(idx) {
+            Some(inst) => {
+                // Sem câmera, o número aparece 1 s depois de a bola cair na catraca. Com câmera (fixa na catraca),
+                // a TV mostra a bola ao vivo lá dentro e passa ao número em 2D assim que ela sai.
+                let (saiu_da_catraca, _) = situacao_da_catraca(&inst.globo);
+                let um_segundo = numero_ha_pelo_menos(&inst.globo, ESPERA_BOLA_2D_SEM_CAMERA_S);
+                let na_caixa = bolas_confirmadas_na_caixa(&inst.globo).last().copied();
+                modo_da_tv(
+                    tvs_ligadas,
+                    cameras_ligadas,
+                    na_catraca(idx),
+                    if cameras_ligadas { saiu_da_catraca.or(na_caixa) } else { um_segundo.or(na_caixa) },
+                )
             }
-        } else {
-            ModoTelaTv::Desligada
+            None => ModoTelaTv::Desligada,
         };
 
         if novo_modo == placar.modo_tv[idx] {
@@ -1714,14 +1724,74 @@ mod tests {
     use super::*;
 
     #[test]
-    fn garfo_do_gimbal_segue_a_cabeca_so_na_horizontal() {
-        for alvo in [ALVO_CATRACA_PIP, ALVO_PADRAO_PIP, Vec3::new(0.30, 1.10, -0.20)] {
-            let frente_garfo = rotacao_do_garfo(alvo) * Vec3::NEG_Z;
-            let frente_cabeca = Transform::from_translation(PIVO_CAMERA_MESA).looking_at(alvo, Vec3::Y).rotation * Vec3::NEG_Z;
-            assert!(frente_garfo.y.abs() < 1e-6, "o garfo não inclina: {frente_garfo:?}");
-            let horizontal_cabeca = Vec3::new(frente_cabeca.x, 0.0, frente_cabeca.z).normalize();
-            assert!(frente_garfo.distance(horizontal_cabeca) < 1e-5, "garfo {frente_garfo:?} x cabeça {horizontal_cabeca:?}");
-        }
+    fn pivo_da_camera_coincide_com_o_no_do_glb() {
+        let glb = std::fs::read("assets/sorteio/globo_stresa_th.glb").expect("globo_stresa_th.glb");
+        let tamanho_json = u32::from_le_bytes(glb[12..16].try_into().unwrap()) as usize;
+        let gltf: serde_json::Value = serde_json::from_slice(&glb[20..20 + tamanho_json]).unwrap();
+        let no = gltf["nodes"].as_array().unwrap().iter().find(|n| n["name"] == "cam_mesa_cabeca").expect("cam_mesa_cabeca");
+        let t = &no["translation"];
+        let origem = Vec3::new(t[0].as_f64().unwrap() as f32, t[1].as_f64().unwrap() as f32, t[2].as_f64().unwrap() as f32);
+        assert!(origem.distance(PIVO_CAMERA_MESA) < 1e-4, "nó em {origem:?}, pivô do Rust em {PIVO_CAMERA_MESA:?}");
+    }
+
+    #[test]
+    fn tv_mostra_bolas_em_2d_com_a_camera_desligada() {
+        assert_eq!(modo_da_tv(true, true, true, Some(7)), ModoTelaTv::AoVivo);
+        assert_eq!(modo_da_tv(true, false, true, Some(7)), ModoTelaTv::UltimaSorteada(7));
+        assert_eq!(modo_da_tv(true, false, true, None), ModoTelaTv::Aguardando);
+        assert_eq!(modo_da_tv(false, true, true, Some(7)), ModoTelaTv::Desligada);
+        assert_eq!(modo_da_tv(true, true, false, Some(3)), ModoTelaTv::UltimaSorteada(3));
+    }
+
+    #[test]
+    fn camera_ve_a_catraca_de_antes_de_abrir_ate_depois_de_fechar() {
+        let mut ate = 0.0;
+        let mut ver = |t: f64, preparando: bool, aberta: bool| {
+            let (novo, v) = janela_da_catraca(ate, t, preparando, aberta);
+            ate = novo;
+            v
+        };
+        assert!(!ver(10.0, false, false), "misturando: sem câmera");
+        assert!(ver(11.0, true, false), "preparando a captura: câmera já liga");
+        assert!(ver(12.0, false, true), "aberta");
+        assert!(ver(14.9, false, true), "segura a bola aberta");
+        assert!(ver(15.5, false, false), "fechou em 14,9 s: ainda 1 s de imagem");
+        assert!(!ver(16.0, false, false), "1 s depois de fechar, corta");
+        assert!(!ver(0.5, false, false), "sorteio reiniciado: o limite antigo não segura a câmera");
+    }
+
+    /// O ciclo guarda índices de bola (0 a 59); a TV precisa do número (01 a 60). Antes, mostrava o índice:
+    /// um número a menos, às vezes de bola não sorteada.
+    #[test]
+    fn tv_usa_o_numero_da_bola_e_nao_o_indice() {
+        use crate::physics::globe::carregar_config;
+        use crate::physics::sorteio::CicloSorteio;
+        let config = carregar_config();
+        let espera = config.ciclo.espera_da_catraca_s;
+        let mut globo = Globe::vazio(config.clone(), 1);
+        let mut ciclo = CicloSorteio::novo(config.ciclo.clone(), true);
+        ciclo.sorteadas = vec![0, 41];
+        ciclo.instantes_das_capturas = vec![1.0, 20.0];
+        ciclo.tempo = 20.0 + espera + 0.1;
+        globo.ciclo = Some(ciclo);
+        assert_eq!(situacao_da_catraca(&globo).0, Some(42), "a bola de índice 41 é a de número 42");
+        assert_eq!(numero_ha_pelo_menos(&globo, 1.0), Some(42));
+        globo.ciclo.as_mut().unwrap().tempo = 20.5;
+        assert_eq!(situacao_da_catraca(&globo), (Some(1), true), "a 42 ainda está na catraca; a última que saiu é a 01");
+    }
+
+    /// A cabeça desenhada no `.glb` aponta, fixa, para a catraca, como a câmera de vídeo (TASK-RF-054).
+    #[test]
+    fn cabeca_da_camera_aponta_para_a_catraca() {
+        let glb = std::fs::read("assets/sorteio/globo_stresa_th.glb").expect("globo_stresa_th.glb");
+        let tamanho_json = u32::from_le_bytes(glb[12..16].try_into().unwrap()) as usize;
+        let gltf: serde_json::Value = serde_json::from_slice(&glb[20..20 + tamanho_json]).unwrap();
+        let no = gltf["nodes"].as_array().unwrap().iter().find(|n| n["name"] == "cam_mesa_cabeca").expect("cam_mesa_cabeca");
+        let r = &no["rotation"];
+        let rotacao = Quat::from_xyzw(r[0].as_f64().unwrap() as f32, r[1].as_f64().unwrap() as f32, r[2].as_f64().unwrap() as f32, r[3].as_f64().unwrap() as f32);
+        let frente = rotacao * Vec3::NEG_Z;
+        let para_catraca = (ALVO_CATRACA_PIP - PIVO_CAMERA_MESA).normalize();
+        assert!(frente.dot(para_catraca) > 0.999, "cabeça aponta para {frente:?}, catraca em {para_catraca:?}");
     }
 
     #[test]

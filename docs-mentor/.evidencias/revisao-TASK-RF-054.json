@@ -1,0 +1,4 @@
+{
+  "escopo_examinado": "remover_coluna_central e camera pendurada no aro em ferramentas/blender/preparar_globo_th.py; palco em estadio e holofotes de show em ferramentas/blender/gerar_estudio_tv.py; janela_da_catraca, situacao_da_catraca, numero_ha_pelo_menos, modo_da_tv e pivo/mira fixos em src/sorteio/placar_tv.rs; sorteada_ha_pelo_menos em src/physics/sorteio.rs; camera_mesa, origem_do_feixe e luzes em src/sorteio/graficos_ui.rs; remocao do alongamento do podio em src/sorteio/mod.rs e multi_globo.rs; GLBs regenerados.",
+  "achados": []
+}

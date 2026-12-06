@@ -33,17 +33,6 @@ pub(super) fn posicoes_x_globos(quantidade: usize) -> Vec<f32> {
     (0..n).map(|i| (i as f32 - metade) * ESPACAMENTO_GLOBOS_M).collect()
 }
 
-/// Fator de escala em `X` para os nós `podio_*` do estúdio apoiarem todos os `N` globos sem flutuar.
-pub(super) fn escala_x_podio(quantidade: usize) -> f32 {
-    let n = quantidade.clamp(1, MAX_GLOBOS);
-    if n <= 1 {
-        return 1.0;
-    }
-    let borda_externa = (n as f32 - 1.0) * 0.5 * ESPACAMENTO_GLOBOS_M + 0.44;
-    // O pódio superior original tem raio 1,16 m; alongamos em X com margem elegante de 0,34 m.
-    ((borda_externa + 0.34) / 1.16).clamp(1.0, 2.86)
-}
-
 /// Enquadramento `(alvo, yaw, pitch, distancia)` que mantém todos os `1..=6` globos visíveis
 /// em linha reta no estúdio (`RAIO_SALA = 6,10 m`), reservando folga à direita para a pilha
 /// vertical de placares coloridos quando há 2..6 globos.
@@ -162,10 +151,6 @@ pub(super) struct GloboId(pub usize);
 pub(super) struct RaizGlobo3d {
     pub indice: usize,
 }
-
-/// Marcador nos nós `podio_*` do estúdio para alongamento dinâmico em `X` quando há múltiplos globos.
-#[derive(Component)]
-pub(super) struct PodioEstudioEscalavel;
 
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum AcaoMultiGlobo {
@@ -557,18 +542,6 @@ fn botao_acao(
     });
 }
 
-/// Marca os nós `podio_*` de `estudio_tv.glb` para escalonamento dinâmico em X quando há múltiplos globos.
-pub(super) fn marcar_podio_escalavel(
-    mut commands: Commands,
-    nos: Query<(Entity, &Name), Without<PodioEstudioEscalavel>>,
-) {
-    for (ent, nome) in &nos {
-        if nome.as_str().starts_with("podio_") {
-            commands.entity(ent).insert(PodioEstudioEscalavel);
-        }
-    }
-}
-
 /// Processa cliques nos botões do deck multi-globo e atualiza hover visual.
 #[allow(clippy::type_complexity)]
 pub(super) fn interagir_ui_multi_globo(
@@ -929,10 +902,26 @@ mod tests {
         assert!((p6[1] - p6[0] - ESPACAMENTO_GLOBOS_M).abs() < 1e-5);
         // Largura total dos 6 globos cabe dentro da sala (raio 6,10 m) com folga confortável.
         assert!(p6[5] + 0.40 < 3.20);
-        assert!(escala_x_podio(6) > 2.5);
-        assert_eq!(escala_x_podio(1), 1.0);
         // Em 2..6 globos o alvo desloca levemente à direita para deixar espaço à coluna de placares.
         assert!(enquadramento_camera_para_globos(6).0.x > 0.5);
+    }
+
+    /// Palco de tamanho fixo (TASK-RF-054): o degrau de cima de `estudio_tv.glb` apoia 7 mesas lado a
+    /// lado, sem o jogo esticar o pódio conforme a quantidade de globos.
+    #[test]
+    fn palco_do_estudio_comporta_7_mesas() {
+        const MESAS: usize = 7;
+        const MEIA_LARGURA_MESA_M: f32 = 0.405;
+        let glb = std::fs::read("assets/sorteio/estudio_tv.glb").expect("estudio_tv.glb");
+        let tamanho_json = u32::from_le_bytes(glb[12..16].try_into().unwrap()) as usize;
+        let gltf: serde_json::Value = serde_json::from_slice(&glb[20..20 + tamanho_json]).unwrap();
+        let no = gltf["nodes"].as_array().unwrap().iter().find(|n| n["name"] == "podio_superior").expect("podio_superior");
+        let malha = &gltf["meshes"][no["mesh"].as_u64().unwrap() as usize];
+        let posicoes = &gltf["accessors"][malha["primitives"][0]["attributes"]["POSITION"].as_u64().unwrap() as usize];
+        let origem_x = no["translation"][0].as_f64().unwrap_or(0.0) as f32;
+        let (x_min, x_max) = (posicoes["min"][0].as_f64().unwrap() as f32 + origem_x, posicoes["max"][0].as_f64().unwrap() as f32 + origem_x);
+        let borda_das_mesas = (MESAS as f32 - 1.0) * 0.5 * ESPACAMENTO_GLOBOS_M + MEIA_LARGURA_MESA_M;
+        assert!(x_max >= borda_das_mesas + 0.2 && -x_min >= borda_das_mesas + 0.2, "palco de {x_min:.2} a {x_max:.2} m não apoia {MESAS} mesas (borda {borda_das_mesas:.2} m)");
     }
 
     #[test]

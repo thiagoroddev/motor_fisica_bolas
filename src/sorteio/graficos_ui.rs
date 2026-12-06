@@ -75,6 +75,7 @@ struct EstadoAntesSoChao {
     neon_globo: bool,
     ibl: bool,
     cameras_tv: bool,
+    camera_mesa: bool,
     ssr: bool,
     ssao: bool,
     aa: ModoAA,
@@ -311,8 +312,11 @@ pub(super) struct ConfigGrafica {
     pub ibl: bool,
     pub ibl_intensidade: f32,
     pub rugosidade_piso: f32,
-    /// Ativa/desativa as câmeras secundárias de close-up (TVs frontais + CAM 2 + rotação física PTZ).
+    /// Liga/desliga as TVs frontais das mesas (sem elas, tela apagada).
     pub cameras_tv: bool,
+    /// Liga/desliga a câmera da mesa (vídeo ao vivo na TV, PiP `CAM 2` e giro do gimbal); desligada, as
+    /// TVs continuam mostrando as bolas sorteadas em 2D (TASK-RF-054).
+    pub camera_mesa: bool,
     // Deferred PBR (SSR / SSAO)
     pub ssr: bool,
     pub ssao: bool,
@@ -361,6 +365,7 @@ impl Default for ConfigGrafica {
             ibl_intensidade: 160.0,
             rugosidade_piso: 0.08,
             cameras_tv: true,
+            camera_mesa: true,
             ssr: false,
             ssao: true,
             ssr_antes_msaa: None,
@@ -400,6 +405,7 @@ impl ConfigGrafica {
                     neon_globo: self.neon_globo,
                     ibl: self.ibl,
                     cameras_tv: self.cameras_tv,
+                    camera_mesa: self.camera_mesa,
                     ssr: self.ssr,
                     ssao: self.ssao,
                     aa: self.aa,
@@ -420,6 +426,7 @@ impl ConfigGrafica {
                 self.neon_globo = false;
                 self.ibl = false;
                 self.cameras_tv = false;
+                self.camera_mesa = false;
                 self.ssr = false;
                 self.ssao = false;
                 self.ssr_antes_msaa = None;
@@ -444,6 +451,7 @@ impl ConfigGrafica {
                     self.neon_globo = prev.neon_globo;
                     self.ibl = prev.ibl;
                     self.cameras_tv = prev.cameras_tv;
+                    self.camera_mesa = prev.camera_mesa;
                     self.ssr = prev.ssr;
                     self.ssao = prev.ssao;
                     self.aa = prev.aa;
@@ -482,6 +490,7 @@ impl ConfigGrafica {
                 self.ibl_intensidade = if self.tema == TemaEstudio::Escuro { 160.0 } else { 400.0 };
                 self.rugosidade_piso = if self.tema == TemaEstudio::Escuro { 0.08 } else { 0.18 };
                 self.cameras_tv = true;
+                self.camera_mesa = true;
                 self.ssr = true;
                 self.ssao = true;
                 self.aa = ModoAA::Taa;
@@ -508,6 +517,7 @@ impl ConfigGrafica {
                 self.ibl_intensidade = if self.tema == TemaEstudio::Escuro { 320.0 } else { 400.0 };
                 self.rugosidade_piso = if self.tema == TemaEstudio::Escuro { 0.12 } else { 0.20 };
                 self.cameras_tv = true;
+                self.camera_mesa = true;
                 self.ssr = false;
                 self.ssao = true;
                 self.aa = ModoAA::Smaa;
@@ -531,6 +541,7 @@ impl ConfigGrafica {
                 self.neon_globo = false;
                 self.ibl = false;
                 self.cameras_tv = false;
+                self.camera_mesa = false;
                 self.ssr = false;
                 self.ssao = false;
                 self.aa = ModoAA::Off;
@@ -653,7 +664,6 @@ pub(super) enum PapelLuz {
     SpotShowEsq,
     SpotShowDir,
     SpotRim,
-    PointSoftboxTeto,
     PointBanhoEsq,
     PointBanhoDir,
     PointNeonGlobo,
@@ -700,6 +710,7 @@ pub(super) enum AcaoGrafica {
     ToggleContactShadows,
     ToggleNeonGlobo,
     ToggleCamerasTv,
+    ToggleCameraMesa,
     CiclarCorLedPrimaria,
     CiclarCorLedSecundaria,
     ToggleIbl,
@@ -750,6 +761,28 @@ pub(super) const BOTAO_MINI: Color = Color::srgb(0.18, 0.23, 0.31);
 pub(super) const TEXTO_PRINCIPAL: Color = Color::srgb(0.94, 0.96, 1.0);
 pub(super) const TEXTO_SUAVE: Color = Color::srgb(0.76, 0.82, 0.90);
 
+/// Holofotes da treliça em `estudio_tv.glb` (`gerar_estudio_tv.py`): círculo de raio 2,85 m em torno do palco,
+/// a 3,08 m de altura, um a cada 36° a partir de 18°.
+const RAIO_TRELICA_HOLOFOTES_M: f32 = 2.85;
+const ALTURA_HOLOFOTES_M: f32 = 3.08;
+const CENTRO_PALCO_Z_M: f32 = -0.185;
+/// Do centro do corpo do holofote até um pouco à frente da lente (a lente fica a 0,115 m).
+const AVANCO_FEIXE_NA_LENTE_M: f32 = 0.145;
+const ALVO_FEIXE_ESQ: Vec3 = Vec3::new(0.85, 0.15, -1.05);
+const ALVO_FEIXE_DIR: Vec3 = Vec3::new(-0.85, 0.15, -1.05);
+
+/// Ponto onde nasce o feixe volumétrico do holofote `indice`, logo à frente da lente apontada para `alvo`
+/// (TASK-RF-054: antes o `SpotLight` ficava solto no ar, longe do holofote desenhado).
+fn origem_do_feixe(indice: usize, alvo: Vec3) -> Vec3 {
+    let angulo = (indice as f32 * 36.0 + 18.0).to_radians();
+    let corpo = Vec3::new(
+        RAIO_TRELICA_HOLOFOTES_M * angulo.sin(),
+        ALTURA_HOLOFOTES_M,
+        CENTRO_PALCO_Z_M - RAIO_TRELICA_HOLOFOTES_M * angulo.cos(),
+    );
+    corpo + (alvo - corpo).normalize() * AVANCO_FEIXE_NA_LENTE_M
+}
+
 /// Cria todas as luzes nativas do palco (SpotLights + VolumetricLight + RectLights + PointLights + FogVolume).
 pub(super) fn montar_luzes_estudio(commands: &mut Commands, centro_globo: Vec3) {
     let foco_luz = Vec3::new(0.0, centro_globo.y, centro_globo.z);
@@ -783,7 +816,7 @@ pub(super) fn montar_luzes_estudio(commands: &mut Commands, centro_globo: Vec3) 
             ..default()
         },
         VolumetricLight,
-        Transform::from_xyz(-2.15, 3.10, -1.15).looking_at(Vec3::new(0.85, 0.15, -1.05), Vec3::Y),
+        Transform::from_translation(origem_do_feixe(8, ALVO_FEIXE_ESQ)).looking_at(ALVO_FEIXE_ESQ, Vec3::Y),
         PapelLuz::SpotShowEsq,
     ));
 
@@ -800,7 +833,7 @@ pub(super) fn montar_luzes_estudio(commands: &mut Commands, centro_globo: Vec3) 
             ..default()
         },
         VolumetricLight,
-        Transform::from_xyz(2.15, 3.10, -1.15).looking_at(Vec3::new(-0.85, 0.15, -1.05), Vec3::Y),
+        Transform::from_translation(origem_do_feixe(1, ALVO_FEIXE_DIR)).looking_at(ALVO_FEIXE_DIR, Vec3::Y),
         PapelLuz::SpotShowDir,
     ));
 
@@ -809,7 +842,10 @@ pub(super) fn montar_luzes_estudio(commands: &mut Commands, centro_globo: Vec3) 
         SpotLight {
             color: Color::srgb(0.95, 0.98, 1.0),
             intensity: 380_000.0,
-            range: 13.0,
+            // Alcance curto (antes 13 m): o eixo do contraluz atravessa o globo e cai no piso polido na frente
+            // da mesa, a ~4,7 m, onde o reflexo dele virava uma bola branca no chão (TASK-RF-054). O globo fica
+            // a ~2,9 m, ainda dentro do alcance.
+            range: 3.9,
             radius: 0.16,
             shadow_maps_enabled: false,
             inner_angle: 0.40,
@@ -856,25 +892,15 @@ pub(super) fn montar_luzes_estudio(commands: &mut Commands, centro_globo: Vec3) 
         PapelLuz::RectTelao,
     ));
 
-    // 6. Luzes pontuais auxiliares (softbox de teto para modo claro + banhos neon + brilho neon no globo)
-    commands.spawn((
-        PointLight {
-            color: Color::srgb(0.96, 0.98, 1.0),
-            intensity: 95_000.0,
-            range: 14.0,
-            radius: 0.85,
-            shadow_maps_enabled: false,
-            ..default()
-        },
-        Transform::from_xyz(0.0, 3.45, 0.85),
-        PapelLuz::PointSoftboxTeto,
-    ));
+    // 6. Luzes pontuais auxiliares (banhos neon + brilho neon no globo). A luz esférica de teto saiu
+    //    (TASK-RF-054): o reflexo dela no piso polido virava um disco branco na frente da mesa.
     commands.spawn((
         PointLight {
             color: Color::srgb(1.0, 0.76, 0.36),
             intensity: 130_000.0,
             range: 10.5,
-            radius: 0.45,
+            // Fonte pequena: o reflexo no piso polido vira um ponto, não um disco grande.
+            radius: 0.08,
             shadow_maps_enabled: false,
             ..default()
         },
@@ -886,7 +912,7 @@ pub(super) fn montar_luzes_estudio(commands: &mut Commands, centro_globo: Vec3) 
             color: Color::srgb(0.20, 0.82, 1.0),
             intensity: 130_000.0,
             range: 10.5,
-            radius: 0.45,
+            radius: 0.08,
             shadow_maps_enabled: false,
             ..default()
         },
@@ -899,7 +925,7 @@ pub(super) fn montar_luzes_estudio(commands: &mut Commands, centro_globo: Vec3) 
             color: Color::srgb(0.18, 0.84, 1.0),
             intensity: 12_000.0,
             range: 2.8,
-            radius: 0.12,
+            radius: 0.04,
             shadow_maps_enabled: false,
             ..default()
         },
@@ -1031,7 +1057,8 @@ pub(super) fn montar_painel_graficos(
                         });
 
                     secao(lista, &fonte, "ILUMINAÇÃO & ESTÚDIO");
-                    linha_toggle(lista, &fonte, "Câmeras TV (PiP)", AcaoGrafica::ToggleCamerasTv, 68.0);
+                    linha_toggle(lista, &fonte, "TVs da mesa", AcaoGrafica::ToggleCamerasTv, 68.0);
+                    linha_toggle(lista, &fonte, "Câmera da mesa", AcaoGrafica::ToggleCameraMesa, 68.0);
                     linha_toggle(lista, &fonte, "Área (RectLight)", AcaoGrafica::ToggleRectLights, 68.0);
                     linha_toggle(lista, &fonte, "Feixes Volumétr.", AcaoGrafica::ToggleVolumetric, 68.0);
                     linha_toggle(lista, &fonte, "Sombras Holofote", AcaoGrafica::ToggleSombras, 68.0);
@@ -1343,6 +1370,10 @@ pub(super) fn interagir_painel_graficos(
             config.cameras_tv = !config.cameras_tv;
             config.marcar_sujo();
         }
+        AcaoGrafica::ToggleCameraMesa => {
+            config.camera_mesa = !config.camera_mesa;
+            config.marcar_sujo();
+        }
         AcaoGrafica::CiclarCorLedPrimaria => {
             config.cor_led_primaria = config.cor_led_primaria.proxima();
             config.marcar_sujo();
@@ -1481,6 +1512,7 @@ pub(super) fn atualizar_textos_painel_graficos(
             AcaoGrafica::ToggleContactShadows => on_off(config.contact_shadows).to_string(),
             AcaoGrafica::ToggleNeonGlobo => on_off(config.neon_globo).to_string(),
             AcaoGrafica::ToggleCamerasTv => on_off(config.cameras_tv).to_string(),
+            AcaoGrafica::ToggleCameraMesa => on_off(config.camera_mesa).to_string(),
             AcaoGrafica::CiclarCorLedPrimaria => config.cor_led_primaria.rotulo().to_string(),
             AcaoGrafica::CiclarCorLedSecundaria => config.cor_led_secundaria.rotulo().to_string(),
             AcaoGrafica::ToggleIbl => on_off(config.ibl).to_string(),
@@ -1521,6 +1553,7 @@ pub(super) fn atualizar_textos_painel_graficos(
             AcaoGrafica::ToggleContactShadows => if config.contact_shadows { BOTAO_ON } else { BOTAO_OFF },
             AcaoGrafica::ToggleNeonGlobo => if config.neon_globo { BOTAO_ON } else { BOTAO_OFF },
             AcaoGrafica::ToggleCamerasTv => if config.cameras_tv { BOTAO_ON } else { BOTAO_OFF },
+            AcaoGrafica::ToggleCameraMesa => if config.camera_mesa { BOTAO_ON } else { BOTAO_OFF },
             AcaoGrafica::CiclarCorLedPrimaria => config.cor_led_primaria.cor_pilula_ui(),
             AcaoGrafica::CiclarCorLedSecundaria => config.cor_led_secundaria.cor_pilula_ui(),
             AcaoGrafica::ToggleIbl => if config.ibl { BOTAO_ON } else { BOTAO_OFF },
@@ -1943,25 +1976,28 @@ pub(super) fn aplicar_config_grafica(
             }
             PapelLuz::SpotShowEsq => {
                 spot.color = if escuro { cor_neon_1 } else { Color::srgb(0.90, 0.96, 1.0) };
-                spot.intensity = if escuro {
-                    if config.volumetric_fog { 680_000.0 } else { 420_000.0 }
-                } else {
-                    if config.volumetric_fog { 420_000.0 } else { 280_000.0 }
+                // Sem feixes volumétricos, os holofotes de show só pintariam duas manchas no chão: apagam
+                // junto (TASK-RF-054).
+                spot.intensity = match (config.volumetric_fog, escuro) {
+                    (false, _) => 0.0,
+                    (true, true) => 680_000.0,
+                    (true, false) => 420_000.0,
                 };
                 // No Bevy 0.20, `VolumetricLight` projeta feixe nítido com sombra recortada quando `shadow_maps_enabled = true`.
                 spot.shadow_maps_enabled = config.volumetric_fog;
             }
             PapelLuz::SpotShowDir => {
                 spot.color = if escuro { cor_neon_2 } else { Color::srgb(1.0, 0.96, 0.90) };
-                spot.intensity = if escuro {
-                    if config.volumetric_fog { 640_000.0 } else { 380_000.0 }
-                } else {
-                    if config.volumetric_fog { 380_000.0 } else { 260_000.0 }
+                spot.intensity = match (config.volumetric_fog, escuro) {
+                    (false, _) => 0.0,
+                    (true, true) => 640_000.0,
+                    (true, false) => 380_000.0,
                 };
                 spot.shadow_maps_enabled = config.volumetric_fog;
             }
             PapelLuz::SpotRim => {
-                spot.intensity = if escuro { 320_000.0 } else { 420_000.0 };
+                // Mais forte para compensar o fim de alcance suave (o globo recebe cerca de metade a 2,9 m).
+                spot.intensity = if escuro { 560_000.0 } else { 720_000.0 };
             }
             _ => {}
         }
@@ -1993,23 +2029,25 @@ pub(super) fn aplicar_config_grafica(
 
     for (papel, mut pt) in &mut q_points {
         match papel {
-            PapelLuz::PointSoftboxTeto => {
-                pt.intensity = if escuro { 55_000.0 } else { 260_000.0 };
-            }
+            // Os banhos coloridos fazem parte do show com os feixes: sem feixes, apagam (TASK-RF-054). As
+            // manchas redondas no chão eram o reflexo deles no piso polido.
             PapelLuz::PointBanhoEsq => {
                 pt.color = cor_neon_2;
-                pt.intensity = if escuro { 160_000.0 } else { 150_000.0 };
+                pt.intensity = if !config.volumetric_fog { 0.0 } else if escuro { 160_000.0 } else { 150_000.0 };
             }
             PapelLuz::PointBanhoDir => {
                 pt.color = cor_neon_1;
-                pt.intensity = if escuro { 160_000.0 } else { 150_000.0 };
+                pt.intensity = if !config.volumetric_fog { 0.0 } else if escuro { 160_000.0 } else { 150_000.0 };
             }
+            // Preenchimento ciano sob o globo: deixava uma mancha no tampo e o reflexo dela no piso. Agora vai
+            // junto com o show (feixes) e com o neon do globo (TASK-RF-054).
             PapelLuz::PointNeonGlobo => {
                 pt.color = cor_neon_1;
-                pt.intensity = if config.neon_globo {
-                    if escuro { 12_000.0 } else { 5_000.0 }
-                } else {
-                    0.0
+                // Suave, como se fosse o resto do feixe volumétrico batendo no tampo.
+                pt.intensity = match (config.neon_globo && config.volumetric_fog, escuro) {
+                    (false, _) => 0.0,
+                    (true, true) => 2_500.0,
+                    (true, false) => 1_200.0,
                 };
             }
             _ => {}
@@ -2356,6 +2394,32 @@ pub(super) fn executar_stress_graficos(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// O feixe volumétrico nasce na lente do holofote desenhado no `estudio_tv.glb` (TASK-RF-054).
+    #[test]
+    fn feixe_volumetrico_sai_da_lente_do_holofote() {
+        let glb = std::fs::read("assets/sorteio/estudio_tv.glb").expect("estudio_tv.glb");
+        let tamanho_json = u32::from_le_bytes(glb[12..16].try_into().unwrap()) as usize;
+        let gltf: serde_json::Value = serde_json::from_slice(&glb[20..20 + tamanho_json]).unwrap();
+        for (indice, alvo) in [(8, ALVO_FEIXE_ESQ), (1, ALVO_FEIXE_DIR)] {
+            let nome = format!("holofote_lente_{indice}");
+            let no = gltf["nodes"].as_array().unwrap().iter().find(|n| n["name"] == nome.as_str()).expect("lente");
+            let t = &no["translation"];
+            let lente = Vec3::new(t[0].as_f64().unwrap() as f32, t[1].as_f64().unwrap() as f32, t[2].as_f64().unwrap() as f32);
+            let origem = origem_do_feixe(indice, alvo);
+            let do_feixe = (alvo - origem).normalize();
+            assert!(origem.distance(lente) < 0.05, "{nome}: feixe em {origem:?}, lente em {lente:?}");
+            assert!((origem - lente).dot(do_feixe) > 0.0, "{nome}: o feixe precisa nascer à frente da lente");
+            let eixo_lente = (Quat::from_xyzw(
+                no["rotation"][0].as_f64().unwrap() as f32,
+                no["rotation"][1].as_f64().unwrap() as f32,
+                no["rotation"][2].as_f64().unwrap() as f32,
+                no["rotation"][3].as_f64().unwrap() as f32,
+            ) * Vec3::Y)
+                .normalize();
+            assert!(eixo_lente.dot(do_feixe).abs() > 0.99, "{nome}: lente não aponta para o feixe ({eixo_lente:?} x {do_feixe:?})");
+        }
+    }
 
     #[test]
     fn compatibilidade_msaa_e_recursos_deferred() {
