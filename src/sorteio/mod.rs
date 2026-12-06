@@ -931,6 +931,9 @@ impl PartesPistao {
 #[derive(Component, Clone, Copy)]
 struct RepousoMolaPistao(f32);
 
+/// Curso dos pinos das travas dos tubos de carga (`CURSO_PINOS_TRAVA_M` em `preparar_globo_th.py`).
+const CURSO_PINOS_TRAVA_M: f32 = 0.038;
+
 #[derive(Component)]
 struct PecaMovel {
     origem: Vec3,
@@ -2065,7 +2068,8 @@ fn mover_pecas(
         };
         match peca.tipo {
             TipoPecaMovel::Travas => {
-                let deslocamento = if inst.globo.travas_abertas() { -0.08 } else { 0.0 };
+                // Os pinos recolhem para dentro das cabeças fixas atrás dos tubos (-Z no glTF).
+                let deslocamento = if inst.globo.travas_abertas() { -CURSO_PINOS_TRAVA_M } else { 0.0 };
                 transform.translation = peca.origem + Vec3::Z * deslocamento;
             }
             TipoPecaMovel::CatracaRotativa => {

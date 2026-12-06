@@ -327,6 +327,17 @@ pub(super) struct CameraCatracaPip {
 #[derive(Component)]
 pub(super) struct CabecaCameraMesa;
 
+/// Marca o garfo do gimbal (`cam_mesa_garfo`), que acompanha a cabeça só em torno da vertical.
+#[derive(Component)]
+pub(super) struct GarfoCameraMesa;
+
+/// Rotação do garfo do gimbal: a mesma direção horizontal da cabeça, sem a inclinação.
+fn rotacao_do_garfo(alvo: Vec3) -> Quat {
+    let d = alvo - PIVO_CAMERA_MESA;
+    let horizontal = Vec3::new(d.x, 0.0, d.z).normalize_or(Vec3::NEG_X);
+    Transform::IDENTITY.looking_to(horizontal, Vec3::Y).rotation
+}
+
 /// Marca a malha `tv_mesa_tela` já vinculada ao `StandardMaterial` RenderTarget do seu globo.
 #[derive(Component)]
 pub(super) struct TelaTvMesa;
@@ -1463,18 +1474,27 @@ pub(super) fn atualizar_barra_placar_tv(
     }
 }
 
-/// Marca uma vez o nó glTF `cam_mesa_cabeca` de cada globo (`GloboId`) para girar fisicamente com a bola.
+/// Marca uma vez os nós glTF `cam_mesa_cabeca` e `cam_mesa_garfo` de cada globo (`GloboId`) para girarem
+/// fisicamente com a bola.
+#[allow(clippy::type_complexity)]
 pub(super) fn marcar_cabeca_camera_mesa(
     mut commands: Commands,
-    nos: Query<(Entity, &Name), Without<CabecaCameraMesa>>,
+    nos: Query<(Entity, &Name), (Without<CabecaCameraMesa>, Without<GarfoCameraMesa>)>,
     pais: Query<&ChildOf>,
     raizes: Query<&RaizGlobo3d>,
 ) {
     for (entidade, nome) in &nos {
-        if nome.as_str() == "cam_mesa_cabeca"
-            && let Some(id) = super::encontrar_globo_id(entidade, &pais, &raizes)
-        {
-            commands.entity(entidade).insert((CabecaCameraMesa, GloboId(id)));
+        let cabeca = match nome.as_str() {
+            "cam_mesa_cabeca" => true,
+            "cam_mesa_garfo" => false,
+            _ => continue,
+        };
+        if let Some(id) = super::encontrar_globo_id(entidade, &pais, &raizes) {
+            if cabeca {
+                commands.entity(entidade).insert((CabecaCameraMesa, GloboId(id)));
+            } else {
+                commands.entity(entidade).insert((GarfoCameraMesa, GloboId(id)));
+            }
         }
     }
 }
@@ -1521,6 +1541,10 @@ pub(super) fn atualizar_monitor_pip_tv(
     mut imagens: ResMut<Assets<Image>>,
     mut q_cam: Query<(&CameraCatracaPip, &mut Camera, &mut Transform), Without<CabecaCameraMesa>>,
     mut q_cabeca: Query<(&GloboId, &mut Transform), (With<CabecaCameraMesa>, Without<CameraCatracaPip>)>,
+    mut q_garfo: Query<
+        (&GloboId, &mut Transform),
+        (With<GarfoCameraMesa>, Without<CabecaCameraMesa>, Without<CameraCatracaPip>),
+    >,
     mut q_card: Query<(&mut Visibility, &mut Node, &mut BackgroundColor), With<CardMonitorPip>>,
     mut q_icone: Query<&mut ImageNode, With<IconeBolaPip>>,
     mut q_ordem: Query<&mut Text, (With<TextoOrdemPip>, Without<TextoNumeroPip>, Without<TextoProgressoPip>)>,
@@ -1539,6 +1563,11 @@ pub(super) fn atualizar_monitor_pip_tv(
         for (gid, mut tf_cabeca) in &mut q_cabeca {
             if let Some(mon) = placar.monitores.get(gid.0) {
                 *tf_cabeca = Transform::from_translation(PIVO_CAMERA_MESA).looking_at(mon.alvo_camera, Vec3::Y);
+            }
+        }
+        for (gid, mut tf_garfo) in &mut q_garfo {
+            if let Some(mon) = placar.monitores.get(gid.0) {
+                tf_garfo.rotation = rotacao_do_garfo(mon.alvo_camera);
             }
         }
     }
@@ -1683,6 +1712,17 @@ pub(super) fn atualizar_monitor_pip_tv(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn garfo_do_gimbal_segue_a_cabeca_so_na_horizontal() {
+        for alvo in [ALVO_CATRACA_PIP, ALVO_PADRAO_PIP, Vec3::new(0.30, 1.10, -0.20)] {
+            let frente_garfo = rotacao_do_garfo(alvo) * Vec3::NEG_Z;
+            let frente_cabeca = Transform::from_translation(PIVO_CAMERA_MESA).looking_at(alvo, Vec3::Y).rotation * Vec3::NEG_Z;
+            assert!(frente_garfo.y.abs() < 1e-6, "o garfo não inclina: {frente_garfo:?}");
+            let horizontal_cabeca = Vec3::new(frente_cabeca.x, 0.0, frente_cabeca.z).normalize();
+            assert!(frente_garfo.distance(horizontal_cabeca) < 1e-5, "garfo {frente_garfo:?} x cabeça {horizontal_cabeca:?}");
+        }
+    }
 
     #[test]
     fn monitor_pip_abre_so_com_bola_na_cadeira_e_fecha_apos_saida() {

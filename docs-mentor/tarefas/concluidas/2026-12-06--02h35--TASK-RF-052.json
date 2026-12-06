@@ -1,0 +1,272 @@
+{
+  "id": "TASK-RF-052",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Acabamento do globo: correia, bracos, camera em gimbal, cubo traseiro, travas com pinos, cores, mesa arredondada com LEDs e copia .blend da cena final",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "P"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": "Acabamento visual do ativo 3D e copia .blend da cena final pedidos pelo mantenedor; nenhum requisito do catalogo cobre.",
+  "criada_em": "06/12/26 00:20",
+  "iniciada_em": "06/12/26 00:20",
+  "commit_base": "eb64dac0329e919b2beacbc97833c2353adf5707",
+  "concluida_em": "06/12/26 02:35",
+  "plano": {
+    "muda": [
+      "ferramentas/blender/preparar_globo_th.py - trocar_correias(): remove as duas tiras retas da malha motor_externo (faces de material pedestal) e cria motor_det_correia, correia em V fechada (trechos tangentes e arcos nas duas polias, secao trapezoidal, borracha preta); flanges das polias maiores para a correia assentar entre elas; opcao --salvar-blend <caminho> que salva a cena pronta como .blend logo apos exportar o GLB; assentar_bracos_na_carcaca(): corta os bracos curvos do suporte (suporte-motor.001) na face de uma cinta de fixacao nova em volta da carcaca superior (r=64,5 mm, y=0,366 a 0,452, com 8 parafusos), no lugar das nervuras longitudinais que cruzavam os tubos; bico de graxa e sensor reposicionados; adicionar_mini_camera_mesa() refeita como camera moderna num gimbal de dois eixos (base fixa, garfo cam_mesa_garfo que gira so na vertical, cabeca cam_mesa_cabeca arredondada com lente), no lugar da caixa low-poly; bevel com perfil arredondado nos chanfros de varios segmentos; refazer_montagem_do_cubo(): o tronco do cone passa do agitador para a roda de pas, sobre um prato de aluminio (r=0,105 m, na frente da flange fixa) onde a raiz de cada pa entra; saem os aneis e blocos da base que encostavam na flange; as pas seguem rentes ao fundo do globo (so a ponta da raiz vem 1,5 cm para dentro do prato); o tampo das hastes no topo do cone ganha frisa escura e parafusos (gira ao contrario); trocar_travas(): a placa travas que andava sozinha sai; entra um perfil de aluminio fixo na borda de tras da base dos tubos com uma cabeca por tubo, bico preto e anel no furo lateral do tubo; o no travas passa a ser os 10 pinos de aluminio apontados para a boca do globo (topo na altura da placa de fisica, 1,700 m); material estrutura em tinta cinza media com leve verniz (0,50 linear virava quase branco) e cadeira da catraca em plastico cinza fosco (plastico_cinza) no lugar do acrilico denso; refazer_mesa(): pedestal e mesa trocados por uma mesa de cantos arredondados (corpo azul-marinho laqueado sobre rodape grafite recuado, tampo grafite com aro cromado chanfrado, mesma altura e mesma frente) com LEDs no contorno sob o tampo, no rodape e filetes verticais nas quinas; os filetes retos antigos saem",
+      "src/sorteio/placar_tv.rs - marca cam_mesa_garfo e gira o garfo do gimbal so em torno da vertical (rotacao_do_garfo), com teste; a cabeca continua apontando para o alvo",
+      "src/sorteio/mod.rs - TipoPecaMovel::Travas recolhe os pinos 38 mm para tras, para dentro das cabecas (CURSO_PINOS_TRAVA_M), em vez de mover a placa 80 mm",
+      "src/sorteio/graficos_ui.rs - papeis de cor dos LEDs da mesa: globo_neon_mesa_contorno e globo_neon_mesa_rodape (primario) e globo_neon_mesa_quinas (secundario) no lugar de frente/esq/dir",
+      "assets/sorteio/globo_stresa_th.glb - regenerado pelo script",
+      "assets/sorteio/* - tolera backups .blend/.glb locais nao rastreados do mantenedor e o .blend final gerado (nao commitado), sem alterar os existentes (precedente TASK-RF-045)"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "A correia envolve as duas polias num laco fechado, tangente as duas, assentada entre as flanges, sem as tiras retas antigas.",
+        "teste": "validacao manual: render e app"
+      },
+      {
+        "texto": "Os bracos do suporte terminam na face da cinta da carcaca, sem entrar nela, e nenhuma peca atravessa os tubos.",
+        "teste": "validacao manual: render e app"
+      },
+      {
+        "texto": "A camera da mesa e um corpo pequeno arredondado num gimbal; o garfo acompanha a cabeca so na horizontal.",
+        "teste": "src/sorteio/placar_tv.rs > garfo_do_gimbal_segue_a_cabeca_so_na_horizontal; validacao manual"
+      },
+      {
+        "texto": "Nada que gira encosta em peca fixa: as pas se prendem no prato do cubo (que gira com elas e com o cone), continuam rentes ao fundo do globo, e as hastes ficam num tampo no topo do cone, separado por uma frisa.",
+        "teste": "validacao manual: render e app"
+      },
+      {
+        "texto": "As travas sao um perfil fixo atras dos tubos com cabecas e bicos; so os pinos de aluminio se movem, entrando no furo lateral de cada tubo em direcao a boca do globo e recolhendo para dentro das cabecas ao abrir.",
+        "teste": "validacao manual: render e app"
+      },
+      {
+        "texto": "A estrutura do globo aparece cinza pintada (nao branca) e a cadeira da catraca e visivel em plastico cinza.",
+        "teste": "validacao manual: app"
+      },
+      {
+        "texto": "A mesa tem cantos arredondados, acabamento laqueado e cromado e LEDs que seguem as cores do painel grafico.",
+        "teste": "validacao manual: app"
+      },
+      {
+        "texto": "O detalhe do motor continua dentro do limite de 10 mil triangulos.",
+        "teste": "ferramentas/blender/preparar_globo_th.py > auditar_geometria"
+      },
+      {
+        "texto": "--salvar-blend gera um .blend que abre no Blender com todas as pecas (motor detalhado, pistao, correia).",
+        "teste": "validacao manual: abrir no Blender"
+      },
+      {
+        "texto": "Suite inteira verde.",
+        "teste": "task gates"
+      }
+    ],
+    "impacto": "Visual e ferramenta: GLB com correia, cinta e camera nova; o Rust ganha o giro do garfo do gimbal.",
+    "riscos": [
+      "Remover faces da malha do mantenedor: so na saida gerada, o .blend de origem nao muda (como sanear_malhas_zfighting).",
+      "Corte booleano na malha do mantenedor: so na saida gerada; as faces novas herdam o material do braco.",
+      "A ponta da raiz das pas anda 1,5 cm (r < 0,13 m); as placas de fisica das pas nao mudam."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram uma correia melhor e o .blend final para backup; proponho uma funcao no gerador e uma opcao de linha de comando.",
+    "pedido_original": "uma correia melhorzinha consegue fazer no codigo? ai já faz e exporta tudo em blend pra salvar. | o braço do suporte do motor tb está ruim pq entra dentro dele, teria que ser na carcaça externa do motor | aproveita e melhora a camera da mesa, está destoando do estilo realista, muito lowpoly quadradona. só deixar mais como uma camera moderna pequena com gimbal | a base das helices está mal conectada, ela encosta na parte que seria fixa ... no original ela fica na subida do cone bem na metade, e as hastes do meio no topo numa placa/tampo que gira no sentido contrario. ... só convincente e bem acabada, deixar mais interna | se vc moveu a pá pra frente, ela vai ficar mais distante do fundo do globo ... o ideal é passar por baixo como uma pá. E me parece que vc criou um negocio que fica acima da base da pá, desnecessário | A trava das bolas atual é só uma placa que fica flutuando ... estrutura de aluminio fixa ... cabeças retangulares, na quantidade dos tubos, com um pequeno bico preto cada uma, onde sai o pino que entra no orificio lateral dos tubos | a estrutura de aluminio fica do outro lado do tubo, com o pino voltado pra boca do globo, e deixo o pino em aluminio tb ... mude o material da cadeira da catraca para aluminio ou plastico cinza ... mude a cor da estrutura do globo que está muito branca ... pra cinza, com certa rugosidade como pintado de tinta cinza | faça alguma modificação na mesa, deixe mais chique, algo com led, pode até mudar a forma ou arredondar as quinas",
+    "solucao_sugerida": "Correia em codigo e exportar a cena em .blend.",
+    "problema_canonico": "Correia aberta entre duas polias (tangentes externas de circulos de raios diferentes) varrida por uma secao.",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar.",
+      "o_que_preocupa": "Correia parada enquanto o globo gira: as polias nao giram hoje.",
+      "o_que_existe_pronto_80_porcento": "_MalhaDetalhe e materiais da TASK-RF-050; main() com argumentos."
+    },
+    "alternativas_profissionais": [
+      {
+        "pratica": "Malha varrida no codigo pelos tangentes e arcos (escolhida)",
+        "pegaria_o_caso": "Sim, exata nas polias.",
+        "custo": "Uma funcao."
+      },
+      {
+        "pratica": "Curva Bezier com bevel e objeto de perfil",
+        "pegaria_o_caso": "Sim, mas os arcos ficam aproximados.",
+        "custo": "Parecido."
+      }
+    ],
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "manual",
+      "porque_nao_automatizado": "Aparencia so humano confere.",
+      "roteiro": "Abrir o .blend gerado no Blender e o --sorteio no app; olhar a correia nas duas polias.",
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 16.76s",
+      "executado_em": "06/12/26 02:30",
+      "commit_execucao": "eb64dac0329e919b2beacbc97833c2353adf5707",
+      "arvore_hash": "0c14a561806334c5efb665f036f3e9452e6158fb",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-052-tipos-1796535009948.log",
+      "chave_cache": "fed7be888b3d24f9531baabd5cf6a85ffc4e7a5137462483544f77a7115ec467",
+      "digest_insumos": "0c14a561806334c5efb665f036f3e9452e6158fb",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 5.28s",
+      "executado_em": "06/12/26 02:30",
+      "commit_execucao": "eb64dac0329e919b2beacbc97833c2353adf5707",
+      "arvore_hash": "0c14a561806334c5efb665f036f3e9452e6158fb",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-052-lint-1796535018086.log",
+      "chave_cache": "3491b4681e68027e90c3a06769b59fdc6c31e7eecafd740344aa872b3f7284f3",
+      "digest_insumos": "0c14a561806334c5efb665f036f3e9452e6158fb",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": "06/12/26 00:34",
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 253 tests\ntest biomecanica::flight::tests::aerodinamica_aplica_arrasto_e_magnus_com_decaimento ... ok\ntest biomecanica::flight::tests::reinicio_restaura_rig_e_voo_aerodinamico ... ok\n... [254 linhas omitidas] ...\n   Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `test` profile [optimized + debuginfo] target(s) in 40.20s\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-56aa61a639e0794f)",
+      "executado_em": "06/12/26 02:31",
+      "commit_execucao": "eb64dac0329e919b2beacbc97833c2353adf5707",
+      "arvore_hash": "0c14a561806334c5efb665f036f3e9452e6158fb",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-052-testes-1796535090006.log",
+      "chave_cache": "457b4ceb22652535253ed859e47dd996c615845fb274240e6729983a12c5fafc",
+      "digest_insumos": "0c14a561806334c5efb665f036f3e9452e6158fb",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 34.35s",
+      "executado_em": "06/12/26 02:32",
+      "commit_execucao": "eb64dac0329e919b2beacbc97833c2353adf5707",
+      "arvore_hash": "0c14a561806334c5efb665f036f3e9452e6158fb",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-052-build-1796535126925.log",
+      "chave_cache": "42d570fa4259e640dbe0fb27a2221ff22f56dcff0cc58ab6d0f0c5047b6cead1",
+      "digest_insumos": "0c14a561806334c5efb665f036f3e9452e6158fb",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor testou no jogo a mesa arredondada com LEDs, depois de validar correia, bracos, camera, cubo traseiro, travas e cores, e liberou a finalizacao em 06/12/26.",
+      "executado_em": "06/12/26 02:35",
+      "commit_execucao": "eb64dac0329e919b2beacbc97833c2353adf5707",
+      "arvore_hash": "0c14a561806334c5efb665f036f3e9452e6158fb",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "06/12/26 02:35",
+  "validacao_motivo": "Mantenedor testou no jogo a mesa arredondada com LEDs, depois de validar correia, bracos, camera, cubo traseiro, travas e cores, e liberou a finalizacao em 06/12/26.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-06--02h35--TASK-RF-052--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "06/12/26 02:35",
+    "commit_base": "eb64dac0329e919b2beacbc97833c2353adf5707",
+    "digest_do_codigo": "b992185c0308fe8302e7435dd801856c17b21cc648c3119fd1213855cd5f95cd",
+    "duracao_ms": 1736,
+    "linhas_adicionadas": 237906,
+    "arquivos": [
+      "assets/sorteio/banheira-bola-catraca.blend",
+      "assets/sorteio/banheira-bola-catraca.blend1",
+      "assets/sorteio/banheira-bola-catraca.glb",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-2.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-3.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-4.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-5.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-6.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-7.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-8.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06.blend",
+      "assets/sorteio/globo_stresa.blend",
+      "assets/sorteio/globo_stresa.blend1",
+      "assets/sorteio/globo_stresa2.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.2.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.2.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.3.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.3.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.4.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.4.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.5.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.5.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.6.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.6.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.glb",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.8-atual.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.8.1-atual.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.blend",
+      "ferramentas/blender/preparar_globo_th.py",
+      "src/sorteio/graficos_ui.rs",
+      "src/sorteio/mod.rs",
+      "src/sorteio/placar_tv.rs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:port-oop-to-bevy-ecs",
+      "padrao:rust",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "trocar_correias, _caminho_correia, assentar_bracos_na_carcaca, adicionar_mini_camera_mesa, refazer_montagem_do_cubo, trocar_travas, refazer_mesa, _MalhaDetalhe.caixa (bevel), opcao --salvar-blend e auditoria em ferramentas/blender/preparar_globo_th.py; rotacao_do_garfo e marcar_cabeca_camera_mesa em src/sorteio/placar_tv.rs; CURSO_PINOS_TRAVA_M em src/sorteio/mod.rs; nomes de LED em src/sorteio/graficos_ui.rs; GLB regenerado.",
+    "achados": []
+  }
+}

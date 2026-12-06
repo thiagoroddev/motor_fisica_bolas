@@ -2,7 +2,8 @@
 
 Uso, sem janela:
     blender --background --factory-startup --python ferramentas/blender/preparar_globo_th.py -- \
-        [--entrada caminho.blend] [--saida caminho.glb] [--render pasta_renders]
+        [--entrada caminho.blend] [--saida caminho.glb] [--render pasta_renders] \
+        [--salvar-blend caminho_novo.blend]
 
 Mantém o .blend de origem intacto. Aplica no pipeline:
 - Remove objetos ocultos pelo olho/render no Blender (Empty, cilindro-inutil,
@@ -51,7 +52,7 @@ REMOVER_NOMES = {
 }
 
 MATERIAIS_PADRAO = {
-    "cadeira": "acrilico_denso",
+    "cadeira": "plastico_cinza",
     "eixo_catraca": "aco",
     "suporte_catraca": "estrutura",
     "suporte_principal_globo": "estrutura",
@@ -68,12 +69,12 @@ MATERIAIS_PADRAO = {
 
 def argumentos():
     args = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
-    opts = {"--entrada": ENTRADA_PADRAO, "--saida": SAIDA_PADRAO, "--render": None}
+    opts = {"--entrada": ENTRADA_PADRAO, "--saida": SAIDA_PADRAO, "--render": None, "--salvar-blend": None}
     for chave, valor in zip(args[::2], args[1::2]):
         if chave not in opts:
             raise SystemExit(f"argumento desconhecido: {chave}")
         opts[chave] = os.path.abspath(os.path.expanduser(valor))
-    return opts["--entrada"], opts["--saida"], opts["--render"]
+    return opts["--entrada"], opts["--saida"], opts["--render"], opts["--salvar-blend"]
 
 
 def selecionar_apenas(objs):
@@ -120,14 +121,25 @@ PERFIS_PBR_ESTUDIO = {
         "Coat Weight": 0.0,
         "Coat Roughness": 0.08,
     },
+    # Tinta cinza média com leve verniz (TASK-RF-052): 0,50 linear virava quase branco no sRGB da tela.
     "estrutura": {
-        "Base Color": (0.50, 0.53, 0.56, 1.0),
-        "Metallic": 0.04,
-        "Roughness": 0.64,
+        "Base Color": (0.155, 0.165, 0.178, 1.0),
+        "Metallic": 0.0,
+        "Roughness": 0.56,
         "Alpha": 1.0,
         "IOR": 1.5,
-        "Coat Weight": 0.0,
-        "Coat Roughness": 0.25,
+        "Coat Weight": 0.18,
+        "Coat Roughness": 0.38,
+    },
+    # Cadeira da catraca em plástico cinza fosco, para ser vista (antes acrílico translúcido).
+    "plastico_cinza": {
+        "Base Color": (0.22, 0.23, 0.245, 1.0),
+        "Metallic": 0.0,
+        "Roughness": 0.42,
+        "Alpha": 1.0,
+        "IOR": 1.46,
+        "Coat Weight": 0.10,
+        "Coat Roughness": 0.30,
     },
     "acrilico": {
         "Base Color": (0.94, 0.98, 1.0, 1.0),
@@ -183,14 +195,15 @@ PERFIS_PBR_ESTUDIO = {
         "Coat Weight": 0.80,
         "Coat Roughness": 0.05,
     },
+    # Corpo da mesa em azul-marinho laqueado (TASK-RF-052), com tampo grafite e aro cromado.
     "pedestal": {
-        "Base Color": (0.14, 0.56, 0.90, 1.0),
-        "Metallic": 0.16,
-        "Roughness": 0.24,
+        "Base Color": (0.010, 0.034, 0.105, 1.0),
+        "Metallic": 0.22,
+        "Roughness": 0.28,
         "Alpha": 1.0,
         "IOR": 1.5,
-        "Coat Weight": 0.72,
-        "Coat Roughness": 0.08,
+        "Coat Weight": 0.85,
+        "Coat Roughness": 0.06,
     },
     "tampo_mesa": {
         "Base Color": (0.042, 0.052, 0.072, 1.0),
@@ -217,7 +230,7 @@ def corrigir_materiais():
     # Garante a existência do material dedicado `acrilico_calha` (leitura geométrica nítida na calha/catraca,
     # preservando a transparência cristalina de `acrilico` na cúpula do globo) e `tampo_mesa` (base superior
     # escura da mesa para alto contraste com os acrílicos).
-    for nome_novo in ("acrilico_calha", "acrilico_denso", "tampo_mesa"):
+    for nome_novo in ("acrilico_calha", "acrilico_denso", "tampo_mesa", "plastico_cinza"):
         if nome_novo not in bpy.data.materials:
             mat_novo = bpy.data.materials.new(name=nome_novo)
             mat_novo.use_nodes = True
@@ -245,16 +258,17 @@ def corrigir_materiais():
     # criando riscos diagonais atravessando o acrílico; agora dissolvemos coplanares, limpamos faces
     # degeneradas, separamos arestas vivas (> 30°) e classificamos por orientação e largura efetiva.
     mat_calha = bpy.data.materials["acrilico_calha"]
-    mat_denso = bpy.data.materials["acrilico_denso"]
+    mat_cadeira = bpy.data.materials["plastico_cinza"]
     mat_borda = bpy.data.materials["bordas_do_acrilico"]
     for nome_peca in ("caixa-coletara-principal", "placa-lateral", "cadeira"):
         obj = bpy.data.objects.get(nome_peca)
         if not obj or obj.type != "MESH":
             continue
-        mat_base = mat_denso if nome_peca == "cadeira" else mat_calha
+        mat_base = mat_cadeira if nome_peca == "cadeira" else mat_calha
         obj.data.materials.clear()
         obj.data.materials.append(mat_base)
-        obj.data.materials.append(mat_borda)
+        # Plástico não tem a borda polida do acrílico: a cadeira usa o mesmo material nas bordas.
+        obj.data.materials.append(mat_cadeira if nome_peca == "cadeira" else mat_borda)
 
         bm = bmesh.new()
         bm.from_mesh(obj.data)
@@ -621,6 +635,181 @@ def preparar_catraca():
     return catraca
 
 
+# Cubo traseiro (TASK-RF-052): o cone gira com a roda de pás, sobre um prato onde se prende a raiz de cada
+# pá, rente ao fundo do globo (as pás continuam raspando por baixo das bolas); as hastes do agitador ficam
+# num tampo no topo do cone, girando ao contrário. Antes, a base das pás (anel e blocos) encostava na flange
+# fixa do motor, e o cone girava com as hastes.
+CONE_Y_TOPO, CONE_R_TOPO = 0.250, 0.045
+CONE_Y_BASE, CONE_R_BASE = 0.300, 0.096
+ANGULOS_PAS_RODA = (9.0, 99.0, 189.0, 279.0)  # meio da raiz de cada pá, em graus a partir de +X para +Z
+RAIZ_PA_AVANCO_M = 0.015  # só o bastante para a ponta da raiz entrar no prato, longe da flange fixa
+RAIZ_PA_FIM_DA_CURVA_M = 0.130  # a partir deste raio a pá segue exatamente como foi modelada
+PRATO_Y = (0.298, 0.314)  # prato do cubo da roda: na frente da flange fixa (y=0,327)
+PRATO_RAIO_M = 0.105  # perto do cubo físico da roda (raio de 0,10 m em globo_stresa.json)
+
+
+def _juntar_em(destino, *origens):
+    selecionar_apenas([destino, *origens])
+    bpy.context.view_layer.objects.active = destino
+    bpy.ops.object.join()
+
+
+def refazer_montagem_do_cubo():
+    """Prende cada parte do cubo traseiro só no que gira com ela, longe da flange fixa do motor."""
+    cx, cz = CENTRO_GLOBO_BL.x, CENTRO_GLOBO_BL.z
+    roda = bpy.data.objects["roda_de_pas"]
+    agitador = bpy.data.objects["agitador"]
+
+    def raio(co):
+        return math.hypot(co.x - cx, co.z - cz)
+
+    # 1. Roda de pás: tira o anel e os blocos da base (encostavam na flange fixa) e traz a ponta da raiz
+    #    de cada pá 1,5 cm para dentro do prato, só perto do cubo (r < 0,13 m).
+    bm = bmesh.new()
+    bm.from_mesh(roda.data)
+    mw = roda.matrix_world
+    mw_inv = mw.inverted()
+    nomes = [m.name if m else "" for m in roda.data.materials]
+    # Anéis da base (estrutura e alumínio) e blocos de raiz até r=0,11 m; as pás em si ficam.
+    base_das_pas = [
+        f for f in bm.faces
+        if nomes[f.material_index] != "acrilico_das_pas"
+        and all(raio(mw @ v.co) <= 0.110 and (mw @ v.co).y >= 0.294 for v in f.verts)
+    ]
+    bmesh.ops.delete(bm, geom=base_das_pas, context="FACES")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    # O que sobra perto do cubo são as pás e as presilhas delas: tudo acompanha a curva da raiz.
+    for v in bm.verts:
+        co = mw @ v.co
+        r = raio(co)
+        if r >= RAIZ_PA_FIM_DA_CURVA_M or co.y < 0.20:
+            continue
+        t = min(1.0, max(0.0, (RAIZ_PA_FIM_DA_CURVA_M - r) / (RAIZ_PA_FIM_DA_CURVA_M - 0.085)))
+        peso = t * t * (3.0 - 2.0 * t)
+        v.co = mw_inv @ (co + Vector((0.0, -RAIZ_PA_AVANCO_M * peso, 0.0)))
+    bm.to_mesh(roda.data)
+    bm.free()
+    roda.data.update()
+
+    # 2. O tronco do cone sai do agitador e passa para a roda de pás; o tampo e os encaixes das hastes ficam.
+    bm = bmesh.new()
+    bm.from_mesh(agitador.data)
+    mw = agitador.matrix_world
+    nomes = [m.name if m else "" for m in agitador.data.materials]
+    tronco = [
+        f for f in bm.faces
+        if nomes[f.material_index] == "estrutura"
+        and all(raio(mw @ v.co) >= CONE_R_TOPO - 0.0005
+                and CONE_Y_TOPO - 0.0005 <= (mw @ v.co).y <= CONE_Y_BASE + 0.0005 for v in f.verts)
+    ]
+    copia = bmesh.new()
+    mapa = {}
+    for f in tronco:
+        vs = []
+        for v in f.verts:
+            if v not in mapa:
+                mapa[v] = copia.verts.new(mw @ v.co)
+            vs.append(mapa[v])
+        nova = copia.faces.new(vs)
+        nova.smooth = f.smooth
+    bmesh.ops.delete(bm, geom=tronco, context="FACES")
+    bm.to_mesh(agitador.data)
+    bm.free()
+    agitador.data.update()
+    malha_cone = bpy.data.meshes.new("cone_da_roda")
+    copia.to_mesh(malha_cone)
+    copia.free()
+    malha_cone.materials.append(bpy.data.materials["estrutura"])
+    obj_cone = bpy.data.objects.new("cone_da_roda", malha_cone)
+    roda.users_collection[0].objects.link(obj_cone)
+
+    # 3. Prato do cubo da roda, atrás do cone: a raiz das pás entra nele; parafusos entre as pás.
+    mats = ("estrutura", "aluminio", "aco", "motor_borracha")
+    _material_detalhe_motor("motor_borracha", (0.025, 0.027, 0.03), 0.0, 0.62)
+    prato = _MalhaDetalhe(mats)
+    prato.cilindro_y("aluminio", PRATO_RAIO_M, PRATO_Y[0], PRATO_Y[1], cx, cz, segmentos=64)
+    prato.anel_y("aluminio", PRATO_RAIO_M - 0.0015, 0.004, PRATO_Y[0] - 0.0012, PRATO_Y[0], cx, cz, segmentos=64)
+    for graus in ANGULOS_PAS_RODA:
+        for desvio in (-22.0, 22.0):
+            a = math.radians(graus + 45.0 + desvio)
+            prato.parafuso_y("aco", cx + 0.0995 * math.cos(a), cz + 0.0995 * math.sin(a), PRATO_Y[0] - 0.0012, -1,
+                             raio=0.0028, altura=0.0025)
+    obj_prato = prato.criar_objeto("prato_da_roda", roda.users_collection[0])
+    _juntar_em(roda, obj_cone, obj_prato)
+
+    # 4. Tampo das hastes: frisa escura separando do cone (giram ao contrário) e três parafusos na frente.
+    tampo = _MalhaDetalhe(mats)
+    tampo.anel_y("motor_borracha", 0.0445, 0.0026, CONE_Y_TOPO - 0.0008, CONE_Y_TOPO + 0.0012, cx, cz, segmentos=48)
+    for graus in (60.0, 180.0, 300.0):
+        a = math.radians(graus)
+        tampo.parafuso_y("aco", cx + 0.033 * math.cos(a), cz + 0.033 * math.sin(a), 0.246, -1, raio=0.0026, altura=0.0025)
+    obj_tampo = tampo.criar_objeto("tampo_das_hastes", agitador.users_collection[0])
+    _juntar_em(agitador, obj_tampo)
+    print("[TASK-RF-052] cubo traseiro: cone e prato com a roda de pás, tampo das hastes")
+
+
+# Travas dos tubos de carga (TASK-RF-052): no lugar da placa que andava sozinha, um perfil de alumínio fixo
+# na borda de trás da base, com uma cabeça por tubo e um bico preto de onde sai um pino de alumínio que
+# entra pelo furo lateral do tubo, apontado para a boca do globo. Só os pinos andam (nó `travas`): recolhem
+# para dentro das cabeças, para trás, ao abrir.
+TUBOS_CARGA = 10
+PASSO_TUBOS_M = 0.062
+Y_TUBOS = -0.049  # eixo dos tubos (z = 0,049 m no jogo); a boca do globo fica em -Y
+RAIO_EXTERNO_TUBO_M = 0.0315
+Z_TOPO_BASE_TUBOS = 1.6915  # topo da placa fixa sob os tubos
+Z_PINO_TRAVA = 1.6965  # topo do pino em 1,700 m: a mesma altura da placa de física da trava
+RAIO_PINO_TRAVA_M = 0.0035
+PINO_PASSA_DO_EIXO_M = 0.007  # a ponta do pino fechado passa do meio do tubo
+COMPRIMENTO_PINO_M = 0.040
+CURSO_PINOS_TRAVA_M = 0.038  # mesmo valor em src/sorteio/mod.rs; a ponta para dentro do bico
+
+
+def trocar_travas():
+    """Perfil fixo atrás dos tubos, com cabeças, bicos e pinos no lugar da placa `travas` (TASK-RF-052).
+
+    As medidas são dadas a partir da parede de trás do tubo (`atras`, crescendo para trás, +Y).
+    """
+    antiga = bpy.data.objects["travas"]
+    colecao = antiga.users_collection[0]
+    malha_antiga = antiga.data
+    bpy.data.objects.remove(antiga, do_unlink=True)
+    bpy.data.meshes.remove(malha_antiga)
+    _material_detalhe_motor("motor_borracha", (0.025, 0.027, 0.03), 0.0, 0.62)
+    mats = ("aluminio", "aco", "motor_borracha", "bordas_do_acrilico")
+    y_tras_tubo = Y_TUBOS + RAIO_EXTERNO_TUBO_M
+    z_base = Z_TOPO_BASE_TUBOS
+
+    def atras(distancia):
+        return y_tras_tubo + distancia
+
+    fixo = _MalhaDetalhe(mats)
+    largura = TUBOS_CARGA * PASSO_TUBOS_M + 0.012
+    # Perfil apoiado na borda de trás da placa (y=-0,0055), avançando o bastante para as cabeças
+    fixo.caixa("aluminio", (0.0, atras(0.02625), z_base + 0.00425), (largura, 0.0335, 0.0085), chanfro=0.0008)
+    for k in range(TUBOS_CARGA):
+        x = (k - 0.5 * (TUBOS_CARGA - 1)) * PASSO_TUBOS_M
+        # Cabeça retangular sobre o perfil (o pino recolhido cabe dentro dela), com dois parafusos atrás
+        fixo.caixa("aluminio", (x, atras(0.025), z_base + 0.0125), (0.023, 0.036, 0.025), chanfro=0.0012, segmentos_chanfro=2)
+        for dz in (0.0060, 0.0190):
+            fixo.cilindro("aco", 0.0018, (x + 0.0070, atras(0.0430), z_base + dz), (x + 0.0070, atras(0.0440), z_base + dz), segmentos=6)
+        # Bico preto que guia o pino até o furo lateral do tubo, com o anel do furo no tubo
+        fixo.cilindro("motor_borracha", 0.0045, (x, atras(0.0070), Z_PINO_TRAVA), (x, atras(0.0005), Z_PINO_TRAVA), segmentos=16)
+        fixo.anel_y("bordas_do_acrilico", RAIO_PINO_TRAVA_M + 0.0012, 0.0016, atras(-0.0012), atras(0.0008),
+                    x, Z_PINO_TRAVA, segmentos=16)
+    fixo.criar_objeto("travas_perfil", colecao)
+
+    pinos = _MalhaDetalhe(mats)
+    origem = Vector((0.0, Y_TUBOS, Z_PINO_TRAVA))
+    y_ponta = Y_TUBOS - PINO_PASSA_DO_EIXO_M
+    y_cauda = y_ponta + COMPRIMENTO_PINO_M
+    for k in range(TUBOS_CARGA):
+        x = (k - 0.5 * (TUBOS_CARGA - 1)) * PASSO_TUBOS_M
+        pinos.cilindro("aluminio", RAIO_PINO_TRAVA_M, (x, y_cauda - origem.y, 0.0), (x, y_ponta - origem.y, 0.0), segmentos=12)
+    obj = pinos.criar_objeto("travas", colecao)
+    obj.location = origem
+    print(f"[TASK-RF-052] travas: perfil fixo atrás dos tubos com {TUBOS_CARGA} cabeças e pinos (curso {CURSO_PINOS_TRAVA_M} m)")
+
+
 def preparar_demais_nos():
     roda = bpy.data.objects["roda_de_pas_traseiras"]
     roda.name = "roda_de_pas"
@@ -828,7 +1017,7 @@ class _MalhaDetalhe:
                               depth=(b - a).length, matrix=m)
         self._marcar(antes, material, segmentos > 8)
 
-    def caixa(self, material, centro, dimensoes, rot_y_graus=0.0, chanfro=0.0):
+    def caixa(self, material, centro, dimensoes, rot_y_graus=0.0, chanfro=0.0, segmentos_chanfro=1):
         antes = set(self.bm.faces)
         m = (
             Matrix.Translation(centro)
@@ -838,8 +1027,9 @@ class _MalhaDetalhe:
         geo = bmesh.ops.create_cube(self.bm, size=1.0, matrix=m)
         if chanfro > 0.0:
             arestas = list({e for v in geo["verts"] for e in v.link_edges})
-            bmesh.ops.bevel(self.bm, geom=arestas, offset=chanfro, segments=1, affect="EDGES")
-        self._marcar(antes, material, False)
+            bmesh.ops.bevel(self.bm, geom=arestas, offset=chanfro, segments=segmentos_chanfro, profile=0.5,
+                            affect="EDGES", clamp_overlap=True)
+        self._marcar(antes, material, segmentos_chanfro > 1)
 
     def anel_y(self, material, raio, largura_radial, y0, y1, x, z, segmentos=32):
         """Anel de seção retangular em torno de um eixo paralelo a Y (grade, colarinhos, flanges)."""
@@ -939,6 +1129,126 @@ def _cabo_detalhe_motor(nome, pontos, raio, material, colecao):
     return obj
 
 
+# Braços do suporte do motor (TASK-RF-052): os tubos curvos entravam na carcaça superior. Eles passam
+# a terminar na face de uma cinta de fixação em volta da carcaça.
+RAIO_CARCACA_SUPERIOR = 0.058
+RAIO_CINTA_BRACOS = 0.0645
+Y_CINTA_BRACOS = (0.366, 0.452)  # os tubos chegam entre y=0,378 e 0,440
+
+
+def assentar_bracos_na_carcaca():
+    """Corta os braços do suporte (`suporte-motor.001`) na face externa da cinta da carcaça."""
+    braco = bpy.data.objects["suporte-motor.001"]
+    xs, zs = EIXO_MOTOR_SUPERIOR
+    bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=RAIO_CINTA_BRACOS, depth=0.30,
+                                        location=(xs, 0.40, zs), rotation=(math.pi * 0.5, 0.0, 0.0))
+    cortador = bpy.context.active_object
+    # As faces novas da ponta cortada herdam o material do braço, não um slot vazio.
+    cortador.data.materials.append(braco.data.materials[0])
+    corte = braco.modifiers.new("corte_na_cinta", "BOOLEAN")
+    corte.operation = "DIFFERENCE"
+    corte.solver = "EXACT"
+    corte.material_mode = "TRANSFER"
+    corte.object = cortador
+    selecionar_apenas([braco])
+    bpy.ops.object.modifier_apply(modifier=corte.name)
+    malha = cortador.data
+    bpy.data.objects.remove(cortador, do_unlink=True)
+    bpy.data.meshes.remove(malha)
+
+
+# Correia em V (TASK-RF-052): substitui as duas tiras retas do modelo por um laço fechado.
+RAIO_POLIA_SUPERIOR = 0.042
+RAIO_POLIA_INFERIOR = 0.032
+Y_CORREIA = 0.566  # meio da largura das polias (y=0,560 a 0,572)
+CORREIA_LARGURA_EXTERNA_M = 0.0100
+CORREIA_LARGURA_INTERNA_M = 0.0060
+CORREIA_ESPESSURA_M = 0.0055
+CORREIA_ASSENTO_M = 0.0015  # quanto a correia entra no canal da polia
+
+
+def _caminho_correia(c1, r1, c2, r2, pontos_arco_1, pontos_arco_2):
+    """Laço de uma correia aberta no plano XZ: (posição, normal para fora) ao longo do contato.
+
+    Nas tangentes externas, a normal n é a mesma nos dois círculos e cumpre n·u = (r1 - r2) / d,
+    com u de c1 para c2. A polia 1 abraça 180° + 2β pelo lado de longe (-u); a polia 2, 180° - 2β.
+    """
+    u = (c2 - c1).normalized()
+    perp = Vector((-u.z, 0.0, u.x))
+    beta = math.asin((r1 - r2) / (c2 - c1).length)
+    n_a = u * math.sin(beta) + perp * math.cos(beta)
+    n_b = u * math.sin(beta) - perp * math.cos(beta)
+    tau = 2.0 * math.pi
+
+    def angulo(v):
+        return math.atan2(v.z, v.x)
+
+    def arco(centro, raio, de, ate, passando_por, n):
+        a0 = angulo(de)
+        delta = (angulo(ate) - a0) % tau
+        if (angulo(passando_por) - a0) % tau > delta:
+            delta -= tau
+        pontos = []
+        for i in range(n + 1):
+            a = a0 + delta * i / n
+            normal = Vector((math.cos(a), 0.0, math.sin(a)))
+            pontos.append((centro + normal * raio, normal))
+        return pontos
+
+    # Arco na polia 1 de n_a a n_b por trás; reta até a polia 2; arco de n_b a n_a; reta de volta.
+    return arco(c1, r1, n_a, n_b, -u, pontos_arco_1) + arco(c2, r2, n_b, n_a, u, pontos_arco_2)
+
+
+def trocar_correias(colecao):
+    """Correia em V fechada nas duas polias do motor (TASK-RF-052).
+
+    Remove da malha `motor_externo` as duas tiras retas (faces de material `pedestal`) e cria
+    `motor_det_correia`: seção trapezoidal varrida pelas tangentes e pelos arcos das polias,
+    assentada 1,5 mm no canal, em borracha preta.
+    """
+    motor = bpy.data.objects["motor_externo"]
+    nomes = [m.name if m else "" for m in motor.data.materials]
+    if "pedestal" in nomes:
+        indice = nomes.index("pedestal")
+        bm = bmesh.new()
+        bm.from_mesh(motor.data)
+        tiras = [f for f in bm.faces if f.material_index == indice]
+        bmesh.ops.delete(bm, geom=tiras, context="FACES")
+        bm.to_mesh(motor.data)
+        bm.free()
+        motor.data.update()
+
+    c1 = Vector((EIXO_MOTOR_SUPERIOR[0], Y_CORREIA, EIXO_MOTOR_SUPERIOR[1]))
+    c2 = Vector((EIXO_MOTOR_INFERIOR[0], Y_CORREIA, EIXO_MOTOR_INFERIOR[1]))
+    r1 = RAIO_POLIA_SUPERIOR - CORREIA_ASSENTO_M
+    r2 = RAIO_POLIA_INFERIOR - CORREIA_ASSENTO_M
+    caminho = _caminho_correia(c1, r1, c2, r2, 40, 32)
+
+    bm = bmesh.new()
+    perfil = (  # (deslocamento para fora, meia largura em Y): base estreita no canal, topo largo
+        (0.0, CORREIA_LARGURA_INTERNA_M * 0.5),
+        (CORREIA_ESPESSURA_M, CORREIA_LARGURA_EXTERNA_M * 0.5),
+        (CORREIA_ESPESSURA_M, -CORREIA_LARGURA_EXTERNA_M * 0.5),
+        (0.0, -CORREIA_LARGURA_INTERNA_M * 0.5),
+    )
+    aneis = []
+    for ponto, normal in caminho:
+        aneis.append([bm.verts.new(ponto + normal * fora + Vector((0.0, lado, 0.0))) for fora, lado in perfil])
+    for i in range(len(aneis)):
+        atual, prox = aneis[i], aneis[(i + 1) % len(aneis)]
+        for k in range(4):
+            bm.faces.new((atual[k], prox[k], prox[(k + 1) % 4], atual[(k + 1) % 4]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    for f in bm.faces:
+        f.smooth = True
+    malha = bpy.data.meshes.new(PREFIXO_DETALHE_MOTOR + "correia")
+    bm.to_mesh(malha)
+    bm.free()
+    malha.materials.append(bpy.data.materials["motor_borracha"])
+    malha.set_sharp_from_angle(angle=math.radians(35.0))
+    colecao.objects.link(bpy.data.objects.new(PREFIXO_DETALHE_MOTOR + "correia", malha))
+
+
 def detalhar_motor():
     """Dá cara de motor ao conjunto de tração (TASK-RF-050), sem tocar nas malhas do mantenedor.
 
@@ -951,6 +1261,7 @@ def detalhar_motor():
     for o in [o for o in bpy.data.objects if o.name.startswith(PREFIXO_DETALHE_MOTOR)]:
         bpy.data.objects.remove(o, do_unlink=True)
     colecao = bpy.data.objects["motor_externo"].users_collection[0]
+    assentar_bracos_na_carcaca()
     _material_detalhe_motor("motor_borracha", (0.025, 0.027, 0.03), 0.0, 0.62)
     _material_detalhe_motor("motor_plaqueta", (0.08, 0.10, 0.16), 0.55, 0.35)
     mats = ("estrutura", "aluminio", "aco", "motor_borracha", "motor_plaqueta")
@@ -958,11 +1269,17 @@ def detalhar_motor():
     # --- Caixa de rolamentos superior: carcaça r=58 mm de y=0,330 a 0,465; flange r=78 mm até y=0,343
     sup = _MalhaDetalhe(mats)
     xs, zs = EIXO_MOTOR_SUPERIOR
-    for k in range(12):
-        a = math.radians(15.0 + 30.0 * k)
-        r = 0.0615
-        sup.caixa("estrutura", (xs + r * math.cos(a), 0.4035, zs + r * math.sin(a)), (0.007, 0.115, 0.0035),
-                  rot_y_graus=-math.degrees(a))
+    # Cinta de fixação onde chegam os braços do suporte (os tubos são cortados na face dela),
+    # com duas fileiras de parafusos fora das laterais, que é onde os tubos encostam.
+    sup.anel_y("estrutura", (RAIO_CARCACA_SUPERIOR + RAIO_CINTA_BRACOS) * 0.5,
+               RAIO_CINTA_BRACOS - RAIO_CARCACA_SUPERIOR, Y_CINTA_BRACOS[0], Y_CINTA_BRACOS[1], xs, zs, segmentos=48)
+    for y_fileira in (Y_CINTA_BRACOS[0] + 0.006, Y_CINTA_BRACOS[1] - 0.006):
+        for graus in (60.0, 120.0, 240.0, 300.0):
+            a = math.radians(graus)
+            radial = Vector((math.cos(a), 0.0, math.sin(a)))
+            base = Vector((xs, y_fileira, zs)) + radial * RAIO_CINTA_BRACOS
+            sup.cilindro("aco", 0.0040, base, base + radial * 0.0008, segmentos=12)
+            sup.cilindro("aco", 0.0028, base + radial * 0.0008, base + radial * 0.0038, segmentos=6)
     sup.anel_y("aluminio", 0.0605, 0.006, 0.343, 0.350, xs, zs)
     sup.anel_y("aluminio", 0.0605, 0.006, 0.455, 0.465, xs, zs)
     for k in range(8):
@@ -979,18 +1296,20 @@ def detalhar_motor():
     for k in range(6):
         a = math.radians(60.0 * k)
         sup.parafuso_y("aco", xs + 0.050 * math.cos(a), zs + 0.050 * math.sin(a), 0.556, +1, raio=0.0025)
-    # Bico de graxa no topo da carcaça, perto da flange
-    z_topo = zs + 0.058
-    sup.cilindro("aco", 0.0040, (xs, 0.365, z_topo - 0.001), (xs, 0.365, z_topo + 0.003), segmentos=6)
-    sup.cilindro("aco", 0.0018, (xs, 0.365, z_topo + 0.003), (xs, 0.365, z_topo + 0.008), segmentos=10)
-    sup.cilindro("aco", 0.0026, (xs, 0.365, z_topo + 0.008), (xs, 0.365, z_topo + 0.0105), segmentos=10)
-    # Sensor de rotação no topo (os braços do suporte chegam pelas laterais), com prensa-cabo atrás
+    # Bico de graxa no topo da carcaça, entre a flange e a cinta
+    z_carcaca = zs + RAIO_CARCACA_SUPERIOR
+    y_graxa = 0.358
+    sup.cilindro("aco", 0.0040, (xs, y_graxa, z_carcaca - 0.001), (xs, y_graxa, z_carcaca + 0.003), segmentos=6)
+    sup.cilindro("aco", 0.0018, (xs, y_graxa, z_carcaca + 0.003), (xs, y_graxa, z_carcaca + 0.008), segmentos=10)
+    sup.cilindro("aco", 0.0026, (xs, y_graxa, z_carcaca + 0.008), (xs, y_graxa, z_carcaca + 0.0105), segmentos=10)
+    # Sensor de rotação no topo da cinta (os braços do suporte chegam pelas laterais), prensa-cabo atrás
+    z_topo = zs + RAIO_CINTA_BRACOS
     sup.caixa("motor_borracha", (xs, 0.425, z_topo + 0.007), (0.020, 0.030, 0.014), chanfro=0.0012)
     sup.caixa("aluminio", (xs, 0.425, z_topo + 0.0145), (0.014, 0.022, 0.0012))
     sup.cilindro("aco", 0.0035, (xs, 0.440, z_topo + 0.007), (xs, 0.446, z_topo + 0.007), segmentos=6)
-    # Flanges da polia (r=42 mm de y=0,560 a 0,572)
-    sup.cilindro_y("aluminio", 0.0455, 0.5585, 0.5600, xs, zs)
-    sup.cilindro_y("aluminio", 0.0455, 0.5720, 0.5735, xs, zs)
+    # Flanges da polia (r=42 mm de y=0,560 a 0,572), mais altas que a correia em V
+    sup.cilindro_y("aluminio", 0.0490, 0.5585, 0.5600, xs, zs)
+    sup.cilindro_y("aluminio", 0.0490, 0.5720, 0.5735, xs, zs)
     sup.criar_objeto(PREFIXO_DETALHE_MOTOR + "superior", colecao)
 
     # --- Motor elétrico inferior: carcaça r=47 mm de y=0,330 a 0,550, anéis r=53 mm nas pontas
@@ -1042,9 +1361,9 @@ def detalhar_motor():
     # Olhal de içamento atrás da coluna
     inf.cilindro("aco", 0.0030, (xi, 0.500, zi + 0.050), (xi, 0.500, zi + 0.062), segmentos=10)
     inf.anel_vertical("aco", (xi, 0.500, zi + 0.0705), 0.0075, 0.0030)
-    # Flanges da polia (r=32 mm de y=0,560 a 0,572)
-    inf.cilindro_y("aluminio", 0.0355, 0.5585, 0.5600, xi, zi)
-    inf.cilindro_y("aluminio", 0.0355, 0.5720, 0.5735, xi, zi)
+    # Flanges da polia (r=32 mm de y=0,560 a 0,572), mais altas que a correia em V
+    inf.cilindro_y("aluminio", 0.0390, 0.5585, 0.5600, xi, zi)
+    inf.cilindro_y("aluminio", 0.0390, 0.5720, 0.5735, xi, zi)
     inf.criar_objeto(PREFIXO_DETALHE_MOTOR + "inferior", colecao)
 
     # --- Cabos: caixa de ligação até a mesa; sensor de rotação descendo pela coluna até o motor
@@ -1058,6 +1377,8 @@ def detalhar_motor():
         (xs, 0.446, z_topo + 0.007), (xs + 0.030, 0.468, zs + 0.050), (xs + 0.047, 0.472, zs),
         (0.035, 0.455, 1.200), (0.029, 0.450, 1.100), (0.029, 0.450, z_base_cx + 0.004),
     ], 0.0020, borracha, colecao)
+
+    trocar_correias(colecao)
 
     tris = sum(
         sum(len(p.vertices) - 2 for p in o.data.polygons)
@@ -1354,6 +1675,7 @@ def auditar_geometria():
     ]
     assert len(faces_topo_ped) == 0, f"pedestal ainda possui {len(faces_topo_ped)} faces coplanares em z=0,678"
     assert bpy.data.objects.get("cam_mesa_cabeca") is not None, "nó articulado cam_mesa_cabeca ausente no globo"
+    assert bpy.data.objects.get("cam_mesa_garfo") is not None, "garfo do gimbal cam_mesa_garfo ausente no globo"
     tela_tv = bpy.data.objects.get("tv_mesa_tela")
     assert tela_tv is not None and tela_tv.type == "MESH" and len(tela_tv.data.uv_layers) > 0, (
         "tela da TV frontal (`tv_mesa_tela`) ausente ou sem mapa UV"
@@ -1466,26 +1788,137 @@ def adicionar_leds_neon_acrilico():
     anel_neon("globo_neon_emenda", 0.058, 0.354, 0.0032, mat_ciano)
     # 3. Filete neon dourado na borda frontal superior do suporte dos 10 tubos de acrílico
     barra_neon("globo_neon_tubos_topo", (0.0, -0.072, 2.048), (0.610, 0.006, 0.007), mat_quente)
-    # 4. Filetes neon perimetrais sob o tampo metálico da mesa (Y_jogo = 0,676 m)
-    barra_neon("globo_neon_mesa_frente", (0.0, -0.336, 0.676), (0.788, 0.008, 0.008), mat_ciano)
-    barra_neon("globo_neon_mesa_esq", (-0.394, 0.180, 0.676), (0.008, 1.028, 0.008), mat_quente)
-    barra_neon("globo_neon_mesa_dir", (0.394, 0.180, 0.676), (0.008, 1.028, 0.008), mat_quente)
+    # 4. Os LEDs da mesa nascem com a mesa arredondada, em `refazer_mesa()` (TASK-RF-052).
     # 5. Filete neon na base inferior da vitrine acrílica do coletor zig-zag (z_jogo = +0,398 m)
     barra_neon("globo_neon_vitrine_base", (0.0, -0.400, 0.396), (0.548, 0.006, 0.007), mat_ciano)
-    print("[TH-2.7] 7 frisos LED neon adicionados ao acrílico e base do globo")
+    print("[TH-2.7] 4 frisos LED neon adicionados ao acrílico do globo")
+
+
+# Mesa (TASK-RF-052): cantos arredondados, corpo laqueado sobre um rodapé recuado (parece flutuar), tampo
+# grafite com aro cromado e três LEDs: contorno sob o tampo, luz no rodapé e filetes verticais nas quinas.
+# Mantém a altura do tampo (0,678 a 0,693 m) e a frente em y=-0,330, onde encostam a vitrine e a TV.
+MESA_TAMPO = (-0.405, 0.405, -0.345, 0.700, 0.075)  # x0, x1, y0, y1, raio do canto
+MESA_CORPO = (-0.385, 0.385, -0.330, 0.684, 0.060)
+MESA_RODAPE = (-0.360, 0.360, -0.305, 0.660, 0.040)
+Z_TAMPO = (0.678, 0.693)
+Z_CORPO = (0.055, 0.672)
+
+
+def _contorno_arredondado(x0, x1, y0, y1, raio, segmentos=10, folga=0.0):
+    """Retângulo de cantos redondos no plano XY, anti-horário: [(x, y, normal_x, normal_y)]."""
+    x0, x1, y0, y1, raio = x0 - folga, x1 + folga, y0 - folga, y1 + folga, raio + folga
+    cantos = ((x1 - raio, y0 + raio, -90.0), (x1 - raio, y1 - raio, 0.0), (x0 + raio, y1 - raio, 90.0), (x0 + raio, y0 + raio, 180.0))
+    pontos = []
+    for cx, cy, a0 in cantos:
+        for i in range(segmentos + 1):
+            a = math.radians(a0 + 90.0 * i / segmentos)
+            pontos.append((cx + raio * math.cos(a), cy + raio * math.sin(a), math.cos(a), math.sin(a)))
+    return pontos
+
+
+def _prisma(bm, contorno, z0, z1, mat_lados, mat_topo, mat_fundo, chanfro_topo=0.0, mat_chanfro=None):
+    """Extrusão vertical de um contorno, com chanfro opcional na aresta de cima."""
+    def anel(z, recuo):
+        return [bm.verts.new((x - nx * recuo, y - ny * recuo, z)) for x, y, nx, ny in contorno]
+    baixo = anel(z0, 0.0)
+    meio = anel(z1 - chanfro_topo, 0.0)
+    cima = anel(z1, chanfro_topo) if chanfro_topo > 0.0 else meio
+    n = len(contorno)
+    for i in range(n):
+        j = (i + 1) % n
+        f = bm.faces.new((baixo[i], baixo[j], meio[j], meio[i]))
+        f.material_index, f.smooth = mat_lados, True
+        if chanfro_topo > 0.0:
+            f = bm.faces.new((meio[i], meio[j], cima[j], cima[i]))
+            f.material_index, f.smooth = (mat_lados if mat_chanfro is None else mat_chanfro), True
+    topo = bm.faces.new(cima)
+    topo.material_index = mat_topo
+    fundo = bm.faces.new(list(reversed(baixo)))
+    fundo.material_index = mat_fundo
+
+
+def _laco_led(nome, contorno, z, altura, espessura, material, colecao):
+    """Fita de LED fechada acompanhando um contorno, um pouco para fora dele."""
+    bm = bmesh.new()
+    perfil = ((0.0, 0.0), (espessura, 0.0), (espessura, altura), (0.0, altura))
+    aneis = [[bm.verts.new((x + nx * fora, y + ny * fora, z + cima)) for fora, cima in perfil] for x, y, nx, ny in contorno]
+    for i in range(len(aneis)):
+        a, b = aneis[i], aneis[(i + 1) % len(aneis)]
+        for k in range(4):
+            bm.faces.new((a[k], b[k], b[(k + 1) % 4], a[(k + 1) % 4]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    malha = bpy.data.meshes.new(nome)
+    bm.to_mesh(malha)
+    bm.free()
+    malha.materials.append(material)
+    colecao.objects.link(bpy.data.objects.new(nome, malha))
+
+
+def refazer_mesa():
+    """Troca `pedestal` e `mesa` pela mesa de cantos redondos com LEDs (TASK-RF-052)."""
+    colecao = bpy.data.objects["pedestal"].users_collection[0]
+    for nome in ("pedestal", "mesa"):
+        antigo = bpy.data.objects[nome]
+        malha = antigo.data
+        bpy.data.objects.remove(antigo, do_unlink=True)
+        bpy.data.meshes.remove(malha)
+
+    def objeto(nome, materiais, construir):
+        bm = bmesh.new()
+        construir(bm)
+        malha = bpy.data.meshes.new(nome)
+        bm.to_mesh(malha)
+        bm.free()
+        for m in materiais:
+            malha.materials.append(bpy.data.materials[m])
+        malha.set_sharp_from_angle(angle=math.radians(35.0))
+        obj = bpy.data.objects.new(nome, malha)
+        colecao.objects.link(obj)
+        return obj
+
+    corpo = _contorno_arredondado(*MESA_CORPO, segmentos=12)
+    rodape = _contorno_arredondado(*MESA_RODAPE, segmentos=10)
+    tampo = _contorno_arredondado(*MESA_TAMPO, segmentos=14)
+
+    def pedestal(bm):  # 0 corpo laqueado, 1 rodapé grafite (o topo do corpo fica sob o tampo, sem encostar)
+        _prisma(bm, corpo, Z_CORPO[0], Z_CORPO[1], 0, 0, 0)
+        _prisma(bm, rodape, 0.0, Z_CORPO[0], 1, 1, 1)
+
+    def mesa(bm):  # 0 tampo grafite, 1 aro cromado
+        _prisma(bm, tampo, Z_TAMPO[0], Z_TAMPO[1], 1, 0, 1, chanfro_topo=0.0035, mat_chanfro=1)
+
+    objeto("pedestal", ("pedestal", "tampo_mesa"), pedestal)
+    objeto("mesa", ("tampo_mesa", "aluminio"), mesa)
+
+    primario = bpy.data.materials["globo_neon_primario"]
+    secundario = bpy.data.materials["globo_neon_secundario"]
+    _laco_led("globo_neon_mesa_contorno", _contorno_arredondado(*MESA_CORPO, segmentos=12, folga=0.004),
+              Z_CORPO[1] - 0.010, 0.006, 0.004, primario, colecao)
+    _laco_led("globo_neon_mesa_rodape", _contorno_arredondado(*MESA_RODAPE, segmentos=10, folga=0.002),
+              Z_CORPO[0] - 0.006, 0.005, 0.004, primario, colecao)
+    quinas = _MalhaDetalhe(("globo_neon_secundario",))
+    x0, x1, y0, y1, r = MESA_CORPO
+    for cx, cy, sx, sy in ((x1 - r, y0 + r, 1, -1), (x1 - r, y1 - r, 1, 1), (x0 + r, y1 - r, -1, 1), (x0 + r, y0 + r, -1, -1)):
+        d = (r + 0.0015) / math.sqrt(2.0)
+        quinas.cilindro("globo_neon_secundario", 0.0028, (cx + sx * d, cy + sy * d, 0.10), (cx + sx * d, cy + sy * d, 0.62), segmentos=10)
+    quinas.criar_objeto("globo_neon_mesa_quinas", colecao)
+    print("[TASK-RF-052] mesa de cantos redondos com tampo cromado, rodapé recuado e 3 LEDs")
 
 
 def adicionar_mini_camera_mesa():
-    """Adiciona a mini câmera broadcast PTZ sobre o tampo da mesa (`cam_mesa_*`).
+    """Mini câmera moderna num gimbal de dois eixos sobre o tampo da mesa (`cam_mesa_*`).
 
-    Vive dentro de `globo_stresa_th.glb` para que cada instância no modo multi-globo (1..6) possua
-    sua própria câmera posicionada corretamente e com cabeça articulada (`cam_mesa_cabeca`) girando
-    em coordenadas locais daquele globo.
+    Vive dentro de `globo_stresa_th.glb` para que cada instância no modo multi-globo (1..6) tenha a sua.
+    Três partes (TASK-RF-052, no lugar da câmera em caixa da TASK-RF-039):
+    - base fixa: disco com borracha, coluna e motor de giro;
+    - `cam_mesa_garfo`: garfo em U que o Rust gira só em torno da vertical (eixo de giro);
+    - `cam_mesa_cabeca`: corpo arredondado com lente, pivô no eixo de inclinação; o Rust aponta para o alvo.
+    Os dois nós móveis têm a frente em +Y local, que vira -Z no glTF (convenção de `looking_at` no Bevy).
     """
     def criar_mat(nome, cor_rgb, metallic=0.0, roughness=0.35, coat=0.0, coat_roughness=0.1, emissive=None, emission_strength=0.0):
         mat = bpy.data.materials.new(name=nome)
         mat.use_nodes = True
-        bsdf = mat.node_tree.nodes["Principled BSDF"]
+        bsdf = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
         bsdf.inputs["Base Color"].default_value = (*cor_rgb, 1.0)
         bsdf.inputs["Metallic"].default_value = metallic
         bsdf.inputs["Roughness"].default_value = roughness
@@ -1497,91 +1930,70 @@ def adicionar_mini_camera_mesa():
             bsdf.inputs["Emission Strength"].default_value = emission_strength
         return mat
 
-    m_truss = criar_mat("cam_mesa_haste_mat", (0.72, 0.75, 0.80), metallic=0.92, roughness=0.22)
-    m_champanhe = criar_mat("cam_mesa_champanhe", (0.86, 0.74, 0.50), metallic=0.90, roughness=0.20)
-    m_corpo = criar_mat("cam_mesa_corpo_mat", (0.06, 0.075, 0.11), metallic=0.80, roughness=0.28)
-    m_vidro = criar_mat("cam_mesa_vidro", (0.04, 0.06, 0.11), metallic=0.15, roughness=0.06, coat=1.0, coat_roughness=0.03)
-    m_tally = criar_mat("cam_mesa_tally_led", (1.0, 0.12, 0.10), roughness=0.15, emissive=(1.0, 0.10, 0.08), emission_strength=4.0)
-
-    def suavizar(obj):
-        for p in obj.data.polygons:
-            p.use_smooth = True
+    criar_mat("cam_mesa_metal", (0.72, 0.75, 0.80), metallic=0.92, roughness=0.22)
+    criar_mat("cam_mesa_corpo_mat", (0.04, 0.042, 0.048), metallic=0.65, roughness=0.32, coat=0.6, coat_roughness=0.2)
+    criar_mat("cam_mesa_carcaca", (0.13, 0.135, 0.145), metallic=0.55, roughness=0.30, coat=0.8, coat_roughness=0.15)
+    criar_mat("cam_mesa_vidro", (0.04, 0.06, 0.11), metallic=0.15, roughness=0.06, coat=1.0, coat_roughness=0.03)
+    criar_mat("cam_mesa_tally_led", (1.0, 0.12, 0.10), roughness=0.15, emissive=(1.0, 0.10, 0.08), emission_strength=4.0)
+    criar_mat("cam_mesa_borracha", (0.02, 0.02, 0.022), roughness=0.7)
+    mats = ("cam_mesa_metal", "cam_mesa_corpo_mat", "cam_mesa_vidro", "cam_mesa_tally_led", "cam_mesa_borracha",
+            "cam_mesa_carcaca")
+    colecao = bpy.context.scene.collection
 
     # Coordenadas em Z-up do Blender (X_bl = X_jogo, Y_bl = -Z_jogo, Z_bl = Y_jogo)
     z_mesa = 0.6930
     cam_x = 0.235
     cam_y_bl = -0.300
-    cam_z_bl = z_mesa + 0.072  # 0.765 m (pivô PTZ da cabeça)
+    cam_z_bl = z_mesa + 0.072  # 0,765 m: eixo de inclinação (`PIVO_CAMERA_MESA` no Rust)
+    z_giro = 0.739  # topo do motor de giro, origem do garfo
     alvo_calha_bl = Vector((0.001, -0.300, 0.736))
     pos_cam_bl = Vector((cam_x, cam_y_bl, cam_z_bl))
     dir_cam = (alvo_calha_bl - pos_cam_bl).normalized()
-    # +Y local no Blender vira -Z no glTF Y-up (convenção exata de Transform::looking_at no Bevy)
-    rot_cabeca_padrao = dir_cam.to_track_quat("Y", "Z").to_euler()
+    dir_horizontal = Vector((dir_cam.x, dir_cam.y, 0.0)).normalized()
 
-    # Base circular rente ao tampo + haste vertical + pivô esférico
-    bpy.ops.mesh.primitive_cylinder_add(vertices=28, radius=0.028, depth=0.008, location=(cam_x, cam_y_bl, z_mesa + 0.004))
-    base = bpy.context.active_object
-    base.name = "cam_mesa_base"
-    base.data.materials.append(m_truss)
-    suavizar(base)
+    # --- Base fixa: disco chanfrado com anel de borracha, coluna e motor de giro
+    base = _MalhaDetalhe(mats)
+    base.cilindro("cam_mesa_borracha", 0.0285, (cam_x, cam_y_bl, z_mesa), (cam_x, cam_y_bl, z_mesa + 0.0015), segmentos=40)
+    base.cilindro("cam_mesa_corpo_mat", 0.0280, (cam_x, cam_y_bl, z_mesa + 0.0015), (cam_x, cam_y_bl, z_mesa + 0.0055), segmentos=40)
+    base.cilindro("cam_mesa_corpo_mat", 0.0260, (cam_x, cam_y_bl, z_mesa + 0.0055), (cam_x, cam_y_bl, z_mesa + 0.0075), segmentos=40)
+    base.cilindro("cam_mesa_metal", 0.0075, (cam_x, cam_y_bl, z_mesa + 0.0075), (cam_x, cam_y_bl, 0.725), segmentos=20)
+    base.cilindro("cam_mesa_corpo_mat", 0.0165, (cam_x, cam_y_bl, 0.725), (cam_x, cam_y_bl, z_giro - 0.002), segmentos=32)
+    base.cilindro("cam_mesa_metal", 0.0168, (cam_x, cam_y_bl, z_giro - 0.002), (cam_x, cam_y_bl, z_giro), segmentos=32)
+    base.criar_objeto("cam_mesa_base", colecao)
 
-    bpy.ops.mesh.primitive_cylinder_add(vertices=18, radius=0.007, depth=0.058, location=(cam_x, cam_y_bl, z_mesa + 0.036))
-    haste = bpy.context.active_object
-    haste.name = "cam_mesa_haste"
-    haste.data.materials.append(m_truss)
-    suavizar(haste)
+    # --- Garfo (gira só na vertical): placa de baixo e dois braços até o eixo de inclinação
+    garfo = _MalhaDetalhe(mats)
+    h = cam_z_bl - z_giro  # altura do eixo de inclinação acima da origem do garfo
+    garfo.caixa("cam_mesa_corpo_mat", (0.0, 0.0, 0.0035), (0.058, 0.022, 0.007), chanfro=0.002, segmentos_chanfro=2)
+    for lado in (-1.0, 1.0):
+        garfo.caixa("cam_mesa_corpo_mat", (lado * 0.0260, 0.0, h * 0.5), (0.005, 0.018, h), chanfro=0.0015, segmentos_chanfro=2)
+        garfo.cilindro("cam_mesa_corpo_mat", 0.0095, (lado * 0.0235, 0.0, h), (lado * 0.0285, 0.0, h), segmentos=28)
+    # Motor de inclinação no braço direito, com tampa metálica
+    garfo.cilindro("cam_mesa_corpo_mat", 0.0115, (0.0285, 0.0, h), (0.0355, 0.0, h), segmentos=28)
+    garfo.cilindro("cam_mesa_metal", 0.0095, (0.0355, 0.0, h), (0.0365, 0.0, h), segmentos=28)
+    obj_garfo = garfo.criar_objeto("cam_mesa_garfo", colecao)
+    obj_garfo.location = (cam_x, cam_y_bl, z_giro)
+    obj_garfo.rotation_mode = "QUATERNION"
+    obj_garfo.rotation_quaternion = dir_horizontal.to_track_quat("Y", "Z")
 
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, radius=0.011, location=(cam_x, cam_y_bl, z_mesa + 0.062))
-    junta = bpy.context.active_object
-    junta.name = "cam_mesa_pivo"
-    junta.data.materials.append(m_champanhe)
-    suavizar(junta)
-
-    # Nó articulado pai da cabeça (`cam_mesa_cabeca`)
-    cabeca = bpy.data.objects.new("cam_mesa_cabeca", None)
-    bpy.context.collection.objects.link(cabeca)
-    cabeca.location = pos_cam_bl
-    cabeca.rotation_euler = rot_cabeca_padrao
-
-    def anexar(obj):
-        obj.parent = cabeca
-
-    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, 0.0, 0.0))
-    corpo = bpy.context.active_object
-    corpo.name = "cam_mesa_corpo"
-    corpo.scale = (0.044, 0.066, 0.042)
-    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-    corpo.data.materials.append(m_corpo)
-    anexar(corpo)
-
-    bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.017, depth=0.026, location=(0.0, 0.044, 0.0), rotation=(math.pi * 0.5, 0.0, 0.0))
-    barril = bpy.context.active_object
-    barril.name = "cam_mesa_lente_barril"
-    barril.data.materials.append(m_corpo)
-    suavizar(barril)
-    anexar(barril)
-
-    bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.0185, depth=0.005, location=(0.0, 0.048, 0.0), rotation=(math.pi * 0.5, 0.0, 0.0))
-    anel = bpy.context.active_object
-    anel.name = "cam_mesa_anel_foco"
-    anel.data.materials.append(m_champanhe)
-    suavizar(anel)
-    anexar(anel)
-
-    bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.014, depth=0.004, location=(0.0, 0.056, 0.0), rotation=(math.pi * 0.5, 0.0, 0.0))
-    vidro = bpy.context.active_object
-    vidro.name = "cam_mesa_vidro"
-    vidro.data.materials.append(m_vidro)
-    suavizar(vidro)
-    anexar(vidro)
-
-    bpy.ops.mesh.primitive_cylinder_add(vertices=14, radius=0.0045, depth=0.007, location=(0.0, 0.0, 0.0245))
-    tally = bpy.context.active_object
-    tally.name = "cam_mesa_tally"
-    tally.data.materials.append(m_tally)
-    suavizar(tally)
-    anexar(tally)
-    print("[TASK-RF-039] mini câmera PTZ (`cam_mesa_cabeca`) incorporada ao globo")
+    # --- Cabeça (aponta para o alvo): corpo arredondado, lente com anel de foco, vidro, tally e respiros
+    cabeca = _MalhaDetalhe(mats)
+    cabeca.caixa("cam_mesa_carcaca", (0.0, -0.004, 0.0), (0.036, 0.050, 0.032), chanfro=0.0105, segmentos_chanfro=4)
+    cabeca.cilindro("cam_mesa_corpo_mat", 0.0135, (0.0, 0.020, 0.0), (0.0, 0.034, 0.0), segmentos=32)
+    cabeca.cilindro("cam_mesa_metal", 0.0145, (0.0, 0.026, 0.0), (0.0, 0.031, 0.0), segmentos=32)
+    cabeca.cilindro("cam_mesa_corpo_mat", 0.0140, (0.0, 0.034, 0.0), (0.0, 0.041, 0.0), segmentos=32)
+    cabeca.cilindro("cam_mesa_metal", 0.0120, (0.0, 0.0410, 0.0), (0.0, 0.0415, 0.0), segmentos=32)
+    cabeca.cilindro("cam_mesa_vidro", 0.0105, (0.0, 0.0405, 0.0), (0.0, 0.0420, 0.0), segmentos=32)
+    cabeca.cilindro("cam_mesa_tally_led", 0.0025, (0.0, 0.014, 0.0158), (0.0, 0.014, 0.0172), segmentos=12)
+    for dz in (-0.004, 0.0, 0.004):  # respiros na face plana de trás
+        cabeca.caixa("cam_mesa_borracha", (0.0, -0.0291, dz), (0.012, 0.0012, 0.0020))
+    for lado in (-1.0, 1.0):  # cubos do eixo de inclinação, encaixados nos braços do garfo
+        cabeca.cilindro("cam_mesa_metal", 0.0070, (lado * 0.0175, 0.0, 0.0), (lado * 0.0232, 0.0, 0.0), segmentos=20)
+    obj_cabeca = cabeca.criar_objeto("cam_mesa_cabeca", colecao)
+    obj_cabeca.location = pos_cam_bl
+    obj_cabeca.rotation_mode = "QUATERNION"
+    obj_cabeca.rotation_quaternion = dir_cam.to_track_quat("Y", "Z")
+    print("[TASK-RF-052] mini câmera em gimbal (`cam_mesa_garfo` + `cam_mesa_cabeca`) incorporada ao globo")
 
 
 def adicionar_tv_frontal_mesa():
@@ -1674,7 +2086,7 @@ def adicionar_tv_frontal_mesa():
 
 
 def main():
-    entrada, saida, render_dir = argumentos()
+    entrada, saida, render_dir, blend_final = argumentos()
     bpy.ops.wm.open_mainfile(filepath=entrada)
     # Aplica modificadores ANTES de remover objetos auxiliares (ex.: Mirror/Array podem referenciar Empty).
     aplicar_modificadores()
@@ -1683,8 +2095,11 @@ def main():
     preparar_agitador()
     preparar_catraca()
     preparar_demais_nos()
+    refazer_montagem_do_cubo()
+    trocar_travas()
     sanear_malhas_zfighting()
     adicionar_leds_neon_acrilico()
+    refazer_mesa()
     adicionar_mini_camera_mesa()
     adicionar_tv_frontal_mesa()
     detalhar_motor()
@@ -1700,6 +2115,13 @@ def main():
     )
     tam_mb = os.path.getsize(saida) / (1024 * 1024)
     print(f"[TH-2.7] GLB exportado em {saida} ({tam_mb:.2f} MB)")
+
+    if blend_final:
+        # Cópia da cena pronta (com as peças geradas) para ver e guardar no Blender; a origem não muda.
+        if os.path.exists(blend_final):
+            raise SystemExit(f"--salvar-blend não sobrescreve versões: {blend_final} já existe")
+        bpy.ops.wm.save_as_mainfile(filepath=blend_final, copy=True)
+        print(f"[TASK-RF-052] cena pronta salva em {blend_final}")
 
     if render_dir:
         renderizar_conferencia(render_dir)

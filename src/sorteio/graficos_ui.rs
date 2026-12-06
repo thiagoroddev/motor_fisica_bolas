@@ -1578,14 +1578,14 @@ fn classificar_nome_malha(nome: &str) -> Option<PapelMaterialCena> {
         Some(PapelMaterialCena::SoftboxLuz)
     } else if nome == "globo_neon_boca"
         || nome == "globo_neon_emenda"
-        || nome == "globo_neon_mesa_frente"
+        || nome == "globo_neon_mesa_contorno"
+        || nome == "globo_neon_mesa_rodape"
         || nome == "globo_neon_vitrine_base"
         || nome == "tv_mesa_led_base"
     {
         Some(PapelMaterialCena::NeonGloboPrimario)
     } else if nome == "globo_neon_tubos_topo"
-        || nome == "globo_neon_mesa_esq"
-        || nome == "globo_neon_mesa_dir"
+        || nome == "globo_neon_mesa_quinas"
     {
         Some(PapelMaterialCena::NeonGloboSecundario)
     } else if nome == "camara" {
