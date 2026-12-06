@@ -10,7 +10,7 @@
 //!
 //! As bolas começam nos tubos e o ciclo de sorteio é iniciado pelo operador.
 
-use std::collections::{BTreeSet, VecDeque};
+use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::time::{Duration, Instant};
 
 mod atalhos;
@@ -25,7 +25,7 @@ mod placar_tv;
 use bevy::{
     asset::RenderAssetUsages,
     camera::Hdr,
-    gltf::GltfAssetLabel,
+    gltf::{GltfAssetLabel, GltfExtras},
     input::mouse::{AccumulatedMouseMotion, AccumulatedMouseScroll},
     input_focus::InputFocus,
     light::NotShadowCaster,
@@ -869,9 +869,72 @@ fn transformacao_do_pino(origem_y: f32, y_pino_topo_m: f64) -> (f32, f32) {
     (escala, deslocamento)
 }
 
+/// Pistão com mola que move a catraca (TASK-RF-051), lido das origens dos nós no glTF com a catraca
+/// fechada: a haste termina no pino da orelha (que gira com a catraca), o corpo gira no pino da mesa e
+/// a mola fica entre o topo do corpo e o colar da haste.
+#[derive(Clone, Copy, Debug)]
+struct GeometriaPistao {
+    pivo_catraca: Vec3,
+    pino_fechado: Vec3,
+    ancora: Vec3,
+    origem_mola: Vec3,
+    repouso_mola_m: f32,
+}
+
+/// Pose do pistão num ângulo da catraca: `giro` leva o eixo de repouso ao eixo atual e vale para
+/// corpo, haste e mola.
+#[derive(Clone, Copy, Debug)]
+struct PosePistao {
+    pino: Vec3,
+    giro: Quat,
+    origem_mola: Vec3,
+    escala_mola: f32,
+}
+
+fn pose_do_pistao(g: &GeometriaPistao, angulo_catraca: f32) -> PosePistao {
+    let pino = g.pivo_catraca + Quat::from_rotation_x(angulo_catraca) * (g.pino_fechado - g.pivo_catraca);
+    let repouso = g.pino_fechado - g.ancora;
+    let atual = pino - g.ancora;
+    let eixo = atual.normalize();
+    PosePistao {
+        pino,
+        giro: Quat::from_rotation_arc(repouso.normalize(), eixo),
+        origem_mola: g.ancora + eixo * (g.origem_mola - g.ancora).length(),
+        // Os dois assentos da mola andam com o corpo e com a haste: ela muda o mesmo que o pistão.
+        escala_mola: 1.0 + (atual.length() - repouso.length()) / g.repouso_mola_m,
+    }
+}
+
+/// Origens dos nós do pistão de um globo, juntadas a cada quadro para montar a geometria.
+#[derive(Default, Clone, Copy)]
+struct PartesPistao {
+    pivo_catraca: Option<Vec3>,
+    ancora: Option<Vec3>,
+    pino_fechado: Option<Vec3>,
+    mola: Option<(Vec3, f32)>,
+}
+
+impl PartesPistao {
+    fn geometria(&self) -> Option<GeometriaPistao> {
+        let (origem_mola, repouso_mola_m) = self.mola?;
+        Some(GeometriaPistao {
+            pivo_catraca: self.pivo_catraca?,
+            pino_fechado: self.pino_fechado?,
+            ancora: self.ancora?,
+            origem_mola,
+            repouso_mola_m,
+        })
+    }
+}
+
+/// Comprimento de repouso da mola do pistão, vindo dos extras do nó no glTF.
+#[derive(Component, Clone, Copy)]
+struct RepousoMolaPistao(f32);
+
 #[derive(Component)]
 struct PecaMovel {
     origem: Vec3,
+    rotacao: Quat,
     tipo: TipoPecaMovel,
 }
 
@@ -880,6 +943,9 @@ enum TipoPecaMovel {
     Travas,
     CatracaRotativa,
     PinoTrava,
+    PistaoCorpo,
+    PistaoHaste,
+    PistaoMola,
 }
 
 #[derive(Component)]
@@ -1939,33 +2005,63 @@ fn marcar_pecas_do_modelo(
 
 fn marcar_pecas_moveis(
     mut commands: Commands,
-    nos: Query<(Entity, &Name, &Transform), Without<PecaMovel>>,
+    nos: Query<(Entity, &Name, &Transform, Option<&GltfExtras>), Without<PecaMovel>>,
     pais: Query<&ChildOf>,
     raizes: Query<&multi_globo::RaizGlobo3d>,
 ) {
-    for (entidade, nome, transform) in &nos {
+    for (entidade, nome, transform, extras) in &nos {
         let tipo = match nome.as_str() {
             "travas" => TipoPecaMovel::Travas,
             "catraca_rotativa" => TipoPecaMovel::CatracaRotativa,
             "pino_trava" => TipoPecaMovel::PinoTrava,
+            "pistao_catraca_corpo" => TipoPecaMovel::PistaoCorpo,
+            "pistao_catraca_haste" => TipoPecaMovel::PistaoHaste,
+            "pistao_catraca_mola" => TipoPecaMovel::PistaoMola,
             _ => continue,
         };
-        if let Some(id) = encontrar_globo_id(entidade, &pais, &raizes) {
-            commands.entity(entidade).insert((
-                PecaMovel { origem: transform.translation, tipo },
-                multi_globo::GloboId(id),
-            ));
+        let Some(id) = encontrar_globo_id(entidade, &pais, &raizes) else {
+            continue;
+        };
+        let mut no = commands.entity(entidade);
+        no.insert((
+            PecaMovel { origem: transform.translation, rotacao: transform.rotation, tipo },
+            multi_globo::GloboId(id),
+        ));
+        if matches!(tipo, TipoPecaMovel::PistaoMola) {
+            let repouso = extras
+                .and_then(|e| serde_json::from_str::<serde_json::Value>(&e.value).ok())
+                .and_then(|v| v["comprimento_repouso_m"].as_f64());
+            match repouso {
+                Some(m) if m > 0.0 => {
+                    no.insert(RepousoMolaPistao(m as f32));
+                }
+                _ => warn!("pistao_catraca_mola sem comprimento_repouso_m nos extras do glTF: a mola fica parada"),
+            }
         }
     }
 }
 
 fn mover_pecas(
     estado: Res<EstadoSorteio>,
-    mut pecas: Query<(&PecaMovel, &multi_globo::GloboId, &mut Transform)>,
+    mut pecas: Query<(&PecaMovel, &multi_globo::GloboId, &mut Transform, Option<&RepousoMolaPistao>)>,
 ) {
-    for (peca, gid, mut transform) in &mut pecas {
+    let mut pistoes: HashMap<usize, PartesPistao> = HashMap::new();
+    for (peca, gid, _, repouso) in pecas.iter() {
+        let partes = pistoes.entry(gid.0).or_default();
+        match peca.tipo {
+            TipoPecaMovel::CatracaRotativa => partes.pivo_catraca = Some(peca.origem),
+            TipoPecaMovel::PistaoCorpo => partes.ancora = Some(peca.origem),
+            TipoPecaMovel::PistaoHaste => partes.pino_fechado = Some(peca.origem),
+            TipoPecaMovel::PistaoMola => partes.mola = repouso.map(|r| (peca.origem, r.0)),
+            _ => {}
+        }
+    }
+    for (peca, gid, mut transform, _) in &mut pecas {
         let Some(inst) = estado.globos.get(gid.0) else {
             continue;
+        };
+        let pose = || {
+            pistoes.get(&gid.0).and_then(PartesPistao::geometria).map(|g| pose_do_pistao(&g, inst.globo.angulo_catraca() as f32))
         };
         match peca.tipo {
             TipoPecaMovel::Travas => {
@@ -1983,6 +2079,25 @@ fn mover_pecas(
                 let (escala, deslocamento) = transformacao_do_pino(peca.origem.y, inst.globo.config.captura.calha.y_pino_topo_m);
                 transform.scale.y = escala;
                 transform.translation = peca.origem + Vec3::Y * (deslocamento + frac as f32 * curso);
+            }
+            TipoPecaMovel::PistaoCorpo => {
+                if let Some(p) = pose() {
+                    transform.rotation = p.giro * peca.rotacao;
+                }
+            }
+            TipoPecaMovel::PistaoHaste => {
+                if let Some(p) = pose() {
+                    transform.translation = p.pino;
+                    transform.rotation = p.giro * peca.rotacao;
+                }
+            }
+            TipoPecaMovel::PistaoMola => {
+                if let Some(p) = pose() {
+                    transform.translation = p.origem_mola;
+                    transform.rotation = p.giro * peca.rotacao;
+                    // A malha da mola corre ao longo de +Y local (o +Z do Blender).
+                    transform.scale = Vec3::new(1.0, p.escala_mola, 1.0);
+                }
             }
         }
     }
@@ -2603,6 +2718,59 @@ mod tests {
         let topo_desenho = origem_y + deslocamento + escala * y_max;
         assert!((base_desenho - base_colisor).abs() < 1e-4, "base desenhada {base_desenho} x colisor {base_colisor}");
         assert!((topo_desenho - topo_colisor).abs() < 1e-4, "topo desenhado {topo_desenho} x colisor {topo_colisor}");
+    }
+
+    /// Geometria do pistão lida dos nós do próprio `.glb`, com a catraca fechada.
+    fn geometria_pistao_do_glb() -> GeometriaPistao {
+        let glb = std::fs::read(format!("assets/{MODELO_GLOBO}")).expect("globo_stresa_th.glb");
+        let tamanho_json = u32::from_le_bytes(glb[12..16].try_into().unwrap()) as usize;
+        let gltf: serde_json::Value = serde_json::from_slice(&glb[20..20 + tamanho_json]).unwrap();
+        let no = |nome: &str| {
+            gltf["nodes"].as_array().unwrap().iter().find(|n| n["name"] == nome).unwrap_or_else(|| panic!("nó {nome}")).clone()
+        };
+        let origem = |nome: &str| {
+            let t = &no(nome)["translation"];
+            Vec3::new(t[0].as_f64().unwrap() as f32, t[1].as_f64().unwrap() as f32, t[2].as_f64().unwrap() as f32)
+        };
+        GeometriaPistao {
+            pivo_catraca: origem("catraca_rotativa"),
+            pino_fechado: origem("pistao_catraca_haste"),
+            ancora: origem("pistao_catraca_corpo"),
+            origem_mola: origem("pistao_catraca_mola"),
+            repouso_mola_m: no("pistao_catraca_mola")["extras"]["comprimento_repouso_m"].as_f64().expect("extras da mola") as f32,
+        }
+    }
+
+    #[test]
+    fn pistao_acompanha_o_pino_da_catraca() {
+        let g = geometria_pistao_do_glb();
+        let eixo_repouso = (g.pino_fechado - g.ancora).normalize();
+        let assento_corpo = (g.origem_mola - g.ancora).length();
+        for graus in [0.0_f32, -24.3, -48.6] {
+            let angulo = graus.to_radians();
+            let pino = g.pivo_catraca + Quat::from_rotation_x(angulo) * (g.pino_fechado - g.pivo_catraca);
+            let pose = pose_do_pistao(&g, angulo);
+            assert!(pose.pino.distance(pino) < 1e-6, "{graus}°: haste em {:?}, pino em {pino:?}", pose.pino);
+            let eixo = pose.giro * eixo_repouso;
+            let esperado = (pino - g.ancora).normalize();
+            assert!(eixo.distance(esperado) < 1e-5, "{graus}°: corpo aponta para {eixo:?}, pino em {esperado:?}");
+            assert!(pose.origem_mola.distance(g.ancora + esperado * assento_corpo) < 1e-6, "{graus}°: mola fora do corpo");
+        }
+        let aberto = pose_do_pistao(&g, (-48.6_f32).to_radians()).pino;
+        assert!(aberto.distance(g.pino_fechado) > 0.04, "o pino da orelha precisa andar ao abrir");
+    }
+
+    #[test]
+    fn mola_do_pistao_comprime_ao_abrir() {
+        let g = geometria_pistao_do_glb();
+        assert!((pose_do_pistao(&g, 0.0).escala_mola - 1.0).abs() < 1e-5, "fechada, a mola fica no repouso");
+        let mut anterior = 1.0;
+        for passo in 1..=10 {
+            let escala = pose_do_pistao(&g, (-48.6_f32 * passo as f32 / 10.0).to_radians()).escala_mola;
+            assert!(escala < anterior, "a mola precisa comprimir sem voltar ({passo}: {escala} >= {anterior})");
+            anterior = escala;
+        }
+        assert!(anterior > 0.5 && anterior < 0.9, "aberta, a mola comprime sem fechar: {anterior}");
     }
 
     #[test]

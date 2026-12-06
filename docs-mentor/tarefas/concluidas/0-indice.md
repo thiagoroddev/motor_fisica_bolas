@@ -4,10 +4,11 @@
 
 Historico completo por mes: [2026-12](./0-indice-2026-12.md) · [2026-11](./0-indice-2026-11.md) · [2026-10](./0-indice-2026-10.md)
 
-As 64 mais recentes, da mais nova para a mais antiga.
+As 65 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
+| 05/12/26 21:18 | [`TASK-RF-051`](./2026-12-05--21h18--TASK-RF-051--estudo-humano.md) | RF | Pistao com mola que move a catraca: atuador articulado abaixo da placa esquerda, animado pelo angulo da catraca, com cabo | - | concluida | aprovado |
 | 05/12/26 20:42 | [`TASK-RF-050`](./2026-12-05--20h42--TASK-RF-050--estudo-humano.md) | RF | Motor do globo detalhado: caixa de rolamentos superior e motor eletrico inferior com cara de motor (so visual) | - | concluida | aprovado |
 | 05/12/26 17:16 | [`TASK-REF-001`](./2026-12-05--17h16--TASK-REF-001--estudo-humano.md) | REF | Sensores do ciclo (bola no suporte e comporta ocupada) calculados a partir do trilho da calha, sem alturas fixas (RG-001-A03) | - | concluida | nao_requer |
 | 05/12/26 16:50 | [`TASK-BG-007`](./2026-12-05--16h50--TASK-BG-007--estudo-humano.md) | BG | Pino-trava desenhado 10,4 mm acima do colisor: escala e posição calculadas da malha e do colisor (RG-001-A07) | - | concluida | aprovado |

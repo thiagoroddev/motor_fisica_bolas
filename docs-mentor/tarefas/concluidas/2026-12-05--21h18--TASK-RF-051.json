@@ -1,0 +1,241 @@
+{
+  "id": "TASK-RF-051",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Pistao com mola que move a catraca: atuador articulado abaixo da placa esquerda, animado pelo angulo da catraca, com cabo",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "M"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": "Melhoria visual do ativo 3D pedida pelo mantenedor; nenhum requisito do catalogo cobre o atuador da catraca.",
+  "criada_em": "05/12/26 21:01",
+  "iniciada_em": "05/12/26 21:02",
+  "commit_base": "20037e3d35ede0e78ebae41582af5d4bfccc63c8",
+  "concluida_em": "05/12/26 21:18",
+  "plano": {
+    "muda": [
+      "ferramentas/blender/preparar_globo_th.py - nova funcao adicionar_pistao_catraca(): orelha com olhal e parafuso-pino na placa esquerda da catraca (filha de catraca_rotativa) e marcador catraca_pino_pistao; suporte com garfo e parafuso-pino na mesa; nos pistao_catraca_corpo, pistao_catraca_haste e pistao_catraca_mola alinhados ao eixo do pistao; cabo ate a base do motor; limite de 5 mil triangulos na auditoria",
+      "src/sorteio/mod.rs - marca os nos do pistao como pecas moveis e, a cada quadro, aponta corpo, haste e mola para o pino da orelha calculado pelo angulo da catraca (funcao pura pose_do_pistao com teste)",
+      "assets/sorteio/globo_stresa_th.glb - regenerado pelo script",
+      "assets/sorteio/* - tolera backups .blend/.glb locais nao rastreados do mantenedor, sem altera-los nem commita-los (precedente TASK-RF-045)",
+      ".agents/skills/.mentor-skills.json, .agents/skills/consistencia-do-projeto/SKILL.md, .claude/skills/.mentor-skills.json, .claude/skills/consistencia-do-projeto/SKILL.md - vistas regeneradas pelo mentor gerar e commitadas a parte em f9d7b6a (ADR-007), durante esta tarefa; nao fazem parte do pistao"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "A ponta da haste coincide com o pino da orelha com a catraca fechada, a meio caminho e aberta (-48,6 graus), e o corpo continua apoiado no pino da mesa.",
+        "teste": "src/sorteio/mod.rs > pistao_acompanha_o_pino_da_catraca"
+      },
+      {
+        "texto": "A mola comprime quando a catraca abre e volta ao comprimento de repouso fechada, sem inverter.",
+        "teste": "src/sorteio/mod.rs > mola_do_pistao_comprime_ao_abrir"
+      },
+      {
+        "texto": "As juntas giram: orelha e garfos com parafuso-pino no eixo X; pecas do pistao somam no maximo 5 mil triangulos.",
+        "teste": "ferramentas/blender/preparar_globo_th.py > auditar_geometria; validacao manual"
+      },
+      {
+        "texto": "A fisica nao muda: suite inteira verde.",
+        "teste": "task gates"
+      }
+    ],
+    "impacto": "Visual: GLB ganha o atuador; o Rust ganha 4 tipos de peca movel e uma funcao pura de pose. Sem colisor, a fisica nao muda.",
+    "riscos": [
+      "A placa da catraca pode atravessar a haste no fim do curso - conferido em render aberto e fechado.",
+      "Hierarquia glTF: a orelha precisa herdar o giro do no catraca_rotativa - conferido no app."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram o pistao com mola que move a catraca e um cabo; proponho uma funcao no gerador (como o motor da TASK-RF-050) e um calculo de pose no sistema de pecas moveis que ja existe.",
+    "pedido_original": "preciso que modele a peça que um tipo de pistão com mola que fica abaixo da catraca, é ele quem movimenta a catraca, precisa de um fio que o conecte igual fez com o motor. ... pode ficar centralizado, ou abaixo da placa lateral esquerda da catraca ... pode inventar detalhes ... a conexão do pistão com a catraca deve ser algo que suporte o giro ... pequeno eixo, parafuso que permita o giro",
+    "solucao_sugerida": "Pistao abaixo da catraca, preso na placa lateral esquerda, com junta giratoria (pequeno eixo/parafuso).",
+    "problema_canonico": "Mecanismo biela-manivela com atuador linear articulado (cinematica de quatro barras com uma barra prismatica).",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar: o centro de baixo da catraca e oco; a placa esquerda tem material para a orelha.",
+      "o_que_preocupa": "Colisao visual da placa com a haste perto de -48,6 graus.",
+      "o_que_existe_pronto_80_porcento": "mover_pecas com PecaMovel por globo; angulo_catraca() do Globe; helpers _MalhaDetalhe e _cabo_detalhe_motor da TASK-RF-050."
+    },
+    "alternativas_profissionais": [
+      {
+        "pratica": "Nos separados apontados por funcao pura a partir do angulo (escolhida)",
+        "pegaria_o_caso": "Sim: pose exata em qualquer angulo, por globo.",
+        "custo": "Uma funcao e quatro tipos de peca movel."
+      },
+      {
+        "pratica": "Animacao glTF gravada no Blender",
+        "pegaria_o_caso": "Parcialmente: teria de sincronizar o tempo da animacao com o ciclo da catraca.",
+        "custo": "AnimationPlayer e mapeamento de tempo."
+      },
+      {
+        "pratica": "Peca parada",
+        "pegaria_o_caso": "Nao: a catraca gira e o pistao ficaria atravessado.",
+        "custo": "Zero."
+      }
+    ],
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "manual",
+      "porque_nao_automatizado": "Aparencia so humano confere; a pose tem teste automatizado.",
+      "roteiro": "Rodar --sorteio, aproximar da catraca e ver o pistao recolher ao abrir e a mola voltar ao fechar.",
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null
+  },
+  "gates": {
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": "05/12/26 21:09",
+      "comando": "cargo test",
+      "codigo_saida": 0,
+      "saida": "running 252 tests\ntest biomecanica::flight::tests::aerodinamica_aplica_arrasto_e_magnus_com_decaimento ... ok\ntest biomecanica::flight::tests::reinicio_restaura_rig_e_voo_aerodinamico ... ok\n... [253 linhas omitidas] ...\n   Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `test` profile [optimized + debuginfo] target(s) in 35.45s\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-56aa61a639e0794f)",
+      "executado_em": "05/12/26 21:12",
+      "commit_execucao": "20037e3d35ede0e78ebae41582af5d4bfccc63c8",
+      "arvore_hash": "9facf7354563fd80947088948e821ff05bbb66df",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-051-testes-1796515949947.log",
+      "chave_cache": "753f86c38ba379a415d71b36e2257017acaf9a5f604ec636fd2dfcd31bf5a20a",
+      "digest_insumos": "9facf7354563fd80947088948e821ff05bbb66df",
+      "vermelho_dispensado": null
+    },
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 13.08s",
+      "executado_em": "05/12/26 21:11",
+      "commit_execucao": "20037e3d35ede0e78ebae41582af5d4bfccc63c8",
+      "arvore_hash": "9facf7354563fd80947088948e821ff05bbb66df",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-051-tipos-1796515875328.log",
+      "chave_cache": "145b9a10756b698c5ce8af96a994c0960c826916a46bd3d7b40567b68c4ee7e6",
+      "digest_insumos": "9facf7354563fd80947088948e821ff05bbb66df",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 4.48s",
+      "executado_em": "05/12/26 21:11",
+      "commit_execucao": "20037e3d35ede0e78ebae41582af5d4bfccc63c8",
+      "arvore_hash": "9facf7354563fd80947088948e821ff05bbb66df",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-051-lint-1796515882410.log",
+      "chave_cache": "0f39ccadec8c9796c4fb46265ab3b8ba3864fc3b6865eb5a03afdac74d290556",
+      "digest_insumos": "9facf7354563fd80947088948e821ff05bbb66df",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 1.72s",
+      "executado_em": "05/12/26 21:12",
+      "commit_execucao": "20037e3d35ede0e78ebae41582af5d4bfccc63c8",
+      "arvore_hash": "9facf7354563fd80947088948e821ff05bbb66df",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-051-build-1796515953634.log",
+      "chave_cache": "0fb16769f2bdf636ba6ab0d13c8ea8ea8616afff190f78c9492fc56a46bc9c7f",
+      "digest_insumos": "9facf7354563fd80947088948e821ff05bbb66df",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor rodou o modo --sorteio, conferiu o pistao sob a placa esquerda acompanhando a catraca ao abrir e fechar, e validou em 05/12/26.",
+      "executado_em": "05/12/26 21:17",
+      "commit_execucao": "20037e3d35ede0e78ebae41582af5d4bfccc63c8",
+      "arvore_hash": "9facf7354563fd80947088948e821ff05bbb66df",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "05/12/26 21:17",
+  "validacao_motivo": "Mantenedor rodou o modo --sorteio, conferiu o pistao sob a placa esquerda acompanhando a catraca ao abrir e fechar, e validou em 05/12/26.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-05--21h18--TASK-RF-051--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "05/12/26 21:17",
+    "commit_base": "20037e3d35ede0e78ebae41582af5d4bfccc63c8",
+    "digest_do_codigo": "88320450d7e851ba920e0db1712f5dba275103dde1ef20f652b6a2d5be32d202",
+    "duracao_ms": 1042,
+    "linhas_adicionadas": 136657,
+    "arquivos": [
+      "assets/sorteio/banheira-bola-catraca.blend",
+      "assets/sorteio/banheira-bola-catraca.blend1",
+      "assets/sorteio/banheira-bola-catraca.glb",
+      "assets/sorteio/globo_stresa.blend",
+      "assets/sorteio/globo_stresa.blend1",
+      "assets/sorteio/globo_stresa2.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.2.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.2.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.3.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.3.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.4.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.4.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.5.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.5.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.6.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.6.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.glb",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.8-atual.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.8.1-atual.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.blend",
+      "ferramentas/blender/preparar_globo_th.py",
+      "src/sorteio/mod.rs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:port-oop-to-bevy-ecs",
+      "padrao:rust",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "adicionar_pistao_catraca(), _pino_x, _no_ao_longo_do_eixo, _mola_helicoidal e a checagem de orcamento/hierarquia em auditar_geometria() (ferramentas/blender/preparar_globo_th.py); GeometriaPistao, PosePistao, pose_do_pistao, PartesPistao, RepousoMolaPistao, marcar_pecas_moveis e mover_pecas (src/sorteio/mod.rs); GLB regenerado.",
+    "achados": []
+  }
+}

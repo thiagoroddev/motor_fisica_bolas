@@ -1067,8 +1067,188 @@ def detalhar_motor():
     return tris
 
 
+# Pistão com mola que move a catraca (TASK-RF-051). Fica sob a placa esquerda (-X): o centro de baixo
+# da catraca é oco. Puxa ~26 mm para abrir (-48,6°) e a mola de retorno fecha. O Rust aponta corpo,
+# haste e mola para o pino da orelha a cada quadro, a partir das origens destes nós.
+X_PISTAO = -0.033
+PINO_ORELHA_FECHADA = Vector((X_PISTAO, 0.012, 0.866))
+ANCORA_PISTAO = Vector((X_PISTAO, 0.075, 0.712))
+ASSENTO_MOLA_NO_CORPO_M = 0.080  # topo do corpo, a partir do pino da mesa
+ASSENTO_MOLA_NA_HASTE_M = 0.021  # colar da haste, a partir do pino da orelha
+LIMITE_TRIANGULOS_PISTAO = 5_000
+PREFIXO_PISTAO = "pistao_catraca_"
+
+
+def _pino_x(malha, x_centro, y, z, meia_largura, raio=0.0025):
+    """Parafuso-pino ao longo de X: haste, cabeça sextavada com arruela em -X e porca em +X."""
+    x0, x1 = x_centro - meia_largura, x_centro + meia_largura
+    malha.cilindro("aco", raio, (x0, y, z), (x1, y, z), segmentos=10)
+    malha.cilindro("aco", raio * 2.2, (x0 - 0.0008, y, z), (x0, y, z), segmentos=12)
+    malha.cilindro("aco", raio * 1.8, (x0 - 0.0038, y, z), (x0 - 0.0008, y, z), segmentos=6)
+    malha.cilindro("aco", raio * 2.2, (x1, y, z), (x1 + 0.0008, y, z), segmentos=12)
+    malha.cilindro("aco", raio * 1.8, (x1 + 0.0008, y, z), (x1 + 0.0038, y, z), segmentos=6)
+
+
+def _no_ao_longo_do_eixo(malha, nome, colecao, origem, direcao):
+    """Malha modelada ao longo de +Z local vira um nó com origem e rotação próprias (eixo do pistão)."""
+    obj = malha.criar_objeto(nome, colecao)
+    obj.location = origem
+    obj.rotation_mode = "QUATERNION"
+    obj.rotation_quaternion = direcao.to_track_quat("Z", "Y")
+    return obj
+
+
+def _anexar_mantendo_posicao(filho, pai):
+    filho.parent = pai
+    filho.matrix_parent_inverse = pai.matrix_world.inverted()
+
+
+def _mola_helicoidal(nome, comprimento, raio, raio_fio, espiras, material, colecao):
+    """Mola de compressão ao longo de +Z local, com as pontas fechadas (espira de passo zero)."""
+    curva = bpy.data.curves.new(nome, "CURVE")
+    curva.dimensions = "3D"
+    curva.bevel_depth = raio_fio
+    curva.bevel_resolution = 1
+    spline = curva.splines.new("POLY")
+    pontos_por_espira = 16
+    total = espiras * pontos_por_espira
+    altura_ponta = raio_fio * 2.0
+    spline.points.add(total)
+    for i in range(total + 1):
+        t = i / total
+        a = 2.0 * math.pi * espiras * t
+        # Primeira e última espira quase planas; o passo útil fica no meio.
+        espira = t * espiras
+        if espira < 1.0:
+            z = altura_ponta * espira
+        elif espira > espiras - 1.0:
+            z = comprimento - altura_ponta * (espiras - espira)
+        else:
+            z = altura_ponta + (comprimento - 2.0 * altura_ponta) * (espira - 1.0) / (espiras - 2.0)
+        spline.points[i].co = (raio * math.cos(a), raio * math.sin(a), z, 1.0)
+    temp = bpy.data.objects.new(nome + "_curva", curva)
+    colecao.objects.link(temp)
+    malha = bpy.data.meshes.new_from_object(temp.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    bpy.data.objects.remove(temp, do_unlink=True)
+    bpy.data.curves.remove(curva)
+    malha.name = nome
+    malha.materials.clear()
+    malha.materials.append(material)
+    for p in malha.polygons:
+        p.use_smooth = True
+    obj = bpy.data.objects.new(nome, malha)
+    colecao.objects.link(obj)
+    return obj
+
+
+def adicionar_pistao_catraca():
+    """Atuador da catraca (TASK-RF-051): orelha na placa esquerda, pistão com mola e cabo.
+
+    Juntas giratórias nas duas pontas, com parafuso-pino ao longo de X (eixo da catraca):
+    - orelha com olhal (filha de `catraca_rotativa`, gira com ela) entre os dois garfos da haste;
+    - suporte em garfo parafusado na mesa, com o olhal do corpo entre as orelhas.
+    Nós móveis animados pelo Rust: `pistao_catraca_corpo` (origem no pino da mesa),
+    `pistao_catraca_haste` (origem no pino da orelha) e `pistao_catraca_mola` (origem no assento do
+    corpo, com `comprimento_repouso_m` nos extras do glTF). Todos têm o eixo do pistão em +Z local.
+    Idempotente: remove os `pistao_catraca_*` anteriores antes de recriar.
+    """
+    for o in [o for o in bpy.data.objects if o.name.startswith(PREFIXO_PISTAO)]:
+        bpy.data.objects.remove(o, do_unlink=True)
+    catraca = bpy.data.objects["catraca_rotativa"]
+    colecao = catraca.users_collection[0]
+    _material_detalhe_motor("motor_borracha", (0.025, 0.027, 0.03), 0.0, 0.62)
+    mola_mat = _material_detalhe_motor("pistao_mola", (0.10, 0.11, 0.12), 0.9, 0.30)
+    mats = ("estrutura", "aluminio", "aco", "motor_borracha")
+
+    eixo = PINO_ORELHA_FECHADA - ANCORA_PISTAO
+    comprimento = eixo.length
+    direcao = eixo.normalized()
+    xp = X_PISTAO
+
+    # --- Orelha na placa esquerda (placa de x=-0,039 a -0,027), com olhal no pino
+    orelha = _MalhaDetalhe(mats)
+    p = PINO_ORELHA_FECHADA
+    orelha.caixa("aluminio", (xp, p.y + 0.002, p.z + 0.013), (0.006, 0.020, 0.026), chanfro=0.0008)
+    orelha.cilindro("aluminio", 0.0080, (xp - 0.003, p.y, p.z), (xp + 0.003, p.y, p.z), segmentos=20)
+    obj_orelha = orelha.criar_objeto(PREFIXO_PISTAO + "orelha", colecao)
+    _anexar_mantendo_posicao(obj_orelha, catraca)
+
+    # --- Suporte em garfo na mesa (topo da mesa em z=0,693), com parafuso-pino e 4 parafusos
+    suporte = _MalhaDetalhe(mats)
+    a = ANCORA_PISTAO
+    suporte.caixa("estrutura", (xp, a.y, 0.6955), (0.044, 0.036, 0.005), chanfro=0.0008)
+    for lado in (-1.0, 1.0):
+        x_orelha = xp + lado * 0.0050
+        suporte.caixa("estrutura", (x_orelha, a.y, (0.698 + a.z) * 0.5), (0.003, 0.018, a.z - 0.698))
+        suporte.cilindro("estrutura", 0.009, (x_orelha - 0.0015, a.y, a.z), (x_orelha + 0.0015, a.y, a.z), segmentos=20)
+    _pino_x(suporte, xp, a.y, a.z, 0.0065)
+    for dx in (-0.017, 0.017):
+        for dy in (-0.013, 0.013):
+            suporte.parafuso_z("aco", xp + dx, a.y + dy, 0.698, raio=0.0022, altura=0.002)
+    suporte.criar_objeto(PREFIXO_PISTAO + "suporte", colecao)
+
+    # --- Corpo (origem no pino da mesa, eixo +Z): olhal, tampas quadradas, tubo, tirantes e conector
+    corpo = _MalhaDetalhe(mats)
+    corpo.cilindro("aluminio", 0.0075, (-0.0030, 0.0, 0.0), (0.0030, 0.0, 0.0), segmentos=20)
+    corpo.caixa("aluminio", (0.0, 0.0, 0.010), (0.006, 0.010, 0.010))
+    corpo.caixa("aluminio", (0.0, 0.0, 0.016), (0.026, 0.026, 0.008), chanfro=0.0010)
+    corpo.cilindro("estrutura", 0.0105, (0.0, 0.0, 0.020), (0.0, 0.0, 0.072), segmentos=28)
+    corpo.caixa("aluminio", (0.0, 0.0, 0.076), (0.026, 0.026, 0.008), chanfro=0.0010)
+    corpo.cilindro("aco", 0.0060, (0.0, 0.0, 0.080), (0.0, 0.0, 0.084), segmentos=16)
+    for sx in (-0.0105, 0.0105):
+        for sy in (-0.0105, 0.0105):
+            corpo.cilindro("aco", 0.0012, (sx, sy, 0.012), (sx, sy, 0.081), segmentos=6)
+            corpo.cilindro("aco", 0.0020, (sx, sy, 0.080), (sx, sy, 0.082), segmentos=6)
+    corpo.cilindro("aco", 0.0035, (0.013, 0.0, 0.016), (0.016, 0.0, 0.016), segmentos=6)
+    corpo.cilindro("motor_borracha", 0.0030, (0.016, 0.0, 0.016), (0.020, 0.0, 0.016), segmentos=10)
+    obj_corpo = _no_ao_longo_do_eixo(corpo, PREFIXO_PISTAO + "corpo", colecao, a, direcao)
+
+    # --- Haste (origem no pino da orelha, eixo +Z apontando para longe da mesa): garfo, pino, colar
+    haste = _MalhaDetalhe(mats)
+    for lado in (-1.0, 1.0):
+        haste.caixa("aluminio", (lado * 0.0050, 0.0, -0.006), (0.003, 0.015, 0.012))
+        haste.cilindro("aluminio", 0.0075, (lado * 0.0050 - 0.0015, 0.0, 0.0), (lado * 0.0050 + 0.0015, 0.0, 0.0),
+                       segmentos=20)
+    haste.caixa("aluminio", (0.0, 0.0, -0.016), (0.013, 0.015, 0.008), chanfro=0.0008)
+    _pino_x(haste, 0.0, 0.0, 0.0, 0.0065)
+    haste.cilindro("aco", 0.0065, (0.0, 0.0, -0.024), (0.0, 0.0, -0.020), segmentos=6)
+    haste.cilindro("aluminio", 0.0120, (0.0, 0.0, -ASSENTO_MOLA_NA_HASTE_M), (0.0, 0.0, -0.018), segmentos=24)
+    haste.cilindro("aco", 0.0050, (0.0, 0.0, -0.105), (0.0, 0.0, -0.020), segmentos=16)
+    _no_ao_longo_do_eixo(haste, PREFIXO_PISTAO + "haste", colecao, PINO_ORELHA_FECHADA, direcao)
+
+    # --- Mola de retorno entre o topo do corpo e o colar da haste
+    repouso = comprimento - ASSENTO_MOLA_NO_CORPO_M - ASSENTO_MOLA_NA_HASTE_M
+    mola = _mola_helicoidal(PREFIXO_PISTAO + "mola", repouso, 0.0090, 0.0011, 7, mola_mat, colecao)
+    mola.location = a + direcao * ASSENTO_MOLA_NO_CORPO_M
+    mola.rotation_mode = "QUATERNION"
+    mola.rotation_quaternion = direcao.to_track_quat("Z", "Y")
+    mola["comprimento_repouso_m"] = repouso
+
+    # --- Cabo: trecho curto preso ao corpo até o eixo do pino da mesa (onde o corpo não se desloca),
+    # depois deitado na mesa até a base do motor, onde chega o cabo dele.
+    borracha = bpy.data.materials["motor_borracha"]
+    saida_conector = a + direcao.to_track_quat("Z", "Y") @ Vector((0.020, 0.0, 0.016))
+    no_eixo = Vector((xp + 0.026, a.y, a.z))
+    curto = _cabo_detalhe_motor(PREFIXO_PISTAO + "cabo_corpo", [
+        saida_conector, saida_conector + Vector((0.006, 0.0, -0.004)), no_eixo,
+    ], 0.0022, borracha, colecao)
+    _anexar_mantendo_posicao(curto, obj_corpo)
+    _cabo_detalhe_motor(PREFIXO_PISTAO + "cabo_mesa", [
+        no_eixo, Vector((xp + 0.031, a.y + 0.012, 0.700)), Vector((xp + 0.031, 0.130, 0.6955)),
+        Vector((-0.047, 0.300, 0.6955)), Vector((-0.050, 0.336, 0.701)), Vector((-0.050, 0.352, 0.7205)),
+    ], 0.0022, borracha, colecao)
+
+    tris = sum(
+        sum(len(p.vertices) - 2 for p in o.data.polygons)
+        for o in bpy.data.objects if o.name.startswith(PREFIXO_PISTAO)
+    )
+    print(f"[TASK-RF-051] pistão da catraca: {tris} triângulos (limite {LIMITE_TRIANGULOS_PISTAO}), "
+          f"curso de repouso {comprimento:.4f} m, mola {repouso:.4f} m")
+    return tris
+
+
 def auditar_geometria():
-    animados =("roda_de_pas", "agitador", "travas", "catraca_rotativa", "pino_trava")
+    animados = ("roda_de_pas", "agitador", "travas", "catraca_rotativa", "pino_trava")
     for nome in animados:
         o = bpy.data.objects.get(nome)
         assert o is not None, f"nó animado ausente: {nome}"
@@ -1095,6 +1275,16 @@ def auditar_geometria():
     )
     assert 0 < tris_motor <= LIMITE_TRIANGULOS_DETALHE_MOTOR, (
         f"detalhe do motor com {tris_motor} triângulos (limite {LIMITE_TRIANGULOS_DETALHE_MOTOR})"
+    )
+    tris_pistao = sum(
+        sum(len(p.vertices) - 2 for p in o.data.polygons)
+        for o in bpy.data.objects if o.type == "MESH" and o.name.startswith(PREFIXO_PISTAO)
+    )
+    assert 0 < tris_pistao <= LIMITE_TRIANGULOS_PISTAO, (
+        f"pistão da catraca com {tris_pistao} triângulos (limite {LIMITE_TRIANGULOS_PISTAO})"
+    )
+    assert bpy.data.objects[PREFIXO_PISTAO + "orelha"].parent.name == "catraca_rotativa", (
+        "a orelha do pistão precisa girar com a catraca"
     )
 
     # Auditoria de folga 360° das pás do agitador dentro da malha de camara
@@ -1498,6 +1688,7 @@ def main():
     adicionar_mini_camera_mesa()
     adicionar_tv_frontal_mesa()
     detalhar_motor()
+    adicionar_pistao_catraca()
     auditar_geometria()
 
     bpy.ops.export_scene.gltf(
@@ -1505,6 +1696,7 @@ def main():
         export_format="GLB",
         export_yup=True,
         export_apply=True,
+        export_extras=True,  # comprimento de repouso da mola do pistão (TASK-RF-051)
     )
     tam_mb = os.path.getsize(saida) / (1024 * 1024)
     print(f"[TH-2.7] GLB exportado em {saida} ({tam_mb:.2f} MB)")
