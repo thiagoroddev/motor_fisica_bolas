@@ -41,3 +41,4 @@ Em caso de dúvida ou necessidade de aprofundamento de contexto e alternativas c
 
 - `docs-mentor/decisoes/2026-10-21--bevy-0-20-estavel.md`
 - `docs-mentor/decisoes/2026-10-21--organizacao-das-pesquisas-por-modo-de-jogo.md`
+- `docs-mentor/decisoes/2026-12-05--ADR-007--build-do-cargo-na-pasta-do-projeto.md`
