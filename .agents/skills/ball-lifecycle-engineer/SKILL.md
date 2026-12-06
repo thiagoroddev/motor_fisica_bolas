@@ -31,7 +31,7 @@ Antes de escrever qualquer linha de código, consulte quantos documentos forem n
 
 ### Passo 2 — Aplicar no Código Rust, Testar e Calibrar
 Implemente e refine a física diretamente no motor:
-1. Declarar a bola em `src/physics/profile.rs` (`CANONICAL_*`, LUTs e enum).
+1. Declarar a bola em `crates/nucleo_bolas/src/profile.rs` (`CANONICAL_*`, LUTs e enum).
 2. Estender a suíte headless em `src/physics/ai_calibration.rs`.
 3. Adicionar teste unitário de norma em `src/physics/mod.rs`.
 4. Registrar visuais, materiais e telemetria em `src/main.rs`.
@@ -51,7 +51,7 @@ Toda adição ou edição de bola envolve **obrigatoriamente** este conjunto fec
 
 | # | Arquivo | O que fazer / Alterações necessárias |
 |---|---|---|
-| **1** | `src/physics/profile.rs` | 1. Adicionar variante no enum `BallCategory`<br>2. Definir tabela de restituição `*_COR_LUT`<br>3. Definir tabela de arrasto `*_CD_LUT`<br>4. Criar a constante canônica `CANONICAL_*`<br>5. Registrar no array global `ALL_BALL_PROFILES` |
+| **1** | `crates/nucleo_bolas/src/profile.rs` | 1. Adicionar variante no enum `BallCategory`<br>2. Definir tabela de restituição `*_COR_LUT`<br>3. Definir tabela de arrasto `*_CD_LUT`<br>4. Criar a constante canônica `CANONICAL_*`<br>5. Registrar no array global `ALL_BALL_PROFILES` |
 | **2** | `src/physics/ai_calibration.rs` | Estender os 5 testes da suíte headless no `match profile.category`: <br>• Teste 1: Queda padrão 2m (`target_nominal`, limites mín/máx de rebote, tempo de contato e compressão)<br>• Teste 2: Câmara fria 5°C<br>• Teste 3: Queda alta 10m e pico de aceleração (Gs)<br>• Teste 4: Desvio lateral por curva Magnus<br>• Teste 5: Distância de rolamento no piso |
 | **3** | `src/physics/mod.rs` | Adicionar teste unitário automatizado `test_*_normative_drop_and_ai_suite` validando normas da federação (FIFA, FIBA, ITF, etc.) e exigindo score de IA $\ge 85\%$ |
 | **4** | `src/main.rs` | 1. Importar `CANONICAL_*`<br>2. Adicionar slug em `safe_slug` e flags CLI (`--<nome>`)<br>3. Adicionar handles em `BallVisualMaterials`<br>4. Instanciar materiais PBR (cor e rugosidade) em `setup_scene`<br>5. Adicionar braço no `match new_profile.category` em `handle_calibration_inputs` (`[B]`/`[0]`)<br>6. Adicionar limites em `step_physics_fixed` (telemetria de ápice)<br>7. Adicionar faixa na régua de queda em `draw_room_and_trajectory_gizmos` |
@@ -120,7 +120,7 @@ A tabela mapeia velocidade de impacto $v_n$ para Coeficiente de Restituição ($
 
 > [!IMPORTANT]
 > **Regra de Ouro do Fluxo da Bola: Código Primeiro, Ficha por Último.**
-> A documentação e especialmente a `Ficha técnica e auditoria no código - <Nome>.md` **devem ser preenchidas por último**. Primeiro implementa-se no código (`src/physics/profile.rs`, `src/physics/solver.rs`, shaders, materiais e testes), calibra-se e valida-se no motor; em seguida, a ficha técnica é gerada para **espelhar fielmente o que foi efetivamente aplicado no código**. Essa é a função primordial da ficha técnica: auditar o código real.
+> A documentação e especialmente a `Ficha técnica e auditoria no código - <Nome>.md` **devem ser preenchidas por último**. Primeiro implementa-se no código (`crates/nucleo_bolas/src/profile.rs`, `crates/nucleo_bolas/src/solver.rs`, shaders, materiais e testes), calibra-se e valida-se no motor; em seguida, a ficha técnica é gerada para **espelhar fielmente o que foi efetivamente aplicado no código**. Essa é a função primordial da ficha técnica: auditar o código real.
 
 ### Hierarquia de Fontes de Dados e Pesquisa (Em caso de dúvida)
 Quando houver qualquer dúvida métrica, física ou regulamentar sobre uma modalidade de bola, consulte as fontes na seguinte ordem de precedência:
@@ -205,7 +205,7 @@ node mentor.mjs doctor
 ## 5. Procedimento para Edição ou Recalibração de Bola Existente
 
 Ao ajustar parâmetros de uma bola já existente (ex.: endurecer quique, alterar amortecimento ou peso):
-1. Modifique a constante em `src/physics/profile.rs`.
+1. Modifique a constante em `crates/nucleo_bolas/src/profile.rs`.
 2. Rode `cargo test`. Se os testes da categoria quebrarem, avalie se a alteração foi intencional e ajuste os limiares em `src/physics/ai_calibration.rs` mantendo-os fiéis à norma regulamentar.
 3. Atualize a `Ficha técnica e auditoria no código - <Nome>.md` com os novos valores.
 4. Documente a razão do tuning na seção `Alteraçoes feitas.md`.

@@ -1,0 +1,377 @@
+{
+  "id": "TASK-REF-002",
+  "revisao_incremental_requerida": false,
+  "tipo": "REF",
+  "titulo": "E1 F1: física num crate próprio do workspace (crates/nucleo_bolas), sem mudar comportamento, com impressão digital de 8 sorteios e ADR-008",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Strict",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "G",
+    "ia": "G"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "06/12/26 14:46",
+  "iniciada_em": "06/12/26 14:47",
+  "commit_base": "24f52f05766cbd565e4618091149c67f2d647aa4",
+  "concluida_em": "06/12/26 15:40",
+  "plano": {
+    "muda": [
+      "src/physics/globe.rs (antes de mover) - teste de caracterizacao digest_de_referencia_de_8_sorteios: FNV-1a 64 sobre os bits de posicao, velocidade e giro de todas as bolas, numeros sorteados e tempo no fim de 8 sorteios completos; valores gravados com o codigo atual",
+      "Cargo.toml - [workspace] members = [\"crates/nucleo_bolas\"]; dependencia nucleo_bolas = { path = \"crates/nucleo_bolas\" }",
+      "crates/nucleo_bolas/Cargo.toml - edition 2024, rust-version igual ao app; dependencias serde (derive) e serde_json; [lib] doctest = false (sem exemplos em doc; o bloco vazio de doc-tests invalidava o gate de testes do mentor)",
+      "crates/nucleo_bolas/src/ - git mv de src/physics/{ambiente,ball_contact,body_contact,chuteira,globe,implements,interactor,kinematic,math,profile,rc_car,scene,solver,sorteio,spike_ambiente}.rs; lib.rs novo com os mesmos pub mod; crate::physics:: vira crate:: dentro dos arquivos movidos; include_str! do globo_stresa.json passa a ../../../assets/sorteio/globo_stresa.json",
+      "src/physics/mod.rs - vira a fachada do app: pub use nucleo_bolas::*; (crate::physics::globe etc. continuam validos sem mexer nos chamadores) e mantem os modulos que dependem de plataforma (biomecanica com MuJoCo; ai_calibration e telemetry, que escrevem arquivo) e os testes normativos que usam ai_calibration",
+      "itens pub(crate) do nucleo usados pelos modulos que ficam no app viram pub, cada um listado no desfecho; nenhum comportamento muda",
+      "docs-mentor/decisoes/2026-12-06--ADR-008--nucleo-independente-e-determinismo-entre-alvos.md - nova ADR com o bloco mentor:diretrizes (DIR-ADR-008-01 nucleo sem dependencia de plataforma; DIR-ADR-008-02 transcendentais so por math::det, vigente a partir da F3)",
+      "docs-mentor/contexto.json - gates tipos/lint/testes/build com --workspace",
+      "docs-mentor/rascunhos/planejamentos/2026-12-06--e1-nucleo-independente.md e roteiro - status aprovado e F1 aberta",
+      "AGENTS.md, README.md, docs-mentor/padroes-de-stack/{blender,bevy-articulated-mechanics}.md, skill ball-lifecycle-engineer (fonte e copias em .agents/.claude), descricao do assets/sorteio/globo_stresa.json e comentario de src/biomecanica/flight.rs - caminhos src/physics/<modulo>.rs dos modulos movidos passam a crates/nucleo_bolas/src/<modulo>.rs (gatilhos do AGENTS.md tambem corrigem kinematics.rs inexistente para kinematic.rs); historico (pesquisas, tarefas concluidas, rascunhos, ADRs antigas) fica como esta",
+      "Gerados: Cargo.lock (novo membro), docs-mentor/contexto.md, docs-mentor/tarefas/backlog.md, docs-mentor/skills/consistencia-do-projeto/SKILL.md (ADR-008) e as copias de skills em .agents/skills e .claude/skills com seus .mentor-skills.json (mentor gerar)",
+      "AGENTS.md - gatilhos das skills apontam para crates/nucleo_bolas/src (e kinematic.rs, nao kinematics.rs)",
+      "README.md - caminhos dos modulos movidos",
+      "src/biomecanica/flight.rs - comentario com o caminho do solver",
+      "assets/sorteio/globo_stresa.json - descricao com o caminho do globe.rs",
+      ".agents/skills/** - copias geradas pelo mentor gerar (ball-lifecycle-engineer, consistencia-do-projeto, .mentor-skills.json)",
+      ".claude/skills/** - copias geradas pelo mentor gerar (ball-lifecycle-engineer, consistencia-do-projeto, .mentor-skills.json)",
+      "Cargo.lock - novo membro do workspace",
+      "crates/nucleo_bolas/** - crate novo com os arquivos movidos",
+      "src/physics/** - fachada mod.rs e arquivos que sairam",
+      "telemetry/* - tolera relatorios regravados pelas execucoes de validacao do mantenedor (--calibrate, modos); nao entram no commit",
+      "assets/data/biomecanica_arsenal.json - tolera a regravacao feita ao abrir --biomecanica na validacao; nao entra no commit",
+      "assets/sorteio/* - tolera backups .blend/.glb locais nao rastreados do mantenedor (precedente TASK-RF-045)"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "A impressao digital dos 8 sorteios completos e a mesma antes e depois da mudanca de crate.",
+        "teste": "crates/nucleo_bolas/src/globe.rs > digest_de_referencia_de_8_sorteios"
+      },
+      {
+        "texto": "A suite inteira passa com a mesma contagem de testes de antes (app + nucleo).",
+        "teste": "task gates (cargo test --workspace)"
+      },
+      {
+        "texto": "O nucleo nao depende de bevy, mujoco nem getrandom.",
+        "teste": "cargo tree -p nucleo_bolas"
+      },
+      {
+        "texto": "O app compila e roda o --sorteio igual.",
+        "teste": "task gates (build) e validacao manual rapida"
+      }
+    ],
+    "impacto": "Estrutura do repositorio: a fisica passa para crates/nucleo_bolas; o app enxerga os mesmos caminhos crate::physics::*. Nenhum comportamento muda.",
+    "riscos": [
+      "Itens pub(crate) usados por ai_calibration/telemetry/biomecanica ou pelo app precisam virar pub; e so visibilidade.",
+      "Testes do nucleo com println!/caminhos relativos ao manifesto: o include_str! muda de profundidade; testes que leem arquivos do repositorio usam CARGO_MANIFEST_DIR e podem precisar do caminho da raiz.",
+      "Primeira compilacao do workspace recompila tudo (mesmo target/, ADR-007)."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram o E1 (nucleo independente); esta fatia e so a mudanca de crate sem efeito, mais o teste que prova isso e a ADR. Um crate novo e o menor artefato que deixa o compilador forcar a fronteira; a fachada src/physics/mod.rs evita tocar centenas de caminhos do app.",
+    "pedido_original": "Ok , planeje o E1 | Approve as proposed (Aprovar o plano do E1 com as propostas: nucleo_bolas, ferramentas de arquivo no app e teste entre alvos com Node. Pode abrir a F1.)",
+    "solucao_sugerida": "Nucleo independente num pacote Rust sem Bevy (roteiro E1).",
+    "problema_canonico": "Separacao de nucleo de dominio (functional core / imperative shell) com fronteira forcada pelo compilador; preparacao para ponto flutuante deterministico entre plataformas.",
+    "discordancia": {
+      "o_que_faria_diferente": "Em vez de pub use nucleo_bolas as physics em main.rs mais um src/fisica_app/, manter src/physics/mod.rs como fachada (pub use nucleo_bolas::*) com os modulos de plataforma: mesmo efeito, menos arquivos movidos e os caminhos crate::physics::biomecanica/ai_calibration/telemetry continuam iguais.",
+      "o_que_preocupa": "Contagem de testes: os testes normativos de mod.rs ficam no app porque usam ai_calibration.",
+      "o_que_existe_pronto_80_porcento": "Fisica ja sem Bevy, matematica propria, testes de determinismo bit a bit, [workspace] na raiz."
+    },
+    "alternativas_profissionais": [
+      {
+        "pratica": "Crate no workspace com fachada no app (escolhida)",
+        "pegaria_o_caso": "Sim: o compilador impede bevy/mujoco no nucleo.",
+        "custo": "git mv, lib.rs, ajuste de caminhos crate::physics -> crate::."
+      },
+      {
+        "pratica": "Mesmo crate com features (--no-default-features sem Bevy)",
+        "pegaria_o_caso": "Em parte: nada impede um use bevy acidental dentro da fisica.",
+        "custo": "Menor agora, mais caro de manter."
+      },
+      {
+        "pratica": "pub use nucleo_bolas as physics em main.rs e modulos de plataforma em src/fisica_app/",
+        "pegaria_o_caso": "Sim.",
+        "custo": "Mais arquivos movidos e caminhos crate::physics::biomecanica a reexportar."
+      }
+    ],
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": null,
+      "roteiro": "Digest dos 8 sorteios igual antes/depois; suite --workspace verde com a mesma contagem; cargo tree sem bevy/mujoco; rodar --sorteio uma vez.",
+      "artefato": null,
+      "casos": null
+    },
+    "decisoes_aplicaveis": [
+      "DIR-ADR-003-01/005-01/006-01 (solver proprio): cumpridas, o solver e movido sem mudanca.",
+      "Decisao irreversivel 'precisao f64 na fisica': mantida.",
+      "ADR-007 (build em target/ da raiz): o workspace compartilha o mesmo target/.",
+      "Nova ADR-008 escrita nesta fatia."
+    ],
+    "reuso": {
+      "existentes": [
+        "src/physics/* inteiro (so muda de lugar)",
+        "helper bits() dos testes de determinismo de globe.rs",
+        "rodar_sorteio/Globe::novo_sorteio",
+        "docs-mentor/padroes-de-stack/rust.md"
+      ],
+      "novos": [
+        "crates/nucleo_bolas (fronteira forcada pelo compilador)",
+        "teste digest_de_referencia_de_8_sorteios (caracterizacao antes de refatorar)",
+        "ADR-008"
+      ]
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "plano em ondas do E1 e da F1",
+          "origem": ".mentor/skills"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "test-design",
+          "motivo": "caracterizacao antes de refatorar",
+          "origem": "docs-mentor/skills"
+        },
+        {
+          "nome": "physics-test-validator",
+          "motivo": "digest bit a bit do estado da fisica",
+          "origem": "docs-mentor/skills"
+        },
+        {
+          "nome": "port-oop-to-bevy-ecs",
+          "motivo": "fronteira entre logica pura e ECS",
+          "origem": "docs-mentor/skills"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "M",
+        "complexidade": "Moderada",
+        "dimensao_dominante": "acoplamento"
+      },
+      "execucao": {
+        "tamanho": "G",
+        "complexidade": "Moderada",
+        "dimensao_dominante": "acoplamento",
+        "justificativa": "Muitos arquivos movidos e caminhos; comportamento nao muda e o digest prova isso."
+      },
+      "perfil": "geral",
+      "effort": "medio"
+    },
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "Crate de dominio separado no workspace Cargo (functional core / imperative shell), como bevy_* e rapier separam nucleo e integracao",
+        "Features de compilacao no mesmo crate (--no-default-features)"
+      ],
+      "motivo_descarte": "Features no mesmo crate nao impedem um use bevy acidental na fisica; o crate separado deixa o compilador forcar a fronteira, e a fachada no app evita tocar os chamadores.",
+      "o_que_resta_construir": "F2 (sem Instant no nucleo e check wasm32), F3 (libm), F4 (semente pura) e F5 (prova entre alvos)."
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "Workspace do Cargo (nativo); nenhuma biblioteca substitui o solver proprio (DIR-ADR-003/005/006).",
+      "custo_estimado": "Zero em dinheiro ou licenca.",
+      "dependencias_ou_infra": "Nenhuma dependencia nova; serde e serde_json ja eram usadas.",
+      "tempo_substituido": "Nao se aplica: nao ha pronto que substitua; a fatia levou cerca de meio dia."
+    }
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check --workspace",
+      "codigo_saida": 0,
+      "saida": "Checking nucleo_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/crates/nucleo_bolas)\n    Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 4.06s",
+      "executado_em": "06/12/26 14:57",
+      "commit_execucao": "24f52f05766cbd565e4618091149c67f2d647aa4",
+      "arvore_hash": "871d218a9be58acd2a02421f7a30c035ad3631c0",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-REF-002-tipos-1796579826002.log",
+      "chave_cache": "7bd8d83c77f6b55944d2993f93bd933d2abc8ff1260ce8f87f287ddc7898d67d",
+      "digest_insumos": "871d218a9be58acd2a02421f7a30c035ad3631c0",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy --workspace -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking nucleo_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/crates/nucleo_bolas)\n    Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 2.18s",
+      "executado_em": "06/12/26 14:57",
+      "commit_execucao": "24f52f05766cbd565e4618091149c67f2d647aa4",
+      "arvore_hash": "871d218a9be58acd2a02421f7a30c035ad3631c0",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-REF-002-lint-1796579830802.log",
+      "chave_cache": "443c3049fb63bdb3d31b66f5f0e58f85aa451d26b55441e031dc72fe3ca80ee2",
+      "digest_insumos": "871d218a9be58acd2a02421f7a30c035ad3631c0",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test --workspace",
+      "codigo_saida": 0,
+      "saida": "running 109 tests\ntest ambiente::tests::fatores_cor_e_atrito_respeitam_limites_seguros ... ok\ntest ambiente::tests::gravidade_e_ar_umido_conferem_com_referencias_geodesicas ... ok\n... [269 linhas omitidas] ...\n    Finished `test` profile [optimized + debuginfo] target(s) in 28.18s\n     Running unittests src/lib.rs (target/debug/deps/nucleo_bolas-62b0e5acb599176e)\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-d2dd08f85ab1614d)",
+      "executado_em": "06/12/26 14:58",
+      "commit_execucao": "24f52f05766cbd565e4618091149c67f2d647aa4",
+      "arvore_hash": "871d218a9be58acd2a02421f7a30c035ad3631c0",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-REF-002-testes-1796579906606.log",
+      "chave_cache": "36778923b5e0294de9f20db6eee8cfe77d1695fb34420e1f99c7373decc56336",
+      "digest_insumos": "871d218a9be58acd2a02421f7a30c035ad3631c0",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build --workspace",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 39.21s",
+      "executado_em": "06/12/26 14:59",
+      "commit_execucao": "24f52f05766cbd565e4618091149c67f2d647aa4",
+      "arvore_hash": "871d218a9be58acd2a02421f7a30c035ad3631c0",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-REF-002-build-1796579948513.log",
+      "chave_cache": "96de42c4065bab715de3d525504a1165c22dd668ff3a208b54aeb7750db4baf1",
+      "digest_insumos": "871d218a9be58acd2a02421f7a30c035ad3631c0",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor respondeu 'validado' em 06/12/2026 ao roteiro de validacao manual (sorteio, modo padrao, biomecanica e calibracao com a fisica no crate nucleo_bolas).",
+      "executado_em": "06/12/26 15:39",
+      "commit_execucao": "24f52f05766cbd565e4618091149c67f2d647aa4",
+      "arvore_hash": "4dd3a9b0e33d0fc2d0bd3b08b2fc9d25a3b6d8d2",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "06/12/26 15:39",
+  "validacao_motivo": "Mantenedor respondeu 'validado' em 06/12/2026 ao roteiro de validacao manual (sorteio, modo padrao, biomecanica e calibracao com a fisica no crate nucleo_bolas).",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-06--15h40--TASK-REF-002--estudo-humano.md",
+  "plano_ref": {
+    "arquivo": "docs-mentor/rascunhos/planejamentos/2026-12-06--e1-nucleo-independente.md",
+    "sha256": "38ca1427c8f52ce4d39b10a1a7a430feaca3a1341a5b1cdf19fcbfb6e9ba4cb0",
+    "secao": null,
+    "manifesto": {
+      "docs-mentor/rascunhos/planejamentos/2026-12-06--e1-nucleo-independente.md": "38ca1427c8f52ce4d39b10a1a7a430feaca3a1341a5b1cdf19fcbfb6e9ba4cb0"
+    }
+  },
+  "revisao_de_task": {
+    "em": "06/12/26 15:40",
+    "commit_base": "24f52f05766cbd565e4618091149c67f2d647aa4",
+    "digest_do_codigo": "ec89444f4c4c9cb34cdef4656fe9035fc6fb411583590bed77c6a260401be743",
+    "duracao_ms": 1979,
+    "linhas_adicionadas": 314124,
+    "arquivos": [
+      "assets/data/biomecanica_arsenal.json",
+      "assets/sorteio/banheira-bola-catraca.blend",
+      "assets/sorteio/banheira-bola-catraca.blend1",
+      "assets/sorteio/banheira-bola-catraca.glb",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-10.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-11.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-12.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-13.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-14.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-2.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-3.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-4.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-5.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-6.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-7.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-8.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-9.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06.blend",
+      "assets/sorteio/globo_stresa.blend",
+      "assets/sorteio/globo_stresa.blend1",
+      "assets/sorteio/globo_stresa.json",
+      "assets/sorteio/globo_stresa2.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.2.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.2.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.3.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.3.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.4.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.4.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.5.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.5.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.6.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.6.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.glb",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.8-atual.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.8.1-atual.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.blend",
+      "Cargo.lock",
+      "Cargo.toml",
+      "crates/nucleo_bolas/Cargo.toml",
+      "crates/nucleo_bolas/src/body_contact.rs",
+      "crates/nucleo_bolas/src/chuteira.rs",
+      "crates/nucleo_bolas/src/globe.rs",
+      "crates/nucleo_bolas/src/implements.rs",
+      "crates/nucleo_bolas/src/lib.rs",
+      "crates/nucleo_bolas/src/scene.rs",
+      "crates/nucleo_bolas/src/solver.rs",
+      "src/biomecanica/flight.rs",
+      "src/physics/mod.rs",
+      "telemetry/ai_calibration_report_lottery_draw.json",
+      "telemetry/ai_calibration_report.json",
+      "telemetry/impacts_latest.csv",
+      "telemetry/latest_run.json",
+      "telemetry/session_history.jsonl"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:observabilidade-logs",
+      "habilidade:bevy-ball-physics",
+      "habilidade:port-oop-to-bevy-ecs",
+      "habilidade:test-design",
+      "habilidade:physics-test-validator",
+      "padrao:rust",
+      "padrao:bevy-ball-physics",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Cargo.toml (membro e dependencia), crates/nucleo_bolas/Cargo.toml e lib.rs, troca crate::physics:: -> crate:: e include_str! nos 15 arquivos movidos (diff de renomeacao conferido: so essas linhas mudam alem do teste novo), fachada src/physics/mod.rs (pub use nucleo_bolas::*), teste digest_de_referencia_de_8_sorteios e digest_do_sorteio em crates/nucleo_bolas/src/globe.rs (reusa bits(); FNV-1a; um sorteio por thread), gates do contexto e caminhos nos documentos vivos. Nao conferido pelo lint: codigo de teste (o gate nao usa --all-targets; pre-existente). Observacao sem achado: a fachada por glob deixa um modulo local do app sombrear um homonimo futuro do nucleo sem aviso; hoje nao ha colisao e o compilador acusaria uso de item ausente.",
+    "achados": []
+  }
+}

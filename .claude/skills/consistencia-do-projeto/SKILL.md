@@ -35,6 +35,12 @@ Em caso de dúvida ou necessidade de aprofundamento de contexto e alternativas c
 - **Alcance**: `src/physics (kinematic.rs, scene.rs, globe.rs) e o modo src/sorteio`
 - **Regra**: Paredes e peças com movimento prescrito entram na cena como fronteiras analíticas (interior de esfera com zonas, plano fixo, rotor 3D com formas de caixa arredondada). A bola encosta nelas pelo contato contínuo do solver, com a velocidade da superfície no ponto de contato, sem reação na fronteira e sem engine externa. O micro-passo das ilhas sai do tempo de contato do perfil. Estende a DIR-ADR-003-01 (contato bola–corpo) e a DIR-ADR-005-01 (passo de cena).
 
+### DIR-ADR-008-01 · Núcleo da física sem dependência de plataforma
+- **ADR de origem**: `2026-12-06--ADR-008--nucleo-independente-e-determinismo-entre-alvos`
+- **Alcance**: `crates/nucleo_bolas e src/physics`
+- **Regra**: A física (solver, cenas, globo, ciclo do sorteio e semente) vive no crate crates/nucleo_bolas, que não depende de bevy, mujoco_rs, getrandom, std::fs, std::time nem de rede. O que vem da plataforma (bytes aleatórios, horário, clima, arquivos) entra como argumento. Módulos que precisam da plataforma ficam no app (src/physics/mod.rs reexporta o núcleo).
+- **Exceções**: std::time::Instant nas medições de tempo de CPU dos benchmarks de globe.rs e scene.rs, até a F2 do E1 tirá-lo do núcleo
+
 ## Decisões Legadas em Linguagem Natural
 
 ⚠️ Os seguintes arquivos de ADR não possuem bloco estruturado `mentor:diretrizes` (extração pendente) e dependem de consulta direta ao texto original:

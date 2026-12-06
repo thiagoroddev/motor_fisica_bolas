@@ -116,13 +116,13 @@ Todos os portoes foram respondidos ou dispensados com motivo.
 - `seguranca.segredos.onde_moram`: nenhum segredo utilizado
 - `seguranca.segredos.rotacao`: nao_se_aplica
 - `ferramentas`: 7 item(s)
-- `gates.tipos.comando`: cargo check
+- `gates.tipos.comando`: cargo check --workspace
 - `gates.tipos.declarado_em`: Cargo.toml
-- `gates.lint.comando`: cargo clippy -- -D warnings
+- `gates.lint.comando`: cargo clippy --workspace -- -D warnings
 - `gates.lint.declarado_em`: Cargo.toml
-- `gates.testes.comando`: cargo test
+- `gates.testes.comando`: cargo test --workspace
 - `gates.testes.declarado_em`: Cargo.toml
-- `gates.build.comando`: cargo build
+- `gates.build.comando`: cargo build --workspace
 - `gates.build.declarado_em`: Cargo.toml
 - `gates.validacao_manual.existe`: true
 - `gates.validacao_manual.o_que`: Executar cargo run e testar alternância visual e física de bolas no 3D

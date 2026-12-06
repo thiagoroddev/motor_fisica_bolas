@@ -1,6 +1,6 @@
 {
   "versao": 3,
-  "descricao": "Globo inspirado na Stresa da Ryo-Catteau, versão das loterias da Caixa (2025/2026): fonte única da geometria para a física (src/physics/globe.rs) e para o modelo 3D (ferramentas/blender/globo_stresa.py). Unidades SI. Referencial do globo: origem no centro da meia esfera de trás (plano da emenda), y para cima, eixo de giro ao longo de z, frente para +z.",
+  "descricao": "Globo inspirado na Stresa da Ryo-Catteau, versão das loterias da Caixa (2025/2026): fonte única da geometria para a física (crates/nucleo_bolas/src/globe.rs) e para o modelo 3D (ferramentas/blender/globo_stresa.py). Unidades SI. Referencial do globo: origem no centro da meia esfera de trás (plano da emenda), y para cima, eixo de giro ao longo de z, frente para +z.",
   "fonte": "docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/Sorteio/04 - Ajuste do modelo às fotos.md",
   "centro_m": [
     0,

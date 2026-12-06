@@ -384,7 +384,7 @@ impl ContactBodies {
 #[cfg(test)]
 mod tests {
     use super::{ContactBodies, ContactBody, RoundedBox, SURFACE_ABS_PLASTIC};
-    use crate::physics::math::{DQuat, DVec3};
+    use crate::math::{DQuat, DVec3};
 
     const R: f64 = 0.11;
 

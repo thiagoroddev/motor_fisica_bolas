@@ -7,7 +7,7 @@ Papel no projeto: geração paramétrica do GLB do sorteio · versão instalada:
 - O fluxo existente usa `ferramentas/blender/globo_stresa.py` com `assets/sorteio/globo_stresa.json`; a física lê o mesmo JSON.
 - Dimensões estimadas por fotos devem ser identificadas como estimativas. A imagem CAD gerada por IA não é fonte dimensional.
 - A conversão do referencial do produto para o Blender é `(x, y, z) → (x, -z, y)`; o exportador converte de volta para glTF com Y para cima.
-- Alteração de peça em contato com bola exige a mesma posição/orientação no gerador e nos contatos de `src/physics/globe.rs`.
+- Alteração de peça em contato com bola exige a mesma posição/orientação no gerador e nos contatos de `crates/nucleo_bolas/src/globe.rs`.
 - Preservar os nomes e origens dos nós animados: `roda_de_pas`, `agitador`, `gaveta`, `travas`, `comporta`.
 - Conferir render e captura no Bevy: o render do Blender não comprova os materiais nem a animação no aplicativo.
 

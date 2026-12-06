@@ -1094,9 +1094,9 @@ fn bola(balls: &[SceneBall], k: usize) -> BallRef<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::physics::ball_contact::{PairRecord, PairSpring};
-    use crate::physics::profile::{SpinDecayModel, CANONICAL_LOTTERY_DRAW};
-    use crate::physics::solver::{ContactSpring, SURFACE_RIGID_CONCRETE};
+    use crate::ball_contact::{PairRecord, PairSpring};
+    use crate::profile::{SpinDecayModel, CANONICAL_LOTTERY_DRAW};
+    use crate::solver::{ContactSpring, SURFACE_RIGID_CONCRETE};
 
     const DT: f64 = 1.0 / 240.0;
 
@@ -1254,7 +1254,7 @@ mod tests {
         p.area *= fator_raio * fator_raio;
         p.mass *= fator_massa;
         p.inertia = p.inertia_factor * p.mass * p.radius * p.radius;
-        if let crate::physics::profile::DeformationModel::ElastomerPowerLaw { ref mut k_ref, .. } = p.deformation {
+        if let crate::profile::DeformationModel::ElastomerPowerLaw { ref mut k_ref, .. } = p.deformation {
             *k_ref *= fator_raio.sqrt();
         }
         p

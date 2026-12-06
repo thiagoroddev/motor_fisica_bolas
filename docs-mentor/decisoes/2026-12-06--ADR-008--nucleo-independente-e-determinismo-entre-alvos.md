@@ -1,0 +1,81 @@
+# Decisão — ADR-008 · Núcleo independente e determinismo entre alvos
+
+## Contexto e restrições
+
+O roteiro do produto de sorteio na web (`docs-mentor/rascunhos/planejamentos/2026-12-05--roteiro-do-produto-sorteio-web.md`) põe a mesma física em quatro lugares:
+
+- no app desktop (Bevy);
+- na web, em WebAssembly (E2 e E6);
+- nas simulações em massa sem tela (E4);
+- no servidor do sorteio oficial, com a verificação no navegador de quem quiser conferir (E9).
+
+Para isso funcionar, duas coisas precisam ser verdade:
+
+1. O núcleo compila sem o Bevy e sem dependência de sistema operacional: sem arquivo, sem relógio do sistema e sem MuJoCo.
+2. A mesma semente dá o mesmo resultado bit a bit no desktop (x86_64) e no wasm32. A física do globo é caótica: um último bit diferente num seno muda o sorteio, e a verificação pública deixa de valer.
+
+O problema canônico é o **ponto flutuante determinístico entre plataformas**:
+- soma, subtração, multiplicação, divisão e raiz quadrada são exatas pelo IEEE 754 em toda plataforma, e o Rust não funde operações (sem FMA implícita nem *fast-math*);
+- seno, cosseno, potência, exponencial, arco tangente e hipotenusa chamam a biblioteca matemática do sistema. No Linux é a glibc, e no wasm32 é a libm compilada junto, e as duas podem diferir no último bit.
+
+Antes desta decisão, a física já não usava o Bevy (`DVec3`/`DQuat` próprios), mas vivia em `src/physics/` dentro do binário do app, junto de um módulo com MuJoCo e de ferramentas que gravam arquivo. Nada impedia um `use bevy` acidental na física.
+
+O épico E1 (`docs-mentor/rascunhos/planejamentos/2026-12-06--e1-nucleo-independente.md`) foi aprovado pelo mantenedor em 06/12/2026.
+
+## Alternativas
+
+1. **Crate próprio no workspace, com a matemática transcendental pela crate `libm`.** O compilador força a fronteira. A `libm` é Rust puro, mantida pelo projeto Rust, e dá o mesmo bit em todo alvo; o modo `enhanced-determinism` do Rapier resolve o mesmo problema assim.
+2. **Mesmo crate com *features*** (`--no-default-features` sem Bevy). Custa menos agora, mas nada impede um `use bevy` dentro da física, e a fronteira depende de disciplina.
+3. **Ponto fixo (inteiros) na física.** Determinismo total, mas reescreve o solver e perde a calibração em `f64`, que é decisão irreversível do contexto.
+4. **Física de engine com modo determinístico** (Rapier `enhanced-determinism`). Troca o solver próprio, contra as DIR-ADR-003-01, 005-01 e 006-01.
+5. **Simular só no servidor.** Garante o resultado oficial, mas acaba com a verificação pelo público e põe o custo de CPU no servidor.
+
+## Decisão
+
+Opção 1, em cinco fatias do E1:
+
+- **F1 (TASK-REF-002):**
+  - a física vai para `crates/nucleo_bolas`, membro do workspace, com dependência só de `serde` e `serde_json`;
+  - o app reexporta o crate em `src/physics/mod.rs` (`pub use nucleo_bolas::*`), então os caminhos `crate::physics::…` não mudam;
+  - ficam no app a biomecânica (MuJoCo) e as ferramentas que gravam arquivo (`ai_calibration.rs`, `telemetry.rs`);
+  - o teste `digest_de_referencia_de_8_sorteios` grava a impressão digital do fim de 8 sorteios completos e prova que a mudança de crate não mexeu em nenhum bit;
+  - os gates passam a usar `--workspace`.
+- **F2:** sem `std::time::Instant` no núcleo, e `cargo check -p nucleo_bolas --target wasm32-unknown-unknown` passa.
+- **F3:** toda transcendental passa por `math::det` (`libm`), e o `clippy.toml` do núcleo proíbe as versões do sistema (`disallowed_methods`).
+- **F4:** a mistura da semente vira função pura no núcleo; o chamador coleta os bytes aleatórios e o horário.
+- **F5:** um `cdylib` mínimo exporta o digest de um sorteio; um script em Node compara o wasm32 com o nativo e vira o gate `determinismo`.
+
+## Consequências
+
+- O app, as simulações em massa, a web e o servidor usam o mesmo código de física. Uma mudança no núcleo vale para todos.
+- O digest de referência só muda de propósito, com o motivo registrado. A F3 muda o digest porque a `libm` difere da glibc em algumas entradas, e o novo valor é registrado lá.
+- Tipos do núcleo usados só pelo app precisam ser `pub`. `pub(crate)` passa a significar "interno ao núcleo".
+- O workspace compartilha o `target/` da raiz (ADR-007).
+- A precisão `f64` e o solver próprio (DIR-ADR-003-01, 005-01 e 006-01) continuam valendo.
+
+```json mentor:diretrizes
+[
+  {
+    "id": "DIR-ADR-008-01",
+    "adr": "2026-12-06--ADR-008--nucleo-independente-e-determinismo-entre-alvos",
+    "titulo": "Núcleo da física sem dependência de plataforma",
+    "estado": "aceita",
+    "regra": "A física (solver, cenas, globo, ciclo do sorteio e semente) vive no crate crates/nucleo_bolas, que não depende de bevy, mujoco_rs, getrandom, std::fs, std::time nem de rede. O que vem da plataforma (bytes aleatórios, horário, clima, arquivos) entra como argumento. Módulos que precisam da plataforma ficam no app (src/physics/mod.rs reexporta o núcleo).",
+    "alcance": "crates/nucleo_bolas e src/physics",
+    "excecoes": [
+      "std::time::Instant nas medições de tempo de CPU dos benchmarks de globe.rs e scene.rs, até a F2 do E1 tirá-lo do núcleo"
+    ],
+    "substitui": []
+  },
+  {
+    "id": "DIR-ADR-008-02",
+    "adr": "2026-12-06--ADR-008--nucleo-independente-e-determinismo-entre-alvos",
+    "titulo": "Transcendentais do núcleo só pela libm",
+    "estado": "proposta",
+    "regra": "Seno, cosseno, tangente, arco tangente, potência, exponencial, logaritmo, hipotenusa e raiz cúbica no núcleo passam por math::det, que usa a crate libm; as versões de f64 do sistema ficam proibidas pelo clippy.toml do núcleo (disallowed_methods). Passa a aceita na F3 do E1.",
+    "alcance": "crates/nucleo_bolas",
+    "excecoes": [],
+    "substitui": []
+  }
+]
+```

@@ -49,13 +49,13 @@ blender --background --factory-startup --python ferramentas/blender/preparar_glo
 
 > **Globo de sorteio (TASK-RF-031, em desenvolvimento):** `--sorteio` abre o globo inspirado na Stresa da Ryo-Catteau.
 > - **Peças:** uma roda com 4 pás e o cubo com 3 hastes inclinadas giram em sentidos opostos. O movimento da parede traseira permanece uma hipótese configurável.
-> - **Física:** as 60 bolas ficam no passo de cena, com as fronteiras cinemáticas de `src/physics/kinematic.rs` (DIR-ADR-006-01).
+> - **Física:** as 60 bolas ficam no passo de cena, com as fronteiras cinemáticas de `crates/nucleo_bolas/src/kinematic.rs` (DIR-ADR-006-01).
 > - **Modelo 3D:** modelo único em `assets/sorteio/globo_stresa_th.glb`, preparado por `ferramentas/blender/preparar_globo_th.py` a partir de `assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend`. Os parâmetros físicos vivem em `assets/sorteio/globo_stresa.json`.
 > - **Teclas:** `Espaço` inicia a carga e o sorteio; `P` pausa, `C` câmera lenta, `R` reinicia, `F8` mostra/oculta os colisores analíticos em wireframe 3D, `F9` liga/desliga o painel de FPS e desempenho, `X`/`F10` oculta/exibe toda a HUD, `1`/`2` e `3`/`4` ajustam o rpm nominal da roda e das hastes, `A`/`D` ou o botão direito giram a câmera; `F1` (3/4), `F2`/`F` (macro catraca/calha) e `F3` (frontal).
 > - **Conferência sem operador:** `--captura arquivo.png [segundos]` salva uma tela e fecha; `--foco <1|2|3> [distância]` escolhe o enquadramento inicial; `--iniciar` dispara o sorteio automaticamente; `--colisores` liga os wireframes dos colisores na abertura.
 > - **Estado:** a F6b integra o ciclo de carga, captura e canaleta; a fidelidade visual e o funcionamento completo ainda precisam de validação.
 
-> **Contato entre bolas (TASK-RF-027):** o passo de cena (`src/physics/scene.rs`) junta em ilhas as bolas em contato ou ao alcance no subpasso e integra cada ilha em micro-passos, com a lei do par de `src/physics/ball_contact.rs` (Hertz composto, atrito com histórico, freio de rolamento e de pivô). A bola isolada segue o passo de uma bola, sem mudança. O benchmark grava `telemetry/benchmark_contato.json`; a decisão está na ADR `docs-mentor/decisoes/2026-11-15--contato-entre-bolas-no-passo-de-cena.md` (DIR-ADR-005-01).
+> **Contato entre bolas (TASK-RF-027):** o passo de cena (`crates/nucleo_bolas/src/scene.rs`) junta em ilhas as bolas em contato ou ao alcance no subpasso e integra cada ilha em micro-passos, com a lei do par de `crates/nucleo_bolas/src/ball_contact.rs` (Hertz composto, atrito com histórico, freio de rolamento e de pivô). A bola isolada segue o passo de uma bola, sem mudança. O benchmark grava `telemetry/benchmark_contato.json`; a decisão está na ADR `docs-mentor/decisoes/2026-11-15--contato-entre-bolas-no-passo-de-cena.md` (DIR-ADR-005-01).
 
 > **Nota sobre compilação rápida:** O build vai para o `target/` padrão, na raiz do projeto. O arquivo `.cargo/config.toml` grava no binário o caminho do `libmujoco` do `vendor/`, que precisa ser atualizado ao mover o repositório. Recompilações após editar parâmetros levam apenas **~1 a 3 segundos**.
 
@@ -81,18 +81,18 @@ Para comparar com vídeos reais de bolas soltas de prédios, arquibancadas ou gu
 Quando uma bola cai de uma altura grande ($10\text{ m}$ a $50\text{ m}$) e o impulso/quique no chão parece estranho em comparação com vídeos reais, a causa física está sempre em **uma destas 3 variáveis** — e você pode ajustá-las **ao vivo no teclado (`F1` a `F6`)** para descobrir qual corrige a sua percepção:
 
 ### A) `high_speed_cor_loss_scale` — Teclas `[F3]` (diminui perda) / `[F4]` (aumenta perda)
-- **Onde fica no código:** `FOOTBALL_COR_LUT` / `BASKETBALL_COR_LUT` / `FUTSAL_COR_LUT` em `src/physics/profile.rs` e `compute_effective_cor` em `src/physics/solver.rs`.
+- **Onde fica no código:** `FOOTBALL_COR_LUT` / `BASKETBALL_COR_LUT` / `FUTSAL_COR_LUT` em `crates/nucleo_bolas/src/profile.rs` e `compute_effective_cor` em `crates/nucleo_bolas/src/solver.rs`.
 - **O que faz:** Toda bola pressurizada sofre **perda viscoelástica dependente da velocidade de impacto ($v_n$)**. Em uma queda de $2\text{ m}$ ($v_{\text{imp}} = 6,26\text{ m/s}$), o COR é Alto. Mas ao cair de $25\text{ m}$ ($v_{\text{imp}} \approx 20\text{ m/s}$), a bola deforma muito e o COR cai progressivamente.
   - **Sintoma 1 ("A bola parece morta/pesada ao cair de muito alto, quica pouco"):** Aperte **`[F3]`** para reduzir `high_speed_cor_loss`.
   - **Sintoma 2 ("A bola quica alto demais quando cai do alto"):** Aperte **`[F4]`** para aumentar `high_speed_cor_loss`.
 
 ### B) `cor_scale` e Pressão Interna (`gauge_pressure_bar`) — Teclas `[F1]` / `[F2]` e `[` / `]`
-- **Onde fica no código:** Tabelas de COR e `PneumaticModel::Pressurized` em `src/physics/profile.rs`.
+- **Onde fica no código:** Tabelas de COR e `PneumaticModel::Pressurized` em `crates/nucleo_bolas/src/profile.rs`.
 - **O que faz:** Altera o Coeficiente de Restituição (COR) e o impulso normal $|\vec{J}_n| = m (1 + e) v_{\text{imp}}$ em todas as velocidades.
   - **Teste padrão FIFA/FIBA (`[1]`):** Soltando de $2,00\text{ m}$ no piso rígido, a régua milimétrica exibe a faixa verde normatizada adaptada para cada bola.
 
 ### C) `drag_scale` (Arrasto Aerodinâmico na Queda) — Teclas `[F5]` (menos ar) / `[F6]` (mais ar)
-- **Onde fica no código:** `FOOTBALL_CD_LUT`, `BASKETBALL_CD_LUT`, `FUTSAL_CD_LUT` em `src/physics/profile.rs`.
+- **Onde fica no código:** `FOOTBALL_CD_LUT`, `BASKETBALL_CD_LUT`, `FUTSAL_CD_LUT` em `crates/nucleo_bolas/src/profile.rs`.
 
 ---
 
@@ -143,7 +143,7 @@ Quando uma bola cai de uma altura grande ($10\text{ m}$ a $50\text{ m}$) e o imp
 cargo run -- --carrinho
 ```
 
-Quadra de futsal (40 × 20 m) dentro de uma sala de 44 × 24 × 8 m, com gols de 3 × 2 m nos dois lados, e um carrinho RC 1:10 de plástico ABS (~0,45 m, 1,5 kg) com física própria (`src/physics/rc_car.rs`, modelo de bicicleta em f64). A bola é a de futebol de campo e roda **com os mesmos sistemas do simulador principal**: física, visual, comandos de lançamento, prévia, régua, trilha, HUD e câmera. O modo fica em `src/carrinho/`.
+Quadra de futsal (40 × 20 m) dentro de uma sala de 44 × 24 × 8 m, com gols de 3 × 2 m nos dois lados, e um carrinho RC 1:10 de plástico ABS (~0,45 m, 1,5 kg) com física própria (`crates/nucleo_bolas/src/rc_car.rs`, modelo de bicicleta em f64). A bola é a de futebol de campo e roda **com os mesmos sistemas do simulador principal**: física, visual, comandos de lançamento, prévia, régua, trilha, HUD e câmera. O modo fica em `src/carrinho/`.
 
 **`Enter`** alterna entre os dois modos. O carrinho fica onde foi deixado.
 
@@ -219,10 +219,10 @@ Um desafio só: cobrar a falta **por fora da barreira e acertar o ângulo**, com
 ## 6. Onde Editar os Valores Definitivos no Código
 
 Depois de encontrar no teclado (`F1..F6`) o comportamento idêntico aos vídeos:
-- **[`src/physics/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/profile.rs):** Contém as constantes e tabelas `CANONICAL_FOOTBALL`, `CANONICAL_FUTSAL`, `CANONICAL_BASKETBALL`, `CANONICAL_TABLE_TENNIS`, `CANONICAL_GOLF`, `CANONICAL_TENNIS`, `CANONICAL_VOLLEYBALL`, `CANONICAL_BASEBALL`, `CANONICAL_SUPERBALL`, `CANONICAL_LOTTERY_DRAW`, e as respectivas LUTs de COR e arrasto.
-- **[`src/physics/solver.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/solver.rs):** Contém todas as equações de aerodinâmica (`evaluate_aerodynamics`), colisão oblíqua e impulso (`resolve_oblique_impact`), contato contínuo viscoelástico (`resolve_continuous_contact`) e rolamento (`step_ground_rolling_and_sleep`).
-- **[`src/physics/interactor.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/src/physics/interactor.rs):** Contém as propriedades de interação de Adulto/Criança, partes do pé, raquete e taco.
-- **`src/physics/ball_contact.rs` e `src/physics/scene.rs`:** Contêm a lei de contato entre bolas (`PairSpring`, `tangential_spring_force`, `rolling_and_pivot_torque`) e o passo de cena com ilhas e repouso por grupo (`BallScene`). As constantes da mola tangencial ficam no topo de `ball_contact.rs`.
+- **[`crates/nucleo_bolas/src/profile.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/crates/nucleo_bolas/src/profile.rs):** Contém as constantes e tabelas `CANONICAL_FOOTBALL`, `CANONICAL_FUTSAL`, `CANONICAL_BASKETBALL`, `CANONICAL_TABLE_TENNIS`, `CANONICAL_GOLF`, `CANONICAL_TENNIS`, `CANONICAL_VOLLEYBALL`, `CANONICAL_BASEBALL`, `CANONICAL_SUPERBALL`, `CANONICAL_LOTTERY_DRAW`, e as respectivas LUTs de COR e arrasto.
+- **[`crates/nucleo_bolas/src/solver.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/crates/nucleo_bolas/src/solver.rs):** Contém todas as equações de aerodinâmica (`evaluate_aerodynamics`), colisão oblíqua e impulso (`resolve_oblique_impact`), contato contínuo viscoelástico (`resolve_continuous_contact`) e rolamento (`step_ground_rolling_and_sleep`).
+- **[`crates/nucleo_bolas/src/interactor.rs`](file:///run/media/th/SSD-Sandisk/ubuntu/mecanicas/sala_bolas/crates/nucleo_bolas/src/interactor.rs):** Contém as propriedades de interação de Adulto/Criança, partes do pé, raquete e taco.
+- **`crates/nucleo_bolas/src/ball_contact.rs` e `crates/nucleo_bolas/src/scene.rs`:** Contêm a lei de contato entre bolas (`PairSpring`, `tangential_spring_force`, `rolling_and_pivot_torque`) e o passo de cena com ilhas e repouso por grupo (`BallScene`). As constantes da mola tangencial ficam no topo de `ball_contact.rs`.
 
 ---
 

@@ -1,7 +1,7 @@
 //! Acoplamento e integração contínua do voo aerodinâmico da bola a 240 Hz (TASK-RF-017).
 //!
 //! Conecta o impacto articular multi-corpo do pé/chuteira no MuJoCo ao solver físico contínuo
-//! de alta precisão do Bevy (`src/physics/solver.rs`), aplicando:
+//! de alta precisão do Bevy (`crates/nucleo_bolas/src/solver.rs`), aplicando:
 //! - Crise de arrasto de Reynolds (Goff/Asai) com transição de camada limite
 //! - Efeito Magnus com saturação de Robinson e curvatura tridimensional realista
 //! - Decaimento exponencial de spin por fricção com o ar

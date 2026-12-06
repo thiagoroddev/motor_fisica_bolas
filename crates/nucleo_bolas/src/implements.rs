@@ -385,7 +385,7 @@ fn placed(part: &Part, poses: &[(DVec3, DQuat)], strike_material: SurfaceMateria
 #[cfg(test)]
 mod tests {
     use super::{ImplementCommand, ImplementInput, ImplementKind, Implement, PUNCH_SPEEDS_M_S, extent_along};
-    use crate::physics::body_contact::{ContactBody, SURFACE_ABS_PLASTIC};
+    use crate::body_contact::{ContactBody, SURFACE_ABS_PLASTIC};
 
     const DT: f64 = 1.0 / 240.0;
 
@@ -398,7 +398,7 @@ mod tests {
         implemento
             .shapes_at(1.0, SURFACE_ABS_PLASTIC)
             .iter()
-            .map(|s| s.center.y - extent_along(s, crate::physics::math::DVec3::Y))
+            .map(|s| s.center.y - extent_along(s, crate::math::DVec3::Y))
             .fold(f64::INFINITY, f64::min)
     }
 
@@ -432,7 +432,7 @@ mod tests {
         let [angulo, inclinacao] = [lamina.joints[0].q, lamina.joints[1].q];
         assert!((angulo - 0.2).abs() < 1e-12 && (inclinacao - 0.2).abs() < 1e-12);
         let face = lamina.shapes_at(1.0, SURFACE_ABS_PLASTIC)[0];
-        let normal = face.rotation.mul_vec3(crate::physics::math::DVec3::X);
+        let normal = face.rotation.mul_vec3(crate::math::DVec3::X);
         // Inclinada para trás, a face olha para cima; girada para a esquerda, para -z.
         assert!(normal.y > 0.0 && normal.z < 0.0, "normal da lâmina: {normal:?}");
     }

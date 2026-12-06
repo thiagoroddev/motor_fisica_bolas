@@ -391,9 +391,9 @@ pub fn build_chuteira_body(
 #[cfg(test)]
 pub mod tests {
     use super::*;
-    use crate::physics::body_contact::ContactBodies;
-    use crate::physics::profile::CANONICAL_FOOTBALL;
-    use crate::physics::solver::{
+    use crate::body_contact::ContactBodies;
+    use crate::profile::CANONICAL_FOOTBALL;
+    use crate::solver::{
         step_ball_with_bodies, BallCondition, BallGpuDeformation, BallKinematics, CollisionPlane,
         FluidEnvironment,
     };
@@ -602,7 +602,7 @@ pub mod tests {
             let rad = deg.to_radians();
             let ball_pos = DVec3::new(0.06 + dist * rad.cos(), 0.035, -dist * rad.sin());
 
-            let mut best_hit: Option<crate::physics::body_contact::ShapeHit> = None;
+            let mut best_hit: Option<crate::body_contact::ShapeHit> = None;
             for shape in &body.shapes {
                 let hit = body.hit(&shape.geometry, ball_pos, r);
                 if hit.depth > -0.08 {

@@ -1,0 +1,15 @@
+[package]
+name = "nucleo_bolas"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97.1"
+description = "Núcleo da física de bolas (f64, sem Bevy e sem dependência de plataforma): solver, cenas, globo de sorteio e ciclo"
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+# Sem exemplos em comentários de documentação; o bloco vazio de doc-tests ("running 0 tests") é lido
+# pelo gate de testes do mentor como suíte sem testes.
+[lib]
+doctest = false

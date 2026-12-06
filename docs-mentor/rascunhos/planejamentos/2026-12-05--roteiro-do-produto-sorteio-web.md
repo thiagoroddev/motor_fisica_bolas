@@ -97,3 +97,5 @@ Os outros modos do motor (futebol, biomecânica, carrinho, falta) seguem os plan
 ## Destino
 
 Roteiro em aberto. Cada épico vira planejamento próprio em `docs-mentor/rascunhos/planejamentos/` quando chegar a vez dele; o primeiro é o **E1**.
+
+- **E1** planejado em `docs-mentor/rascunhos/planejamentos/2026-12-06--e1-nucleo-independente.md` (06/12/2026) e aprovado no mesmo dia; F1 em execução como TASK-REF-002.

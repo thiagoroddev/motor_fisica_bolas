@@ -3864,6 +3864,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "nucleo_bolas"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "num-bigint"
 version = "0.4.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4895,6 +4903,7 @@ dependencies = [
  "blake3",
  "getrandom 0.3.4",
  "mujoco-rs",
+ "nucleo_bolas",
  "serde",
  "serde_json",
  "ureq",

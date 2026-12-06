@@ -519,19 +519,19 @@
   ],
   "gates": {
     "tipos": {
-      "comando": "cargo check",
+      "comando": "cargo check --workspace",
       "declarado_em": "Cargo.toml"
     },
     "lint": {
-      "comando": "cargo clippy -- -D warnings",
+      "comando": "cargo clippy --workspace -- -D warnings",
       "declarado_em": "Cargo.toml"
     },
     "testes": {
-      "comando": "cargo test",
+      "comando": "cargo test --workspace",
       "declarado_em": "Cargo.toml"
     },
     "build": {
-      "comando": "cargo build",
+      "comando": "cargo build --workspace",
       "declarado_em": "Cargo.toml"
     },
     "validacao_manual": {
@@ -604,7 +604,7 @@
   },
   "contagens": {
     "_gerado_por_script": true,
-    "tarefas_concluidas": 66,
+    "tarefas_concluidas": 67,
     "tarefas_abertas": 8,
     "tarefas_no_ciclo": 0,
     "tarefas_na_reserva": 8,
@@ -615,8 +615,8 @@
     "divida_tecnica_aberta": 0,
     "riscos_aceitos_ativos": 0,
     "riscos_aceitos_vencidos": 0,
-    "tarefas_desde_revisao_geral": 11,
-    "adrs": 7,
+    "tarefas_desde_revisao_geral": 12,
+    "adrs": 8,
     "ferramentas_sem_padrao": 0,
     "campos_nulos_do_contexto": 47,
     "divida_tecnica_com_gatilho_vencido": null

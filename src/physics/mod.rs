@@ -1,23 +1,12 @@
-pub mod ai_calibration;
-pub mod ambiente;
-pub mod ball_contact;
-pub mod biomecanica;
-pub mod body_contact;
-pub mod chuteira;
-pub mod globe;
-pub mod implements;
-pub mod interactor;
-pub mod kinematic;
-pub mod math;
-pub mod profile;
-pub mod rc_car;
-pub mod scene;
-pub mod solver;
-pub mod sorteio;
-pub mod telemetry;
+//! Física do app: o núcleo vem do crate `nucleo_bolas` (ADR-008) e é reexportado aqui, então
+//! `crate::physics::globe` e os outros caminhos continuam valendo. Ficam no app só os módulos
+//! que dependem da plataforma: a biomecânica (MuJoCo) e as ferramentas que gravam arquivo.
 
-#[cfg(test)]
-mod spike_ambiente;
+pub use nucleo_bolas::*;
+
+pub mod ai_calibration;
+pub mod biomecanica;
+pub mod telemetry;
 
 #[cfg(test)]
 mod tests {

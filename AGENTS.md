@@ -194,12 +194,12 @@ Este projeto possui padrões de stack formais em `docs-mentor/padroes-de-stack/`
 1. **Aerodinâmica e Colisão de Bolas (`bevy-ball-physics`):**
    - Padrão: `docs-mentor/padroes-de-stack/bevy-ball-physics.md`
    - Skill: `bevy-ball-physics`
-   - Gatilho: ao modificar ou estender `src/physics/solver.rs`, `src/physics/profile.rs` ou `src/physics/mod.rs`.
+   - Gatilho: ao modificar ou estender `crates/nucleo_bolas/src/solver.rs`, `crates/nucleo_bolas/src/profile.rs` ou `crates/nucleo_bolas/src/lib.rs`.
 
 2. **Mecânica Articular e Impactos Excêntricos (`bevy-articulated-mechanics`):**
    - Padrão: `docs-mentor/padroes-de-stack/bevy-articulated-mechanics.md`
    - Skill: `bevy-articulated-mechanics`
-   - Gatilho: ao trabalhar em `src/physics/interactor.rs` ou `src/physics/kinematics.rs`.
+   - Gatilho: ao trabalhar em `crates/nucleo_bolas/src/interactor.rs` ou `crates/nucleo_bolas/src/kinematic.rs`.
 
 3. **Shaders Procedurais WGSL (`bevy-procedural-shaders`):**
    - Padrão: `docs-mentor/padroes-de-stack/bevy-procedural-shaders.md`

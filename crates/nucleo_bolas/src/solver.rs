@@ -2430,7 +2430,7 @@ pub fn interpolate_render_transform(
 #[cfg(test)]
 mod testes_bola_no_chao_e_paredes {
     use super::*;
-    use crate::physics::profile::CANONICAL_FOOTBALL;
+    use crate::profile::CANONICAL_FOOTBALL;
 
     const DT: f64 = 1.0 / 960.0;
 
@@ -2507,7 +2507,7 @@ mod testes_bola_no_chao_e_paredes {
     /// ar, volta e chega rolando à parede oposta.
     #[test]
     fn lancada_no_ar_fica_dentro_da_sala_ate_parar() {
-        use crate::physics::profile::CANONICAL_FUTSAL;
+        use crate::profile::CANONICAL_FUTSAL;
         let sala_do_experimento = CollisionPlane::room_box(6.0, 3.0, 8.0, SURFACE_RIGID_CONCRETE);
         let ambiente = FluidEnvironment::default();
         let mut kin = BallKinematics::new(DVec3::new(0.0, 1.0, 0.0), DVec3::new(8.0, 2.0, 0.0), DVec3::ZERO);
@@ -2596,8 +2596,8 @@ mod testes_bola_no_chao_e_paredes {
 #[cfg(test)]
 mod testes_energia_contato_parede {
     use super::*;
-    use crate::physics::interactor::{BallLaunchConfig, InteractorTool};
-    use crate::physics::profile::CANONICAL_FOOTBALL;
+    use crate::interactor::{BallLaunchConfig, InteractorTool};
+    use crate::profile::CANONICAL_FOOTBALL;
 
     const DT: f64 = 1.0 / 960.0;
     const PASSOS: usize = 6 * 960;
@@ -2707,10 +2707,10 @@ mod testes_energia_contato_parede {
 #[cfg(test)]
 mod testes_contato_com_corpos {
     use super::*;
-    use crate::physics::body_contact::{
+    use crate::body_contact::{
         BodyImpact, ContactBodies, ContactBody, RoundedBox, SURFACE_ABS_PLASTIC, SURFACE_GOAL_POST,
     };
-    use crate::physics::profile::CANONICAL_FOOTBALL;
+    use crate::profile::CANONICAL_FOOTBALL;
 
     const DT: f64 = 1.0 / 960.0;
     const R: f64 = CANONICAL_FOOTBALL.radius;
@@ -3119,9 +3119,9 @@ mod testes_contato_com_corpos {
 #[cfg(test)]
 mod testes_implementos {
     use super::*;
-    use crate::physics::body_contact::{ContactBodies, ContactBody, RoundedBox, SURFACE_ABS_PLASTIC};
-    use crate::physics::implements::{Implement, ImplementCommand, ImplementKind, PUNCH_SPEEDS_M_S};
-    use crate::physics::profile::CANONICAL_FOOTBALL;
+    use crate::body_contact::{ContactBodies, ContactBody, RoundedBox, SURFACE_ABS_PLASTIC};
+    use crate::implements::{Implement, ImplementCommand, ImplementKind, PUNCH_SPEEDS_M_S};
+    use crate::profile::CANONICAL_FOOTBALL;
 
     const TICK: f64 = 1.0 / 240.0;
     const R: f64 = CANONICAL_FOOTBALL.radius;

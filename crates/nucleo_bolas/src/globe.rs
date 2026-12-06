@@ -31,7 +31,7 @@ use super::scene::{BallScene, Sorteio as Gerador};
 use super::solver::{FluidEnvironment, SurfaceMaterial};
 use super::sorteio::{CicloConfig, CicloSorteio, Comandos, Entradas, EstadoSorteio};
 
-const GEOMETRIA_JSON: &str = include_str!("../../assets/sorteio/globo_stresa.json");
+const GEOMETRIA_JSON: &str = include_str!("../../../assets/sorteio/globo_stresa.json");
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct GlobeConfig {
@@ -1562,9 +1562,9 @@ pub fn run_sorteio_benchmark() -> SorteioBenchmarkReport {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::physics::kinematic::{CascaEsferica, JanelaPlana, ZONA_TODAS};
-    use crate::physics::profile::SpinDecayModel;
-    use crate::physics::solver::{step_single_ball, CollisionPlane, SURFACE_RIGID_CONCRETE};
+    use crate::kinematic::{CascaEsferica, JanelaPlana, ZONA_TODAS};
+    use crate::profile::SpinDecayModel;
+    use crate::solver::{step_single_ball, CollisionPlane, SURFACE_RIGID_CONCRETE};
 
     fn perfil_vacuo(e: f64) -> BallProfile {
         let mut p = CANONICAL_LOTTERY_DRAW;
@@ -2086,7 +2086,7 @@ mod tests {
                 rotation: DQuat::IDENTITY,
                 half_extents: DVec3::new(0.15, 0.0, 0.0),
                 rounding: 0.004,
-                material: crate::physics::body_contact::SURFACE_GOAL_POST,
+                material: crate::body_contact::SURFACE_GOAL_POST,
             }],
             zona: ZONA_TODAS,
         };
@@ -2134,9 +2134,9 @@ mod tests {
         let env = FluidEnvironment::default();
         // Referência: o passo de uma bola contra o piso de concreto.
         let planos = CollisionPlane::flat_ground(SURFACE_RIGID_CONCRETE);
-        let mut kin = crate::physics::solver::BallKinematics::new(DVec3::new(0.0, altura, 0.0), DVec3::ZERO, DVec3::ZERO);
-        let mut cond = crate::physics::solver::BallCondition::from_profile(&p, 7);
-        let mut gpu = crate::physics::solver::BallGpuDeformation::default();
+        let mut kin = crate::solver::BallKinematics::new(DVec3::new(0.0, altura, 0.0), DVec3::ZERO, DVec3::ZERO);
+        let mut cond = crate::solver::BallCondition::from_profile(&p, 7);
+        let mut gpu = crate::solver::BallGpuDeformation::default();
         let ref_apice = apice_do_primeiro_rebote(
             &mut || {
                 step_single_ball(&p, &mut kin, &mut cond, &mut gpu, &planos, &env, dt, true);
@@ -2521,6 +2521,47 @@ mod tests {
         assert_eq!(g1.numeros_sorteados(), g2.numeros_sorteados());
         assert_eq!(g1.estado(), g2.estado());
         assert_ne!(bits(&g1), bits(&g3), "a semente não mudou o sorteio");
+    }
+
+    /// Impressão digital do fim de um sorteio completo: FNV-1a de 64 bits sobre os bits de posição,
+    /// velocidade e giro de todas as bolas, os números sorteados e o tempo simulado.
+    fn digest_do_sorteio(semente: u64) -> u64 {
+        let mut config = carregar_config();
+        config.bolas.semente = semente;
+        let dt = config.passo_s();
+        let mut g = Globe::novo_sorteio(config, true);
+        while g.tempo < 150.0 && !g.ciclo.as_ref().is_some_and(|c| c.concluido()) {
+            g.passo(dt);
+        }
+        let numeros = g.numeros_sorteados().into_iter().map(|n| n as u64);
+        bits(&g).into_iter().chain(numeros).chain([g.tempo.to_bits()]).fold(0xcbf2_9ce4_8422_2325, |h, palavra| {
+            palavra.to_le_bytes().iter().fold(h, |h, &b| (h ^ b as u64).wrapping_mul(0x0100_0000_01b3))
+        })
+    }
+
+    /// Caracterização do E1 (TASK-REF-002): a mudança da física para o crate `nucleo_bolas` não
+    /// pode mexer em nenhum bit. Só muda de propósito, com o motivo registrado (a F3 do E1 troca a
+    /// matemática transcendental pela `libm`).
+    #[test]
+    fn digest_de_referencia_de_8_sorteios() {
+        // Um sorteio por thread: cada globo é independente, então a ordem não muda nenhum bit.
+        let digests: Vec<u64> = std::thread::scope(|s| {
+            let tarefas: Vec<_> = (1..=8).map(|semente| s.spawn(move || digest_do_sorteio(semente))).collect();
+            tarefas.into_iter().map(|t| t.join().expect("sorteio")).collect()
+        });
+        assert_eq!(
+            digests,
+            [
+                0x5c17_97f6_b45c_9ef8,
+                0xe9c3_14ad_0d18_8f9d,
+                0xc57c_cd02_ded4_4c83,
+                0x5968_503a_740b_d91d,
+                0x8cb9_0a87_b803_5c3c,
+                0xb643_ac99_e5b8_9983,
+                0x6e47_6c42_acef_2e9a,
+                0xb73f_07c9_c1e3_9fdb,
+            ]
+        );
     }
 
     #[test]
