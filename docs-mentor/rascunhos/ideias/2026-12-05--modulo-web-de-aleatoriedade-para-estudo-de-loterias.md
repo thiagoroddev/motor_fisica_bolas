@@ -20,3 +20,5 @@ Como adaptar o sorteio físico (globo Stresa, 60 bolas, auditoria de aleatorieda
 ## Destino
 
 Ideia em exploração; ainda sem análise nem plano.
+
+Entrou no roteiro `docs-mentor/rascunhos/planejamentos/2026-12-05--roteiro-do-produto-sorteio-web.md` (05/12/2026), dividida entre **E4** (simulações em massa), **E5** (análise de históricos reais) e **E6** (produto web).

@@ -160,3 +160,5 @@ Pediram registrar a ideia e planejar a implementação; proponho 1 análise e 1 
 ## Destino
 
 Ideia guardada (05/12/2026): "apenas deixe o planejamento salvo, é só uma ideia, não vou executar". Não registrar no mentor. Se for retomada, começar pelas decisões da seção 10.
+
+Retomada como base do **E9 · Sorteio oficial** no roteiro `docs-mentor/rascunhos/planejamentos/2026-12-05--roteiro-do-produto-sorteio-web.md` (05/12/2026): semente no servidor com compromisso e revelação, palpites sem dinheiro.

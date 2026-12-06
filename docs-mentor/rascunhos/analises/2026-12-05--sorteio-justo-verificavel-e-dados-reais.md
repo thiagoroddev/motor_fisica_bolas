@@ -128,4 +128,4 @@ Roxo: secreto até o fim. Verde-água: público, só existe na hora. A seguranç
 
 ## Destino
 
-Ideia guardada: virou o planejamento de épico `2026-12-05--sorteio-online-justo-verificavel.md`, que o mantenedor decidiu não executar por enquanto (05/12/2026).
+Ideia guardada: virou o planejamento de épico `2026-12-05--sorteio-online-justo-verificavel.md`, que o mantenedor decidiu não executar por enquanto (05/12/2026). Esse épico virou a base do **E9** do roteiro `docs-mentor/rascunhos/planejamentos/2026-12-05--roteiro-do-produto-sorteio-web.md`.

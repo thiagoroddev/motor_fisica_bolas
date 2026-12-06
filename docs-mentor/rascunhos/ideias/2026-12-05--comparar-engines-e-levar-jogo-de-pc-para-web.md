@@ -20,3 +20,5 @@ O que separa um jogo de PC de um jogo no navegador, em gráfico e desempenho, e 
 ## Destino
 
 Ideia em exploração; ainda sem análise nem plano.
+
+Entrou no roteiro `docs-mentor/rascunhos/planejamentos/2026-12-05--roteiro-do-produto-sorteio-web.md` (05/12/2026) como **E2 · Teste da plataforma web** (Bevy web × Babylon.js × PlayCanvas, com o núcleo em Rust).

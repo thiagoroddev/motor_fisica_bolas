@@ -75,3 +75,4 @@ Elementos observados nas referências do mantenedor (estúdio claro de TV + 3 fo
 ## Destino
 
 - Aguardando definição do mantenedor para transformar a **Etapa 1** em tarefa formal (`mentor task nova`) e aprovar o plano individual no Portão 1.
+- A seção 3 (portabilidade multi-engine) alimenta o **E2 · Teste da plataforma web** do roteiro `docs-mentor/rascunhos/planejamentos/2026-12-05--roteiro-do-produto-sorteio-web.md` (05/12/2026).
