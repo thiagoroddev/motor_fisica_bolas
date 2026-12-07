@@ -1,6 +1,6 @@
 # Ficha Técnica e Auditoria no Código — Super Ball Oficial (Zectron® / Polibutadieno)
 
-Este documento audita campo a campo a correspondência matemática e física entre a patente original da **Wham-O / Norman H. Stingley (US Patent 3,241,834 - *"Highly resilient polybutadiene ball"* de 1966)**, as investigações científicas de mecânica de impacto e rotação (Rod Cross 1999, 2002, 2007, 2010, 2014; Tamiya 2010; Richard Garwin 1969) e a implementação em Rust no motor de física (`src/physics/profile.rs` e `src/physics/solver.rs`).
+Este documento audita campo a campo a correspondência matemática e física entre a patente original da **Wham-O / Norman H. Stingley (US Patent 3,241,834 - *"Highly resilient polybutadiene ball"* de 1966)**, as investigações científicas de mecânica de impacto e rotação (Rod Cross 1999, 2002, 2007, 2010, 2014; Tamiya 2010; Richard Garwin 1969) e a implementação em Rust no motor de física (`crates/nucleo_bolas/src/profile.rs` e `crates/nucleo_bolas/src/solver.rs`).
 
 ---
 
@@ -189,9 +189,9 @@ Abaixo está o detalhamento matemático rigoroso das equações avaliadas a cada
 
 | O que você quer alterar na Super Ball? | Variável no Código | Arquivo e Linhas | Como testar ao vivo no 3D |
 | :--- | :--- | :--- | :--- |
-| **A bola quica pouco ou muito na queda de 2m** | Ajustar o patamar de $6,26\text{ m/s}$ no LUT | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`SUPERBALL_COR_LUT`) | Altere de `0.845` para o valor desejado |
-| **A bola amortece pouco em impactos violentos (30 m/s)** | Baixar o patamar de $30\text{ m/s}$ no LUT | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`SUPERBALL_COR_LUT`) | Ajuste o ponto de $30,0\text{ m/s}$ (atualmente `0.700`) |
-| **A reversão de spin / Garwin effect está fraca** | Aumentar a restituição tangencial $e_t$ | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`tangential_restitution`) | Altere de `0.55` para `0.65` ou `0.70` |
-| **O tempo de choque no solo está longo** | Aumentar a rigidez de referência $k_{\text{ref}}$ | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`k_ref`) | Altere de `45_000.0` para `55_000.0` |
-| **A bola rola longe demais no concreto** | Aumentar a resistência ao rolamento $C_{rr}$ | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`rolling_resistance_base`) | Aumente de `0.012` para `0.018` |
+| **A bola quica pouco ou muito na queda de 2m** | Ajustar o patamar de $6,26\text{ m/s}$ no LUT | `crates/nucleo_bolas/src/profile.rs` (`SUPERBALL_COR_LUT`) | Altere de `0.845` para o valor desejado |
+| **A bola amortece pouco em impactos violentos (30 m/s)** | Baixar o patamar de $30\text{ m/s}$ no LUT | `crates/nucleo_bolas/src/profile.rs` (`SUPERBALL_COR_LUT`) | Ajuste o ponto de $30,0\text{ m/s}$ (atualmente `0.700`) |
+| **A reversão de spin / Garwin effect está fraca** | Aumentar a restituição tangencial $e_t$ | `crates/nucleo_bolas/src/profile.rs` (`tangential_restitution`) | Altere de `0.55` para `0.65` ou `0.70` |
+| **O tempo de choque no solo está longo** | Aumentar a rigidez de referência $k_{\text{ref}}$ | `crates/nucleo_bolas/src/profile.rs` (`k_ref`) | Altere de `45_000.0` para `55_000.0` |
+| **A bola rola longe demais no concreto** | Aumentar a resistência ao rolamento $C_{rr}$ | `crates/nucleo_bolas/src/profile.rs` (`rolling_resistance_base`) | Aumente de `0.012` para `0.018` |
 | **Alternar para a Super Ball no simulador** | Alternar índice de bola ativa | Teclas interativas | Pressione **`[B]`** ou **`[0]`**, ou passe `--superball` no CLI |

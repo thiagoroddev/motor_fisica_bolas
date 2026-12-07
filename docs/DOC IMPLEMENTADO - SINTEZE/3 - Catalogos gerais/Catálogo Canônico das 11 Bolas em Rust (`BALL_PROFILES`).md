@@ -1,5 +1,7 @@
 ### 3.2. Catálogo Canônico das 11 Bolas em Rust (`BALL_PROFILES`)
 
+> **Status: desenho original (out/2026), anterior ao código.** Fala de 11 bolas, incluindo Vôlei de Praia e Softbol, que não foram implementadas. O código é a fonte: as 10 bolas em `ALL_BALL_PROFILES` (`crates/nucleo_bolas/src/profile.rs`) e a física em `crates/nucleo_bolas/src/` (ADR-009).
+
 Cada constante abaixo consolida em **uma única bola representativa por categoria** todos os valores dos documentos `3. Síntese...`:
 
 ```rust

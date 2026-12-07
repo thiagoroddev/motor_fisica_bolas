@@ -1,6 +1,6 @@
 # Ficha técnica e auditoria no código · Bola de Sorteio
 
-Espelho do que está no código depois da `TASK-RF-025` (15/11/2026). Escrita por último, como manda o ciclo da bola (decisão D1 do épico `TASK-RF-023`). Fonte dos valores: `src/physics/profile.rs` (`CANONICAL_LOTTERY_DRAW`) e `src/physics/solver.rs`. Origem física de cada valor: dossiê `docs/Pesquisas/pesquisas-estruturadas/pesquisa-bolas/bola-de-sorteio/`, arquivo 3.
+Espelho do que está no código depois da `TASK-RF-025` (15/11/2026). Escrita por último, como manda o ciclo da bola (decisão D1 do épico `TASK-RF-023`). Fonte dos valores: `crates/nucleo_bolas/src/profile.rs` (`CANONICAL_LOTTERY_DRAW`) e `crates/nucleo_bolas/src/solver.rs`. Origem física de cada valor: dossiê `docs/Pesquisas/pesquisas-estruturadas/pesquisa-bolas/bola-de-sorteio/`, arquivo 3.
 
 ## 1. Valores injetados em `CANONICAL_LOTTERY_DRAW`
 
@@ -97,13 +97,13 @@ Espelho do que está no código depois da `TASK-RF-025` (15/11/2026). Escrita po
 
 | Sintoma | O que mudar | Onde |
 |---|---|---|
-| Rebote alto ou baixo em toda a faixa | valores de `LOTTERY_DRAW_COR_LUT` | `src/physics/profile.rs` |
-| Rebote alto só em quedas grandes | pontos de 10 a 27 m/s da tabela | `src/physics/profile.rs` |
-| Contato longo ou curto, bola mole ou dura | `k_ref` (de 39,8 a 104,6 kN/m pela faixa de dureza) ou `exponent` (de 1,3 a 2,5) | `src/physics/profile.rs` |
-| Bola some no piso em queda alta | `hard_limit_m` | `src/physics/profile.rs` |
-| Escorrega demais ou de menos nas paredes | `static_friction_base` e `kinetic_friction_base` (medição pendente, F5) | `src/physics/profile.rs` |
-| Giro no quique demais ou de menos | `tangential_restitution` | `src/physics/profile.rs` |
-| Rola longe demais ou para cedo | `rolling_resistance_base` | `src/physics/profile.rs` |
-| Pião no piso demora a parar | `axial_spin_decay_ground` | `src/physics/profile.rs` |
-| Ganho de restituição por amassamento indesejado ou necessário | braço `LotteryDraw` de `squash_impulse_boost` | `src/physics/solver.rs`, `BallCondition::from_profile` |
+| Rebote alto ou baixo em toda a faixa | valores de `LOTTERY_DRAW_COR_LUT` | `crates/nucleo_bolas/src/profile.rs` |
+| Rebote alto só em quedas grandes | pontos de 10 a 27 m/s da tabela | `crates/nucleo_bolas/src/profile.rs` |
+| Contato longo ou curto, bola mole ou dura | `k_ref` (de 39,8 a 104,6 kN/m pela faixa de dureza) ou `exponent` (de 1,3 a 2,5) | `crates/nucleo_bolas/src/profile.rs` |
+| Bola some no piso em queda alta | `hard_limit_m` | `crates/nucleo_bolas/src/profile.rs` |
+| Escorrega demais ou de menos nas paredes | `static_friction_base` e `kinetic_friction_base` (medição pendente, F5) | `crates/nucleo_bolas/src/profile.rs` |
+| Giro no quique demais ou de menos | `tangential_restitution` | `crates/nucleo_bolas/src/profile.rs` |
+| Rola longe demais ou para cedo | `rolling_resistance_base` | `crates/nucleo_bolas/src/profile.rs` |
+| Pião no piso demora a parar | `axial_spin_decay_ground` | `crates/nucleo_bolas/src/profile.rs` |
+| Ganho de restituição por amassamento indesejado ou necessário | braço `LotteryDraw` de `squash_impulse_boost` | `crates/nucleo_bolas/src/solver.rs`, `BallCondition::from_profile` |
 | Alvos da suíte | braços `LotteryDraw` dos ensaios | `src/physics/ai_calibration.rs` |

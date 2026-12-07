@@ -1,6 +1,6 @@
 # Ficha Técnica e Auditoria no Código — Bola de Golfe Oficial Competitiva (USGA / R&A)
 
-Este documento audita campo a campo a correspondência matemática e física entre a pesquisa normativa e experimental de engenharia (USGA, The R&A, Allen et al. 2012, Lyu et al. 2018) e a implementação em Rust no motor de física (`src/physics/profile.rs` e `src/physics/solver.rs`).
+Este documento audita campo a campo a correspondência matemática e física entre a pesquisa normativa e experimental de engenharia (USGA, The R&A, Allen et al. 2012, Lyu et al. 2018) e a implementação em Rust no motor de física (`crates/nucleo_bolas/src/profile.rs` e `crates/nucleo_bolas/src/solver.rs`).
 
 ---
 
@@ -178,9 +178,9 @@ Abaixo está o detalhamento matemático das equações avaliadas pelo solver fí
 
 | O que você quer alterar no Golfe? | Variável no Código | Arquivo e Linhas | Como testar ao vivo no 3D |
 | :--- | :--- | :--- | :--- |
-| **A bola quica fora da norma USGA (43,8m/s -> e = 0,762)** | Ajustar o ponto de $43,8\text{ m/s}$ no LUT | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`GOLF_COR_LUT`) | Ajuste para `0.762` |
-| **O voo de driver tem pouca sustentação planada** | Aumentar $C_{L,\max}$ do Magnus | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`cl_max`) | Aumentar de `0.30` para `0.34` |
-| **A tacada de saída freia muito rápido no ar** | Reduzir o vale da drag crisis no LUT | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`GOLF_CD_LUT`) | Ajustar ponto de 100k Re para `0.20` |
-| **A bola corre longe demais no putt** | Aumentar o atrito de rolamento no green | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`rolling_resistance_base`) | Aumentar para `0.140` |
+| **A bola quica fora da norma USGA (43,8m/s -> e = 0,762)** | Ajustar o ponto de $43,8\text{ m/s}$ no LUT | `crates/nucleo_bolas/src/profile.rs` (`GOLF_COR_LUT`) | Ajuste para `0.762` |
+| **O voo de driver tem pouca sustentação planada** | Aumentar $C_{L,\max}$ do Magnus | `crates/nucleo_bolas/src/profile.rs` (`cl_max`) | Aumentar de `0.30` para `0.34` |
+| **A tacada de saída freia muito rápido no ar** | Reduzir o vale da drag crisis no LUT | `crates/nucleo_bolas/src/profile.rs` (`GOLF_CD_LUT`) | Ajustar ponto de 100k Re para `0.20` |
+| **A bola corre longe demais no putt** | Aumentar o atrito de rolamento no green | `crates/nucleo_bolas/src/profile.rs` (`rolling_resistance_base`) | Aumentar para `0.140` |
 | **Alternar para o Golfe no simulador** | Alternar índice de bola ativa | Teclas interativas | Pressione **`[B]`** ou selecione Golfe |
 

@@ -1,12 +1,12 @@
 # Ficha Técnica e Auditoria no Código — Bola de Futsal Oficial
 
-Esta ficha técnica documenta exatamente como a bola de **Futsal Oficial (FIFA Quality Pro Size 4 / CBFS Adulto)** está modelada e parametrizada no código Rust (`src/physics/profile.rs`), quais fórmulas do motor físico incidem sobre ela e quais valores numéricos exatos são injetados em cada cálculo.
+Esta ficha técnica documenta exatamente como a bola de **Futsal Oficial (FIFA Quality Pro Size 4 / CBFS Adulto)** está modelada e parametrizada no código Rust (`crates/nucleo_bolas/src/profile.rs`), quais fórmulas do motor físico incidem sobre ela e quais valores numéricos exatos são injetados em cada cálculo.
 
 ---
 
 ## 1. Ficha Geral de Características e Valores no Código
 
-A constante global da bola está definida em `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) como `CANONICAL_FUTSAL`:
+A constante global da bola está definida em `crates/nucleo_bolas/src/profile.rs` como `CANONICAL_FUTSAL`:
 
 | Propriedade no Código Rust | Valor Numérico | Unidade | Significado Físico / Norma |
 | :--- | :--- | :--- | :--- |
@@ -33,37 +33,36 @@ A constante global da bola está definida em `src/physics/profile.rs` (`crates/n
 ## 2. Tabelas Experimentais (LUTs) da Bola de Futsal
 
 ### A) Tabela de Coeficiente de Restituição Normal (`FUTSAL_COR_LUT`)
-Localizada em `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`):
+Valores de `FUTSAL_COR_LUT` em `crates/nucleo_bolas/src/profile.rs`; em divergência, vale o código (ADR-009). Altura de rebote teórica = $e^2 \cdot v_n^2 / 2g$, sem ar.
 
 $$e(v_n) \text{ em superfície de aço/concreto rígido a } 0,70\text{ bar e } 20^\circ\text{C}$$
 
-| Velocidade de Impacto Normal ($v_n$) | COR Medido ($e$) | Altura de Rebote Teórica | Contexto Prático / Evidência |
+| Velocidade de Impacto Normal ($v_n$) | COR ($e$) | Altura de Rebote Teórica | Contexto Prático |
 | :--- | :--- | :--- | :--- |
-| **$0,0\text{ m/s}$** | $0,600$ | — | Limite quase-estático |
-| **$2,0\text{ m/s}$** | $0,580$ | $0,67\text{ m}$ (de $0,20\text{ m}$) | Domínio de bola leve na sola |
-| **$4,0\text{ m/s}$** | $0,550$ | $0,24\text{ m}$ (de $0,82\text{ m}$) | Passe firme / amortecimento |
-| **$6,26\text{ m/s}$** | **$0,520$** | **$0,54\text{--}0,56\text{ m}$** (de $2,00\text{ m}$) | **Teste Oficial FIFA FQP** (janela $0,55\text{--}0,65\text{ m}$) |
+| **$0,0\text{ m/s}$** | $0,580$ | — | Limite quase-estático |
+| **$2,0\text{ m/s}$** | $0,560$ | $0,06\text{ m}$ (de $0,20\text{ m}$) | Domínio de bola leve na sola |
+| **$4,0\text{ m/s}$** | $0,540$ | $0,24\text{ m}$ (de $0,82\text{ m}$) | Passe firme / amortecimento |
+| **$6,26\text{ m/s}$** | **$0,520$** | **$0,54\text{ m}$ (de $2,00\text{ m}$)** | **Teste Oficial FIFA FQP** (janela $0,55\text{--}0,65\text{ m}$) |
 | **$10,0\text{ m/s}$** | $0,490$ | $1,22\text{ m}$ (de $5,10\text{ m}$) | Queda alta / finalização média |
-| **$14,0\text{ m/s}$** | $0,460$ | $2,11\text{ m}$ (de $10,0\text{ m}$) | Pancada contra goleiro-linha |
-| **$20,0\text{ m/s}$** | $0,420$ | $3,59\text{ m}$ (de $20,4\text{ m}$) | Chute potente no travessão ($72\text{ km/h}$) |
-| **$30,0\text{ m/s}$** | $0,380$ | $6,62\text{ m}$ (de $45,9\text{ m}$) | Chute violento humano ($108\text{ km/h}$) |
+| **$20,0\text{ m/s}$** | $0,460$ | $4,31\text{ m}$ (de $20,39\text{ m}$) | Chute potente no travessão ($72\text{ km/h}$) |
+| **$30,0\text{ m/s}$** | $0,430$ | $8,48\text{ m}$ (de $45,87\text{ m}$) | Chute violento humano ($108\text{ km/h}$) |
+| **$40,0\text{ m/s}$** | $0,400$ | $13,05\text{ m}$ (de $81,55\text{ m}$) | Limite superior de chute ($144\text{ km/h}$) |
 
 ---
 
 ### B) Tabela de Arrasto Aerodinâmico (`FUTSAL_CD_LUT`)
-Localizada em `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`):
+Valores de `FUTSAL_CD_LUT` em `crates/nucleo_bolas/src/profile.rs`; em divergência, vale o código (ADR-009).
 
 $$C_D(v) \text{ em ambiente fechado de ginásio (sem vento externo)}$$
 
 | Velocidade Relativa do Ar ($v$) | $C_D$ Base | Regime Aerodinâmico / Comportamento |
 | :--- | :--- | :--- |
-| **$0,0\text{ m/s}$** | $0,50$ | Repouso |
-| **$8,0\text{ m/s}$** ($29\text{ km/h}$) | $0,48$ | Subcrítico com esteira ampla |
-| **$12,0\text{ m/s}$** ($43\text{ km/h}$) | $0,46$ | Regime laminar de média velocidade |
-| **$16,0\text{ m/s}$** ($58\text{ km/h}$) | $0,42$ | Transição suave (sem crise de arrasto brusca de campo) |
-| **$20,0\text{ m/s}$** ($72\text{ km/h}$) | $0,38$ | Chute normal de futsal |
-| **$26,0\text{ m/s}$** ($94\text{ km/h}$) | $0,34$ | Finalização forte próxima ao limite de atletas |
-| **$35,0\text{ m/s}$** ($126\text{ km/h}$) | $0,32$ | Disparo extremo |
+| **$0,0\text{ m/s}$** | $0,42$ | Repouso |
+| **$5,0\text{ m/s}$** | $0,40$ | Subcrítico, esteira ampla |
+| **$10,0\text{ m/s}$** | $0,34$ | Transição gradual (sem a crise brusca da bola de campo) |
+| **$15,0\text{ m/s}$** | $0,30$ | Transição gradual |
+| **$25,0\text{ m/s}$** | $0,26$ | Chute forte de futsal ($90\text{ km/h}$) |
+| **$35,0\text{ m/s}$** | $0,25$ | Disparo extremo ($126\text{ km/h}$) |
 
 ---
 
@@ -181,9 +180,9 @@ Abaixo está o detalhamento matemático das equações avaliadas pelo solver fí
 
 | O que você quer alterar no Futsal? | Variável no Código | Arquivo e Linhas | Como testar ao vivo no 3D |
 | :--- | :--- | :--- | :--- |
-| **A bola de futsal quica alto demais de 2m** | Reduzir o ponto de $6,26\text{ m/s}$ no LUT | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`FUTSAL_COR_LUT`) | Aperte **`[F1]`** (baixa `cor_scale`) |
-| **A bola amortece pouco em quedas altas** | Aumentar a perda de alta velocidade | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) ou via live tuning | Aperte **`[F4]`** (aumenta `high_speed_cor_loss`) |
-| **O tempo de contato está longo demais** | Aumentar $k_{\text{membrane}}$ | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`CANONICAL_FUTSAL.deformation`) | Alterar de `245_000.0` para `280_000.0` |
-| **A bola rola longe demais na quadra** | Aumentar $C_{rr}$ | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`rolling_resistance_base`) | Alterar de `0.032` para `0.038` |
+| **A bola de futsal quica alto demais de 2m** | Reduzir o ponto de $6,26\text{ m/s}$ no LUT | `crates/nucleo_bolas/src/profile.rs` (`FUTSAL_COR_LUT`) | Aperte **`[F1]`** (baixa `cor_scale`) |
+| **A bola amortece pouco em quedas altas** | Aumentar a perda de alta velocidade | `crates/nucleo_bolas/src/profile.rs` ou via live tuning | Aperte **`[F4]`** (aumenta `high_speed_cor_loss`) |
+| **O tempo de contato está longo demais** | Aumentar $k_{\text{membrane}}$ | `crates/nucleo_bolas/src/profile.rs` (`CANONICAL_FUTSAL.deformation`) | Alterar de `245_000.0` para `280_000.0` |
+| **A bola rola longe demais na quadra** | Aumentar $C_{rr}$ | `crates/nucleo_bolas/src/profile.rs` (`rolling_resistance_base`) | Alterar de `0.032` para `0.038` |
 | **Alternar entre Campo e Futsal no simulador** | Alternar índice de bola ativa | Teclas interativas | Pressione **`[B]`** ou **`[0]`** |
 

@@ -15,11 +15,15 @@ cargo run --release -- --benchmark-globo
 # Medir a CPU do contato entre bolas: 60 bolas de sorteio numa caixa agitada, 10 s simulados
 cargo run --release -- --benchmark-contato
 
+# Rodar o sorteio completo sem janela: carga pelos tubos, mistura e capturas
+cargo run --release -- --benchmark-sorteio
+
 # Preparar o modelo 3D do globo a partir do .blend do mantenedor (Blender 5.3, sem janela)
 blender --background --factory-startup --python ferramentas/blender/preparar_globo_th.py
 ```
 
-Os benchmarks gravam `telemetry/benchmark_globo.json` e `telemetry/benchmark_contato.json`.
+Os benchmarks gravam `telemetry/benchmark_globo.json`, `telemetry/benchmark_contato.json` e
+`telemetry/benchmark_sorteio.json`.
 
 ## O que é
 
@@ -28,8 +32,9 @@ hastes giram em sentidos opostos; as 60 bolas começam nos tubos e o operador in
 carga, mistura, captura na catraca e canaleta. Dá para pôr de 1 a 6 globos lado a lado, e o local
 do estúdio (clima e qualidade do ar reais, Open-Meteo, com reserva offline) entra na entropia.
 
-- Modelo do globo: `assets/sorteio/globo_stresa_th.glb`, gerado pelo script do Blender a partir de
-  `assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend`.
+- Modelo do globo: `assets/sorteio/globo_stresa_th.glb`, gerado pelo script do Blender a partir do
+  `.blend` de `ENTRADA_PADRAO` em `ferramentas/blender/preparar_globo_th.py` (ou de `--entrada`). Os
+  `.blend` ficam fora do git.
 - Palco: `assets/sorteio/estudio_tv.glb`. Parâmetros físicos: `assets/sorteio/globo_stresa.json`.
 
 ## Controles
@@ -39,7 +44,7 @@ teste garante que toda tecla tratada no código aparece ali uma vez só; por iss
 copiada aqui. Os mais usados: `Espaço` inicia, `R` reinicia, `P` pausa, `C` câmera lenta, `Q`/`E`
 põem e tiram globos, `F1` a `F4` trocam a câmera, `L` escolhe o local.
 
-Flags de conferência sem operador, lidas em `src/sorteio/mod.rs`: `--captura <arquivo.png>
+Algumas flags de conferência sem operador (lista parcial; todas são lidas em `run()` de `src/sorteio/mod.rs`): `--captura <arquivo.png>
 [segundos]` salva uma tela e fecha, `--foco <1|2|3> [distância]` escolhe o enquadramento,
 `--iniciar` dispara o sorteio sozinho, `--colisores` liga os wireframes dos colisores,
 `--globos <n>` e `--semente <n>` fixam a quantidade de globos e a semente.

@@ -4,10 +4,11 @@
 
 Historico completo por mes: [2026-12](./0-indice-2026-12.md) · [2026-11](./0-indice-2026-11.md) · [2026-10](./0-indice-2026-10.md)
 
-As 71 mais recentes, da mais nova para a mais antiga.
+As 72 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
+| 07/12/26 17:16 | [`TASK-DOC-007`](./2026-12-07--17h16--TASK-DOC-007--estudo-humano.md) | DOC | Regra de documentacao em ADR: README como visao geral, ficha por modo com as teclas, diagrama da documentacao e correcoes da revisao de 07/12 | - | concluida | nao_requer |
 | 06/12/26 17:39 | [`TASK-DOC-006`](./2026-12-06--17h39--TASK-DOC-006--estudo-humano.md) | DOC | Fichas de modo na pasta da bola de origem, tabela de modos no README e mapa da documentacao | - | concluida | nao_requer |
 | 06/12/26 16:12 | [`TASK-CHORE-007`](./2026-12-06--16h12--TASK-CHORE-007--estudo-humano.md) | CHORE | Atualizar mentor-agent para v0.18.0 | - | concluida | dispensado |
 | 06/12/26 15:40 | [`TASK-REF-002`](./2026-12-06--15h40--TASK-REF-002--estudo-humano.md) | REF | E1 F1: física num crate próprio do workspace (crates/nucleo_bolas), sem mudar comportamento, com impressão digital de 8 sorteios e ADR-008 | - | concluida | aprovado |

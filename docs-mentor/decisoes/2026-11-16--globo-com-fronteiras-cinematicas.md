@@ -30,7 +30,7 @@ Restrições:
 ## Decisão
 
 Opção 1.
-- **Fronteiras:** o passo de cena ganha fronteiras (`src/physics/kinematic.rs`):
+- **Fronteiras:** o passo de cena ganha fronteiras (`crates/nucleo_bolas/src/kinematic.rs`):
   - `CascaEsferica`, com a zona atrás da emenda girando;
   - `JanelaPlana`;
   - `Rotor`, com pose em quatérnion e formas de caixa arredondada.

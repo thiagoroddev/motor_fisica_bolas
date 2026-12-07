@@ -1,5 +1,7 @@
 ## Parte III — Síntese Unificada do Motor em Código Rust (`BallProfile` + `BallState` + Catálogo das 11 Bolas Canônicas)
 
+> **Status: desenho original (out/2026), anterior ao código.** Fala de 11 bolas, incluindo Vôlei de Praia e Softbol, que não foram implementadas. O código é a fonte: as 10 bolas em `ALL_BALL_PROFILES` (`crates/nucleo_bolas/src/profile.rs`) e a física em `crates/nucleo_bolas/src/` (ADR-009).
+
 Abaixo está a síntese unificada em Rust que separa o que é **universal a todas as 11 bolas** (`mass`, `radius`, `area`, `inertia_factor`, `inertia`, curva `cor_vs_speed`, `typical_contact_time`, `static_friction_base`, `kinetic_friction_base`, `tangential_restitution`, `rolling_resistance_base`, `axial_spin_decay_ground`) daquilo que é **peculiar a cada família física** através de *enums* modulares sem ramificações ad-hoc por esporte (`PneumaticModel`, `DeformationModel`, `DragModel`, `MagnusModel`, `SpinDecayModel` e `LowSpinWakeModel`).
 
 ### 3.1. Arquitetura de Tipos Unificada (`BallProfile` e `BallState`)

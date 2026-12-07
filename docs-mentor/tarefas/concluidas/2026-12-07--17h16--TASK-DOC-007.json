@@ -1,0 +1,356 @@
+{
+  "id": "TASK-DOC-007",
+  "revisao_incremental_requerida": false,
+  "tipo": "DOC",
+  "titulo": "Regra de documentacao em ADR: README como visao geral, ficha por modo com as teclas, diagrama da documentacao e correcoes da revisao de 07/12",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "G"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "07/12/26 16:48",
+  "iniciada_em": "07/12/26 16:49",
+  "commit_base": "119277db33983776ed06e36bcee6f43ba9fec521",
+  "concluida_em": "07/12/26 17:16",
+  "plano": {
+    "muda": [
+      "`docs-mentor/decisoes/2026-12-07--ADR-009--organizacao-da-documentacao-do-projeto.md` - novo: regras da documentacao (README visao geral; ficha por modo com as teclas; diagrama da estrutura mantido; copia de valor do codigo aponta a constante; desenho anterior ao codigo marcado), com diretrizes DIR-ADR-009-NN",
+      "`docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/Modos/Sala de bolas.md` - novo: ficha do modo principal (todas as bolas): como rodar e flags de bola, mapa de teclas (README §4, conferido contra src/main.rs), quedas altas (§2, com [8] no lugar de [C]), diagnostico F1-F6 (§3), onde editar valores (§6, com step_continuous_plane_contacts), calibracao sem janela e telemetria (§7)",
+      "`README.md` - vira visao geral: o que e; as 10 bolas (lista corrigida, comparativo §5 mantido); tabela Modos e comandos (sala aponta a ficha nova, linha do --benchmark-sorteio); testes; onde fica o codigo em 4 linhas; secao Documentacao com diagrama Mermaid das pastas e link para o mapa. Saem §2, §3, §4, §6 detalhado e §7 (movidos para a ficha da sala)",
+      "`src/main.rs` - texto do --help: linha do --benchmark-sorteio (so println)",
+      "`docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Modos/Globo de sorteio.md` - --benchmark-sorteio em Como rodar; .blend de origem pelo ENTRADA_PADRAO do script; flags marcadas como lista parcial",
+      "`ferramentas/blender/preparar_globo_th.py` - docstring da linha 1 sem o nome th-2.7 (aponta ENTRADA_PADRAO); comentario apenas",
+      "`docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/0_Indice.md` - Softbol e Volei de Praia como nao implementadas; tabela de modos ganha a Sala de bolas",
+      "`docs-mentor/referencias.json` e vista `docs-mentor/referencias.md` - MAPA-CATALOGO-BOLAS aponta profile.rs (ALL_BALL_PROFILES); MAPA-README com a pergunta de visao geral; nova MAPA-MODO-SALA; nova MAPA-ESTRUTURA-DOCS (diagrama)",
+      "12 documentos com caminhos src/physics mortos - troca mecanica para crates/nucleo_bolas/src/: as 9 `Ficha técnica e auditoria no código - <bola>.md`, `docs/DOC IMPLEMENTADO - SINTEZE/4 - Sinteze motor e formulas/Catálogo Geral de Fórmulas do Motor de Física.md`, `docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Como funciona o sorteio e a aleatoriedade.md` e o alcance da ADR `docs-mentor/decisoes/2026-10-26--implementos-com-atuadores-cinematicos.md`",
+      "As 9 fichas tecnicas por bola - ancora por numero de linha vira nome da constante; tabelas de LUT conferidas contra profile.rs e corrigidas onde divergem, com linha de fonte: em divergencia, vale o codigo",
+      "`docs/DOC IMPLEMENTADO - SINTEZE/1 - .../Parte I`, `docs/DOC IMPLEMENTADO - SINTEZE/3 - Catalogos gerais/Parte III` e `Catálogo Canônico das 11 Bolas`, `docs/DOC IMPLEMENTADO - SINTEZE/4 - .../Parte 4` - cabecalho de uma linha: desenho original de out/2026, o codigo e a fonte; Parte 4 com o caminho atual dos docs de otimizacao",
+      "`docs/DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura/dicas_codigo.md` e `dicas_codigo-parecer.md` - movidos (git mv) para docs/Pesquisas/pesquisas-iniciais-racunhos/",
+      "`docs/arquivo-extenso-backup-nao-leia.md` e `docs/.obsidian/` - saem do git com git rm --cached (ficam no disco) e entram no .gitignore",
+      "`docs-mentor/skills/ball-lifecycle-engineer/SKILL.md` - Passo 4 cita a ADR-009 e o lugar do modo de varias bolas; copias regeneradas por node mentor.mjs gerar (inclui consistencia-do-projeto)",
+      "`AGENTS.md` - fora do nucleo: Onde esta a documentacao aponta o diagrama do README e a ADR-009",
+      "`docs-mentor/rascunhos/analises/2026-12-07--revisao-de-documentacao.md` - secao Destino preenchida com esta tarefa",
+      "`.claude/skills/ball-lifecycle-engineer/SKILL.md`, `.agents/skills/ball-lifecycle-engineer/SKILL.md`, `.claude/skills/consistencia-do-projeto/SKILL.md`, `.agents/skills/consistencia-do-projeto/SKILL.md`, `.claude/skills/.mentor-skills.json`, `.agents/skills/.mentor-skills.json` - copias regeneradas por node mentor.mjs gerar",
+      "`telemetry/ai_calibration_report.json`, `telemetry/ai_calibration_report_lottery_draw.json`, `telemetry/impacts_latest.csv`, `telemetry/latest_run.json`, `telemetry/session_history.jsonl`, `assets/data/biomecanica_arsenal.json` - NAO sao desta tarefa: alteracoes locais do mantenedor, anteriores a ela; declaradas so para o controle de escopo e fora do commit"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "README sem mapa de teclas nem guia de modo: so visao geral (bolas, modos com comando e ficha, testes, codigo, documentacao); cada linha da tabela Modos e comandos aponta uma ficha existente",
+        "teste": "nao se aplica: documentacao; script lista teclas/secoes do README e confere os links da tabela no disco (task criterio)",
+        "evidencia": {
+          "comando": "python3 -I /tmp/claude-1000/-run-media-thiagorod-HD-Ubuntu-repo-meus-ubuntu-motor-fisica-bolas/ce5ffe3f-e177-4968-8bba-40ff2e3857a7/scratchpad/conferir007.py . 1",
+          "codigo_saida": 0,
+          "saida": "criterio 1: 11 linhas de comando, 11 com ficha ou --help; teclas no README: nenhuma das marcas proibidas\nAPROVADO",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-DOC-007-criterio-0-1796673879977.log",
+          "executado_em": "07/12/26 17:04"
+        }
+      },
+      {
+        "texto": "Toda tecla tratada em src/main.rs (sistema de teclado da sala) aparece na ficha Sala de bolas com a acao certa, e nenhuma tecla da ficha falta no codigo",
+        "teste": "nao se aplica: documentacao; script extrai KeyCode e Key::Character de src/main.rs e compara com a ficha (task criterio)",
+        "evidencia": {
+          "comando": "python3 -I /tmp/claude-1000/-run-media-thiagorod-HD-Ubuntu-repo-meus-ubuntu-motor-fisica-bolas/ce5ffe3f-e177-4968-8bba-40ff2e3857a7/scratchpad/conferir007.py . 2",
+          "codigo_saida": 0,
+          "saida": "criterio 2: 58 KeyCode e 5 caracteres em src/main.rs; 52 teclas na ficha\nAPROVADO",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-DOC-007-criterio-1-1796673880245.log",
+          "executado_em": "07/12/26 17:04"
+        }
+      },
+      {
+        "texto": "ADR-009 com diretrizes verificaveis, aceita pelo verificar, e a skill consistencia-do-projeto regenerada com elas",
+        "teste": "nao se aplica: documentacao; node mentor.mjs verificar APROVADO",
+        "evidencia": {
+          "comando": "node mentor.mjs verificar",
+          "codigo_saida": 0,
+          "saida": "APROVADO. Cinco familias: marcadores, tetos de texto, integridade referencial (ponteiros, links e inventario de regras), carregamento (nucleo no AGENTS.md e copias das skills) e diretrizes arquiteturais (ADRs).",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-DOC-007-criterio-2-1796673940528.log",
+          "executado_em": "07/12/26 17:05"
+        }
+      },
+      {
+        "texto": "Diagrama da estrutura da documentacao no README, com toda pasta citada existente",
+        "teste": "nao se aplica: documentacao; script confere as pastas do diagrama no disco (task criterio)",
+        "evidencia": {
+          "comando": "python3 -I /tmp/claude-1000/-run-media-thiagorod-HD-Ubuntu-repo-meus-ubuntu-motor-fisica-bolas/ce5ffe3f-e177-4968-8bba-40ff2e3857a7/scratchpad/conferir007.py . 4",
+          "codigo_saida": 0,
+          "saida": "criterio 4: 18 pastas no diagrama, 18 achadas; 10 caminhos citados conferidos\nAPROVADO",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-DOC-007-criterio-3-1796673881098.log",
+          "executado_em": "07/12/26 17:04"
+        }
+      },
+      {
+        "texto": "--help lista --benchmark-sorteio e toda flag da tabela do README existe no --help",
+        "teste": "nao se aplica: texto do --help; cargo run -- --help comparado com a tabela (task criterio)",
+        "evidencia": {
+          "comando": "python3 -I /tmp/claude-1000/-run-media-thiagorod-HD-Ubuntu-repo-meus-ubuntu-motor-fisica-bolas/ce5ffe3f-e177-4968-8bba-40ff2e3857a7/scratchpad/conferir007.py . 5 /tmp/claude-1000/-run-media-thiagorod-HD-Ubuntu-repo-meus-ubuntu-motor-fisica-bolas/ce5ffe3f-e177-4968-8bba-40ff2e3857a7/scratchpad/help007.txt",
+          "codigo_saida": 0,
+          "saida": "criterio 5: --benchmark-sorteio no --help; 22 flags da tabela, fora do --help: []\nAPROVADO",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-DOC-007-criterio-4-1796673919371.log",
+          "executado_em": "07/12/26 17:05"
+        }
+      },
+      {
+        "texto": "Nenhum caminho src/physics/ inexistente nos documentos vigentes (fora Alteracoes feitas, pesquisas e rascunhos) e nenhuma ancora por numero de linha nas fichas tecnicas",
+        "teste": "nao se aplica: documentacao; script de caminhos da revisao (task criterio)",
+        "evidencia": {
+          "comando": "python3 -I /tmp/claude-1000/-run-media-thiagorod-HD-Ubuntu-repo-meus-ubuntu-motor-fisica-bolas/ce5ffe3f-e177-4968-8bba-40ff2e3857a7/scratchpad/conferir007.py . 6",
+          "codigo_saida": 0,
+          "saida": "criterio 6: 65 documentos vigentes; caminhos .rs mortos: 0; fichas com ancora por linha: 0\nAPROVADO",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-DOC-007-criterio-5-1796673881380.log",
+          "executado_em": "07/12/26 17:04"
+        }
+      },
+      {
+        "texto": "Toda LUT copiada nas fichas tecnicas bate com profile.rs",
+        "teste": "nao se aplica: documentacao; script compara linhas das tabelas com as constantes (task criterio)",
+        "evidencia": {
+          "comando": "python3 -I /tmp/claude-1000/-run-media-thiagorod-HD-Ubuntu-repo-meus-ubuntu-motor-fisica-bolas/ce5ffe3f-e177-4968-8bba-40ff2e3857a7/scratchpad/luts.py",
+          "codigo_saida": 0,
+          "saida": "conferida Futebol de campo.md FOOTBALL_COR_LUT 7 pontos\nconferida Futebol de campo.md FOOTBALL_CD_LUT 8 pontos\nconferida Bola de Sorteio.md LOTTERY_DRAW_COR_LUT 10 pontos\n... [12 linhas omitidas] ...\nconferida Volei.md VOLLEYBALL_COR_LUT 8 pontos\nconferida Volei.md VOLLEYBALL_CD_LUT 9 pontos\ntabelas com divergencia: 0",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-DOC-007-criterio-6-1796673881723.log",
+          "executado_em": "07/12/26 17:04"
+        }
+      }
+    ],
+    "pedido_original": "Cada modo tem teclas diferentes, não é pra ter mapa de teclas no readm principal, cada modo deve ter seu .md informativo, e isso deve ser padrão nos docs desse projeto, registre em ADR que é onde fica as regras daqui. O readm da raiz é a visão geral, quantos bolas e modos tem, quais, comandos pra rodar cada, etc. Um mapa de quais docs tem, um tipo de digrama de docs, da estrutura de doc, pra dar uma visão geral, já tem em algum lugar? se não tiver tem que ter. o restante pode aplicar",
+    "solucao_sugerida": "ADR com a regra; README como visao geral; uma ficha .md por modo com as teclas; diagrama da estrutura da documentacao; aplicar os demais achados da revisao de 07/12",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Diataxis (tutorial, guia, referencia, explicacao): README como porta de entrada e uma pagina de referencia por funcionalidade",
+        "pegaria_o_caso": "Sim: e a mesma divisao pedida (visao geral na raiz, referencia por modo); adotada como fundamento da ADR sem criar as quatro categorias",
+        "custo": "Baixo se usada so como criterio; reorganizar tudo em quatro pastas seria desproporcional"
+      },
+      {
+        "pratica": "Gerar a referencia de teclas do codigo (catalogo testado, como src/sorteio/atalhos.rs)",
+        "pegaria_o_caso": "Sim e sem envelhecer, mas exige catalogo de atalhos na sala principal, que hoje trata teclas soltas em src/main.rs",
+        "custo": "Mudanca de codigo; fica como recomendacao na ADR (ficha aponta catalogo quando existir), nao nesta tarefa"
+      }
+    ],
+    "problema_canonico": "documentation drift (docs-as-code); organizacao por Diataxis",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar na direcao. Ponto meu: a sala principal usa todas as bolas, entao a ficha dela fica em 2 — Sinteze.../Modos/ (nivel das modalidades), nao na pasta de uma bola; a ADR registra isso.",
+      "o_que_preocupa": "Tabela de teclas copiada na ficha da sala tambem envelhece; o criterio 2 confere agora, e a ADR recomenda catalogo de atalhos testado como no sorteio. O .blend de origem do globo segue fora do git (tamanho): nao entra sem sua decisao.",
+      "o_que_existe_pronto_80_porcento": "Mapa por pergunta do mentor (docs-mentor/referencias.md) para a localizacao; Mermaid para o diagrama, renderizado pelo GitHub"
+    },
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "Diataxis",
+        "docs-as-code com verificacao de links"
+      ],
+      "motivo_descarte": "Diataxis completo reorganizaria as pesquisas e sinteses sem pedido; verificacao continua de links ja existe no mentor verificar",
+      "o_que_resta_construir": "ADR, ficha da sala, README enxuto e o diagrama"
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "Mermaid e o mapa do mentor",
+      "custo_estimado": "zero",
+      "dependencias_ou_infra": "nenhuma",
+      "tempo_substituido": "nao se aplica"
+    },
+    "impacto": "README, documentacao em docs/DOC IMPLEMENTADO - SINTEZE, docs-mentor (ADR, mapa, skill), texto do --help em src/main.rs, comentario do script do Blender, .gitignore",
+    "riscos": [
+      "Links com espaco e acento quebrarem ao mover conteudo: conferidos por script",
+      "Corrigir valor de LUT na ficha contra o codigo esconde uma calibracao intencional: o codigo vence (lei 3) e o valor antigo fica no git",
+      "git rm --cached do backup e do .obsidian: arquivos continuam no disco; so saem do indice"
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram ADR + README de visao geral + ficha por modo + diagrama + aplicar o resto da revisao. Proponho 2 arquivos novos (ADR-009 e a ficha Sala de bolas) e o diagrama dentro do README, sem documento novo de mapa; o resto e edicao dos existentes. E do tamanho do pedido porque a unica ficha que falta e a da sala, e o diagrama no README e onde quem chega olha primeiro.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "inspecao",
+      "porque_nao_automatizado": "Documentacao: os criterios usam scripts de conferencia contra o codigo, o --help e o disco, e a leitura humana do README e da ficha da sala.",
+      "roteiro": null,
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null,
+    "decisoes_aplicaveis": [
+      {
+        "adr": "docs-mentor/decisoes/2026-10-21--organizacao-das-pesquisas-por-modo-de-jogo.md",
+        "diretriz": "dados de uma bola nao sao copiados entre modos",
+        "aplicacao": "Ficha da sala e fichas de modo linkam a ficha tecnica da bola; a ADR-009 estende a regra para a documentacao implementada",
+        "excecoes": null
+      },
+      {
+        "adr": "docs-mentor/decisoes/2026-12-06--ADR-008--nucleo-independente-e-determinismo-entre-alvos.md",
+        "diretriz": "fisica vive em crates/nucleo_bolas",
+        "aplicacao": "Caminhos src/physics mortos passam a crates/nucleo_bolas/src",
+        "excecoes": null
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        "README §2, §3, §4, §6 e §7 (conteudo movido para a ficha da sala)",
+        "modelo de ficha de modo da TASK-DOC-006 e da skill ball-lifecycle-engineer",
+        "docs-mentor/referencias.json + gerar",
+        "relatorio docs-mentor/rascunhos/analises/2026-12-07--revisao-de-documentacao.md (achados A01-A12)"
+      ],
+      "novos": [
+        {
+          "artefato": "ADR-009",
+          "local": "docs-mentor/decisoes/",
+          "motivo": "pedido do humano: regras do projeto vivem em ADR"
+        },
+        {
+          "artefato": "ficha Sala de bolas",
+          "local": "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/Modos/",
+          "motivo": "unico modo sem ficha; recebe as teclas que saem do README"
+        }
+      ],
+      "motivo_sem_reuso": null
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "processo obrigatorio de plano",
+          "origem": ".mentor/skills"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "revisao-de-documentacao",
+          "motivo": "achados de origem e criterio de ponteiro antes de copia",
+          "origem": ".mentor/skills"
+        },
+        {
+          "nome": "ball-lifecycle-engineer",
+          "motivo": "dona da estrutura de docs por bola e do Passo 4 (ficha de modo)",
+          "origem": "docs-mentor/skills"
+        },
+        {
+          "nome": "mermaid",
+          "motivo": "diagrama da estrutura no README",
+          "origem": ".mentor/skills"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "complexidade": "baixa",
+        "dimensao_dominante": "acoplamento",
+        "justificativa": "direcao decidida pelo humano; achados ja levantados na revisao",
+        "perfil_modelo": "geral",
+        "effort": "baixo"
+      },
+      "execucao": {
+        "complexidade": "media",
+        "dimensao_dominante": "acoplamento",
+        "justificativa": "cerca de 30 arquivos de documentacao com links em caminhos com espaco e acento, conferencia de teclas e LUTs contra o codigo",
+        "perfil_modelo": "geral",
+        "effort": "medio"
+      }
+    }
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check --workspace",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 13.64s",
+      "executado_em": "07/12/26 17:05",
+      "commit_execucao": "119277db33983776ed06e36bcee6f43ba9fec521",
+      "arvore_hash": "9988c34a513a069e5da5a6098331ba08dc1a2d48",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-DOC-007-tipos-1796673942213.log",
+      "chave_cache": "ee08a50e75fa569d248d2316cde9bdb6f39a9b2ecab4b277a679e5e8cd14b371",
+      "digest_insumos": "9988c34a513a069e5da5a6098331ba08dc1a2d48",
+      "vermelho_dispensado": null
+    }
+  },
+  "achados": [],
+  "validacao": "nao_requer",
+  "validado_em": null,
+  "validacao_motivo": "Perfil enxuto: validação manual aconselhada, sem bloqueio para esta mudança.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-07--17h16--TASK-DOC-007--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "07/12/26 17:16",
+    "commit_base": "119277db33983776ed06e36bcee6f43ba9fec521",
+    "digest_do_codigo": "0bde28e99faf344e9568c6fa4559ddf83f2e2d3b832d906b4656d246bbb41a47",
+    "duracao_ms": 1977,
+    "linhas_adicionadas": 313982,
+    "arquivos": [
+      "assets/data/biomecanica_arsenal.json",
+      "assets/sorteio/banheira-bola-catraca.blend",
+      "assets/sorteio/banheira-bola-catraca.blend1",
+      "assets/sorteio/banheira-bola-catraca.glb",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-10.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-11.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-12.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-13.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-14.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-2.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-3.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-4.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-5.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-6.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-7.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-8.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-9.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06.blend",
+      "assets/sorteio/globo_stresa.blend",
+      "assets/sorteio/globo_stresa.blend1",
+      "assets/sorteio/globo_stresa2.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.2.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.2.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.3.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.3.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.4.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.4.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.5.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.5.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.6.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.6.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.glb",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.8-atual.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.8.1-atual.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.blend",
+      "ferramentas/blender/preparar_globo_th.py",
+      "src/main.rs",
+      "telemetry/ai_calibration_report_lottery_draw.json",
+      "telemetry/ai_calibration_report.json",
+      "telemetry/latest_run.json",
+      "telemetry/session_history.jsonl"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:observabilidade-logs",
+      "habilidade:bevy-procedural-shaders",
+      "habilidade:revisao-de-documentacao",
+      "habilidade:ball-lifecycle-engineer",
+      "habilidade:mermaid",
+      "padrao:bevy"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Codigo desta tarefa: src/main.rs (3 println! novos no ramo --help, mesma forma das linhas vizinhas; o texto bate com o ramo --benchmark-sorteio de main(), que grava telemetry/benchmark_sorteio.json) e ferramentas/blender/preparar_globo_th.py (so a docstring da linha 1, coerente com ENTRADA_PADRAO). O resto da tarefa e documentacao, conferida pelos criterios 0-6.",
+    "achados": []
+  }
+}

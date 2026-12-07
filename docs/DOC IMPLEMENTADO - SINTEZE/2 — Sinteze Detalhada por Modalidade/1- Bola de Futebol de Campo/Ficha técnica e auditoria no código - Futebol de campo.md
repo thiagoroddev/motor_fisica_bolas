@@ -1,12 +1,12 @@
 # Ficha Técnica e Auditoria no Código — Futebol de Campo Oficial
 
-Esta ficha técnica documenta exatamente como a bola de **Futebol de Campo (FIFA Quality Pro Size 5)** está modelada e parametrizada no código Rust (`src/physics/profile.rs`), quais fórmulas do motor físico incidem sobre ela e quais valores numéricos exatos são injetados em cada cálculo.
+Esta ficha técnica documenta exatamente como a bola de **Futebol de Campo (FIFA Quality Pro Size 5)** está modelada e parametrizada no código Rust (`crates/nucleo_bolas/src/profile.rs`), quais fórmulas do motor físico incidem sobre ela e quais valores numéricos exatos são injetados em cada cálculo.
 
 ---
 
 ## 1. Ficha Geral de Características e Valores no Código
 
-A constante global da bola está definida em `src/physics/profile.rs` (linhas 219–266) (`crates/nucleo_bolas/src/profile.rs`) como `CANONICAL_FOOTBALL`:
+A constante global da bola está definida em `crates/nucleo_bolas/src/profile.rs` como `CANONICAL_FOOTBALL`:
 
 | Propriedade no Código Rust | Valor Numérico | Unidade | Significado Físico / Norma |
 | :--- | :--- | :--- | :--- |
@@ -33,15 +33,15 @@ A constante global da bola está definida em `src/physics/profile.rs` (linhas 21
 ## 2. Tabelas Experimentais (LUTs) da Bola de Futebol
 
 ### A) Tabela de Coeficiente de Restituição Normal (`FOOTBALL_COR_LUT`)
-Localizada em `src/physics/profile.rs` (linhas 194–202) (`crates/nucleo_bolas/src/profile.rs`):
+Valores de `FOOTBALL_COR_LUT` em `crates/nucleo_bolas/src/profile.rs`; em divergência, vale o código (ADR-009). Altura de rebote teórica = $e^2 \cdot v_n^2 / 2g$, sem ar.
 
 $$e(v_n) \text{ em superfície de aço/concreto a } 0,90\text{ bar e } 20^\circ\text{C}$$
 
 | Velocidade de Impacto Normal ($v_n$) | COR Medido ($e$) | Altura de Rebote Teórica | Contexto Prático |
 | :--- | :--- | :--- | :--- |
 | **$0,0\text{ m/s}$** | $0,865$ | — | Limite quase-estático de baixa energia |
-| **$3,0\text{ m/s}$** | $0,850$ | $0,46\text{ m}$ (de $0,64\text{ m}$) | Toque leve / quique baixo |
-| **$6,26\text{ m/s}$** | **$0,832$** | **$1,384\text{ m}$** (de $2,00\text{ m}$) | **Teste Oficial FIFA** (janela $1,35\text{--}1,55\text{ m}$) |
+| **$3,0\text{ m/s}$** | $0,855$ | $0,34\text{ m}$ (de $0,46\text{ m}$) | Toque leve / quique baixo |
+| **$6,26\text{ m/s}$** | **$0,845$** | **$1,428\text{ m}$** (de $2,00\text{ m}$) | **Teste Oficial FIFA** (janela $1,35\text{--}1,55\text{ m}$) |
 | **$12,0\text{ m/s}$** | $0,800$ | $7,33\text{ m}$ (de $11,4\text{ m}$) | Queda alta / cabeceio forte |
 | **$20,0\text{ m/s}$** | $0,760$ | $11,7\text{ m}$ (de $20,4\text{ m}$) | Chute de média distância ($72\text{ km/h}$) |
 | **$30,0\text{ m/s}$** | $0,710$ | $23,1\text{ m}$ (de $45,9\text{ m}$) | Chute violento / finalização ($108\text{ km/h}$) |
@@ -50,7 +50,7 @@ $$e(v_n) \text{ em superfície de aço/concreto a } 0,90\text{ bar e } 20^\circ\
 ---
 
 ### B) Tabela de Arrasto Aerodinâmico (`FOOTBALL_CD_LUT`)
-Localizada em `src/physics/profile.rs` (linhas 208–217) (`crates/nucleo_bolas/src/profile.rs`):
+Localizada em `crates/nucleo_bolas/src/profile.rs`:
 
 $$C_D(v) \text{ em túnel de vento (dados sintetizados Brazuca / Telstar / Al Rihla)}$$
 
@@ -188,9 +188,9 @@ Use o quadro abaixo para saber exatamente qual número alterar se um experimento
 
 | O que você quer alterar no Futebol? | Variável no Código | Arquivo e Linhas | Como testar ao vivo no 3D |
 | :--- | :--- | :--- | :--- |
-| **A bola quica pouco em queda de grande altura** | Diminuir a queda de COR na tabela ou zerar a perda | `src/physics/profile.rs` (L199-201) (`crates/nucleo_bolas/src/profile.rs`) (`FOOTBALL_COR_LUT`) | Aperte **`[F3]`** (diminui `high_speed_cor_loss`) |
-| **A bola quica alto demais em qualquer altura** | Baixar o COR geral | `src/physics/profile.rs` (L195-197) (`crates/nucleo_bolas/src/profile.rs`) | Aperte **`[F1]`** (baixa `cor_scale`) |
-| **A falta faz curva demais (ou de menos)** | Aumentar/diminuir $C_{L,\max}$ ou $S_{\text{char}}$ | `src/physics/profile.rs` (L254-257) (`crates/nucleo_bolas/src/profile.rs`) (`cl_max`, `s_char`) | Altere o valor de `cl_max: 0.36` |
-| **A bola cai rápido demais / freia pouco no ar** | Aumentar/diminuir os valores de $C_D$ | `src/physics/profile.rs` (L208-217) (`crates/nucleo_bolas/src/profile.rs`) (`FOOTBALL_CD_LUT`) | Aperte **`[F5]` / `[F6]`** (`drag_scale`) |
-| **O passe rasteiro na grama corre longe demais** | Aumentar o $C_{rr}$ da grama | `src/physics/solver.rs` (L217) (`crates/nucleo_bolas/src/solver.rs`) (`rolling_resistance_mult`) | Aumente de `6.25` para `7.5` ou `8.0` |
-| **O chute de trivela pega pouco efeito** | Aumentar a excentricidade do ponto de contato | `src/physics/interactor.rs` (L140) (`crates/nucleo_bolas/src/interactor.rs`) ou no Preset `[4]` | No 3D, ajuste o Preset `[4]` |
+| **A bola quica pouco em queda de grande altura** | Diminuir a queda de COR na tabela ou zerar a perda | `crates/nucleo_bolas/src/profile.rs` (`FOOTBALL_COR_LUT`) | Aperte **`[F3]`** (diminui `high_speed_cor_loss`) |
+| **A bola quica alto demais em qualquer altura** | Baixar o COR geral | `crates/nucleo_bolas/src/profile.rs` | Aperte **`[F1]`** (baixa `cor_scale`) |
+| **A falta faz curva demais (ou de menos)** | Aumentar/diminuir $C_{L,\max}$ ou $S_{\text{char}}$ | `crates/nucleo_bolas/src/profile.rs` (`cl_max`, `s_char`) | Altere o valor de `cl_max: 0.36` |
+| **A bola cai rápido demais / freia pouco no ar** | Aumentar/diminuir os valores de $C_D$ | `crates/nucleo_bolas/src/profile.rs` (`FOOTBALL_CD_LUT`) | Aperte **`[F5]` / `[F6]`** (`drag_scale`) |
+| **O passe rasteiro na grama corre longe demais** | Aumentar o $C_{rr}$ da grama | `crates/nucleo_bolas/src/solver.rs` (`rolling_resistance_mult`) | Aumente de `6.25` para `7.5` ou `8.0` |
+| **O chute de trivela pega pouco efeito** | Aumentar a excentricidade do ponto de contato | `crates/nucleo_bolas/src/interactor.rs` ou no Preset `[4]` | No 3D, ajuste o Preset `[4]` |

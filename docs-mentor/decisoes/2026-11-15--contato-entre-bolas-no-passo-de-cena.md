@@ -35,7 +35,7 @@ Opção 1, com estes elementos:
 - **Fase larga:** testa todos os pares, em ordem fixa de índice. Um par entra na ilha se está em contato ou se as bolas podem se alcançar no subpasso. A velocidade de alcance sobe até a maior da ilha, para a bola que recebe o impulso de outra no meio do subpasso.
 - **Bola isolada:** segue o `step_single_ball` de sempre. O teste da cena compara bit a bit.
 - **Ilha:** é integrada em micro-passos Velocity-Verlet com os planos de cada bola e os pares. A força de cada par é igual e oposta nas duas bolas. O torque do par entra no giro em duas metades, o que conserva o momento angular até a terceira ordem.
-- **Lei do par** (`src/physics/ball_contact.rs`):
+- **Lei do par** (`crates/nucleo_bolas/src/ball_contact.rs`):
   - normal de duas fases, como a do plano, com as duas bolas compostas como dois corpos de Hertz;
   - restituição pela regra de cada bola, ponderada pela deformação;
   - mola tangencial incremental com a rigidez do pico do contato e limite de Coulomb;

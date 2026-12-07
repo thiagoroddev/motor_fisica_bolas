@@ -1,155 +1,32 @@
 # Sala de Bolas 3D — Motor de Física e Calibrador Experimental (Rust + Bevy)
 
-Ambiente interativo em **Rust + Bevy Engine (0.20)** com solver interno de dupla precisão (`f64` / `DVec3` / `DQuat`) e interpolação visual (`f32`) para calibração física e biomecânica das bolas esportivas.
+Ambiente interativo em **Rust + Bevy Engine (0.20)** para calibrar a física e a biomecânica de bolas
+esportivas. A física roda num solver próprio, em dupla precisão (`f64` / `DVec3` / `DQuat`), no crate
+`crates/nucleo_bolas`, que não depende do Bevy; o desenho interpola em `f32`.
 
-Atualmente suporta sete modalidades canônicas oficiais completas com alternância dinâmica em tempo real:
-- **Bola #1: Futebol de Campo Oficial** (`CANONICAL_FOOTBALL` — FIFA Quality Pro Size 5, $430\text{ g}$, $R=11,0\text{ cm}$)
-- **Bola #2: Basquete Oficial** (`CANONICAL_BASKETBALL` — FIBA Size 7 / NBA 29.5", $600\text{ g}$, $R=12,0\text{ cm}$)
-- **Bola #3: Tênis de Mesa / Ping-Pong Oficial** (`CANONICAL_TABLE_TENNIS` — ITTF 40+ Três Estrelas, $2,70\text{ g}$, $R=2,00\text{ cm}$)
-- **Bola #4: Tênis de Campo Oficial** (`CANONICAL_TENNIS` — ITF Type 2 Pressurizada, $57,7\text{ g}$, $R=3,35\text{ cm}$)
-- **Bola #5: Golfe Oficial Competitivo** (`CANONICAL_GOLF` — USGA / R&A Multi-layer Solid, $45,6\text{ g}$, $R=2,135\text{ cm}$)
-- **Bola #8: Futsal Oficial** (`CANONICAL_FUTSAL` — FIFA Quality Pro Size 4 / CBFS Adulto, $420\text{ g}$, $R=10,03\text{ cm}`)
-- **Bola #9: Vôlei Indoor Oficial** (`CANONICAL_VOLLEYBALL` — FIVB Size 5, $270\text{ g}$, $R=10,5\text{ cm}$)
-- **Bola #10: Bola de Sorteio** (`CANONICAL_LOTTERY_DRAW` — borracha natural maciça do globo da Caixa, $66\text{ g}$, $R=2,5\text{ cm}$; sem norma de federação, alvos sintetizados na pesquisa da `TASK-RF-024`)
+## Bolas
 
----
+São **10 bolas**, todas na sala principal e listadas em `ALL_BALL_PROFILES`
+(`crates/nucleo_bolas/src/profile.rs`):
 
-## Modos e comandos
+| # | Bola | Constante | Referência |
+| :-: | :--- | :--- | :--- |
+| 1 | Futebol de campo | `CANONICAL_FOOTBALL` | FIFA Quality Pro, tamanho 5 |
+| 2 | Basquete | `CANONICAL_BASKETBALL` | FIBA tamanho 7 / NBA 29,5" |
+| 3 | Tênis de mesa (ping-pong) | `CANONICAL_TABLE_TENNIS` | ITTF 40+ |
+| 4 | Tênis de campo | `CANONICAL_TENNIS` | ITF tipo 2, pressurizada |
+| 5 | Golfe | `CANONICAL_GOLF` | USGA / R&A, multicamada |
+| 6 | Beisebol | `CANONICAL_BASEBALL` | MLB / NCAA / WBSC |
+| 7 | Super Ball | `CANONICAL_SUPERBALL` | elastômero maciço (polibutadieno) |
+| 8 | Futsal | `CANONICAL_FUTSAL` | FIFA Quality Pro, tamanho 4 |
+| 9 | Vôlei indoor | `CANONICAL_VOLLEYBALL` | FIVB tamanho 5 |
+| 10 | Bola de sorteio | `CANONICAL_LOTTERY_DRAW` | borracha natural maciça, 50 mm; sem norma de federação (alvos da `TASK-RF-024`) |
 
-Todos os modos saem do mesmo binário. A lista oficial de flags é a do `cargo run -- --help`; cada
-modo tem uma ficha (como rodar, controles, código e regras) na pasta da bola de onde ele nasce.
+O número é o da pasta da bola em `docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/`.
 
-| Modo | Comando | Bola de origem | Ficha |
-| :--- | :--- | :--- | :--- |
-| Sala de bolas (principal) | `cargo run` | todas, `B` alterna | [§4 Mapa de teclas](#4-mapa-completo-de-teclas-na-janela-3d) |
-| Sala já com uma bola | `cargo run -- --campo` (ou `--futsal`, `--basquete`, `--ping-pong`, `--golfe`, `--tenis`, `--volei`, `--beisebol`, `--superball`, `--bola-sorteio`) | a escolhida | [§4 Mapa de teclas](#4-mapa-completo-de-teclas-na-janela-3d) |
-| Cobrança de falta com chuteira | `cargo run -- --falta` | Futebol de campo | [Cobrança de falta](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/1- Bola de Futebol de Campo/Modos/Cobranca de falta com chuteira.md>) |
-| Desafio da falta | `cargo run -- --desafio` | Futebol de campo | [Desafio da falta](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/1- Bola de Futebol de Campo/Modos/Desafio da falta.md>) |
-| Bancada do carrinho RC | `cargo run -- --carrinho` | Futebol de campo | [Carrinho RC](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/1- Bola de Futebol de Campo/Modos/Bancada do carrinho RC.md>) |
-| Laboratório biomecânico | `cargo run -- --biomecanica` | Futebol de campo | [Laboratório biomecânico](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/1- Bola de Futebol de Campo/Modos/Laboratorio biomecanico.md>) |
-| Globo de sorteio | `cargo run --release -- --sorteio` | Bola de sorteio | [Globo de sorteio](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Modos/Globo de sorteio.md>) |
-| Calibração sem janela | `cargo run -- --benchmark` (ou `--calibrate`, `--headless`, `--ai-eval`), com a flag de uma bola para rodar só ela | todas | [§7 Telemetria](#7-telemetria-logs-e-calibração-por-ia-headless--runtime) |
-| CPU do globo | `cargo run --release -- --benchmark-globo` | Bola de sorteio | [Globo de sorteio](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Modos/Globo de sorteio.md>) |
-| CPU do contato entre bolas | `cargo run --release -- --benchmark-contato` | Bola de sorteio | [Globo de sorteio](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Modos/Globo de sorteio.md>) |
-| Ajuda | `cargo run -- --help` | — | — |
+### Comparativo físico
 
----
-
-## 1. Como Rodar o Simulador 3D e os Testes
-
-Na raiz do projeto:
-
-```bash
-# Abrir a janela 3D interativa de calibração:
-cargo run
-
-# Rodar a suíte de testes automatizados de validação física (Normas FIFA, FIBA, ITTF, USGA, ITF, FIVB):
-cargo test
-
-# Executar a bateria headless de calibração para todas as bolas ou individualmente:
-cargo run -- --benchmark
-cargo run -- --benchmark --volleyball
-cargo run -- --benchmark --tennis
-cargo run -- --benchmark --golf
-cargo run -- --benchmark --ping-pong
-cargo run -- --benchmark --basquete
-cargo run -- --benchmark --futsal
-cargo run -- --benchmark --campo
-cargo run -- --benchmark --bola-sorteio
-
-# Medir a CPU do contato entre bolas (60 bolas de sorteio numa caixa agitada, 10 s simulados):
-cargo run --release -- --benchmark-contato
-```
-
-> **Globo de sorteio:** comandos, controles, flags de conferência e regras do modo estão na [ficha do globo](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Modos/Globo de sorteio.md>).
-
-> **Contato entre bolas (TASK-RF-027):** o passo de cena (`crates/nucleo_bolas/src/scene.rs`) junta em ilhas as bolas em contato ou ao alcance no subpasso e integra cada ilha em micro-passos, com a lei do par de `crates/nucleo_bolas/src/ball_contact.rs` (Hertz composto, atrito com histórico, freio de rolamento e de pivô). A bola isolada segue o passo de uma bola, sem mudança. O benchmark grava `telemetry/benchmark_contato.json`; a decisão está na ADR `docs-mentor/decisoes/2026-11-15--contato-entre-bolas-no-passo-de-cena.md` (DIR-ADR-005-01).
-
-> **Nota sobre compilação rápida:** O build vai para o `target/` padrão, na raiz do projeto. O arquivo `.cargo/config.toml` grava no binário o caminho do `libmujoco` do `vendor/`, que precisa ser atualizado ao mover o repositório. Recompilações após editar parâmetros levam apenas **~1 a 3 segundos**.
-
----
-
-## 2. Como Testar Quedas de Grande Altura (Fora da Sala / Sem Limite de Altura)
-
-Para comparar com vídeos reais de bolas soltas de prédios, arquibancadas ou guindastes:
-
-1. **Pressione `[6]`** para posicionar a bola automaticamente **fora da sala (`X = +4.5m`) a `15 metros` de altura**, com o **Modo Céu Aberto (`[T]`)** e a **Câmera Seguindo a Bola (`[C]`)** ativados.
-2. **Ou pressione `[7]`** para posicionar a bola a **`35 metros` de altura** (~11 andares) fora da sala.
-3. **Para escolher qualquer altura e posição lateral livremente:**
-   - Pressione **`[T]`** para alternar entre **Sala Fechada** (com teto/paredes) e **Céu Aberto (Sem Teto / Sem Paredes — Altura Ilimitada até 200m)**.
-   - Use **`[F]` / `[H]`** para mover a posição inicial da bola lateralmente no eixo **X** (para fora da sala) e **`[V]` / `[N]`** no eixo **Z**. *(Se você mover a bola para fora das paredes ou acima do teto, o simulador ativa o Modo Céu Aberto automaticamente!)*
-   - Use **`[E]` / `[Q]`** (segure **`SHIFT`** para subir muito rápido) para ajustar a altura inicial de `0 m` até `200 m`.
-   - Pressione **`[C]`** para a câmera acompanhar a bola durante a queda e **`[PageDown]` / `[PageUp]`** para afastar ou aproximar o zoom.
-   - Pressione **`[ESPAÇO]`** para soltar!
-
----
-
-## 3. Qual Variável Alterar se o Quique / Impulso Parecer Estranho? (Diagnóstico Rápido)
-
-Quando uma bola cai de uma altura grande ($10\text{ m}$ a $50\text{ m}$) e o impulso/quique no chão parece estranho em comparação com vídeos reais, a causa física está sempre em **uma destas 3 variáveis** — e você pode ajustá-las **ao vivo no teclado (`F1` a `F6`)** para descobrir qual corrige a sua percepção:
-
-### A) `high_speed_cor_loss_scale` — Teclas `[F3]` (diminui perda) / `[F4]` (aumenta perda)
-- **Onde fica no código:** `FOOTBALL_COR_LUT` / `BASKETBALL_COR_LUT` / `FUTSAL_COR_LUT` em `crates/nucleo_bolas/src/profile.rs` e `compute_effective_cor` em `crates/nucleo_bolas/src/solver.rs`.
-- **O que faz:** Toda bola pressurizada sofre **perda viscoelástica dependente da velocidade de impacto ($v_n$)**. Em uma queda de $2\text{ m}$ ($v_{\text{imp}} = 6,26\text{ m/s}$), o COR é Alto. Mas ao cair de $25\text{ m}$ ($v_{\text{imp}} \approx 20\text{ m/s}$), a bola deforma muito e o COR cai progressivamente.
-  - **Sintoma 1 ("A bola parece morta/pesada ao cair de muito alto, quica pouco"):** Aperte **`[F3]`** para reduzir `high_speed_cor_loss`.
-  - **Sintoma 2 ("A bola quica alto demais quando cai do alto"):** Aperte **`[F4]`** para aumentar `high_speed_cor_loss`.
-
-### B) `cor_scale` e Pressão Interna (`gauge_pressure_bar`) — Teclas `[F1]` / `[F2]` e `[` / `]`
-- **Onde fica no código:** Tabelas de COR e `PneumaticModel::Pressurized` em `crates/nucleo_bolas/src/profile.rs`.
-- **O que faz:** Altera o Coeficiente de Restituição (COR) e o impulso normal $|\vec{J}_n| = m (1 + e) v_{\text{imp}}$ em todas as velocidades.
-  - **Teste padrão FIFA/FIBA (`[1]`):** Soltando de $2,00\text{ m}$ no piso rígido, a régua milimétrica exibe a faixa verde normatizada adaptada para cada bola.
-
-### C) `drag_scale` (Arrasto Aerodinâmico na Queda) — Teclas `[F5]` (menos ar) / `[F6]` (mais ar)
-- **Onde fica no código:** `FOOTBALL_CD_LUT`, `BASKETBALL_CD_LUT`, `FUTSAL_CD_LUT` em `crates/nucleo_bolas/src/profile.rs`.
-
----
-
-## 4. Mapa Completo de Teclas na Janela 3D
-
-| Tecla | Ação |
-| :--- | :--- |
-| **`B`** ou **`0`** | **Alternar Bola (Campo $\to$ Futsal $\to$ Basquete $\to$ Ping-Pong $\to$ Golfe $\to$ Tênis $\to$ Vôlei $\to$ Beisebol $\to$ SuperBall $\to$ Sorteio):** Troca física, massa, raio ($11\text{cm} \to 10\text{cm} \to 12\text{cm} \to 2\text{cm} \to 2,135\text{cm} \to 3,35\text{cm} \to 10,5\text{cm} \to 3,64\text{cm} \to 2,35\text{cm} \to 2,5\text{cm}$), cores e materiais visuais dinamicamente |
-| **`9`** | Alternar **Tamanho da Sala** ($3\times 3\text{ m}$ vs $6\times 8\text{ m}$) |
-| **`ESPAÇO`** | **Soltar / Lançar** a bola (ou relançar imediatamente) |
-| **`R`** | **Resetar** a bola na posição de mira (pausa e exibe a linha tracejada ciano de previsão) |
-| **`P`** | **Pausar / Continuar** a física no instante atual |
-| **`T`** | Alternar entre **Sala Fechada (com teto/paredes)** e **Céu Aberto (Sem Limite de Altura!)** |
-| **`C`** | Alternar **Câmera Lenta**: velocidade normal `1x` ↔ `0.25x` (igual aos spikes) |
-| **`8`** | Alternar **Câmera Seguir a Bola** (ideal para quedas de 15m a 100m) |
-| **`1` a `7`** | **Presets:** `1` Queda Padrão 2m · `2` Falta Curva · `3` Knuckleball · `4` Trivela · `5` Embaixadinha · `6` **Queda 15m (Fora)** · `7` **Queda 35m (Prédio)** |
-| **`E` / `Q`** | **Subir / Descer Altura Inicial (`Y`)** — segure **`SHIFT`** para subir/descer muito rápido (até 200m) |
-| **`F` / `H`** | Mover posição inicial **Lateral `X`** (Esquerda / Direita — permite tirar a bola da sala) |
-| **`V` / `N`** | Mover posição inicial **Profundidade `Z`** (Trás / Frente — permite tirar a bola da sala) |
-| **`Setas`** | Direção horizontal da mira (`Yaw`) e ângulo vertical de lançamento (`Pitch`) |
-| **`W` / `S`** | Aumentar / Diminuir a **Força / Velocidade** de lançamento (`0` a `50 m/s`) |
-| **`I` / `K`** | Aumentar / Diminuir **Topspin (+)** / **Backspin (-)** em RPM |
-| **`J` / `L`** | Aumentar / Diminuir **Sidespin** (efeito lateral esquerda/direita) em RPM |
-| **`U` / `O`** | Aumentar / Diminuir **Gyrospin** em RPM (`Z` zera todos os spins) |
-| **`TAB`** | Alternar **Modo de Interação** (*Soltar*, *Lançar Direto*, *Peito do Pé*, *Chapa*, *Trivela*, *Raquete*, *Taco*) |
-| **`M`** | Alternar agente entre **Adulto (75 kg)** e **Criança (32 kg)** |
-| **`G`** | Alternar piso entre **Concreto Rígido** e **Grama Natural FIFA** |
-| **`X`** ou **`F10`** | **Ocultar / Exibir HUD** (Limpa todo o texto da tela para ver o 3D sem distrações) |
-| **`F11`** | **Executar Calibração por IA** (Gera relatório e salva em `telemetry/ai_calibration_report.json`) |
-| **`F12`** | **Exportar Telemetria da Sessão** (Salva `latest_run.json`, `impacts_latest.csv` e `session_history.jsonl`) |
-| **`Y`** | Alternar **Modo de Contato:** Contínuo Viscoelástico (~9.5--11.5ms) vs Impulso Instantâneo |
-| **`F7` / `F8`** | Diminuir / Aumentar **`squash_boost`** (Ganho de aceleração e impulso na volta por amassamento) |
-| **`F1` / `F2`** | Diminuir / Aumentar **`cor_scale`** (Impulso / Elasticidade geral do rebote) |
-| **`F3` / `F4`** | Diminuir / Aumentar **`high_speed_cor_loss`** (Perda de impulso específica em quedas altas / chutes fortes) |
-| **`F5` / `F6`** | Diminuir / Aumentar **`drag_scale`** (Arrasto do ar / Velocidade terminal na queda) |
-| **`[` / `]`** | Diminuir / Aumentar **Pressão Interna** da bola |
-| **`-` / `+`** (ou `=`) | Diminuir / Aumentar a **velocidade da simulação** em passos (`0.06x`, `0.12x`, `0.25x`, `0.5x`, `1.0x`, `2.0x`); a velocidade aparece na segunda linha do HUD |
-
-`[`, `]`, `-`, `+` e `=` são lidos pelo **caractere** que a tecla produz, e não pela posição física: funcionam em qualquer layout (inclusive ABNT2) e no teclado numérico. As letras, números e teclas de função seguem a posição física.
-| **`A` / `D`** | Orbitar câmera ao redor da bola/sala |
-| **`PgUp` / `PgDn`** | Aproximar / Afastar zoom da câmera (`1.5m` até `45m`) |
-
----
-
-## 4.1. Modos derivados da bola de futebol de campo
-
-Carrinho RC (`--carrinho`), desafio da falta (`--desafio`), cobrança de falta com chuteira (`--falta`) e laboratório biomecânico (`--biomecanica`) têm ficha própria em [`1- Bola de Futebol de Campo/Modos/`](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/1- Bola de Futebol de Campo/Modos>). Os comandos estão na tabela [Modos e comandos](#modos-e-comandos).
-
-## 5. Comparativo Físico Canônico: Campo vs Futsal vs Basquete vs Ping-Pong vs Golfe vs Tênis vs Vôlei vs Beisebol vs Super Ball vs Bola de Sorteio
+Valores de `profile.rs`; em divergência, vale o código (ADR-009).
 
 | Propriedade Física | Futebol de Campo (Size 5) | Futsal Oficial (Size 4) | Basquete Oficial (Size 7) | Tênis de Mesa / Ping-Pong (ITTF 40+) | Golfe Oficial (USGA / R&A) | Tênis de Campo (ITF Type 2) | Vôlei Indoor Oficial (FIVB Size 5) | Beisebol Oficial (MLB / NCAA / WBSC) | Super Ball Oficial (Zectron® / Polibutadieno) | Bola de Sorteio (borracha natural maciça) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -164,43 +41,78 @@ Carrinho RC (`--carrinho`), desafio da falta (`--desafio`), cobrança de falta c
 
 ---
 
-## 6. Onde Editar os Valores Definitivos no Código
+## Modos e comandos
 
-Depois de encontrar no teclado (`F1..F6`) o comportamento idêntico aos vídeos:
-- **`crates/nucleo_bolas/src/profile.rs`:** Contém as constantes e tabelas `CANONICAL_FOOTBALL`, `CANONICAL_FUTSAL`, `CANONICAL_BASKETBALL`, `CANONICAL_TABLE_TENNIS`, `CANONICAL_GOLF`, `CANONICAL_TENNIS`, `CANONICAL_VOLLEYBALL`, `CANONICAL_BASEBALL`, `CANONICAL_SUPERBALL`, `CANONICAL_LOTTERY_DRAW`, e as respectivas LUTs de COR e arrasto.
-- **`crates/nucleo_bolas/src/solver.rs`:** Contém todas as equações de aerodinâmica (`evaluate_aerodynamics`), colisão oblíqua e impulso (`resolve_oblique_impact`), contato contínuo viscoelástico (`resolve_continuous_contact`) e rolamento (`step_ground_rolling_and_sleep`).
-- **`crates/nucleo_bolas/src/interactor.rs`:** Contém as propriedades de interação de Adulto/Criança, partes do pé, raquete e taco.
-- **`crates/nucleo_bolas/src/ball_contact.rs` e `crates/nucleo_bolas/src/scene.rs`:** Contêm a lei de contato entre bolas (`PairSpring`, `tangential_spring_force`, `rolling_and_pivot_torque`) e o passo de cena com ilhas e repouso por grupo (`BallScene`). As constantes da mola tangencial ficam no topo de `ball_contact.rs`.
+São **6 modos**, todos no mesmo binário. A lista oficial de flags é a do `cargo run -- --help`. Cada
+modo tem uma ficha com como rodar, teclas, código e regras (ADR-009).
 
----
+| Modo | Comando | Bolas | Ficha |
+| :--- | :--- | :--- | :--- |
+| Sala de bolas | `cargo run` (ou `cargo run -- --futsal`, `--campo`, `--basquete`, `--ping-pong`, `--golfe`, `--tenis`, `--volei`, `--beisebol`, `--superball`, `--bola-sorteio` para abrir com essa bola) | todas, `B` alterna | [Sala de bolas](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/Modos/Sala de bolas.md>) |
+| Cobrança de falta com chuteira | `cargo run -- --falta` | futebol de campo | [Cobrança de falta](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/1- Bola de Futebol de Campo/Modos/Cobranca de falta com chuteira.md>) |
+| Desafio da falta | `cargo run -- --desafio` | futebol de campo | [Desafio da falta](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/1- Bola de Futebol de Campo/Modos/Desafio da falta.md>) |
+| Bancada do carrinho RC | `cargo run -- --carrinho` | futebol de campo | [Carrinho RC](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/1- Bola de Futebol de Campo/Modos/Bancada do carrinho RC.md>) |
+| Laboratório biomecânico | `cargo run -- --biomecanica` | futebol de campo | [Laboratório biomecânico](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/1- Bola de Futebol de Campo/Modos/Laboratorio biomecanico.md>) |
+| Globo de sorteio | `cargo run --release -- --sorteio` | bola de sorteio | [Globo de sorteio](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Modos/Globo de sorteio.md>) |
 
-## 7. Telemetria, Logs e Calibração por IA (Headless & Runtime)
+Comandos sem janela:
 
-Para que agentes de Inteligência Artificial ou scripts externos possam obter dados experimentais precisos, testar hipóteses e calibrar variáveis físicas sem intervenção humana:
+| Comando | O que faz | Ficha |
+| :--- | :--- | :--- |
+| `cargo run -- --benchmark` (ou `--calibrate`, `--headless`, `--ai-eval`), com a flag de uma bola para rodar só ela | calibração das bolas contra as normas | [Sala de bolas](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/Modos/Sala de bolas.md>) |
+| `cargo run --release -- --benchmark-globo` | CPU do globo de sorteio | [Globo de sorteio](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Modos/Globo de sorteio.md>) |
+| `cargo run --release -- --benchmark-contato` | CPU do contato entre bolas | [Globo de sorteio](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Modos/Globo de sorteio.md>) |
+| `cargo run --release -- --benchmark-sorteio` | sorteio completo: carga, mistura e capturas | [Globo de sorteio](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Modos/Globo de sorteio.md>) |
+| `cargo run -- --help` | lista as flags | — |
 
-### A) Execução Headless Instantânea (Sem Janela Gráfica)
-Ideal para IAs rodando no terminal ou em pipelines de CI:
+## Testes e build
 
 ```bash
-# Executa a suíte de 8 benchmarks físicos em ~30 ms e grava o relatório estruturado:
-cargo run -- --benchmark
-# ou: cargo run -- --calibrate / --headless / --ai-eval
+cargo test --workspace     # suíte de validação física (normas FIFA, FIBA, ITTF, USGA, ITF, FIVB)
+cargo check --workspace    # tipos
 ```
-- **Saída no Terminal:** Tabela resumida com todos os 8 critérios (Status, Medido, Alvo, Tolerância, Erro % e Sugestões de Calibração).
-- **Arquivo JSON Gerado:** `telemetry/ai_calibration_report.json` pronto para consumo de LLMs ou algoritmos de otimização (Nelder-Mead, Algoritmos Genéticos, Gradiente).
 
-### B) Logs Estruturados no Terminal (`stdout`)
-Durante a simulação interativa (`cargo run`), o motor emite eventos telemetricos em tempo real com prefixos padronizados para fácil captura via script:
-- `[AI_TELEMETRY:LAUNCH]` — Posição, velocidade, rotação (RPM) e ferramenta do lançamento.
-- `[AI_TELEMETRY:IMPACT]` — Número do quique, velocidade de chegada e retorno, COR real medido, tempo de contato contínuo em ms, amassamento máximo ($\delta_{max}$) e pico de aceleração em Gs.
-- `[AI_TELEMETRY:APEX]` — Altura máxima alcançada no rebote e distância percorrida.
-- `[AI_TELEMETRY:SLEEP]` — Distância final e tempo até parada total na grama ou concreto.
+O build vai para o `target/` da raiz (ADR-007). O `.cargo/config.toml` grava no binário o caminho do
+`libmujoco` de `vendor/` (usado pelo `--biomecanica`); ao mover o repositório, atualize esse caminho.
 
-### C) Exportação em Tempo Real no Jogo (Teclas de Atalho)
-- **`[F11]`**: Executa a suíte de calibração completa e atualiza o relatório JSON em disco.
-- **`[F12]`**: Exporta toda a telemetria gravada na sessão atual para a pasta `telemetry/`:
-  - `telemetry/latest_run.json` — Objeto estruturado com todos os parâmetros do último lançamento.
-  - `telemetry/impacts_latest.csv` — Tabela CSV pronta para plotagem no Python/Pandas com colunas: `bounce_index, t_contact_sec, v_in_ms, v_out_ms, effective_cor, contact_time_ms, max_compression_cm, peak_accel_g, is_continuous`.
-  - `telemetry/session_history.jsonl` — Histórico cumulativo em formato JSON Lines (`.jsonl`).
-- **`[X]` ou `[F10]`**: Oculta ou exibe o HUD para gravações de tela ou visualização limpa do 3D.
+## Onde fica o código
 
+- `crates/nucleo_bolas/`: a física, sem Bevy (ADR-008): perfis das bolas (`profile.rs`), solver,
+  contato entre bolas, globo e ciclo do sorteio.
+- `src/main.rs`: a sala de bolas e a escolha do modo pela linha de comando.
+- `src/falta/`, `src/desafio/`, `src/carrinho/`, `src/biomecanica/`, `src/sorteio/`: um módulo por modo.
+- `src/physics/`: o que precisa da plataforma (calibração, telemetria, MuJoCo); reexporta o núcleo.
+
+## Documentação
+
+O diagrama mostra as pastas; o [mapa da documentação](docs-mentor/referencias.md) aponta cada
+documento pela pergunta que ele responde. As regras de onde cada coisa mora estão na ADR-009
+(`docs-mentor/decisoes/2026-12-07--ADR-009--organizacao-da-documentacao-do-projeto.md`).
+
+```mermaid
+flowchart TD
+    R["README.md<br/>visão geral: bolas, modos, comandos"]
+
+    R --> D["docs/<br/>documentação do produto"]
+    R --> M["docs-mentor/<br/>processo e decisões"]
+
+    D --> S["DOC IMPLEMENTADO - SINTEZE/"]
+    S --> S1["1 - Principios Fundamentais e Arquitetura/<br/>princípios e otimização"]
+    S --> S2["2 — Sinteze Detalhada por Modalidade/<br/>uma pasta por bola + 0_Indice.md"]
+    S2 --> SB["&lt;bola&gt;/<br/>síntese, ficha técnica, alterações"]
+    SB --> SBM["&lt;bola&gt;/Modos/<br/>ficha de cada modo nascido da bola"]
+    S2 --> S2M["Modos/<br/>modo de várias bolas (sala)"]
+    S --> S3["3 - Catalogos gerais/<br/>desenho original das bolas"]
+    S --> S4["4 - Sinteze motor e formulas/<br/>fórmulas do motor"]
+
+    D --> P["Pesquisas/"]
+    P --> PE["pesquisas-estruturadas/<br/>pesquisa-bolas, pesquisa-modos,<br/>pesquisa-fisica-geral"]
+    P --> PI["pesquisas-iniciais-racunhos/<br/>rascunhos e textos de origem"]
+
+    M --> MD["decisoes/<br/>ADRs: regras do projeto"]
+    M --> MR["referencias.md<br/>mapa por pergunta"]
+    M --> MP["padroes-de-stack/ e skills/<br/>como usar cada ferramenta"]
+    M --> MT["tarefas/<br/>abertas, reserva, concluídas"]
+    M --> MRa["rascunhos/<br/>análises, planejamentos, ideias"]
+    M --> MO["requisitos/, invariantes.json,<br/>glossario.md, dividas/"]
+```

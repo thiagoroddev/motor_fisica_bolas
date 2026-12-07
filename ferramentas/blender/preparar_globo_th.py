@@ -1,4 +1,4 @@
-"""Prepara o modelo 3D modelado pelo mantenedor (th-2.7.blend) para uso com a física do modo --sorteio.
+"""Prepara o modelo 3D modelado pelo mantenedor (o .blend de ENTRADA_PADRAO) para uso com a física do modo --sorteio.
 
 Uso, sem janela:
     blender --background --factory-startup --python ferramentas/blender/preparar_globo_th.py -- \

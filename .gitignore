@@ -12,3 +12,7 @@ myo_sim_stl/
 
 # Telemetria de sessoes locais
 telemetry/performance/sala-bolas-*.jsonl
+
+# Backup local e configuracao pessoal do Obsidian (TASK-DOC-007)
+docs/arquivo-extenso-backup-nao-leia.md
+docs/.obsidian/

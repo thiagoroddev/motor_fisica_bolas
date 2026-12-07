@@ -1,6 +1,6 @@
 # Ficha Técnica e Auditoria no Código — Bola de Vôlei Indoor Oficial (FIVB Size 5)
 
-Este documento audita campo a campo a correspondência matemática e física entre as normas regulamentares da **FIVB (Fédération Internationale de Volleyball) 2025–2028**, o protocolo oficial de homologação laboratorial (*FIVB Homologation Regulations — Testing Protocol: Balls Indoor*), as pesquisas de engenharia desportiva (Hong et al. 2019/2020; Asai et al. 2010/2012; Kao et al. 1994; Schneider et al. 2019; Reiser et al. 2020) e a implementação em Rust no motor de física (`src/physics/profile.rs` e `src/physics/solver.rs`).
+Este documento audita campo a campo a correspondência matemática e física entre as normas regulamentares da **FIVB (Fédération Internationale de Volleyball) 2025–2028**, o protocolo oficial de homologação laboratorial (*FIVB Homologation Regulations — Testing Protocol: Balls Indoor*), as pesquisas de engenharia desportiva (Hong et al. 2019/2020; Asai et al. 2010/2012; Kao et al. 1994; Schneider et al. 2019; Reiser et al. 2020) e a implementação em Rust no motor de física (`crates/nucleo_bolas/src/profile.rs` e `crates/nucleo_bolas/src/solver.rs`).
 
 ---
 
@@ -199,10 +199,10 @@ Abaixo está o detalhamento matemático das equações avaliadas pelo solver fí
 
 | O que você quer alterar no Vôlei? | Variável no Código | Arquivo e Linhas | Como testar ao vivo no 3D |
 | :--- | :--- | :--- | :--- |
-| **A bola quica pouco no drop test de 1m** | Elevar o patamar de $4,43\text{ m/s}$ no LUT | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`VOLLEYBALL_COR_LUT`) | Ajuste para `0.800` |
-| **A bola amortece pouco no ataque forte** | Baixar os pontos de alta velocidade no LUT | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`VOLLEYBALL_COR_LUT`) | Ajuste pontos de 20 a 40 m/s |
-| **O saque float desvia pouco no ar** | Aumentar $F_{\text{RMS}}$ do float | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`f_rms`) | Altere de `0.65` para `0.85` |
-| **O topspin mergulha rápido demais na quadra** | Reduzir $C_{L,\max}$ do Magnus | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`cl_max`) | Altere de `0.26` para `0.22` |
-| **O tempo de contato no chão está longo** | Aumentar $k_{\text{membrane}}$ | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`k_membrane`) | Altere de `68_000.0` para `80_000.0` |
+| **A bola quica pouco no drop test de 1m** | Elevar o patamar de $4,43\text{ m/s}$ no LUT | `crates/nucleo_bolas/src/profile.rs` (`VOLLEYBALL_COR_LUT`) | Ajuste para `0.800` |
+| **A bola amortece pouco no ataque forte** | Baixar os pontos de alta velocidade no LUT | `crates/nucleo_bolas/src/profile.rs` (`VOLLEYBALL_COR_LUT`) | Ajuste pontos de 20 a 40 m/s |
+| **O saque float desvia pouco no ar** | Aumentar $F_{\text{RMS}}$ do float | `crates/nucleo_bolas/src/profile.rs` (`f_rms`) | Altere de `0.65` para `0.85` |
+| **O topspin mergulha rápido demais na quadra** | Reduzir $C_{L,\max}$ do Magnus | `crates/nucleo_bolas/src/profile.rs` (`cl_max`) | Altere de `0.26` para `0.22` |
+| **O tempo de contato no chão está longo** | Aumentar $k_{\text{membrane}}$ | `crates/nucleo_bolas/src/profile.rs` (`k_membrane`) | Altere de `68_000.0` para `80_000.0` |
 | **Alternar para o Vôlei no simulador** | Alternar índice de bola ativa | Teclas interativas | Pressione **`[B]`** ou selecione Vôlei |
 

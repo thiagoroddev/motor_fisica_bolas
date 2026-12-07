@@ -190,9 +190,11 @@ deste projeto.
 ## Onde está a documentação
 
 Comece pelo mapa `docs-mentor/referencias.md`: cada documento-chave com a pergunta que ele
-responde. Comandos de todos os modos: tabela "Modos e comandos" do `README.md`. Cada modo tem ficha
-em `docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/<bola>/Modos/`, na pasta da
-bola de onde nasce.
+responde. O diagrama das pastas está na seção "Documentação" do `README.md`, e as regras de onde cada
+coisa mora estão na ADR-009 (`docs-mentor/decisoes/2026-12-07--ADR-009--organizacao-da-documentacao-do-projeto.md`).
+O `README.md` é visão geral: bolas, modos e o comando de cada um, sem teclas. Cada modo tem ficha
+com as suas teclas em `docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/<bola>/Modos/`,
+na pasta da bola de onde nasce; a sala principal, que usa todas as bolas, em `.../Modos/Sala de bolas.md`.
 
 ## Padrões de Stack e Habilidades de Domínio
 

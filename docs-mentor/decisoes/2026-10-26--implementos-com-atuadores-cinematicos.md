@@ -28,7 +28,7 @@ A massa efetiva no impacto é a do carrinho (tecla M). O balanço de energia fec
     "titulo": "Implementos com atuador cinemático e trabalho registrado",
     "estado": "aceita",
     "regra": "Implementos do carrinho movem as juntas por atuador cinemático (limite de curso e velocidade máxima, sem ceder ao impacto); a reação vai para o corpo do carrinho e todo impacto registra o trabalho do atuador.",
-    "alcance": "src/physics/implements.rs e o contato com corpos do solver",
+    "alcance": "crates/nucleo_bolas/src/implements.rs e o contato com corpos do solver",
     "excecoes": ["Membros que precisam amortecer o impacto (perna do épico do chute) usam juntas dinâmicas em decisão própria."],
     "substitui": []
   }

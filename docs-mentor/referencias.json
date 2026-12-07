@@ -3,7 +3,7 @@
     "id": "MAPA-README",
     "onde": "README.md",
     "sistema": "mapa-da-documentacao",
-    "pergunta": "Quais sao os comandos de todos os modos e as teclas da sala principal?",
+    "pergunta": "Quais e quantas bolas e modos existem, e qual o comando para rodar cada um?",
     "registrado_em": "06/12/26"
   },
   {
@@ -50,7 +50,7 @@
   },
   {
     "id": "MAPA-CATALOGO-BOLAS",
-    "onde": "docs/DOC IMPLEMENTADO - SINTEZE/3 - Catalogos gerais/Catálogo Canônico das 11 Bolas em Rust (`BALL_PROFILES`).md",
+    "onde": "crates/nucleo_bolas/src/profile.rs",
     "sistema": "mapa-da-documentacao",
     "pergunta": "Quais sao os parametros canonicos de cada bola no codigo?",
     "registrado_em": "06/12/26"
@@ -68,5 +68,21 @@
     "sistema": "mapa-da-documentacao",
     "pergunta": "Que pesquisas existem sobre as interacoes fisicas de cada modo de jogo?",
     "registrado_em": "06/12/26"
+  },
+  {
+    "id": "MAPA-MODO-SALA",
+    "onde": "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/Modos/Sala de bolas.md",
+    "sistema": "mapa-da-documentacao",
+    "titulo": null,
+    "pergunta": "Quais sao as teclas da sala principal, como calibrar as bolas nela e onde gravar os valores no codigo?",
+    "registrado_em": "07/12/26"
+  },
+  {
+    "id": "MAPA-ESTRUTURA-DOCS",
+    "onde": "README.md",
+    "sistema": "mapa-da-documentacao",
+    "titulo": null,
+    "pergunta": "Como a documentacao esta organizada em pastas e onde mora cada tipo de documento?",
+    "registrado_em": "07/12/26"
   }
 ]

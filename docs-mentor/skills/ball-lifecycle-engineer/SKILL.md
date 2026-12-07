@@ -43,7 +43,7 @@ Implemente e refine a física diretamente no motor:
 > Ela documenta com exatidão as 9 a 10 fórmulas (todas as comuns e as peculiares da bola), valores numéricos reais extraídos do código e o guia rápido de ajuste.
 
 ### Passo 4 — Modo de Jogo Nascido da Bola (Ficha em `Modos/`)
-Todo modo com flag própria que usa a bola (`--falta`, `--sorteio`…) ganha uma ficha em `<N> - Bola de <Nome>/Modos/<Modo>.md`, escrita a partir do código, e uma linha na tabela "Modos e comandos" do `README.md` e no `0_Indice.md`. A ficha guarda só o que poupa leitura de código:
+Todo modo com flag própria que usa a bola (`--falta`, `--sorteio`…) ganha uma ficha em `<N> - Bola de <Nome>/Modos/<Modo>.md`, escrita a partir do código, e uma linha na tabela "Modos e comandos" do `README.md` e no `0_Indice.md`. Modo que usa várias bolas (como a sala principal) fica em `2 — Sinteze Detalhada por Modalidade/Modos/`. As teclas do modo vivem só na ficha, nunca no `README.md`, que é visão geral (ADR-009, `docs-mentor/decisoes/2026-12-07--ADR-009--organizacao-da-documentacao-do-projeto.md`). A ficha guarda só o que poupa leitura de código:
 - cabeçalho com a bola de origem (`CANONICAL_*`), as pastas do código e as tarefas;
 - **Como rodar** (comando exato, conferido no `--help`) e pré-requisitos;
 - **O que é**, em poucas linhas;

@@ -3,7 +3,7 @@
   "copias": {
     "ball-lifecycle-engineer": {
       "fonte": "docs-mentor/skills/ball-lifecycle-engineer",
-      "hash": "79c839a1b71597e2acfe2f12832a19515fd62557817b459a16109285e8b3e936"
+      "hash": "09ae6ddaeae26273cc640f7cb9516dfffd15b78de32e15bb9bc3ff3123fd7d3c"
     },
     "bevy-articulated-mechanics": {
       "fonte": "docs-mentor/skills/bevy-articulated-mechanics",
@@ -19,7 +19,7 @@
     },
     "consistencia-do-projeto": {
       "fonte": "docs-mentor/skills/consistencia-do-projeto",
-      "hash": "df60739e7172248247af2712cfab0c351ec7a32377f23f0387325596846d443b"
+      "hash": "606df52ecf17219ee380a4ace7181945435a6131fce1db786ff9ec3822680f1c"
     },
     "contratos-de-api": {
       "fonte": ".mentor/skills/contratos-de-api",

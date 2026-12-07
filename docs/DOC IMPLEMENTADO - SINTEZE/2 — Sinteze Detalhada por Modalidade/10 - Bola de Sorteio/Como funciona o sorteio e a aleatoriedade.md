@@ -9,12 +9,12 @@
 Ao contrário de jogos tradicionais que sorteiam 6 números com um gerador aleatório e depois apenas animam bolas falsas até o resultado pré-escolhido, o modo `--sorteio` simula fisicamente todas as **60 bolas** em um globo Stresa real:
 
 - **Integração contínua em `f64`:** passo fixo de **`240 Hz` com `4` subpassos** (`960 Hz` efetivos, com micro-passos adaptativos nas ilhas de contato conforme `DIR-ADR-005-01` e `DIR-ADR-006-01`).
-- **Fronteiras analíticas reais (`src/physics/globe.rs`):** câmara esférica/cilíndrica, 10 tubos de carga, travas, roda traseira de 4 pás, agitador frontal de 3 hastes em sentido oposto, furo inferior, catraca rotativa, calha frontal em V, pino-trava retrátil (`Ø 4,34 mm × 25,24 mm`, topo 22,5 mm acima da base da bola, `TASK-BG-004`) e caixa coletora zig-zag.
+- **Fronteiras analíticas reais (`crates/nucleo_bolas/src/globe.rs`):** câmara esférica/cilíndrica, 10 tubos de carga, travas, roda traseira de 4 pás, agitador frontal de 3 hastes em sentido oposto, furo inferior, catraca rotativa, calha frontal em V, pino-trava retrátil (`Ø 4,34 mm × 25,24 mm`, topo 22,5 mm acima da base da bola, `TASK-BG-004`) e caixa coletora zig-zag.
 - **Zero escolha artificial:** a bola sorteada é literalmente **a bola física que conseguiu entrar pelo furo inferior e assentar no bolso da catraca** durante a janela de captura.
 
 ---
 
-## 2. Máquina de Estados do Ciclo (`src/physics/sorteio.rs`)
+## 2. Máquina de Estados do Ciclo (`crates/nucleo_bolas/src/sorteio.rs`)
 
 O `CicloSorteio` é uma máquina de estados **100% determinística e sem aleatoriedade**. A cada subpasso, ele lê sensores físicos do globo (`Globe::entradas()`) e devolve comandos mecânicos (`Comandos`: travas, rotores, catraca e pino-trava).
 
@@ -31,7 +31,7 @@ flowchart LR
     H --> I["Finished (sorteio concluído)"]
 ```
 
-### Sensores físicos lidos em `Globe::entradas()` (`src/physics/globe.rs`)
+### Sensores físicos lidos em `Globe::entradas()` (`crates/nucleo_bolas/src/globe.rs`)
 - **`bola_no_bolso`**: detecta qual bola (`0..59`) está fisicamente dentro do bolso da catraca rotativa (`≤ 32 mm` do centro do bolso e abaixo do fundo da câmara).
 - **`bola_no_suporte`**: detecta a bola apoiada contra o pino-trava na ponta da calha frontal (onde fica em exposição na `CAM 2` / TV frontal).
 - **`comporta_livre`**: garante que o pino-trava só suba novamente depois que a bola atravessou completamente para a caixa zig-zag.
@@ -45,7 +45,7 @@ flowchart LR
 
 Se todos os globos têm exatamente a mesma geometria, o mesmo peso das bolas e a mesma velocidade dos rotores, **por que os resultados mudam?**
 
-A resposta está em `posicoes_nos_tubos()` (`src/physics/globe.rs`):
+A resposta está em `posicoes_nos_tubos()` (`crates/nucleo_bolas/src/globe.rs`):
 
 1. No instante `t = 0`, as 60 bolas são carregadas nos 10 tubos superiores (6 bolas por tubo, agrupadas pelo dígito final `0..9`).
 2. Cada globo recebe uma **`semente: u64`**, que alimenta um gerador determinístico **Xorshift64** (`Gerador`).
@@ -100,7 +100,7 @@ A estrutura `AuditoriaAleatoriedade` acompanha os sorteios em andamento e conclu
   - **Sortear cidade brasileira**, também por `[Shift+L]`.
   - Enquanto o campo de busca tem o foco, os atalhos do jogo e a câmera por teclado ficam desligados; `Esc` fecha o painel.
 
-### O que muda na física da bola (`src/physics/ambiente.rs`)
+### O que muda na física da bola (`crates/nucleo_bolas/src/ambiente.rs`)
 No modo padrão `Ambiente Real`, o globo recebe:
 
 | Variável | Efeito no solver |

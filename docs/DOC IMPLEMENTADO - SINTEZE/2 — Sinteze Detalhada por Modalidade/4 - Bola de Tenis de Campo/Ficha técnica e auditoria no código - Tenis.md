@@ -1,6 +1,6 @@
 # Ficha Técnica e Auditoria no Código — Bola de Tênis de Campo Oficial (ITF Type 2 Pressurizada)
 
-Este documento audita campo a campo a correspondência matemática e física entre as normas regulamentares da **ITF (International Tennis Federation) 2026**, os ensaios laboratoriais e publicações de engenharia (Rod Cross 1999/2019; Brody 2005; Goodwill & Haake 2004; Djamovski et al. 2012; Patente Wilson US10918913B2) e a implementação em Rust no motor de física (`src/physics/profile.rs` e `src/physics/solver.rs`).
+Este documento audita campo a campo a correspondência matemática e física entre as normas regulamentares da **ITF (International Tennis Federation) 2026**, os ensaios laboratoriais e publicações de engenharia (Rod Cross 1999/2019; Brody 2005; Goodwill & Haake 2004; Djamovski et al. 2012; Patente Wilson US10918913B2) e a implementação em Rust no motor de física (`crates/nucleo_bolas/src/profile.rs` e `crates/nucleo_bolas/src/solver.rs`).
 
 ---
 
@@ -178,9 +178,9 @@ Abaixo está o detalhamento matemático das equações avaliadas pelo solver fí
 
 | O que você quer alterar no Tênis? | Variável no Código | Arquivo e Linhas | Como testar ao vivo no 3D |
 | :--- | :--- | :--- | :--- |
-| **A bola quica fora da norma ITF (1,35–1,47m de 2,54m)** | Ajustar o ponto de $7,06\text{ m/s}$ no LUT | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`TENNIS_COR_LUT`) | Ajuste para `0.680` |
-| **A bola freia pouco no ar em golpes rápidos** | Aumentar os valores da tabela de arrasto | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`TENNIS_CD_LUT`) | Elevar para `0.62..0.65` |
-| **O topspin mergulha rápido demais na quadra** | Reduzir $C_{L,\max}$ do Magnus | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`cl_max`) | Reduzir de `0.28` para `0.24` |
-| **O tempo de choque na raquete está longo** | Aumentar $k_{\text{membrane}}$ | `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`) (`k_membrane`) | Altere de `62_000.0` para `75_000.0` |
+| **A bola quica fora da norma ITF (1,35–1,47m de 2,54m)** | Ajustar o ponto de $7,06\text{ m/s}$ no LUT | `crates/nucleo_bolas/src/profile.rs` (`TENNIS_COR_LUT`) | Ajuste para `0.680` |
+| **A bola freia pouco no ar em golpes rápidos** | Aumentar os valores da tabela de arrasto | `crates/nucleo_bolas/src/profile.rs` (`TENNIS_CD_LUT`) | Elevar para `0.62..0.65` |
+| **O topspin mergulha rápido demais na quadra** | Reduzir $C_{L,\max}$ do Magnus | `crates/nucleo_bolas/src/profile.rs` (`cl_max`) | Reduzir de `0.28` para `0.24` |
+| **O tempo de choque na raquete está longo** | Aumentar $k_{\text{membrane}}$ | `crates/nucleo_bolas/src/profile.rs` (`k_membrane`) | Altere de `62_000.0` para `75_000.0` |
 | **Alternar para o Tênis no simulador** | Alternar índice de bola ativa | Teclas interativas | Pressione **`[B]`** ou selecione Tênis |
 

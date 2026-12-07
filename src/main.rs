@@ -381,6 +381,9 @@ fn main() {
         println!("  --benchmark-globo");
         println!("      Mede a CPU do globo de sorteio: 60 bolas, rotores girando, 30 s no passo real do modo.");
         println!("      Salva telemetry/benchmark_globo.json (rode com --release).");
+        println!("  --benchmark-sorteio");
+        println!("      Roda o sorteio completo sem janela: carga pelos tubos, mistura e capturas.");
+        println!("      Salva telemetry/benchmark_sorteio.json (rode com --release).");
         println!("  --sorteio");
         println!("      Abre o globo de sorteio (Stresa): espaco inicia a carga e o ciclo do sorteio.");
         println!("  --campo, --futsal, --basquete, --ping-pong, --golfe, --tenis, --volei, --beisebol, --superball, --bola-sorteio");

@@ -1,24 +1,26 @@
  Parte IV — Motor de Física Unificado (`BallPhysicsEngine`): Arquitetura Bevy ECS, Solvers, Otimizações e Shaders em Rust
 
-Integrando as diretrizes dos quatro documentos arquiteturais da raiz do projeto (`docs/otimizacao_calculos.md`, `docs/otimizacao_texturas.md`, `docs/mecanicas_impacto_e_ambiente.md` e `docs/guia_referencias_algoritmos.md`) com as **11 bolas canônicas** definidas na Parte III, abaixo está o **código Rust completo e unificado do Motor de Física**.
+> **Status: desenho original (out/2026), anterior ao código.** O código é a fonte: a física em `crates/nucleo_bolas/src/` (ADR-008) e as bolas em `ALL_BALL_PROFILES` (`crates/nucleo_bolas/src/profile.rs`) (ADR-009).
+
+Integrando as diretrizes dos quatro documentos arquiteturais de `1 - Principios Fundamentais e Arquitetura/` (`docs/DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura/otimizacao_calculos.md`, `docs/DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura/otimizacao_texturas.md`, `docs/DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura/mecanicas_impacto_e_ambiente.md` e `docs/DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura/guia_referencias_algoritmos.md`) com as **11 bolas canônicas** definidas na Parte III, abaixo está o **código Rust completo e unificado do Motor de Física**.
 
 ## 1. Síntese das Diretrizes de Otimização e Arquitetura Incorporadas
 
-1. **Precisão Dupla (`f64` / `DVec3` / `DQuat`) na Física vs. Precisão Simples (`f32` / `Vec3` / `Quat`) na GPU (`docs/otimizacao_calculos.md`):**
+1. **Precisão Dupla (`f64` / `DVec3` / `DQuat`) na Física vs. Precisão Simples (`f32` / `Vec3` / `Quat`) na GPU (`docs/DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura/otimizacao_calculos.md`):**
    - Sub-passos de alta frequência ($\Delta t \sim 30\,\mu\text{s}$ a $1\text{ ms}$) acumulam erro numérico severo em `f32`. Toda a cinemática interna (`BallKinematics`) roda em `f64` (`DVec3`, `DQuat`).
    - A física roda exclusivamente no schedule `FixedUpdate` do Bevy, guardando `prev_pos` e `prev_rot`. No schedule visual `Update`, o `Transform` (`f32`) é interpolado suavemente via `time_fixed.overstep_fraction()`, eliminando *micro-stuttering* em monitores de $60\text{ Hz}$, $144\text{ Hz}$ ou $240\text{ Hz}$.
-2. **Separação *Hot vs. Cold Components* e Zero Alocação no *Hot Loop* (`docs/otimizacao_calculos.md`):**
+2. **Separação *Hot vs. Cold Components* e Zero Alocação no *Hot Loop* (`docs/DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura/otimizacao_calculos.md`):**
    - **Hot Component (`BallKinematics`):** Posição, velocidade linear, orientação, velocidade angular e histórico do passo anterior ($112\text{ bytes}$ alinhados para a *cache line* L1/L2 da CPU, permitindo `par_iter_mut()` massivo em voo livre).
    - **Cold Component (`BallProfileHandle` + `BallCondition`):** Referência estática ao `BallProfile` canônico e variáveis de estado lento (pressão interna, temperatura, umidade, amassado plástico e gerador OU de esteira).
    - **Buffers Reutilizáveis (`PhysicsWorkspace`):** `Vec`s pré-alocados no `Resource` com `.clear()` a cada frame (zero chamadas ao alocador do SO durante o jogo).
-3. **CCD Analítico (*Time of Impact* Exato $t^*$) + *Spatial Hash Grid* $O(1)$ (`docs/otimizacao_calculos.md`):**
+3. **CCD Analítico (*Time of Impact* Exato $t^*$) + *Spatial Hash Grid* $O(1)$ (`docs/DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura/otimizacao_calculos.md`):**
    - Bolas em voo livre integram em passo macro ($\Delta t_{\text{base}} = 1\text{ ms}$).
    - Antes de mover a bola, o solver calcula analiticamente o instante exato de impacto $t^* \in [0, \Delta t]$ contra os planos da sala ($3 \times 3 \times 3\text{ m}$) e contra outras bolas na vizinhança de $3 \times 3 \times 3$ células do *Spatial Hash Grid* (tamanho de célula $0,25\text{ m} \ge D_{\max}$ da bola de basquete).
    - Se uma colisão ocorre em $t^*$, a bola avança exatamente até $t^*$, resolve o impulso normal/tangencial/excêntrico e integra o tempo restante $\Delta t - t^*$ sem jamais atravessar paredes ou pisos (*zero tunneling*, mesmo para Golfe a $90\text{ m/s}$ ou Ping-Pong a $35\text{ m/s}$).
-4. **Deformação Visual via *Vertex Shader* e Texturas Procedurais Sem Costura UV (`docs/otimizacao_texturas.md`):**
+4. **Deformação Visual via *Vertex Shader* e Texturas Procedurais Sem Costura UV (`docs/DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura/otimizacao_texturas.md`):**
    - A malha 3D na CPU **nunca é mutada**. O solver físico calcula a compressão máxima $\delta$ (via `DeformationModel`) e exporta até **4 planos de contato simultâneos** `[Vec4; 4]` por bola no formato `(nx, ny, nz, h = R - delta)` para o *Vertex Shader* (`BallGpuDeformation`), mantendo *instancing* de 100% das bolas com uma única *Icosphere* compartilhada.
    - No *Fragment Shader*, os gomos/costuras/dimples são avaliados a partir do vetor unitário no espaço do objeto (`let p = normalize(in.local_position)`), garantindo que a rotação física (`Transform.rotation`) gire visualmente os gomos da bola com **zero distorção polar de UV**.
-5. **Biomecânica de Chute/Golpe Articulado e Torque Excêntrico $\vec{b} \times \vec{F}_n$ (`docs/mecanicas_impacto_e_ambiente.md`):**
+5. **Biomecânica de Chute/Golpe Articulado e Torque Excêntrico $\vec{b} \times \vec{F}_n$ (`docs/DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura/mecanicas_impacto_e_ambiente.md`):**
    - O solver de impacto unifica colisões com superfícies estáticas, colisões bola-bola e golpes de membros articulados (`ArticulatedStriker`: peito do pé, bico, calcanhar, canela, coxa, mão/raquete/taco).
    - Implementa a **massa efetiva reduzida** $m_{\text{eff}} = \frac{M_{\text{striker}} m_{\text{bola}}}{M_{\text{striker}} + m_{\text{bola}}}$, a modulação do COR pela **rigidez do tornozelo** ($k_{\text{ankle}} \in [0, 1]$) e o **braço de alavanca excêntrico** $\vec{b} = \vec{p}_{\text{contato}} - \vec{c}_{\text{bola}}$, gerando tanto o torque tangencial de "escovada" ($\vec{b} \times \vec{J}_t$) quanto o torque normal de batida fora de centro ($\vec{b} \times \vec{J}_n$, essencial para *trivelas* e batidas *off-center*).
 
@@ -307,7 +309,7 @@ impl BallCondition {
 }
 
 /// GPU COMPONENT (f32): Enviado ao Vertex Shader via Uniform/Storage Buffer para amassamento visual.
-/// Conforme `docs/otimizacao_texturas.md`, suporta até 4 planos simultâneos:
+/// Conforme `docs/DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura/otimizacao_texturas.md`, suporta até 4 planos simultâneos:
 /// Cada plano é `[nx, ny, nz, h]`, onde `h = R - delta_atual`.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct BallGpuDeformation {
@@ -366,7 +368,7 @@ impl BallGpuDeformation {
 // 3. AMBIENTE ATMOSFÉRICO, VENTO E CATÁLOGO DE SUPERFÍCIES
 // ============================================================================
 
-/// Recurso global de atmosfera e vento (`docs/mecanicas_impacto_e_ambiente.md`)
+/// Recurso global de atmosfera e vento (`docs/DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura/mecanicas_impacto_e_ambiente.md`)
 #[derive(Debug, Clone, Copy)]
 pub struct FluidEnvironment {
     /// Densidade do ar (kg/m³) - padrão nível do mar 20°C = 1.204 kg/m³
@@ -1040,7 +1042,7 @@ pub fn evaluate_structural_deformation(
 // ============================================================================
 
 /// Representa um golpeador articulado (pé, canela, coxa, mão, raquete ou taco)
-/// conforme `docs/mecanicas_impacto_e_ambiente.md`.
+/// conforme `docs/DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura/mecanicas_impacto_e_ambiente.md`.
 #[derive(Debug, Clone, Copy)]
 pub struct ArticulatedStriker {
     /// Ponto exato de impacto na superfície da bola no espaço do mundo (`p`)
@@ -1219,7 +1221,7 @@ pub fn apply_articulated_strike(
 // ============================================================================
 
 /// Calcula o Time of Impact (TOI) analítico `t* in [0, dt]` entre uma esfera em movimento e um plano.
-/// Equação exata de `docs/otimizacao_calculos.md`:
+/// Equação exata de `docs/DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura/otimizacao_calculos.md`:
 /// `t* = (R - (n . x - d)) / (n . v)`
 #[inline]
 pub fn analytical_toi_sphere_plane(
@@ -1295,7 +1297,7 @@ pub fn analytical_toi_sphere_sphere(
     }
 }
 
-/// Spatial Hash Grid 3D uniforme com zero alocação por frame (`docs/otimizacao_calculos.md`).
+/// Spatial Hash Grid 3D uniforme com zero alocação por frame (`docs/DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura/otimizacao_calculos.md`).
 /// Tamanho de célula padrão `0.25m >= D_max` (Basquete = 0.2426m).
 pub struct SpatialHashGrid {
     pub inv_cell_size: f64,
@@ -1670,7 +1672,7 @@ pub fn resolve_ball_ball_collision(
 }
 
 /// Interpola a posição e orientação de `f64` (`FixedUpdate`) para `f32` (`Update` / Render)
-/// usando `overstep_fraction` (`alpha in [0.0, 1.0]`), conforme `docs/otimizacao_calculos.md`.
+/// usando `overstep_fraction` (`alpha in [0.0, 1.0]`), conforme `docs/DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura/otimizacao_calculos.md`.
 #[inline]
 pub fn interpolate_render_transform(
     kin: &BallKinematics,
@@ -1702,7 +1704,7 @@ pub fn interpolate_render_transform(
 
 ## 3. Shader WGSL Unificado de Deformação nos Vértices e Texturas Procedurais Sem UV (`ball_shader.wgsl`)
 
-Seguindo exatamente `docs/otimizacao_texturas.md`, o shader abaixo consome os `contact_planes` gerados por `BallGpuDeformation` para achatar a bola em até 4 direções simultâneas no **Vertex Shader** (mantendo 100% de *GPU Instancing*) e desenha os padrões no **Fragment Shader** usando apenas o vetor unitário local $\hat{p} = \text{normalize}(P_{\text{local}})$:
+Seguindo exatamente `docs/DOC IMPLEMENTADO - SINTEZE/1 - Principios Fundamentais e Arquitetura/otimizacao_texturas.md`, o shader abaixo consome os `contact_planes` gerados por `BallGpuDeformation` para achatar a bola em até 4 direções simultâneas no **Vertex Shader** (mantendo 100% de *GPU Instancing*) e desenha os padrões no **Fragment Shader** usando apenas o vetor unitário local $\hat{p} = \text{normalize}(P_{\text{local}})$:
 
 ```wgsl
 // ============================================================================

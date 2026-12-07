@@ -42,9 +42,9 @@ Este documento serve como mapa de auditoria e referência rápida do motor de f�
 
 O motor adota o padrão de sub-passos em **tempo fixo** (`FixedUpdate` a 240 Hz subdividido internamente em micro-passos de $\Delta t = 1\text{ ms}$). Toda a física roda em **dupla precisão** (`f64`), evitando acúmulo de erro numérico, enquanto o render na GPU usa precisão simples (`f32`) interpolada via `overstep_fraction()`.
 
-* **Arquivo de dados/perfis:** `src/physics/profile.rs` (`crates/nucleo_bolas/src/profile.rs`)
-* **Arquivo do solver e equações:** `src/physics/solver.rs` (`crates/nucleo_bolas/src/solver.rs`)
-* **Arquivo de interação/chute/lançamento:** `src/physics/interactor.rs` (`crates/nucleo_bolas/src/interactor.rs`)
+* **Arquivo de dados/perfis:** `crates/nucleo_bolas/src/profile.rs`
+* **Arquivo do solver e equações:** `crates/nucleo_bolas/src/solver.rs`
+* **Arquivo de interação/chute/lançamento:** `crates/nucleo_bolas/src/interactor.rs`
 * **Arquivo da aplicação 3D / Bevy:** `src/main.rs`
 
 ---
@@ -59,7 +59,7 @@ As 15 formulações abaixo são executadas obrigatoriamente para qualquer esfera
 * **Fórmula Matemática:**
   $$\vec{v}_{t+\Delta t} = \vec{v}_t + \frac{\sum \vec{F}_t}{m} \Delta t$$
   $$\vec{x}_{t+\Delta t} = \vec{x}_t + \vec{v}_{t+\Delta t} \Delta t$$
-* **Nome no Código:** `step_single_ball` (em `src/physics/solver.rs` (`crates/nucleo_bolas/src/solver.rs`))
+* **Nome no Código:** `step_single_ball` (em `crates/nucleo_bolas/src/solver.rs`)
 * **Classificação:** **Completa** (Semi-Implícita / Symplectic Euler de 1ª ordem para sistemas conservativos/hamiltonianos).
 * **Observação:** O uso de Euler semi-implícito com sub-passo de $\Delta t \le 1\text{ ms}$ preserva estabilidade orbital e energia melhor que Euler explícito padrão sem o custo computacional de Runge-Kutta 4.
 
@@ -69,7 +69,7 @@ As 15 formulações abaixo são executadas obrigatoriamente para qualquer esfera
 * **Fórmula Matemática:**
   $$\vec{\omega}_{t+\Delta t} = \vec{\omega}_t + \frac{\sum \vec{\tau}_t}{I} \Delta t$$
   $$\Delta q = \left[ \frac{\vec{\omega}}{\|\vec{\omega}\|} \sin\left(\frac{\|\vec{\omega}\|\Delta t}{2}\right),\, \cos\left(\frac{\|\vec{\omega}\|\Delta t}{2}\right) \right], \quad q_{t+\Delta t} = \text{normalize}(\Delta q \otimes q_t)$$
-* **Nome no Código:** `DQuat::integrate_angular_velocity` (em `src/physics/math.rs` (`crates/nucleo_bolas/src/math.rs`))
+* **Nome no Código:** `DQuat::integrate_angular_velocity` (em `crates/nucleo_bolas/src/math.rs`)
 * **Classificação:** **Completa** (Exata para quatérnions unitários, imune a *Gimbal Lock*).
 
 ---
@@ -77,7 +77,7 @@ As 15 formulações abaixo são executadas obrigatoriamente para qualquer esfera
 ### U3. Força Gravitacional
 * **Fórmula Matemática:**
   $$\vec{F}_g = m \vec{g}, \quad \vec{g} = (0,\, -9.80665,\, 0)\text{ m/s}^2$$
-* **Nome no Código:** `env.gravity * profile.mass` (em `src/physics/solver.rs` (`crates/nucleo_bolas/src/solver.rs`))
+* **Nome no Código:** `env.gravity * profile.mass` (em `crates/nucleo_bolas/src/solver.rs`)
 * **Classificação:** **Completa**.
 
 ---
@@ -86,7 +86,7 @@ As 15 formulações abaixo são executadas obrigatoriamente para qualquer esfera
 * **Fórmula Matemática:**
   $$\vec{v}_{\text{vento}}(y) = \vec{v}_{\text{topo}} \cdot \left[\min\left(1,\, \max\left(0.05,\, \frac{y}{h_{\text{ref}}}\right)\right)\right]^\alpha$$
   $$\vec{v}_{\text{rel}} = \vec{v}_{\text{bola}} - \vec{v}_{\text{vento}}(y)$$
-* **Nome no Código:** `FluidEnvironment::wind_at_height` (em `src/physics/solver.rs` (`crates/nucleo_bolas/src/solver.rs`))
+* **Nome no Código:** `FluidEnvironment::wind_at_height` (em `crates/nucleo_bolas/src/solver.rs`)
 * **Classificação:** **Completa** (Perfil exponencial de Hellmann / Camada Limite Atmosférica da ABNT/WMO com $\alpha = 0,20$, $h_{\text{ref}} = 10\text{ m}$).
 
 ---
@@ -94,7 +94,7 @@ As 15 formulações abaixo são executadas obrigatoriamente para qualquer esfera
 ### U5. Número de Reynolds
 * **Fórmula Matemática:**
   $$Re = \frac{\rho_{\text{ar}} \|\vec{v}_{\text{rel}}\| (2 R)}{\mu_{\text{ar}}}$$
-* **Nome no Código:** Variável local `reynolds` em `evaluate_aerodynamics` (em `src/physics/solver.rs` (`crates/nucleo_bolas/src/solver.rs`))
+* **Nome no Código:** Variável local `reynolds` em `evaluate_aerodynamics` (em `crates/nucleo_bolas/src/solver.rs`)
 * **Classificação:** **Completa** ($\rho_{\text{ar}} = 1,204\text{ kg/m}^3$, $\mu = 1,81 \times 10^{-5}\text{ Pa}\cdot\text{s}$).
 
 ---
@@ -102,7 +102,7 @@ As 15 formulações abaixo são executadas obrigatoriamente para qualquer esfera
 ### U6. Força de Arrasto Aerodinâmico Geral
 * **Fórmula Matemática:**
   $$q_{\text{din}} = \frac{1}{2} \rho_{\text{ar}} \|\vec{v}_{\text{rel}}\|^2 A, \quad \vec{F}_{\text{drag}} = - q_{\text{din}} C_D \frac{\vec{v}_{\text{rel}}}{\|\vec{v}_{\text{rel}}\|}$$
-* **Nome no Código:** `drag_force` em `evaluate_aerodynamics` (em `src/physics/solver.rs` (`crates/nucleo_bolas/src/solver.rs`))
+* **Nome no Código:** `drag_force` em `evaluate_aerodynamics` (em `crates/nucleo_bolas/src/solver.rs`)
 * **Classificação:** **Completa** (a determinação de $C_D$ varia por bola conforme Bloco II).
 
 ---
@@ -111,7 +111,7 @@ As 15 formulações abaixo são executadas obrigatoriamente para qualquer esfera
 * **Fórmula Matemática:**
   $$\vec{\omega}_{\parallel} = (\vec{\omega} \cdot \hat{v}_{\text{rel}}) \hat{v}_{\text{rel}}, \quad \vec{\omega}_{\perp} = \vec{\omega} - \vec{\omega}_{\parallel}$$
   $$S_{p,\perp} = \frac{\|\vec{\omega}_{\perp}\| R}{\|\vec{v}_{\text{rel}}\|}, \quad \vec{F}_{\text{Magnus}} = q_{\text{din}} C_L \frac{\vec{\omega}_{\perp} \times \vec{v}_{\text{rel}}}{\|\vec{\omega}_{\perp} \times \vec{v}_{\text{rel}}\|}$$
-* **Nome no Código:** `magnus_force` em `evaluate_aerodynamics` (em `src/physics/solver.rs` (`crates/nucleo_bolas/src/solver.rs`))
+* **Nome no Código:** `magnus_force` em `evaluate_aerodynamics` (em `crates/nucleo_bolas/src/solver.rs`)
 * **Classificação:** **Completa**.
 * **Observação:** Isola a rotação axial de rifle/giroscópio ($\vec{\omega}_{\parallel}$), que não desvia a trajetória, garantindo que apenas a rotação perpendicular ($\vec{\omega}_{\perp}$) gere força lateral.
 
@@ -120,7 +120,7 @@ As 15 formulações abaixo são executadas obrigatoriamente para qualquer esfera
 ### U8. CCD Analítico Esfera-Plano (Time of Impact)
 * **Fórmula Matemática:**
   $$t^* = - \frac{(\hat{n} \cdot \vec{x}_t - d) - R}{\hat{n} \cdot \vec{v}_{\text{pred}}}, \quad \text{se } \hat{n} \cdot \vec{v}_{\text{pred}} < 0 \text{ e } t^* \in [0, \Delta t]$$
-* **Nome no Código:** `analytical_toi_sphere_plane` (em `src/physics/solver.rs` (`crates/nucleo_bolas/src/solver.rs`))
+* **Nome no Código:** `analytical_toi_sphere_plane` (em `crates/nucleo_bolas/src/solver.rs`)
 * **Classificação:** **Completa** (Solução analítica contínua exata para planos fixos, eliminando 100% de *tunneling* mesmo a $100\text{ m/s}$).
 
 ---
@@ -130,7 +130,7 @@ As 15 formulações abaixo são executadas obrigatoriamente para qualquer esfera
   $$v_{n,\text{aprox}} = -(\vec{v}_{\text{contato}} - \vec{v}_{\text{obstaculo}}) \cdot \hat{n}$$
   $$m_{\text{eff},n} = \left( \frac{1}{m_{\text{bola}}} + \frac{1}{M_{\text{outro}}} + \frac{\|\vec{b} \times \hat{n}\|^2}{I} \right)^{-1}$$
   $$J_n = (1 + e_{\text{efetivo}}) v_{n,\text{aprox}} m_{\text{eff},n}, \quad \vec{J}_n = J_n \hat{n}$$
-* **Nome no Código:** Variáveis `j_n_mag`, `j_n_vec` em `resolve_oblique_impact` (em `src/physics/solver.rs` (`crates/nucleo_bolas/src/solver.rs`))
+* **Nome no Código:** Variáveis `j_n_mag`, `j_n_vec` em `resolve_oblique_impact` (em `crates/nucleo_bolas/src/solver.rs`)
 * **Classificação:** **Completa** (Mecânica clássica de contato com acoplamento inercial generalizado de Whittaker/Kane).
 
 ---
@@ -139,7 +139,7 @@ As 15 formulações abaixo são executadas obrigatoriamente para qualquer esfera
 * **Fórmula Matemática:**
   $$\vec{b} = \vec{p}_{\text{contato}} - \vec{c}_{\text{bola}}$$
   $$\Delta \vec{\omega}_{\text{normal}} = \frac{\vec{b} \times \vec{J}_n}{I}$$
-* **Nome no Código:** `angular_impulse = lever_arm_b.cross(total_impulse)` em `resolve_oblique_impact` (em `src/physics/solver.rs` (`crates/nucleo_bolas/src/solver.rs`))
+* **Nome no Código:** `angular_impulse = lever_arm_b.cross(total_impulse)` em `resolve_oblique_impact` (em `crates/nucleo_bolas/src/solver.rs`)
 * **Classificação:** **Completa**.
 * **Observação:** Em chutes/batidas fora de centro (ex: trivela), o ponto de impacto $\vec{p}$ gera um braço $\vec{b}$ que não é colinear com $\hat{n}$, produzindo torque normal elevadíssimo mesmo com atrito zero.
 
@@ -151,7 +151,7 @@ As 15 formulações abaixo são executadas obrigatoriamente para qualquer esfera
   $$m_{\text{eff},t} = \left( \frac{1}{m_{\text{bola}}} + \frac{1}{M_{\text{outro}}} + \frac{\|\vec{b} \times \hat{t}\|^2}{I} \right)^{-1}$$
   $$J_{t,\text{stick}} = (1 + e_t) \|\vec{v}_{\text{rel},t}\| m_{\text{eff},t}, \quad J_{t,\text{max}} = \mu_s J_n$$
   $$\vec{J}_t = - \min\left(J_{t,\text{stick}},\, \max(\mu_k J_n,\, J_{t,\text{stick}})\right) \hat{t}$$
-* **Nome no Código:** Variáveis `j_t_vec` em `resolve_oblique_impact` (em `src/physics/solver.rs` (`crates/nucleo_bolas/src/solver.rs`))
+* **Nome no Código:** Variáveis `j_t_vec` em `resolve_oblique_impact` (em `crates/nucleo_bolas/src/solver.rs`)
 * **Classificação:** **Simplificada / Híbrida Analítica**.
 * **Como foi simplificada:** Em vez de integrar a equação diferencial contínua de Coulomb em micro-subpassos infinitesimais com transição de fase stick-slip durante os $8\text{ ms}$ de contato (o que exigiria passo de $10\text{ ns}$ e alto custo de CPU), o motor usa o modelo integral de Maw/Brach: calcula o impulso limite de Coulomb sobre o passo e aplica restituição elástica tangencial $e_t$ para determinar se houve reversão ou escorregamento puro.
 
@@ -162,7 +162,7 @@ As 15 formulações abaixo são executadas obrigatoriamente para qualquer esfera
   $$\vec{v}_{\text{slip}} = \vec{v}_t + \vec{\omega} \times (-R \hat{n})$$
   $$\Delta v_{\text{transição}} = \frac{\vec{v}_{\text{slip}}}{1 + \frac{1}{\alpha}}, \quad \text{onde } \alpha = \frac{I}{m R^2}$$
   $$\vec{v}_{\text{novo}} = \vec{v} - \Delta v_{\text{transição}}, \quad \vec{\omega}_{\text{roll}} = \frac{\hat{n} \times \vec{v}_{\text{novo}}}{R}$$
-* **Nome no Código:** Bloco 1 de `step_ground_rolling_and_sleep` (em `src/physics/solver.rs` (`crates/nucleo_bolas/src/solver.rs`))
+* **Nome no Código:** Bloco 1 de `step_ground_rolling_and_sleep` (em `crates/nucleo_bolas/src/solver.rs`)
 * **Classificação:** **Completa** (Dedução analítica exata da integral do atrito cinético constante: $\Delta v = \frac{\alpha}{1+\alpha} v_{\text{slip}}$).
 
 ---
@@ -171,7 +171,7 @@ As 15 formulações abaixo são executadas obrigatoriamente para qualquer esfera
 * **Fórmula Matemática:**
   $$F_{rr} = C_{rr,\text{base}} \cdot \text{mult}_{\text{superfície}} \cdot \text{mult}_{\text{pressão}} \cdot (m g_n)$$
   $$a_{\text{decel}} = \frac{F_{rr}}{m} + \frac{\frac{1}{2}\rho v^2 A C_{D,\text{solo}}}{m}, \quad v_{t+\Delta t} = \max(0,\, v_t - a_{\text{decel}}\Delta t)$$
-* **Nome no Código:** Bloco 2 de `step_ground_rolling_and_sleep` (em `src/physics/solver.rs` (`crates/nucleo_bolas/src/solver.rs`))
+* **Nome no Código:** Bloco 2 de `step_ground_rolling_and_sleep` (em `crates/nucleo_bolas/src/solver.rs`)
 * **Classificação:** **Simplificada**.
 * **Como foi simplificada:** A deformação viscoelástica contínua da carcaça rolando sobre a grama/piso é modelada pelo coeficiente macroscópico de resistência ao rolamento $C_{rr}$ acoplado à pressão interna da câmara e ao arrasto aerodinâmico residual, em vez de elementos finitos (FEM) da carcaça contra o solo.
 
@@ -180,7 +180,7 @@ As 15 formulações abaixo são executadas obrigatoriamente para qualquer esfera
 ### U14. Decaimento de Giro Axial no Solo ("Pião")
 * **Fórmula Matemática:**
   $$\omega_n = \vec{\omega} \cdot \hat{n}, \quad \frac{d\omega_n}{dt} = - \text{sign}(\omega_n) \cdot (\lambda_{\text{axial}} \mu_k)$$
-* **Nome no Código:** Bloco 3 de `step_ground_rolling_and_sleep` (em `src/physics/solver.rs` (`crates/nucleo_bolas/src/solver.rs`))
+* **Nome no Código:** Bloco 3 de `step_ground_rolling_and_sleep` (em `crates/nucleo_bolas/src/solver.rs`)
 * **Classificação:** **Simplificada** (Taxa constante de torque de torção pivotante por unidade de atrito, suficiente para parar o giro vertical).
 
 ---
@@ -188,7 +188,7 @@ As 15 formulações abaixo são executadas obrigatoriamente para qualquer esfera
 ### U15. Critério de Repouso Físico (Sleeping)
 * **Fórmula Matemática:**
   $$\text{Dormir se: } \|\vec{v}\|^2 < 0.04 v_{\text{threshold}}^2 \quad \text{e} \quad (\|\vec{\omega}\| R)^2 < 0.04 v_{\text{threshold}}^2$$
-* **Nome no Código:** Bloco 5 de `step_ground_rolling_and_sleep` (em `src/physics/solver.rs` (`crates/nucleo_bolas/src/solver.rs`))
+* **Nome no Código:** Bloco 5 de `step_ground_rolling_and_sleep` (em `crates/nucleo_bolas/src/solver.rs`)
 * **Classificação:** **Completa** (Evita jitter numérico infinito no repouso).
 
 ---
@@ -202,7 +202,7 @@ As formulações abaixo só são avaliadas quando a bola possui o componente ou 
 ### E1. Variação Termo-Pneumática da Pressão (Gay-Lussac)
 * **Fórmula Matemática:**
   $$P_{\text{abs}}(T) = (P_{\text{nom}} + P_{\text{atm}}) \cdot \left[1 + \beta_{\text{temp}} (T - 20^\circ\text{C})\right], \quad P_{\text{gauge}} = P_{\text{abs}} - P_{\text{atm}}$$
-* **Nome no Código:** `BallCondition::set_temperature` (em `src/physics/solver.rs` (`crates/nucleo_bolas/src/solver.rs`))
+* **Nome no Código:** `BallCondition::set_temperature` (em `crates/nucleo_bolas/src/solver.rs`)
 * **Classificação:** **Completa** (Lei dos Gases Ideais a volume aproximadamente constante, $\beta \approx 1/293\text{ K}^{-1} = 0,0034$).
 * **Quem usa:** **Futebol, Futsal, Basquete, Vôlei Indoor, Vôlei de Praia, Tênis de Campo**.
 * **Quem NÃO usa:** Golfe, Beisebol, Softbol, Superball, Ping-Pong (`PneumaticModel::NonPressurized`).
@@ -213,7 +213,7 @@ As formulações abaixo só são avaliadas quando a bola possui o componente ou 
 * **Fórmula Matemática:**
   $$e_{\text{bola}} = e_{\text{LUT}}(v_n) + \left(\frac{\partial e}{\partial P}\right) (P - P_{\text{nom}}) + \left(\frac{\partial e}{\partial T}\right) (T - 20^\circ\text{C}) - 0.03 \cdot \text{umidade}$$
   $$e_{\text{efetivo}} = \text{clamp}(e_{\text{bola}} \cdot \text{ret}_{\text{superfície}},\, 0.05,\, 0.96)$$
-* **Nome no Código:** `compute_effective_cor` (em `src/physics/solver.rs` (`crates/nucleo_bolas/src/solver.rs`))
+* **Nome no Código:** `compute_effective_cor` (em `crates/nucleo_bolas/src/solver.rs`)
 * **Classificação:** **Completa** (Expansão linear de Taylor calibrada contra dados experimentais da FIFA e ITF).
 * **Quem usa:** Bolas com `PneumaticModel::Pressurized`.
 
@@ -235,7 +235,7 @@ Calcula a penetração máxima $\delta_{\max}$ e força de pico $F_{\text{pico}}
   4. **Elastômero Não-Linear (`ElastomerPowerLaw`):**
      $$F = k_{\text{ref}} \left(\frac{\delta}{\delta_{\text{ref}}}\right)^n$$
      *Usado por:* Superball.
-* **Nome no Código:** `evaluate_structural_deformation` (em `src/physics/solver.rs` (`crates/nucleo_bolas/src/solver.rs`))
+* **Nome no Código:** `evaluate_structural_deformation` (em `crates/nucleo_bolas/src/solver.rs`)
 * **Classificação:** **Simplificada Quase-Estática**.
 * **Como foi simplificada:** Avalia a energia cinética normal $E_{\text{cin}} = \frac{1}{2} m_{\text{eff}} v_n^2$ e resolve a integral de deformação elasticamente de forma fechada em vez de integrar equação diferencial estocástica de contato dinâmico (Hunt-Crossley) em micro-passos de nanossegundos.
 
@@ -249,7 +249,7 @@ Calcula a penetração máxima $\delta_{\max}$ e força de pico $F_{\text{pico}}
   2. **Tabela de Reynolds com Anisotropia de Costura (`ReynoldsLUT`):**
      $$C_D = \text{sample\_lut}(Re) + \left(\frac{\partial C_D}{\partial S_p}\right) S_p + \Delta C_{D,\text{costura}} \left(0.5 - \cos^2\theta_{\text{costura}}\right)$$
      *Usado por:* Beisebol (2-seam vs 4-seam), Softbol, Golfe.
-* **Nome no Código:** `compute_drag_coefficient` (em `src/physics/solver.rs` (`crates/nucleo_bolas/src/solver.rs`))
+* **Nome no Código:** `compute_drag_coefficient` (em `crates/nucleo_bolas/src/solver.rs`)
 * **Classificação:** **Completa** (Interpolação linear de pontos experimentais de túnel de vento com modulação angular).
 
 ---
@@ -275,7 +275,7 @@ Determina o coeficiente de sustentação $C_L$ em função do *spin ratio* perpe
 6. **Reverse Magnus (`ReverseAndMain`):**
    $$C_L = C_{L,\text{rev}} \sin\left(\pi \frac{S_{p,\perp}}{S_{\text{rev}}}\right) \quad (\text{se } Re \in [Re_{\min}, Re_{\max}] \text{ e } S_p < S_{\text{rev}})$$
    *Usado por:* Golfe, Ping-Pong (em alta velocidade com baixo giro, onde o lado a favor do fluxo transiciona para turbulento antes).
-* **Nome no Código:** `compute_magnus_coefficient` (em `src/physics/solver.rs` (`crates/nucleo_bolas/src/solver.rs`))
+* **Nome no Código:** `compute_magnus_coefficient` (em `crates/nucleo_bolas/src/solver.rs`)
 * **Classificação:** **Completa**.
 
 ---
@@ -296,7 +296,7 @@ Força lateral caótica gerada pelo desprendimento de vórtices assimétricos qu
    *Usado por:* Beisebol / Knuckleball clássico.
 5. **Nenhum (`None`):**
    *Usado por:* Golfe, Ping-Pong, Superball, Basquete.
-* **Nome no Código:** `compute_low_spin_wake_force` (em `src/physics/solver.rs` (`crates/nucleo_bolas/src/solver.rs`))
+* **Nome no Código:** `compute_low_spin_wake_force` (em `crates/nucleo_bolas/src/solver.rs`)
 * **Classificação:** **Simplificada / Estocástica**.
 * **Como foi simplificada:** Em vez de resolver as equações Navier-Stokes via CFD (impossível em 240 Hz em tempo real), simula a força transversal resultante via processo estocástico de Ornstein-Uhlenbeck sintonizado na frequência de vórtices de Strouhal ($St \approx 0,20$).
 
@@ -316,7 +316,7 @@ Determina a taxa $\frac{d\vec{\omega}}{dt}$ pelo atrito viscoso do ar contra a c
    *Usado por:* Tênis de Campo (o feltro dissipa giro proporcionalmente à velocidade de voo).
 4. **Linear + Quadrático (`LinearPlusQuadratic`):**
    *Usado por:* Beisebol, Softbol.
-* **Nome no Código:** `compute_air_spin_decay_rate` (em `src/physics/solver.rs` (`crates/nucleo_bolas/src/solver.rs`))
+* **Nome no Código:** `compute_air_spin_decay_rate` (em `crates/nucleo_bolas/src/solver.rs`)
 * **Classificação:** **Completa**.
 
 ---
@@ -338,7 +338,7 @@ Determina a taxa $\frac{d\vec{\omega}}{dt}$ pelo atrito viscoso do ar contra a c
 
 ## Bloco III: Contato entre Bolas no Passo de Cena (TASK-RF-027, DIR-ADR-005-01)
 
-Valem para qualquer par de bolas da cena (`src/physics/scene.rs` e `src/physics/ball_contact.rs`). A bola isolada não passa por elas: segue o `step_single_ball`, bit a bit igual ao de antes. Fundamento na Pesquisa 12 (`docs/Pesquisas/pesquisas-estruturadas/pesquisa-fisica-geral/Pesquisa 12. Contato entre bolas/`).
+Valem para qualquer par de bolas da cena (`crates/nucleo_bolas/src/scene.rs` e `crates/nucleo_bolas/src/ball_contact.rs`). A bola isolada não passa por elas: segue o `step_single_ball`, bit a bit igual ao de antes. Fundamento na Pesquisa 12 (`docs/Pesquisas/pesquisas-estruturadas/pesquisa-fisica-geral/Pesquisa 12. Contato entre bolas/`).
 
 ### C1. Ilhas de contato e micro-passos da cena
 * **Regra:** o par $(i, j)$ entra na ilha quando está em contato ou quando a folga cabe no subpasso:
@@ -390,7 +390,7 @@ Valem para qualquer par de bolas da cena (`src/physics/scene.rs` e `src/physics/
 
 ## Bloco IV: Fronteiras Cinemáticas do Globo (TASK-RF-029, DIR-ADR-006-01)
 
-Paredes e peças com movimento prescrito no passo de cena (`src/physics/kinematic.rs`), montadas para o globo da Stresa em `src/physics/globe.rs`, a partir de `assets/sorteio/globo_stresa.json`.
+Paredes e peças com movimento prescrito no passo de cena (`crates/nucleo_bolas/src/kinematic.rs`), montadas para o globo da Stresa em `crates/nucleo_bolas/src/globe.rs`, a partir de `assets/sorteio/globo_stresa.json`.
 
 ### K1. Casca esférica vista por dentro
 * **Fórmula Matemática:** com $\vec d = \vec x - \vec c$:
@@ -427,13 +427,13 @@ Paredes e peças com movimento prescrito no passo de cena (`src/physics/kinemati
 * **Equação / Modelo Adotado:** Em contato esfera–cilindro côncavo conformal, o raio efetivo de curvatura é ampliado:
   $$R_{\text{eff}} = \frac{R_{\text{tubo}} \cdot r}{R_{\text{tubo}} - r} \approx 8{,}1\,r$$
   Aplicou-se exclusivamente aos 10 tubos de carga o material conformal côncavo (`rolling_resistance_mult = 12.0`, acrílico polido $\mu_s = 0{,}45$, $\mu_k = 0{,}35$), dissipando rapidamente o modo orbital sem alterar câmara, pás, catraca ou rampas, somado ao silenciamento cilíndrico vertical `(d.x - f.x, d.z - f.z) < f.raio` em `Tambor::toque_parede`.
-* **Nome no Código:** `Tambor::toque_parede` (`src/physics/kinematic.rs`), `GlobeConfig::fronteiras` (`src/physics/globe.rs`) e teste multi-semente `sorteio_bolas_caem_dos_tubos_sem_se_debater` (10/10 sementes esvaziam em `0,33–0,53 s`).
+* **Nome no Código:** `Tambor::toque_parede` (`crates/nucleo_bolas/src/kinematic.rs`), `GlobeConfig::fronteiras` (`crates/nucleo_bolas/src/globe.rs`) e teste multi-semente `sorteio_bolas_caem_dos_tubos_sem_se_debater` (10/10 sementes esvaziam em `0,33–0,53 s`).
 * **Classificação:** **Completa**.
 
 ### V.4 · Coerência Polar 3D entre Fronteira Analítica e Malha Visual (Hastes, Pedestal e Pás)
 * **Motivo da Mudança (Diagnóstico Real):** Um desvio angular de apenas $5{,}72^\circ$ ($24{,}5\text{ mm}$ na ponta, quase $1$ raio de bola) entre o colisor analítico da haste/pedestal (em $0{,}00^\circ$) e a malha visual real (`th-2.8.1`, base em $-1{,}49^\circ$ e ponta em $+5{,}72^\circ$) fazia bolas apoiadas no colisor invisível serem visualmente atravessadas pela haste metálica e entrarem em repouso aparentemente "flutuando" abaixo da pá.
 * **Modelo Adotado:** Parametrização polar 3D explícita (`base_angulo_graus`, `ponta_angulo_graus`, `angulo_inicio_graus`, `pedestal_angulo_graus`) em `HastesConfig` e `AsaConfig`, alinhando haste, pedestal, placa e abas diretamente à malha exportada, com verificação por sobreposição Raio-X 3D.
-* **Nome no Código:** `GlobeConfig::fronteiras`, `globo_geometria_bate_com_o_json` e `sorteio_bolas_nao_atravessam_haste_alinhada_do_agitador` (`src/physics/globe.rs`).
+* **Nome no Código:** `GlobeConfig::fronteiras`, `globo_geometria_bate_com_o_json` e `sorteio_bolas_nao_atravessam_haste_alinhada_do_agitador` (`crates/nucleo_bolas/src/globe.rs`).
 * **Classificação:** **Completa**.
 
 ### V.5 · Transições de Rotação por Curva `smoothstep` e Otimização Exata de Pilha Densa
@@ -445,7 +445,7 @@ Paredes e peças com movimento prescrito no passo de cena (`src/physics/kinemati
   * **Curva S (`smoothstep`):** $S(x) = 3x^2 - 2x^3$ com $S'(0) = S'(1) = 0$ em `Globe::comandar`.
   * **Aceleração exata do solver (`scene.rs`, `kinematic.rs`, `ball_contact.rs`, `solver.rs`):** `ZONA_CALHA` isolando as 15 formas da calha/zigue-zague das bolas da câmara; pré-cálculo das esferas envolventes dos rotores (1×/subpasso) e rotações dos 6 rotores (1×/micro-passo) sem alocações; descarte rápido por `length_squared`; reuso de `Toque` de fronteira e `geom_pares` entre a atualização de contatos e a 1ª metade do Velocity-Verlet; caminho rápido sem `libm::powf` para expoente Hertziano $n = 1{,}5$ ($\delta^{1,5} = \delta\sqrt{\delta}$ e razão cúbica via `cbrt`); pulo das rotinas de planos quando `planes.is_empty()`.
   * **Despertar explícito e teto de passo virtual:** `scene.wake` automático abaixo da câmara sempre que `ROTOR_PINO.origem.y` muda; `Time::<Virtual>::set_max_delta(1/30 s)` (máx. 8 passos fixos/frame) no modo interativo; razão de benchmark reduzida de `0,708` para `0,358` e pós-sorteio em `0,11–0,17 ms/passo` com `60/60` bolas dormindo.
-* **Nota Técnica sobre `support_force` (`src/physics/solver.rs`):** em contato contínuo ($\delta > 0$), a normal efetiva soma $(-m\,\mathbf{g}\cdot\mathbf{n})^+$ para sustentar repouso estático sem afundamento excessivo em pisos planos; em superfícies inclinadas rasas isso aumenta levemente o atrito inicial, mas não detém esferas livres sem batente físico.
+* **Nota Técnica sobre `support_force` (`crates/nucleo_bolas/src/solver.rs`):** em contato contínuo ($\delta > 0$), a normal efetiva soma $(-m\,\mathbf{g}\cdot\mathbf{n})^+$ para sustentar repouso estático sem afundamento excessivo em pisos planos; em superfícies inclinadas rasas isso aumenta levemente o atrito inicial, mas não detém esferas livres sem batente físico.
 * **Classificação:** **Completa**.
 
 ---

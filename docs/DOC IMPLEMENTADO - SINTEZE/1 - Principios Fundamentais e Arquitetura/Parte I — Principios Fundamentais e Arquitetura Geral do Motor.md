@@ -1,5 +1,7 @@
 ## Parte I — Princípios Fundamentais e Arquitetura Geral do Motor
 
+> **Status: desenho original (out/2026), anterior ao código.** Fala de 11 bolas, incluindo Vôlei de Praia e Softbol, que não foram implementadas. O código é a fonte: as 10 bolas em `ALL_BALL_PROFILES` (`crates/nucleo_bolas/src/profile.rs`) e a física em `crates/nucleo_bolas/src/` (ADR-009).
+
 A análise detalhada das **11 modalidades** (**Futebol de Campo**, **Futsal**, **Basquete**, **Vôlei Indoor**, **Vôlei de Praia**, **Tênis de Campo**, **Tênis de Mesa / Ping-Pong**, **Golfe**, **Beisebol**, **Softbol** e **Superball**) estabelece os pilares arquiteturais obrigatórios que o motor de física deve respeitar para todas as bolas:
 
 ### 1. Proibição de "Constantes Universais" para Propriedades Dinâmicas

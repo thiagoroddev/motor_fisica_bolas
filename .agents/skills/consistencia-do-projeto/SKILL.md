@@ -21,7 +21,7 @@ Em caso de dúvida ou necessidade de aprofundamento de contexto e alternativas c
 
 ### DIR-ADR-004-01 · Implementos com atuador cinemático e trabalho registrado
 - **ADR de origem**: `2026-10-26--implementos-com-atuadores-cinematicos`
-- **Alcance**: `src/physics/implements.rs e o contato com corpos do solver`
+- **Alcance**: `crates/nucleo_bolas/src/implements.rs e o contato com corpos do solver`
 - **Regra**: Implementos do carrinho movem as juntas por atuador cinemático (limite de curso e velocidade máxima, sem ceder ao impacto); a reação vai para o corpo do carrinho e todo impacto registra o trabalho do atuador.
 - **Exceções**: Membros que precisam amortecer o impacto (perna do épico do chute) usam juntas dinâmicas em decisão própria.
 
@@ -40,6 +40,32 @@ Em caso de dúvida ou necessidade de aprofundamento de contexto e alternativas c
 - **Alcance**: `crates/nucleo_bolas e src/physics`
 - **Regra**: A física (solver, cenas, globo, ciclo do sorteio e semente) vive no crate crates/nucleo_bolas, que não depende de bevy, mujoco_rs, getrandom, std::fs, std::time nem de rede. O que vem da plataforma (bytes aleatórios, horário, clima, arquivos) entra como argumento. Módulos que precisam da plataforma ficam no app (src/physics/mod.rs reexporta o núcleo).
 - **Exceções**: std::time::Instant nas medições de tempo de CPU dos benchmarks de globe.rs e scene.rs, até a F2 do E1 tirá-lo do núcleo
+
+### DIR-ADR-009-01 · README da raiz é visão geral
+- **ADR de origem**: `2026-12-07--ADR-009--organizacao-da-documentacao-do-projeto`
+- **Alcance**: `README.md`
+- **Regra**: O README.md da raiz diz o que é o projeto, quais e quantas bolas existem, quais modos existem com o comando de cada um e a ficha de cada modo, como rodar os testes, onde fica o código e onde está a documentação, com o diagrama das pastas. Mapa de teclas, controles e guia de uso de um modo não entram no README; vão para a ficha do modo.
+
+### DIR-ADR-009-02 · Cada modo tem uma ficha com as suas teclas
+- **ADR de origem**: `2026-12-07--ADR-009--organizacao-da-documentacao-do-projeto`
+- **Alcance**: `docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade e README.md`
+- **Regra**: Todo modo do binário (inclusive a sala principal) tem uma ficha .md com como rodar, teclas e controles, flags e regras que não podem quebrar. Modo nascido de uma bola fica em docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/<bola>/Modos/; modo de várias bolas fica em 2 — Sinteze Detalhada por Modalidade/Modos/. Quando o modo tem catálogo de atalhos com teste (src/sorteio/atalhos.rs), a ficha aponta para ele em vez de copiar a lista.
+
+### DIR-ADR-009-03 · Diagrama da estrutura da documentação no README
+- **ADR de origem**: `2026-12-07--ADR-009--organizacao-da-documentacao-do-projeto`
+- **Alcance**: `README.md, docs/ e docs-mentor/`
+- **Regra**: O README.md tem um diagrama das pastas da documentação (docs/ e docs-mentor/), no nível de pasta. Criar, mover ou apagar uma pasta ou um tipo de documento atualiza o diagrama na mesma tarefa.
+
+### DIR-ADR-009-04 · Valor copiado do código cita a constante e perde para o código
+- **ADR de origem**: `2026-12-07--ADR-009--organizacao-da-documentacao-do-projeto`
+- **Alcance**: `docs/DOC IMPLEMENTADO - SINTEZE e README.md`
+- **Regra**: Documento que copia valor do código (LUT, constante de perfil, tecla) diz de qual constante ou arquivo ele vem; em divergência, vale o código e o documento é corrigido. Âncoras apontam pelo nome da constante, da função ou da seção, nunca por número de linha.
+- **Exceções**: Alteraçoes feitas.md por bola, que é registro histórico das mudanças
+
+### DIR-ADR-009-05 · Desenho anterior ao código é marcado
+- **ADR de origem**: `2026-12-07--ADR-009--organizacao-da-documentacao-do-projeto`
+- **Alcance**: `docs/DOC IMPLEMENTADO - SINTEZE`
+- **Regra**: Documento em docs/DOC IMPLEMENTADO - SINTEZE que descreve desenho e não o que está implementado traz, logo abaixo do título, a linha de status dizendo que é desenho original e que o código é a fonte.
 
 ## Decisões Legadas em Linguagem Natural
 
