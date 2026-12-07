@@ -59,7 +59,11 @@
     },
     "revisao": {
       "fonte": ".mentor/skills/revisao",
-      "hash": "8a7b68f2b6c72daff1ca004f4d0d52c13b1c0413e4910f86571db4f0a96c593d"
+      "hash": "78035fa0935bb9dfc2a9472021d626ef50ee81063025e37db9117a3f8aa20627"
+    },
+    "revisao-de-documentacao": {
+      "fonte": ".mentor/skills/revisao-de-documentacao",
+      "hash": "76e9cb6e102adff2df1db57cec1f309c1604cbb07342f9dacb9344a3ff264ce8"
     },
     "seguranca-privacidade": {
       "fonte": ".mentor/skills/seguranca-privacidade",

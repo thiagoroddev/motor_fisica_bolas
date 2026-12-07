@@ -3,70 +3,70 @@
     "id": "MAPA-README",
     "onde": "README.md",
     "sistema": "mapa-da-documentacao",
-    "titulo": "Quais sao os comandos de todos os modos e as teclas da sala principal?",
+    "pergunta": "Quais sao os comandos de todos os modos e as teclas da sala principal?",
     "registrado_em": "06/12/26"
   },
   {
     "id": "MAPA-BOLAS-E-MODOS",
     "onde": "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/0_Indice.md",
     "sistema": "mapa-da-documentacao",
-    "titulo": "Quais bolas existem, que modos nascem de cada uma e onde esta a ficha de cada modo?",
+    "pergunta": "Quais bolas existem, que modos nascem de cada uma e onde esta a ficha de cada modo?",
     "registrado_em": "06/12/26"
   },
   {
     "id": "MAPA-MODO-FALTA",
     "onde": "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/1- Bola de Futebol de Campo/Modos/Cobranca de falta com chuteira.md",
     "sistema": "mapa-da-documentacao",
-    "titulo": "Como rodar e controlar o --falta, e onde esta o codigo dele?",
+    "pergunta": "Como rodar e controlar o --falta, e onde esta o codigo dele?",
     "registrado_em": "06/12/26"
   },
   {
     "id": "MAPA-MODO-DESAFIO",
     "onde": "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/1- Bola de Futebol de Campo/Modos/Desafio da falta.md",
     "sistema": "mapa-da-documentacao",
-    "titulo": "Como rodar e controlar o --desafio, e quais hipoteses da rede faltam medir?",
+    "pergunta": "Como rodar e controlar o --desafio, e quais hipoteses da rede faltam medir?",
     "registrado_em": "06/12/26"
   },
   {
     "id": "MAPA-MODO-CARRINHO",
     "onde": "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/1- Bola de Futebol de Campo/Modos/Bancada do carrinho RC.md",
     "sistema": "mapa-da-documentacao",
-    "titulo": "Como rodar e controlar o --carrinho, e como funcionam implementos e contato com a bola?",
+    "pergunta": "Como rodar e controlar o --carrinho, e como funcionam implementos e contato com a bola?",
     "registrado_em": "06/12/26"
   },
   {
     "id": "MAPA-MODO-BIOMECANICA",
     "onde": "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/1- Bola de Futebol de Campo/Modos/Laboratorio biomecanico.md",
     "sistema": "mapa-da-documentacao",
-    "titulo": "Como rodar e controlar o --biomecanica, o que ele exige (MuJoCo) e onde ficam as poses salvas?",
+    "pergunta": "Como rodar e controlar o --biomecanica, o que ele exige (MuJoCo) e onde ficam as poses salvas?",
     "registrado_em": "06/12/26"
   },
   {
     "id": "MAPA-MODO-SORTEIO",
     "onde": "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Modos/Globo de sorteio.md",
     "sistema": "mapa-da-documentacao",
-    "titulo": "Como rodar o --sorteio e seus benchmarks, onde estao os atalhos e quais regras nao podem quebrar?",
+    "pergunta": "Como rodar o --sorteio e seus benchmarks, onde estao os atalhos e quais regras nao podem quebrar?",
     "registrado_em": "06/12/26"
   },
   {
     "id": "MAPA-CATALOGO-BOLAS",
     "onde": "docs/DOC IMPLEMENTADO - SINTEZE/3 - Catalogos gerais/Catálogo Canônico das 11 Bolas em Rust (`BALL_PROFILES`).md",
     "sistema": "mapa-da-documentacao",
-    "titulo": "Quais sao os parametros canonicos de cada bola no codigo?",
+    "pergunta": "Quais sao os parametros canonicos de cada bola no codigo?",
     "registrado_em": "06/12/26"
   },
   {
     "id": "MAPA-FORMULAS",
     "onde": "docs/DOC IMPLEMENTADO - SINTEZE/4 - Sinteze motor e formulas/Catálogo Geral de Fórmulas do Motor de Física.md",
     "sistema": "mapa-da-documentacao",
-    "titulo": "Quais formulas fisicas o motor de bolas usa?",
+    "pergunta": "Quais formulas fisicas o motor de bolas usa?",
     "registrado_em": "06/12/26"
   },
   {
     "id": "MAPA-PESQUISA-MODOS",
     "onde": "docs/Pesquisas/pesquisas-estruturadas/pesquisa-modos/00 - Índice de interações físicas por modo.md",
     "sistema": "mapa-da-documentacao",
-    "titulo": "Que pesquisas existem sobre as interacoes fisicas de cada modo de jogo?",
+    "pergunta": "Que pesquisas existem sobre as interacoes fisicas de cada modo de jogo?",
     "registrado_em": "06/12/26"
   }
 ]

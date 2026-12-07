@@ -9,8 +9,12 @@
 
 - **05/12/26 11:42** · task revisar --registrar falha com ENOENT quando o diff toca arquivo com caractere nao-ASCII no caminho (ex.: travessao em 'docs/DOC IMPLEMENTADO - SINTEZE/2 — ...'): o git devolve o caminho escapado entre aspas (core.quotepath=true padrao) e o script tenta abrir o texto escapado. Contorno usado em TASK-RF-046: GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.quotepath GIT_CONFIG_VALUE_0=false. Correcao sugerida: chamar git com -c core.quotepath=false (ou -z) nos comandos que listam caminhos.
 
-- **06/12/26 17:34** · A vista docs-mentor/referencias.md monta links Markdown sem tratar espaco nem crase no caminho: [x](../docs/DOC IMPLEMENTADO - .../Catalogo (`BALL_PROFILES`).md) nao abre no GitHub e a crase quebra o codigo em linha. Usar destino entre <> e escapar crase. Visto na TASK-DOC-006.
+- **06/12/26 17:34** · A vista docs-mentor/referencias.md monta links Markdown sem tratar espaco nem crase no caminho: um link cujo destino e `../docs/DOC IMPLEMENTADO - .../Catalogo (BALL_PROFILES).md`, com crase em volta de BALL_PROFILES, nao abre no GitHub e a crase quebra o codigo em linha. Usar destino entre <> e escapar crase. Visto na TASK-DOC-006.
 
 - **06/12/26 17:34** · Roteiro de atualizacao (processos/inicializacao.md) manda node mentor.mjs instalar --forcar, mas num projeto ja instalado esse comando copia o .mentor sobre ele mesmo e falha (src and dest cannot be the same); o que funciona e npx mentor instalar --forcar. Visto na TASK-CHORE-007.
 
 - **06/12/26 17:34** · finalizar conta arquivos de trabalho nao rastreados e alheios a tarefa (.blend do Blender) como escopo, e --artefatos-locais so aceita dados de laboratorio (.json, .csv...): para fechar uma tarefa so do mentor foi preciso stash e .git/info/exclude temporario. Visto na TASK-CHORE-007.
+
+- **06/12/26 23:30** · 0.19.0: o verificar le link Markdown dentro de codigo em linha (inclusive com crase dupla) e acusa 'espaco fora de <>' num exemplo citado em texto. Codigo em linha e bloco de codigo deveriam ficar fora do exame de links. Contornado reescrevendo a anotacao de 06/12 sem a sintaxe de link Markdown.
+
+- **06/12/26 23:30** · 0.19.0: o instalar --forcar sem tarefa ativa recomenda abrir tarefa CHORE com puxar/iniciar/finalizar para atualizar a versao, mas o nucleo §5 poe dependencia de desenvolvimento no Light. A atualizacao do pacote deveria ser Light por padrao (instalar, gerar, verificar, commit chore(light)); a tarefa Standard custou 11 min e 4 recusas do finalizar na 0.18.0.

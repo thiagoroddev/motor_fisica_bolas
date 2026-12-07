@@ -39,7 +39,7 @@ mentor <comando>
   inv [nova|listar]                    invariante de dominio ou restricao arquitetural
        nova --id <INV-N> --enunciado "..." --porque "..." [--mecanismo "..."]
   ref [nova|listar]                    referencia a requisito/ADR externo ou historico
-       nova --id <ID> --onde <caminho> [--sistema <nome> --titulo <titulo>]
+       nova --id <ID> --onde <caminho> [--sistema <nome> --titulo <titulo> --pergunta "..."]
   task nova --tipo T --titulo "..."    cria tarefa (gera ID e data)
        --esforco H/IA --origem "..."
        [--valor --urgencia --depende --requisitos --cerimonia --fatia-de]
@@ -72,7 +72,8 @@ mentor <comando>
   task revisar <ID> [--registrar <json>] revisao leve do codigo da tarefa antes do portao 2: lint nas linhas
                                        novas, habilidades e padroes do que foi tocado, RNF e o que falta criar
   task finalizar <ID>                  fecha, vincula requisito, regenera as vistas
-       [--artefatos-locais "a;b"]      dados nao rastreados no laboratorio, fora da tarefa e do commit
+       [--artefatos-locais "a;b"]      nao rastreados fora da tarefa e do commit: dados do laboratorio ou
+                                       arquivo de trabalho que nao e codigo nem configuracao
        [--motivo-artefatos-locais "..."] justificativa obrigatoria da exclusao explicita
        [--produto-tocado "..."]        spike que mudou arquivo fora do laboratorio, e por que
   plano [registrar|importar|listar|status] plano portatil (versao, revisao SHA-256 e contrato)
