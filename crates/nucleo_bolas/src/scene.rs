@@ -861,7 +861,10 @@ impl Sorteio {
 /// bolas em 2 a 3 camadas, com contato permanente como no leito de cerca de 8 cm do globo; numa
 /// caixa de 0,40 m as 60 bolas cabiam numa camada só e o benchmark media só 7 pares em contato.
 /// Mede só o laço da física.
-pub fn run_contact_benchmark() -> ContactBenchmarkReport {
+///
+/// `relogio` devolve segundos de um relógio monotônico do chamador (o núcleo não lê relógio,
+/// DIR-ADR-008-01): no desktop, `Instant`; na web, `performance.now()`.
+pub fn run_contact_benchmark(relogio: &dyn Fn() -> f64) -> ContactBenchmarkReport {
     const BOLAS: usize = 60;
     const DT: f64 = 1.0 / 240.0;
     const SEGUNDOS: f64 = 10.0;
@@ -891,7 +894,7 @@ pub fn run_contact_benchmark() -> ContactBenchmarkReport {
     let mut soma_candidatos = 0;
     let mut chutes = 0;
     let mut sobreposicao_maxima: f64 = 0.0;
-    let inicio = std::time::Instant::now();
+    let inicio = relogio();
     for passo in 0..passos {
         if passo % passos_entre_chutes == 0 {
             for _ in 0..6 {
@@ -914,7 +917,7 @@ pub fn run_contact_benchmark() -> ContactBenchmarkReport {
         soma_ilhas += s.ilhas;
         micro += s.micro_passos;
     }
-    let tempo_cpu = inicio.elapsed().as_secs_f64();
+    let tempo_cpu = relogio() - inicio;
     for estado in &cena.pares {
         if estado.contatos_concluidos > 0 || estado.ativo {
             let pico = estado.ultimo.map_or(0.0, |r| r.sobreposicao_maxima).max(estado.sobreposicao_maxima);

@@ -116,7 +116,7 @@ Todos os portoes foram respondidos ou dispensados com motivo.
 - `seguranca.segredos.onde_moram`: nenhum segredo utilizado
 - `seguranca.segredos.rotacao`: nao_se_aplica
 - `ferramentas`: 7 item(s)
-- `gates.tipos.comando`: cargo check --workspace
+- `gates.tipos.comando`: cargo check --workspace && cargo check -p nucleo_bolas --target wasm32-unknown-unknown
 - `gates.tipos.declarado_em`: Cargo.toml
 - `gates.lint.comando`: cargo clippy --workspace -- -D warnings
 - `gates.lint.declarado_em`: Cargo.toml

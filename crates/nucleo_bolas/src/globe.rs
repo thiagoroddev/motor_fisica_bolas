@@ -1385,7 +1385,10 @@ pub struct GlobeBenchmarkReport {
 /// Benchmark da mistura: 60 bolas de sorteio já dentro da câmara, rotores na rotação normal do
 /// JSON, 30 s simulados no passo real do modo (240 Hz × 4 subpassos). Mede só o laço da física;
 /// conta as bolas fora da câmara a cada 0,1 s.
-pub fn run_globe_benchmark() -> GlobeBenchmarkReport {
+///
+/// `relogio` devolve segundos de um relógio monotônico do chamador (o núcleo não lê relógio,
+/// DIR-ADR-008-01): no desktop, `Instant`; na web, `performance.now()`.
+pub fn run_globe_benchmark(relogio: &dyn Fn() -> f64) -> GlobeBenchmarkReport {
     const SEGUNDOS: f64 = 30.0;
     const ORCAMENTO: f64 = 0.5;
     let config = carregar_config();
@@ -1397,7 +1400,7 @@ pub fn run_globe_benchmark() -> GlobeBenchmarkReport {
     let (mut soma_acima, mut soma_energia, mut amostras) = (0.0, 0.0, 0usize);
     let mut fora_max = 0usize;
     let mut penetracao: f64 = 0.0;
-    let inicio = std::time::Instant::now();
+    let inicio = relogio();
     for passo in 0..passos {
         globo.passo(dt);
         let s = globo.scene.last_stats;
@@ -1415,7 +1418,7 @@ pub fn run_globe_benchmark() -> GlobeBenchmarkReport {
             }
         }
     }
-    let tempo_cpu = inicio.elapsed().as_secs_f64();
+    let tempo_cpu = relogio() - inicio;
     let razao = tempo_cpu / SEGUNDOS;
     let amostras = amostras.max(1) as f64;
     GlobeBenchmarkReport {
@@ -1483,7 +1486,10 @@ pub struct SorteioBenchmarkReport {
 
 /// Sorteio completo no passo real do modo: carga pelos tubos, mistura e as capturas, até o ciclo
 /// terminar (ou `limite_s`). Mede só o laço da física e do ciclo.
-pub fn rodar_sorteio(semente: u64, limite_s: f64) -> SorteioBenchmarkReport {
+///
+/// `relogio` devolve segundos de um relógio monotônico do chamador (o núcleo não lê relógio,
+/// DIR-ADR-008-01): no desktop, `Instant`; na web, `performance.now()`.
+pub fn rodar_sorteio(semente: u64, limite_s: f64, relogio: &dyn Fn() -> f64) -> SorteioBenchmarkReport {
     const ORCAMENTO: f64 = 0.5;
     let mut config = carregar_config();
     config.bolas.semente = semente;
@@ -1493,7 +1499,7 @@ pub fn rodar_sorteio(semente: u64, limite_s: f64) -> SorteioBenchmarkReport {
     let mut fora_max = 0usize;
     let (mut soma_acima, mut amostras) = (0.0, 0usize);
     let mut passo = 0usize;
-    let inicio = std::time::Instant::now();
+    let inicio = relogio();
     while globo.tempo < limite_s && !globo.ciclo.as_ref().is_some_and(|c| c.concluido()) {
         globo.passo(dt);
         if passo.is_multiple_of(amostra) {
@@ -1506,7 +1512,7 @@ pub fn rodar_sorteio(semente: u64, limite_s: f64) -> SorteioBenchmarkReport {
         }
         passo += 1;
     }
-    let tempo_cpu = inicio.elapsed().as_secs_f64();
+    let tempo_cpu = relogio() - inicio;
     let ciclo = globo.ciclo.as_ref().expect("ciclo");
     let numeros = globo.numeros_sorteados();
     let mut unicos = numeros.clone();
@@ -1554,9 +1560,9 @@ pub fn rodar_sorteio(semente: u64, limite_s: f64) -> SorteioBenchmarkReport {
     }
 }
 
-/// Benchmark do sorteio com a semente do JSON.
-pub fn run_sorteio_benchmark() -> SorteioBenchmarkReport {
-    rodar_sorteio(carregar_config().bolas.semente, 150.0)
+/// Benchmark do sorteio com a semente do JSON; `relogio` como em [`rodar_sorteio`].
+pub fn run_sorteio_benchmark(relogio: &dyn Fn() -> f64) -> SorteioBenchmarkReport {
+    rodar_sorteio(carregar_config().bolas.semente, 150.0, relogio)
 }
 
 #[cfg(test)]
@@ -2451,7 +2457,7 @@ mod tests {
 
     #[test]
     fn sorteio_completo_da_mega_sena_sem_repeticao() {
-        let r = rodar_sorteio(2026, 150.0);
+        let r = rodar_sorteio(2026, 150.0, &|| 0.0);
         println!(
             "números {:?} em {:.1} s; capturas em {:?}; intervalo médio {:.2} s; acima do centro na mistura {:.0}%; vazias {}; fora {}",
             r.numeros,

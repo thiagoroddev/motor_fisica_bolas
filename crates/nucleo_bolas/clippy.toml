@@ -1,0 +1,29 @@
+# Trava da fronteira do núcleo (ADR-008, DIR-ADR-008-01): o núcleo não lê relógio, arquivo, thread
+# nem ambiente. O que vem da plataforma entra como argumento (ex.: o `relogio` dos benchmarks).
+# No wasm32-unknown-unknown `Instant::now` compila e só entra em pânico ao executar, então o
+# `cargo check` no wasm32 não pega isso; este lint pega.
+#
+# Este arquivo esconde um `clippy.toml` da raiz para este crate: se um dia existir um na raiz,
+# copie as regras dele para cá.
+#
+# A F3 do E1 acrescenta aqui as transcendentais de `f64` (sin, cos, powf…), que passam a ir por `math::det`.
+
+disallowed-types = [
+    { path = "std::time::Instant", reason = "o núcleo não lê relógio: receba o tempo como argumento (DIR-ADR-008-01)" },
+    { path = "std::time::SystemTime", reason = "o núcleo não lê relógio: receba o tempo como argumento (DIR-ADR-008-01)" },
+    { path = "std::fs::File", reason = "o núcleo não acessa arquivo: quem grava ou lê é o app (DIR-ADR-008-01)" },
+    { path = "std::fs::OpenOptions", reason = "o núcleo não acessa arquivo: quem grava ou lê é o app (DIR-ADR-008-01)" },
+]
+
+disallowed-methods = [
+    { path = "std::time::Instant::now", reason = "o núcleo não lê relógio: receba o tempo como argumento (DIR-ADR-008-01)" },
+    { path = "std::time::SystemTime::now", reason = "o núcleo não lê relógio: receba o tempo como argumento (DIR-ADR-008-01)" },
+    { path = "std::fs::write", reason = "o núcleo não acessa arquivo (DIR-ADR-008-01)" },
+    { path = "std::fs::read", reason = "o núcleo não acessa arquivo (DIR-ADR-008-01)" },
+    { path = "std::fs::read_to_string", reason = "o núcleo não acessa arquivo (DIR-ADR-008-01)" },
+    { path = "std::fs::create_dir_all", reason = "o núcleo não acessa arquivo (DIR-ADR-008-01)" },
+    { path = "std::thread::spawn", reason = "thread do sistema não existe no wasm32-unknown-unknown (DIR-ADR-008-01)" },
+    { path = "std::thread::sleep", reason = "o núcleo não espera relógio (DIR-ADR-008-01)" },
+    { path = "std::env::var", reason = "o núcleo não lê ambiente: receba como argumento (DIR-ADR-008-01)" },
+    { path = "std::env::args", reason = "o núcleo não lê argumentos do processo (DIR-ADR-008-01)" },
+]

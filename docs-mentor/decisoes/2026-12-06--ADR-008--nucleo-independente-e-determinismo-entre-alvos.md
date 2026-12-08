@@ -40,8 +40,11 @@ Opção 1, em cinco fatias do E1:
   - ficam no app a biomecânica (MuJoCo) e as ferramentas que gravam arquivo (`ai_calibration.rs`, `telemetry.rs`);
   - o teste `digest_de_referencia_de_8_sorteios` grava a impressão digital do fim de 8 sorteios completos e prova que a mudança de crate não mexeu em nenhum bit;
   - os gates passam a usar `--workspace`.
-- **F2:** sem `std::time::Instant` no núcleo, e `cargo check -p nucleo_bolas --target wasm32-unknown-unknown` passa.
-- **F3:** toda transcendental passa por `math::det` (`libm`), e o `clippy.toml` do núcleo proíbe as versões do sistema (`disallowed_methods`).
+- **F2 (TASK-REF-003):**
+  - os benchmarks recebem o relógio do chamador (`relogio: &dyn Fn() -> f64`), e o núcleo fica sem `std::time::Instant`;
+  - o `crates/nucleo_bolas/clippy.toml` proíbe relógio, arquivo, thread e ambiente (`disallowed_types` e `disallowed_methods`), e o gate de lint verifica a DIR-ADR-008-01;
+  - o gate `tipos` inclui `cargo check -p nucleo_bolas --target wasm32-unknown-unknown`, que pega dependência que não compila para web. Sozinho ele não basta: no wasm32 o `Instant` compila e só entra em pânico ao executar.
+- **F3:** toda transcendental passa por `math::det` (`libm`), e o `clippy.toml` do núcleo, criado na F2, passa a proibir também as versões do sistema (`disallowed_methods`).
 - **F4:** a mistura da semente vira função pura no núcleo; o chamador coleta os bytes aleatórios e o horário.
 - **F5:** um `cdylib` mínimo exporta o digest de um sorteio; um script em Node compara o wasm32 com o nativo e vira o gate `determinismo`.
 
@@ -62,9 +65,7 @@ Opção 1, em cinco fatias do E1:
     "estado": "aceita",
     "regra": "A física (solver, cenas, globo, ciclo do sorteio e semente) vive no crate crates/nucleo_bolas, que não depende de bevy, mujoco_rs, getrandom, std::fs, std::time nem de rede. O que vem da plataforma (bytes aleatórios, horário, clima, arquivos) entra como argumento. Módulos que precisam da plataforma ficam no app (src/physics/mod.rs reexporta o núcleo).",
     "alcance": "crates/nucleo_bolas e src/physics",
-    "excecoes": [
-      "std::time::Instant nas medições de tempo de CPU dos benchmarks de globe.rs e scene.rs, até a F2 do E1 tirá-lo do núcleo"
-    ],
+    "excecoes": [],
     "substitui": []
   },
   {

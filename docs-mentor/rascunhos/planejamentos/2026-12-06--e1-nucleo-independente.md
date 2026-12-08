@@ -73,7 +73,7 @@ Para isso funcionar, duas coisas precisam ser verdade:
 | Fatia | Resultado observável | Depende de | Tamanho | Complexidade (dimensão dominante) |
 |---|---|---|---|---|
 | **F1 · Crate e mudança sem efeito** | `crates/nucleo_bolas` com a física; app compila e roda igual; suíte inteira verde; digest de referência gravado; ADR-008 | — | G | Moderada (acoplamento) |
-| **F2 · Núcleo portátil** | sem `Instant`/`fs` no núcleo; `cargo check -p nucleo_bolas --target wasm32-unknown-unknown` passa | F1 | M | Moderada (acoplamento) |
+| **F2 · Núcleo portátil** | sem `Instant`/`fs` no núcleo, travado por `clippy.toml` do núcleo (o lint falha se voltar); `cargo check -p nucleo_bolas --target wasm32-unknown-unknown` no gate de tipos | F1 | M | Moderada (acoplamento) |
 | **F3 · Matemática determinística** | `math::det` com `libm`; zero transcendental do sistema no núcleo (lint); determinismo nativo bit a bit mantido; novo digest registrado | F1 | G | Alta (validação discriminatória) |
 | **F4 · Semente no núcleo** | `semente::misturar` pura e testada; `entropia.rs` do app só coleta e chama; as mesmas sementes de antes para as mesmas entradas | F1 | P | Moderada (profundidade de raciocínio) |
 | **F5 · Prova entre alvos** | `cdylib` mais script do Node: digests do wasm32 iguais aos nativos para N sementes; gate `determinismo` no contexto | F2, F3, F4 | M | Alta (validação discriminatória) |
@@ -168,3 +168,14 @@ Paralelismo possível depois da F1: F2 (`globe.rs`/`scene.rs`, só a medição d
 ## Destino
 
 Aprovado em 06/12/2026. F1 → TASK-REF-002 (Strict, com a ADR-008). F2 a F5 são refinadas antes de cada uma entrar no ciclo.
+
+- **F2** refinada e aprovada em 08/12/2026 → TASK-REF-003 (Standard). O plano detalhado está na narrativa da tarefa.
+
+## Revisão 1 · 08/12/2026 (refinamento da F2)
+
+| Item | Plano original | O que mudou | Motivo |
+|---|---|---|---|
+| Critério da F2 | `cargo check -p nucleo_bolas --target wasm32-unknown-unknown` passa | Esse check entra no gate `tipos`, e a prova da F2 passa a ser o `clippy.toml` do núcleo (`disallowed_types`/`disallowed_methods` para relógio, arquivo, thread e ambiente), com teste de que o lint falha | Em 08/12/2026 o check no wasm32 já passava com `Instant::now` no núcleo: no wasm32-unknown-unknown o `Instant` compila e só entra em pânico ao executar. O critério original ficava verde sem a F2 fazer nada |
+| `clippy.toml` do núcleo | Criado na F3, para as transcendentais | Criado na F2, com as entradas de plataforma; a F3 acrescenta as transcendentais | Mesmo mecanismo, um arquivo só |
+| Tempo de CPU dos benchmarks | Sair do núcleo | Relógio injetado (`relogio: &dyn Fn() -> f64`); o app passa o `Instant` | Mede o mesmo trecho de antes e permite ao E4 medir o custo por sorteio na web com `performance.now()` |
+

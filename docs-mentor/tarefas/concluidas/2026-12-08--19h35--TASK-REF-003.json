@@ -1,0 +1,339 @@
+{
+  "id": "TASK-REF-003",
+  "revisao_incremental_requerida": false,
+  "tipo": "REF",
+  "titulo": "E1 F2: núcleo portátil, relógio injetado nos benchmarks, trava de plataforma no clippy do núcleo e check wasm32 no gate de tipos",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "M"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "ADR-008",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "08/12/26 19:04",
+  "iniciada_em": "08/12/26 19:05",
+  "commit_base": "4f155bee353a0688dc99e761ce38d902dddfa72b",
+  "concluida_em": "08/12/26 19:35",
+  "plano": {
+    "muda": [
+      "crates/nucleo_bolas/src/scene.rs - run_contact_benchmark recebe relogio: &dyn Fn() -> f64 no lugar de std::time::Instant",
+      "crates/nucleo_bolas/src/globe.rs - run_globe_benchmark, run_sorteio_benchmark e rodar_sorteio recebem o relogio; o teste que chama rodar_sorteio passa &|| 0.0",
+      "src/main.rs - os tres ramos de benchmark criam o Instant no app e passam o relogio",
+      "crates/nucleo_bolas/clippy.toml - novo: disallowed_types/disallowed_methods para relogio, arquivo, thread e ambiente",
+      "docs-mentor/contexto.json - gate tipos com cargo check -p nucleo_bolas --target wasm32-unknown-unknown",
+      "docs-mentor/decisoes/2026-12-06--ADR-008--nucleo-independente-e-determinismo-entre-alvos.md - fim da excecao do Instant na DIR-ADR-008-01 e mecanismo de verificacao",
+      "docs-mentor/padroes-de-stack/rust.md - secao do alvo wasm32 e do clippy.toml por crate",
+      "docs-mentor/rascunhos/planejamentos/2026-12-06--e1-nucleo-independente.md - criterio da F2 corrigido e Revisao 1",
+      "docs-mentor/tarefas/abertas/TASK-REF-003.md - narrativa",
+      "docs-mentor/skills/consistencia-do-projeto/SKILL.md - gerado por node mentor.mjs gerar a partir da ADR-008",
+      ".agents/skills/consistencia-do-projeto/SKILL.md e .agents/skills/.mentor-skills.json - copias geradas",
+      ".claude/skills/consistencia-do-projeto/SKILL.md e .claude/skills/.mentor-skills.json - copias geradas",
+      "docs-mentor/contexto.md e docs-mentor/tarefas/backlog.md - vistas geradas",
+      "telemetry/benchmark_sorteio.json - regravado pelo criterio de aceite do --benchmark-sorteio"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Um std::time::Instant::now() provisorio no nucleo faz o lint falhar; sem ele, o lint passa.",
+        "teste": "cargo clippy --workspace -- -D warnings (prova registrada no desfecho)"
+      },
+      {
+        "texto": "Nenhum std::time, std::fs, std::thread ou std::env fora de #[cfg(test)] no nucleo.",
+        "teste": "grep em crates/nucleo_bolas/src (registrado no desfecho)"
+      },
+      {
+        "texto": "O nucleo compila para wasm32-unknown-unknown dentro do gate de tipos.",
+        "teste": "task gate tipos"
+      },
+      {
+        "texto": "Os 8 digests de referencia continuam iguais.",
+        "teste": "crates/nucleo_bolas/src/globe.rs > digest_de_referencia_de_8_sorteios"
+      },
+      {
+        "texto": "O --benchmark-sorteio mostra os mesmos numeros e tempo de CPU diferente de zero.",
+        "teste": "cargo run --release -- --benchmark-sorteio"
+      }
+    ],
+    "impacto": "Assinatura publica dos benchmarks do nucleo ganha o parametro relogio; so src/main.rs chama. Gate tipos passa a checar o alvo wasm32. Nenhum comportamento da fisica muda.",
+    "riscos": [
+      "A lista do clippy.toml nao cobre a std inteira; o check no wasm32 cobre dependencias, e no_std fica para reavaliar depois da F3.",
+      "Testes do nucleo continuam com Instant e thread::scope (so nativo; o gate de lint nao olha testes).",
+      "Um clippy.toml futuro na raiz seria escondido pelo do nucleo para este crate."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram tirar Instant e fs do nucleo (F2); proponho isso mais uma trava de lint de um arquivo, que a F3 ja criaria. Sem a trava o criterio original da F2 continuava verde sem checar nada.",
+    "pedido_original": "Sim, refine a F2 | aprovado",
+    "solucao_sugerida": "F2 do plano do E1: sem Instant/fs no nucleo; cargo check no wasm32 passa.",
+    "problema_canonico": "Dependencia de relogio na logica de dominio; injecao de relogio (clock injection, porta e adaptador).",
+    "discordancia": {
+      "o_que_faria_diferente": "O criterio do plano (cargo check no wasm32) foi trocado por uma trava de lint que falha, porque o check ja passava com Instant no nucleo.",
+      "o_que_preocupa": "A lista de disallowed nao e exaustiva; no_std daria garantia total, mas so cabe depois da F3.",
+      "o_que_existe_pronto_80_porcento": "disallowed_types/disallowed_methods do proprio clippy; o executor de gates aceita &&."
+    },
+    "alternativas_profissionais": [
+      {
+        "pratica": "Relogio injetado (escolhida)",
+        "pegaria_o_caso": "Sim: o nucleo nao toca relogio e mede o mesmo trecho.",
+        "custo": "Um parametro em quatro funcoes e no main.rs."
+      },
+      {
+        "pratica": "Mover os benchmarks para o app",
+        "pegaria_o_caso": "Sim.",
+        "custo": "Cerca de 200 linhas fora do nucleo; o E4 perde o benchmark na web."
+      },
+      {
+        "pratica": "Crate web-time/instant",
+        "pegaria_o_caso": "Sim no wasm.",
+        "custo": "Dependencia nova e acoplamento a JS no nucleo, contra a DIR-ADR-008-01."
+      },
+      {
+        "pratica": "cfg(not(target_arch = wasm32))",
+        "pegaria_o_caso": "Esconde o problema.",
+        "custo": "Codigo de plataforma continua no nucleo; tempo 0 na web."
+      }
+    ],
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": null,
+      "roteiro": "Prova de que o clippy falha com Instant provisorio; grep sem std de plataforma; gates com wasm32; digests iguais; --benchmark-sorteio com os mesmos numeros.",
+      "artefato": null,
+      "casos": null
+    },
+    "decisoes_aplicaveis": [
+      "DIR-ADR-008-01: cumprida; a excecao do Instant e encerrada.",
+      "DIR-ADR-003-01/005-01/006-01 (solver proprio): sem mudanca de fisica.",
+      "ADR-007: o check no wasm32 compila em target/wasm32-unknown-unknown."
+    ],
+    "reuso": {
+      "existentes": [
+        "digest_de_referencia_de_8_sorteios",
+        "docs-mentor/padroes-de-stack/rust.md",
+        "executor de gates (.mentor/scripts/executor-gates.ts)"
+      ],
+      "novos": [
+        "crates/nucleo_bolas/clippy.toml (trava que o lint verifica; a F3 estende)"
+      ]
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "refinamento em ondas da F2",
+          "origem": ".mentor/skills"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "port-oop-to-bevy-ecs",
+          "motivo": "fronteira nucleo x app",
+          "origem": "docs-mentor/skills"
+        },
+        {
+          "nome": "test-design",
+          "motivo": "prova de que a trava falha",
+          "origem": "docs-mentor/skills"
+        },
+        {
+          "nome": "physics-test-validator",
+          "motivo": "digests bit a bit",
+          "origem": "docs-mentor/skills"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "P",
+        "complexidade": "Moderada",
+        "dimensao_dominante": "validacao_discriminatoria"
+      },
+      "execucao": {
+        "tamanho": "M",
+        "complexidade": "Moderada",
+        "dimensao_dominante": "acoplamento",
+        "justificativa": "Assinatura publica muda em quatro funcoes; a fisica nao muda e o digest prova."
+      },
+      "perfil": "geral",
+      "effort": "medio"
+    }
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check --workspace && cargo check -p nucleo_bolas --target wasm32-unknown-unknown",
+      "codigo_saida": 0,
+      "saida": "Checking nucleo_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/crates/nucleo_bolas)\n    Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 1.05s\n    Checking nucleo_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/crates/nucleo_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 5.60s",
+      "executado_em": "08/12/26 19:09",
+      "commit_execucao": "4f155bee353a0688dc99e761ce38d902dddfa72b",
+      "arvore_hash": "eece86b71961d998f4bb5d97af1ef5fd0b45a50b",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-REF-003-tipos-1796767767670.log",
+      "chave_cache": "071c15016b45d7cc68cbc7ca70c2228aaab5c28fea64d859db9458b056d303e6",
+      "digest_insumos": "eece86b71961d998f4bb5d97af1ef5fd0b45a50b",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy --workspace -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.23s",
+      "executado_em": "08/12/26 19:09",
+      "commit_execucao": "4f155bee353a0688dc99e761ce38d902dddfa72b",
+      "arvore_hash": "eece86b71961d998f4bb5d97af1ef5fd0b45a50b",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-REF-003-lint-1796767770499.log",
+      "chave_cache": "30b298505ed192b0c388f966cc1127c67d02d2649f3ab13502a6b40c05eceea5",
+      "digest_insumos": "eece86b71961d998f4bb5d97af1ef5fd0b45a50b",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test --workspace",
+      "codigo_saida": 0,
+      "saida": "running 109 tests\ntest ambiente::tests::fatores_cor_e_atrito_respeitam_limites_seguros ... ok\ntest ambiente::tests::gravidade_e_ar_umido_conferem_com_referencias_geodesicas ... ok\n... [268 linhas omitidas] ...\n    Finished `test` profile [optimized + debuginfo] target(s) in 50.96s\n     Running unittests src/lib.rs (target/debug/deps/nucleo_bolas-62b0e5acb599176e)\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-d2dd08f85ab1614d)",
+      "executado_em": "08/12/26 19:23",
+      "commit_execucao": "4f155bee353a0688dc99e761ce38d902dddfa72b",
+      "arvore_hash": "eece86b71961d998f4bb5d97af1ef5fd0b45a50b",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-REF-003-testes-1796768609034.log",
+      "chave_cache": "db8ae10a7423415c8fa1b0d826950f158bfede6779d7a7fcaf19af8178e2c46d",
+      "digest_insumos": "eece86b71961d998f4bb5d97af1ef5fd0b45a50b",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build --workspace",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 25.32s",
+      "executado_em": "08/12/26 19:24",
+      "commit_execucao": "4f155bee353a0688dc99e761ce38d902dddfa72b",
+      "arvore_hash": "eece86b71961d998f4bb5d97af1ef5fd0b45a50b",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-REF-003-build-1796768645698.log",
+      "chave_cache": "a58a163bf597ec2d0b91b544b3a2d6840d44fd03fe088c0455949529a6bf2f38",
+      "digest_insumos": "eece86b71961d998f4bb5d97af1ef5fd0b45a50b",
+      "vermelho_dispensado": null
+    }
+  },
+  "achados": [],
+  "validacao": "nao_requer",
+  "validado_em": null,
+  "validacao_motivo": "Perfil enxuto: validação manual aconselhada, sem bloqueio para esta mudança.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-08--19h35--TASK-REF-003--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "08/12/26 19:26",
+    "commit_base": "4f155bee353a0688dc99e761ce38d902dddfa72b",
+    "digest_do_codigo": "ad00730da9a665f6d0def2cf6a12f106d285e3877ba7156d7f4f31e872dcd61d",
+    "duracao_ms": 1895,
+    "linhas_adicionadas": 314063,
+    "arquivos": [
+      "assets/data/biomecanica_arsenal.json",
+      "assets/sorteio/banheira-bola-catraca.blend",
+      "assets/sorteio/banheira-bola-catraca.blend1",
+      "assets/sorteio/banheira-bola-catraca.glb",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-10.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-11.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-12.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-13.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-14.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-2.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-3.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-4.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-5.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-6.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-7.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-8.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06-9.blend",
+      "assets/sorteio/globo_stresa_th-final-2026-12-06.blend",
+      "assets/sorteio/globo_stresa.blend",
+      "assets/sorteio/globo_stresa.blend1",
+      "assets/sorteio/globo_stresa2.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.2.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.2.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.3.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.3.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.4.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.4.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.5.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.5.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.6.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.6.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.blend1",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.7.glb",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.8-atual.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.8.1-atual.blend",
+      "assets/sorteio/globo3-catraca-completo-editato-th-2.blend",
+      "crates/nucleo_bolas/clippy.toml",
+      "crates/nucleo_bolas/src/globe.rs",
+      "crates/nucleo_bolas/src/scene.rs",
+      "src/main.rs",
+      "telemetry/ai_calibration_report_lottery_draw.json",
+      "telemetry/ai_calibration_report.json",
+      "telemetry/benchmark_sorteio.json",
+      "telemetry/latest_run.json",
+      "telemetry/session_history.jsonl"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:observabilidade-logs",
+      "habilidade:bevy-procedural-shaders",
+      "habilidade:port-oop-to-bevy-ecs",
+      "habilidade:test-design",
+      "habilidade:physics-test-validator",
+      "padrao:bevy"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Diff de codigo da tarefa: crates/nucleo_bolas/src/scene.rs (run_contact_benchmark com relogio), crates/nucleo_bolas/src/globe.rs (run_globe_benchmark, rodar_sorteio, run_sorteio_benchmark com relogio; teste sorteio_completo_da_mega_sena_sem_repeticao passa &|| 0.0 e nao afirma nada sobre tempo), src/main.rs (tres ramos de benchmark criam o Instant no app) e crates/nucleo_bolas/clippy.toml (trava provada: falha com Instant e fs provisorios, passa sem). Fora do escopo da tarefa e nao examinados: assets/sorteio/*.blend/.glb, assets/data/biomecanica_arsenal.json e telemetry/* (alteracoes locais do mantenedor anteriores a tarefa; telemetry/benchmark_sorteio.json foi regravado pelo criterio de aceite). Nao conferido pelo lint: codigo de teste (o gate nao usa --all-targets; pre-existente). Habilidades listadas por gatilho de src/main.rs (bevy-procedural-shaders, bevy.md) e de telemetry (observabilidade-logs) nao se aplicam: o diff nao toca shader, ECS nem formato de log. Observacao sem achado: o fecho &|| t0.elapsed().as_secs_f64() se repete tres vezes em main.rs; extrair um auxiliar para tres linhas nao paga a indirecao.",
+    "achados": []
+  },
+  "memoria_operacional": {
+    "resultado": "Núcleo sem relógio, arquivo, thread nem ambiente no código de produção; benchmarks recebem relogio: &dyn Fn() -> f64; clippy.toml do núcleo barra a volta (provado com Instant provisório); gate tipos compila o núcleo para wasm32; digests e contagens de testes iguais.",
+    "aprendizados": [
+      "No wasm32-unknown-unknown, std::time::Instant::now, SystemTime::now, std::fs e thread::spawn compilam e só falham ao executar: cargo check no wasm32 não prova portabilidade; o lint disallowed_types/disallowed_methods prova.",
+      "O gate de testes (cargo test --workspace) chega a 6,3 GB com 4 compilações; com 12 e o Chrome aberto, a máquina de 14 GB entrou em pressão de memória e o systemd-oomd matou o app do Claude. Rodar gates pesados dentro de systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0 com CARGO_BUILD_JOBS=4 e RUST_TEST_THREADS=4.",
+      "O clippy.toml do crate do núcleo esconde um clippy.toml da raiz para esse crate."
+    ],
+    "limites_conhecidos": [
+      "A lista do clippy.toml não cobre a std inteira (ex.: fs::metadata); garantia total só com no_std, a reavaliar depois da F3.",
+      "Testes do núcleo continuam usando Instant e thread::scope (só nativo; o gate de lint não olha testes).",
+      "O núcleo ainda não foi executado no wasm32; isso é a F5."
+    ]
+  }
+}

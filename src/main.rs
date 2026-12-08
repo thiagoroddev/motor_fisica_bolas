@@ -228,7 +228,8 @@ fn main() {
 
     // Sorteio completo (TASK-RF-031), headless: carga pelos tubos, mistura e as capturas.
     if args.iter().any(|a| a == "--benchmark-sorteio") {
-        let report = physics::globe::run_sorteio_benchmark();
+        let t0 = std::time::Instant::now();
+        let report = physics::globe::run_sorteio_benchmark(&|| t0.elapsed().as_secs_f64());
         println!("Benchmark do sorteio completo ({}):", report.compilacao);
         println!("  numeros sorteados: {:?}", report.numeros);
         println!(
@@ -262,7 +263,8 @@ fn main() {
 
     // Benchmark de CPU do globo de sorteio (TASK-RF-029), headless.
     if args.iter().any(|a| a == "--benchmark-globo") {
-        let report = physics::globe::run_globe_benchmark();
+        let t0 = std::time::Instant::now();
+        let report = physics::globe::run_globe_benchmark(&|| t0.elapsed().as_secs_f64());
         println!(
             "[GLOBO] {} bolas, {:.1} s simulados em {:.3} s de CPU ({}, {} Hz x {} subpassos): razao {:.3} (orcamento {:.2}), {} fora da camara, {:.0}% acima do centro",
             report.bolas,
@@ -287,7 +289,8 @@ fn main() {
 
     // Benchmark de CPU do contato entre bolas (TASK-RF-027), headless.
     if args.iter().any(|a| a == "--benchmark-contato") {
-        let report = physics::scene::run_contact_benchmark();
+        let t0 = std::time::Instant::now();
+        let report = physics::scene::run_contact_benchmark(&|| t0.elapsed().as_secs_f64());
         println!(
             "[CONTATO] {} bolas, {:.1} s simulados em {:.3} s de CPU ({}): razao {:.3} (orcamento {:.2}), {:.1} pares em contato por passo",
             report.bolas,
