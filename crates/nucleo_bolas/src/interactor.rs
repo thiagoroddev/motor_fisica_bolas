@@ -1,6 +1,6 @@
 use std::f64::consts::PI;
 
-use super::math::DVec3;
+use super::math::{det, DVec3};
 use super::profile::BallProfile;
 use super::solver::{
     ArticulatedStriker, BallCondition, BallGpuDeformation, BallKinematics, apply_articulated_strike,
@@ -166,15 +166,15 @@ impl BallLaunchConfig {
     pub fn aim_direction(&self) -> DVec3 {
         let yaw = self.yaw_deg.to_radians();
         let pitch = self.pitch_deg.to_radians();
-        let cos_p = pitch.cos();
-        DVec3::new(yaw.sin() * cos_p, pitch.sin(), yaw.cos() * cos_p).normalize_or_zero()
+        let cos_p = det::cos(pitch);
+        DVec3::new(det::sin(yaw) * cos_p, det::sin(pitch), det::cos(yaw) * cos_p).normalize_or_zero()
     }
 
     /// Base ortonormal da mira: `(forward, right, up)`
     pub fn aim_basis(&self) -> (DVec3, DVec3, DVec3) {
         let forward = self.aim_direction();
         let yaw = self.yaw_deg.to_radians();
-        let right = DVec3::new(yaw.cos(), 0.0, -yaw.sin()).normalize_or_zero();
+        let right = DVec3::new(det::cos(yaw), 0.0, -det::sin(yaw)).normalize_or_zero();
         let up = right.cross(forward).normalize_or_zero();
         (forward, right, up)
     }

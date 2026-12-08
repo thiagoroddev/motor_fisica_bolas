@@ -40,6 +40,11 @@ Em caso de dúvida ou necessidade de aprofundamento de contexto e alternativas c
 - **Alcance**: `crates/nucleo_bolas e src/physics`
 - **Regra**: A física (solver, cenas, globo, ciclo do sorteio e semente) vive no crate crates/nucleo_bolas, que não depende de bevy, mujoco_rs, getrandom, std::fs, std::time nem de rede. O que vem da plataforma (bytes aleatórios, horário, clima, arquivos) entra como argumento. Módulos que precisam da plataforma ficam no app (src/physics/mod.rs reexporta o núcleo).
 
+### DIR-ADR-008-02 · Transcendentais do núcleo só pela libm
+- **ADR de origem**: `2026-12-06--ADR-008--nucleo-independente-e-determinismo-entre-alvos`
+- **Alcance**: `crates/nucleo_bolas`
+- **Regra**: Seno, cosseno, tangente, arco tangente, potência, exponencial, logaritmo, hipotenusa e raiz cúbica no núcleo passam por math::det, que usa a crate libm; as versões de f64 do sistema ficam proibidas pelo clippy.toml do núcleo (disallowed_methods). Aceita na F3 do E1 (TASK-REF-004).
+
 ### DIR-ADR-009-01 · README da raiz é visão geral
 - **ADR de origem**: `2026-12-07--ADR-009--organizacao-da-documentacao-do-projeto`
 - **Alcance**: `README.md`

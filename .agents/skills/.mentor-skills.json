@@ -11,7 +11,7 @@
     },
     "bevy-ball-physics": {
       "fonte": "docs-mentor/skills/bevy-ball-physics",
-      "hash": "58d7f22479a9a1518c4656f33a8f55533a2b8264b1728d01891288a828d57634"
+      "hash": "f0989229ab7c736d2bab96f276d2a40bdd30785f50b014f1312d2ce7b4c62f36"
     },
     "bevy-procedural-shaders": {
       "fonte": "docs-mentor/skills/bevy-procedural-shaders",
@@ -19,7 +19,7 @@
     },
     "consistencia-do-projeto": {
       "fonte": "docs-mentor/skills/consistencia-do-projeto",
-      "hash": "00f21e69b9fc523d07face1d386cafaa76524770b48ceaeffffb07fa58f88ce5"
+      "hash": "942fc067c8157b40c2eb0b1d8435273c0273dd21d1114b431d93cb175166236a"
     },
     "contratos-de-api": {
       "fonte": ".mentor/skills/contratos-de-api",

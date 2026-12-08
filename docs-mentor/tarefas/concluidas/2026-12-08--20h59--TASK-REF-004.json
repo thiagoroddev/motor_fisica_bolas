@@ -1,0 +1,370 @@
+{
+  "id": "TASK-REF-004",
+  "revisao_incremental_requerida": false,
+  "tipo": "REF",
+  "titulo": "E1 F3: matemática determinística no núcleo, transcendentais por math::det com a libm e trava no clippy",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "G",
+    "ia": "G"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "ADR-008",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "08/12/26 20:20",
+  "iniciada_em": "08/12/26 20:21",
+  "commit_base": "950f07d588156572e70f7938e3d7a3634713da57",
+  "concluida_em": "08/12/26 20:59",
+  "plano": {
+    "muda": [
+      "crates/nucleo_bolas/Cargo.toml - dependencia libm 0.2.16 sem default-features",
+      "Cargo.lock - libm passa a ser dependencia direta do nucleo (versao ja presente)",
+      "crates/nucleo_bolas/src/math.rs - modulo math::det (libm) e DQuat com det::sin_cos; teste do powi",
+      "crates/nucleo_bolas/src/solver.rs - transcendentais por math::det",
+      "crates/nucleo_bolas/src/globe.rs - transcendentais por math::det",
+      "crates/nucleo_bolas/src/rc_car.rs - transcendentais por math::det",
+      "crates/nucleo_bolas/src/kinematic.rs - transcendentais por math::det",
+      "crates/nucleo_bolas/src/interactor.rs - transcendentais por math::det",
+      "crates/nucleo_bolas/src/ball_contact.rs - transcendentais por math::det",
+      "crates/nucleo_bolas/src/ambiente.rs - transcendentais por math::det",
+      "crates/nucleo_bolas/src/body_contact.rs - transcendentais por math::det",
+      "crates/nucleo_bolas/src/scene.rs - transcendentais por math::det",
+      "crates/nucleo_bolas/src/globe.rs - digest_de_referencia_de_8_sorteios com os 8 valores novos",
+      "crates/nucleo_bolas/clippy.toml - proibe as transcendentais de f64 e f32",
+      "docs-mentor/decisoes/2026-12-06--ADR-008--nucleo-independente-e-determinismo-entre-alvos.md - DIR-ADR-008-02 aceita",
+      "docs-mentor/padroes-de-stack/rust.md - secao math::det",
+      "docs-mentor/rascunhos/planejamentos/2026-12-06--e1-nucleo-independente.md - F3 aponta para a tarefa",
+      "docs-mentor/tarefas/abertas/TASK-REF-004.md - narrativa",
+      "telemetry/benchmark_globo.json e telemetry/benchmark_sorteio.json - regravados pelos benchmarks de antes e depois",
+      "docs-mentor/skills/bevy-ball-physics/SKILL.md - exemplo do decaimento do spin com det::exp (achado da revisao)",
+      ".agents/skills/bevy-ball-physics/SKILL.md, .agents/skills/consistencia-do-projeto/SKILL.md e .agents/skills/.mentor-skills.json - copias geradas",
+      ".claude/skills/bevy-ball-physics/SKILL.md, .claude/skills/consistencia-do-projeto/SKILL.md e .claude/skills/.mentor-skills.json - copias geradas",
+      "docs-mentor/skills/consistencia-do-projeto/SKILL.md - gerado a partir da ADR-008",
+      "docs-mentor/contexto.md e docs-mentor/tarefas/backlog.md - vistas geradas"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Um x.sin() provisorio no nucleo faz o lint falhar; sem ele, o lint passa.",
+        "teste": "cargo clippy --workspace -- -D warnings (prova no desfecho)"
+      },
+      {
+        "texto": "Nenhuma transcendental de f64 chamada como metodo fora de #[cfg(test)] no nucleo.",
+        "teste": "grep em crates/nucleo_bolas/src (desfecho)"
+      },
+      {
+        "texto": "det::powi(x, 2) e det::powi(x, 3) iguais bit a bit a x*x e x*(x*x).",
+        "teste": "crates/nucleo_bolas/src/math.rs > powi_so_multiplica_na_ordem_do_compilador"
+      },
+      {
+        "texto": "Determinismo nativo bit a bit mantido.",
+        "teste": "scene_determinismo_bit_a_bit, globo_determinismo_bit_a_bit, sorteio_determinismo_bit_a_bit_por_semente"
+      },
+      {
+        "texto": "Os 8 digests novos registrados, com antes e depois.",
+        "teste": "crates/nucleo_bolas/src/globe.rs > digest_de_referencia_de_8_sorteios"
+      },
+      {
+        "texto": "Sem ganho de energia e zero pulos de pino em 110 sorteios.",
+        "teste": "varredura_completa_sem_ganho_de_energia, varredura_completa_sem_ganho_alem_do_atuador, spike_reteste_pino_completo (--release --ignored)"
+      },
+      {
+        "texto": "Desempenho do globo e do sorteio com ate cerca de 5% de diferenca.",
+        "teste": "cargo run --release -- --benchmark-globo e --benchmark-sorteio, antes e depois"
+      }
+    ],
+    "impacto": "Os numeros de cada semente mudam uma vez (diferenca de ultimo bit da libm em relacao a glibc, amplificada pelo caos do globo); bolas dos outros modos podem mudar no ultimo bit. Lei de contato e constantes intactas.",
+    "riscos": [
+      "Clippy pode nao aceitar o caminho f64::sin em disallowed_methods; a prova da trava mostra no comeco.",
+      "Troca mecanica pode errar precedencia; compilador e testes com tolerancia pegam.",
+      "Teste com tolerancia apertada pode cair pela diferenca de ultimo bit; ajuste explicado.",
+      "Globo em 0,418 de 0,5 de orcamento: libm mais de 15% mais lenta estoura; parar e apresentar opcoes."
+    ],
+    "dependencias_novas": [
+      "libm 0.2.16 (rust-lang, MIT; ja no Cargo.lock via bevy_math)"
+    ],
+    "proporcionalidade": "Pediram a F3 do epico; uma dependencia que ja esta no lock, um modulo de envoltorios e a troca mecanica das chamadas. Nenhum artefato alem do previsto.",
+    "pedido_original": "prossiga com a proxima. | Aprovado",
+    "solucao_sugerida": "F3 do plano do E1: math::det com libm e lint contra as transcendentais do sistema.",
+    "problema_canonico": "Ponto flutuante deterministico entre plataformas (cross-platform deterministic floating point).",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar na direcao; desligo o recurso arch da libm para o codigo ser identico em todos os alvos.",
+      "o_que_preocupa": "Desempenho do globo perto do orcamento; o resultado de cada semente muda uma vez.",
+      "o_que_existe_pronto_80_porcento": "A propria libm (usada pelo bevy_math pelo mesmo motivo)."
+    },
+    "alternativas_profissionais": [
+      {
+        "pratica": "libm com envoltorios em math::det (escolhida)",
+        "pegaria_o_caso": "Sim, e o lint impede a volta.",
+        "custo": "109 chamadas a trocar."
+      },
+      {
+        "pratica": "Trait de extensao (x.dsin())",
+        "pegaria_o_caso": "Sim.",
+        "custo": "Nomes proprios para funcoes conhecidas; facil confundir com x.sin()."
+      },
+      {
+        "pratica": "Ponto fixo",
+        "pegaria_o_caso": "Sim.",
+        "custo": "Reescrever o solver; contra precisao f64."
+      },
+      {
+        "pratica": "Rapier enhanced-determinism",
+        "pegaria_o_caso": "Sim para a engine dela.",
+        "custo": "Troca o solver proprio, contra DIR-ADR-003/005/006."
+      }
+    ],
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": null,
+      "roteiro": "Prova da trava; grep; teste do powi; determinismo bit a bit; digest novo; varreduras de energia e 110 sorteios em release; benchmarks antes e depois; validacao manual rapida do --sorteio e da sala.",
+      "artefato": null,
+      "casos": null
+    },
+    "decisoes_aplicaveis": [
+      "DIR-ADR-008-02: passa a aceita.",
+      "DIR-ADR-008-01: mantida (libm e Rust puro).",
+      "DIR-ADR-003-01/005-01/006-01: lei de contato intacta.",
+      "Precisao f64 e zero alocacao no laco: mantidas."
+    ],
+    "reuso": {
+      "existentes": [
+        "libm 0.2.16 ja no Cargo.lock",
+        "crates/nucleo_bolas/clippy.toml (F2)",
+        "digest_de_referencia_de_8_sorteios",
+        "varreduras de energia e re-teste do pino",
+        "benchmarks --benchmark-globo e --benchmark-sorteio"
+      ],
+      "novos": [
+        "math::det (ponto unico das transcendentais)"
+      ]
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "refinamento em ondas da F3",
+          "origem": ".mentor/skills"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "bevy-ball-physics",
+          "motivo": "gatilho solver.rs; nao mudar a lei",
+          "origem": "docs-mentor/skills"
+        },
+        {
+          "nome": "physics-test-validator",
+          "motivo": "energia e digest",
+          "origem": "docs-mentor/skills"
+        },
+        {
+          "nome": "test-design",
+          "motivo": "prova da trava e teste do powi",
+          "origem": ".mentor/skills"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "M",
+        "complexidade": "Moderada",
+        "dimensao_dominante": "validacao_discriminatoria"
+      },
+      "execucao": {
+        "tamanho": "G",
+        "complexidade": "Alta",
+        "dimensao_dominante": "validacao_discriminatoria",
+        "justificativa": "Troca mecanica em 10 arquivos; provar que nada alem do ultimo bit mudou exige digest, energia e 110 sorteios."
+      },
+      "perfil": "avancado",
+      "effort": "alto"
+    },
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "libm (rust-lang, MIT), usada pelo bevy_math e pelo Rapier enhanced-determinism",
+        "Ponto fixo (fixed crate)"
+      ],
+      "motivo_descarte": "Ponto fixo reescreve o solver e perde a calibracao em f64; a libm e o padrao do ecossistema Rust para isso.",
+      "o_que_resta_construir": "Envoltorios math::det e a troca das chamadas; F4 e F5 do epico."
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "libm",
+      "custo_estimado": "Zero em dinheiro ou licenca.",
+      "dependencias_ou_infra": "Nenhuma nova; ja no lock.",
+      "tempo_substituido": "Escrever funcoes transcendentais corretamente arredondadas levaria semanas; a libm entrega pronta."
+    }
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check --workspace && cargo check -p nucleo_bolas --target wasm32-unknown-unknown",
+      "codigo_saida": 0,
+      "saida": "Checking nucleo_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/crates/nucleo_bolas)\n    Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 45.00s\n   Compiling libm v0.2.16\n    Checking nucleo_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/crates/nucleo_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 14.47s",
+      "executado_em": "08/12/26 20:28",
+      "commit_execucao": "950f07d588156572e70f7938e3d7a3634713da57",
+      "arvore_hash": "d30ae9a3d3478d3e0ff09526fb5593ff45a21d67",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-REF-004-tipos-1796772491899.log",
+      "chave_cache": "41ee822bcde96eedc060e03b30777f281c605262bd7ee59153e149ecbebd6f95",
+      "digest_insumos": "d30ae9a3d3478d3e0ff09526fb5593ff45a21d67",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy --workspace -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking nucleo_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/crates/nucleo_bolas)\n    Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 37.54s",
+      "executado_em": "08/12/26 20:28",
+      "commit_execucao": "950f07d588156572e70f7938e3d7a3634713da57",
+      "arvore_hash": "d30ae9a3d3478d3e0ff09526fb5593ff45a21d67",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-REF-004-lint-1796772531347.log",
+      "chave_cache": "6e92814d5e21593465df8ed0260bd7936a138b76afa94efd1dd2a1b0e7e8e85c",
+      "digest_insumos": "d30ae9a3d3478d3e0ff09526fb5593ff45a21d67",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test --workspace",
+      "codigo_saida": 0,
+      "saida": "running 111 tests\ntest ambiente::tests::fatores_cor_e_atrito_respeitam_limites_seguros ... ok\ntest ambiente::tests::gravidade_e_ar_umido_conferem_com_referencias_geodesicas ... ok\n... [271 linhas omitidas] ...\n    Finished `test` profile [optimized + debuginfo] target(s) in 2m 19s\n     Running unittests src/lib.rs (target/debug/deps/nucleo_bolas-808df4625fb3e71e)\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-2ac2d2a5c2614e31)",
+      "executado_em": "08/12/26 20:35",
+      "commit_execucao": "950f07d588156572e70f7938e3d7a3634713da57",
+      "arvore_hash": "b6aa69b40283becd59d16745a44de95fbd73eba6",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-REF-004-testes-1796772901340.log",
+      "chave_cache": "06b16de3236bc9db36dcc3c1e511a8993cd225adc4fdfbd57e5e1f31c16a8f8d",
+      "digest_insumos": "b6aa69b40283becd59d16745a44de95fbd73eba6",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build --workspace",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 1m 37s",
+      "executado_em": "08/12/26 20:36",
+      "commit_execucao": "950f07d588156572e70f7938e3d7a3634713da57",
+      "arvore_hash": "b6aa69b40283becd59d16745a44de95fbd73eba6",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-REF-004-build-1796773017028.log",
+      "chave_cache": "d5bf413c08427b0f1c04df77bdd634ccc3655647ee14394716fb087a1d581a46",
+      "digest_insumos": "b6aa69b40283becd59d16745a44de95fbd73eba6",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor respondeu 'Validado, está ok' em 08/12/2026 ao roteiro de validação manual (--sorteio com um sorteio completo e bolas lançadas na sala principal, com as transcendentais do núcleo pela libm).",
+      "executado_em": "08/12/26 20:55",
+      "commit_execucao": "950f07d588156572e70f7938e3d7a3634713da57",
+      "arvore_hash": "205e1e556c0ef0a114953aac8f3231e929cabd9a",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "08/12/26 20:55",
+  "validacao_motivo": "Mantenedor respondeu 'Validado, está ok' em 08/12/2026 ao roteiro de validação manual (--sorteio com um sorteio completo e bolas lançadas na sala principal, com as transcendentais do núcleo pela libm).",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-08--20h59--TASK-REF-004--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "08/12/26 20:48",
+    "commit_base": "950f07d588156572e70f7938e3d7a3634713da57",
+    "digest_do_codigo": "35f73d65b134d8531a1a239ee6d1dbf212b3a84687e798e582d6b331d580464c",
+    "duracao_ms": 43,
+    "linhas_adicionadas": 336,
+    "arquivos": [
+      "Cargo.lock",
+      "crates/nucleo_bolas/Cargo.toml",
+      "crates/nucleo_bolas/clippy.toml",
+      "crates/nucleo_bolas/src/ambiente.rs",
+      "crates/nucleo_bolas/src/ball_contact.rs",
+      "crates/nucleo_bolas/src/body_contact.rs",
+      "crates/nucleo_bolas/src/globe.rs",
+      "crates/nucleo_bolas/src/interactor.rs",
+      "crates/nucleo_bolas/src/kinematic.rs",
+      "crates/nucleo_bolas/src/math.rs",
+      "crates/nucleo_bolas/src/rc_car.rs",
+      "crates/nucleo_bolas/src/scene.rs",
+      "crates/nucleo_bolas/src/solver.rs",
+      "telemetry/benchmark_globo.json",
+      "telemetry/benchmark_sorteio.json"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:observabilidade-logs",
+      "habilidade:bevy-ball-physics",
+      "habilidade:physics-test-validator",
+      "habilidade:test-design",
+      "padrao:rust"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Diff inteiro do codigo: math::det (envoltorios da libm, powi so com multiplicacoes na ordem do __powidf2, testes powi_so_multiplica_na_ordem_do_compilador e det_usa_a_libm), DQuat::from_axis_angle com det::sin_cos, as 109 trocas mecanicas nos 9 arquivos da fisica (conferidas linha a linha: precedencia de -x.powi(2) dentro de exp, cadeia .min(hard_limit_m) apos det::powf, receptores entre parenteses sem parenteses sobrando), imports de det, clippy.toml (52 entradas f64/f32, provado: 108 acusacoes antes da troca, e x.sin()/x.powf() provisorios quebram o lint depois), Cargo.toml (libm sem arch) e Cargo.lock (so a aresta nucleo_bolas -> libm), digest novo com os valores antigos no comentario. Lei de contato e constantes sem mudanca. Nao conferido: formatacao rustfmt (o repositorio ja divergia do rustfmt antes da tarefa; nao rodado para nao espalhar diff alheio) e codigo de teste pelo lint (gate sem --all-targets, pre-existente). Habilidade observabilidade-logs listada por telemetry/benchmark_*.json: nao se aplica, os arquivos so foram regravados pelo benchmark.",
+    "achados": [
+      {
+        "nivel": "recomendacao",
+        "arquivo": "docs-mentor/skills/bevy-ball-physics/SKILL.md",
+        "linha": 41,
+        "problema": "A skill canonica ensinava omega *= (-dt / tau).exp() para o decaimento do spin, que agora e barrado pelo clippy do nucleo e contradiz a DIR-ADR-008-02; quem seguisse a skill quebraria o gate de lint.",
+        "sugestao": "Trocar o exemplo por det::exp(-dt / tau) e dizer que no nucleo toda transcendental passa por math::det; regenerar as copias com node mentor.mjs gerar.",
+        "destino": "corrigir",
+        "motivo": null
+      }
+    ]
+  },
+  "memoria_operacional": {
+    "resultado": "Núcleo sem transcendental da std: 109 chamadas passaram por math::det (libm 0.2.16 sem arch); clippy.toml barra f64/f32::sin, powf, exp e afins (caminho de primitivo funciona); digests dos 8 sorteios mudaram de propósito; energia, determinismo nativo e 110 sorteios sem pulo mantidos; desempenho igual.",
+    "aprendizados": [
+      "disallowed-methods aceita caminho de método de primitivo (f64::sin) e o clippy aponta o nome do método, não o início do receptor.",
+      "Trocar chamadas guiado pelas posições do clippy, em passadas até zerar, resolve chamadas aninhadas sem parser de Rust.",
+      "A libm não custou desempenho mensurável no globo nem no sorteio (razões 0,286 e 0,31 contra orçamento 0,5).",
+      "powi(2) e powi(3) por multiplicação na ordem do __powidf2 dão os mesmos bits de x*x e x*(x*x)."
+    ],
+    "limites_conhecidos": [
+      "Igualdade entre x86_64 e wasm32 ainda não foi executada: é a F5.",
+      "O lint não olha código de teste (gate sem --all-targets).",
+      "O repositório não segue o rustfmt; linhas trocadas não foram reformatadas."
+    ]
+  }
+}

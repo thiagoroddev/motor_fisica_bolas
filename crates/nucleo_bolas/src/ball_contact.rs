@@ -11,7 +11,7 @@
 //! Fundamento: `docs/Pesquisas/pesquisas-estruturadas/pesquisa-fisica-geral/Pesquisa 12. Contato
 //! entre bolas/`.
 
-use super::math::DVec3;
+use super::math::{det, DVec3};
 use super::profile::BallProfile;
 use super::solver::{return_restitution, BallCondition, BallKinematics, ContactSpring, SURFACE_RIGID_CONCRETE};
 
@@ -48,7 +48,7 @@ pub(crate) fn tangential_spring_force(
     mu_fn: f64,
     dt_micro: f64,
 ) -> DVec3 {
-    let k_max = massa_tangencial * (ESTABILIDADE_TANGENCIAL / dt_micro).powi(2);
+    let k_max = massa_tangencial * det::powi(ESTABILIDADE_TANGENCIAL / dt_micro, 2);
     let k_t = k_t.max(*rigidez_anterior).min(k_max).max(0.0);
     let anterior = forca_elastica.length();
     let mut f_el = *forca_elastica - n * forca_elastica.dot(n);
@@ -126,14 +126,14 @@ impl PairSpring {
     pub fn new(p1: &BallProfile, c1: &BallCondition, p2: &BallProfile, c2: &BallCondition) -> Self {
         let s1 = ContactSpring::of(p1, c1);
         let s2 = ContactSpring::of(p2, c2);
-        let flex_1 = p1.radius.powf(s1.exponent - 1.0) / s1.k_eff;
-        let flex_2 = p2.radius.powf(s2.exponent - 1.0) / s2.k_eff;
+        let flex_1 = det::powf(p1.radius, s1.exponent - 1.0) / s1.k_eff;
+        let flex_2 = det::powf(p2.radius, s2.exponent - 1.0) / s2.k_eff;
         let n = 0.5 * (s1.exponent + s2.exponent);
         let r_estrela = p1.radius * p2.radius / (p1.radius + p2.radius);
         let fracao_1 = flex_1 / (flex_1 + flex_2);
         let fracao_2 = 1.0 - fracao_1;
         Self {
-            k: r_estrela.powf(n - 1.0) / (flex_1 + flex_2),
+            k: det::powf(r_estrela, n - 1.0) / (flex_1 + flex_2),
             n,
             fracao_1,
             a_amassamento: fracao_1 * fracao_1 / p1.radius + fracao_2 * fracao_2 / p2.radius,
@@ -158,7 +158,7 @@ impl PairSpring {
         let d_n1 = if (self.n - 1.5).abs() < 1e-12 {
             delta.sqrt()
         } else {
-            delta.powf(self.n - 1.0)
+            det::powf(delta, self.n - 1.0)
         };
         (self.k * d_n1 * delta * p, self.k * d_n1 * (self.n * p + delta * dp))
     }

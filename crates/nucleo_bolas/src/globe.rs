@@ -25,7 +25,7 @@ use super::kinematic::{
     FormaId, Fronteiras, FuroVertical, Limite, PerfilFrontal, Placa, Rotor, Tambor, TuboVertical,
     ZONA_CALHA, ZONA_CAMARA, ZONA_SAIDA, ZONA_TUBOS,
 };
-use super::math::{DQuat, DVec3};
+use super::math::{det, DQuat, DVec3};
 use super::profile::{BallProfile, CANONICAL_LOTTERY_DRAW};
 use super::scene::{BallScene, Sorteio as Gerador};
 use super::solver::{FluidEnvironment, SurfaceMaterial};
@@ -455,7 +455,7 @@ impl GlobeConfig {
         let corda = DVec3::new(b.0 - a.0, 0.0, b.1 - a.1);
         let comprimento = corda.length();
         let u = corda * (1.0 / comprimento);
-        let psi = u.x.atan2(u.z);
+        let psi = det::atan2(u.x, u.z);
         let local = DQuat::from_axis_angle(u, -self.roda_de_pas.sentido * beta).mul_quat(DQuat::from_rotation_y(psi));
         let para_dentro = local.mul_vec3(DVec3::X);
         let meio = DVec3::new(0.5 * (a.0 + b.0), 0.0, 0.5 * (a.1 + b.1));
@@ -478,9 +478,9 @@ impl GlobeConfig {
         } else {
             ((r.x_fim_m, r.y_fim_m), (r.x_inicio_m, r.y_inicio_m))
         };
-        let angulo = (y1 - y0).atan2(x1 - x0);
-        let comprimento = (x1 - x0).hypot(y1 - y0);
-        let normal = DVec3::new(-angulo.sin(), angulo.cos(), 0.0);
+        let angulo = det::atan2(y1 - y0, x1 - x0);
+        let comprimento = det::hypot(x1 - x0, y1 - y0);
+        let normal = DVec3::new(-det::sin(angulo), det::cos(angulo), 0.0);
         RoundedBox {
             name: "rampa",
             center: DVec3::new(0.5 * (x0 + x1), 0.5 * (y0 + y1), 0.0) - normal * meia,
@@ -519,8 +519,8 @@ impl GlobeConfig {
             for t in &pas.trechos_da_calota {
                 let (a, b) = (t.de_graus.to_radians(), t.ate_graus.to_radians());
                 formas_roda.push(self.placa_da_pa(
-                    (r_pa * a.cos(), -r_pa * a.sin()),
-                    (r_pa * b.cos(), -r_pa * b.sin()),
+                    (r_pa * det::cos(a), -r_pa * det::sin(a)),
+                    (r_pa * det::cos(b), -r_pa * det::sin(b)),
                     t.altura_m,
                     fi,
                     acrilico,
@@ -544,7 +544,7 @@ impl GlobeConfig {
         let z_asa = asa.z_centro_m.unwrap_or(h.ponta_z_m);
         let polar = |r: f64, ang_graus: f64, z: f64| {
             let a = ang_graus.to_radians();
-            DVec3::new(r * a.cos(), r * a.sin(), z)
+            DVec3::new(r * det::cos(a), r * det::sin(a), z)
         };
         let rotacao_de_x_para = |dir: DVec3| {
             let u = dir.normalize_or_zero();
@@ -555,7 +555,7 @@ impl GlobeConfig {
                 DQuat::from_rotation_z(std::f64::consts::PI)
             } else {
                 let eixo = DVec3::X.cross(u).normalize_or_zero();
-                DQuat::from_axis_angle(eixo, dot.acos())
+                DQuat::from_axis_angle(eixo, det::acos(dot))
             }
         };
         for k in 0..h.quantidade {
@@ -578,7 +578,7 @@ impl GlobeConfig {
             // Giro local em torno da fixação na pá: +z (frente) passa à tangente do movimento.
             // Com `inclinacao_concha_graus > 0`, a borda de ataque aproxima-se da parede enquanto
             // a borda traseira fica mais interna, reproduzindo a pá-concha lisa do modelo th-2.8.1.
-            let meia_corda = (0.5 * asa.comprimento_m / asa.raio_m).asin();
+            let meia_corda = det::asin(0.5 * asa.comprimento_m / asa.raio_m);
             let giro_concha = meia_corda - asa.inclinacao_concha_graus.to_radians();
             let giro_pa = DQuat::from_rotation_z(ag.sentido * giro_concha)
                 .mul_quat(DQuat::from_rotation_x(-ag.sentido * std::f64::consts::FRAC_PI_2));
@@ -591,7 +591,7 @@ impl GlobeConfig {
             };
             let orientacao_em = |z: f64| giro_asa
                 .mul_quat(DQuat::from_rotation_z(ag.sentido * giro_concha))
-                .mul_quat(DQuat::from_rotation_y(perfil.inclinacao_em(z).atan()))
+                .mul_quat(DQuat::from_rotation_y(det::atan(perfil.inclinacao_em(z))))
                 .mul_quat(DQuat::from_rotation_x(-ag.sentido * std::f64::consts::FRAC_PI_2));
 
             // Pedestal radial ligando a ponta exata da haste à face interna da placa no mesmo plano angular.
@@ -678,14 +678,14 @@ impl GlobeConfig {
         let placa_yz = |nome: &'static str, x_c: f64, largura_x: f64, (y0, z0): (f64, f64), (y1, z1): (f64, f64), esp: f64, normal_aprox: (f64, f64), mat: SurfaceMaterial| {
             let meia = 0.5 * esp;
             let (dy, dz) = (y1 - y0, z1 - z0);
-            let comp = dy.hypot(dz);
+            let comp = det::hypot(dy, dz);
             let mut ny = -dz / comp;
             let mut nz = dy / comp;
             if ny * normal_aprox.0 + nz * normal_aprox.1 < 0.0 {
                 ny = -ny;
                 nz = -nz;
             }
-            let ang_x = nz.atan2(ny);
+            let ang_x = det::atan2(nz, ny);
             RoundedBox {
                 name: nome,
                 center: DVec3::new(x_c, 0.5 * (y0 + y1) - ny * meia, 0.5 * (z0 + z1) - nz * meia),
@@ -764,10 +764,10 @@ impl GlobeConfig {
         // bola em x = xc e evita embalo excessivo contra o pino-trava.
         let dz_v = calha.z_frente_m - calha.z_tras_m;
         let dy_v = calha.y_frente_m - calha.y_tras_m;
-        let comp_v = dz_v.hypot(dy_v);
-        let inc_v_x = -dy_v.atan2(dz_v); // rotação positiva em X faz +Z descer
+        let comp_v = det::hypot(dz_v, dy_v);
+        let inc_v_x = -det::atan2(dy_v, dz_v); // rotação positiva em X faz +Z descer
         let ang_v = calha.angulo_v_graus.to_radians();
-        let larg_aba_v = meia_calha / ang_v.cos();
+        let larg_aba_v = meia_calha / det::cos(ang_v);
         let meia_esp_v = 0.5 * esp_calha;
         let centro_v = DVec3::new(xc, 0.5 * (calha.y_tras_m + calha.y_frente_m), 0.5 * (calha.z_tras_m + calha.z_frente_m));
         for lado in [-1.0, 1.0] {
@@ -913,7 +913,7 @@ impl GlobeConfig {
     pub fn lugar(&self, pos: DVec3) -> Lugar {
         let m = self.medidas();
         let d = pos - m.centro;
-        let ao_eixo = d.x.hypot(d.y);
+        let ao_eixo = det::hypot(d.x, d.y);
         let dentro = if d.z >= 0.0 { ao_eixo <= self.camara.perfil_frontal.raio_em(d.z) && d.z <= m.frente_z } else { d.length() <= m.raio };
         if dentro {
             return Lugar::Camara;
@@ -921,7 +921,7 @@ impl GlobeConfig {
         if d.y > 0.0 {
             let res = &self.reservatorio;
             let k = ((d.x / res.passo_m) + 0.5 * (res.tubos as f64 - 1.0)).round().clamp(0.0, res.tubos as f64 - 1.0) as usize;
-            let no_tubo = (d.x - self.x_do_tubo(k)).hypot(pos.z - m.z_tubos) <= res.raio_interno_m;
+            let no_tubo = det::hypot(d.x - self.x_do_tubo(k), pos.z - m.z_tubos) <= res.raio_interno_m;
             return if no_tubo && pos.y <= m.y_topo_dos_tubos + 0.05 { Lugar::Reservatorio } else { Lugar::Fora };
         }
         let raio_bola = CANONICAL_LOTTERY_DRAW.radius;
@@ -1272,7 +1272,7 @@ impl Globe {
                     if d.y > 0.0 {
                         acima += 1;
                     }
-                    let ao_fundo = if d.z >= 0.0 { d.x.hypot(d.y) } else { d.length() };
+                    let ao_fundo = if d.z >= 0.0 { det::hypot(d.x, d.y) } else { d.length() };
                     let no_furo = d.z >= 0.0
                         && self.scene.fronteiras.tambor.as_ref().is_some_and(|tambor| {
                             tambor.toque_parede(b.kin.pos, b.profile.radius).profundidade < -1.0
@@ -1309,7 +1309,7 @@ fn posicoes_na_camara(config: &GlobeConfig, fronteiras: &Fronteiras, raio_bola: 
             for iz in -passos..=passos {
                 let p = DVec3::new(ix as f64 * s, iy as f64 * s, iz as f64 * s);
                 let dentro = if p.z >= 0.0 {
-                    p.x.hypot(p.y) <= config.camara.perfil_frontal.raio_em(p.z) - raio_bola - folga && p.z <= m.frente_z - raio_bola - folga
+                    det::hypot(p.x, p.y) <= config.camara.perfil_frontal.raio_em(p.z) - raio_bola - folga && p.z <= m.frente_z - raio_bola - folga
                 } else {
                     p.length() <= livre_ate
                 };
@@ -2545,9 +2545,13 @@ mod tests {
         })
     }
 
-    /// Caracterização do E1 (TASK-REF-002): a mudança da física para o crate `nucleo_bolas` não
-    /// pode mexer em nenhum bit. Só muda de propósito, com o motivo registrado (a F3 do E1 troca a
-    /// matemática transcendental pela `libm`).
+    /// Caracterização do E1: só muda de propósito, com o motivo registrado.
+    /// - TASK-REF-002 (F1): a mudança da física para o crate `nucleo_bolas` não mexeu em nenhum bit.
+    /// - TASK-REF-004 (F3): as transcendentais passaram da biblioteca do sistema (glibc) para a
+    ///   `libm` (`math::det`); a diferença de último bit, ampliada pelo caos do globo, mudou os 8
+    ///   valores. Os anteriores eram 0x5c17_97f6_b45c_9ef8, 0xe9c3_14ad_0d18_8f9d,
+    ///   0xc57c_cd02_ded4_4c83, 0x5968_503a_740b_d91d, 0x8cb9_0a87_b803_5c3c, 0xb643_ac99_e5b8_9983,
+    ///   0x6e47_6c42_acef_2e9a e 0xb73f_07c9_c1e3_9fdb. Estes passam a valer em todo alvo (F5 prova).
     #[test]
     fn digest_de_referencia_de_8_sorteios() {
         // Um sorteio por thread: cada globo é independente, então a ordem não muda nenhum bit.
@@ -2558,14 +2562,14 @@ mod tests {
         assert_eq!(
             digests,
             [
-                0x5c17_97f6_b45c_9ef8,
-                0xe9c3_14ad_0d18_8f9d,
-                0xc57c_cd02_ded4_4c83,
-                0x5968_503a_740b_d91d,
-                0x8cb9_0a87_b803_5c3c,
-                0xb643_ac99_e5b8_9983,
-                0x6e47_6c42_acef_2e9a,
-                0xb73f_07c9_c1e3_9fdb,
+                0x34fd_7be2_d5a9_0bd0,
+                0x0a9d_8f62_4d56_574c,
+                0xe7e2_cdb9_ec02_eed6,
+                0x9b5d_c5c5_c062_d4b5,
+                0x393b_5043_b8ec_fd4f,
+                0x6f1c_b485_af8a_60b3,
+                0x7284_b619_9e31_ee6a,
+                0xaf21_5870_409b_13eb,
             ]
         );
     }

@@ -44,7 +44,10 @@ Opção 1, em cinco fatias do E1:
   - os benchmarks recebem o relógio do chamador (`relogio: &dyn Fn() -> f64`), e o núcleo fica sem `std::time::Instant`;
   - o `crates/nucleo_bolas/clippy.toml` proíbe relógio, arquivo, thread e ambiente (`disallowed_types` e `disallowed_methods`), e o gate de lint verifica a DIR-ADR-008-01;
   - o gate `tipos` inclui `cargo check -p nucleo_bolas --target wasm32-unknown-unknown`, que pega dependência que não compila para web. Sozinho ele não basta: no wasm32 o `Instant` compila e só entra em pânico ao executar.
-- **F3:** toda transcendental passa por `math::det` (`libm`), e o `clippy.toml` do núcleo, criado na F2, passa a proibir também as versões do sistema (`disallowed_methods`).
+- **F3 (TASK-REF-004):**
+  - toda transcendental do núcleo passa por `math::det`, que chama a `libm` 0.2.16 sem o recurso `arch` (o mesmo código no x86_64 e no wasm32); `powi` só multiplica, na ordem do compilador;
+  - o `clippy.toml` do núcleo, criado na F2, passa a proibir também as transcendentais de `f64` e `f32` (`disallowed_methods`);
+  - os 8 digests de referência mudaram de propósito (diferença de último bit entre glibc e `libm`, ampliada pelo caos do globo), e o número de cada semente mudou uma vez.
 - **F4:** a mistura da semente vira função pura no núcleo; o chamador coleta os bytes aleatórios e o horário.
 - **F5:** um `cdylib` mínimo exporta o digest de um sorteio; um script em Node compara o wasm32 com o nativo e vira o gate `determinismo`.
 
@@ -72,8 +75,8 @@ Opção 1, em cinco fatias do E1:
     "id": "DIR-ADR-008-02",
     "adr": "2026-12-06--ADR-008--nucleo-independente-e-determinismo-entre-alvos",
     "titulo": "Transcendentais do núcleo só pela libm",
-    "estado": "proposta",
-    "regra": "Seno, cosseno, tangente, arco tangente, potência, exponencial, logaritmo, hipotenusa e raiz cúbica no núcleo passam por math::det, que usa a crate libm; as versões de f64 do sistema ficam proibidas pelo clippy.toml do núcleo (disallowed_methods). Passa a aceita na F3 do E1.",
+    "estado": "aceita",
+    "regra": "Seno, cosseno, tangente, arco tangente, potência, exponencial, logaritmo, hipotenusa e raiz cúbica no núcleo passam por math::det, que usa a crate libm; as versões de f64 do sistema ficam proibidas pelo clippy.toml do núcleo (disallowed_methods). Aceita na F3 do E1 (TASK-REF-004).",
     "alcance": "crates/nucleo_bolas",
     "excecoes": [],
     "substitui": []

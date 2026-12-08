@@ -1,7 +1,7 @@
 use std::f64::consts::PI;
 
 use super::body_contact::{BodyImpact, BodyShape, ContactBodies, ContactBody, ShapeContact, ShapeHit};
-use super::math::{DQuat, DVec3};
+use super::math::{det, DQuat, DVec3};
 use super::profile::*;
 
 // ============================================================================
@@ -199,7 +199,7 @@ impl BallCondition {
             ((next_u64(&mut self.rng_state) >> 11) as f64 + 0.5) * (1.0 / 9007199254740992.0);
         let u2 =
             ((next_u64(&mut self.rng_state) >> 11) as f64 + 0.5) * (1.0 / 9007199254740992.0);
-        (-2.0 * u1.ln()).sqrt() * (2.0 * PI * u2).cos()
+        (-2.0 * det::ln(u1)).sqrt() * det::cos(2.0 * PI * u2)
     }
 }
 
@@ -298,7 +298,7 @@ impl FluidEnvironment {
             return self.wind_top_velocity;
         }
         let ratio = (y / self.wind_ref_height).clamp(0.05, 1.0);
-        self.wind_top_velocity * ratio.powf(self.wind_gradient_exponent)
+        self.wind_top_velocity * det::powf(ratio, self.wind_gradient_exponent)
     }
 }
 
@@ -474,13 +474,13 @@ pub fn compute_magnus_coefficient(
     match profile.magnus {
         MagnusModel::LinearClamped { slope, cl_max } => (slope * spin_ratio_perp).min(cl_max),
         MagnusModel::ExponentialSaturation { cl_max, s_char } => {
-            cl_max * (1.0 - (-spin_ratio_perp / s_char.max(1e-6)).exp())
+            cl_max * (1.0 - det::exp(-spin_ratio_perp / s_char.max(1e-6)))
         }
         MagnusModel::PowerLaw {
             coeff,
             exponent,
             cl_max,
-        } => (coeff * spin_ratio_perp.powf(exponent)).min(cl_max),
+        } => (coeff * det::powf(spin_ratio_perp, exponent)).min(cl_max),
         MagnusModel::RationalSaturation { gain_a, damping_b } => {
             (gain_a * spin_ratio_perp) / (1.0 + damping_b * spin_ratio_perp)
         }
@@ -509,7 +509,7 @@ pub fn compute_magnus_coefficient(
                 && spin_ratio_perp < s_reverse_max
             {
                 let phase = PI * (spin_ratio_perp / s_reverse_max);
-                return cl_reverse_peak * phase.sin();
+                return cl_reverse_peak * det::sin(phase);
             }
             (slope * spin_ratio_perp).min(cl_max)
         }
@@ -561,13 +561,13 @@ pub fn compute_low_spin_wake_force(
             }
             let v_mid = 0.5 * (v_min + v_max);
             let v_half = 0.5 * (v_max - v_min);
-            let v_window = (1.0 - ((v_rel_mag - v_mid) / v_half).powi(2)).max(0.0);
-            let s_window = (1.0 - (spin_ratio / s_cutoff).powi(2)).max(0.0);
+            let v_window = (1.0 - det::powi((v_rel_mag - v_mid) / v_half, 2)).max(0.0);
+            let s_window = (1.0 - det::powi(spin_ratio / s_cutoff, 2)).max(0.0);
             let cf = cf_max * v_window * s_window;
 
             let freq = strouhal * v_rel_mag / (2.0 * profile.radius);
             let tau = (1.0 / freq.max(0.5)).max(0.05);
-            let decay = (-dt / tau).exp();
+            let decay = det::exp(-dt / tau);
             let sigma = (1.0 - decay * decay).sqrt();
             condition.ou_wake_state.x =
                 condition.ou_wake_state.x * decay + sigma * condition.next_gaussian();
@@ -589,8 +589,8 @@ pub fn compute_low_spin_wake_force(
             if v_rel_mag < v_min || v_rel_mag > v_max || omega_mag > omega_cutoff_rad_s {
                 return DVec3::ZERO;
             }
-            let spin_suppression = (1.0 - (omega_mag / omega_cutoff_rad_s).powi(2)).max(0.0);
-            let decay = (-dt / tau_corr_sec.max(0.01)).exp();
+            let spin_suppression = (1.0 - det::powi(omega_mag / omega_cutoff_rad_s, 2)).max(0.0);
+            let decay = det::exp(-dt / tau_corr_sec.max(0.01));
             let sigma = (1.0 - decay * decay).sqrt();
             condition.ou_wake_state.x =
                 condition.ou_wake_state.x * decay + sigma * condition.next_gaussian();
@@ -608,15 +608,15 @@ pub fn compute_low_spin_wake_force(
             s_char,
             strouhal,
         } => {
-            let re_factor = (-((reynolds - re_center) / re_width.max(1.0)).powi(2)).exp();
-            let spin_factor = (-(spin_ratio / s_char.max(1e-4)).powi(2)).exp();
+            let re_factor = det::exp(-det::powi((reynolds - re_center) / re_width.max(1.0), 2));
+            let spin_factor = det::exp(-det::powi(spin_ratio / s_char.max(1e-4), 2));
             let cf = cf_peak * re_factor * spin_factor;
             if cf < 1e-4 {
                 return DVec3::ZERO;
             }
             let freq = strouhal * v_rel_mag / (2.0 * profile.radius);
             let tau = (1.0 / freq.max(0.5)).max(0.05);
-            let decay = (-dt / tau).exp();
+            let decay = det::exp(-dt / tau);
             let sigma = (1.0 - decay * decay).sqrt();
             condition.ou_wake_state.x =
                 condition.ou_wake_state.x * decay + sigma * condition.next_gaussian();
@@ -636,13 +636,13 @@ pub fn compute_low_spin_wake_force(
             if omega_mag > omega_cutoff_rad_s {
                 return DVec3::ZERO;
             }
-            let spin_suppression = (1.0 - (omega_mag / omega_cutoff_rad_s).powi(2)).max(0.0);
+            let spin_suppression = (1.0 - det::powi(omega_mag / omega_cutoff_rad_s, 2)).max(0.0);
             let seam_world = kin.world_seam_axis();
-            let angle_1 = seam_world.dot(u1).atan2(seam_world.dot(v_hat));
-            let angle_2 = seam_world.dot(u2).atan2(seam_world.dot(v_hat));
+            let angle_1 = det::atan2(seam_world.dot(u1), seam_world.dot(v_hat));
+            let angle_2 = det::atan2(seam_world.dot(u2), seam_world.dot(v_hat));
             let n = lobe_order as f64;
-            let cl_y = cl_seam_amp * spin_suppression * (n * angle_1).sin();
-            let cl_z = cl_seam_amp * spin_suppression * (n * angle_2).cos();
+            let cl_y = cl_seam_amp * spin_suppression * det::sin(n * angle_1);
+            let cl_z = cl_seam_amp * spin_suppression * det::cos(n * angle_2);
             u1 * (q_dyn_area * cl_y) + u2 * (q_dyn_area * cl_z)
         }
     }
@@ -833,8 +833,8 @@ pub fn evaluate_structural_deformation(
             };
             let k_eff = k_membrane * (1.0 + alpha_p * (p_ratio - 1.0)).max(0.3);
             let n_plus_1 = exponent + 1.0;
-            let delta = ((n_plus_1 * e_kin) / k_eff).powf(1.0 / n_plus_1);
-            let f_peak = k_eff * delta.powf(exponent);
+            let delta = det::powf((n_plus_1 * e_kin) / k_eff, 1.0 / n_plus_1);
+            let f_peak = k_eff * det::powf(delta, exponent);
             (delta.min(profile.max_visual_compression), f_peak)
         }
 
@@ -842,8 +842,8 @@ pub fn evaluate_structural_deformation(
             k_hertz, exponent, ..
         } => {
             let n_plus_1 = exponent + 1.0;
-            let delta = ((n_plus_1 * e_kin) / k_hertz).powf(1.0 / n_plus_1);
-            let f_peak = k_hertz * delta.powf(exponent);
+            let delta = det::powf((n_plus_1 * e_kin) / k_hertz, 1.0 / n_plus_1);
+            let f_peak = k_hertz * det::powf(delta, exponent);
             (delta.min(profile.max_visual_compression), f_peak)
         }
 
@@ -854,7 +854,7 @@ pub fn evaluate_structural_deformation(
             ..
         } => {
             let delta_lin = (2.0 * e_kin / k_linear).sqrt();
-            let f_peak = k_linear * delta_lin + k_cubic * delta_lin.powi(3);
+            let f_peak = k_linear * delta_lin + k_cubic * det::powi(delta_lin, 3);
             if delta_lin > buckling_threshold_m {
                 condition.is_dented = true;
             }
@@ -868,12 +868,11 @@ pub fn evaluate_structural_deformation(
             hard_limit_m,
             ..
         } => {
-            let k_power = k_ref / delta_ref.powf(exponent - 1.0);
+            let k_power = k_ref / det::powf(delta_ref, exponent - 1.0);
             let n_plus_1 = exponent + 1.0;
-            let delta = ((n_plus_1 * e_kin) / k_power)
-                .powf(1.0 / n_plus_1)
+            let delta = det::powf((n_plus_1 * e_kin) / k_power, 1.0 / n_plus_1)
                 .min(hard_limit_m);
-            let f_peak = k_power * delta.powf(exponent);
+            let f_peak = k_power * det::powf(delta, exponent);
             (delta.min(profile.max_visual_compression), f_peak)
         }
     }
@@ -1236,7 +1235,7 @@ pub fn step_ground_rolling_and_sleep(
     if speed_t > 1e-6 {
         let pressure_rr_mult = match profile.pneumatic {
             PneumaticModel::Pressurized { p_nominal_bar, .. } if p_nominal_bar > 1e-4 => {
-                (p_nominal_bar / condition.gauge_pressure_bar.max(0.15)).powf(0.35)
+                det::powf(p_nominal_bar / condition.gauge_pressure_bar.max(0.15), 0.35)
             }
             _ => 1.0,
         };
@@ -1275,7 +1274,7 @@ pub fn step_ground_rolling_and_sleep(
 
     // 5. Critério de Repouso (Sleep Threshold)
     let v_sq = kin.vel.length_squared();
-    let w_tangential_sq = (kin.omega.length() * profile.radius).powi(2);
+    let w_tangential_sq = det::powi(kin.omega.length() * profile.radius, 2);
     let thresh_sq = profile.sleep_velocity_threshold * profile.sleep_velocity_threshold * 0.04;
     if v_sq < thresh_sq && w_tangential_sq < thresh_sq {
         kin.vel = DVec3::ZERO;
@@ -1320,7 +1319,7 @@ impl ContactSpring {
                 delta_ref,
                 exponent,
                 ..
-            } => (k_ref / delta_ref.powf(exponent - 1.0), exponent),
+            } => (k_ref / det::powf(delta_ref, exponent - 1.0), exponent),
         };
         Self { k_eff, exponent }
     }
@@ -1351,7 +1350,7 @@ impl ContactSpring {
         let d_pow = if (self.exponent - 1.5).abs() < 1e-12 {
             delta_pos * delta_pos.sqrt()
         } else {
-            delta_pos.powf(self.exponent)
+            det::powf(delta_pos, self.exponent)
         };
         let f_elastic = self.k_eff * d_pow * progressive_stiffening;
 
@@ -1374,10 +1373,10 @@ impl ContactSpring {
         }
         let ratio = f_normal / self.k_eff;
         let delta = if (self.exponent - 1.5).abs() < 1e-12 {
-            let c = ratio.cbrt();
+            let c = det::cbrt(ratio);
             c * c
         } else {
-            ratio.powf(1.0 / self.exponent)
+            det::powf(ratio, 1.0 / self.exponent)
         };
         self.exponent * f_normal / delta.max(1e-12)
     }
@@ -1612,7 +1611,7 @@ fn release_separated_shapes(profile: &BallProfile, kin: &BallKinematics, bodies:
             let v_rel = contact.relative_velocity_in;
             let relative_speed = v_rel.length();
             let incidence_deg = if relative_speed > 1e-9 {
-                (-contact.normal_in.dot(v_rel) / relative_speed).clamp(-1.0, 1.0).acos().to_degrees()
+                det::acos((-contact.normal_in.dot(v_rel) / relative_speed).clamp(-1.0, 1.0)).to_degrees()
             } else {
                 0.0
             };
@@ -1627,7 +1626,7 @@ fn release_separated_shapes(profile: &BallProfile, kin: &BallKinematics, bodies:
                 ball_exit_speed: kin.vel.length(),
                 ball_exit_spin_rpm: kin.omega.length() * 60.0 / (2.0 * PI),
                 impulse_on_body: j,
-                body_delta_v: j.x.hypot(j.z) * body.inv_mass,
+                body_delta_v: det::hypot(j.x, j.z) * body.inv_mass,
                 actuator_work_j: contact.actuator_work,
             });
             body.shapes[k].contact = None;

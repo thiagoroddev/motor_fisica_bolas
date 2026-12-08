@@ -7,7 +7,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::math::DVec3;
+use super::math::{det, DVec3};
 use super::solver::FluidEnvironment;
 
 /// Snapshot físico puro do ambiente local onde o estúdio está operando.
@@ -48,7 +48,7 @@ impl AmbienteLocal {
     /// limpo, e pressão de superfície pela fórmula hipsométrica ISA a partir da altitude.
     pub fn padrao_na_altitude(latitude_deg: f64, longitude_deg: f64, altitude_m: f64) -> Self {
         let pressao_sup_hpa =
-            1013.25 * (1.0 - 2.25577e-5 * altitude_m.clamp(-400.0, 9000.0)).powf(5.25588);
+            1013.25 * det::powf(1.0 - 2.25577e-5 * altitude_m.clamp(-400.0, 9000.0), 5.25588);
         Self {
             latitude_deg,
             longitude_deg,
@@ -106,7 +106,7 @@ impl Default for ParametrosFisicosAmbientais {
 /// Gravidade normal WGS84 (fórmula de Somigliana) + gradiente de ar livre por altitude (`m/s²`).
 pub fn gravidade_wgs84(lat_deg: f64, alt_m: f64) -> f64 {
     let phi = lat_deg.clamp(-90.0, 90.0).to_radians();
-    let s2 = phi.sin().powi(2);
+    let s2 = det::powi(det::sin(phi), 2);
     let g0 = 9.780_325_335_9 * (1.0 + 0.001_931_852_652_41 * s2)
         / (1.0 - 0.006_694_379_990_14 * s2).sqrt();
     (g0 - 3.086e-6 * alt_m.clamp(-500.0, 9000.0)).max(9.5)
@@ -116,7 +116,7 @@ pub fn gravidade_wgs84(lat_deg: f64, alt_m: f64) -> f64 {
 pub fn densidade_ar_umido(temp_c: f64, pressao_sup_hpa: f64, umidade_pct: f64) -> f64 {
     let t = temp_c.clamp(-50.0, 60.0);
     let p_hpa = pressao_sup_hpa.clamp(300.0, 1100.0);
-    let es_hpa = 6.1094 * ((17.625 * t) / (t + 243.04)).exp();
+    let es_hpa = 6.1094 * det::exp((17.625 * t) / (t + 243.04));
     let pv = (umidade_pct.clamp(0.0, 100.0) / 100.0) * es_hpa * 100.0;
     let p = p_hpa * 100.0;
     let pd = (p - pv).max(0.0);
@@ -130,7 +130,7 @@ pub fn viscosidade_sutherland(temp_c: f64) -> f64 {
     let t0 = 291.15;
     let mu0 = 1.827e-5;
     let c = 120.0;
-    mu0 * ((t0 + c) / (t + c)) * (t / t0).powf(1.5)
+    mu0 * ((t0 + c) / (t + c)) * det::powf(t / t0, 1.5)
 }
 
 /// Fator multiplicativo conservador sobre o COR da borracha natural por temperatura (`20 °C = 1,00`).

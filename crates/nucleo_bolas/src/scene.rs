@@ -15,7 +15,7 @@ use super::ball_contact::{
 };
 use super::ball_contact::{rolling_and_pivot_torque, tangential_spring_force, KT_SOBRE_KN};
 use super::kinematic::{FormaId, Fronteiras, Toque, ZONA_CAMARA};
-use super::math::{DQuat, DVec3};
+use super::math::{det, DQuat, DVec3};
 use super::profile::BallProfile;
 use super::solver::{
     evaluate_aerodynamics, join_touched_planes, plane_forces_first_half, plane_forces_second_half,
@@ -902,7 +902,7 @@ pub fn run_contact_benchmark(relogio: &dyn Fn() -> f64) -> ContactBenchmarkRepor
                 let ang = sorteio.uniforme(0.0, 2.0 * std::f64::consts::PI);
                 let subida = sorteio.uniforme(0.3, 1.0);
                 let lado = (1.0 - subida * subida).sqrt();
-                let direcao = DVec3::new(lado * ang.cos(), subida, lado * ang.sin());
+                let direcao = DVec3::new(lado * det::cos(ang), subida, lado * det::sin(ang));
                 cena.balls[k].kin.vel = direcao * sorteio.uniforme(CHUTE[0], CHUTE[1]);
                 cena.wake(k);
                 chutes += 1;

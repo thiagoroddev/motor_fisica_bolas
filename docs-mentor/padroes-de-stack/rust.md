@@ -18,6 +18,8 @@ Papel no projeto: Linguagem e compilador de sistemas para o motor físico de alt
 - **Relógio injetado:** o benchmark recebe `relogio: &dyn Fn() -> f64` (segundos, monotônico). Desktop: `let t0 = Instant::now(); &|| t0.elapsed().as_secs_f64()`. Web: `performance.now() / 1000`. Teste: `&|| 0.0`.
 - **`clippy.toml` por crate:** o clippy usa o primeiro `clippy.toml` achado a partir da pasta do crate, subindo. O do núcleo esconde um da raiz, se um dia existir; nesse caso, copie as regras para o do núcleo.
 - **Lint só no código de produção:** o gate é `cargo clippy --workspace -- -D warnings`, sem `--all-targets`. Os testes do núcleo (só nativos) podem usar `Instant` e `thread::scope`.
+- **Transcendentais só por `math::det`** (DIR-ADR-008-02): `det::sin(x)`, `det::powf(a, b)`, `det::atan2(y, x)`, `det::hypot(a, b)`, `det::powi(x, n)`… no lugar de `x.sin()`, `a.powf(b)` etc. As da `std` chamam a biblioteca do sistema (glibc × libm do wasm) e podem ser dobradas pelo LLVM com a matemática da máquina que compila; a `libm` (sem o recurso `arch`) é Rust puro, igual em todo alvo. `sqrt`, `abs`, `floor`, `min`/`max` e as quatro operações são exatas pelo IEEE 754 e continuam como métodos. O `clippy.toml` do núcleo acusa `f64::sin` e afins (o caminho de primitivo funciona em `disallowed-methods`).
+- **Testes do núcleo** podem usar as transcendentais da `std` para calcular o esperado com tolerância; comparação bit a bit só contra `math::det`.
 - **Ainda não `#![no_std]`:** daria a garantia completa, mas `f64::sqrt`/`sin` precisam da `std`. Reavaliar depois da F3 do E1, com a `libm`.
 
 ## Por que

@@ -38,7 +38,7 @@ Ao escrever sistemas físicos, aplique as fórmulas catalogadas em `docs/02_sint
   $$\vec{F}_M = \frac{1}{2} \rho A |\vec{v}_{\text{rel}}|^2 C_L \left(\frac{\vec{\omega} \times \vec{v}_{\text{rel}}}{|\vec{\omega} \times \vec{v}_{\text{rel}}|}\right)$$
   * Parâmetro de spin: $S_p = \frac{R |\omega|}{|v|}$.
   * **Saturação de Robinson:** Limitar $C_L \le 0.50$ para $S_p \ge 0.40$.
-* **Decaimento do Spin:** $\omega(t) = \omega_0 e^{-t / \tau_{\text{spin}}}$, aplicado de forma fechada por passo: `omega *= (-dt / tau).exp()`.
+* **Decaimento do Spin:** $\omega(t) = \omega_0 e^{-t / \tau_{\text{spin}}}$, aplicado de forma fechada por passo: `omega *= det::exp(-dt / tau)`. No núcleo, toda transcendental passa por `math::det` (DIR-ADR-008-02): `x.exp()`, `x.powf(e)`, `x.sin()` e afins são barrados pelo `clippy.toml` do crate.
 
 ### B. Contato Normal e Quique
 * **Detecção Contínua (CCD Analítico):**

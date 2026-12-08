@@ -170,6 +170,7 @@ Paralelismo possível depois da F1: F2 (`globe.rs`/`scene.rs`, só a medição d
 Aprovado em 06/12/2026. F1 → TASK-REF-002 (Strict, com a ADR-008). F2 a F5 são refinadas antes de cada uma entrar no ciclo.
 
 - **F2** refinada e aprovada em 08/12/2026 → TASK-REF-003 (Standard). O plano detalhado está na narrativa da tarefa.
+- **F3** refinada e aprovada em 08/12/2026 → TASK-REF-004 (Standard). O plano detalhado está na narrativa da tarefa.
 
 ## Revisão 1 · 08/12/2026 (refinamento da F2)
 

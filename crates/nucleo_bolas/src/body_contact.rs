@@ -11,7 +11,7 @@
 //! O contato em si (mola, retorno, atrito e reação) vive no laço de micro-passos de
 //! `solver::step_ball_with_bodies`; aqui ficam a forma, o estado e a geometria.
 
-use super::math::{DQuat, DVec3};
+use super::math::{det, DQuat, DVec3};
 use super::solver::SurfaceMaterial;
 
 /// Folga do teste de alcance: abaixo disso o corpo já entra na janela de micro-passos (m).
@@ -210,7 +210,7 @@ pub struct ContactBody {
 
 /// Gira `v` em torno de y pela guinada, do referencial do corpo para o do mundo.
 fn rotate_y(v: DVec3, yaw: f64) -> DVec3 {
-    let (s, c) = yaw.sin_cos();
+    let (s, c) = det::sin_cos(yaw);
     DVec3::new(c * v.x + s * v.z, v.y, -s * v.x + c * v.z)
 }
 
@@ -300,7 +300,7 @@ impl ContactBody {
             .iter()
             .map(|s| {
                 let g = &s.geometry;
-                g.center.x.hypot(g.center.z) + g.half_extents.x.hypot(g.half_extents.z) + g.rounding
+                det::hypot(g.center.x, g.center.z) + det::hypot(g.half_extents.x, g.half_extents.z) + g.rounding
             })
             .fold(0.0, f64::max)
     }

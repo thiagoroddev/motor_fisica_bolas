@@ -23,7 +23,7 @@
 //! instante, qualquer que seja a ordem em que as ilhas são integradas.
 
 use super::body_contact::{rounded_box_hit, RoundedBox};
-use super::math::{DQuat, DVec3};
+use super::math::{det, DQuat, DVec3};
 use super::solver::SurfaceMaterial;
 
 /// Toque da bola numa fronteira.
@@ -229,11 +229,11 @@ impl PerfilFrontal {
         if z <= zp {
             let dz = (zp - z0).max(1e-9);
             let u = ((z - z0) / dz).clamp(0.0, 1.0);
-            rp - (rp - r0) * (1.0 - u).powi(2)
+            rp - (rp - r0) * det::powi(1.0 - u, 2)
         } else {
             let dz = (zb - zp).max(1e-9);
             let v = ((z - zp) / dz).clamp(0.0, 1.0);
-            rp - (rp - rb) * v.powi(2)
+            rp - (rp - rb) * det::powi(v, 2)
         }
     }
 
@@ -282,7 +282,7 @@ impl Tambor {
     pub fn toque_parede(&self, bola: DVec3, raio_bola: f64) -> Toque {
         let d = bola - self.centro;
         if d.z >= 0.0 {
-            let radial = d.x.hypot(d.y);
+            let radial = det::hypot(d.x, d.y);
             if radial > self.perfil.raio_em(d.z) { return toque_nulo(self.material); }
             let direcao = if radial > 1e-12 { DVec3::new(d.x / radial, d.y / radial, 0.0) } else { -DVec3::Y };
             let (r, z) = self.perfil.mais_proximo(radial, d.z);
@@ -293,8 +293,8 @@ impl Tambor {
                 // (nos tubos laterais inclinados, a projeção radial desloca-se para fora do furo
                 // antes da bola sair do tubo; o `TuboVertical` é o dono da beira do furo).
                 if local.y * f.lado > 0.0
-                    && ((local.x - f.x).hypot(local.z - f.z) < f.raio
-                        || (d.x - f.x).hypot(d.z - f.z) < f.raio)
+                    && (det::hypot(local.x - f.x, local.z - f.z) < f.raio
+                        || det::hypot(d.x - f.x, d.z - f.z) < f.raio)
                 {
                     return toque_nulo(self.material);
                 }
@@ -326,8 +326,8 @@ impl Tambor {
                 // (nos tubos laterais inclinados, a projeção radial desloca-se para fora do furo
                 // antes da bola sair do tubo; o `TuboVertical` é o dono da beira do furo).
                 if local.y * f.lado > 0.0
-                    && ((local.x - f.x).hypot(local.z - f.z) < f.raio
-                        || (d.x - f.x).hypot(d.z - f.z) < f.raio)
+                    && (det::hypot(local.x - f.x, local.z - f.z) < f.raio
+                        || det::hypot(d.x - f.x, d.z - f.z) < f.raio)
                 {
                     return toque_nulo(self.material);
                 }
@@ -353,7 +353,7 @@ impl Tambor {
     /// Janela plana da frente; só vale para a bola dentro do raio do tambor.
     pub fn toque_frente(&self, bola: DVec3, raio_bola: f64) -> Toque {
         let d = bola - self.centro;
-        if d.x.hypot(d.y) > self.perfil.raio_em(self.frente_z) {
+        if det::hypot(d.x, d.y) > self.perfil.raio_em(self.frente_z) {
             return toque_nulo(self.material);
         }
         let altura = self.frente_z - d.z;
@@ -372,7 +372,7 @@ impl Tambor {
     /// para enxergar as beiras dos furos.
     pub fn zona(&self, bola: DVec3) -> u8 {
         let d = bola - self.centro;
-        let ao_eixo = d.x.hypot(d.y);
+        let ao_eixo = det::hypot(d.x, d.y);
         let mut zona = 0;
         if ao_eixo <= self.raio + 0.03 {
             zona |= ZONA_CAMARA;
@@ -407,7 +407,7 @@ impl Limite {
             }
             Limite::Perfil { centro, perfil, sinal } => {
                 let r = perfil.raio_em(z - centro.z);
-                centro.y + sinal * (r * r - (x - centro.x).powi(2)).max(0.0).sqrt()
+                centro.y + sinal * (r * r - det::powi(x - centro.x, 2)).max(0.0).sqrt()
             }
         }
     }
@@ -448,7 +448,7 @@ impl TuboVertical {
         let desloc = movel.em(tau);
         let (ax, az) = (self.x + desloc.x, self.z + desloc.z);
         let (dx, dz) = (bola.x - ax, bola.z - az);
-        let d = dx.hypot(dz);
+        let d = det::hypot(dx, dz);
         if d < 1e-9 {
             return toque_nulo(self.material);
         }
@@ -486,7 +486,7 @@ impl TuboVertical {
         let folga = raio_bola + deslocamento + movel.velocidade.length() * dt;
         let (ax, az) = (self.x + movel.deslocamento.x, self.z + movel.deslocamento.z);
         let (dx, dz) = (bola.x - ax, bola.z - az);
-        let d = dx.hypot(dz);
+        let d = det::hypot(dx, dz);
         if d > self.raio + folga {
             return false;
         }
@@ -542,7 +542,7 @@ impl Placa {
         }
         if let Some((fx, fz, raio)) = self.furo {
             let d = furo.em(tau);
-            if (bola.x - fx - d.x).hypot(bola.z - fz - d.z) < raio {
+            if det::hypot(bola.x - fx - d.x, bola.z - fz - d.z) < raio {
                 return toque_nulo(self.material);
             }
         }

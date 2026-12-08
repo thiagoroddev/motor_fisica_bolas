@@ -8,6 +8,8 @@
 //! Os parâmetros de `RC_CAR_1_10` são hipóteses iniciais para um carrinho de turismo 1:10 de
 //! plástico, a calibrar pela sensação do mantenedor (TASK-RF-002).
 
+use super::math::det;
+
 const GRAVITY_M_S2: f64 = 9.81;
 /// Abaixo desta velocidade longitudinal, o ângulo de deriva usa este piso no denominador para
 /// não divergir com o carrinho parado (transição para o comportamento cinemático).
@@ -140,12 +142,12 @@ impl RcCarState {
 
     /// Vetor para a frente do carrinho no plano (x, z).
     pub fn forward(&self) -> (f64, f64) {
-        (self.yaw.cos(), -self.yaw.sin())
+        (det::cos(self.yaw), -det::sin(self.yaw))
     }
 
     /// Vetor para a esquerda do carrinho no plano (x, z).
     pub fn left(&self) -> (f64, f64) {
-        (-self.yaw.sin(), -self.yaw.cos())
+        (-det::sin(self.yaw), -det::cos(self.yaw))
     }
 
     pub fn world_velocity(&self) -> (f64, f64) {
@@ -158,7 +160,7 @@ impl RcCarState {
     }
 
     pub fn speed(&self) -> f64 {
-        self.forward_speed.hypot(self.lateral_speed)
+        det::hypot(self.forward_speed, self.lateral_speed)
     }
 
     pub fn set_world_velocity(&mut self, vx: f64, vz: f64) {
@@ -196,7 +198,7 @@ pub struct ArenaBounds {
 
 /// Força lateral de um pneu linear saturado, dada a velocidade no referencial da roda.
 fn tire_lateral_force(wheel_longitudinal: f64, wheel_lateral: f64, stiffness: f64, limit: f64) -> f64 {
-    let slip = wheel_lateral.atan2(wheel_longitudinal.abs().max(LOW_SPEED_SLIP_FLOOR_M_S));
+    let slip = det::atan2(wheel_lateral, wheel_longitudinal.abs().max(LOW_SPEED_SLIP_FLOOR_M_S));
     (-stiffness * slip).clamp(-limit, limit)
 }
 
@@ -251,8 +253,8 @@ pub fn step_rc_car(
     let (u, v, r, delta) = (state.forward_speed, state.lateral_speed, state.yaw_rate, state.steer_angle);
     let axle_limit = params.tire_mu * params.axle_load_n();
     let front_lateral_velocity = v + half_wheelbase * r;
-    let front_wheel_long = u * delta.cos() + front_lateral_velocity * delta.sin();
-    let front_wheel_lat = -u * delta.sin() + front_lateral_velocity * delta.cos();
+    let front_wheel_long = u * det::cos(delta) + front_lateral_velocity * det::sin(delta);
+    let front_wheel_lat = -u * det::sin(delta) + front_lateral_velocity * det::cos(delta);
     let front_force = tire_lateral_force(
         front_wheel_long,
         front_wheel_lat,
@@ -269,9 +271,9 @@ pub fn step_rc_car(
 
     // Forças no referencial do corpo (a força lateral da dianteira gira com a direção).
     let drive = drive_force(params, throttle, u).clamp(-axle_limit * 2.0, axle_limit * 2.0);
-    let force_forward = drive - front_force * delta.sin();
-    let force_left = front_force * delta.cos() + rear_force;
-    let yaw_moment = half_wheelbase * front_force * delta.cos() - half_wheelbase * rear_force;
+    let force_forward = drive - front_force * det::sin(delta);
+    let force_left = front_force * det::cos(delta) + rear_force;
+    let yaw_moment = half_wheelbase * front_force * det::cos(delta) - half_wheelbase * rear_force;
 
     // Equações no referencial girante do corpo, integração semi-implícita.
     let mass = params.mass_kg;
@@ -314,7 +316,7 @@ pub fn resolve_round_obstacles(params: &RcCarParams, state: &mut RcCarState, obs
         let (dx, dz) = (obstacle.x - state.x, obstacle.z - state.z);
         let (u, w) = (dx * fx + dz * fz, dx * lx + dz * lz);
         let (gu, gw) = (u - u.clamp(back, front), w - w.clamp(-hw, hw));
-        let gap = gu.hypot(gw);
+        let gap = det::hypot(gu, gw);
         if gap >= obstacle.radius {
             continue;
         }
