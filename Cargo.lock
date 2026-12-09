@@ -3867,6 +3867,7 @@ dependencies = [
 name = "nucleo_bolas"
 version = "0.1.0"
 dependencies = [
+ "blake3",
  "libm",
  "serde",
  "serde_json",
@@ -4901,7 +4902,6 @@ name = "sala_bolas"
 version = "0.1.0"
 dependencies = [
  "bevy",
- "blake3",
  "getrandom 0.3.4",
  "mujoco-rs",
  "nucleo_bolas",

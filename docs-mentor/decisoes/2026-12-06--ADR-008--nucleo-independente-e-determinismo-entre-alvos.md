@@ -48,7 +48,10 @@ Opção 1, em cinco fatias do E1:
   - toda transcendental do núcleo passa por `math::det`, que chama a `libm` 0.2.16 sem o recurso `arch` (o mesmo código no x86_64 e no wasm32); `powi` só multiplica, na ordem do compilador;
   - o `clippy.toml` do núcleo, criado na F2, passa a proibir também as transcendentais de `f64` e `f32` (`disallowed_methods`);
   - os 8 digests de referência mudaram de propósito (diferença de último bit entre glibc e `libm`, ampliada pelo caos do globo), e o número de cada semente mudou uma vez.
-- **F4:** a mistura da semente vira função pura no núcleo; o chamador coleta os bytes aleatórios e o horário.
+- **F4 (TASK-REF-005):**
+  - a mistura BLAKE3 da semente vira `semente::misturar`, função pura no núcleo (`blake3` sem `std` por padrão; só inteiros, o mesmo hash em todo alvo);
+  - o app (`src/sorteio/entropia.rs`) só coleta os bytes do `getrandom` e o horário e passa país, UF, cidade e ambiente da `Localidade`;
+  - um teste de caracterização gravado contra a mistura antiga prova as mesmas sementes para os mesmos insumos.
 - **F5:** um `cdylib` mínimo exporta o digest de um sorteio; um script em Node compara o wasm32 com o nativo e vira o gate `determinismo`.
 
 ## Consequências

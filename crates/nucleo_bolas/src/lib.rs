@@ -15,6 +15,7 @@ pub mod math;
 pub mod profile;
 pub mod rc_car;
 pub mod scene;
+pub mod semente;
 pub mod solver;
 pub mod sorteio;
 

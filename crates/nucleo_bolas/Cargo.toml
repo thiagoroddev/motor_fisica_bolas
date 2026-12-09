@@ -11,6 +11,9 @@ serde_json = "1.0"
 # Transcendentais determinísticas entre alvos (DIR-ADR-008-02), só por `math::det`. Sem o recurso
 # `arch`, o código da libm é o mesmo no x86_64 e no wasm32.
 libm = { version = "0.2.16", default-features = false }
+# Mistura da semente do sorteio (`semente::misturar`, F4 do E1). BLAKE3 só usa inteiros: o mesmo hash
+# em todo alvo. Sem `std` por padrão; o Bevy liga o recurso no app, sem mudar o resultado.
+blake3 = { version = "1.8", default-features = false }
 
 # Sem exemplos em comentários de documentação; o bloco vazio de doc-tests ("running 0 tests") é lido
 # pelo gate de testes do mentor como suíte sem testes.

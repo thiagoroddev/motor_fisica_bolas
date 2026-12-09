@@ -1,20 +1,13 @@
-//! Misturador criptográfico de semente (`BLAKE3` + CSPRNG do SO `getrandom` + dados ambientais da
-//! localidade escolhida) para o modo Sorteio (`TASK-RF-045`).
+//! Coleta da semente do modo Sorteio (`TASK-RF-045`): bytes do CSPRNG do sistema (`getrandom`),
+//! horário e localidade escolhida. A mistura BLAKE3 é pura e mora no núcleo
+//! (`semente::misturar`, ADR-008); aqui fica só o que vem da plataforma (DIR-ADR-008-01).
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::physics::ambiente::AmbienteLocal;
+use crate::physics::semente::{InsumosDaSemente, ResultadoSemente, misturar};
 
 use super::localidade::Localidade;
-
-const DOMINIO_SEMENTE: &[u8] = b"motor_fisica_bolas::sorteio::v1";
-
-/// Semente gerada para uma instância de globo, acompanhada do digest curto para auditoria no HUD.
-#[derive(Debug, Clone)]
-pub struct ResultadoSemente {
-    pub semente_u64: u64,
-    pub hash_hex_curto: String,
-}
 
 /// Gera uma semente `u64` criptograficamente imprevisível misturando:
 /// 1. 256 bits do CSPRNG do SO (`getrandom`, garantindo segurança mesmo 100% offline);
@@ -51,8 +44,8 @@ pub fn gerar_semente_criptografica(
     )
 }
 
-/// Função pura e determinística usada pelo misturador (facilita testes de reprodutibilidade).
-pub fn derivar_semente_de_insumos(
+/// Monta os insumos do núcleo a partir da `Localidade` do app e chama `semente::misturar`.
+fn derivar_semente_de_insumos(
     os_bytes: &[u8; 32],
     timestamp_ns: u128,
     globo_idx: u32,
@@ -60,42 +53,16 @@ pub fn derivar_semente_de_insumos(
     localidade: &Localidade,
     ambiente: &AmbienteLocal,
 ) -> ResultadoSemente {
-    let mut hasher = blake3::Hasher::new();
-    hasher.update(DOMINIO_SEMENTE);
-    hasher.update(os_bytes);
-    hasher.update(&timestamp_ns.to_le_bytes());
-    hasher.update(&globo_idx.to_le_bytes());
-    hasher.update(&contador.to_le_bytes());
-    hasher.update(localidade.codigo_pais.as_bytes());
-    hasher.update(b"|");
-    hasher.update(localidade.uf.as_bytes());
-    hasher.update(b"|");
-    hasher.update(localidade.cidade.as_bytes());
-    for valor in [
-        ambiente.latitude_deg,
-        ambiente.longitude_deg,
-        ambiente.altitude_m,
-        ambiente.temperatura_c,
-        ambiente.pressao_sup_hpa,
-        ambiente.umidade_pct,
-        ambiente.pm2_5_ug_m3,
-        ambiente.pm10_ug_m3,
-        ambiente.poeira_ug_m3,
-    ] {
-        hasher.update(&valor.to_bits().to_le_bytes());
-    }
-    let hash = hasher.finalize();
-    let bytes = hash.as_bytes();
-    let mut semente_u64 = u64::from_le_bytes(bytes[0..8].try_into().expect("8 bytes"));
-    if semente_u64 == 0 {
-        semente_u64 = 1;
-    }
-    let hex_completo = hash.to_hex();
-    let hash_hex_curto = hex_completo.as_str()[..12].to_string();
-    ResultadoSemente {
-        semente_u64,
-        hash_hex_curto,
-    }
+    misturar(&InsumosDaSemente {
+        bytes_do_so: os_bytes,
+        horario_ns: timestamp_ns,
+        globo_idx,
+        contador,
+        codigo_pais: &localidade.codigo_pais,
+        uf: &localidade.uf,
+        cidade: &localidade.cidade,
+        ambiente,
+    })
 }
 
 #[cfg(test)]
@@ -116,20 +83,41 @@ mod tests {
         assert_eq!(s1.hash_hex_curto.len(), 12);
     }
 
+    /// Caracterização (TASK-REF-005): gravada contra a mistura antiga, antes de ela ir para o núcleo.
+    /// Os mesmos valores estão em `semente.rs`; aqui o teste prova que o app passa país, UF, cidade e
+    /// ambiente da `Localidade` para os campos certos.
     #[test]
-    fn derivacao_pura_e_deterministica_e_sensivel_ao_ambiente() {
-        let cat = CatalogoLocalidades::carregar();
-        let loc = cat.sortear_cidade_brasileira(None);
-        let amb1 = AmbienteLocal::padrao_na_altitude(loc.lat, loc.lon, loc.altitude_m);
-        let mut amb2 = amb1;
-        amb2.pressao_sup_hpa += 0.1;
-
-        let os = [0x5Au8; 32];
-        let a = derivar_semente_de_insumos(&os, 123_456, 0, 1, &loc, &amb1);
-        let b = derivar_semente_de_insumos(&os, 123_456, 0, 1, &loc, &amb1);
-        let c = derivar_semente_de_insumos(&os, 123_456, 0, 1, &loc, &amb2);
-        assert_eq!(a.semente_u64, b.semente_u64);
-        assert_eq!(a.hash_hex_curto, b.hash_hex_curto);
-        assert_ne!(a.semente_u64, c.semente_u64);
+    fn mistura_igual_a_de_antes_para_insumos_fixos() {
+        let local = |codigo_pais: &str, uf: &str, cidade: &str| Localidade {
+            pais: String::new(),
+            codigo_pais: codigo_pais.into(),
+            estado: String::new(),
+            uf: uf.into(),
+            cidade: cidade.into(),
+            lat: 0.0,
+            lon: 0.0,
+            altitude_m: 0.0,
+            municipio: String::new(),
+            clima_salvo: None,
+        };
+        let ambiente = AmbienteLocal {
+            latitude_deg: -23.55,
+            longitude_deg: -46.63,
+            altitude_m: 760.0,
+            temperatura_c: 22.5,
+            pressao_sup_hpa: 925.3,
+            umidade_pct: 71.0,
+            pm2_5_ug_m3: 18.2,
+            pm10_ug_m3: 31.7,
+            poeira_ug_m3: 4.4,
+        };
+        let mut os = [0u8; 32];
+        for (i, b) in os.iter_mut().enumerate() {
+            *b = (i as u8).wrapping_mul(37).wrapping_add(11);
+        }
+        let a = derivar_semente_de_insumos(&os, 1_796_000_000_123_456_789, 2, 7, &local("BR", "SP", "São Paulo"), &ambiente);
+        let b = derivar_semente_de_insumos(&[0xA5; 32], 42, 0, 1, &local("BO", "", "La Paz"), &ambiente);
+        assert_eq!((a.semente_u64, a.hash_hex_curto.as_str()), (0xf97d_eaad_eb71_fba9, "a9fb71ebadea"));
+        assert_eq!((b.semente_u64, b.hash_hex_curto.as_str()), (0x60ca_792b_f3a0_5be9, "e95ba0f32b79"));
     }
 }

@@ -4,10 +4,11 @@
 
 Historico completo por mes: [2026-12](./0-indice-2026-12.md) · [2026-11](./0-indice-2026-11.md) · [2026-10](./0-indice-2026-10.md)
 
-As 74 mais recentes, da mais nova para a mais antiga.
+As 75 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
+| 08/12/26 23:09 | [`TASK-REF-005`](./2026-12-08--23h09--TASK-REF-005--estudo-humano.md) | REF | E1 F4: semente pura no núcleo, mistura BLAKE3 em semente::misturar e coleta no app | - | concluida | aprovado |
 | 08/12/26 20:59 | [`TASK-REF-004`](./2026-12-08--20h59--TASK-REF-004--estudo-humano.md) | REF | E1 F3: matemática determinística no núcleo, transcendentais por math::det com a libm e trava no clippy | - | concluida | aprovado |
 | 08/12/26 19:35 | [`TASK-REF-003`](./2026-12-08--19h35--TASK-REF-003--estudo-humano.md) | REF | E1 F2: núcleo portátil, relógio injetado nos benchmarks, trava de plataforma no clippy do núcleo e check wasm32 no gate de tipos | - | concluida | nao_requer |
 | 07/12/26 17:16 | [`TASK-DOC-007`](./2026-12-07--17h16--TASK-DOC-007--estudo-humano.md) | DOC | Regra de documentacao em ADR: README como visao geral, ficha por modo com as teclas, diagrama da documentacao e correcoes da revisao de 07/12 | - | concluida | nao_requer |

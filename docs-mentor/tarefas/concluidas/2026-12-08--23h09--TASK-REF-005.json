@@ -1,0 +1,337 @@
+{
+  "id": "TASK-REF-005",
+  "revisao_incremental_requerida": false,
+  "tipo": "REF",
+  "titulo": "E1 F4: semente pura no núcleo, mistura BLAKE3 em semente::misturar e coleta no app",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "P"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "ADR-008",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "08/12/26 21:18",
+  "iniciada_em": "08/12/26 21:18",
+  "commit_base": "67881a36c55df1f5b25adc5d6e706fef5f3f8ac3",
+  "concluida_em": "08/12/26 23:09",
+  "plano": {
+    "muda": [
+      "src/sorteio/entropia.rs - teste de caracterizacao com insumos fixos ANTES de mover (fixa semente e hash curto do codigo atual); depois fica so a coleta (getrandom, horario, plano B) chamando semente::misturar",
+      "crates/nucleo_bolas/src/semente.rs (novo) - DOMINIO_SEMENTE, InsumosDaSemente, ResultadoSemente e misturar (mistura BLAKE3 copiada sem mudar byte nem ordem); testes de caracterizacao (mesmos valores), determinismo e sensibilidade",
+      "crates/nucleo_bolas/src/lib.rs - pub mod semente",
+      "crates/nucleo_bolas/Cargo.toml - blake3 1.8 sem default-features",
+      "Cargo.toml - sai o blake3 do app (so a entropia.rs usava)",
+      "Cargo.lock - aresta nucleo_bolas -> blake3 (versao 1.8.7 ja presente)",
+      "docs-mentor/decisoes/2026-12-06--ADR-008--nucleo-independente-e-determinismo-entre-alvos.md - linha da F4 cita a tarefa",
+      "docs-mentor/rascunhos/planejamentos/2026-12-06--e1-nucleo-independente.md - F4 aponta para a tarefa",
+      "docs-mentor/tarefas/abertas/TASK-REF-005.md - narrativa",
+      "docs-mentor/contexto.md e docs-mentor/tarefas/backlog.md - vistas geradas"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Mesmas sementes para as mesmas entradas: o teste de caracterizacao escrito contra o codigo atual passa com os mesmos valores depois da mudanca, agora no nucleo.",
+        "teste": "crates/nucleo_bolas/src/semente.rs > mistura_igual_a_de_antes_para_insumos_fixos"
+      },
+      {
+        "texto": "O nucleo nao importa getrandom nem SystemTime; a coleta fica no app.",
+        "teste": "Cargo.toml do nucleo e gate lint (clippy.toml da F2)"
+      },
+      {
+        "texto": "O nucleo com blake3 compila para wasm32.",
+        "teste": "gate tipos (cargo check -p nucleo_bolas --target wasm32-unknown-unknown)"
+      },
+      {
+        "texto": "Determinismo e sensibilidade da mistura mantidos; sementes consecutivas reais distintas e nao nulas.",
+        "teste": "semente.rs > misturar_e_deterministica_e_sensivel_ao_ambiente; entropia.rs > sementes_consecutivas_na_mesma_cidade_sao_distintas_e_nao_nulas"
+      },
+      {
+        "texto": "Os 8 digests de referencia nao mudam (o --semente da linha de comando nao passa pela mistura).",
+        "teste": "globe.rs > digest_de_referencia_de_8_sorteios"
+      },
+      {
+        "texto": "Gates tipos, lint, testes e build verdes.",
+        "teste": "node mentor.mjs task gates TASK-REF-005"
+      }
+    ],
+    "impacto": "Nenhuma mudanca de comportamento: a mesma semente para os mesmos insumos. A mistura passa a poder ser recalculada fora do app (web, servidor) a partir dos insumos publicados.",
+    "riscos": [
+      "Mudar um byte ou a ordem da mistura muda todas as sementes em silencio; o teste de caracterizacao escrito antes pega.",
+      "blake3 sem default-features poderia nao expor to_hex; a compilacao mostra no primeiro passo."
+    ],
+    "dependencias_novas": [
+      "blake3 1.8.7 no nucleo (ja no Cargo.lock via bevy_animation; CC0/Apache-2.0); sai do app"
+    ],
+    "proporcionalidade": "Pediram a F4 (P); proponho 1 modulo novo de cerca de 80 linhas, quase todas movidas, e 1 teste de caracterizacao. E do tamanho da F4 porque nenhum comportamento muda, so o lugar do codigo.",
+    "pedido_original": "Sim, refine a F4 | ok prossiga. aprovado",
+    "solucao_sugerida": "F4 do plano do E1: semente::misturar pura e testada; entropia.rs do app so coleta e chama.",
+    "problema_canonico": "Functional core, imperative shell (nucleo funcional, casca imperativa).",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar; insumos num struct com &str (Localidade e do app, com serde e catalogo) em vez de 8 argumentos.",
+      "o_que_preocupa": "Plano B sem getrandom usa so horario, contador e indice, sem aviso (pre-existente, fora do escopo).",
+      "o_que_existe_pronto_80_porcento": "A propria derivar_semente_de_insumos, ja pura; so muda de crate."
+    },
+    "alternativas_profissionais": [
+      {
+        "pratica": "Mover a mistura BLAKE3 para o nucleo como funcao pura (escolhida)",
+        "pegaria_o_caso": "Sim: web e servidor recalculam a mesma semente; BLAKE3 so usa inteiros, igual em todo alvo.",
+        "custo": "Um modulo movido e um teste de caracterizacao."
+      },
+      {
+        "pratica": "Deixar no app; o nucleo recebe so o u64",
+        "pegaria_o_caso": "Nao: contradiz a DIR-ADR-008-01 e a verificacao na web teria de reimplementar a mistura.",
+        "custo": "Zero agora, divida depois."
+      },
+      {
+        "pratica": "Trocar BLAKE3 por FNV ou SipHash",
+        "pegaria_o_caso": "Parcialmente: mais leve, mas muda todas as sementes e perde a imprevisibilidade criptografica de um sorteio auditavel.",
+        "custo": "Descartada."
+      }
+    ],
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": null,
+      "roteiro": "Caracterizacao antes e depois com os mesmos valores; gates tipos (wasm32), lint, testes e build; validacao manual curta e consultiva: --sorteio duas vezes, hash no HUD muda e o sorteio corre.",
+      "artefato": null,
+      "casos": null
+    },
+    "decisoes_aplicaveis": [
+      "DIR-ADR-008-01: a semente vive no nucleo; getrandom e horario entram como argumento.",
+      "DIR-ADR-008-02: nao se aplica (sem transcendental; f64 entra pelos bits)."
+    ],
+    "reuso": {
+      "existentes": [
+        "AmbienteLocal (ja no nucleo)",
+        "DOMINIO_SEMENTE e a mistura de entropia.rs",
+        "blake3 1.8.7 ja no lock",
+        "testes de entropia.rs"
+      ],
+      "novos": [
+        "semente::misturar (ponto unico da mistura)"
+      ]
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "refinamento da F4",
+          "origem": ".mentor/skills"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "test-design",
+          "motivo": "teste de caracterizacao antes de mover",
+          "origem": ".mentor/skills"
+        },
+        {
+          "nome": "consistencia-do-projeto",
+          "motivo": "DIR-ADR-008-01",
+          "origem": "docs-mentor/skills"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "P",
+        "complexidade": "Baixa",
+        "dimensao_dominante": "validacao_discriminatoria"
+      },
+      "execucao": {
+        "tamanho": "P",
+        "complexidade": "Moderada",
+        "dimensao_dominante": "profundidade_de_raciocinio",
+        "justificativa": "Codigo movido sem mudar byte nem ordem; o teste de caracterizacao escrito antes prova as mesmas sementes."
+      },
+      "perfil": "geral",
+      "effort": "medio"
+    },
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "blake3 (crate oficial, CC0/Apache-2.0)",
+        "getrandom para a entropia do SO"
+      ],
+      "motivo_descarte": "Nada a descartar: o projeto ja usa as duas; so muda onde a mistura mora.",
+      "o_que_resta_construir": "semente.rs no nucleo e a casca de coleta no app; a prova entre alvos e a F5."
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "blake3 e a funcao pura atual",
+      "custo_estimado": "Zero em dinheiro ou licenca.",
+      "dependencias_ou_infra": "Nenhuma nova; ja no lock.",
+      "tempo_substituido": "Nao ha o que substituir; e reorganizacao."
+    }
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check --workspace && cargo check -p nucleo_bolas --target wasm32-unknown-unknown",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.22s\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.09s",
+      "executado_em": "08/12/26 21:28",
+      "commit_execucao": "67881a36c55df1f5b25adc5d6e706fef5f3f8ac3",
+      "arvore_hash": "c87b9255a98c61db144318cdbefa772f49e9190e",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-REF-005-tipos-1796776132722.log",
+      "chave_cache": "1b808e3db8477eb7a359403e3116483ed5e83f49385fe0881c616c845f932b7b",
+      "digest_insumos": "c87b9255a98c61db144318cdbefa772f49e9190e",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy --workspace -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking nucleo_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/crates/nucleo_bolas)\n    Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 4.83s",
+      "executado_em": "08/12/26 21:28",
+      "commit_execucao": "67881a36c55df1f5b25adc5d6e706fef5f3f8ac3",
+      "arvore_hash": "c87b9255a98c61db144318cdbefa772f49e9190e",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-REF-005-lint-1796776114104.log",
+      "chave_cache": "492b38a278082a89fee12c2750c1a6237075c18f7079b0fc5245994889193fe3",
+      "digest_insumos": "c87b9255a98c61db144318cdbefa772f49e9190e",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test --workspace",
+      "codigo_saida": 0,
+      "saida": "running 113 tests\ntest ambiente::tests::fatores_cor_e_atrito_respeitam_limites_seguros ... ok\ntest ambiente::tests::gravidade_e_ar_umido_conferem_com_referencias_geodesicas ... ok\n... [271 linhas omitidas] ...\n    Finished `test` profile [optimized + debuginfo] target(s) in 1.57s\n     Running unittests src/lib.rs (target/debug/deps/nucleo_bolas-8de034932783a422)\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-1eb611a2da93fa47)",
+      "executado_em": "08/12/26 23:09",
+      "commit_execucao": "67881a36c55df1f5b25adc5d6e706fef5f3f8ac3",
+      "arvore_hash": "4a8e866f0f3e2f037f73753f8ac452a6f9b4b89a",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-REF-005-testes-1796782151304.log",
+      "chave_cache": "dd600f1734aa6d5808e6ee40b1ea6ea6ad622f37d331bb55702465bdf324703d",
+      "digest_insumos": "4a8e866f0f3e2f037f73753f8ac452a6f9b4b89a",
+      "vermelho_dispensado": {
+        "dispensado_em": "08/12/26 23:08",
+        "motivo": "Vermelho visto fora do gate na caracterizacao: mistura_igual_a_de_antes_para_insumos_fixos falhou com os valores provisorios (0, \"\") e de novo com um digito errado (0xf97e_... no lugar de 0xf97d_...) em cargo test -p sala_bolas --bin sala_bolas; so ficou verde com os valores da mistura antiga. Refatoracao sem comportamento novo: o teste fixa o comportamento existente."
+      }
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build --workspace",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 1m 04s",
+      "executado_em": "08/12/26 21:32",
+      "commit_execucao": "67881a36c55df1f5b25adc5d6e706fef5f3f8ac3",
+      "arvore_hash": "c87b9255a98c61db144318cdbefa772f49e9190e",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-REF-005-build-1796776332804.log",
+      "chave_cache": "78c7f0821c06b7439ba39a4d352cb18edf0ccb85519bf34db05f36892f975018",
+      "digest_insumos": "c87b9255a98c61db144318cdbefa772f49e9190e",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor rodou cada comando do roteiro duas vezes em 08/12/2026: --sorteio correu normalmente com numeros diferentes entre execucoes; a divergencia com --semente 2026 e pre-existente e fora da F4 (o caminho --semente nao passa pela mistura), registrada como achado e tratada na sessao do replay. Autorizou fechar em 08/12/2026 ('Autorizo').",
+      "executado_em": "08/12/26 23:07",
+      "commit_execucao": "67881a36c55df1f5b25adc5d6e706fef5f3f8ac3",
+      "arvore_hash": "4a8e866f0f3e2f037f73753f8ac452a6f9b4b89a",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "08/12/26 23:07",
+  "validacao_motivo": "Mantenedor rodou cada comando do roteiro duas vezes em 08/12/2026: --sorteio correu normalmente com numeros diferentes entre execucoes; a divergencia com --semente 2026 e pre-existente e fora da F4 (o caminho --semente nao passa pela mistura), registrada como achado e tratada na sessao do replay. Autorizou fechar em 08/12/2026 ('Autorizo').",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-08--23h09--TASK-REF-005--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "08/12/26 21:32",
+    "commit_base": "67881a36c55df1f5b25adc5d6e706fef5f3f8ac3",
+    "digest_do_codigo": "812cee256536f60fbc1c40022f81d4d1a77a5835b9e7b55488aa59a080536bf7",
+    "duracao_ms": 35,
+    "linhas_adicionadas": 215,
+    "arquivos": [
+      "Cargo.lock",
+      "crates/nucleo_bolas/Cargo.toml",
+      "crates/nucleo_bolas/src/lib.rs",
+      "crates/nucleo_bolas/src/semente.rs",
+      "src/sorteio/entropia.rs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:port-oop-to-bevy-ecs",
+      "habilidade:test-design",
+      "habilidade:consistencia-do-projeto",
+      "padrao:rust",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Diff inteiro: semente.rs novo (misturar com a mesma ordem de bytes da mistura antiga, linha a linha contra o diff de entropia.rs; DOMINIO_SEMENTE identico; zero vira 1; hash curto de 12 hex), InsumosDaSemente com &str e &AmbienteLocal, testes de caracterizacao (mesmos valores gravados contra o codigo antigo no app, com o erro de digitacao de um digito pego pelo proprio teste) e de sensibilidade a cada insumo; entropia.rs so com coleta (getrandom, horario, plano B) e a montagem dos insumos; Cargo.toml do nucleo (blake3 sem default-features) e do app (blake3 removido); Cargo.lock (aresta movida do app para o nucleo, mesma versao). Conferido no log do gate tipos que o blake3 compila para wasm32. Nao conferido: rustfmt (repositorio ja divergia antes).",
+    "achados": [
+      {
+        "nivel": "observacao",
+        "arquivo": "src/sorteio/entropia.rs",
+        "linha": 25,
+        "problema": "Pre-existente (varredura do nucleo §6, seguranca): se o getrandom falhar, o plano B preenche os bytes so com horario, contador e indice, sem nenhum aviso; a semente fica previsivel em tese.",
+        "sugestao": "Em tarefa propria: avisar no HUD/log quando o plano B for usado, ou recusar o sorteio oficial sem entropia do sistema.",
+        "destino": "divida",
+        "motivo": null
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "crates/nucleo_bolas/src/semente.rs",
+        "linha": 47,
+        "problema": "Pre-existente: pais, UF e cidade sao concatenados com '|' sem prefixo de tamanho; nomes com '|' poderiam dar a mesma sequencia de bytes para localidades diferentes.",
+        "sugestao": "Prefixar o tamanho de cada campo num dominio v2, se a verificacao publica passar a depender da localidade.",
+        "destino": "descartar",
+        "motivo": "Mudar exige dominio v2 e muda todas as sementes; nenhum nome do catalogo tem '|', e os 256 bits do sistema dominam a imprevisibilidade."
+      }
+    ]
+  },
+  "memoria_operacional": {
+    "resultado": "Mistura BLAKE3 da semente movida para o núcleo como semente::misturar (pura, blake3 sem std por padrão); app só coleta getrandom e horário; caracterização com dois vetores prova as mesmas sementes; blake3 compila para wasm32; digests sem mudança.",
+    "aprendizados": [
+      "Antes de mover código que produz hash, gravar caracterização com vetores literais contra o código antigo e exigir os mesmos valores dos dois lados.",
+      "blake3 1.8.7 compila para wasm32-unknown-unknown em Rust puro.",
+      "Insumos de plataforma entram no núcleo como struct com &str, sem levar tipos do app (serde, catálogo)."
+    ],
+    "limites_conhecidos": [
+      "Plano B sem getrandom gera semente previsível e não avisa (dívida).",
+      "Igualdade entre x86_64 e wasm32 ainda não executada: é a F5."
+    ]
+  }
+}
