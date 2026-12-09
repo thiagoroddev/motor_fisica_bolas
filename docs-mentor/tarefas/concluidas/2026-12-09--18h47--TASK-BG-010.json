@@ -1,0 +1,311 @@
+{
+  "id": "TASK-BG-010",
+  "revisao_incremental_requerida": false,
+  "tipo": "BG",
+  "titulo": "Passo do app igual ao do núcleo no sorteio: subpasso por GlobeConfig::passo_s",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "P"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "ADR-008",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "09/12/26 17:16",
+  "iniciada_em": "09/12/26 17:16",
+  "commit_base": "f9c87b34e552936a1ffd5a9a1d91cef7af73bfe4",
+  "concluida_em": "09/12/26 18:47",
+  "plano": {
+    "muda": [
+      "src/sorteio/mod.rs - avancar_tick usa GlobeConfig::passo_s() no modo normal (sem o Duration do Time<Fixed>); sai o parametro dt_base; passo_fixo nao le mais o intervalo; --reproduzir segue com o passo gravado",
+      "src/sorteio/mod.rs (testes) - paridade app x nucleo (bits iguais apos N ticks contra 4N passos de passo_s), registro novo grava 1/960, registro com passo antigo avanca com o passo gravado",
+      "docs-mentor/decisoes/2026-12-06--ADR-008--nucleo-independente-e-determinismo-entre-alvos.md - consequencia: app avanca o globo com o passo do nucleo",
+      "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Como funciona o sorteio e a aleatoriedade.md - linha sobre o passo, se a ficha tratar dele",
+      "docs-mentor/tarefas/abertas/TASK-BG-010.md - narrativa",
+      "docs-mentor/contexto.md e docs-mentor/tarefas/backlog.md - vistas geradas"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Com a mesma semente e ambiente, o app (avancar_tick) e o Globe do nucleo (passo com passo_s) dao os mesmos bits; o teste falha antes da mudanca.",
+        "teste": "src/sorteio/mod.rs > app_e_nucleo_dao_o_mesmo_sorteio"
+      },
+      {
+        "texto": "Registro novo grava o subpasso 1/960 s.",
+        "teste": "src/sorteio/mod.rs > registro_novo_grava_o_passo_do_nucleo"
+      },
+      {
+        "texto": "Registro com o passo antigo continua avancando com o passo gravado.",
+        "teste": "src/sorteio/mod.rs > reproducao_usa_o_passo_gravado"
+      },
+      {
+        "texto": "Digest dos 8 sorteios e benchmark sem mudanca.",
+        "teste": "globe.rs > digest_de_referencia_de_8_sorteios; --benchmark-sorteio"
+      },
+      {
+        "texto": "Gates tipos, lint, testes e build verdes.",
+        "teste": "node mentor.mjs task gates TASK-BG-010"
+      }
+    ],
+    "impacto": "No app visual, os numeros de cada semente mudam uma vez; registros antigos seguem reproduzindo porque guardam o proprio passo. Nucleo, benchmark e digest nao mudam.",
+    "riscos": [
+      "Teste de paridade pode divergir por outra diferenca entre app e nucleo alem do passo (ex.: ambiente ou ordem de montagem); se acontecer, investigar antes de ajustar."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram o item D; proponho uma linha de codigo, um parametro removido, tres testes e uma nota na ADR. E do tamanho do pedido.",
+    "pedido_original": "Sim, item D | Aprovado",
+    "solucao_sugerida": "Item D do plano do replay: o app usa o passo do nucleo.",
+    "problema_canonico": "Fixed timestep com passo exato (o Duration de nanossegundos arredonda 1/240 s).",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada.",
+      "o_que_preocupa": "Os numeros do app mudam uma vez por semente.",
+      "o_que_existe_pronto_80_porcento": "GlobeConfig::passo_s ja existe no nucleo."
+    },
+    "alternativas_profissionais": [
+      {
+        "pratica": "App usa GlobeConfig::passo_s (escolhida)",
+        "pegaria_o_caso": "Sim, por construcao.",
+        "custo": "Uma linha."
+      },
+      {
+        "pratica": "Nucleo copia o passo arredondado do Bevy",
+        "pegaria_o_caso": "Sim, mas o nucleo passaria a depender de detalhe da engine que web e servidor nao tem.",
+        "custo": "Muda o digest."
+      },
+      {
+        "pratica": "Time<Fixed> com passo exato",
+        "pegaria_o_caso": "Nao: 1/240 s nao cabe em nanossegundos inteiros.",
+        "custo": "Inviavel."
+      },
+      {
+        "pratica": "Deixar como esta (o registro grava o passo)",
+        "pegaria_o_caso": "Nao: o desktop nunca bate com a web.",
+        "custo": "Divida permanente."
+      }
+    ],
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": null,
+      "roteiro": "Teste de paridade vermelho e depois verde; testes do registro; gates; validacao manual consultiva: --reproduzir de registro antigo confere, sorteio novo e --reproduzir confere.",
+      "artefato": null,
+      "casos": null
+    },
+    "decisoes_aplicaveis": [
+      "DIR-ADR-008-01: o passo vem da configuracao do nucleo, nao da plataforma.",
+      "DIR-ADR-008-02: sem mudanca."
+    ],
+    "reuso": {
+      "existentes": [
+        "GlobeConfig::passo_s",
+        "bits_do_globo",
+        "app_passo_fixo",
+        "testes do registro"
+      ],
+      "novos": []
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "refinamento do item D",
+          "origem": ".mentor/skills"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "test-design",
+          "motivo": "teste de paridade discriminante",
+          "origem": ".mentor/skills"
+        },
+        {
+          "nome": "physics-test-validator",
+          "motivo": "digest e benchmark",
+          "origem": "docs-mentor/skills"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "P",
+        "complexidade": "Baixa",
+        "dimensao_dominante": "validacao_discriminatoria"
+      },
+      "execucao": {
+        "tamanho": "P",
+        "complexidade": "Baixa",
+        "dimensao_dominante": "validacao_discriminatoria",
+        "justificativa": "Uma linha; o trabalho e provar a paridade com teste que falha antes."
+      },
+      "perfil": "geral",
+      "effort": "medio"
+    },
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "Fixed timestep (Glenn Fiedler, Fix Your Timestep): o passo da simulacao e constante e independente do relogio"
+      ],
+      "motivo_descarte": "Nada a descartar.",
+      "o_que_resta_construir": "A troca e os testes."
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "GlobeConfig::passo_s",
+      "custo_estimado": "Zero.",
+      "dependencias_ou_infra": "Nenhuma.",
+      "tempo_substituido": "Nao se aplica."
+    }
+  },
+  "gates": {
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": "09/12/26 17:19",
+      "comando": "cargo test --workspace",
+      "codigo_saida": 0,
+      "saida": "running 116 tests\ntest ambiente::tests::fatores_cor_e_atrito_respeitam_limites_seguros ... ok\ntest ambiente::tests::gravidade_e_ar_umido_conferem_com_referencias_geodesicas ... ok\n... [288 linhas omitidas] ...\n    Finished `test` profile [optimized + debuginfo] target(s) in 1.38s\n     Running unittests src/lib.rs (target/debug/deps/nucleo_bolas-8de034932783a422)\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-1eb611a2da93fa47)",
+      "executado_em": "09/12/26 17:22",
+      "commit_execucao": "f9c87b34e552936a1ffd5a9a1d91cef7af73bfe4",
+      "arvore_hash": "17e3c743e058269fd1dadbd1b94597f7dae254bb",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-010-testes-1796847766843.log",
+      "chave_cache": "39e8cfd979537956fadc86172163f0905ce85c08a9120bc3a344f69c8fd7d315",
+      "digest_insumos": "17e3c743e058269fd1dadbd1b94597f7dae254bb",
+      "vermelho_dispensado": null
+    },
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check --workspace && cargo check -p nucleo_bolas --target wasm32-unknown-unknown",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 11.86s\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.28s",
+      "executado_em": "09/12/26 17:21",
+      "commit_execucao": "f9c87b34e552936a1ffd5a9a1d91cef7af73bfe4",
+      "arvore_hash": "17e3c743e058269fd1dadbd1b94597f7dae254bb",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-010-tipos-1796847698805.log",
+      "chave_cache": "df2b4c1cf2a0e82c4af404c0e56ff8d19d877aae97b09450cebfc0df6ab1be64",
+      "digest_insumos": "17e3c743e058269fd1dadbd1b94597f7dae254bb",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy --workspace -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 2.28s",
+      "executado_em": "09/12/26 17:21",
+      "commit_execucao": "f9c87b34e552936a1ffd5a9a1d91cef7af73bfe4",
+      "arvore_hash": "17e3c743e058269fd1dadbd1b94597f7dae254bb",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-010-lint-1796847702610.log",
+      "chave_cache": "e4247ae1d669d314d8f9f48d5cd99314ec73bf39d3bbd1720e183e9b0dd7d182",
+      "digest_insumos": "17e3c743e058269fd1dadbd1b94597f7dae254bb",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build --workspace",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 51.21s",
+      "executado_em": "09/12/26 17:23",
+      "commit_execucao": "f9c87b34e552936a1ffd5a9a1d91cef7af73bfe4",
+      "arvore_hash": "17e3c743e058269fd1dadbd1b94597f7dae254bb",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-010-build-1796847820774.log",
+      "chave_cache": "1ce2a6c57da0928bb15266e8a46f3154b5d942759126367a4f7ae349ee9eaccd",
+      "digest_insumos": "17e3c743e058269fd1dadbd1b94597f7dae254bb",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor confirmou em 09/12/2026 ('Sim, conferiram'): --sorteio --reproduzir do ultimo registro gravado com o passo antigo (0,00104166675 s) conferiu, e um sorteio novo com o passo do nucleo (1/960 s) tambem conferiu ao ser reproduzido.",
+      "executado_em": "09/12/26 18:23",
+      "commit_execucao": "f9c87b34e552936a1ffd5a9a1d91cef7af73bfe4",
+      "arvore_hash": "17e3c743e058269fd1dadbd1b94597f7dae254bb",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "09/12/26 18:23",
+  "validacao_motivo": "Mantenedor confirmou em 09/12/2026 ('Sim, conferiram'): --sorteio --reproduzir do ultimo registro gravado com o passo antigo (0,00104166675 s) conferiu, e um sorteio novo com o passo do nucleo (1/960 s) tambem conferiu ao ser reproduzido.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-09--18h47--TASK-BG-010--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "09/12/26 17:24",
+    "commit_base": "f9c87b34e552936a1ffd5a9a1d91cef7af73bfe4",
+    "digest_do_codigo": "43e4995e3b2fab8de74b705b60ee690afde9fa0ddc44d3d4f5d2f6be4bfbf66d",
+    "duracao_ms": 43,
+    "linhas_adicionadas": 70,
+    "arquivos": [
+      "src/sorteio/mod.rs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:port-oop-to-bevy-ecs",
+      "habilidade:test-design",
+      "habilidade:physics-test-validator",
+      "padrao:rust",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Diff inteiro de src/sorteio/mod.rs: avancar_tick sem dt_base, passo do modo normal por GlobeConfig::passo_s (subpassos da mesma configuracao), reproducao intacta com o passo gravado; passo_fixo sem o Time<Fixed>; as 3 chamadas de teste trocadas; bits_de extraido de bits_do_globo; testes de paridade (vermelho registrado no gate antes da mudanca, verde depois), registro novo com 1/960 e reproducao com o passo antigo gravado (com assert que garante que os dois passos diferem). Conferido: o comentario da camera lenta ('todos de 1/240 s') passou a ser verdade; o HUD de desempenho usa FIXED_HZ so para exibir o tamanho do tick. Docs (ADR-008 e ficha) conferidos a parte.",
+    "achados": [
+      {
+        "nivel": "observacao",
+        "arquivo": "src/main.rs",
+        "linha": null,
+        "problema": "A sala principal e os modos falta, desafio e carrinho ainda dividem o intervalo do Time<Fixed> (1/240 s arredondado ao nanossegundo) pelos subpassos, o mesmo arredondamento que esta tarefa tirou do sorteio.",
+        "sugestao": "Usar o passo exato da configuracao se algum desses modos passar a ter replay ou verificacao entre plataformas.",
+        "destino": "descartar",
+        "motivo": "Fora do escopo aprovado; nesses modos nao ha replay nem verificacao entre plataformas, e a diferenca de 0,07 ns por subpasso nao tem efeito visivel."
+      }
+    ]
+  },
+  "memoria_operacional": {
+    "resultado": "O app avança o globo do sorteio com GlobeConfig::passo_s (1/960 s), e não com o Duration do Time<Fixed> ÷ 4 (0,00104166675 s): o sorteio do desktop passa a bater bit a bit com o núcleo; registros antigos reproduzem com o passo gravado; digest e benchmark sem mudança.",
+    "aprendizados": [
+      "Time::<Fixed>::from_hz(240) guarda 1/240 s arredondado ao nanossegundo; o passo da física de um sistema caótico tem de vir da configuração, não do relógio da engine.",
+      "Paridade app x núcleo se testa montando o Globe do núcleo com as mesmas entradas e comparando os bits depois de N ticks."
+    ],
+    "limites_conhecidos": [
+      "Sala principal e modos falta, desafio e carrinho mantêm o passo do relógio (sem verificação entre plataformas).",
+      "Igualdade entre x86_64 e wasm32 ainda não executada: é a F5."
+    ]
+  }
+}

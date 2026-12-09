@@ -732,7 +732,7 @@ impl EstadoSorteio {
 
     /// Um tick do passo fixo: o mesmo passo para todos os globos, a captura do que entra no
     /// registro e, no modo Reproduzir, as entradas gravadas e a conferência no fim.
-    fn avancar_tick(&mut self, dt_base: f64) {
+    fn avancar_tick(&mut self) {
         use crate::physics::sorteio::EstadoSorteio as Fase;
         for inst in &mut self.globos {
             inst.anterior.clear();
@@ -745,11 +745,14 @@ impl EstadoSorteio {
             return;
         }
         // Passo sempre do mesmo tamanho: a câmera lenta só muda quantos passos rodam por segundo.
+        // É o passo do núcleo (`GlobeConfig::passo_s`, 1/960 s), e não o intervalo do `Time<Fixed>`:
+        // o `Duration` guarda 1/240 s arredondado ao nanossegundo, e o sorteio do app deixaria de
+        // bater com o do núcleo e da web (TASK-BG-010, ADR-008). A reprodução usa o passo gravado.
         let (dt, subpassos) = match &self.reproducao {
             Some(r) => (r.registro.passo.subpasso_s.0, r.registro.passo.subpassos_por_tick),
             None => {
-                let subpassos = self.globos[0].globo.config.simulacao.subpassos.max(1);
-                (dt_base / subpassos as f64, subpassos as u32)
+                let config = &self.globos[0].globo.config;
+                (config.passo_s(), config.simulacao.subpassos.max(1) as u32)
             }
         };
         if let Some(r) = &self.reproducao
@@ -2052,8 +2055,10 @@ fn sincronizar_cena_multi_globo(
 }
 
 /// Passo fixo de 240 Hz em 4 subpassos (paralelizado via `ComputeTaskPool` para 2..6 globos).
-fn passo_fixo(time: Res<Time<Fixed>>, mut estado: ResMut<EstadoSorteio>) {
-    estado.avancar_tick(time.delta_secs_f64());
+/// Um tick do `FixedUpdate` (240 por segundo de relógio virtual); o tamanho do passo da física vem
+/// da configuração do globo, não do relógio.
+fn passo_fixo(mut estado: ResMut<EstadoSorteio>) {
+    estado.avancar_tick();
 }
 
 /// Escreve fora do passo fixo os registros do sorteio e os avisos da reprodução.
@@ -3084,13 +3089,19 @@ mod tests {
         assert_eq!(parado.globo_principal().estado(), Some(Fase::Loading), "globo não iniciado tem que continuar parado");
     }
 
+    /// O intervalo do `Time<Fixed>` (1/240 s arredondado ao nanossegundo). Até a TASK-BG-010, o app
+    /// dividia isto por 4 para ter o subpasso; registros dessa época guardam esse passo.
     fn dt_base() -> f64 {
         Time::<Fixed>::from_hz(FIXED_HZ).timestep().as_secs_f64()
     }
 
     /// Bolas (posição, velocidade e giro) e os dois rotores do globo 0, pelos bits.
     fn bits_do_globo(estado: &EstadoSorteio) -> Vec<u64> {
-        let g = estado.globo_principal();
+        bits_de(estado.globo_principal())
+    }
+
+    /// Bolas (posição, velocidade e giro) e os dois rotores de um globo, pelos bits.
+    fn bits_de(g: &Globe) -> Vec<u64> {
         g.scene
             .balls
             .iter()
@@ -3110,11 +3121,11 @@ mod tests {
             if espaco == Some(tick) {
                 estado.iniciar_todos_globos();
             }
-            estado.avancar_tick(dt_base());
+            estado.avancar_tick();
             tick += 1;
         }
         for _ in 0..depois {
-            estado.avancar_tick(dt_base());
+            estado.avancar_tick();
         }
     }
 
@@ -3136,6 +3147,57 @@ mod tests {
         clima.umidade_pct = 81.3;
         estado.sincronizar_ambiente_local(localidade_de_teste(), clima, modo);
         estado
+    }
+
+    /// Paridade com o núcleo (TASK-BG-010, ADR-008): o app avança o globo com o mesmo passo que o
+    /// núcleo usa no benchmark, no digest e na web. Mesma semente e ambiente, os mesmos bits.
+    #[test]
+    fn app_e_nucleo_dao_o_mesmo_sorteio() {
+        let modo = ModoFisicaAmbiental::default();
+        let mut app = EstadoSorteio::novo(Some(2026), 1, localidade_de_teste(), AmbienteLocal::default(), modo);
+        let (semente, entradas) = (app.globos[0].semente, app.globos[0].entradas.clone());
+        let mut config = carregar_config();
+        config.bolas.semente = semente;
+        config.ciclo.congelar_carga_ate_o_inicio = entradas.congelar_carga;
+        let mut nucleo = Globe::novo_sorteio_com_ambiente(config, false, Some(entradas.ambiente), entradas.modo_fisica);
+        for globo in [&mut app.globos[0].globo, &mut nucleo] {
+            globo.ciclo.as_mut().expect("ciclo").iniciar();
+        }
+        let (dt, subpassos) = (nucleo.config.passo_s(), nucleo.config.simulacao.subpassos);
+        for _ in 0..2 * FIXED_HZ as u32 {
+            app.avancar_tick();
+            for _ in 0..subpassos {
+                nucleo.passo(dt);
+            }
+        }
+        assert_eq!(bits_do_globo(&app), bits_de(&nucleo), "o app e o núcleo divergiram");
+    }
+
+    /// O registro de um sorteio novo guarda o passo do núcleo (TASK-BG-010).
+    #[test]
+    fn registro_novo_grava_o_passo_do_nucleo() {
+        let mut original = sorteio_original(true);
+        rodar_largada(&mut original, Some(300), 10);
+        let registro = registro_gravado(&mut original);
+        let config = &original.globo_principal().config;
+        assert_eq!(registro.passo.subpasso_s.0.to_bits(), config.passo_s().to_bits());
+        assert_eq!(registro.passo.subpassos_por_tick as usize, config.simulacao.subpassos);
+    }
+
+    /// Um registro gravado com o passo antigo do app (o do `Time<Fixed>` ÷ 4) segue reproduzindo com
+    /// ele, não com o passo novo (TASK-BG-010).
+    #[test]
+    fn reproducao_usa_o_passo_gravado() {
+        let antigo = dt_base() / 4.0;
+        let mut reproducao = EstadoSorteio::reproduzindo(registro_de_teste(1), "teste".into());
+        reproducao.avancar_tick();
+        let (mut com_o_antigo, mut com_o_novo) = (0.0_f64, 0.0_f64);
+        for _ in 0..4 {
+            com_o_antigo += antigo;
+            com_o_novo += reproducao.globo_principal().config.passo_s();
+        }
+        assert_ne!(com_o_antigo.to_bits(), com_o_novo.to_bits(), "o teste precisa distinguir os dois passos");
+        assert_eq!(reproducao.globo_principal().tempo.to_bits(), com_o_antigo.to_bits());
     }
 
     /// Regra ligada: Espaço em outro instante dá o mesmo estado 4 s depois da largada, com os

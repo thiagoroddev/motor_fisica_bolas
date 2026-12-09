@@ -61,6 +61,7 @@ Opção 1, em cinco fatias do E1:
 - Tipos do núcleo usados só pelo app precisam ser `pub`. `pub(crate)` passa a significar "interno ao núcleo".
 - O workspace compartilha o `target/` da raiz (ADR-007).
 - A precisão `f64` e o solver próprio (DIR-ADR-003-01, 005-01 e 006-01) continuam valendo.
+- O app avança o globo do sorteio com o passo do núcleo (`GlobeConfig::passo_s`, 1/960 s), e não com o intervalo do `Time<Fixed>` do Bevy, que guarda 1/240 s arredondado ao nanossegundo. Sem isso, o sorteio do desktop não bate com o do núcleo e da web (TASK-BG-010).
 
 ```json mentor:diretrizes
 [

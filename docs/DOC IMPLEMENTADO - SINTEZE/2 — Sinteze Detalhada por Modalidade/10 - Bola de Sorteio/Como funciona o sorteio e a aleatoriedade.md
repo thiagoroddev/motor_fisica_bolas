@@ -8,7 +8,7 @@
 
 Ao contrário de jogos tradicionais que sorteiam 6 números com um gerador aleatório e depois apenas animam bolas falsas até o resultado pré-escolhido, o modo `--sorteio` simula fisicamente todas as **60 bolas** em um globo Stresa real:
 
-- **Integração contínua em `f64`:** passo fixo de **`240 Hz` com `4` subpassos** (`960 Hz` efetivos, com micro-passos adaptativos nas ilhas de contato conforme `DIR-ADR-005-01` e `DIR-ADR-006-01`).
+- **Integração contínua em `f64`:** passo fixo de **`240 Hz` com `4` subpassos** (`960 Hz` efetivos, com micro-passos adaptativos nas ilhas de contato conforme `DIR-ADR-005-01` e `DIR-ADR-006-01`). O subpasso é exatamente 1/960 s (`GlobeConfig::passo_s`), o mesmo no app, no núcleo e na web; o intervalo do relógio do Bevy só marca quando cada tick roda (`TASK-BG-010`).
 - **Fronteiras analíticas reais (`crates/nucleo_bolas/src/globe.rs`):** câmara esférica/cilíndrica, 10 tubos de carga, travas, roda traseira de 4 pás, agitador frontal de 3 hastes em sentido oposto, furo inferior, catraca rotativa, calha frontal em V, pino-trava retrátil (`Ø 4,34 mm × 25,24 mm`, topo 22,5 mm acima da base da bola, `TASK-BG-004`) e caixa coletora zig-zag.
 - **Zero escolha artificial:** a bola sorteada é literalmente **a bola física que conseguiu entrar pelo furo inferior e assentar no bolso da catraca** durante a janela de captura.
 
@@ -137,7 +137,7 @@ Cada rodada vira um arquivo `sorteio-<unix ms>-<processo>-<n>.json`, e o mais re
 | `formato` | `1`; registro de formato desconhecido é recusado |
 | `config_id` | FNV-1a 64 do `globo_stresa.json` embutido; registro de outra configuração é avisado |
 | `app_versao` | versão do app (informativo) |
-| `passo` | subpasso usado e subpassos por tick |
+| `passo` | subpasso usado e subpassos por tick (1/960 s desde a `TASK-BG-010`; registros anteriores guardam o passo antigo e reproduzem com ele) |
 | `congelar_carga_ate_o_inicio` | a regra da largada naquela execução |
 | `localidade`, `leitura` | cidade e de onde veio o clima (origem e hora da leitura), para o selo |
 | `ambiente` | os 9 valores do `AmbienteLocal` que entram na física |
