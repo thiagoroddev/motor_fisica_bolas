@@ -73,7 +73,7 @@ Desde a `TASK-RF-045`, a semente vem de `gerar_semente_criptografica()` (`src/so
 
 Os 8 primeiros bytes do digest viram a `semente: u64` (nunca zero) e os 12 primeiros caracteres hexadecimais aparecem no cartão `[I]` para auditoria. A função pura `derivar_semente_de_insumos()` é determinística e testada (`entropia.rs`).
 
-**Replay exato:** `--semente <u64>` desliga o misturador e volta ao esquema antigo (`semente`, `semente + 1009`, ...), útil para reproduzir um sorteio específico.
+**Sementes fixas para depuração:** `--semente <u64>` desliga o misturador e volta ao esquema antigo (`S`, `S + 1009`, ...): cada globo montado pega a próxima da sequência. Não é replay: a cidade é sorteada, o clima vem ao vivo e cada chegada do clima com o globo nos tubos o remonta com a próxima semente, então o 1º sorteio usa `S + 1009·k`, com `k` igual ao número de remontagens antes da largada. Para refazer um sorteio, use o registro e o `--reproduzir` (seção 6).
 
 ### Auditoria cumulativa de aleatoriedade (`src/sorteio/multi_globo.rs`)
 A estrutura `AuditoriaAleatoriedade` acompanha os sorteios em andamento e concluídos na sessão, calculando em tempo real:
@@ -116,3 +116,51 @@ Ficaram de fora por decisão do mantenedor: vento externo, vento solar e sismos.
 - **Dentro da mesma execução:** cada globo e cada novo sorteio recebem semente inédita.
 - **Entre execuções:** o 1º sorteio **não se repete mais** ao reabrir o app, porque a semente nasce do CSPRNG do SO.
 - **Reprodutibilidade para testes:** os testes (`cargo test`) continuam usando `Globe::novo_sorteio` com semente fixa, bit a bit idêntico ao comportamento anterior.
+- **Refazer um sorteio:** só pelo modo Reproduzir (seção 6). Fora dele nada fica fixo, de propósito.
+
+---
+
+## 6. Registro de cada sorteio e modo Reproduzir (`TASK-BG-008`, `TASK-BG-009`)
+
+### A regra da largada (`congelar_carga_ate_o_inicio`)
+As bolas nos tubos nunca ficam paradas bit a bit, e no globo caótico um subpasso de diferença muda o sorteio. Por isso, depois da espera inicial de 1 s, o globo **espera parado nos tubos até o Espaço**: física, ciclo e relógios param, e a largada sai do mesmo estado em qualquer instante. O instante do Espaço deixa de mudar o resultado. A regra fica no bloco `ciclo` de `assets/sorteio/globo_stresa.json`, ligada (`true`). Com `false`, as bolas continuam se mexendo nos tubos e o resultado depende do subpasso em que o Espaço chega. O JSON vai embutido no binário, então trocar o valor exige recompilar.
+
+### O registro
+A cada sorteio fora do modo Reproduzir, o app grava um JSON pequeno (alguns KB por rodada) em `telemetry/sorteios/`, fora do git, em `src/sorteio/registro.rs`:
+- **na largada**, quando o globo sai dos tubos e as entradas já não mudam, para o registro sobreviver a um fechamento no meio do sorteio;
+- **no fim**, com os números.
+
+Cada rodada vira um arquivo `sorteio-<unix ms>-<processo>-<n>.json`, e o mais recente é copiado para `telemetry/sorteios/ultimo.json`. Um globo que sai dos tubos entra na rodada aberta se ela ainda não tem esse globo e tem a mesma física (passo, regra, ambiente e modo); senão abre outra. Com o Espaço, todos os globos caem na mesma rodada; um globo disparado de novo com `1..6` abre outra. A pasta não tem limpeza automática.
+
+| Campo | Conteúdo |
+|---|---|
+| `formato` | `1`; registro de formato desconhecido é recusado |
+| `config_id` | FNV-1a 64 do `globo_stresa.json` embutido; registro de outra configuração é avisado |
+| `app_versao` | versão do app (informativo) |
+| `passo` | subpasso usado e subpassos por tick |
+| `congelar_carga_ate_o_inicio` | a regra da largada naquela execução |
+| `localidade`, `leitura` | cidade e de onde veio o clima (origem e hora da leitura), para o selo |
+| `ambiente` | os 9 valores do `AmbienteLocal` que entram na física |
+| `modo_fisica` | modo de acoplamento ambiental |
+| `globos[]` | por globo: índice, semente, hash curto da semente (o do `[I]`), tick do início e resultado (nulo se o sorteio foi interrompido) |
+
+**Bits, não decimal.** Cada `f64` vai como `{"bits": "<16 dígitos hex>", "valor": <decimal>}`. Os bits são o valor canônico, que qualquer linguagem reconstrói exatamente; o decimal é só para leitura, porque o `serde_json` do projeto pode errar o último bit ao ler decimal e um bit muda o sorteio. A semente vai em texto decimal, para um verificador em JavaScript não perder precisão.
+
+**Tick do início.** É o tick do passo fixo, contado desde a montagem do globo, em que o início foi pedido. A reprodução só o usa com a regra da largada desligada: aí o globo nunca fica parado nos tubos, e o tick marca o mesmo ponto da física.
+
+**Rpm padrão.** A rpm não muda, nem antes nem durante o sorteio: os rotores giram sempre na rpm do `globo_stresa.json` (57 rpm nos dois, e os 27 rpm da fase lenta), e não há tecla para mudá-la. O registro não grava rpm, porque o `config_id` já confere o arquivo. Mudar a rpm durante o sorteio, para ver a física mudar o resultado, fica para o modo sandbox, que ainda não existe; mesmo lá, reproduzir não deixa mudar nada.
+
+### O modo Reproduzir
+```bash
+cargo run --release -- --sorteio --reproduzir                     # o último registro
+cargo run --release -- --sorteio --reproduzir telemetry/sorteios/<arquivo>.json
+```
+- Monta o estúdio com o registro: cidade, ambiente pelos bits, modo de física, passo, regra da largada, os globos gravados com as suas sementes, na rpm padrão. Não consulta o Open-Meteo, não sorteia cidade nem semente. `--semente` e `--globos` não valem aqui.
+- Trava as entradas: `[Q]`/`[E]` e os botões de globo, `[L]`, `Shift+L` e a pílula do local não fazem nada.
+- O selo do topo, roxo, mostra `Reproduzindo · <selo do sorteio original>` (ex.: `Reproduzindo · Online (15:00 - 05/12/26)`).
+- **Largada:** com a regra ligada, o Espaço vale a qualquer momento; com a regra desligada, o app solta as bolas sozinho no tick gravado e ignora o Espaço.
+- **Conferência:** quando cada globo termina, o app compara os números com o registro. O terminal escreve "Reprodução confere" ou "Reprodução diverge (esperado …, saiu …)", e a seção REPRODUÇÃO do cartão `[I]` mostra o arquivo e a situação, uma informação por linha.
+- `[R]`, ou o Espaço depois do fim, refaz a mesma reprodução, com as mesmas sementes. A reprodução não grava registro novo.
+- Registro ilegível ou de formato desconhecido encerra o app com a mensagem; `config_id` diferente só avisa.
+
+**Limite honesto.** Uma mudança no código da física (como a troca para a `libm` na `TASK-REF-004`) muda o sorteio sem mudar a configuração, e nada barato detecta isso antes de rodar. Por isso a reprodução confere o resultado no fim: se os números baterem, está provada; se divergirem, o registro é de outra versão da física ou da configuração. O passo do app (`1/240 s ÷ 4`, arredondado pelo `Duration`) ainda não é o passo do núcleo (`1/960 s`): um registro do app reproduz no app, não na web, até essa diferença ser resolvida.

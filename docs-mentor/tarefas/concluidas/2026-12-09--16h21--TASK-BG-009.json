@@ -1,0 +1,379 @@
+{
+  "id": "TASK-BG-009",
+  "revisao_incremental_requerida": false,
+  "tipo": "BG",
+  "titulo": "Registro de cada sorteio e modo --reproduzir no app: replay com todas as entradas do sorteio original",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": "completo",
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "G"
+  },
+  "depende_de": [
+    "TASK-BG-008"
+  ],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "ADR-008",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "08/12/26 23:51",
+  "iniciada_em": "08/12/26 23:52",
+  "commit_base": "2b7165c81d52f5f11359c49b04e7d507d713dd1f",
+  "concluida_em": "09/12/26 16:21",
+  "plano": {
+    "muda": [
+      "[NEW] src/sorteio/registro.rs - contrato RegistroSorteio (serde; f64 pelos bits em hex com o decimal ao lado; semente u64 em texto; por globo: semente, ticks em carga ate o inicio e resultado; sem rpm, sempre a padrao conferida pelo config_id), config_id FNV-1a do globo_stresa.json, gravador das rodadas (abre na largada, completa no fim), gravar/ler com validacao do formato, conferencia do resultado; testes unitarios",
+      "src/sorteio/mod.rs - flag --reproduzir [arquivo] (padrao telemetry/sorteios/ultimo.json); EstadoSorteio com a reproducao opcional, a regra da largada e o passo; montagem dos globos num metodo so (semente gravada no modo Reproduzir, sem alocar semente nova; rpm sempre a padrao do globo_stresa.json); passo_fixo vira EstadoSorteio::avancar_tick com contador de ticks por globo, captura do tick do inicio, deteccao de largada e fim; revisao 4: saem as teclas de rpm ([ ] ; '), ajustar_rpm e os campos de rpm do estado; cartao [I] com uma informacao por linha em secoes (texto_info_tecnica); escrita dos arquivos e avisos num sistema do Update; travas ([Q]/[E], [L], Shift+L, pilula e --painel-local); largada sozinha no tick gravado com a regra desligada; conferencia e linhas no [I]; testes de ponta a ponta",
+      "src/sorteio/localidade.rs - EstadoLocalidadeSorteio::iniciar_reproduzindo (localidade, ambiente e leitura gravados, sem cidade sorteada nem consulta); definir_localidade e drenar_clima nao mudam nada no modo Reproduzir; leitura() para o registro; selo 'Reproduzindo · <selo original>' com cor propria; OrigemLeitura serializavel",
+      ".gitignore - telemetry/sorteios/",
+      "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Como funciona o sorteio e a aleatoriedade.md - a linha do --semente deixa de prometer replay; secao nova 'Registro e reproducao' (o que se grava, onde, o modo Reproduzir, o limite honesto e a regra da largada)",
+      "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Modos/Globo de sorteio.md - flags --reproduzir e --semente com o papel corrigido e o selo 'Reproduzindo'",
+      "src/sorteio/atalhos.rs - revisao 4: saem os atalhos de rpm do painel [K]; teste nenhuma_tecla_muda_a_rpm"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Todo sorteio fora do modo Reproduzir grava um registro na largada e o completa com os numeros no fim; gravar e ler devolve os mesmos bits.",
+        "teste": "src/sorteio/registro.rs > tests::ida_e_volta_preserva_os_bits e tests::gravador_abre_na_largada_e_completa_no_fim"
+      },
+      {
+        "texto": "--reproduzir com um registro desta versao refaz o sorteio: com a regra ligada, Espaco em outro instante da o mesmo estado; com a regra desligada, solta sozinho no tick gravado; a conferencia diz confere ou diverge.",
+        "teste": "src/sorteio/mod.rs > tests::reproducao_com_regra_ligada_igual_ao_original e tests::reproducao_com_regra_desligada_solta_no_tick_gravado; src/sorteio/registro.rs > tests::conferencia_confere_e_diverge"
+      },
+      {
+        "texto": "No modo Reproduzir: nenhuma consulta ao Open-Meteo, nenhuma cidade sorteada, nenhuma semente nova (nem no [R]) e entradas travadas (rpm, quantidade de globos, local).",
+        "teste": "src/sorteio/mod.rs > tests::reproducao_nao_consulta_nem_sorteia_e_trava_entradas"
+      },
+      {
+        "texto": "Revisao 4: nenhuma tecla muda a rpm no --sorteio (sempre a padrao do globo_stresa.json, inclusive no modo Reproduzir); o cartao [I] mostra uma informacao por linha, sem itens encadeados e dentro da largura do cartao.",
+        "teste": "src/sorteio/atalhos.rs > tests::nenhuma_tecla_muda_a_rpm; src/sorteio/mod.rs > tests::cartao_info_uma_informacao_por_linha e tests::reproducao_nao_consulta_nem_sorteia_e_trava_entradas"
+      },
+      {
+        "texto": "Fora do modo Reproduzir o comportamento atual se mantem (clima, Espaco, remontagem, camera lenta).",
+        "teste": "src/sorteio/mod.rs > tests::clima_atrasado_nao_muda_sorteio_em_andamento, tests::clima_que_chega_depois_do_espaco_nao_cancela_o_sorteio, tests::espaco_espera_o_clima_ou_o_limite, tests::camera_lenta_nao_altera_a_trajetoria"
+      },
+      {
+        "texto": "As duas fichas do sorteio descrevem o registro, o --reproduzir e o papel corrigido do --semente; validacao manual confirmada pelo mantenedor.",
+        "teste": "nao se aplica: documentacao e validacao manual pelo roteiro da narrativa"
+      }
+    ],
+    "pedido_original": "Mantenedor (08/12/2026): 'pq a cidade tem que ser fixa? O que estamos tratando é poder reproduzir uma semente, obviamente, todas as variaveis tem que ser a mesma se estiver no modo \"Reproduzir semente\", fora desse modo/objetivo, não há porque tornar nada fixo.' Depois: 'Aprovo a revisão 2' e, apos o push da TASK-BG-008, 'Push da A antes' (seguir para a B).",
+    "solucao_sugerida": "Um modo 'Reproduzir semente' em que todas as variaveis do sorteio sao as mesmas, sem fixar nada fora dele.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Replay por registro de entradas com o tick de cada uma (demos de Doom/Quake, replays de StarCraft/Factorio), com identificador da versao/configuracao e conferencia do resultado",
+        "pegaria_o_caso": "Sim: a fisica e deterministica, entao semente, ambiente pelos bits, passo, regra da largada e o tick do inicio refazem o estado (a rpm e sempre a padrao num registro reproduzivel); a conferencia avisa registro de outra versao",
+        "custo": "Medio: um modulo de registro e a montagem pelo registro no app; nenhuma dependencia"
+      },
+      {
+        "pratica": "Save state (estado inteiro da simulacao, como emuladores)",
+        "pegaria_o_caso": "Sim, mas so a partir do instante salvo",
+        "custo": "Alto e fragil: 60 bolas, pares de contato e ciclo serializados; quebra a cada mudanca de estrutura do nucleo"
+      },
+      {
+        "pratica": "Reaproveitar --semente S para procurar o registro com aquela semente",
+        "pegaria_o_caso": "Nao: a mesma semente aparece com climas e cidades diferentes; ambiguo",
+        "custo": "Baixo, mas recusado por ambiguidade"
+      },
+      {
+        "pratica": "Ligar float_roundtrip do serde_json e gravar f64 so em decimal",
+        "pegaria_o_caso": "No Rust sim; num verificador em JavaScript (E9) nao ha garantia",
+        "custo": "Baixo, mas amarra a exatidao a um recurso de biblioteca; os bits em hex sao canonicos em qualquer linguagem"
+      }
+    ],
+    "problema_canonico": "Replay deterministico por registro de entradas (input recording / lockstep replay); versao local de um certificado de sorteio verificavel (E9)",
+    "discordancia": {
+      "o_que_faria_diferente": "Revisao 4 (09/12/2026): o mantenedor trocou a opcao (b) pela retirada das teclas de rpm do --sorteio; a rpm muda so no sandbox futuro. Sem objecao: e a opcao (a) que eu tinha recomendado. A melhoria do cartao [I] foi pedida junto; fica nesta tarefa porque o cartao e onde a reproducao mostra a conferencia.",
+      "o_que_preocupa": "O cartao [I] cresce de 9 para cerca de 38 linhas (uma por informacao); cabe numa janela de 900 px de altura, mas encosta numa tela menor. Esquecer uma variavel que a fisica usa segue coberto pelo teste de ponta a ponta, pelo controle negativo da temperatura e pela conferencia.",
+      "o_que_existe_pronto_80_porcento": "Nenhuma conhecida: replay e especifico de cada motor; serde ja faz a serializacao"
+    },
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "Demos de Doom/Quake (.lmp/.dem): semente e entradas com o tick",
+        "Replays de StarCraft/Factorio: lockstep, entradas e checagem de versao",
+        "Save states de emuladores: estado inteiro",
+        "Sorteios verificaveis (commit-reveal, drand): entradas publicas e recalculaveis"
+      ],
+      "motivo_descarte": "Nenhuma e biblioteca reaproveitavel numa fisica propria. Adota-se o principio das duas primeiras (entradas + versao + conferencia); save state e pesado e fragil; o verificavel publico e o E9, e o registro ja nasce no formato dele (bits, semente em texto, config_id, resultado).",
+      "o_que_resta_construir": "O registro, a gravacao por rodada, a montagem do estudio pelo registro, as travas e a conferencia, todos especificos deste app"
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "Nada que se encaixe; serde e serde_json ja estao no projeto",
+      "custo_estimado": "Zero em licenca",
+      "dependencias_ou_infra": "Nenhuma nova; arquivos locais em telemetry/sorteios/, fora do git",
+      "tempo_substituido": "Nao se aplica: nao ha alternativa pronta"
+    },
+    "impacto": "App do sorteio (src/sorteio/mod.rs, localidade.rs, registro.rs novo) e duas fichas; o nucleo nao muda. Fora do modo Reproduzir, a unica diferenca visivel e o arquivo gravado a cada sorteio.",
+    "riscos": [
+      "Variavel da fisica fora do registro quebra o replay: o teste de ponta a ponta com remontagem pelo clima pega, e a conferencia avisa no app",
+      "Registros acumulam em disco (cerca de 2 KB por sorteio, sem limpeza automatica): documentado",
+      "Registro de outra versao da fisica diverge: a conferencia diz 'diverge' e sugere a causa",
+      "Escrita de arquivo no FixedUpdate atrasaria passos: a escrita fica num sistema do Update",
+      "Rodadas com globos disparados um a um ([1..6]) ou interrompidas por [R]/[E]: o registro fica com o resultado nulo do globo interrompido e a reproducao so confere os que tem resultado"
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram que, no modo Reproduzir, todas as variaveis do sorteio sejam as mesmas e que fora dele nada fique fixo. Proponho 1 modulo novo (registro.rs, contrato + gravador + E/S), a leitura e a montagem no mod.rs, uma abertura nova na localidade e as duas fichas; nenhuma dependencia. O tamanho vem do proprio pedido: cada entrada do sorteio tem de ser gravada e reaplicada, e a conferencia prova que nada ficou de fora. Revisao 4: remover as teclas de rpm reduz codigo; o cartao [I] ganha uma funcao pura de texto e um teste, o menor jeito de garantir uma informacao por linha.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": null,
+      "roteiro": "TDD: testes antes, gate testes visto vermelho, depois verde; gates tipos, lint, testes e build. Validacao manual pelo roteiro da narrativa: sorteio normal grava telemetry/sorteios/ultimo.json; --reproduzir mostra o selo, refaz os mesmos numeros com Espaco em outro instante e diz 'confere'; teclas travadas.",
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null,
+    "decisoes_aplicaveis": [
+      "DIR-ADR-008-01: arquivo, clima e cidade sao da plataforma e ficam no app; o nucleo nao muda.",
+      "DIR-ADR-009-02: a ficha do modo traz as flags --reproduzir e --semente.",
+      "DIR-ADR-009-01: o README nao muda; --reproduzir e flag de um modo que ja existe."
+    ],
+    "reuso": {
+      "existentes": [
+        "Localidade, AmbienteLocal e ModoFisicaAmbiental (ja Serialize)",
+        "simular_resposta_do_clima, localidade_de_teste e o padrao app_passo_fixo dos testes",
+        "CicloSorteio::aguardando_inicio_na_carga e congelar_carga_ate_o_inicio (TASK-BG-008)",
+        "FNV-1a no mesmo padrao do digest dos testes do nucleo",
+        "nome de arquivo com unix ms, como performance_telemetry.rs"
+      ],
+      "novos": [
+        "src/sorteio/registro.rs (RegistroSorteio, F64Exato, Gravador, config_id, gravar/ler, conferir)",
+        "EstadoSorteio::avancar_tick, montar_instancia e ajustar_rpm",
+        "EstadoLocalidadeSorteio::iniciar_reproduzindo e leitura()"
+      ]
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "revisao 2 do plano do replay",
+          "origem": ".mentor/skills"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "test-design",
+          "motivo": "testes de ponta a ponta discriminantes antes da implementacao (TDD)",
+          "origem": ".mentor/skills"
+        },
+        {
+          "nome": "physics-test-validator",
+          "motivo": "comparacao de estado bit a bit",
+          "origem": "docs-mentor/skills"
+        },
+        {
+          "nome": "contratos-de-api",
+          "motivo": "contrato do registro e validacao na leitura",
+          "origem": ".mentor/skills"
+        },
+        {
+          "nome": "ui-design",
+          "motivo": "estado 'Reproduzindo' do selo e linha da conferencia",
+          "origem": ".mentor/skills"
+        },
+        {
+          "nome": "consistencia-do-projeto",
+          "motivo": "DIR-ADR-008-01 e DIR-ADR-009",
+          "origem": "docs-mentor/skills"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "M",
+        "complexidade": "Alta",
+        "dimensao_dominante": "incerteza",
+        "justificativa": "Tres mecanismos de divergencia e a decisao do mantenedor sobre o que e fixo e o que nao e."
+      },
+      "execucao": {
+        "tamanho": "G",
+        "complexidade": "Alta",
+        "dimensao_dominante": "validacao_discriminatoria",
+        "justificativa": "Provar que o registro tem todas as entradas exige ponta a ponta com remontagem pelo clima e semente criptografica; acoplamento entre estado do sorteio, localidade, UI e documentacao."
+      },
+      "perfil": "geral",
+      "effort": "alto"
+    }
+  },
+  "gates": {
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": "09/12/26 15:24",
+      "comando": "cargo test --workspace",
+      "codigo_saida": 0,
+      "saida": "running 116 tests\ntest ambiente::tests::fatores_cor_e_atrito_respeitam_limites_seguros ... ok\ntest ambiente::tests::gravidade_e_ar_umido_conferem_com_referencias_geodesicas ... ok\n... [286 linhas omitidas] ...\n    Finished `test` profile [optimized + debuginfo] target(s) in 23.17s\n     Running unittests src/lib.rs (target/debug/deps/nucleo_bolas-8de034932783a422)\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-1eb611a2da93fa47)",
+      "executado_em": "09/12/26 15:28",
+      "commit_execucao": "2b7165c81d52f5f11359c49b04e7d507d713dd1f",
+      "arvore_hash": "4f7857a7f5fc1340f7fae813a482d2a583dbf3c6",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-009-testes-1796840881345.log",
+      "chave_cache": "8d350090be51833374717baca965e97286c0b7441b71f89427def4fd40675cf1",
+      "digest_insumos": "4f7857a7f5fc1340f7fae813a482d2a583dbf3c6",
+      "vermelho_dispensado": null
+    },
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check --workspace && cargo check -p nucleo_bolas --target wasm32-unknown-unknown",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 10.07s\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.28s",
+      "executado_em": "09/12/26 15:26",
+      "commit_execucao": "2b7165c81d52f5f11359c49b04e7d507d713dd1f",
+      "arvore_hash": "4f7857a7f5fc1340f7fae813a482d2a583dbf3c6",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-009-tipos-1796840787932.log",
+      "chave_cache": "1206b93d4493e9efa2d6172a12c5deb91b27faea31357ab5eaef859b65f40eaa",
+      "digest_insumos": "4f7857a7f5fc1340f7fae813a482d2a583dbf3c6",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy --workspace -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 2.69s",
+      "executado_em": "09/12/26 15:26",
+      "commit_execucao": "2b7165c81d52f5f11359c49b04e7d507d713dd1f",
+      "arvore_hash": "4f7857a7f5fc1340f7fae813a482d2a583dbf3c6",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-009-lint-1796840792080.log",
+      "chave_cache": "aeff882a450b86b29d5efe21634af604631428240a00e072ccb0cdf32406bedc",
+      "digest_insumos": "4f7857a7f5fc1340f7fae813a482d2a583dbf3c6",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build --workspace",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 1m 17s",
+      "executado_em": "09/12/26 15:29",
+      "commit_execucao": "2b7165c81d52f5f11359c49b04e7d507d713dd1f",
+      "arvore_hash": "4f7857a7f5fc1340f7fae813a482d2a583dbf3c6",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-009-build-1796840960509.log",
+      "chave_cache": "7c93f72667b86313c80c7ea570d493f55dd90eb2af9842ab3c4396a22a6f03bd",
+      "digest_insumos": "4f7857a7f5fc1340f7fae813a482d2a583dbf3c6",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor executou o roteiro de validacao manual em 09/12/2026: antes da revisao 4, cargo run --release -- --sorteio --info e depois --reproduzir conferiu os mesmos numeros num sorteio sem mexer na rpm; depois da revisao 4 (teclas de rpm retiradas, cartao [I] com uma informacao por linha), conferiu o roteiro e confirmou: 'Validei e autorizo'.",
+      "executado_em": "09/12/26 16:20",
+      "commit_execucao": "2b7165c81d52f5f11359c49b04e7d507d713dd1f",
+      "arvore_hash": "4f7857a7f5fc1340f7fae813a482d2a583dbf3c6",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "09/12/26 16:20",
+  "validacao_motivo": "Mantenedor executou o roteiro de validacao manual em 09/12/2026: antes da revisao 4, cargo run --release -- --sorteio --info e depois --reproduzir conferiu os mesmos numeros num sorteio sem mexer na rpm; depois da revisao 4 (teclas de rpm retiradas, cartao [I] com uma informacao por linha), conferiu o roteiro e confirmou: 'Validei e autorizo'.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-09--16h21--TASK-BG-009--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "09/12/26 15:29",
+    "commit_base": "2b7165c81d52f5f11359c49b04e7d507d713dd1f",
+    "digest_do_codigo": "492f6eb6306b45b5b667dfde76b15cd0eee154be046a972e33748153fba090c5",
+    "duracao_ms": 44,
+    "linhas_adicionadas": 1253,
+    "arquivos": [
+      "src/sorteio/atalhos.rs",
+      "src/sorteio/localidade.rs",
+      "src/sorteio/mod.rs",
+      "src/sorteio/registro.rs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:port-oop-to-bevy-ecs",
+      "habilidade:test-design",
+      "habilidade:physics-test-validator",
+      "habilidade:contratos-de-api",
+      "habilidade:ui-design",
+      "habilidade:consistencia-do-projeto",
+      "padrao:rust",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Diff inteiro desde 2b7165c, já com a revisão 4 (09/12/2026). registro.rs novo: F64Exato (bits em 16 hex, valor ignorado na leitura), semente em texto, RegistroSorteio e GloboGravado (semente, inicio_no_tick, resultado; sem rpm), EntradasComuns::mesma_fisica, Gravador (largou/terminou/podar/escritas, regra de juntar rodada por índice e física igual), gravar/ler/ler_texto com validação de formato, globos e passo, conferir, config_id FNV-1a. mod.rs: montagem num método só (montar_instancia) nos 5 chamadores antigos com a mesma ordem de alocar_semente; rpm sempre a do globo_stresa.json (Globe::vazio), sem teclas, sem ajustar_rpm e sem campos de rpm no estado; avancar_tick com o mesmo dt do passo_fixo antigo (dt_base / subpassos), contador de ticks por globo, captura do tick do início e início no tick gravado antes dos subpassos com a regra desligada; detecção de largada e fim; travas (alterar_quantidade_globos, [L]/Shift+L, pílula, --painel-local) e pedir_inicio ignorado na reprodução com a regra desligada; escrita no Update; abrir_reproducao; cartão [I] por texto_info_tecnica e linhas_da_reproducao. atalhos.rs: sem atalhos de rpm. localidade.rs: montar comum, iniciar_reproduzindo sem consulta, definir_localidade e drenar_clima travados, selo 'Reproduzindo', rótulos curtos da origem do clima (usados só no cartão). Conferido que nenhum resto das revisões 3 e 4 ficou (rpm_fora_do_padrao, rpm_saiu_do_padrao, ajustar_rpm, PASSO_RPM, rpm_calota, mudancas_de_rpm, subpassos_ativos) no código e nas fichas. Fora do modo Reproduzir o dt, a ordem das sementes e a remontagem pelo clima não mudam (testes antigos verdes, núcleo intacto); tirar o definir_rpm da montagem não muda a física porque o Globe::vazio já usa a rpm da configuração. Lint por regra não declarado (contexto.revisao_de_task.lint_json ausente): o clippy do gate cobre. Não conferido: rustfmt (o repositório já divergia antes); o cartão [I] na tela real e as travas de UI só pela validação manual (a captura do app não desenha texto). A pasta telemetry/sorteios sem limpeza já está nos riscos aceitos do plano e não entra como achado.",
+    "achados": [
+      {
+        "nivel": "observacao",
+        "arquivo": "src/sorteio/mod.rs",
+        "linha": 799,
+        "problema": "registrar_largadas_e_fins lia o relógio do sistema a cada tick (240 Hz) só para usar no nome do arquivo na largada.",
+        "sugestao": "Ler o relógio só quando um globo larga.",
+        "destino": "corrigir",
+        "motivo": "Corrigido nesta tarefa."
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "src/sorteio/mod.rs",
+        "linha": 436,
+        "problema": "O comentário do campo semente_fixa_cli ainda dizia que o --semente preserva replay determinístico, o que o diagnóstico desmentiu.",
+        "sugestao": "Descrever o --semente como sequência fixa de sementes para depuração e apontar o --reproduzir.",
+        "destino": "corrigir",
+        "motivo": "Corrigido nesta tarefa (código é a verdade primária)."
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "src/sorteio/mod.rs",
+        "linha": 2541,
+        "problema": "O cartão [I] passou de 9 para cerca de 38 linhas; numa tela com menos de ~800 px de altura ele pode passar da borda de baixo.",
+        "sugestao": "Rolagem ou duas colunas, se a tela pequena virar caso de uso.",
+        "destino": "descartar",
+        "motivo": "Pedido explícito do mantenedor (uma informação por linha); a janela de uso tem 920 px e o cartão termina por volta de 730 px. Fica no roteiro de validação manual."
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "src/sorteio/mod.rs",
+        "linha": 2805,
+        "problema": "O cartão de desempenho ainda encadeia itens numa linha com '·' e '|'.",
+        "sugestao": "Aplicar o mesmo formato de uma informação por linha.",
+        "destino": "descartar",
+        "motivo": "Fora do pedido (o mantenedor apontou o cartão onde aparecia a reprodução); registrado em 'O que não foi feito'."
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "src/sorteio/mod.rs",
+        "linha": 735,
+        "problema": "O mod.rs do sorteio passa de 3.300 linhas; avancar_tick, registrar_largadas_e_fins e linhas_da_reproducao podiam morar num módulo próprio.",
+        "sugestao": "Separar a orquestração do passo fixo e da reprodução num módulo, em tarefa de refatoração.",
+        "destino": "descartar",
+        "motivo": "Os métodos mexem em quase todos os campos de EstadoSorteio; separar agora exigiria abrir esses campos ao módulo novo sem ganho de comportamento. O contrato e o gravador, que são a parte reaproveitável (E9), já ficaram em registro.rs."
+      }
+    ]
+  }
+}

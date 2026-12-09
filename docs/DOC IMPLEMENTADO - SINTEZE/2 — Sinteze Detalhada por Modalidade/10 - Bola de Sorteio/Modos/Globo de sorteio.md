@@ -47,7 +47,18 @@ põem e tiram globos, `F1` a `F4` trocam a câmera, `L` escolhe o local.
 Algumas flags de conferência sem operador (lista parcial; todas são lidas em `run()` de `src/sorteio/mod.rs`): `--captura <arquivo.png>
 [segundos]` salva uma tela e fecha, `--foco <1|2|3> [distância]` escolhe o enquadramento,
 `--iniciar` dispara o sorteio sozinho, `--colisores` liga os wireframes dos colisores,
-`--globos <n>` e `--semente <n>` fixam a quantidade de globos e a semente.
+`--globos <n>` fixa a quantidade de globos, e `--semente <n>` fixa a sequência de sementes, só para
+depuração: não repete o sorteio, porque cidade e clima continuam variando.
+
+Cada sorteio grava um registro em `telemetry/sorteios/` (e o último em `ultimo.json`), com todas
+as entradas e o resultado. `--reproduzir [arquivo]` refaz o sorteio de um registro (sem arquivo,
+o último): mesma cidade, mesmo clima, mesmas sementes, sem consulta ao clima e com globos e local
+travados. Os rotores giram sempre na rpm padrão do `globo_stresa.json` (57 rpm, 27 na fase lenta),
+sem tecla para mudá-la, em qualquer modo; mudar a rpm fica para o modo sandbox, que ainda não
+existe. O selo do topo mostra `Reproduzindo · <selo original>`, e no fim o terminal e o
+`[I]` dizem se a reprodução confere. Depois de 1 s, o globo espera parado nos tubos até o
+`Espaço`, então o instante do Espaço não muda o sorteio (`congelar_carga_ate_o_inicio` no
+`ciclo` do `globo_stresa.json`). Detalhes na seção 6 de `Como funciona o sorteio e a aleatoriedade.md`.
 
 ## Regras que não podem quebrar
 

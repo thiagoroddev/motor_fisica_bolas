@@ -11,7 +11,8 @@
 //! As bolas começam nos tubos e o ciclo de sorteio é iniciado pelo operador.
 
 use std::collections::{BTreeSet, HashMap, VecDeque};
-use std::time::{Duration, Instant};
+use std::path::Path;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 mod atalhos;
 mod audio_sorteio;
@@ -21,6 +22,7 @@ mod localidade;
 mod multi_globo;
 mod painel_local;
 mod placar_tv;
+mod registro;
 
 use bevy::{
     asset::RenderAssetUsages,
@@ -49,7 +51,6 @@ use crate::physics::globe::{carregar_config, Globe};
 const FIXED_HZ: f64 = 240.0;
 /// Quanto o Espaço espera o clima da cidade antes de soltar as bolas com o clima salvo.
 const ESPERA_MAXIMA_DO_CLIMA_S: f64 = 5.0;
-const PASSO_RPM: f64 = 5.0;
 /// Intervalo entre atualizações do painel de desempenho (s): evita tremulação a 60 Hz.
 const JANELA_PERF_S: f64 = 0.5;
 /// Quantidade de janelas de `JANELA_PERF_S` mantidas para os mínimos/picos dos últimos 5 s.
@@ -327,21 +328,33 @@ pub(super) struct InstanciaGlobo {
     pub angulos_anteriores: (f64, f64),
     pub deslocamento_x: f32,
     pub concluido_registrado: bool,
+    /// Identifica esta montagem no registro do sorteio: cada globo montado recebe um número novo.
+    montagem: u64,
+    /// O que entrou na montagem; vai para o registro na largada.
+    entradas: EntradasDaMontagem,
+    /// Ticks do passo fixo desde a montagem.
+    ticks: u64,
+    /// Tick em que o início foi pedido, visto no começo do tick seguinte.
+    inicio_no_tick: Option<u64>,
+}
+
+/// Entradas da física de um globo na montagem.
+#[derive(Clone)]
+struct EntradasDaMontagem {
+    semente: u64,
+    semente_auditoria: String,
+    ambiente: AmbienteLocal,
+    modo_fisica: ModoFisicaAmbiental,
+    congelar_carga: bool,
 }
 
 impl InstanciaGlobo {
-    fn nova(
-        semente: u64,
-        rpm_calota: f64,
-        rpm_agitador: f64,
-        deslocamento_x: f32,
-        ambiente: AmbienteLocal,
-        modo_fisica: ModoFisicaAmbiental,
-    ) -> Self {
+    fn nova(entradas: EntradasDaMontagem, deslocamento_x: f32, montagem: u64) -> Self {
         let mut config = carregar_config();
-        config.bolas.semente = semente;
-        let mut globo = Globe::novo_sorteio_com_ambiente(config, false, Some(ambiente), modo_fisica);
-        globo.definir_rpm(rpm_calota, rpm_agitador);
+        config.bolas.semente = entradas.semente;
+        config.ciclo.congelar_carga_ate_o_inicio = entradas.congelar_carga;
+        // A rpm é a do `globo_stresa.json` (`Globe::vazio`): fora do sandbox, nada a muda.
+        let globo = Globe::novo_sorteio_com_ambiente(config, false, Some(entradas.ambiente), entradas.modo_fisica);
         let anterior = globo
             .scene
             .balls
@@ -350,14 +363,61 @@ impl InstanciaGlobo {
             .collect();
         let angulos_anteriores = (globo.angulo_roda(), globo.angulo_agitador());
         Self {
-            semente,
+            semente: entradas.semente,
             globo,
             anterior,
             angulos_anteriores,
             deslocamento_x,
             concluido_registrado: false,
+            montagem,
+            entradas,
+            ticks: 0,
+            inicio_no_tick: None,
         }
     }
+
+    /// Os subpassos de um tick.
+    fn avancar_subpassos(&mut self, dt: f64, subpassos: u32) {
+        for _ in 0..subpassos {
+            self.globo.passo(dt);
+        }
+        self.ticks += 1;
+    }
+
+    /// Reprodução com a regra da largada desligada: o início sai no tick gravado.
+    fn iniciar_no_tick_gravado(&mut self, gravado: &registro::GloboGravado) {
+        if gravado.inicio_no_tick == Some(self.ticks)
+            && let Some(ciclo) = self.globo.ciclo.as_mut()
+            && !ciclo.iniciado()
+        {
+            ciclo.iniciar();
+        }
+    }
+
+    /// Como o globo entra no registro na largada; o resultado chega no fim.
+    fn gravado(&self, indice: usize) -> registro::GloboGravado {
+        registro::GloboGravado {
+            indice,
+            semente: self.semente,
+            semente_auditoria: self.entradas.semente_auditoria.clone(),
+            inicio_no_tick: self.inicio_no_tick,
+            resultado: None,
+        }
+    }
+}
+
+/// Registro sendo reproduzido (`--reproduzir`).
+struct Reproducao {
+    registro: registro::RegistroSorteio,
+    arquivo: String,
+    /// Conferência de cada globo, preenchida quando ele termina.
+    conferencias: Vec<Option<registro::Conferencia>>,
+    /// O registro é de outra configuração do globo (`config_id` diferente).
+    config_diferente: bool,
+}
+
+fn agora_unix_ms() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64)
 }
 
 /// Assets 3D compartilhados entre todos os globos (1 malha de esfera + 60 materiais + 1 cena glTF),
@@ -373,7 +433,8 @@ struct RecursosVisuaisGlobo {
 #[derive(Resource)]
 struct EstadoSorteio {
     pub(super) globos: Vec<InstanciaGlobo>,
-    /// Quando fornecida via `--semente <u64>`, preserva replay determinístico explícito.
+    /// `--semente <u64>`: sequência fixa de sementes (`S`, `S + 1009`, ...), só para depuração. Não
+    /// repete o sorteio (cidade e clima variam); para isso há o `--reproduzir`.
     semente_fixa_cli: Option<u64>,
     proxima_semente: u64,
     contador_sementes: u64,
@@ -383,8 +444,6 @@ struct EstadoSorteio {
     ultimo_hash_curto: String,
     pausado: bool,
     escala_tempo: f64,
-    rpm_calota: f64,
-    rpm_agitador: f64,
     /// Oculta TODA a interface (`[H]` ou `[F10]`): barra superior, painel `[G]`, FPS, Info, placar e `CAM 2`.
     pub(super) ocultar_toda_ui: bool,
     /// Exibe o cartão de informações técnicas e guia completo de atalhos (`[I]`, oculto por padrão no modo público).
@@ -404,6 +463,18 @@ struct EstadoSorteio {
     /// Globos cujo início foi pedido enquanto o clima ainda era consultado.
     inicio_pendente: BTreeSet<usize>,
     espera_do_clima_s: f64,
+    /// Regra da largada em uso (`congelar_carga_ate_o_inicio`): a do JSON, ou a do registro.
+    congelar_carga: bool,
+    /// Número da última montagem de globo.
+    montagens: u64,
+    /// Origem e hora do clima em uso, para o registro.
+    leitura_atual: registro::Leitura,
+    /// `Some` no modo Reproduzir: cidade, clima, sementes e entradas vêm do registro.
+    reproducao: Option<Reproducao>,
+    /// Rodadas sendo gravadas em `telemetry/sorteios/`; fica parado no modo Reproduzir.
+    gravador: registro::Gravador,
+    /// Linhas para o terminal, escritas fora do passo fixo.
+    avisos: Vec<String>,
 }
 
 impl EstadoSorteio {
@@ -414,12 +485,37 @@ impl EstadoSorteio {
         ambiente_atual: AmbienteLocal,
         modo_fisica: ModoFisicaAmbiental,
     ) -> Self {
+        let mut estado = Self::sem_globos(semente_fixa_cli, localidade_atual, ambiente_atual, modo_fisica);
+        estado.montar_globos(qtd_inicial.clamp(1, multi_globo::MAX_GLOBOS));
+        estado
+    }
+
+    /// Modo Reproduzir: monta o estúdio com as entradas do registro, sem sortear semente.
+    fn reproduzindo(registro: registro::RegistroSorteio, arquivo: String) -> Self {
+        let mut estado =
+            Self::sem_globos(None, registro.localidade.clone(), registro.ambiente.into(), registro.modo_fisica);
+        estado.congelar_carga = registro.congelar_carga_ate_o_inicio;
+        estado.leitura_atual = registro.leitura.clone();
+        let n = registro.globos.len();
+        estado.reproducao = Some(Reproducao {
+            conferencias: vec![None; n],
+            config_diferente: registro.config_id != registro::config_id(),
+            registro,
+            arquivo,
+        });
+        estado.montar_globos(n);
+        estado
+    }
+
+    fn sem_globos(
+        semente_fixa_cli: Option<u64>,
+        localidade_atual: localidade::Localidade,
+        ambiente_atual: AmbienteLocal,
+        modo_fisica: ModoFisicaAmbiental,
+    ) -> Self {
         let config_padrao = carregar_config();
-        let (rpm_calota, rpm_agitador) = (config_padrao.roda_de_pas.rpm, config_padrao.agitador.rpm);
-        let n = qtd_inicial.clamp(1, multi_globo::MAX_GLOBOS);
-        let xs = multi_globo::posicoes_x_globos(n);
-        let mut estado = Self {
-            globos: Vec::with_capacity(n),
+        Self {
+            globos: Vec::with_capacity(multi_globo::MAX_GLOBOS),
             semente_fixa_cli,
             proxima_semente: semente_fixa_cli.unwrap_or(2026),
             contador_sementes: 0,
@@ -429,31 +525,46 @@ impl EstadoSorteio {
             ultimo_hash_curto: String::new(),
             pausado: false,
             escala_tempo: 1.0,
-            rpm_calota,
-            rpm_agitador,
             ocultar_toda_ui: false,
             mostrar_info: false,
             mostrar_perf: true,
             mostrar_colisores: false,
-            reframe_pendente: n > 1,
+            reframe_pendente: false,
             auditoria: multi_globo::AuditoriaAleatoriedade::default(),
             perf: MetricasPerf { texto_sujo: true, ..Default::default() },
             clima_pronto: true,
             inicio_pendente: BTreeSet::new(),
             espera_do_clima_s: 0.0,
-        };
-        for (idx, x) in xs.into_iter().enumerate() {
-            let semente = estado.alocar_semente(idx as u32);
-            estado.globos.push(InstanciaGlobo::nova(
-                semente,
-                rpm_calota,
-                rpm_agitador,
-                x,
-                estado.ambiente_atual,
-                estado.modo_fisica,
-            ));
+            congelar_carga: config_padrao.ciclo.congelar_carga_ate_o_inicio,
+            montagens: 0,
+            leitura_atual: registro::Leitura { origem: localidade::OrigemLeitura::Carregando, hora: String::new() },
+            reproducao: None,
+            gravador: registro::Gravador::default(),
+            avisos: Vec::new(),
         }
-        estado
+    }
+
+    fn montar_globos(&mut self, n: usize) {
+        for (idx, x) in multi_globo::posicoes_x_globos(n).into_iter().enumerate() {
+            let inst = self.montar_instancia(idx, x);
+            self.globos.push(inst);
+        }
+        self.reframe_pendente = n > 1;
+    }
+
+    /// Monta o globo `idx` com as entradas em uso: semente nova (ou a gravada, no modo
+    /// Reproduzir), clima, modo de física e regra da largada.
+    fn montar_instancia(&mut self, idx: usize, deslocamento_x: f32) -> InstanciaGlobo {
+        let semente = self.alocar_semente(idx as u32);
+        self.montagens += 1;
+        let entradas = EntradasDaMontagem {
+            semente,
+            semente_auditoria: self.ultimo_hash_curto.clone(),
+            ambiente: self.ambiente_atual,
+            modo_fisica: self.modo_fisica,
+            congelar_carga: self.congelar_carga,
+        };
+        InstanciaGlobo::nova(entradas, deslocamento_x, self.montagens)
     }
 
     pub(super) fn globo_principal(&self) -> &Globe {
@@ -461,6 +572,11 @@ impl EstadoSorteio {
     }
 
     fn alocar_semente(&mut self, globo_idx: u32) -> u64 {
+        if let Some(r) = &self.reproducao {
+            let gravado = &r.registro.globos[globo_idx as usize];
+            self.ultimo_hash_curto = gravado.semente_auditoria.clone();
+            return gravado.semente;
+        }
         self.contador_sementes = self.contador_sementes.wrapping_add(1);
         if self.semente_fixa_cli.is_some() {
             let s = self.proxima_semente;
@@ -489,21 +605,12 @@ impl EstadoSorteio {
         self.localidade_atual = localidade;
         self.ambiente_atual = ambiente;
         self.modo_fisica = modo_fisica;
-        let (rpm_c, rpm_a) = (self.rpm_calota, self.rpm_agitador);
         for idx in 0..self.globos.len() {
             if self.globos[idx].globo.estado() == Some(Fase::Loading) {
                 // Quem já apertou Espaço continua com o sorteio pedido, agora com o clima novo.
                 let iniciado = self.globos[idx].globo.ciclo.as_ref().is_some_and(|c| c.iniciado());
-                let semente = self.alocar_semente(idx as u32);
                 let x = self.globos[idx].deslocamento_x;
-                self.globos[idx] = InstanciaGlobo::nova(
-                    semente,
-                    rpm_c,
-                    rpm_a,
-                    x,
-                    self.ambiente_atual,
-                    self.modo_fisica,
-                );
+                self.globos[idx] = self.montar_instancia(idx, x);
                 if iniciado && let Some(ciclo) = self.globos[idx].globo.ciclo.as_mut() {
                     ciclo.iniciar();
                 }
@@ -512,23 +619,19 @@ impl EstadoSorteio {
         self.perf.texto_sujo = true;
     }
 
+    /// `[Q]`/`[E]` e os botões da barra; no modo Reproduzir, os globos são os do registro.
     pub(super) fn alterar_quantidade_globos(&mut self, delta: isize) {
+        if self.reproducao.is_some() {
+            return;
+        }
         let atual = self.globos.len() as isize;
         let alvo = (atual + delta).clamp(1, multi_globo::MAX_GLOBOS as isize) as usize;
         if alvo == self.globos.len() {
             return;
         }
         while self.globos.len() < alvo {
-            let idx = self.globos.len() as u32;
-            let semente = self.alocar_semente(idx);
-            self.globos.push(InstanciaGlobo::nova(
-                semente,
-                self.rpm_calota,
-                self.rpm_agitador,
-                0.0,
-                self.ambiente_atual,
-                self.modo_fisica,
-            ));
+            let inst = self.montar_instancia(self.globos.len(), 0.0);
+            self.globos.push(inst);
         }
         self.globos.truncate(alvo);
         let xs = multi_globo::posicoes_x_globos(alvo);
@@ -553,8 +656,12 @@ impl EstadoSorteio {
         }
     }
 
-    /// Solta o globo agora, ou o deixa esperando o clima da cidade se a consulta ainda corre.
+    /// Solta o globo agora, ou o deixa esperando o clima da cidade se a consulta ainda corre. Na
+    /// reprodução com a regra da largada desligada, o Espaço não vale: o início é o gravado.
     fn pedir_inicio(&mut self, idx: usize) {
+        if self.reproducao.is_some() && !self.congelar_carga {
+            return;
+        }
         if !self.clima_pronto {
             self.inicio_pendente.insert(idx);
         } else if let Some(ciclo) = self.globos.get_mut(idx).and_then(|g| g.globo.ciclo.as_mut()) {
@@ -598,17 +705,11 @@ impl EstadoSorteio {
         self.inicio_pendente.clear();
         let n = self.globos.len();
         let xs = multi_globo::posicoes_x_globos(n);
-        let (rpm_c, rpm_a) = (self.rpm_calota, self.rpm_agitador);
         for (idx, x) in xs.into_iter().enumerate() {
-            let semente = self.alocar_semente(idx as u32);
-            self.globos[idx] = InstanciaGlobo::nova(
-                semente,
-                rpm_c,
-                rpm_a,
-                x,
-                self.ambiente_atual,
-                self.modo_fisica,
-            );
+            self.globos[idx] = self.montar_instancia(idx, x);
+        }
+        if let Some(r) = &mut self.reproducao {
+            r.conferencias.fill(None);
         }
         self.perf.texto_sujo = true;
     }
@@ -620,18 +721,149 @@ impl EstadoSorteio {
         }
         let terminado = self.globos[idx].globo.estado() == Some(Fase::Finished);
         if terminado {
-            let semente = self.alocar_semente(idx as u32);
             let x = self.globos[idx].deslocamento_x;
-            self.globos[idx] = InstanciaGlobo::nova(
-                semente,
-                self.rpm_calota,
-                self.rpm_agitador,
-                x,
-                self.ambiente_atual,
-                self.modo_fisica,
-            );
+            self.globos[idx] = self.montar_instancia(idx, x);
+            if let Some(r) = &mut self.reproducao {
+                r.conferencias[idx] = None;
+            }
         }
         self.pedir_inicio(idx);
+    }
+
+    /// Um tick do passo fixo: o mesmo passo para todos os globos, a captura do que entra no
+    /// registro e, no modo Reproduzir, as entradas gravadas e a conferência no fim.
+    fn avancar_tick(&mut self, dt_base: f64) {
+        use crate::physics::sorteio::EstadoSorteio as Fase;
+        for inst in &mut self.globos {
+            inst.anterior.clear();
+            for b in &inst.globo.scene.balls {
+                inst.anterior.push((vec3(b.kin.pos), quat(b.kin.rot)));
+            }
+            inst.angulos_anteriores = (inst.globo.angulo_roda(), inst.globo.angulo_agitador());
+        }
+        if self.pausado {
+            return;
+        }
+        // Passo sempre do mesmo tamanho: a câmera lenta só muda quantos passos rodam por segundo.
+        let (dt, subpassos) = match &self.reproducao {
+            Some(r) => (r.registro.passo.subpasso_s.0, r.registro.passo.subpassos_por_tick),
+            None => {
+                let subpassos = self.globos[0].globo.config.simulacao.subpassos.max(1);
+                (dt_base / subpassos as f64, subpassos as u32)
+            }
+        };
+        if let Some(r) = &self.reproducao
+            && !self.congelar_carga
+        {
+            for (inst, gravado) in self.globos.iter_mut().zip(&r.registro.globos) {
+                inst.iniciar_no_tick_gravado(gravado);
+            }
+        }
+        let mut em_carga = Vec::with_capacity(self.globos.len());
+        for inst in &mut self.globos {
+            if inst.inicio_no_tick.is_none() && inst.globo.ciclo.as_ref().is_some_and(|c| c.iniciado()) {
+                inst.inicio_no_tick = Some(inst.ticks);
+            }
+            em_carga.push(inst.globo.estado() == Some(Fase::Loading));
+        }
+        let inicio = Instant::now();
+        if self.globos.len() == 1 {
+            self.globos[0].avancar_subpassos(dt, subpassos);
+        } else {
+            bevy::tasks::ComputeTaskPool::get().scope(|s| {
+                for inst in &mut self.globos {
+                    s.spawn(async move { inst.avancar_subpassos(dt, subpassos) });
+                }
+            });
+        }
+        let cpu_ms = inicio.elapsed().as_secs_f32() * 1e3;
+        self.perf.registrar_passo_fixo(cpu_ms);
+        self.registrar_largadas_e_fins(&em_carga, dt, subpassos);
+    }
+
+    /// Largada: abre ou completa a rodada no registro. Fim: auditoria de aleatoriedade (1× por
+    /// conclusão) e o resultado no registro, ou a conferência no modo Reproduzir.
+    fn registrar_largadas_e_fins(&mut self, em_carga: &[bool], dt: f64, subpassos: u32) {
+        use crate::physics::sorteio::EstadoSorteio as Fase;
+        for (idx, &estava_em_carga) in em_carga.iter().enumerate() {
+            let inst = &self.globos[idx];
+            if estava_em_carga && inst.globo.estado() != Some(Fase::Loading) && self.reproducao.is_none() {
+                let comuns = registro::EntradasComuns {
+                    passo: registro::Passo { subpasso_s: registro::F64Exato(dt), subpassos_por_tick: subpassos },
+                    congelar_carga_ate_o_inicio: inst.entradas.congelar_carga,
+                    localidade: self.localidade_atual.clone(),
+                    leitura: self.leitura_atual.clone(),
+                    ambiente: inst.entradas.ambiente.into(),
+                    modo_fisica: inst.entradas.modo_fisica,
+                };
+                self.gravador.largou(inst.montagem, comuns, inst.gravado(idx), agora_unix_ms());
+            }
+        }
+        let mut concluidos = Vec::new();
+        for (idx, inst) in self.globos.iter_mut().enumerate() {
+            if !inst.concluido_registrado && inst.globo.estado() == Some(Fase::Finished) {
+                inst.concluido_registrado = true;
+                concluidos.push((idx, inst.montagem, inst.globo.numeros_sorteados()));
+            }
+        }
+        for (idx, montagem, numeros) in concluidos {
+            self.auditoria.registrar_jogo_concluido(numeros.clone());
+            match &mut self.reproducao {
+                Some(r) => {
+                    let conferencia = registro::conferir(r.registro.globos[idx].resultado.as_deref(), &numeros);
+                    self.avisos.push(format!("Globo {}: {}", idx + 1, texto_da_conferencia(&conferencia)));
+                    r.conferencias[idx] = Some(conferencia);
+                }
+                None => self.gravador.terminou(montagem, numeros),
+            }
+        }
+        if self.reproducao.is_none() {
+            let vivas: Vec<u64> = self.globos.iter().map(|g| g.montagem).collect();
+            self.gravador.podar(&vivas);
+        }
+    }
+
+    /// Linha do cartão `[I]` no modo Reproduzir.
+    /// Linhas da reprodução no cartão `[I]`, curtas para caber nele.
+    fn linhas_da_reproducao(&self) -> Option<Vec<String>> {
+        let r = self.reproducao.as_ref()?;
+        let arquivo = Path::new(&r.arquivo).file_name().map_or_else(|| r.arquivo.clone(), |n| n.to_string_lossy().into_owned());
+        let mut linhas = vec![format!("Arquivo: {arquivo}")];
+        let numeros = |v: &[usize]| v.iter().map(usize::to_string).collect::<Vec<_>>().join(" ");
+        let divergente = r.conferencias.iter().enumerate().find_map(|(i, c)| match c {
+            Some(registro::Conferencia::Diverge { esperado, obtido }) => Some((i, esperado, obtido)),
+            _ => None,
+        });
+        let feitas: Vec<_> = r.conferencias.iter().flatten().collect();
+        if let Some((idx, esperado, obtido)) = divergente {
+            linhas.extend([
+                format!("Globo {}: diverge", idx + 1),
+                format!("Esperado: {}", numeros(esperado)),
+                format!("Saiu: {}", numeros(obtido)),
+                "Registro de outra versão da física".to_string(),
+                "ou da configuração do globo.".to_string(),
+            ]);
+        } else if feitas.len() < r.conferencias.len() {
+            linhas.push(format!("Aguardando o fim: {} de {} globos", feitas.len(), r.conferencias.len()));
+        } else if feitas.iter().all(|c| **c == registro::Conferencia::SemResultadoGravado) {
+            linhas.extend(["Sem resultado no registro".to_string(), "(sorteio original interrompido)".to_string()]);
+        } else {
+            linhas.push("Reprodução confere".to_string());
+        }
+        if r.config_diferente {
+            linhas.push("Aviso: registro de outra configuração".to_string());
+        }
+        Some(linhas)
+    }
+}
+
+fn texto_da_conferencia(c: &registro::Conferencia) -> String {
+    match c {
+        registro::Conferencia::Confere => "Reprodução confere".to_string(),
+        registro::Conferencia::Diverge { esperado, obtido } => format!(
+            "Reprodução diverge (esperado {esperado:?}, saiu {obtido:?}): registro de outra versão da física ou da configuração"
+        ),
+        registro::Conferencia::SemResultadoGravado => "sem resultado no registro para conferir".to_string(),
     }
 }
 
@@ -986,6 +1218,7 @@ fn cor_do_selo(cor: localidade::CorSelo) -> Color {
         localidade::CorSelo::Online => Color::srgb(0.13, 0.55, 0.30),
         localidade::CorSelo::Offline => Color::srgb(0.36, 0.39, 0.45),
         localidade::CorSelo::Consultando => Color::srgb(0.70, 0.50, 0.12),
+        localidade::CorSelo::Reproducao => Color::srgb(0.43, 0.30, 0.63),
     }
 }
 
@@ -1088,8 +1321,13 @@ pub fn run() {
     let sem_painel = args.iter().any(|a| a == "--sem-painel");
     let sem_vsync = args.iter().any(|a| a == "--sem-vsync");
     let mostrar_info = args.iter().any(|a| a == "--info");
+    // `--reproduzir [arquivo]`: refaz o sorteio de um registro; sem arquivo, o último gravado.
+    let reproduzir = args.iter().position(|a| a == "--reproduzir").map(|i| match args.get(i + 1) {
+        Some(arquivo) if !arquivo.starts_with("--") => arquivo.clone(),
+        _ => registro::ULTIMO.to_string(),
+    });
     let mut painel_local_inicial = painel_local::PainelLocal::default();
-    if args.iter().any(|a| a == "--painel-local") {
+    if args.iter().any(|a| a == "--painel-local") && reproduzir.is_none() {
         painel_local_inicial.abrir();
     }
     let painel_atalhos_inicial = atalhos::PainelAtalhos {
@@ -1150,14 +1388,21 @@ pub fn run() {
         .iter()
         .position(|a| a == "--semente")
         .and_then(|i| args.get(i + 1)?.parse::<u64>().ok());
-    let localidade_inicial = localidade::EstadoLocalidadeSorteio::iniciar_com_cidade_br_aleatoria();
-    let mut estado_inicial = EstadoSorteio::novo(
-        semente_fixa_cli,
-        qtd_globos,
-        localidade_inicial.localidade.clone(),
-        localidade_inicial.ambiente,
-        localidade_inicial.modo_fisica,
-    );
+    let (localidade_inicial, mut estado_inicial) = match reproduzir {
+        Some(arquivo) => abrir_reproducao(arquivo, semente_fixa_cli.is_some() || args.iter().any(|a| a == "--globos")),
+        None => {
+            let localidade = localidade::EstadoLocalidadeSorteio::iniciar_com_cidade_br_aleatoria();
+            let mut estado = EstadoSorteio::novo(
+                semente_fixa_cli,
+                qtd_globos,
+                localidade.localidade.clone(),
+                localidade.ambiente,
+                localidade.modo_fisica,
+            );
+            estado.leitura_atual = localidade.leitura();
+            (localidade, estado)
+        }
+    };
     estado_inicial.mostrar_colisores = mostrar_colisores;
     estado_inicial.ocultar_toda_ui = sem_hud;
     estado_inicial.mostrar_info = mostrar_info;
@@ -1228,6 +1473,7 @@ pub fn run() {
                     .after(placar_tv::marcar_telas_tv_mesa),
                 audio_sorteio::atualizar_audio_sorteio.after(teclas),
                 capturar_e_sair,
+                escrever_registros_e_avisos.after(teclas),
             ),
         )
         .add_systems(
@@ -1277,6 +1523,41 @@ pub fn run() {
             ),
         )
         .run();
+}
+
+/// Lê o registro do `--reproduzir` e monta localidade e sorteio com ele. Registro ilegível ou de
+/// formato desconhecido encerra com a mensagem; configuração diferente só avisa.
+fn abrir_reproducao(arquivo: String, ignorou_flags: bool) -> (localidade::EstadoLocalidadeSorteio, EstadoSorteio) {
+    let registro = match registro::ler(Path::new(&arquivo)) {
+        Ok(registro) => registro,
+        Err(erro) => {
+            eprintln!("--reproduzir: {erro}");
+            std::process::exit(2);
+        }
+    };
+    if registro.config_id != registro::config_id() {
+        eprintln!(
+            "--reproduzir: aviso: o registro é de outra configuração do globo ({} x {}); o resultado pode divergir",
+            registro.config_id,
+            registro::config_id()
+        );
+    }
+    if ignorou_flags {
+        eprintln!("--reproduzir: --semente e --globos não valem aqui; sementes e globos vêm do registro");
+    }
+    println!(
+        "Reproduzindo {arquivo}: {} · {} globo(s) · regra da largada {}",
+        registro.localidade.rotulo_curto(),
+        registro.globos.len(),
+        if registro.congelar_carga_ate_o_inicio { "ligada (Espaço a qualquer momento)" } else { "desligada (largada sozinha no subpasso gravado)" }
+    );
+    let localidade = localidade::EstadoLocalidadeSorteio::iniciar_reproduzindo(
+        registro.localidade.clone(),
+        registro.ambiente.into(),
+        registro.leitura.clone(),
+        registro.modo_fisica,
+    );
+    (localidade, EstadoSorteio::reproduzindo(registro, arquivo))
 }
 
 /// Limita o salto máximo de tempo virtual por frame a 1/30 s (máx. 8 passos fixos a 240 Hz),
@@ -1772,54 +2053,19 @@ fn sincronizar_cena_multi_globo(
 
 /// Passo fixo de 240 Hz em 4 subpassos (paralelizado via `ComputeTaskPool` para 2..6 globos).
 fn passo_fixo(time: Res<Time<Fixed>>, mut estado: ResMut<EstadoSorteio>) {
-    use crate::physics::sorteio::EstadoSorteio as Fase;
-    let estado = &mut *estado;
-    for inst in &mut estado.globos {
-        inst.anterior.clear();
-        for b in &inst.globo.scene.balls {
-            inst.anterior.push((vec3(b.kin.pos), quat(b.kin.rot)));
-        }
-        inst.angulos_anteriores = (inst.globo.angulo_roda(), inst.globo.angulo_agitador());
-    }
-    if estado.pausado {
-        return;
-    }
-    // Passo sempre do mesmo tamanho: a câmera lenta só muda quantos passos rodam por segundo.
-    let dt_base = time.delta_secs_f64();
-    let inicio = Instant::now();
-    if estado.globos.len() == 1 {
-        let inst = &mut estado.globos[0];
-        let subpassos = inst.globo.config.simulacao.subpassos.max(1);
-        let dt = dt_base / subpassos as f64;
-        for _ in 0..subpassos {
-            inst.globo.passo(dt);
-        }
-    } else {
-        bevy::tasks::ComputeTaskPool::get().scope(|s| {
-            for inst in &mut estado.globos {
-                s.spawn(async move {
-                    let subpassos = inst.globo.config.simulacao.subpassos.max(1);
-                    let dt = dt_base / subpassos as f64;
-                    for _ in 0..subpassos {
-                        inst.globo.passo(dt);
-                    }
-                });
-            }
-        });
-    }
-    let cpu_ms = inicio.elapsed().as_secs_f32() * 1e3;
-    estado.perf.registrar_passo_fixo(cpu_ms);
+    estado.avancar_tick(time.delta_secs_f64());
+}
 
-    // Registra sorteios concluídos na auditoria de aleatoriedade (1× por conclusão)
-    let mut concluidos = Vec::new();
-    for inst in &mut estado.globos {
-        if !inst.concluido_registrado && inst.globo.estado() == Some(Fase::Finished) {
-            inst.concluido_registrado = true;
-            concluidos.push(inst.globo.numeros_sorteados());
-        }
+/// Escreve fora do passo fixo os registros do sorteio e os avisos da reprodução.
+fn escrever_registros_e_avisos(mut estado: ResMut<EstadoSorteio>) {
+    let estado = estado.bypass_change_detection();
+    for aviso in std::mem::take(&mut estado.avisos) {
+        println!("{aviso}");
     }
-    for nums in concluidos {
-        estado.auditoria.registrar_jogo_concluido(nums);
+    for escrita in estado.gravador.tirar_escritas() {
+        if let Err(e) = registro::gravar(Path::new(registro::PASTA), &escrita) {
+            eprintln!("registro do sorteio não gravado ({}): {e}", escrita.nome);
+        }
     }
 }
 
@@ -1916,7 +2162,8 @@ fn teclas(
     if keys.just_pressed(KeyCode::KeyR) {
         estado.reiniciar_todos_globos();
     }
-    if keys.just_pressed(KeyCode::KeyL) {
+    // No modo Reproduzir, a cidade é a do registro: o painel de local não abre.
+    if keys.just_pressed(KeyCode::KeyL) && estado.reproducao.is_none() {
         if keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]) {
             if estado.sorteio_em_andamento() {
                 let atual = localidade_estado.localidade.cidade.clone();
@@ -1934,26 +2181,6 @@ fn teclas(
     if keys.just_pressed(KeyCode::KeyK) {
         painel_atalhos.visivel = !painel_atalhos.visivel;
         painel_local.visivel = false;
-    }
-    // Ajuste fino de RPM em teclas dedicadas (aplicado a todos os globos ativos)
-    let mut mudou = false;
-    for (tecla, calota, agitador) in [
-        (KeyCode::BracketLeft, -PASSO_RPM, 0.0),
-        (KeyCode::BracketRight, PASSO_RPM, 0.0),
-        (KeyCode::Semicolon, 0.0, -PASSO_RPM),
-        (KeyCode::Quote, 0.0, PASSO_RPM),
-    ] {
-        if keys.just_pressed(tecla) {
-            estado.rpm_calota = (estado.rpm_calota + calota).clamp(0.0, 120.0);
-            estado.rpm_agitador = (estado.rpm_agitador + agitador).clamp(0.0, 120.0);
-            mudou = true;
-        }
-    }
-    if mudou {
-        let (c, a) = (estado.rpm_calota, estado.rpm_agitador);
-        for inst in &mut estado.globos {
-            inst.globo.definir_rpm(c, a);
-        }
     }
 }
 
@@ -2307,9 +2534,15 @@ fn atualizar_hud(
     let Ok(mut texto) = txt_info.single_mut() else {
         return;
     };
+    **texto = texto_info_tecnica(&estado, localidade_estado.origem.rotulo(), &audio.ctrl.rotulo_hud());
+}
+
+/// Texto do cartão `[I]`: uma informação por linha, em seções, para caber nos 404 px do cartão.
+fn texto_info_tecnica(estado: &EstadoSorteio, origem_clima: &str, audio: &str) -> String {
     let globo0 = estado.globo_principal();
     let t = globo0.telemetria();
-    let passo_ms = 1e3 / FIXED_HZ;
+    let amb = &estado.ambiente_atual;
+    let params = calcular_parametros_ambientais(amb, estado.modo_fisica);
     let velocidade = if estado.pausado {
         "pausado".to_string()
     } else if estado.escala_tempo < 1.0 - 1e-9 {
@@ -2318,42 +2551,49 @@ fn atualizar_hud(
         "tempo real".to_string()
     };
     let total_bolas: usize = estado.globos.iter().map(|g| g.globo.scene.balls.len()).sum();
-    let params_amb = calcular_parametros_ambientais(&estado.ambiente_atual, estado.modo_fisica);
-    **texto = format!(
-        "INFO TÉCNICA [I]\n\
-         Globos: {} / {} ({total_bolas} bolas) · Estado G1: {} ({velocidade})\n\
-         Local: {} ({:.0} m) · {} · {}\n\
-         Clima: {:.1}°C · {:.1} hPa · {:.0}% RH · poeira {:.0}/{:.0} µg/m³\n\
-         Física local: g={:.4} m/s² · ρ={:.3} kg/m³ · e×{:.3} · μ×{:.3}\n\
-         Rotores: roda {:.0} rpm · hastes {:.0} rpm\n\
-         G1 acima centro: {:.0}% · energia: {:.3} J · semente {} ({})\n\
-         Física: {:.2} / {:.2} ms · Áudio: {}",
-        estado.globos.len(),
-        multi_globo::MAX_GLOBOS,
-        globo0.estado().map_or("aguardando", |e| e.rotulo()),
-        estado.localidade_atual.rotulo_curto(),
-        estado.ambiente_atual.altitude_m,
-        estado.modo_fisica.rotulo(),
-        localidade_estado.origem.rotulo(),
-        estado.ambiente_atual.temperatura_c,
-        estado.ambiente_atual.pressao_sup_hpa,
-        estado.ambiente_atual.umidade_pct,
-        estado.ambiente_atual.pm10_ug_m3,
-        estado.ambiente_atual.poeira_ug_m3,
-        -params_amb.env.gravity.y,
-        params_amb.env.air_density,
-        params_amb.cor_scale,
-        params_amb.mu_scale,
-        estado.rpm_calota,
-        estado.rpm_agitador,
-        100.0 * t.fracao_acima_do_centro,
-        t.energia_cinetica_j,
-        estado.globos[0].semente,
-        estado.ultimo_hash_curto,
-        estado.perf.cpu_media_ms,
-        passo_ms,
-        audio.ctrl.rotulo_hud(),
-    );
+    let (roda, hastes) = (&globo0.config.roda_de_pas, &globo0.config.agitador);
+    let mut linhas = vec![
+        "INFO TÉCNICA [I]".to_string(),
+        String::new(),
+        "SORTEIO".to_string(),
+        format!("Globos: {} de {} ({total_bolas} bolas)", estado.globos.len(), multi_globo::MAX_GLOBOS),
+        format!("Globo 1: {}", globo0.estado().map_or("aguardando", |e| e.rotulo())),
+        format!("Tempo: {velocidade}"),
+        format!("Semente do globo 1: {}", estado.globos[0].semente),
+        format!("Hash da semente: {}", estado.ultimo_hash_curto),
+        String::new(),
+        "LOCAL E CLIMA".to_string(),
+        format!("Local: {}", estado.localidade_atual.rotulo_curto()),
+        format!("Altitude: {:.0} m", amb.altitude_m),
+        format!("Física ambiental: {}", estado.modo_fisica.rotulo()),
+        format!("Clima: {origem_clima}"),
+        format!("Temperatura: {:.1} °C", amb.temperatura_c),
+        format!("Pressão: {:.1} hPa", amb.pressao_sup_hpa),
+        format!("Umidade: {:.0}%", amb.umidade_pct),
+        format!("PM10: {:.0} µg/m³", amb.pm10_ug_m3),
+        format!("Poeira: {:.0} µg/m³", amb.poeira_ug_m3),
+        String::new(),
+        "FÍSICA LOCAL".to_string(),
+        format!("Gravidade: {:.4} m/s²", -params.env.gravity.y),
+        format!("Densidade do ar: {:.3} kg/m³", params.env.air_density),
+        format!("Restituição: ×{:.3}", params.cor_scale),
+        format!("Atrito: ×{:.3}", params.mu_scale),
+        String::new(),
+        "GLOBO 1".to_string(),
+        format!("Roda de pás: {:.0} rpm ({:.0} na fase lenta)", roda.rpm, roda.rpm_lento),
+        format!("Hastes: {:.0} rpm ({:.0} na fase lenta)", hastes.rpm, hastes.rpm_lento),
+        format!("Bolas acima do centro: {:.0}%", 100.0 * t.fracao_acima_do_centro),
+        format!("Energia cinética: {:.3} J", t.energia_cinetica_j),
+        String::new(),
+        "DESEMPENHO".to_string(),
+        format!("Física: {:.2} ms por passo de {:.2} ms", estado.perf.cpu_media_ms, 1e3 / FIXED_HZ),
+        format!("Áudio: {audio}"),
+    ];
+    if let Some(reproducao) = estado.linhas_da_reproducao() {
+        linhas.extend([String::new(), "REPRODUÇÃO".to_string()]);
+        linhas.extend(reproducao);
+    }
+    linhas.join("\n")
 }
 
 /// Clique nos botões `Atalhos [K]`, `Gráficos [G]` e `Info [I]`; aceso enquanto o painel está aberto.
@@ -2450,10 +2690,13 @@ fn sincronizar_localidade(estado: &mut EstadoSorteio, localidade: &mut localidad
             localidade.mudou_leitura = false;
             estado.sincronizar_ambiente_local(localidade.localidade.clone(), localidade.ambiente, localidade.modo_fisica);
         }
+        estado.leitura_atual = localidade.leitura();
     }
-    estado.clima_pronto = localidade.origem != localidade::OrigemLeitura::Carregando;
+    estado.clima_pronto = localidade.clima_pronto();
     if estado.avancar_espera_do_clima(dt) {
+        // O ambiente continua o de reserva; só a origem muda.
         localidade.desistir_da_consulta();
+        estado.leitura_atual = localidade.leitura();
     }
 }
 
@@ -2480,7 +2723,7 @@ fn atualizar_localidade_e_pilula_topo(
             clicou = true;
         }
     }
-    if clicou {
+    if clicou && estado.reproducao.is_none() {
         painel_local.abrir();
         painel_atalhos.visivel = false;
     }
@@ -2839,6 +3082,192 @@ mod tests {
         }
         assert_ne!(iniciado.globo_principal().estado(), Some(Fase::Loading), "o clima cancelou o sorteio pedido");
         assert_eq!(parado.globo_principal().estado(), Some(Fase::Loading), "globo não iniciado tem que continuar parado");
+    }
+
+    fn dt_base() -> f64 {
+        Time::<Fixed>::from_hz(FIXED_HZ).timestep().as_secs_f64()
+    }
+
+    /// Bolas (posição, velocidade e giro) e os dois rotores do globo 0, pelos bits.
+    fn bits_do_globo(estado: &EstadoSorteio) -> Vec<u64> {
+        let g = estado.globo_principal();
+        g.scene
+            .balls
+            .iter()
+            .flat_map(|b| [b.kin.pos, b.kin.vel, b.kin.omega].into_iter().flat_map(|v| [v.x, v.y, v.z]))
+            .chain([g.angulo_roda(), g.angulo_agitador()])
+            .map(f64::to_bits)
+            .collect()
+    }
+
+    /// Ticks do app até o globo 0 sair dos tubos e mais `depois`. Com `espaco = Some(t)`, o Espaço
+    /// é apertado antes do tick `t`, contado desta chamada.
+    fn rodar_largada(estado: &mut EstadoSorteio, espaco: Option<u32>, depois: u32) {
+        use crate::physics::sorteio::EstadoSorteio as Fase;
+        let mut tick = 0;
+        while estado.globo_principal().estado() == Some(Fase::Loading) {
+            assert!(tick < 30 * FIXED_HZ as u32, "o globo não saiu dos tubos em 30 s");
+            if espaco == Some(tick) {
+                estado.iniciar_todos_globos();
+            }
+            estado.avancar_tick(dt_base());
+            tick += 1;
+        }
+        for _ in 0..depois {
+            estado.avancar_tick(dt_base());
+        }
+    }
+
+    /// O registro mais recente, passado pelo texto do arquivo, como o `--reproduzir` lê.
+    fn registro_gravado(estado: &mut EstadoSorteio) -> registro::RegistroSorteio {
+        let escrita = estado.gravador.tirar_escritas().pop().expect("o sorteio gravou um registro");
+        let texto = serde_json::to_string_pretty(&escrita.registro).expect("serializa");
+        registro::ler_texto(&texto).expect("lê o registro")
+    }
+
+    /// Sorteio normal com semente do sistema e a regra da largada dada; o clima chega com o globo
+    /// nos tubos e o remonta com semente nova, como no app.
+    fn sorteio_original(congelar: bool) -> EstadoSorteio {
+        let modo = ModoFisicaAmbiental::default();
+        let mut estado = EstadoSorteio::novo(None, 1, localidade_de_teste(), AmbienteLocal::default(), modo);
+        estado.congelar_carga = congelar;
+        let mut clima = AmbienteLocal::padrao_na_altitude(-25.43, -49.27, 934.0);
+        clima.temperatura_c = 17.0 + 0.1 + 0.2;
+        clima.umidade_pct = 81.3;
+        estado.sincronizar_ambiente_local(localidade_de_teste(), clima, modo);
+        estado
+    }
+
+    /// Regra ligada: Espaço em outro instante dá o mesmo estado 4 s depois da largada, com os
+    /// rotores já girando na rpm padrão (eles partem 1,8 s depois); com 1 bit trocado na
+    /// temperatura gravada, o estado é outro.
+    #[test]
+    fn reproducao_com_regra_ligada_igual_ao_original() {
+        let depois = 4 * FIXED_HZ as u32;
+        let mut original = sorteio_original(true);
+        rodar_largada(&mut original, Some(300), depois);
+        let registro = registro_gravado(&mut original);
+        assert!(registro.congelar_carga_ate_o_inicio);
+        assert_eq!(registro.globos[0].semente, original.globos[0].semente, "a semente depois da remontagem pelo clima");
+
+        let mut reproducao = EstadoSorteio::reproduzindo(registro.clone(), "teste".into());
+        rodar_largada(&mut reproducao, Some(700), depois);
+        assert_eq!(bits_do_globo(&reproducao), bits_do_globo(&original), "Espaço em outro instante");
+        assert!(reproducao.gravador.tirar_escritas().is_empty(), "a reprodução não grava registro novo");
+
+        let mut outro_clima = registro;
+        let temperatura = &mut outro_clima.ambiente.temperatura_c;
+        *temperatura = registro::F64Exato(f64::from_bits(temperatura.0.to_bits() ^ (1 << 30)));
+        let mut divergente = EstadoSorteio::reproduzindo(outro_clima, "teste".into());
+        rodar_largada(&mut divergente, Some(700), depois);
+        assert_ne!(bits_do_globo(&divergente), bits_do_globo(&original), "a temperatura gravada entra na física");
+    }
+
+    /// Regra desligada: o Espaço não vale, e a largada sai sozinha no tick gravado.
+    #[test]
+    fn reproducao_com_regra_desligada_solta_no_tick_gravado() {
+        let mut original = sorteio_original(false);
+        rodar_largada(&mut original, Some(301), 120);
+        let registro = registro_gravado(&mut original);
+        assert!(!registro.congelar_carga_ate_o_inicio);
+        assert_eq!(registro.globos[0].inicio_no_tick, Some(301));
+
+        let mut reproducao = EstadoSorteio::reproduzindo(registro, "teste".into());
+        rodar_largada(&mut reproducao, Some(50), 120);
+        assert_eq!(bits_do_globo(&reproducao), bits_do_globo(&original));
+    }
+
+    fn registro_de_teste(globos: usize) -> registro::RegistroSorteio {
+        let mut ambiente = AmbienteLocal::padrao_na_altitude(-7.115, -34.863, 47.0);
+        ambiente.temperatura_c = 27.43;
+        registro::RegistroSorteio {
+            formato: registro::FORMATO,
+            config_id: registro::config_id(),
+            app_versao: "teste".into(),
+            gravado_em_unix_ms: 0,
+            passo: registro::Passo { subpasso_s: registro::F64Exato(dt_base() / 4.0), subpassos_por_tick: 4 },
+            congelar_carga_ate_o_inicio: true,
+            localidade: localidade_de_teste(),
+            leitura: registro::Leitura { origem: localidade::OrigemLeitura::AoVivo, hora: "15:00 - 05/12/26".into() },
+            ambiente: ambiente.into(),
+            modo_fisica: ModoFisicaAmbiental::default(),
+            globos: (0..globos)
+                .map(|i| registro::GloboGravado {
+                    indice: i,
+                    semente: 1000 + i as u64,
+                    semente_auditoria: "teste".into(),
+                    inicio_no_tick: None,
+                    resultado: None,
+                })
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn reproducao_nao_consulta_nem_sorteia_e_trava_entradas() {
+        let registro = registro_de_teste(2);
+        let ambiente_gravado: AmbienteLocal = registro.ambiente.into();
+        let mut localidade = localidade::EstadoLocalidadeSorteio::iniciar_reproduzindo(
+            registro.localidade.clone(),
+            ambiente_gravado,
+            registro.leitura.clone(),
+            registro.modo_fisica,
+        );
+        let mut estado = EstadoSorteio::reproduzindo(registro.clone(), "teste".into());
+        let sementes = |e: &EstadoSorteio| e.globos.iter().map(|g| g.semente).collect::<Vec<_>>();
+        assert_eq!(sementes(&estado), vec![1000, 1001], "as sementes do registro");
+        assert_eq!(estado.ambiente_atual, ambiente_gravado);
+
+        // Clima que chegasse e troca de cidade não mudam nada.
+        let mut clima_novo = ambiente_gravado;
+        clima_novo.temperatura_c += 9.0;
+        localidade.simular_resposta_do_clima(clima_novo, true);
+        let outra = localidade.catalogo().sortear_cidade_brasileira(Some(&registro.localidade.cidade));
+        localidade.definir_localidade(outra);
+        localidade.sortear_nova_cidade_brasileira();
+        sincronizar_localidade(&mut estado, &mut localidade, 1.0 / 60.0);
+        assert_eq!(localidade.localidade, registro.localidade);
+        assert_eq!(localidade.ambiente, ambiente_gravado);
+        assert_eq!(estado.ambiente_atual, ambiente_gravado);
+        assert_eq!(sementes(&estado), vec![1000, 1001]);
+        assert!(estado.clima_pronto, "o Espaço não espera clima nenhum");
+        let (selo, cor) = localidade.selo_origem();
+        assert_eq!(selo, "Reproduzindo · Online (15:00 - 05/12/26)");
+        assert_eq!(cor, localidade::CorSelo::Reproducao);
+
+        // Rpm padrão; entradas travadas e nenhuma semente nova, nem no [R].
+        let config = carregar_config();
+        let padrao = (config.roda_de_pas.rpm, config.agitador.rpm);
+        for g in &estado.globos {
+            assert_eq!((g.globo.rpm_roda, g.globo.rpm_agitador), padrao, "a reprodução usa a rpm padrão");
+        }
+        estado.alterar_quantidade_globos(1);
+        estado.alterar_quantidade_globos(-1);
+        assert_eq!(estado.globos.len(), 2);
+        estado.reiniciar_todos_globos();
+        assert_eq!(sementes(&estado), vec![1000, 1001]);
+        let linhas = estado.linhas_da_reproducao().expect("linhas da reprodução");
+        assert!(linhas.iter().any(|l| l == "Aguardando o fim: 0 de 2 globos"), "{linhas:?}");
+    }
+
+    /// Cartão [I]: uma informação por linha, sem itens encadeados por "·", e cada linha cabe nos
+    /// 404 px do cartão; a reprodução divergente, com aviso de configuração, também.
+    #[test]
+    fn cartao_info_uma_informacao_por_linha() {
+        let arquivo = "telemetry/sorteios/sorteio-1796839587152-962657-2.json";
+        let mut estado = EstadoSorteio::reproduzindo(registro_de_teste(2), arquivo.into());
+        let r = estado.reproducao.as_mut().expect("reprodução");
+        r.conferencias[1] =
+            Some(registro::Conferencia::Diverge { esperado: vec![31, 24, 51, 40, 41, 56], obtido: vec![31, 24, 51, 40, 41, 57] });
+        r.config_diferente = true;
+        let texto = texto_info_tecnica(&estado, localidade::OrigemLeitura::AoVivoParcial.rotulo(), "70% (música OFF)");
+        for linha in texto.lines() {
+            assert!(!linha.contains('·'), "itens encadeados numa linha: {linha}");
+            assert!(linha.chars().count() <= 48, "linha que não cabe no cartão: {linha}");
+        }
+        for esperado in ["Clima: Open-Meteo", "Roda de pás: 57 rpm", "Esperado: 31 24 51 40 41 56", "Saiu: 31 24 51 40 41 57"] {
+            assert!(texto.contains(esperado), "falta \"{esperado}\" no cartão:\n{texto}");
+        }
     }
 
     #[test]

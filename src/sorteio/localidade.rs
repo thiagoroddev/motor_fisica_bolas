@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use super::registro::Leitura;
 use crate::physics::ambiente::{AmbienteLocal, ModoFisicaAmbiental};
 
 const CATALOGO_JSON: &str = include_str!("../../assets/sorteio/localidades_base.json");
@@ -65,8 +66,8 @@ impl Localidade {
     }
 }
 
-/// Origem da leitura ambiental atual.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Origem da leitura ambiental atual. Vai no registro de cada sorteio.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum OrigemLeitura {
     Carregando,
     AoVivo,
@@ -81,11 +82,11 @@ pub enum OrigemLeitura {
 impl OrigemLeitura {
     pub fn rotulo(self) -> &'static str {
         match self {
-            Self::Carregando => "consultando Open-Meteo...",
+            Self::Carregando => "consultando o Open-Meteo...",
             Self::AoVivo => "Open-Meteo ao vivo",
-            Self::AoVivoParcial => "Open-Meteo ao vivo; qualidade do ar do clima salvo",
+            Self::AoVivoParcial => "Open-Meteo ao vivo (ar: clima salvo)",
             Self::ClimaSalvo => "clima salvo (média anual real)",
-            Self::Padrao => "padrão do motor (cidade sem clima salvo)",
+            Self::Padrao => "padrão do motor (sem clima salvo)",
         }
     }
 }
@@ -254,6 +255,8 @@ pub enum CorSelo {
     Online,
     Offline,
     Consultando,
+    /// Modo Reproduzir: o clima é o do registro, sem consulta.
+    Reproducao,
 }
 
 struct RespostaBuscaWorker {
@@ -280,6 +283,8 @@ pub struct EstadoLocalidadeSorteio {
     geracao_busca: u64,
     rx_busca: Mutex<mpsc::Receiver<RespostaBuscaWorker>>,
     tx_busca: mpsc::Sender<RespostaBuscaWorker>,
+    /// Modo Reproduzir: cidade, clima e leitura são os do registro e não mudam.
+    reproduzindo: bool,
 }
 
 impl EstadoLocalidadeSorteio {
@@ -289,16 +294,41 @@ impl EstadoLocalidadeSorteio {
         let catalogo = CatalogoLocalidades::carregar();
         let localidade = catalogo.sortear_cidade_brasileira(None);
         let ambiente = ambiente_de_reserva(&localidade);
+        let leitura = Leitura { origem: OrigemLeitura::Carregando, hora: String::new() };
+        let estado = Self::montar(catalogo, localidade, ambiente, leitura, ModoFisicaAmbiental::AmbienteRealCompleto, false);
+        estado.disparar_consulta_assincrona();
+        estado
+    }
+
+    /// Modo Reproduzir: localidade, ambiente e leitura do registro, sem cidade sorteada e sem
+    /// consulta ao clima.
+    pub fn iniciar_reproduzindo(
+        localidade: Localidade,
+        ambiente: AmbienteLocal,
+        leitura: Leitura,
+        modo_fisica: ModoFisicaAmbiental,
+    ) -> Self {
+        Self::montar(CatalogoLocalidades::carregar(), localidade, ambiente, leitura, modo_fisica, true)
+    }
+
+    fn montar(
+        catalogo: CatalogoLocalidades,
+        localidade: Localidade,
+        ambiente: AmbienteLocal,
+        leitura: Leitura,
+        modo_fisica: ModoFisicaAmbiental,
+        reproduzindo: bool,
+    ) -> Self {
         let (tx, rx) = mpsc::channel();
         let (tx_busca, rx_busca) = mpsc::channel();
-        let estado = Self {
+        Self {
             catalogo,
             localidade,
             ambiente,
-            origem: OrigemLeitura::Carregando,
-            modo_fisica: ModoFisicaAmbiental::AmbienteRealCompleto,
+            origem: leitura.origem,
+            modo_fisica,
             cache: HashMap::new(),
-            hora_leitura: String::new(),
+            hora_leitura: leitura.hora,
             rx: Mutex::new(rx),
             tx,
             mudou_leitura: false,
@@ -306,9 +336,18 @@ impl EstadoLocalidadeSorteio {
             geracao_busca: 0,
             rx_busca: Mutex::new(rx_busca),
             tx_busca,
-        };
-        estado.disparar_consulta_assincrona();
-        estado
+            reproduzindo,
+        }
+    }
+
+    /// De onde veio o clima em uso e a hora da leitura, para o registro do sorteio.
+    pub fn leitura(&self) -> Leitura {
+        Leitura { origem: self.origem, hora: self.hora_leitura.clone() }
+    }
+
+    /// O clima já pode ser usado: chegou, a consulta terminou ou é o do registro reproduzido.
+    pub fn clima_pronto(&self) -> bool {
+        self.reproduzindo || self.origem != OrigemLeitura::Carregando
     }
 
     /// Sorteia uma nova cidade brasileira diferente da atual e inicia leitura assíncrona.
@@ -318,7 +357,11 @@ impl EstadoLocalidadeSorteio {
         self.definir_localidade(nova);
     }
 
+    /// Troca a cidade e busca o clima dela; no modo Reproduzir, não faz nada.
     pub fn definir_localidade(&mut self, nova: Localidade) {
+        if self.reproduzindo {
+            return;
+        }
         let chave = nova.chave_cache();
         self.localidade = nova;
         if let Some((quando, leitura)) = self.cache.get(&chave)
@@ -401,9 +444,16 @@ impl EstadoLocalidadeSorteio {
     }
 
     /// Recebe as respostas do clima, sem bloquear o quadro. Retorna `true` se o ambiente atual mudou.
+    /// No modo Reproduzir, descarta o que chegar: o clima é o do registro.
     pub fn drenar_clima(&mut self) -> bool {
         let mut atualizou = false;
         let chave_atual = self.localidade.chave_cache();
+        if self.reproduzindo {
+            if let Ok(rx) = self.rx.lock() {
+                rx.try_iter().for_each(drop);
+            }
+            return false;
+        }
         if let Ok(rx) = self.rx.lock() {
             while let Ok(resp) = rx.try_recv() {
                 if let Some(leitura) = resp.leitura {
@@ -448,7 +498,17 @@ impl EstadoLocalidadeSorteio {
     }
 
     /// De onde vem o clima em uso: `Online (15:00 - 05/12/26)`, `offline (2024)` ou `consultando...`.
+    /// No modo Reproduzir, o selo do sorteio original depois de `Reproduzindo · `.
     pub fn selo_origem(&self) -> (String, CorSelo) {
+        let (texto, cor) = self.selo_da_leitura();
+        if self.reproduzindo {
+            (format!("Reproduzindo · {texto}"), CorSelo::Reproducao)
+        } else {
+            (texto, cor)
+        }
+    }
+
+    fn selo_da_leitura(&self) -> (String, CorSelo) {
         match self.origem {
             OrigemLeitura::AoVivo if self.hora_leitura.is_empty() => ("Online".to_string(), CorSelo::Online),
             OrigemLeitura::AoVivo => (format!("Online ({})", self.hora_leitura), CorSelo::Online),

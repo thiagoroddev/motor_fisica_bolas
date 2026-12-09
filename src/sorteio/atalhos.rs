@@ -47,12 +47,10 @@ pub(super) const CATALOGO_ATALHOS: &[CategoriaAtalhos] = &[
         ],
     },
     CategoriaAtalhos {
-        nome: "GLOBOS E ROTORES",
+        nome: "GLOBOS",
         atalhos: &[
             atalho("Q", "Mais um globo (até 6)", &[KeyCode::KeyQ]),
             atalho("E", "Menos um globo", &[KeyCode::KeyE]),
-            atalho("[ / ]", "RPM da roda traseira", &[KeyCode::BracketLeft, KeyCode::BracketRight]),
-            atalho("; / '", "RPM das hastes", &[KeyCode::Semicolon, KeyCode::Quote]),
         ],
     },
     CategoriaAtalhos {
@@ -290,6 +288,14 @@ mod tests {
             }
         }
         assert!(vistas.contains(&(KeyCode::KeyK, false)), "o próprio catálogo precisa estar no catálogo");
+    }
+
+    /// A rpm é sempre a padrão fora do sandbox, antes e durante o sorteio. Toda tecla tratada está
+    /// no catálogo (teste abaixo), então basta o catálogo não ter atalho de rpm.
+    #[test]
+    fn nenhuma_tecla_muda_a_rpm() {
+        let de_rpm: Vec<&str> = todos_os_atalhos().filter(|a| a.acao.to_lowercase().contains("rpm")).map(|a| a.teclas).collect();
+        assert!(de_rpm.is_empty(), "atalhos que mudam a rpm: {de_rpm:?}");
     }
 
     #[test]

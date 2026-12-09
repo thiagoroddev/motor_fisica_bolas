@@ -22,6 +22,11 @@ O jogo só é lançado com o módulo de estudo e as simulações em massa pronto
   - segredo de 32 bytes gerado no Worker;
   - publicação do hash do segredo e do hash da lista de palpites no fechamento;
   - a física roda no navegador de quem quiser conferir.
+- **Sorteio oficial × sandbox (decisão de 09/12/2026):**
+  - no sorteio oficial nenhuma variável muda livremente: os rotores usam sempre a rpm padrão do `globo_stresa.json` (57 rpm na rotação normal e 27 rpm na fase lenta, nos dois rotores);
+  - mexer em variável (rpm, quantidade de bolas, local) é do sandbox, onde o interessante é ver o resultado mudar;
+  - **a rpm é uma variável de categoria especial, que pode mudar durante o sorteio, e só no sandbox:** nenhum outro modo (simulador normal, oficial, reprodução) permite alterá-la, nem antes nem durante o sorteio; é sempre a padrão configurada. As teclas de rpm saíram do `--sorteio` na TASK-BG-009; o `Globe::definir_rpm` do núcleo fica para o sandbox;
+  - **reproduzir, em qualquer modo, inclusive no sandbox, não deixa mudar nada** (rpm, quantidade de bolas, local etc.): o modo Reproduzir (`--reproduzir`, TASK-BG-009) carrega as variáveis do registro e trava todas; reproduzir com uma variável mexida e ainda dar o mesmo resultado seria prova de manipulação.
 - **Um `getrandom` por sorteio:** os outros valores derivam da semente com rótulo (BLAKE3 com separação de domínio).
 - **Sem dinheiro em ponto nenhum:**
   - "palpite", nunca "aposta";

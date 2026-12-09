@@ -19,6 +19,8 @@ telemetry/latest_run.json
 telemetry/impacts_latest.csv
 telemetry/session_history.jsonl
 telemetry/ai_calibration_report*.json
+# Registro de cada sorteio do modo --sorteio (TASK-BG-009): um arquivo por rodada e ultimo.json.
+telemetry/sorteios/
 
 # Backup local e configuracao pessoal do Obsidian (TASK-DOC-007)
 docs/arquivo-extenso-backup-nao-leia.md
