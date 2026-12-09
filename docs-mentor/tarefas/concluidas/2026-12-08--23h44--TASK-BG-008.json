@@ -1,0 +1,333 @@
+{
+  "id": "TASK-BG-008",
+  "revisao_incremental_requerida": false,
+  "tipo": "BG",
+  "titulo": "Instante do Espaco nao muda o sorteio: globo parado nos tubos ate o inicio, com liga e desliga na config do ciclo",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": "compacto",
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "P"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "ADR-008",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "08/12/26 23:16",
+  "iniciada_em": "08/12/26 23:16",
+  "commit_base": "1a4fd2cfb0db1b54cca4f96daf1dabc23b836777",
+  "concluida_em": "08/12/26 23:44",
+  "plano": {
+    "muda": [
+      "crates/nucleo_bolas/src/sorteio.rs - campo congelar_carga_ate_o_inicio em CicloConfig (serde default true) e metodo aguardando_inicio_na_carga(dt), com a mesma aritmetica do limite da espera inicial; config() dos testes ganha o campo",
+      "crates/nucleo_bolas/src/globe.rs - Globe::passo retorna cedo enquanto aguardando_inicio_na_carga; testes inicio_tardio_igual_ao_automatico e sem_congelamento_o_instante_conta",
+      "assets/sorteio/globo_stresa.json - \"congelar_carga_ate_o_inicio\": true no ciclo, e o origem do ciclo diz o que o valor faz"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Com a regra ligada, o Espaco no subpasso do limite, 1 tick, 301 ticks e 1200 ticks depois dele da o mesmo estado, bit a bit, que a largada automatica (bolas, tempo do globo e do ciclo, estado do ciclo) alguns segundos depois da largada.",
+        "teste": "crates/nucleo_bolas/src/globe.rs > inicio_tardio_igual_ao_automatico"
+      },
+      {
+        "texto": "Com a regra desligada, vale o comportamento de antes: Espaco em ticks vizinhos depois da espera da estados diferentes.",
+        "teste": "crates/nucleo_bolas/src/globe.rs > sem_congelamento_o_instante_conta"
+      },
+      {
+        "texto": "A largada automatica nao passa pelo congelamento: o digest de referencia e o determinismo por semente nao mudam um bit.",
+        "teste": "crates/nucleo_bolas/src/globe.rs > digest_de_referencia_de_8_sorteios e sorteio_determinismo_bit_a_bit_por_semente"
+      },
+      {
+        "texto": "Sem o campo no JSON, a regra fica ligada.",
+        "teste": "crates/nucleo_bolas/src/sorteio.rs > congelamento_ligado_por_padrao"
+      },
+      {
+        "texto": "O nucleo continua compilando para wasm32 e sem aviso do clippy.",
+        "teste": "gates tipos (cargo check -p nucleo_bolas --target wasm32-unknown-unknown) e lint"
+      }
+    ],
+    "pedido_original": "Investigar por que `cargo run --release -- --sorteio --semente 2026` duas vezes da numeros diferentes no primeiro sorteio. Decisoes do mantenedor: \"tick fica irrelevante (mas mantenha possivel de religa-lo se quiser falsimente com true/false)\"; \"Aprovo a revisao 2\".",
+    "solucao_sugerida": "Plano da revisao 2 (aprovado): o globo fica parado nos tubos no subpasso anterior a largada automatica ate o comando; booleano ligado por padrao para religar o comportamento antigo.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Congelar o globo na carga a partir da espera inicial, com booleano no ciclo do globo_stresa.json (escolhida)",
+        "pegaria_o_caso": "Sim: provado em prototipo fora do repositorio; Espaco em 0; 1,25; 5 e 16,7 s deu o mesmo sorteio da largada automatica, e o benchmark nao mudou.",
+        "custo": "1 campo de config, 1 metodo puro e 1 retorno antecipado no nucleo; vale para app, web e servidor."
+      },
+      {
+        "pratica": "Gravar o tick do Espaco e reaplica-lo no replay (input recording, como demos de Doom e replays de StarCraft)",
+        "pegaria_o_caso": "So com o tick gravado e reaplicado; duas execucoes manuais seguiriam diferentes e a verificacao publica teria de transportar o tick.",
+        "custo": "Formato de replay; nao resolve rodar de novo com a mesma semente. Fica na Tarefa B so para a regra desligada."
+      },
+      {
+        "pratica": "Remontar o globo no Espaco, so no app",
+        "pegaria_o_caso": "Sim no app: a largada fica sempre 1 s depois da montagem.",
+        "custo": "Corrige so o app; a web repetiria a regra; as bolas voltam a posicao de montagem na tela e o Espaco atrasa ate 1 s."
+      },
+      {
+        "pratica": "Deixar as bolas dormirem nos tubos (allow_sleep em Loading)",
+        "pegaria_o_caso": "Nao garante: dormir depende de limiares e quem nao dorme segue mudando de estado.",
+        "custo": "Muda o digest de referencia do E1."
+      }
+    ],
+    "problema_canonico": "Reprodutibilidade de simulacao deterministica independente do instante da entrada (estado canonico antes da largada; replays deterministicos em lockstep).",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar.",
+      "o_que_preocupa": "Trocar o booleano exige recompilar, porque o JSON e embutido (include_str); se o mantenedor quiser trocar em tempo de execucao, uma flag do app que sobrescreva o campo fica como acrescimo.",
+      "o_que_existe_pronto_80_porcento": "Nenhuma biblioteca se aplica a fisica propria; o protótipo na scratchpad ja provou a regra."
+    },
+    "impacto": "Nucleo (ciclo e passo do globo) e a configuracao do globo. App, benchmark e testes herdam a regra sem mudanca de codigo. Na tela, as bolas nos tubos param de vez depois de 1 s (movimento residual de mm/s).",
+    "riscos": [
+      "Errar a aritmetica do limite poria a largada manual um subpasso fora da automatica; o teste compara bits contra a largada automatica e pega.",
+      "globo.tempo e o tempo do ciclo param durante a espera; o placar so usa diferencas de tempo (src/sorteio/placar_tv.rs:1575).",
+      "O som de contato em Loading, se houver, fica mudo depois de 1 s."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram que o tick fique irrelevante e que de para religar com true/false; proponho 1 campo de config, 1 metodo puro, 1 retorno antecipado e 3 testes. E do tamanho do pedido porque a regra mora onde a largada e decidida (o ciclo) e nada mais muda.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": null,
+      "roteiro": "TDD: testes antes, gate testes visto vermelho, depois verde; gates tipos (wasm32), lint, testes e build. Validacao manual consultiva: --sorteio --semente 2026 com Espaco em momentos diferentes e sem clima novo entre elas (a Tarefa B cobre o resto).",
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null,
+    "decisoes_aplicaveis": [
+      "DIR-ADR-008-01: a regra e pura no nucleo, sem plataforma.",
+      "DIR-ADR-008-02: nao se aplica (sem transcendental; so soma e comparacao do limite).",
+      "DIR-ADR-007-01: o ciclo continua maquina de estados deterministica e sem aleatoriedade.",
+      "DIR-ADR-006-01: fronteiras e contato nao mudam; so deixam de avancar enquanto o globo espera."
+    ],
+    "reuso": {
+      "existentes": [
+        "bits() e o padrao dos testes de determinismo do nucleo (globe.rs)",
+        "espera_inicial_s e no_estado do ciclo",
+        "prototipo e medicoes do diagnostico (scratchpad)"
+      ],
+      "novos": [
+        "CicloConfig.congelar_carga_ate_o_inicio",
+        "CicloSorteio::aguardando_inicio_na_carga"
+      ]
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "revisao 2 do plano do replay",
+          "origem": ".mentor/skills"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "physics-test-validator",
+          "motivo": "testes de determinismo bit a bit",
+          "origem": "docs-mentor/skills"
+        },
+        {
+          "nome": "test-design",
+          "motivo": "teste discriminante antes da mudanca (TDD)",
+          "origem": ".mentor/skills"
+        },
+        {
+          "nome": "consistencia-do-projeto",
+          "motivo": "DIR-ADR-008-01 e DIR-ADR-007-01",
+          "origem": "docs-mentor/skills"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "M",
+        "complexidade": "Moderada",
+        "dimensao_dominante": "incerteza",
+        "justificativa": "Tres mecanismos suspeitos; a causa saiu de medicao com o nucleo copiado do HEAD."
+      },
+      "execucao": {
+        "tamanho": "P",
+        "complexidade": "Moderada",
+        "dimensao_dominante": "profundidade_de_raciocinio",
+        "justificativa": "A aritmetica do limite em ponto flutuante tem de ser a mesma do passo do ciclo para a largada manual cair no mesmo subpasso da automatica."
+      },
+      "perfil": "geral",
+      "effort": "medio"
+    }
+  },
+  "gates": {
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": "08/12/26 23:21",
+      "comando": "cargo test --workspace",
+      "codigo_saida": 0,
+      "saida": "running 116 tests\ntest ambiente::tests::fatores_cor_e_atrito_respeitam_limites_seguros ... ok\ntest ambiente::tests::gravidade_e_ar_umido_conferem_com_referencias_geodesicas ... ok\n... [276 linhas omitidas] ...\n    Finished `test` profile [optimized + debuginfo] target(s) in 13.82s\n     Running unittests src/lib.rs (target/debug/deps/nucleo_bolas-8de034932783a422)\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-1eb611a2da93fa47)",
+      "executado_em": "08/12/26 23:27",
+      "commit_execucao": "1a4fd2cfb0db1b54cca4f96daf1dabc23b836777",
+      "arvore_hash": "736374bca2d419d8dfb11d1fd79de3dc34faa3ae",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-008-testes-1796783220389.log",
+      "chave_cache": "fa4921a15482bb962d42cc4bd84826b4b7c1a7e1041c0558f228ebc59e0160ee",
+      "digest_insumos": "736374bca2d419d8dfb11d1fd79de3dc34faa3ae",
+      "vermelho_dispensado": null
+    },
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check --workspace && cargo check -p nucleo_bolas --target wasm32-unknown-unknown",
+      "codigo_saida": 0,
+      "saida": "Checking nucleo_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/crates/nucleo_bolas)\n    Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 5.85s\n    Checking nucleo_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/crates/nucleo_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.81s",
+      "executado_em": "08/12/26 23:25",
+      "commit_execucao": "1a4fd2cfb0db1b54cca4f96daf1dabc23b836777",
+      "arvore_hash": "736374bca2d419d8dfb11d1fd79de3dc34faa3ae",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-008-tipos-1796783146184.log",
+      "chave_cache": "5090b3e9a63c9ffcab193a8191ee47bf38fcc3f21f39f2921e3a33c72dce8a21",
+      "digest_insumos": "736374bca2d419d8dfb11d1fd79de3dc34faa3ae",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy --workspace -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking nucleo_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/crates/nucleo_bolas)\n    Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 2.43s",
+      "executado_em": "08/12/26 23:25",
+      "commit_execucao": "1a4fd2cfb0db1b54cca4f96daf1dabc23b836777",
+      "arvore_hash": "736374bca2d419d8dfb11d1fd79de3dc34faa3ae",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-008-lint-1796783150036.log",
+      "chave_cache": "468eeb0b377177fa3f7296bd423cebbd567cf69c27a52c0bae6a154ecced4c81",
+      "digest_insumos": "736374bca2d419d8dfb11d1fd79de3dc34faa3ae",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build --workspace",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 26.70s",
+      "executado_em": "08/12/26 23:27",
+      "commit_execucao": "1a4fd2cfb0db1b54cca4f96daf1dabc23b836777",
+      "arvore_hash": "736374bca2d419d8dfb11d1fd79de3dc34faa3ae",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-008-build-1796783250657.log",
+      "chave_cache": "3d5fc14bbdb5cd58e1d336157a43e6dcd3037fafd5db1ef62d5b7553c251aa7a",
+      "digest_insumos": "736374bca2d419d8dfb11d1fd79de3dc34faa3ae",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor executou o roteiro de validacao manual em 08/12/2026 (cargo run --release -- --sorteio --info: bolas paradas nos tubos depois de ~1 s, Espaco solta e o sorteio corre ate 6/6, [R] e segundo sorteio) e confirmou: 'Validei e autorizo'.",
+      "executado_em": "08/12/26 23:43",
+      "commit_execucao": "1a4fd2cfb0db1b54cca4f96daf1dabc23b836777",
+      "arvore_hash": "736374bca2d419d8dfb11d1fd79de3dc34faa3ae",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [
+    {
+      "classe": 4,
+      "descricao": "A ficha do sorteio promete 'Replay exato' com --semente (Como funciona o sorteio e a aleatoriedade.md:76), mas o app ainda diverge entre execucoes: cada leitura de clima ou troca de cidade com o globo em Loading o remonta com semente nova (src/sorteio/mod.rs:482-509), a cidade de abertura e sorteada e o clima ao vivo entra exato na fisica. Esta tarefa tirou so o instante do Espaco.",
+      "destino": "tarefa",
+      "ref": "Tarefa B do plano do replay aprovado em 08/12/2026 (registro de cada sorteio e modo --reproduzir), a criar depois do fechamento desta."
+    },
+    {
+      "classe": 4,
+      "descricao": "O objetivo do E1 'a mesma semente da o mesmo resultado em todo alvo' nao vale entre o app desktop e o nucleo: o passo_fixo usa Duration(1/240)/4 = 0,00104166675 s, e o nucleo usa passo_s() = 1/960 = 0,00104166667 s; um sorteio do app nunca bate com o do nucleo (e da web) para as mesmas entradas.",
+      "destino": "divida_tecnica",
+      "ref": "Item D do plano do replay: decisao do mantenedor pendente; proposto como tarefa propria do E1. O registro da Tarefa B guarda o passo usado, entao registros antigos sobrevivem a troca."
+    }
+  ],
+  "validacao": "aprovado",
+  "validado_em": "08/12/26 23:43",
+  "validacao_motivo": "Mantenedor executou o roteiro de validacao manual em 08/12/2026 (cargo run --release -- --sorteio --info: bolas paradas nos tubos depois de ~1 s, Espaco solta e o sorteio corre ate 6/6, [R] e segundo sorteio) e confirmou: 'Validei e autorizo'.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-08--23h44--TASK-BG-008--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "08/12/26 23:27",
+    "commit_base": "1a4fd2cfb0db1b54cca4f96daf1dabc23b836777",
+    "digest_do_codigo": "0c66005f46a278c8517731031297e28b49d716111127ff96470d8e870d0b8bb4",
+    "duracao_ms": 52,
+    "linhas_adicionadas": 121,
+    "arquivos": [
+      "assets/sorteio/globo_stresa.json",
+      "crates/nucleo_bolas/src/globe.rs",
+      "crates/nucleo_bolas/src/sorteio.rs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:physics-test-validator",
+      "habilidade:test-design",
+      "habilidade:consistencia-do-projeto"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Diff inteiro desde 1a4fd2c: CicloConfig.congelar_carga_ate_o_inicio (serde default true) e CicloSorteio::aguardando_inicio_na_carga em sorteio.rs, conferida operacao por operacao contra CicloSorteio::passo (tempo += dt, depois tempo - inicio_do_estado >= espera_inicial_s); retorno antecipado em Globe::passo antes de qualquer avanco (ciclo, comandos, cena, tempo do globo); testes novos em globe.rs (largada automatica contra Espaco em 0, 1, 301 e 1200 ticks, com bolas, dois relogios e fase comparados; regra desligada com ticks vizinhos) e em sorteio.rs (campo ausente le true); campo e frase no origem do ciclo no globo_stresa.json. Conferido no codigo do app que nada depende do tempo do globo durante Loading alem de diferencas (placar_tv.rs:1575). Lint por regra nao declarado (contexto.revisao_de_task.lint_json ausente): o clippy do gate cobre. Nao conferido: rustfmt (o repositorio ja divergia antes).",
+    "achados": [
+      {
+        "nivel": "recomendacao",
+        "arquivo": "crates/nucleo_bolas/src/globe.rs",
+        "linha": 2589,
+        "problema": "Os testes nao conferiam o subpasso em que os globos com Espaco manual largavam; um teste verde nao provava que a largada tinha sido de fato tardia.",
+        "sugestao": "assert_eq! do subpasso devolvido por largar_e_seguir contra o do Espaco, nos dois testes.",
+        "destino": "corrigir",
+        "motivo": "Corrigido nesta tarefa, com os gates rodados de novo."
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "crates/nucleo_bolas/src/sorteio.rs",
+        "linha": 236,
+        "problema": "A conta do limite da espera inicial fica em dois lugares (aguardando_inicio_na_carga e o ramo Loading de passo); mudar um sem o outro poria a largada manual um subpasso fora da automatica.",
+        "sugestao": "Extrair a conta para um metodo unico usado pelos dois.",
+        "destino": "descartar",
+        "motivo": "inicio_tardio_igual_ao_automatico compara bits contra a largada automatica e falha nesse caso; extrair agora mexeria no passo do ciclo sem ganho de comportamento."
+      }
+    ]
+  },
+  "memoria_operacional": {
+    "resultado": "Com congelar_carga_ate_o_inicio ligado (padrao, no ciclo do globo_stresa.json), o globo espera parado nos tubos no subpasso anterior a largada automatica ate o inicio; Espaco em qualquer instante da o mesmo estado, bit a bit, da largada automatica. Desligado, volta o comportamento antigo. Digest do E1 e benchmark sem mudanca.",
+    "aprendizados": [
+      "As 60 bolas nos tubos nunca param bit a bit (allow_sleep desligado em Loading): qualquer espera que integra fisica vira entrada do sorteio caotico.",
+      "Para um atraso nao mudar nada, o estado inteiro para, relogios incluidos: tempo absoluto em ponto flutuante entra nas comparacoes de fase.",
+      "A condicao de espera repete a conta de CicloSorteio::passo operacao por operacao, para a largada manual cair no mesmo subpasso da automatica.",
+      "Hipotese sobre o sorteio se mede sem tocar o repositorio: git archive HEAD do nucleo e do globo_stresa.json numa pasta temporaria e um binario com dependencia por caminho; reproduz o benchmark bit a bit."
+    ],
+    "limites_conhecidos": [
+      "O app ainda nao repete um sorteio entre execucoes (semente que avanca com o clima, cidade sorteada, clima ao vivo): Tarefa B.",
+      "Trocar o booleano exige editar o JSON e recompilar (include_str).",
+      "Passo do app diferente do passo do nucleo (item D, divida)."
+    ]
+  }
+}

@@ -4,10 +4,11 @@
 
 Historico completo por mes: [2026-12](./0-indice-2026-12.md) · [2026-11](./0-indice-2026-11.md) · [2026-10](./0-indice-2026-10.md)
 
-As 75 mais recentes, da mais nova para a mais antiga.
+As 76 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
+| 08/12/26 23:44 | [`TASK-BG-008`](./2026-12-08--23h44--TASK-BG-008--estudo-humano.md) | BG | Instante do Espaco nao muda o sorteio: globo parado nos tubos ate o inicio, com liga e desliga na config do ciclo | - | concluida | aprovado |
 | 08/12/26 23:09 | [`TASK-REF-005`](./2026-12-08--23h09--TASK-REF-005--estudo-humano.md) | REF | E1 F4: semente pura no núcleo, mistura BLAKE3 em semente::misturar e coleta no app | - | concluida | aprovado |
 | 08/12/26 20:59 | [`TASK-REF-004`](./2026-12-08--20h59--TASK-REF-004--estudo-humano.md) | REF | E1 F3: matemática determinística no núcleo, transcendentais por math::det com a libm e trava no clippy | - | concluida | aprovado |
 | 08/12/26 19:35 | [`TASK-REF-003`](./2026-12-08--19h35--TASK-REF-003--estudo-humano.md) | REF | E1 F2: núcleo portátil, relógio injetado nos benchmarks, trava de plataforma no clippy do núcleo e check wasm32 no gate de tipos | - | concluida | nao_requer |

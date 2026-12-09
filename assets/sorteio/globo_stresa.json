@@ -219,7 +219,8 @@
     "espera_maxima_de_captura_s": 6,
     "duracao_da_parada_s": 2.4,
     "espera_da_catraca_s": 2.0,
-    "origem": "sequência da ficha do mantenedor, com os tempos do vídeo da Mega da Virada 2025: rotores partem ~1,8 s depois da liberação; primeira captura ~6 s depois; uma captura a cada ~8,3 s; fase lenta a 27 rpm (perto da metade dos 57 da rotação normal) com desaceleração/aceleração suaves; retenção de 2 s na catraca aberta antes de fechar e soltar a bola no corredor (pedido do mantenedor, TASK-RF-053); bola exibida ~3 s no pé do canal antes de descer as rampas."
+    "congelar_carga_ate_o_inicio": true,
+    "origem": "sequência da ficha do mantenedor, com os tempos do vídeo da Mega da Virada 2025: rotores partem ~1,8 s depois da liberação; primeira captura ~6 s depois; uma captura a cada ~8,3 s; fase lenta a 27 rpm (perto da metade dos 57 da rotação normal) com desaceleração/aceleração suaves; retenção de 2 s na catraca aberta antes de fechar e soltar a bola no corredor (pedido do mantenedor, TASK-RF-053); bola exibida ~3 s no pé do canal antes de descer as rampas. congelar_carga_ate_o_inicio (TASK-BG-008): true faz o globo esperar parado nos tubos, depois da espera inicial, até o início, e o sorteio deixa de depender do instante do Espaço; false volta ao comportamento antigo, em que as bolas seguem se mexendo nos tubos e cada subpasso de atraso no início dá outro sorteio."
   },
   "materiais": {
     "acrilico": {

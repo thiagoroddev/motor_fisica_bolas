@@ -1082,7 +1082,12 @@ impl Globe {
     }
 
     /// Avança um subpasso do modo: o ciclo lê os sensores e comanda as peças; depois, a física.
+    /// Com as bolas assentadas nos tubos à espera do início (`congelar_carga_ate_o_inicio`), não
+    /// avança nada, nem os relógios: a largada sai do mesmo estado em qualquer instante.
     pub fn passo(&mut self, dt: f64) {
+        if self.ciclo.as_ref().is_some_and(|c| c.aguardando_inicio_na_carga(dt)) {
+            return;
+        }
         if self.ciclo.is_some() {
             let entradas = self.entradas();
             let comandos = self.ciclo.as_mut().expect("ciclo").passo(&entradas, dt);
@@ -2527,6 +2532,88 @@ mod tests {
         assert_eq!(g1.numeros_sorteados(), g2.numeros_sorteados());
         assert_eq!(g1.estado(), g2.estado());
         assert_ne!(bits(&g1), bits(&g3), "a semente não mudou o sorteio");
+    }
+
+    /// Sorteio com a semente do JSON e a regra da largada escolhida (TASK-BG-008).
+    fn globo_para_largada(congelar: bool, automatico: bool) -> Globe {
+        let mut config = carregar_config();
+        config.ciclo.congelar_carga_ate_o_inicio = congelar;
+        Globe::novo_sorteio(config, automatico)
+    }
+
+    /// Roda até as bolas saírem dos tubos e mais `depois` subpassos. Com `espaco = Some(k)`, o
+    /// início é pedido antes do subpasso `k` (contado da montagem); com `None`, a largada é a
+    /// automática. Devolve o subpasso da largada.
+    fn largar_e_seguir(globo: &mut Globe, espaco: Option<usize>, depois: usize) -> usize {
+        let dt = globo.config.passo_s();
+        let limite = (30.0 / dt) as usize;
+        let mut k = 0;
+        while globo.estado() == Some(EstadoSorteio::Loading) {
+            assert!(k < limite, "as bolas não saíram dos tubos em 30 s");
+            if espaco == Some(k) {
+                globo.ciclo.as_mut().expect("ciclo").iniciar();
+            }
+            globo.passo(dt);
+            k += 1;
+        }
+        for _ in 0..depois {
+            globo.passo(dt);
+        }
+        k - 1
+    }
+
+    /// O que tem de ser igual entre duas largadas: bolas, relógios do globo e do ciclo e a fase.
+    fn estado_completo(globo: &Globe) -> (Vec<u64>, u64, u64, Option<EstadoSorteio>) {
+        let ciclo = globo.ciclo.as_ref().expect("ciclo");
+        (bits(globo), globo.tempo.to_bits(), ciclo.tempo.to_bits(), globo.estado())
+    }
+
+    /// O instante do Espaço não muda o sorteio: pedido no subpasso da largada automática, 1 tick,
+    /// 301 ticks ou 1200 ticks (5 s) depois, as bolas saem do mesmo estado, bit a bit.
+    #[test]
+    fn inicio_tardio_igual_ao_automatico() {
+        let config = carregar_config();
+        let tick = config.simulacao.subpassos.max(1);
+        let depois = (2.0 / config.passo_s()) as usize;
+        let mut automatico = globo_para_largada(true, true);
+        let largada = largar_e_seguir(&mut automatico, None, depois);
+        let referencia = estado_completo(&automatico);
+        let atrasos = [0, tick, 301 * tick, 1200 * tick];
+        let estados: Vec<_> = std::thread::scope(|s| {
+            let tarefas: Vec<_> = atrasos
+                .iter()
+                .map(|&atraso| {
+                    s.spawn(move || {
+                        let mut globo = globo_para_largada(true, false);
+                        let saiu = largar_e_seguir(&mut globo, Some(largada + atraso), depois);
+                        assert_eq!(saiu, largada + atraso, "a largada não saiu no subpasso do Espaço");
+                        estado_completo(&globo)
+                    })
+                })
+                .collect();
+            tarefas.into_iter().map(|t| t.join().expect("largada")).collect()
+        });
+        for (atraso, estado) in atrasos.iter().zip(&estados) {
+            assert!(estado == &referencia, "Espaço {atraso} subpassos depois da largada automática deu outro sorteio");
+        }
+    }
+
+    /// Com a regra desligada, vale o comportamento antigo: as bolas seguem se mexendo nos tubos e
+    /// um tick de diferença no Espaço muda o sorteio.
+    #[test]
+    fn sem_congelamento_o_instante_conta() {
+        let config = carregar_config();
+        let tick = config.simulacao.subpassos.max(1);
+        let depois = (1.0 / config.passo_s()) as usize;
+        let mut automatico = globo_para_largada(false, true);
+        let largada = largar_e_seguir(&mut automatico, None, 0);
+        let [a, b] = [301 * tick, 302 * tick].map(|atraso| {
+            let mut globo = globo_para_largada(false, false);
+            let saiu = largar_e_seguir(&mut globo, Some(largada + atraso), depois);
+            assert_eq!(saiu, largada + atraso, "a largada não saiu no subpasso do Espaço");
+            bits(&globo)
+        });
+        assert_ne!(a, b, "com a regra desligada, o instante do Espaço deveria mudar o sorteio");
     }
 
     /// Impressão digital do fim de um sorteio completo: FNV-1a de 64 bits sobre os bits de posição,

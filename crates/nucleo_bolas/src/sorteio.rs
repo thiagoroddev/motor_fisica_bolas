@@ -72,10 +72,19 @@ pub struct CicloConfig {
     /// Tempo de espera da catraca na posição de recepção (com a bola assentada) antes de fechar e liberar para o corredor (3 segundos).
     #[serde(default = "espera_catraca_padrao")]
     pub espera_da_catraca_s: f64,
+    /// Ligado: depois da espera inicial, o globo fica parado nos tubos até o comando de início, e
+    /// a largada é bit a bit a automática, em qualquer instante (TASK-BG-008). Desligado: as bolas
+    /// seguem se mexendo nos tubos, e o resultado depende do subpasso em que o início chega.
+    #[serde(default = "congelar_carga_padrao")]
+    pub congelar_carga_ate_o_inicio: bool,
 }
 
 fn espera_catraca_padrao() -> f64 {
     3.0
+}
+
+fn congelar_carga_padrao() -> bool {
+    true
 }
 
 /// O que o ciclo lê do globo a cada subpasso.
@@ -217,6 +226,18 @@ impl CicloSorteio {
 
     pub fn iniciado(&self) -> bool {
         self.iniciar
+    }
+
+    /// Com `congelar_carga_ate_o_inicio`, o globo espera parado aqui: bolas nos tubos, início ainda
+    /// não pedido, e o próximo subpasso já passaria da espera inicial. O subpasso que vem depois do
+    /// comando é então o mesmo da largada automática, chegue o comando quando chegar (TASK-BG-008).
+    /// A conta repete a de `passo` (`tempo += dt`, depois `no_estado()`), operação por operação,
+    /// para o limite cair no mesmo subpasso.
+    pub fn aguardando_inicio_na_carga(&self, dt: f64) -> bool {
+        self.config.congelar_carga_ate_o_inicio
+            && self.estado == EstadoSorteio::Loading
+            && !self.iniciar
+            && (self.tempo + dt) - self.inicio_do_estado >= self.config.espera_inicial_s
     }
 
     pub fn concluido(&self) -> bool {
@@ -453,7 +474,18 @@ mod tests {
             espera_maxima_de_captura_s: 3.0,
             duracao_da_parada_s: 0.2,
             espera_da_catraca_s: 3.0,
+            congelar_carga_ate_o_inicio: true,
         }
+    }
+
+    #[test]
+    fn congelamento_ligado_por_padrao() {
+        let mut json: serde_json::Value =
+            serde_json::from_str(include_str!("../../../assets/sorteio/globo_stresa.json")).expect("JSON do globo");
+        let ciclo = json["ciclo"].as_object_mut().expect("ciclo");
+        assert_eq!(ciclo.remove("congelar_carga_ate_o_inicio"), Some(serde_json::Value::Bool(true)), "o JSON declara o campo ligado");
+        let sem_o_campo: CicloConfig = serde_json::from_value(json["ciclo"].clone()).expect("ciclo sem o campo");
+        assert!(sem_o_campo.congelar_carga_ate_o_inicio, "sem o campo, a regra fica ligada");
     }
 
     #[test]
