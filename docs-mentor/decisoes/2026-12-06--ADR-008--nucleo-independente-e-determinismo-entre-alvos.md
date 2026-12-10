@@ -52,7 +52,11 @@ Opção 1, em cinco fatias do E1:
   - a mistura BLAKE3 da semente vira `semente::misturar`, função pura no núcleo (`blake3` sem `std` por padrão; só inteiros, o mesmo hash em todo alvo);
   - o app (`src/sorteio/entropia.rs`) só coleta os bytes do `getrandom` e o horário e passa país, UF, cidade e ambiente da `Localidade`;
   - um teste de caracterização gravado contra a mistura antiga prova as mesmas sementes para os mesmos insumos.
-- **F5:** um `cdylib` mínimo exporta o digest de um sorteio; um script em Node compara o wasm32 com o nativo e vira o gate `determinismo`.
+- **F5 (TASK-TEST-002):**
+  - `referencia::CASOS` no núcleo: os 8 sorteios de referência mais 2 com clima (La Paz em `AmbienteRealCompleto` e Manaus em `EstudioClimatizado`), com o digest do estado final de cada um;
+  - o crate `determinismo` exporta os casos para o wasm32 (`cdylib`, exportações C sem `wasm-bindgen`) e os calcula no nativo (binário);
+  - `ferramentas/determinismo/comparar_alvos.mjs` roda os casos no wasm32 dentro do Node (V8, o motor da web) e compara referência, nativo e wasm32: é o gate `determinismo`;
+  - provado discriminante: com a `exp` da glibc no lugar da `libm`, o nativo divergiu em 3 dos 10 casos e o wasm32 não.
 
 ## Consequências
 
@@ -61,6 +65,8 @@ Opção 1, em cinco fatias do E1:
 - Tipos do núcleo usados só pelo app precisam ser `pub`. `pub(crate)` passa a significar "interno ao núcleo".
 - O workspace compartilha o `target/` da raiz (ADR-007).
 - A precisão `f64` e o solver próprio (DIR-ADR-003-01, 005-01 e 006-01) continuam valendo.
+- Mudança no núcleo roda o gate `determinismo` (cerca de 1,5 min): o mesmo sorteio no x86_64 e no wasm32 deixa de ser promessa e passa a ser verificado. No perfil enxuto do projeto o gate é aconselhado, não obrigatório.
+- A flag de `rpath` do MuJoCo no `.cargo/config.toml` vale só para alvos Linux: o `rust-lld` do wasm32 a recusa.
 - O app avança o globo do sorteio com o passo do núcleo (`GlobeConfig::passo_s`, 1/960 s), e não com o intervalo do `Time<Fixed>` do Bevy, que guarda 1/240 s arredondado ao nanossegundo. Sem isso, o sorteio do desktop não bate com o do núcleo e da web (TASK-BG-010).
 
 ```json mentor:diretrizes

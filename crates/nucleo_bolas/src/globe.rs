@@ -2616,51 +2616,6 @@ mod tests {
         assert_ne!(a, b, "com a regra desligada, o instante do Espaço deveria mudar o sorteio");
     }
 
-    /// Impressão digital do fim de um sorteio completo: FNV-1a de 64 bits sobre os bits de posição,
-    /// velocidade e giro de todas as bolas, os números sorteados e o tempo simulado.
-    fn digest_do_sorteio(semente: u64) -> u64 {
-        let mut config = carregar_config();
-        config.bolas.semente = semente;
-        let dt = config.passo_s();
-        let mut g = Globe::novo_sorteio(config, true);
-        while g.tempo < 150.0 && !g.ciclo.as_ref().is_some_and(|c| c.concluido()) {
-            g.passo(dt);
-        }
-        let numeros = g.numeros_sorteados().into_iter().map(|n| n as u64);
-        bits(&g).into_iter().chain(numeros).chain([g.tempo.to_bits()]).fold(0xcbf2_9ce4_8422_2325, |h, palavra| {
-            palavra.to_le_bytes().iter().fold(h, |h, &b| (h ^ b as u64).wrapping_mul(0x0100_0000_01b3))
-        })
-    }
-
-    /// Caracterização do E1: só muda de propósito, com o motivo registrado.
-    /// - TASK-REF-002 (F1): a mudança da física para o crate `nucleo_bolas` não mexeu em nenhum bit.
-    /// - TASK-REF-004 (F3): as transcendentais passaram da biblioteca do sistema (glibc) para a
-    ///   `libm` (`math::det`); a diferença de último bit, ampliada pelo caos do globo, mudou os 8
-    ///   valores. Os anteriores eram 0x5c17_97f6_b45c_9ef8, 0xe9c3_14ad_0d18_8f9d,
-    ///   0xc57c_cd02_ded4_4c83, 0x5968_503a_740b_d91d, 0x8cb9_0a87_b803_5c3c, 0xb643_ac99_e5b8_9983,
-    ///   0x6e47_6c42_acef_2e9a e 0xb73f_07c9_c1e3_9fdb. Estes passam a valer em todo alvo (F5 prova).
-    #[test]
-    fn digest_de_referencia_de_8_sorteios() {
-        // Um sorteio por thread: cada globo é independente, então a ordem não muda nenhum bit.
-        let digests: Vec<u64> = std::thread::scope(|s| {
-            let tarefas: Vec<_> = (1..=8).map(|semente| s.spawn(move || digest_do_sorteio(semente))).collect();
-            tarefas.into_iter().map(|t| t.join().expect("sorteio")).collect()
-        });
-        assert_eq!(
-            digests,
-            [
-                0x34fd_7be2_d5a9_0bd0,
-                0x0a9d_8f62_4d56_574c,
-                0xe7e2_cdb9_ec02_eed6,
-                0x9b5d_c5c5_c062_d4b5,
-                0x393b_5043_b8ec_fd4f,
-                0x6f1c_b485_af8a_60b3,
-                0x7284_b619_9e31_ee6a,
-                0xaf21_5870_409b_13eb,
-            ]
-        );
-    }
-
     #[test]
     fn sorteio_bolas_nao_atravessam_haste_alinhada_do_agitador() {
         let config = carregar_config();

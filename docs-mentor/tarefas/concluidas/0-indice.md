@@ -4,10 +4,11 @@
 
 Historico completo por mes: [2026-12](./0-indice-2026-12.md) · [2026-11](./0-indice-2026-11.md) · [2026-10](./0-indice-2026-10.md)
 
-As 78 mais recentes, da mais nova para a mais antiga.
+As 79 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
+| 10/12/26 18:38 | [`TASK-TEST-002`](./2026-12-10--18h38--TASK-TEST-002--estudo-humano.md) | TEST | F5 do E1: prova de determinismo entre x86_64 e wasm32 e gate determinismo | - | concluida | nao_requer |
 | 09/12/26 18:47 | [`TASK-BG-010`](./2026-12-09--18h47--TASK-BG-010--estudo-humano.md) | BG | Passo do app igual ao do núcleo no sorteio: subpasso por GlobeConfig::passo_s | - | concluida | aprovado |
 | 09/12/26 16:21 | [`TASK-BG-009`](./2026-12-09--16h21--TASK-BG-009--estudo-humano.md) | BG | Registro de cada sorteio e modo --reproduzir no app: replay com todas as entradas do sorteio original | - | concluida | aprovado |
 | 08/12/26 23:44 | [`TASK-BG-008`](./2026-12-08--23h44--TASK-BG-008--estudo-humano.md) | BG | Instante do Espaco nao muda o sorteio: globo parado nos tubos ate o inicio, com liga e desliga na config do ciclo | - | concluida | aprovado |

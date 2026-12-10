@@ -534,6 +534,10 @@
       "comando": "cargo build --workspace",
       "declarado_em": "Cargo.toml"
     },
+    "determinismo": {
+      "comando": "node ferramentas/determinismo/comparar_alvos.mjs",
+      "declarado_em": "ferramentas/determinismo/comparar_alvos.mjs"
+    },
     "validacao_manual": {
       "existe": true,
       "o_que": "Executar cargo run e testar alternância visual e física de bolas no 3D"
@@ -604,7 +608,7 @@
   },
   "contagens": {
     "_gerado_por_script": true,
-    "tarefas_concluidas": 76,
+    "tarefas_concluidas": 77,
     "tarefas_abertas": 8,
     "tarefas_no_ciclo": 0,
     "tarefas_na_reserva": 8,
@@ -615,7 +619,7 @@
     "divida_tecnica_aberta": 0,
     "riscos_aceitos_ativos": 0,
     "riscos_aceitos_vencidos": 0,
-    "tarefas_desde_revisao_geral": 21,
+    "tarefas_desde_revisao_geral": 22,
     "adrs": 9,
     "ferramentas_sem_padrao": 0,
     "campos_nulos_do_contexto": 47,

@@ -1,0 +1,346 @@
+{
+  "id": "TASK-TEST-002",
+  "revisao_incremental_requerida": false,
+  "tipo": "TEST",
+  "titulo": "F5 do E1: prova de determinismo entre x86_64 e wasm32 e gate determinismo",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "M"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "ADR-008",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "10/12/26 05:31",
+  "iniciada_em": "10/12/26 05:31",
+  "commit_base": "58ba8c9113274e7f4b2063bf24eeaaac5eabf1d4",
+  "concluida_em": "10/12/26 18:38",
+  "plano": {
+    "muda": [
+      "crates/nucleo_bolas/src/referencia.rs (novo) - digest(&Globe) (FNV-1a do estado das bolas, numeros e tempo, que sai do teste), CASOS (os 8 sorteios de referencia mais 2 com clima: La Paz em AmbienteRealCompleto e Manaus em EstudioClimatizado) e rodar(caso)",
+      "crates/nucleo_bolas/src/lib.rs - pub mod referencia",
+      "crates/nucleo_bolas/src/globe.rs (testes) - digest_de_referencia passa a percorrer referencia::CASOS; os 8 valores nao mudam; historico dos digests vai junto",
+      "Cargo.toml (raiz) - crates/determinismo no workspace",
+      "crates/determinismo/Cargo.toml e src/lib.rs (novos) - cdylib com exportacoes C cruas (sem wasm-bindgen): quantos casos, digest esperado e digest calculado de cada caso",
+      "crates/determinismo/src/main.rs (novo) - os mesmos digests no nativo, em paralelo",
+      "ferramentas/determinismo/comparar_alvos.mjs (novo) - compila nativo e wasm32, roda os casos no Node em workers e imprime referencia x nativo x wasm; sai com erro se divergir",
+      "docs-mentor/contexto.json - gate determinismo",
+      "docs-mentor/decisoes/2026-12-06--ADR-008--nucleo-independente-e-determinismo-entre-alvos.md - linha da F5 e consequencia do gate",
+      "docs-mentor/rascunhos/planejamentos/2026-12-06--e1-nucleo-independente.md - F5 concluida",
+      "docs-mentor/padroes-de-stack/rust.md - tarefa que mexe no nucleo roda o gate determinismo; pre-requisitos",
+      "docs-mentor/tarefas/abertas/TASK-TEST-002.md - narrativa",
+      ".cargo/config.toml (fora do plano aprovado, ver Decisoes na narrativa) - rpath do MuJoCo passa de [build] para [target.'cfg(target_os = \"linux\")'], porque o rust-lld do wasm32 recusa -Wl,-rpath; no nativo as flags sao as mesmas",
+      "Cargo.lock - gerado pelo cargo: entrada do crate determinismo"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Os 10 casos dao o mesmo digest na referencia, no nativo e no wasm32 rodando no Node.",
+        "teste": "node ferramentas/determinismo/comparar_alvos.mjs (gate determinismo)"
+      },
+      {
+        "texto": "Os 8 digests de referencia atuais nao mudam; os 2 casos com clima entram como caracterizacao nova.",
+        "teste": "globe.rs > digest_de_referencia"
+      },
+      {
+        "texto": "O gate determinismo fica vermelho numa regressao real: com uma funcao de math::det trocada pela da std (glibc), o nativo diverge e o wasm nao.",
+        "teste": "task gate TASK-TEST-002 determinismo --esperando-vermelho, com a troca temporaria"
+      },
+      {
+        "texto": "Gates tipos, lint, testes e build verdes.",
+        "teste": "node mentor.mjs task gate TASK-TEST-002 <gate>"
+      }
+    ],
+    "impacto": "Nenhuma mudanca de comportamento no app nem no nucleo. Entra uma API publica pequena no nucleo (referencia), um crate de verificacao e um gate de cerca de 1,5 a 2 min.",
+    "riscos": [
+      "Gate de 1,5 a 2 min; no perfil enxuto e aconselhado, nao obrigatorio.",
+      "O E9 deve querer wasm-bindgen para a API da web; fica para la, e o contrato referencia::CASOS continua.",
+      "A troca temporaria por glibc pode nao divergir numa funcao so; nesse caso, trocar outra (powf ou sin)."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram a prova entre alvos (F5 do E1); proponho um modulo de cerca de 80 linhas no nucleo, um crate de cerca de 40 linhas e um script de cerca de 80, sem dependencia nova. O binario nativo existe para o gate comparar os dois alvos sozinho.",
+    "pedido_original": "prossiga | Aprovado",
+    "solucao_sugerida": "F5 do plano do E1: cdylib minimo mais script do Node, gate determinismo.",
+    "problema_canonico": "Determinismo de ponto flutuante entre plataformas (cross-platform floating-point determinism), verificado por digest do estado contra uma referencia.",
+    "discordancia": {
+      "o_que_faria_diferente": "Acrescentar 2 casos com clima, porque os sorteios reais usam ambiente e o digest atual so cobre o padrao ISA.",
+      "o_que_preocupa": "O tempo do gate.",
+      "o_que_existe_pronto_80_porcento": "O digest do teste nativo, o alvo wasm32 e o Node 26 ja instalados."
+    },
+    "alternativas_profissionais": [
+      {
+        "pratica": "Crate cdylib com exportacoes C mais script do Node (escolhida)",
+        "pegaria_o_caso": "Sim; roda no V8, o motor da web do E9.",
+        "custo": "Um crate pequeno e um script, sem dependencia."
+      },
+      {
+        "pratica": "wasm-bindgen-test com o runner",
+        "pegaria_o_caso": "Sim.",
+        "custo": "Dependencia nova no nucleo; versao do runner presa a do lock; sem threads, cerca de 5 min."
+      },
+      {
+        "pratica": "wasm32-wasip1 com wasmtime como runner",
+        "pegaria_o_caso": "Em parte: nao e o motor V8.",
+        "custo": "Alvo e runtime novos para instalar."
+      },
+      {
+        "pratica": "Comparar so os numeros sorteados",
+        "pegaria_o_caso": "Fraco: estado diferente pode dar os mesmos 6 numeros.",
+        "custo": "Menor, mas a prova perde forca."
+      }
+    ],
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": null,
+      "roteiro": "Casos com clima vistos vermelhos e depois gravados; gate determinismo vermelho com a troca temporaria por glibc e verde sem ela; gates do projeto. Validacao manual consultiva: rodar o script e ver a tabela.",
+      "artefato": "ferramentas/determinismo/comparar_alvos.mjs",
+      "casos": null
+    },
+    "decisoes_aplicaveis": [
+      "DIR-ADR-008-01: referencia.rs nao usa thread, arquivo nem relogio; as threads ficam no binario do crate determinismo.",
+      "DIR-ADR-008-02: o codigo novo nao usa transcendental; a troca por glibc e so temporaria, para ver o vermelho.",
+      "DIR-ADR-003-01, 005-01 e 006-01: sem mudanca no solver."
+    ],
+    "reuso": {
+      "existentes": [
+        "digest_do_sorteio do teste de globe.rs (vira referencia::digest)",
+        "Globe::novo_sorteio_com_ambiente, GlobeConfig::passo_s, carregar_config",
+        "alvo wasm32-unknown-unknown do gate tipos (F2)",
+        "docs-mentor/padroes-de-stack/rust.md (secao Alvo wasm32)"
+      ],
+      "novos": [
+        "crates/nucleo_bolas/src/referencia.rs: o caso de referencia precisa ser codigo de producao para o wasm exportar; serve tambem de autoteste para a web do E9",
+        "crates/determinismo: a fronteira wasm fica fora do nucleo (DIR-ADR-008-01)",
+        "ferramentas/determinismo/comparar_alvos.mjs: o Node e quem roda o wasm, junto das outras ferramentas do projeto"
+      ]
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "refinamento da F5",
+          "origem": ".mentor/skills"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "test-design",
+          "motivo": "caracterizacao e vermelho discriminante",
+          "origem": ".mentor/skills"
+        },
+        {
+          "nome": "physics-test-validator",
+          "motivo": "digests de referencia da fisica",
+          "origem": "docs-mentor/skills"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "M",
+        "complexidade": "Moderada",
+        "dimensao_dominante": "incerteza"
+      },
+      "execucao": {
+        "tamanho": "M",
+        "complexidade": "Alta",
+        "dimensao_dominante": "validacao_discriminatoria",
+        "justificativa": "A prova so vale se o gate ficar vermelho numa regressao real; a incerteza principal (o wasm divergir) caiu no experimento."
+      },
+      "perfil": "avancado",
+      "effort": "alto"
+    },
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "Rapier enhanced-determinism (libm e verificacao entre plataformas)",
+        "digest de estado em jogos com lockstep"
+      ],
+      "motivo_descarte": "Nao ha ferramenta pronta para comparar um solver proprio; a pratica e o digest do estado contra referencia.",
+      "o_que_resta_construir": "Casos, crate de exportacao e script."
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "Digest nativo, alvo wasm32, Node",
+      "custo_estimado": "Uma sessao.",
+      "dependencias_ou_infra": "Nenhuma nova.",
+      "tempo_substituido": "Conferencia manual a cada mudanca no nucleo."
+    }
+  },
+  "gates": {
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": "10/12/26 05:35",
+      "comando": "cargo test --workspace",
+      "codigo_saida": 0,
+      "saida": "running 117 tests\ntest ambiente::tests::modo_isa_preserva_padrao_exato_do_motor ... ok\ntest body_contact::tests::alcance_soma_o_que_bola_e_corpo_andam_no_passo ... ok\n... [289 linhas omitidas] ...\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.27s\n     Running unittests src/lib.rs (target/debug/deps/nucleo_bolas-8de034932783a422)\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-1eb611a2da93fa47)",
+      "executado_em": "10/12/26 05:58",
+      "commit_execucao": "58ba8c9113274e7f4b2063bf24eeaaac5eabf1d4",
+      "arvore_hash": "534ba9f367a6eaf89917d6a386c9d2031b4fb25f",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-TEST-002-testes-1796893082263.log",
+      "chave_cache": "df490f95f03b9947c253ea715abee1376605380a4249c8b921bbb42aa483928b",
+      "digest_insumos": "534ba9f367a6eaf89917d6a386c9d2031b4fb25f",
+      "vermelho_dispensado": null
+    },
+    "determinismo": {
+      "rotulo": "APROVADO",
+      "vermelho_em": "10/12/26 05:42",
+      "comando": "node ferramentas/determinismo/comparar_alvos.mjs",
+      "codigo_saida": 0,
+      "saida": "determinismo: digests no nativo...\ndeterminismo: compilando para wasm32-unknown-unknown...\ndeterminismo: 10 sorteios no wasm32, 6 por vez (cerca de 30 s cada)...\n... [11 linhas omitidas] ...\n9     Manaus      10       89991b8b6dcff6c6  89991b8b6dcff6c6  89991b8b6dcff6c6  ok\n\ndeterminismo: 10 casos iguais na referência, no nativo e no wasm32 [93 s]",
+      "executado_em": "10/12/26 05:59",
+      "commit_execucao": "58ba8c9113274e7f4b2063bf24eeaaac5eabf1d4",
+      "arvore_hash": "534ba9f367a6eaf89917d6a386c9d2031b4fb25f",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-TEST-002-determinismo-1796893179025.log",
+      "chave_cache": "ea5b2eec24a8260ef14999459ae12c4eab7c0b3bacea98a2b4d449ec07391e26",
+      "digest_insumos": "534ba9f367a6eaf89917d6a386c9d2031b4fb25f",
+      "vermelho_dispensado": null
+    },
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check --workspace && cargo check -p nucleo_bolas --target wasm32-unknown-unknown",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 1.17s\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.27s",
+      "executado_em": "10/12/26 05:56",
+      "commit_execucao": "58ba8c9113274e7f4b2063bf24eeaaac5eabf1d4",
+      "arvore_hash": "534ba9f367a6eaf89917d6a386c9d2031b4fb25f",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-TEST-002-tipos-1796893017302.log",
+      "chave_cache": "75b19b828a1da141fca29767495d003c08b0dd69716e901f310fde9694bea3ce",
+      "digest_insumos": "534ba9f367a6eaf89917d6a386c9d2031b4fb25f",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy --workspace -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.24s",
+      "executado_em": "10/12/26 05:56",
+      "commit_execucao": "58ba8c9113274e7f4b2063bf24eeaaac5eabf1d4",
+      "arvore_hash": "534ba9f367a6eaf89917d6a386c9d2031b4fb25f",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-TEST-002-lint-1796893019033.log",
+      "chave_cache": "8e2dd6dd041de96995f688e247a8295e9107d576db120d3535b9be4d8ce28b19",
+      "digest_insumos": "534ba9f367a6eaf89917d6a386c9d2031b4fb25f",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build --workspace",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.20s",
+      "executado_em": "10/12/26 05:58",
+      "commit_execucao": "58ba8c9113274e7f4b2063bf24eeaaac5eabf1d4",
+      "arvore_hash": "534ba9f367a6eaf89917d6a386c9d2031b4fb25f",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-TEST-002-build-1796893084070.log",
+      "chave_cache": "98c0b92d4f6ce67804e024d8df84937f5891f883e87a4165e38f833c12adff19",
+      "digest_insumos": "534ba9f367a6eaf89917d6a386c9d2031b4fb25f",
+      "vermelho_dispensado": null
+    }
+  },
+  "achados": [],
+  "validacao": "nao_requer",
+  "validado_em": null,
+  "validacao_motivo": "Perfil enxuto: validação manual aconselhada, sem bloqueio para esta mudança.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-10--18h38--TASK-TEST-002--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "10/12/26 05:55",
+    "commit_base": "58ba8c9113274e7f4b2063bf24eeaaac5eabf1d4",
+    "digest_do_codigo": "ce988f72efa36c50c04b3d53908ef85a351421c1a4d1e139761129c0a82b5652",
+    "duracao_ms": 63,
+    "linhas_adicionadas": 334,
+    "arquivos": [
+      ".cargo/config.toml",
+      "Cargo.lock",
+      "Cargo.toml",
+      "crates/determinismo/Cargo.toml",
+      "crates/determinismo/src/lib.rs",
+      "crates/determinismo/src/main.rs",
+      "crates/nucleo_bolas/src/lib.rs",
+      "crates/nucleo_bolas/src/referencia.rs",
+      "ferramentas/determinismo/comparar_alvos.mjs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:bevy-procedural-shaders",
+      "habilidade:test-design",
+      "habilidade:physics-test-validator",
+      "padrao:rust",
+      "padrao:bevy"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Diff inteiro contra 58ba8c9. referencia.rs: digest com a mesma ordem de palavras do teste antigo (os 8 valores iguais provam), rodar com novo_sorteio_com_ambiente (None + PadraoIsa equivale a novo_sorteio), CASOS com ambiente Copy em const, sem thread/arquivo/relogio/transcendental fora dos testes (DIR-ADR-008-01 e 02). globe.rs: so saiu o teste antigo; bits() segue usado. crates/determinismo: exportacoes C com indice fora da faixa virando trap no wasm (o script so passa indices validos); bin renomeado para determinismo_nativo para nao colidir com a cdylib no wasm32; test = false nos dois alvos. comparar_alvos.mjs: falha de cargo, contagem de casos diferente, erro e saida nao zero de worker viram saida 1; tres colunas comparadas, inclusive o esperado do nativo contra o do wasm; CARGO_TARGET_DIR resolvido a partir da raiz. .cargo/config.toml: mesmas flags no Linux (RUNPATH do sala_bolas conferido com readelf), nenhuma no wasm32. Cargo.lock: so o pacote novo. Gate determinismo visto vermelho com a exp da glibc e verde sem ela.",
+    "achados": [
+      {
+        "nivel": "observacao",
+        "arquivo": ".mentor/scripts/executor-gates.ts",
+        "linha": 187,
+        "problema": "O executor de gates do mentor marca o gate testes como INVALIDO quando qualquer crate do workspace imprime 'running 0 tests' (padrao \\b0 tests\\b), mesmo com 276 testes rodando nos outros crates.",
+        "sugestao": "No mentor, considerar o total de testes da saida, nao a primeira linha vazia; relatorio de campo.",
+        "destino": "descartar",
+        "motivo": "Contornado no produto com test = false no crate determinismo, que nao tem testes de unidade; o defeito e do mentor e fica registrado na narrativa para relatorio de campo, fora do escopo desta tarefa."
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "docs-mentor/contexto.json",
+        "linha": null,
+        "problema": "No perfil enxuto, o gate determinismo e aconselhado: uma tarefa que mexa no nucleo pode fechar sem roda-lo.",
+        "sugestao": "Se uma regressao escapar, tornar o gate obrigatorio para mudancas em crates/nucleo_bolas.",
+        "destino": "descartar",
+        "motivo": "Decisao do plano aprovado (gate aconselhado no perfil enxuto); a regra de rodar em mudanca no nucleo esta em rust.md."
+      }
+    ]
+  },
+  "memoria_operacional": {
+    "resultado": "F5 do E1 feita: referencia::CASOS (8 sorteios sem clima e 2 com clima) com digest do estado final; crate determinismo exporta os casos para o wasm32 e os calcula no nativo; ferramentas/determinismo/comparar_alvos.mjs compara referencia, nativo e wasm32 no Node e e o gate determinismo. Os 10 casos batem; o gate fica vermelho com a exp da glibc no nativo.",
+    "aprendizados": [
+      "No wasm32-unknown-unknown a exp da std ja cai na libm do compiler_builtins; o risco de determinismo esta no nativo (glibc).",
+      "Flag de linker nativo no .cargo/config.toml vai em [target.'cfg(target_os = \"linux\")'], nunca em [build], num projeto que compila para wasm32; o cargo check nao pega, so o link.",
+      "Uma diferenca de ultimo bit numa funcao so aparece em parte dos sorteios: com a exp da glibc, 3 de 10 casos divergiram, e as sementes 1 e 2 nao."
+    ],
+    "limites_conhecidos": [
+      "O gate e aconselhado no perfil enxuto; uma tarefa no nucleo pode fechar sem roda-lo.",
+      "Prova o V8 do Node; outros motores de navegador (SpiderMonkey, JavaScriptCore) nao foram rodados.",
+      "O executor de gates do mentor le 'running 0 tests' como suite vazia; contornado com test = false."
+    ]
+  }
+}

@@ -20,6 +20,8 @@ Papel no projeto: Linguagem e compilador de sistemas para o motor físico de alt
 - **Lint só no código de produção:** o gate é `cargo clippy --workspace -- -D warnings`, sem `--all-targets`. Os testes do núcleo (só nativos) podem usar `Instant` e `thread::scope`.
 - **Transcendentais só por `math::det`** (DIR-ADR-008-02): `det::sin(x)`, `det::powf(a, b)`, `det::atan2(y, x)`, `det::hypot(a, b)`, `det::powi(x, n)`… no lugar de `x.sin()`, `a.powf(b)` etc. As da `std` chamam a biblioteca do sistema (glibc × libm do wasm) e podem ser dobradas pelo LLVM com a matemática da máquina que compila; a `libm` (sem o recurso `arch`) é Rust puro, igual em todo alvo. `sqrt`, `abs`, `floor`, `min`/`max` e as quatro operações são exatas pelo IEEE 754 e continuam como métodos. O `clippy.toml` do núcleo acusa `f64::sin` e afins (o caminho de primitivo funciona em `disallowed-methods`).
 - **Testes do núcleo** podem usar as transcendentais da `std` para calcular o esperado com tolerância; comparação bit a bit só contra `math::det`.
+- **Gate `determinismo`** (`node ferramentas/determinismo/comparar_alvos.mjs`, ~1,5 min; pede o alvo wasm32 e Node 18+): compara `referencia::CASOS` na referência, no nativo e no wasm32. Rode em toda mudança no núcleo. Se só um alvo divergir, é bug: não regrave os digests.
+- **Flag de linker nativo** vai em `[target.'cfg(target_os = "linux")']` no `.cargo/config.toml`, não em `[build]`: o `rust-lld` do wasm32 recusa `-Wl,-rpath`, e só o link acusa.
 - **Ainda não `#![no_std]`:** daria a garantia completa, mas `f64::sqrt`/`sin` precisam da `std`. Reavaliar depois da F3 do E1, com a `libm`.
 
 ## Por que

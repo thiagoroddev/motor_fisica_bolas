@@ -14,6 +14,7 @@ pub mod kinematic;
 pub mod math;
 pub mod profile;
 pub mod rc_car;
+pub mod referencia;
 pub mod scene;
 pub mod semente;
 pub mod solver;

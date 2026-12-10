@@ -2,7 +2,9 @@
 # O rpath é o que deixa o binário achar o libmujoco: o `cargo run` não põe no
 # LD_LIBRARY_PATH pastas fora do diretório de build, como o vendor/. O build vai para o
 # `target/` padrão, na raiz do projeto.
-[build]
+# Só no Linux: é flag do linker nativo, e o `rust-lld` do wasm32 a recusa (gate `determinismo`,
+# TASK-TEST-002). Sem `--target`, vale para o host, como antes.
+[target.'cfg(target_os = "linux")']
 rustflags = [
     "-C", "link-arg=-Wl,-rpath,/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/vendor/mujoco-3.17.0/lib",
 ]

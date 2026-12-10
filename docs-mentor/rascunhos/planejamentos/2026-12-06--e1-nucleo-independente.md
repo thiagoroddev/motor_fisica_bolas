@@ -172,6 +172,7 @@ Aprovado em 06/12/2026. F1 → TASK-REF-002 (Strict, com a ADR-008). F2 a F5 sã
 - **F2** refinada e aprovada em 08/12/2026 → TASK-REF-003 (Standard). O plano detalhado está na narrativa da tarefa.
 - **F3** refinada e aprovada em 08/12/2026 → TASK-REF-004 (Standard). O plano detalhado está na narrativa da tarefa.
 - **F4** refinada e aprovada em 08/12/2026 → TASK-REF-005 (Standard). O plano detalhado está na narrativa da tarefa.
+- **F5** refinada e aprovada em 10/12/2026 → TASK-TEST-002 (Standard). O plano detalhado está na narrativa da tarefa. Com ela, as cinco fatias do E1 estão feitas.
 
 ## Revisão 1 · 08/12/2026 (refinamento da F2)
 

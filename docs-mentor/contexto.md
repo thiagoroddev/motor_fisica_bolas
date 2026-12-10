@@ -3,7 +3,7 @@
 <!-- Gerado por `node mentor.mjs gerar`. Nao edite a mao: a proxima geracao sobrescreve. -->
 
 **Fase:** construcao · **Rigor:** N1
-**Respondido por voce:** 145 · **Padrao do pacote:** 33 · **Em aberto:** 47
+**Respondido por voce:** 147 · **Padrao do pacote:** 33 · **Em aberto:** 47
 
 Todos os portoes foram respondidos ou dispensados com motivo.
 
@@ -124,6 +124,8 @@ Todos os portoes foram respondidos ou dispensados com motivo.
 - `gates.testes.declarado_em`: Cargo.toml
 - `gates.build.comando`: cargo build --workspace
 - `gates.build.declarado_em`: Cargo.toml
+- `gates.determinismo.comando`: node ferramentas/determinismo/comparar_alvos.mjs
+- `gates.determinismo.declarado_em`: ferramentas/determinismo/comparar_alvos.mjs
 - `gates.validacao_manual.existe`: true
 - `gates.validacao_manual.o_que`: Executar cargo run e testar alternância visual e física de bolas no 3D
 - `convencoes.idioma`: pt-BR

@@ -1,0 +1,24 @@
+[package]
+name = "determinismo"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97.1"
+publish = false
+description = "Prova de determinismo entre alvos (ADR-008): os sorteios de referência do núcleo exportados para o wasm32 e calculados no nativo"
+
+# A biblioteca é só a fronteira wasm32 (exportações C, sem wasm-bindgen); o binário calcula os
+# mesmos casos no nativo. Quem compara os dois é `ferramentas/determinismo/comparar_alvos.mjs`.
+# Sem testes de unidade: quem verifica o crate é o gate `determinismo`. O `test = false` também
+# evita o "running 0 tests" que o executor de gates do mentor lê como suíte vazia.
+[lib]
+crate-type = ["cdylib"]
+test = false
+
+# Nome diferente do da biblioteca: no wasm32, os dois gerariam `determinismo.wasm`.
+[[bin]]
+name = "determinismo_nativo"
+path = "src/main.rs"
+test = false
+
+[dependencies]
+nucleo_bolas = { path = "../nucleo_bolas" }

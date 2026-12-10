@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/nucleo_bolas"]
+members = ["crates/nucleo_bolas", "crates/determinismo"]
 
 [package]
 name = "sala_bolas"
