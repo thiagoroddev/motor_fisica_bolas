@@ -1,0 +1,163 @@
+{
+  "id": "TASK-CHORE-008",
+  "revisao_incremental_requerida": false,
+  "tipo": "CHORE",
+  "titulo": "Caminhos de habilidades e RNF da revisão de task apontam para crates/nucleo_bolas",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": "compacto",
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "P"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "RG-002-A03",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "10/12/26 19:58",
+  "iniciada_em": "11/12/26 00:01",
+  "commit_base": "297c15e27da99ef338daff1890bd2d6e826b54dc",
+  "concluida_em": "11/12/26 16:29",
+  "plano": {
+    "muda": [
+      "docs-mentor/contexto.json, revisao_de_task.rnf.RNF-1.arquivos - crates/nucleo_bolas/src/**/*.rs e src/physics/**/*.rs (a calibracao headless continua em src/physics/ai_calibration.rs)",
+      "docs-mentor/contexto.json, revisao_de_task.habilidades.bevy-ball-physics - crates/nucleo_bolas/src/solver.rs, profile.rs e lib.rs (o gatilho do AGENTS.md)",
+      "docs-mentor/contexto.json, revisao_de_task.habilidades.bevy-articulated-mechanics - crates/nucleo_bolas/src/interactor.rs e kinematic.rs",
+      "docs-mentor/contexto.json, revisao_de_task.habilidades.ball-lifecycle-engineer - crates/nucleo_bolas/src/profile.rs no lugar de src/physics/profile.rs"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Todo caminho trocado nas entradas RNF-1, bevy-ball-physics, bevy-articulated-mechanics e ball-lifecycle-engineer casa com pelo menos um arquivo rastreado",
+        "teste": "nao se aplica: conferido com git ls-files ':(glob)<caminho>' para cada um"
+      },
+      {
+        "texto": "Os caminhos batem com os gatilhos do AGENTS.md (secao Padroes de Stack)",
+        "teste": "nao se aplica: conferencia lado a lado no registro"
+      },
+      {
+        "texto": "mentor verificar aprovado",
+        "teste": "node mentor.mjs verificar"
+      }
+    ],
+    "pedido_original": "agora resolva cada um dos pontos um uma tarefa pra cada [...] / puxe a proxima",
+    "solucao_sugerida": "Da RG-002-A03: atualizar os caminhos para crates/nucleo_bolas/src/... (e kinematic.rs), mantendo src/physics/ai_calibration.rs",
+    "alternativas_profissionais": [
+      {
+        "pratica": "A (recomendada) Trocar os caminhos das quatro entradas pelos reais, alinhados ao AGENTS.md",
+        "pegaria_o_caso": "Sim: task revisar volta a carregar bevy-ball-physics, bevy-articulated-mechanics e o RNF-1 quando a tarefa toca o nucleo",
+        "custo": "Edicao de um bloco do contexto.json"
+      },
+      {
+        "pratica": "B Glob largo crates/nucleo_bolas/src/**/*.rs para as duas habilidades de fisica",
+        "pegaria_o_caso": "Sim, e cobre arquivos novos do nucleo",
+        "custo": "Carrega a habilidade de mecanica articular ao tocar semente.rs ou sorteio.rs, ruido na revisao; diverge do AGENTS.md"
+      },
+      {
+        "pratica": "C Alem de A, o mentor verificar acusar caminho de revisao_de_task que nao casa com nenhum arquivo",
+        "pegaria_o_caso": "Evita a proxima vez",
+        "custo": "Mudanca no proprio mentor (.mentor/), outro escopo: anotavel em melhorias-do-pacote.md"
+      }
+    ],
+    "problema_canonico": "Configuracao desatualizada depois de mover codigo (referencias por caminho que ninguem confere)",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada no escopo",
+      "o_que_preocupa": "Fora do escopo da A03, dois gatilhos tambem nao casam com nada hoje: physics-test-validator aponta tests/**/*.rs (o projeto nao tem pasta tests/; os testes ficam dentro dos modulos e na crate determinismo) e bevy-procedural-shaders aponta *.wgsl em src/ e assets/shaders/ (nao ha shader WGSL no projeto). O de shaders e gatilho para arquivo futuro e esta certo; o de testes merece decisao propria",
+      "o_que_existe_pronto_80_porcento": "Os gatilhos ja corretos do AGENTS.md"
+    },
+    "impacto": "So a revisao de task (quais habilidades e RNF o pacote lista). Nenhum codigo do produto, nenhum gate",
+    "riscos": [],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram corrigir os caminhos que a revisao de task usa; proponho trocar os caminhos de quatro entradas de um bloco do contexto.json, nada alem",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": "Configuracao; conferida por comando",
+      "roteiro": "git ls-files com cada glob novo; mentor verificar",
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null,
+    "decisoes_aplicaveis": [
+      {
+        "id": "DIR-ADR-008-01",
+        "como": "Nao se aplica: nada no nucleo muda; os caminhos passam a apontar para o crate que a ADR-008 criou"
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        "Gatilhos da secao Padroes de Stack do AGENTS.md"
+      ],
+      "novos": []
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "planejamento individual obrigatorio",
+          "origem": ".mentor/skills"
+        }
+      ],
+      "execucao": []
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "P",
+        "complexidade": "Baixa",
+        "dimensao_dominante": "incerteza",
+        "perfil_modelo": "economico",
+        "effort": "baixo",
+        "justificativa": "conferencia de caminhos contra ls"
+      },
+      "execucao": {
+        "tamanho": "P",
+        "complexidade": "Baixa",
+        "dimensao_dominante": "validacao_discriminatoria",
+        "perfil_modelo": "economico",
+        "effort": "baixo",
+        "justificativa": "edicao de configuracao"
+      }
+    }
+  },
+  "gates": {
+    "validacao_manual": {
+      "rotulo": "não se aplica",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": null,
+      "executado_em": "11/12/26 16:29",
+      "commit_execucao": "297c15e27da99ef338daff1890bd2d6e826b54dc",
+      "arvore_hash": "a5b615f031dca16b0be087a579ffd48a7c1ea98b",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": "Nao se aplica: so configuracao da revisao de task, sem mudanca no produto. Caminhos conferidos com git ls-files.",
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "dispensado",
+  "validado_em": "11/12/26 16:29",
+  "validacao_motivo": "Nao se aplica: so configuracao da revisao de task, sem mudanca no produto. Caminhos conferidos com git ls-files.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-11--16h29--TASK-CHORE-008--estudo-humano.md",
+  "memoria_operacional": {
+    "resultado": "A revisao de task volta a reconhecer o nucleo da fisica: RNF-1 e as habilidades bevy-ball-physics, bevy-articulated-mechanics e ball-lifecycle-engineer apontam para crates/nucleo_bolas/src/.",
+    "aprendizados": [
+      "Caminho desatualizado em revisao_de_task desliga a salvaguarda em silencio; git ls-files ':(glob)<caminho>' confere"
+    ],
+    "limites_conhecidos": [
+      "physics-test-validator ainda aponta tests/**/*.rs, que nao casa com nada"
+    ]
+  }
+}

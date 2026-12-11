@@ -561,6 +561,7 @@
       "RNF-1": {
         "pacotes": [],
         "arquivos": [
+          "crates/nucleo_bolas/src/**/*.rs",
           "src/physics/**/*.rs"
         ]
       }
@@ -568,15 +569,15 @@
     "habilidades": {
       "bevy-ball-physics": {
         "arquivos": [
-          "src/physics/solver.rs",
-          "src/physics/profile.rs",
-          "src/physics/mod.rs"
+          "crates/nucleo_bolas/src/solver.rs",
+          "crates/nucleo_bolas/src/profile.rs",
+          "crates/nucleo_bolas/src/lib.rs"
         ]
       },
       "bevy-articulated-mechanics": {
         "arquivos": [
-          "src/physics/interactor.rs",
-          "src/physics/kinematics.rs"
+          "crates/nucleo_bolas/src/interactor.rs",
+          "crates/nucleo_bolas/src/kinematic.rs"
         ]
       },
       "bevy-procedural-shaders": {
@@ -599,7 +600,7 @@
       },
       "ball-lifecycle-engineer": {
         "arquivos": [
-          "src/physics/profile.rs",
+          "crates/nucleo_bolas/src/profile.rs",
           "src/physics/ai_calibration.rs",
           "docs/DOC IMPLEMENTADO - SINTEZE/**/*"
         ]
@@ -608,10 +609,10 @@
   },
   "contagens": {
     "_gerado_por_script": true,
-    "tarefas_concluidas": 80,
-    "tarefas_abertas": 16,
+    "tarefas_concluidas": 81,
+    "tarefas_abertas": 15,
     "tarefas_no_ciclo": 0,
-    "tarefas_na_reserva": 16,
+    "tarefas_na_reserva": 15,
     "validacoes_pendentes": 0,
     "requisitos_total": 8,
     "requisitos_implementados": 5,
@@ -619,7 +620,7 @@
     "divida_tecnica_aberta": 0,
     "riscos_aceitos_ativos": 0,
     "riscos_aceitos_vencidos": 0,
-    "tarefas_desde_revisao_geral": 3,
+    "tarefas_desde_revisao_geral": 4,
     "adrs": 9,
     "ferramentas_sem_padrao": 0,
     "campos_nulos_do_contexto": 47,

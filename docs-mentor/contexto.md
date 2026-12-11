@@ -133,7 +133,7 @@ Todos os portoes foram respondidos ou dispensados com motivo.
 - `convencoes.nomes_de_arquivo`: kebab-case
 - `convencoes.onde_ficam_as_adrs`: docs-mentor/decisoes/
 - `revisao_de_task.inventario`: 2 item(s)
-- `revisao_de_task.rnf.RNF-1.arquivos`: 1 item(s)
+- `revisao_de_task.rnf.RNF-1.arquivos`: 2 item(s)
 - `revisao_de_task.habilidades.bevy-ball-physics.arquivos`: 3 item(s)
 - `revisao_de_task.habilidades.bevy-articulated-mechanics.arquivos`: 2 item(s)
 - `revisao_de_task.habilidades.bevy-procedural-shaders.arquivos`: 3 item(s)

@@ -8,7 +8,6 @@
 | ID | Titulo | Fatia | Tipo | Valor | Esforco H/IA | Origem |
 |---|---|---|---|---|---|---|
 | `TASK-CHORE-001` | Controle focado de chute de futebol com corpo físico e contato real | - | CHORE | importante | M/G | titulo-autossuficiente |
-| `TASK-CHORE-008` | Caminhos de habilidades e RNF da revisão de task apontam para crates/nucleo_bolas | - | CHORE | importante | P/P | RG-002-A03 |
 | `TASK-DOC-008` | Documento de aleatoriedade sem a divergência de passo entre app e núcleo já resolvida | - | DOC | importante | P/P | RG-002-A07 |
 | `TASK-DOC-009` | Documento de aleatoriedade aponta semente::misturar como fonte da mistura da semente | - | DOC | importante | P/P | RG-002-A08 |
 | `TASK-DOC-010` | README indica o alvo wasm32 e o Node exigidos pelos gates | - | DOC | desejavel | P/P | RG-002-A09 |
