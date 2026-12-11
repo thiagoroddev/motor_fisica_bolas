@@ -348,7 +348,29 @@ pub fn ler_texto(texto: &str) -> Result<RegistroSorteio, String> {
     if registro.passo.subpassos_por_tick == 0 || !subpasso.is_finite() || subpasso <= 0.0 {
         return Err("registro com passo inválido".to_string());
     }
+    if let Some((campo, valor)) = primeiro_nao_finito(&registro.ambiente) {
+        return Err(format!("registro com ambiente inválido: {campo} não é finito (bits {:016x})", valor.to_bits()));
+    }
     Ok(registro)
+}
+
+/// O primeiro dos 9 valores do ambiente que é NaN ou infinito (RG-002-A01). Os limites do núcleo
+/// usam `clamp`, que deixa NaN passar, e um NaN vira a física inteira em NaN sem aviso.
+fn primeiro_nao_finito(a: &AmbienteGravado) -> Option<(&'static str, f64)> {
+    [
+        ("latitude_deg", a.latitude_deg),
+        ("longitude_deg", a.longitude_deg),
+        ("altitude_m", a.altitude_m),
+        ("temperatura_c", a.temperatura_c),
+        ("pressao_sup_hpa", a.pressao_sup_hpa),
+        ("umidade_pct", a.umidade_pct),
+        ("pm2_5_ug_m3", a.pm2_5_ug_m3),
+        ("pm10_ug_m3", a.pm10_ug_m3),
+        ("poeira_ug_m3", a.poeira_ug_m3),
+    ]
+    .into_iter()
+    .find(|(_, v)| !v.0.is_finite())
+    .map(|(campo, v)| (campo, v.0))
 }
 
 /// O resultado da reprodução de um globo comparado ao gravado.
@@ -465,6 +487,34 @@ mod tests {
         valor = serde_json::to_value(registro()).expect("serializa");
         valor["ambiente"]["temperatura_c"]["bits"] = "zz".into();
         assert!(ler_texto(&valor.to_string()).is_err(), "bits inválidos");
+    }
+
+    /// RG-002-A01: NaN e infinitos no ambiente envenenariam a física (o `clamp` do núcleo deixa NaN
+    /// passar). Cada um dos 9 campos, com cada valor não finito, é recusado e nomeado na mensagem.
+    #[test]
+    fn leitura_recusa_ambiente_nao_finito() {
+        let valido = serde_json::to_value(registro()).expect("serializa");
+        let campos = [
+            "latitude_deg",
+            "longitude_deg",
+            "altitude_m",
+            "temperatura_c",
+            "pressao_sup_hpa",
+            "umidade_pct",
+            "pm2_5_ug_m3",
+            "pm10_ug_m3",
+            "poeira_ug_m3",
+        ];
+        for campo in campos {
+            for nao_finito in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+                let bits = format!("{:016x}", nao_finito.to_bits());
+                let mut valor = valido.clone();
+                valor["ambiente"][campo]["bits"] = bits.clone().into();
+                let erro = ler_texto(&valor.to_string()).expect_err(&format!("{campo} = {nao_finito} deveria ser recusado"));
+                assert!(erro.contains(campo) && erro.contains(&bits), "{campo} = {nao_finito}: {erro}");
+            }
+        }
+        assert!(ler_texto(&valido.to_string()).is_ok(), "o registro de base é válido");
     }
 
     #[test]

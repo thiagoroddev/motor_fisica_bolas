@@ -1,0 +1,302 @@
+{
+  "id": "TASK-BG-011",
+  "revisao_incremental_requerida": false,
+  "tipo": "BG",
+  "titulo": "Registro do --reproduzir recusa ambiente NaN ou infinito",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": "compacto",
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "P"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "RG-002-A01",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "10/12/26 19:57",
+  "iniciada_em": "10/12/26 20:16",
+  "commit_base": "df114eff899fd9de5719ab303d2bc9a8b8212a6b",
+  "concluida_em": "10/12/26 21:26",
+  "plano": {
+    "muda": [
+      "src/sorteio/registro.rs - ler_texto recusa registro cujo ambiente tenha algum dos 9 valores NaN ou infinito, com mensagem que nomeia o campo; teste novo cobre NaN, +inf e -inf em cada campo"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Registro com qualquer um dos 9 valores do ambiente NaN, +inf ou -inf e recusado na leitura, e a mensagem nomeia o campo",
+        "teste": "src/sorteio/registro.rs > leitura_recusa_ambiente_nao_finito"
+      },
+      {
+        "texto": "Registro valido continua lido bit a bit, inclusive zero negativo e subnormal",
+        "teste": "src/sorteio/registro.rs > ida_e_volta_preserva_os_bits"
+      },
+      {
+        "texto": "--reproduzir com o registro recusado encerra com a mensagem e codigo 2, sem abrir a janela (caminho ja existente em abrir_reproducao)",
+        "teste": "nao se aplica: caminho de saida ja existente; conferido no roteiro manual"
+      },
+      {
+        "texto": "Suite, tipos e lint verdes",
+        "teste": "gates testes, tipos e lint"
+      }
+    ],
+    "pedido_original": "agora resolva cada um dos pontos um uma tarefa pra cada, eu vou decidir cada coisa no planejamento individual de cada / começe, inicie a primeira",
+    "solucao_sugerida": "Da RG-002-A01: recusar em ler_texto qualquer valor do ambiente que nao seja finito; opcional, tratar NaN em calcular_parametros_ambientais no nucleo",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Validar na fronteira de entrada (parse, don't validate): o leitor do arquivo recusa o que nao e valido, e o resto do app so recebe registro bom",
+        "pegaria_o_caso": "Sim: o unico caminho de NaN para a fisica hoje e o arquivo lido pelo --reproduzir; Open-Meteo chega por JSON, que nao representa NaN",
+        "custo": "Uma funcao e um teste em registro.rs"
+      },
+      {
+        "pratica": "Saneamento defensivo no nucleo: calcular_parametros_ambientais troca valor nao finito por padrao (ou o tipo AmbienteLocal passa a ser construido so por um construtor validado)",
+        "pegaria_o_caso": "Sim, mas troca em silencio: a reproducao rodaria com outro ambiente e terminaria em 'diverge', escondendo a causa. O construtor validado e o mais forte, porem muda a API publica do nucleo usada pelo app, testes e referencia",
+        "custo": "Mexe no nucleo (gate determinismo, ~100 s) e em todos os pontos que montam AmbienteLocal; maior que o problema"
+      }
+    ],
+    "problema_canonico": "Validacao de entrada na fronteira (input validation / 'parse, don't validate'); NaN poisoning em aritmetica IEEE 754",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar para o escopo: a validacao na fronteira resolve o caso real. A defesa no nucleo so faria sentido quando a web (E9) receber registros de terceiros; ai o lugar certo e o leitor de registro da web, nao um saneamento silencioso na fisica",
+      "o_que_preocupa": "So valida finitude, nao plausibilidade: um registro editado com 500 graus continua aceito e o nucleo limita o valor. Isso e intencional (reproduzir exatamente o que foi gravado) e fica registrado",
+      "o_que_existe_pronto_80_porcento": "f64::is_finite da std; serde nao tem atributo pronto para recusar NaN em tipo customizado. Nenhuma lib justificaria dependencia nova"
+    },
+    "impacto": "Somente a leitura do registro no app (src/sorteio/registro.rs). Gravacao, formato do arquivo, nucleo e fisica nao mudam",
+    "riscos": [
+      "Registro antigo valido ser recusado: nao ocorre, o app nunca grava ambiente nao finito (Open-Meteo e reserva so produzem numeros JSON finitos)"
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram que o --reproduzir recuse ambiente NaN ou infinito; proponho uma checagem de finitude dos 9 campos em ler_texto, ao lado da checagem de passo que ja existe, mais um teste. E do tamanho do pedido porque nao cria tipo, modulo nem dependencia e nao toca o nucleo",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": null,
+      "roteiro": null,
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null,
+    "decisoes_aplicaveis": [
+      {
+        "id": "DIR-ADR-008-01",
+        "como": "Cumprida: a leitura de arquivo e a validacao ficam no app; o nucleo nao e tocado"
+      },
+      {
+        "id": "DIR-ADR-008-02",
+        "como": "Nao se aplica: nenhuma transcendental envolvida"
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        "registro::ler_texto e sua mensagem de passo invalido (mesmo padrao de recusa)",
+        "AmbienteGravado com os 9 campos nomeados",
+        "abrir_reproducao em src/sorteio/mod.rs, que ja encerra com a mensagem e codigo 2",
+        "docs-mentor/padroes-de-stack/rust.md (lint so no codigo de producao, testes deterministicos)"
+      ],
+      "novos": [
+        "Funcao privada em registro.rs que devolve o primeiro campo nao finito do ambiente: fica junto do leitor, unico usuario"
+      ]
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "planejamento individual obrigatorio",
+          "origem": ".mentor/skills"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "test-design",
+          "motivo": "teste discriminatorio: deve falhar hoje e passar depois, cobrindo NaN e infinitos em cada campo",
+          "origem": ".mentor/skills"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "P",
+        "complexidade": "Baixa",
+        "dimensao_dominante": "validacao_discriminatoria",
+        "perfil_modelo": "economico",
+        "effort": "baixo",
+        "justificativa": "causa e solucao demonstradas na RG-002"
+      },
+      "execucao": {
+        "tamanho": "P",
+        "complexidade": "Baixa",
+        "dimensao_dominante": "validacao_discriminatoria",
+        "perfil_modelo": "economico",
+        "effort": "baixo",
+        "justificativa": "um arquivo; o cuidado e o teste cobrir os 9 campos e os tres valores nao finitos"
+      }
+    }
+  },
+  "gates": {
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": "10/12/26 20:23",
+      "comando": "cargo test --workspace",
+      "codigo_saida": 0,
+      "saida": "running 117 tests\ntest ambiente::tests::fatores_cor_e_atrito_respeitam_limites_seguros ... ok\ntest ambiente::tests::modo_isa_preserva_padrao_exato_do_motor ... ok\n... [291 linhas omitidas] ...\n    Finished `test` profile [optimized + debuginfo] target(s) in 29.01s\n     Running unittests src/lib.rs (target/debug/deps/nucleo_bolas-8de034932783a422)\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-1eb611a2da93fa47)",
+      "executado_em": "10/12/26 20:25",
+      "commit_execucao": "df114eff899fd9de5719ab303d2bc9a8b8212a6b",
+      "arvore_hash": "138179e50770f569f6c2ccdf2533e4ea7c714363",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-011-testes-1796945131599.log",
+      "chave_cache": "41fba957fbee11c0dbe868b13783385d09b566d6128737679da5bc8fc678c860",
+      "digest_insumos": "138179e50770f569f6c2ccdf2533e4ea7c714363",
+      "vermelho_dispensado": null
+    },
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check --workspace && cargo check -p nucleo_bolas --target wasm32-unknown-unknown",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 13.67s\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.35s",
+      "executado_em": "10/12/26 20:23",
+      "commit_execucao": "df114eff899fd9de5719ab303d2bc9a8b8212a6b",
+      "arvore_hash": "138179e50770f569f6c2ccdf2533e4ea7c714363",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-011-tipos-1796945036940.log",
+      "chave_cache": "1399494abd38c4d6a71b017acaeb7e3fd5b15f562f72ecf2fe080d1bb75d0c37",
+      "digest_insumos": "138179e50770f569f6c2ccdf2533e4ea7c714363",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy --workspace -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 1.82s",
+      "executado_em": "10/12/26 20:24",
+      "commit_execucao": "df114eff899fd9de5719ab303d2bc9a8b8212a6b",
+      "arvore_hash": "138179e50770f569f6c2ccdf2533e4ea7c714363",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-011-lint-1796945040156.log",
+      "chave_cache": "3c5e962904419e9dd535e5ad713fcf6c0094452344734994f891167bafa79e04",
+      "digest_insumos": "138179e50770f569f6c2ccdf2533e4ea7c714363",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build --workspace",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 39.36s",
+      "executado_em": "10/12/26 20:26",
+      "commit_execucao": "df114eff899fd9de5719ab303d2bc9a8b8212a6b",
+      "arvore_hash": "138179e50770f569f6c2ccdf2533e4ea7c714363",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-011-build-1796945172749.log",
+      "chave_cache": "c9b676ef3fee2750b9d7ff520ffac66fddfc0881f532d25eb6afbada635c9e80",
+      "digest_insumos": "138179e50770f569f6c2ccdf2533e4ea7c714363",
+      "vermelho_dispensado": null
+    },
+    "determinismo": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "node ferramentas/determinismo/comparar_alvos.mjs",
+      "codigo_saida": 0,
+      "saida": "determinismo: digests no nativo...\ndeterminismo: compilando para wasm32-unknown-unknown...\ndeterminismo: 10 sorteios no wasm32, 6 por vez (cerca de 30 s cada)...\n... [11 linhas omitidas] ...\n9     Manaus      10       89991b8b6dcff6c6  89991b8b6dcff6c6  89991b8b6dcff6c6  ok\n\ndeterminismo: 10 casos iguais na referência, no nativo e no wasm32 [99 s]",
+      "executado_em": "10/12/26 20:27",
+      "commit_execucao": "df114eff899fd9de5719ab303d2bc9a8b8212a6b",
+      "arvore_hash": "138179e50770f569f6c2ccdf2533e4ea7c714363",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-011-determinismo-1796945273087.log",
+      "chave_cache": "d16530dd682a3810ff133297313cf9c59d89e979226a20077eaf8d1798a888db",
+      "digest_insumos": "138179e50770f569f6c2ccdf2533e4ea7c714363",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "não se aplica",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": null,
+      "executado_em": "10/12/26 21:26",
+      "commit_execucao": "36518342194a9cdf0138f18a657eb69e9c84413d",
+      "arvore_hash": "138179e50770f569f6c2ccdf2533e4ea7c714363",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": "Prototipo pessoal; dispensada pelo mantenedor no Portao 2. Recusa conferida por execucao: --reproduzir com temperatura_c em NaN imprimiu a mensagem e saiu com codigo 2 sem abrir a janela; o mantenedor abriu a reproducao do registro valido.",
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [
+    {
+      "classe": 4,
+      "descricao": "Na validacao manual, o sorteio aberto com --iniciar largou no primeiro tick sem esperar o clima (registro com leitura.origem Carregando e inicio_no_tick 0). Causa: run() em src/sorteio/mod.rs chama iniciar_todos_globos() na montagem do estado, quando clima_pronto ainda vale true (valor inicial de sem_globos); so o primeiro quadro o sincroniza com a localidade. O Espaco respeita a espera de ate 5 s (ESPERA_MAXIMA_DO_CLIMA_S, TASK-RF-049); o --iniciar nao. Anterior a esta tarefa, fora do escopo dela.",
+      "destino": "tarefa",
+      "ref": "TASK-BG-013"
+    }
+  ],
+  "validacao": "dispensado",
+  "validado_em": "10/12/26 21:26",
+  "validacao_motivo": "Prototipo pessoal; dispensada pelo mantenedor no Portao 2. Recusa conferida por execucao: --reproduzir com temperatura_c em NaN imprimiu a mensagem e saiu com codigo 2 sem abrir a janela; o mantenedor abriu a reproducao do registro valido.",
+  "tarefas_geradas": [
+    "TASK-BG-013"
+  ],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-10--21h26--TASK-BG-011--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "10/12/26 20:28",
+    "commit_base": "df114eff899fd9de5719ab303d2bc9a8b8212a6b",
+    "digest_do_codigo": "34b0b4740668018f1090d9a9e618eda5c9064799b02cf79b39cf876d10eebd9a",
+    "duracao_ms": 42,
+    "linhas_adicionadas": 50,
+    "arquivos": [
+      "src/sorteio/registro.rs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:port-oop-to-bevy-ecs",
+      "habilidade:test-design",
+      "padrao:rust",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "src/sorteio/registro.rs, linhas 351-375 (primeiro_nao_finito e a recusa em ler_texto) e 492-519 (teste leitura_recusa_ambiente_nao_finito), contra test-design, padroes rust e port-oop-to-bevy-ecs. Reuso: segue o padrao da recusa do passo no mesmo leitor; nenhuma funcao existente checava finitude do ambiente. Responsabilidade unica: a funcao so encontra o campo; a mensagem fica no leitor. Bordas: NaN, +inf e -inf nos 9 campos cobertos (27 casos); zero negativo e subnormal continuam aceitos (is_finite verdadeiro), cobertos por ida_e_volta_preserva_os_bits. Teste discriminatorio: falhou antes da correcao (gate vermelho registrado) e passa depois. Sem dado pessoal, sem log novo. Nao conferido: lint so nas linhas novas, porque contexto.revisao_de_task.lint_json nao esta declarado; o clippy do gate cobre o arquivo inteiro. O inventario de reuso do pacote nao lista crates/nucleo_bolas (mesma causa da TASK-CHORE-008), mas a mudanca nao toca o nucleo.",
+    "achados": []
+  },
+  "memoria_operacional": {
+    "resultado": "registro::ler_texto recusa ambiente com NaN ou infinito em qualquer dos 9 campos, nomeando o campo e os bits; o --reproduzir encerra com codigo 2 sem abrir a janela",
+    "aprendizados": [
+      "f64::clamp propaga NaN: limites com clamp no nucleo nao protegem contra NaN; validar finitude na fronteira de entrada",
+      "task gates roda os 5 gates declarados, inclusive determinismo (~100 s), mesmo sem mudanca no nucleo"
+    ],
+    "limites_conhecidos": [
+      "So finitude e validada; valor implausivel mas finito continua aceito de proposito, e o nucleo limita",
+      "O nucleo continua sem defesa propria contra NaN; um leitor de registro futuro (web, E9) precisa repetir a checagem"
+    ]
+  }
+}
