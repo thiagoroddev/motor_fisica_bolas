@@ -46,7 +46,8 @@ põem e tiram globos, `F1` a `F4` trocam a câmera, `L` escolhe o local.
 
 Algumas flags de conferência sem operador (lista parcial; todas são lidas em `run()` de `src/sorteio/mod.rs`): `--captura <arquivo.png>
 [segundos]` salva uma tela e fecha, `--foco <1|2|3> [distância]` escolhe o enquadramento,
-`--iniciar` dispara o sorteio sozinho, `--colisores` liga os wireframes dos colisores,
+`--iniciar` dispara o sorteio sozinho, esperando o clima como o `Espaço` (até 5 s, depois o
+clima salvo da cidade), `--colisores` liga os wireframes dos colisores,
 `--globos <n>` fixa a quantidade de globos, e `--semente <n>` fixa a sequência de sementes, só para
 depuração: não repete o sorteio, porque cidade e clima continuam variando.
 

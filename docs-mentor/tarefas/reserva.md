@@ -7,7 +7,6 @@
 
 | ID | Titulo | Fatia | Tipo | Valor | Esforco H/IA | Origem |
 |---|---|---|---|---|---|---|
-| `TASK-BG-013` | Sorteio com --iniciar espera o clima como o Espaço (até 5 s, depois o clima salvo) em vez de largar no primeiro tick | - | BG | importante | P/P | titulo-autossuficiente |
 | `TASK-CHORE-001` | Controle focado de chute de futebol com corpo físico e contato real | - | CHORE | importante | M/G | titulo-autossuficiente |
 | `TASK-CHORE-008` | Caminhos de habilidades e RNF da revisão de task apontam para crates/nucleo_bolas | - | CHORE | importante | P/P | RG-002-A03 |
 | `TASK-DOC-008` | Documento de aleatoriedade sem a divergência de passo entre app e núcleo já resolvida | - | DOC | importante | P/P | RG-002-A07 |

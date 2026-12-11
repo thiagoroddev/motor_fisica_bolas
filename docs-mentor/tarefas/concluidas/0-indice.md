@@ -4,10 +4,11 @@
 
 Historico completo por mes: [2026-12](./0-indice-2026-12.md) · [2026-11](./0-indice-2026-11.md) · [2026-10](./0-indice-2026-10.md)
 
-As 81 mais recentes, da mais nova para a mais antiga.
+As 82 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
+| 10/12/26 23:07 | [`TASK-BG-013`](./2026-12-10--23h07--TASK-BG-013--estudo-humano.md) | BG | Sorteio com --iniciar espera o clima como o Espaço (até 5 s, depois o clima salvo) em vez de largar no primeiro tick | - | concluida | dispensado |
 | 10/12/26 22:08 | [`TASK-BG-012`](./2026-12-10--22h08--TASK-BG-012--estudo-humano.md) | BG | Arsenal da biomecânica deixa de gravar o estado de uso no arquivo versionado de assets | - | concluida | dispensado |
 | 10/12/26 21:26 | [`TASK-BG-011`](./2026-12-10--21h26--TASK-BG-011--estudo-humano.md) | BG | Registro do --reproduzir recusa ambiente NaN ou infinito | - | concluida | dispensado |
 | 10/12/26 18:38 | [`TASK-TEST-002`](./2026-12-10--18h38--TASK-TEST-002--estudo-humano.md) | TEST | F5 do E1: prova de determinismo entre x86_64 e wasm32 e gate determinismo | - | concluida | nao_requer |

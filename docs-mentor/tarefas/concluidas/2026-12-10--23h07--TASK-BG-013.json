@@ -1,0 +1,298 @@
+{
+  "id": "TASK-BG-013",
+  "revisao_incremental_requerida": false,
+  "tipo": "BG",
+  "titulo": "Sorteio com --iniciar espera o clima como o Espaço (até 5 s, depois o clima salvo) em vez de largar no primeiro tick",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": "compacto",
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "P"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "10/12/26 21:23",
+  "iniciada_em": "10/12/26 22:30",
+  "commit_base": "1607083fed6b60830b7ed2e4a14377940b0f4320",
+  "concluida_em": "10/12/26 23:07",
+  "plano": {
+    "muda": [
+      "src/sorteio/mod.rs - funcao nova largada_automatica(estado, &localidade): copia localidade.clima_pronto() para o estado e chama iniciar_todos_globos; run() usa ela no --iniciar em vez de chamar iniciar_todos_globos direto",
+      "src/sorteio/mod.rs (testes) - teste iniciar_espera_o_clima_como_o_espaco: com a consulta em andamento, a largada automatica fica pendente e solta pelo limite de 5 s; com o clima pronto, solta na hora",
+      "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Modos/Globo de sorteio.md - a frase do --iniciar diz que ele espera o clima como o Espaco (ate 5 s, depois o clima salvo)"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Com --iniciar e o clima ainda sendo consultado, o globo nao larga: fica aguardando o clima, como no Espaco",
+        "teste": "src/sorteio/mod.rs > iniciar_espera_o_clima_como_o_espaco"
+      },
+      {
+        "texto": "Se o clima nao chegar em 5 s, a largada sai com o clima salvo da cidade",
+        "teste": "src/sorteio/mod.rs > iniciar_espera_o_clima_como_o_espaco"
+      },
+      {
+        "texto": "Com o clima ja pronto (ou na reproducao), --iniciar larga na hora, como antes",
+        "teste": "src/sorteio/mod.rs > iniciar_espera_o_clima_como_o_espaco"
+      },
+      {
+        "texto": "Espaco, reproducao e os testes existentes da espera nao mudam",
+        "teste": "gate testes (espaco_espera_o_clima_ou_o_limite, clima_que_chega_depois_do_espaco_nao_cancela_o_sorteio, testes da reproducao)"
+      }
+    ],
+    "pedido_original": "o primeiro comando que rodei, que tinha --iniciar, o jogo iniciou sozinho imediatamente [...] os dados reais so foram obtidos quando o sorteio estava terminando, ele iniciou com 'consultando' / Sim, abra a tarefa / puxe a proxima",
+    "solucao_sugerida": "Do diagnostico: ajustar clima_pronto a localidade antes do --iniciar, para passar pela mesma espera de ate 5 s do Espaco",
+    "alternativas_profissionais": [
+      {
+        "pratica": "A (recomendada) Funcao largada_automatica em mod.rs que sincroniza clima_pronto com a localidade e pede o inicio; run() a chama",
+        "pegaria_o_caso": "Sim: o --iniciar passa por pedir_inicio com o clima real, entra em inicio_pendente e o primeiro quadro solta pela espera existente (avancar_espera_do_clima)",
+        "custo": "Uma funcao de 3 linhas e um teste; testavel sem a janela do Bevy"
+      },
+      {
+        "pratica": "B Uma linha solta em run() (estado_inicial.clima_pronto = localidade_inicial.clima_pronto())",
+        "pegaria_o_caso": "Sim",
+        "custo": "Menor, mas run() monta o App e nao tem teste; a regressao voltaria sem aviso"
+      },
+      {
+        "pratica": "C clima_pronto comeca false em sem_globos",
+        "pegaria_o_caso": "Sim no app",
+        "custo": "Muda o estado padrao para todos: testes que montam EstadoSorteio sem localidade e apertam Espaco passariam a esperar o clima; muitos testes a ajustar sem ganho"
+      }
+    ],
+    "problema_canonico": "Inicializacao fora de ordem: estado derivado (clima_pronto) lido antes da primeira sincronizacao com a fonte (localidade)",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada",
+      "o_que_preocupa": "--captura <png> [segundos] junto com --iniciar: a captura conta tempo desde a abertura; agora a largada pode atrasar ate 5 s, e uma captura curta pode sair antes do sorteio comecar. So o relatorio de 01/12 usa essa combinacao, como conferencia visual pontual",
+      "o_que_existe_pronto_80_porcento": "Toda a espera: pedir_inicio, inicio_pendente, avancar_espera_do_clima, desistir_da_consulta (TASK-RF-049)"
+    },
+    "impacto": "Abertura do modo sorteio com --iniciar. Espaco, reproducao e registro nao mudam; o registro de um sorteio com --iniciar passa a gravar o clima real (ou a origem da reserva) em vez de Carregando",
+    "riscos": [
+      "--captura curta com --iniciar pode fotografar antes da largada (ate 5 s de atraso)"
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram que o --iniciar espere o clima como o Espaco; proponho uma funcao de 3 linhas que reusa a espera existente e um teste, do tamanho do defeito",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": null,
+      "roteiro": "teste novo em vermelho antes da correcao, verde depois; roteiro manual com cargo run --sorteio --iniciar",
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null,
+    "decisoes_aplicaveis": [
+      {
+        "id": "DIR-ADR-008-01",
+        "como": "Nao se aplica: o nucleo nao e tocado, a mudanca e no app (src/sorteio)"
+      },
+      {
+        "id": "DIR-ADR-009-02",
+        "como": "A ficha do modo Globo de sorteio e atualizada junto (frase do --iniciar)"
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        "pedir_inicio, inicio_pendente e avancar_espera_do_clima (TASK-RF-049)",
+        "EstadoLocalidadeSorteio::clima_pronto",
+        "iniciar_com_cidade_br_aleatoria nos testes (comeca em Carregando)"
+      ],
+      "novos": [
+        "largada_automatica: existe para o caminho do --iniciar ter teste, ja que run() monta o App"
+      ]
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "planejamento individual obrigatorio",
+          "origem": ".mentor/skills"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "test-design",
+          "motivo": "teste em vermelho antes da correcao",
+          "origem": ".mentor/skills"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "P",
+        "complexidade": "Baixa",
+        "dimensao_dominante": "acoplamento",
+        "perfil_modelo": "economico",
+        "effort": "baixo",
+        "justificativa": "causa demonstrada; so conferir quem depende do --iniciar"
+      },
+      "execucao": {
+        "tamanho": "P",
+        "complexidade": "Baixa",
+        "dimensao_dominante": "validacao_discriminatoria",
+        "perfil_modelo": "economico",
+        "effort": "baixo",
+        "justificativa": "teste sem janela cobre a regra"
+      }
+    }
+  },
+  "gates": {
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test --workspace",
+      "codigo_saida": 0,
+      "saida": "running 117 tests\ntest ambiente::tests::fatores_cor_e_atrito_respeitam_limites_seguros ... ok\ntest ambiente::tests::gravidade_e_ar_umido_conferem_com_referencias_geodesicas ... ok\n... [292 linhas omitidas] ...\n    Finished `test` profile [optimized + debuginfo] target(s) in 24.35s\n     Running unittests src/lib.rs (target/debug/deps/nucleo_bolas-8de034932783a422)\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-1eb611a2da93fa47)",
+      "executado_em": "10/12/26 22:46",
+      "commit_execucao": "1607083fed6b60830b7ed2e4a14377940b0f4320",
+      "arvore_hash": "1b653f7b73bc931114dca936f3f098f5bce0ab19",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-013-testes-1796953595138.log",
+      "chave_cache": "fd483cabc88d9c490bc55821ce2d8fd7a5040557a7277fd39581f36656e77803",
+      "digest_insumos": "1b653f7b73bc931114dca936f3f098f5bce0ab19",
+      "vermelho_dispensado": null
+    },
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check --workspace && cargo check -p nucleo_bolas --target wasm32-unknown-unknown",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 15.42s\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.67s",
+      "executado_em": "10/12/26 22:44",
+      "commit_execucao": "1607083fed6b60830b7ed2e4a14377940b0f4320",
+      "arvore_hash": "1b653f7b73bc931114dca936f3f098f5bce0ab19",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-013-tipos-1796953496828.log",
+      "chave_cache": "ba790a0b93b47b36fff56e93ba9a44f6e9b8cffa6230be6f0ec560a936a4338f",
+      "digest_insumos": "1b653f7b73bc931114dca936f3f098f5bce0ab19",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy --workspace -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 5.59s",
+      "executado_em": "10/12/26 22:45",
+      "commit_execucao": "1607083fed6b60830b7ed2e4a14377940b0f4320",
+      "arvore_hash": "1b653f7b73bc931114dca936f3f098f5bce0ab19",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-013-lint-1796953503914.log",
+      "chave_cache": "bc0d365316779dbf7d21e291667c72fcadfa2df8edbd0fce97c7be583e00c653",
+      "digest_insumos": "1b653f7b73bc931114dca936f3f098f5bce0ab19",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build --workspace",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 26.44s",
+      "executado_em": "10/12/26 22:47",
+      "commit_execucao": "1607083fed6b60830b7ed2e4a14377940b0f4320",
+      "arvore_hash": "1b653f7b73bc931114dca936f3f098f5bce0ab19",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-013-build-1796953623343.log",
+      "chave_cache": "ffaa0f113e1169a5c5064809df21b779653590b47c8ef4d93f55cc633aae7c38",
+      "digest_insumos": "1b653f7b73bc931114dca936f3f098f5bce0ab19",
+      "vermelho_dispensado": null
+    },
+    "determinismo": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "node ferramentas/determinismo/comparar_alvos.mjs",
+      "codigo_saida": 0,
+      "saida": "determinismo: digests no nativo...\ndeterminismo: compilando para wasm32-unknown-unknown...\ndeterminismo: 10 sorteios no wasm32, 6 por vez (cerca de 30 s cada)...\n... [11 linhas omitidas] ...\n9     Manaus      10       89991b8b6dcff6c6  89991b8b6dcff6c6  89991b8b6dcff6c6  ok\n\ndeterminismo: 10 casos iguais na referência, no nativo e no wasm32 [104 s]",
+      "executado_em": "10/12/26 22:48",
+      "commit_execucao": "1607083fed6b60830b7ed2e4a14377940b0f4320",
+      "arvore_hash": "1b653f7b73bc931114dca936f3f098f5bce0ab19",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-013-determinismo-1796953728369.log",
+      "chave_cache": "fbf43d276c26fe075d485d5552088adb134778f62d30ac30305f61b74c7e0788",
+      "digest_insumos": "1b653f7b73bc931114dca936f3f098f5bce0ab19",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "não se aplica",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": null,
+      "executado_em": "10/12/26 23:07",
+      "commit_execucao": "1607083fed6b60830b7ed2e4a14377940b0f4320",
+      "arvore_hash": "1b653f7b73bc931114dca936f3f098f5bce0ab19",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": "Prototipo pessoal; dispensada pelo mantenedor no Portao 2. Regra coberta pelo teste iniciar_espera_o_clima_como_o_espaco, vermelho antes da correcao e verde depois.",
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "dispensado",
+  "validado_em": "10/12/26 23:07",
+  "validacao_motivo": "Prototipo pessoal; dispensada pelo mantenedor no Portao 2. Regra coberta pelo teste iniciar_espera_o_clima_como_o_espaco, vermelho antes da correcao e verde depois.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-10--23h07--TASK-BG-013--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "10/12/26 22:49",
+    "commit_base": "1607083fed6b60830b7ed2e4a14377940b0f4320",
+    "digest_do_codigo": "96627b59dcae00b056101b0ed6e58450c1e8086df83005fb980747353252e8d4",
+    "duracao_ms": 88,
+    "linhas_adicionadas": 42,
+    "arquivos": [
+      "src/sorteio/mod.rs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:port-oop-to-bevy-ecs",
+      "habilidade:test-design",
+      "padrao:rust",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "src/sorteio/mod.rs: largada_automatica, a chamada em run() e o teste iniciar_espera_o_clima_como_o_espaco. Conferido o caminho depois da largada: no primeiro quadro, sincronizar_localidade recopia clima_pronto e avancar_espera_do_clima solta os pendentes; quando o clima chega, sincronizar_ambiente_local remonta os globos em Loading que ainda nao iniciaram, e inicio_pendente continua valendo (mesmo caminho do Espaco). Reproducao: clima_pronto da localidade e verdadeiro, e pedir_inicio mantem a regra de ignorar a largada com a regra desligada. O teste nao depende da rede: a origem so sai de Carregando em drenar_clima, que o teste nao chama. Sem dado pessoal, sem log novo. Nao conferido: lint so nas linhas novas (lint_json nao declarado); o clippy do gate cobre o arquivo.",
+    "achados": []
+  },
+  "memoria_operacional": {
+    "resultado": "O --iniciar do sorteio espera o clima como o Espaco (ate 5 s, depois o clima salvo); antes largava no primeiro tick com o clima de reserva e gravava a leitura como Carregando.",
+    "aprendizados": [
+      "clima_pronto do EstadoSorteio comeca true e so reflete a localidade depois do primeiro quadro; quem pede largada antes disso precisa copia-lo da localidade (largada_automatica)"
+    ],
+    "limites_conhecidos": [
+      "--captura com poucos segundos junto com --iniciar pode fotografar antes da largada",
+      "As flags de desenvolvimento estao no mesmo binario que iria ao publico"
+    ]
+  }
+}

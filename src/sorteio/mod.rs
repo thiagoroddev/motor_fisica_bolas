@@ -1410,7 +1410,7 @@ pub fn run() {
     estado_inicial.ocultar_toda_ui = sem_hud;
     estado_inicial.mostrar_info = mostrar_info;
     if iniciar_auto {
-        estado_inicial.iniciar_todos_globos();
+        largada_automatica(&mut estado_inicial, &localidade_inicial);
     }
     let mut app = App::new();
     app.insert_resource(localidade_inicial);
@@ -2685,6 +2685,14 @@ fn interagir_botao_musica_topo(
     }
 }
 
+/// A largada do `--iniciar`, pedida na abertura, antes do primeiro quadro ter sincronizado o clima.
+/// Copia o `clima_pronto` da localidade para a largada passar pela mesma espera do Espaço: até o
+/// clima chegar, ou até `ESPERA_MAXIMA_DO_CLIMA_S`, e então com o clima salvo (TASK-BG-013).
+fn largada_automatica(estado: &mut EstadoSorteio, localidade: &localidade::EstadoLocalidadeSorteio) {
+    estado.clima_pronto = localidade.clima_pronto();
+    estado.iniciar_todos_globos();
+}
+
 /// Aplica ao sorteio o que mudou na localidade, nunca no meio de um sorteio, e solta os globos que
 /// esperavam o clima.
 fn sincronizar_localidade(estado: &mut EstadoSorteio, localidade: &mut localidade::EstadoLocalidadeSorteio, dt: f64) {
@@ -3035,6 +3043,39 @@ mod tests {
         assert!(!nao_chega.avancar_espera_do_clima(4.9));
         assert!(nao_chega.avancar_espera_do_clima(0.2), "passou do limite: desiste e solta com o clima salvo");
         assert!(iniciado(&nao_chega));
+    }
+
+    /// O `--iniciar` pede a largada antes do primeiro quadro: precisa esperar o clima como o Espaço
+    /// (TASK-BG-013), e não largar com o clima de reserva.
+    #[test]
+    fn iniciar_espera_o_clima_como_o_espaco() {
+        let iniciado = |e: &EstadoSorteio| e.globo_principal().ciclo.as_ref().is_some_and(|c| c.iniciado());
+        let montar = |localidade: &localidade::EstadoLocalidadeSorteio| {
+            EstadoSorteio::novo(
+                Some(7),
+                1,
+                localidade.localidade.clone(),
+                localidade.ambiente,
+                ModoFisicaAmbiental::default(),
+            )
+        };
+
+        let consultando = localidade::EstadoLocalidadeSorteio::iniciar_com_cidade_br_aleatoria();
+        assert!(!consultando.clima_pronto(), "a abertura começa consultando o clima");
+        let mut estado = montar(&consultando);
+        largada_automatica(&mut estado, &consultando);
+        assert!(!iniciado(&estado) && estado.aguardando_clima(), "não larga com o clima de reserva");
+        assert!(!estado.avancar_espera_do_clima(4.9));
+        assert!(!iniciado(&estado));
+        assert!(estado.avancar_espera_do_clima(0.2), "passou do limite: sai com o clima salvo");
+        assert!(iniciado(&estado));
+
+        let mut pronto = localidade::EstadoLocalidadeSorteio::iniciar_com_cidade_br_aleatoria();
+        pronto.desistir_da_consulta();
+        assert!(pronto.clima_pronto());
+        let mut estado = montar(&pronto);
+        largada_automatica(&mut estado, &pronto);
+        assert!(iniciado(&estado) && !estado.aguardando_clima(), "com o clima pronto, larga na hora");
     }
 
     #[test]
