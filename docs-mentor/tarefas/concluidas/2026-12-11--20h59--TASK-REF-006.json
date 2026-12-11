@@ -1,0 +1,214 @@
+{
+  "id": "TASK-REF-006",
+  "revisao_incremental_requerida": false,
+  "tipo": "REF",
+  "titulo": "Comentários de documentação no item certo em sorteio.rs, globe.rs e sorteio/mod.rs",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": "compacto",
+  "valor": "desejavel",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "P"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "RG-002-A04",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "10/12/26 19:58",
+  "iniciada_em": "11/12/26 16:55",
+  "commit_base": "f73ce23ab48647a33f0fcd7ca565187234296689",
+  "concluida_em": "11/12/26 20:59",
+  "plano": {
+    "muda": [
+      "crates/nucleo_bolas/src/sorteio.rs - a linha 'O inicio ja foi pedido (tecla ou modo automatico)...' sai de sorteada_ha_pelo_menos e vai para iniciado(), que hoje nao tem doc",
+      "crates/nucleo_bolas/src/globe.rs - 'Geometria do globo lida do JSON embutido no binario.' sai de cima de SENSOR_SUPORTE_ACIMA_DO_TRILHO_M e vai para carregar_config(), que hoje nao tem doc",
+      "crates/nucleo_bolas/src/globe.rs - 'Face de cima da bandeja no ponto x...' sai de y_do_trilho e vai para y_da_bandeja, que hoje nao tem doc",
+      "src/sorteio/mod.rs - linhas_da_reproducao perde a primeira linha concorrente ('Linha do cartao [I] no modo Reproduzir.') e fica com a que descreve o retorno"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Cada um dos quatro textos fica no item que ele descreve, e nenhum item perde doc",
+        "teste": "nao se aplica: conferencia do diff, que so move linhas de comentario"
+      },
+      {
+        "texto": "Nenhuma linha de codigo muda",
+        "teste": "nao se aplica: git diff -U0 so com linhas que comecam com ///"
+      },
+      {
+        "texto": "Tipos e lint verdes",
+        "teste": "gates tipos e lint"
+      }
+    ],
+    "pedido_original": "agora resolva cada um dos pontos um uma tarefa pra cada [...] / prossiga com a proxima",
+    "solucao_sugerida": "Da RG-002-A04: mover cada /// para o item certo",
+    "alternativas_profissionais": [
+      {
+        "pratica": "A (recomendada) Mover as quatro linhas para os itens donos, sem reescrever texto",
+        "pegaria_o_caso": "Sim",
+        "custo": "Quatro movimentos de linha de comentario"
+      },
+      {
+        "pratica": "B A, mais ligar o lint missing_docs no nucleo",
+        "pegaria_o_caso": "So pegaria o item que ficou sem doc (iniciado, carregar_config, y_da_bandeja), nao o texto trocado; e acenderia em dezenas de itens publicos sem doc",
+        "custo": "Muito maior que o achado"
+      }
+    ],
+    "problema_canonico": "Comentario de documentacao desalinhado do item (doc drift por edicao que inseriu um item entre a doc e o dono)",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada",
+      "o_que_preocupa": "Nenhuma ferramenta pega doc no item errado; o padrao vem de inserir um item novo logo abaixo de uma doc existente. Fica so a licao",
+      "o_que_existe_pronto_80_porcento": "Os proprios textos, que estao certos e so no lugar errado"
+    },
+    "impacto": "Rustdoc e leitura do codigo; nenhum comportamento",
+    "riscos": [],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram corrigir quatro comentarios fora do lugar; proponho mover quatro linhas, sem reescrever nem acrescentar nada",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": "Mudanca so em comentario; os gates tipos e lint cobrem o risco (comentario quebrando a sintaxe ou o clippy de doc)",
+      "roteiro": "git diff -U0 so com linhas ///; gates tipos e lint",
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null,
+    "decisoes_aplicaveis": [
+      {
+        "id": "DIR-ADR-008-01",
+        "como": "Nada no nucleo muda alem de comentario; nenhuma dependencia de relogio, arquivo ou rede"
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        "Os textos de doc ja escritos"
+      ],
+      "novos": []
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "planejamento individual obrigatorio",
+          "origem": ".mentor/skills"
+        }
+      ],
+      "execucao": []
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "P",
+        "complexidade": "Baixa",
+        "dimensao_dominante": "incerteza",
+        "perfil_modelo": "economico",
+        "effort": "baixo",
+        "justificativa": "os quatro pontos ja foram localizados e lidos"
+      },
+      "execucao": {
+        "tamanho": "P",
+        "complexidade": "Baixa",
+        "dimensao_dominante": "validacao_discriminatoria",
+        "perfil_modelo": "economico",
+        "effort": "baixo",
+        "justificativa": "so comentario"
+      }
+    }
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check --workspace && cargo check -p nucleo_bolas --target wasm32-unknown-unknown",
+      "codigo_saida": 0,
+      "saida": "Checking nucleo_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/crates/nucleo_bolas)\n    Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Checking determinismo v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/crates/determinismo)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 21.28s\n    Checking nucleo_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/crates/nucleo_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 1.26s",
+      "executado_em": "11/12/26 20:30",
+      "commit_execucao": "f73ce23ab48647a33f0fcd7ca565187234296689",
+      "arvore_hash": "6a84c38540f4ec0d519e406fae594b355ea72a3b",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-REF-006-tipos-1797031857387.log",
+      "chave_cache": "dff5813dba1dfc4f0007f02650ec2e97a8cbec5268163041ba80f97a663bc888",
+      "digest_insumos": "6a84c38540f4ec0d519e406fae594b355ea72a3b",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy --workspace -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking nucleo_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/crates/nucleo_bolas)\n    Checking determinismo v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/crates/determinismo)\n    Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 3.27s",
+      "executado_em": "11/12/26 20:31",
+      "commit_execucao": "f73ce23ab48647a33f0fcd7ca565187234296689",
+      "arvore_hash": "6a84c38540f4ec0d519e406fae594b355ea72a3b",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-REF-006-lint-1797031862164.log",
+      "chave_cache": "8c5ee5df1b846ea8add016354fa315594da0ffa418454d502145b0099759bc2d",
+      "digest_insumos": "6a84c38540f4ec0d519e406fae594b355ea72a3b",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "não se aplica",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": null,
+      "executado_em": "11/12/26 20:59",
+      "commit_execucao": "f73ce23ab48647a33f0fcd7ca565187234296689",
+      "arvore_hash": "6a84c38540f4ec0d519e406fae594b355ea72a3b",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": "Nao se aplica: so comentarios de documentacao; diff conferido sem linha de codigo.",
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "dispensado",
+  "validado_em": "11/12/26 20:59",
+  "validacao_motivo": "Nao se aplica: so comentarios de documentacao; diff conferido sem linha de codigo.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-11--20h59--TASK-REF-006--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "11/12/26 20:31",
+    "commit_base": "f73ce23ab48647a33f0fcd7ca565187234296689",
+    "digest_do_codigo": "1fe34feeb2b03837dc102739750d0c5baf6fe1b5a54a1bde801f89659b7745c6",
+    "duracao_ms": 41,
+    "linhas_adicionadas": 3,
+    "arquivos": [
+      "crates/nucleo_bolas/src/globe.rs",
+      "crates/nucleo_bolas/src/sorteio.rs"
+    ],
+    "carregado": [
+      "habilidade:revisao"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "crates/nucleo_bolas/src/globe.rs (linhas 303 e 440) e crates/nucleo_bolas/src/sorteio.rs (linha 226): as tres linhas de doc movidas; src/sorteio/mod.rs so perdeu uma linha de doc (nao aparece como adicionada). git diff -U0 dos .rs confirma zero linha que nao seja ///. Conferido que cada texto descreve o item novo: iniciado() devolve o pedido de inicio, carregar_config() le GEOMETRIA_JSON, y_da_bandeja(x) calcula a face da bandeja em x. Nao conferido: lint so nas linhas novas (lint_json nao declarado); o clippy do gate cobre os arquivos.",
+    "achados": []
+  },
+  "memoria_operacional": {
+    "resultado": "Quatro comentarios de documentacao voltaram aos itens donos (iniciado, carregar_config, y_da_bandeja, linhas_da_reproducao); nenhuma linha de codigo mudou.",
+    "aprendizados": [
+      "Item inserido logo abaixo de uma doc existente herda a doc; nenhuma ferramenta acusa"
+    ],
+    "limites_conhecidos": []
+  }
+}

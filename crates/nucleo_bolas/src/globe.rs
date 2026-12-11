@@ -290,7 +290,6 @@ impl MaterialConfig {
     }
 }
 
-/// Geometria do globo lida do JSON embutido no binário.
 /// Folgas dos sensores do ciclo acima do fundo do trilho, junto ao pino (o centro de uma bola apoiada
 /// fica cerca de 26 mm acima dele). Calibradas na TASK-RF-031, quando valiam 0,768 e 0,775 m absolutos.
 const SENSOR_SUPORTE_ACIMA_DO_TRILHO_M: f64 = 0.0598;
@@ -301,6 +300,7 @@ pub const PINO_TRAVA_RAIO_M: f64 = 0.00217;
 /// Meia altura do trecho reto do colisor do pino-trava; com as pontas arredondadas, 25,24 mm no total.
 pub const PINO_TRAVA_MEIA_ALTURA_M: f64 = 0.01045;
 
+/// Geometria do globo lida do JSON embutido no binário.
 pub fn carregar_config() -> GlobeConfig {
     serde_json::from_str(GEOMETRIA_JSON).expect("assets/sorteio/globo_stresa.json válido")
 }
@@ -420,7 +420,6 @@ impl GlobeConfig {
             .unwrap_or([0.93, 0.90, 0.82])
     }
 
-    /// Face de cima da bandeja no ponto `x`, medido do eixo do canal (m, no mundo).
     /// Altura do fundo do trilho em V da calha em `z`: reta contínua de `z_tras_m` a `z_frente_m`.
     fn y_do_trilho(&self, z: f64) -> f64 {
         let c = &self.captura.calha;
@@ -438,6 +437,7 @@ impl GlobeConfig {
         self.y_do_trilho(self.captura.calha.z_pino_m) + SENSOR_COMPORTA_ACIMA_DO_TRILHO_M
     }
 
+    /// Face de cima da bandeja no ponto `x`, medido do eixo do canal (m, no mundo).
     fn y_da_bandeja(&self, x: f64) -> f64 {
         let b = &self.base.bandeja;
         let t = ((x - b.x_inicio_m) / (b.x_fim_m - b.x_inicio_m)).clamp(0.0, 1.0);

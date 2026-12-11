@@ -212,7 +212,6 @@ impl CicloSorteio {
         self.iniciar = true;
     }
 
-    /// O início já foi pedido (tecla ou modo automático), mesmo que a espera inicial ainda corra.
     /// A última bola sorteada que já está na catraca há pelo menos `segundos` (TASK-RF-054: a TV da mesa
     /// mostra o número em 2D quando a câmera está desligada).
     pub fn sorteada_ha_pelo_menos(&self, segundos: f64) -> Option<usize> {
@@ -224,6 +223,7 @@ impl CicloSorteio {
             .map(|(bola, _)| *bola)
     }
 
+    /// O início já foi pedido (tecla ou modo automático), mesmo que a espera inicial ainda corra.
     pub fn iniciado(&self) -> bool {
         self.iniciar
     }

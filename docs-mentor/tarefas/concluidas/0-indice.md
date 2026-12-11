@@ -4,10 +4,11 @@
 
 Historico completo por mes: [2026-12](./0-indice-2026-12.md) · [2026-11](./0-indice-2026-11.md) · [2026-10](./0-indice-2026-10.md)
 
-As 83 mais recentes, da mais nova para a mais antiga.
+As 84 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
+| 11/12/26 20:59 | [`TASK-REF-006`](./2026-12-11--20h59--TASK-REF-006--estudo-humano.md) | REF | Comentários de documentação no item certo em sorteio.rs, globe.rs e sorteio/mod.rs | - | concluida | dispensado |
 | 11/12/26 16:29 | [`TASK-CHORE-008`](./2026-12-11--16h29--TASK-CHORE-008--estudo-humano.md) | CHORE | Caminhos de habilidades e RNF da revisão de task apontam para crates/nucleo_bolas | - | concluida | dispensado |
 | 10/12/26 23:07 | [`TASK-BG-013`](./2026-12-10--23h07--TASK-BG-013--estudo-humano.md) | BG | Sorteio com --iniciar espera o clima como o Espaço (até 5 s, depois o clima salvo) em vez de largar no primeiro tick | - | concluida | dispensado |
 | 10/12/26 22:08 | [`TASK-BG-012`](./2026-12-10--22h08--TASK-BG-012--estudo-humano.md) | BG | Arsenal da biomecânica deixa de gravar o estado de uso no arquivo versionado de assets | - | concluida | dispensado |

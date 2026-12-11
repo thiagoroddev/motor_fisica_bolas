@@ -826,7 +826,6 @@ impl EstadoSorteio {
         }
     }
 
-    /// Linha do cartão `[I]` no modo Reproduzir.
     /// Linhas da reprodução no cartão `[I]`, curtas para caber nele.
     fn linhas_da_reproducao(&self) -> Option<Vec<String>> {
         let r = self.reproducao.as_ref()?;

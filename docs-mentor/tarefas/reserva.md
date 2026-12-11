@@ -12,7 +12,6 @@
 | `TASK-DOC-009` | Documento de aleatoriedade aponta semente::misturar como fonte da mistura da semente | - | DOC | importante | P/P | RG-002-A08 |
 | `TASK-DOC-010` | README indica o alvo wasm32 e o Node exigidos pelos gates | - | DOC | desejavel | P/P | RG-002-A09 |
 | `TASK-DOC-011` | Caminhos antigos de src/physics nos registros Alterações feitas das bolas | - | DOC | desejavel | P/P | RG-002-A10 |
-| `TASK-REF-006` | Comentários de documentação no item certo em sorteio.rs, globe.rs e sorteio/mod.rs | - | REF | desejavel | P/P | RG-002-A04 |
 | `TASK-REF-007` | Gravação atômica do registro do sorteio e do ultimo.json | - | REF | desejavel | P/P | RG-002-A05 |
 | `TASK-RF-001` | Bancada de impacto com carrinho RC em quadra com gols | - | RF | importante | G/G | titulo-autossuficiente |
 | `TASK-RF-005` | Modo cobrança de falta com chuteira anatômica e impacto em câmera lenta | epico, 2 fatias | RF | importante | G/XG | titulo-autossuficiente |
