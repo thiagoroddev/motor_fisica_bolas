@@ -22,6 +22,10 @@ telemetry/ai_calibration_report*.json
 # Registro de cada sorteio do modo --sorteio (TASK-BG-009): um arquivo por rodada e ultimo.json.
 telemetry/sorteios/
 
+# Estado de uso do modo --biomecanica (ultima sessao e slots do arsenal, TASK-BG-012): fica so no disco.
+# Os presets de fabrica vem do codigo (ArsenalStorage::default); sem o arquivo, o modo abre com eles.
+assets/data/biomecanica_arsenal.json
+
 # Backup local e configuracao pessoal do Obsidian (TASK-DOC-007)
 docs/arquivo-extenso-backup-nao-leia.md
 docs/.obsidian/

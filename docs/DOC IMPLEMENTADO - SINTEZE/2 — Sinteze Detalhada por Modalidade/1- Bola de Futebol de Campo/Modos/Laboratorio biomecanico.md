@@ -47,9 +47,11 @@ eixos que você ajustou.
 
 ## Regras que não podem quebrar
 
-- O arsenal de poses fica em `assets/data/biomecanica_arsenal.json`, com 5 slots. JSON corrompido
-  volta para o padrão em vez de travar o modo; os testes gravam numa cópia temporária, nunca no
-  arquivo real.
+- O arsenal de poses fica em `assets/data/biomecanica_arsenal.json`, com 5 slots e a última sessão.
+  É estado de uso, local e fora do git (TASK-BG-012): os presets de fábrica vêm do código
+  (`ArsenalStorage::default`), e sem o arquivo o modo abre com eles e o cria ao salvar. JSON
+  corrompido volta para o padrão em vez de travar o modo; os testes gravam numa cópia temporária,
+  nunca no arquivo real.
 - O esqueleto é o do modelo MuJoCo: o calçado 3D não pode deformar a anatomia (TASK-CHORE-006).
 
 ## Onde aprofundar

@@ -171,6 +171,8 @@ impl Default for ArsenalStorage {
 }
 
 /// Retorna o caminho canônico do arquivo de arsenal persistente em `assets/data/biomecanica_arsenal.json`.
+/// O arquivo é estado de uso, local e fora do git (TASK-BG-012): sem ele, `load_arsenal` volta aos
+/// presets de fábrica de `ArsenalStorage::default`.
 pub fn arsenal_path() -> PathBuf {
     #[cfg(test)]
     {

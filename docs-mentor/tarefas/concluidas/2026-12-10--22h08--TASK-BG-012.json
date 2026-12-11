@@ -1,0 +1,291 @@
+{
+  "id": "TASK-BG-012",
+  "revisao_incremental_requerida": false,
+  "tipo": "BG",
+  "titulo": "Arsenal da biomecânica deixa de gravar o estado de uso no arquivo versionado de assets",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": "compacto",
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "P"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "RG-002-A02",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "10/12/26 19:58",
+  "iniciada_em": "10/12/26 21:50",
+  "commit_base": "96c456bf21f4159de8ac1b79b0a0fa8243d8f2d6",
+  "concluida_em": "10/12/26 22:08",
+  "plano": {
+    "muda": [
+      ".gitignore - ignorar assets/data/biomecanica_arsenal.json, com comentario: estado de uso do modo biomecanica, os presets de fabrica vem do codigo",
+      "assets/data/biomecanica_arsenal.json - deixa de ser rastreado (git rm --cached); o arquivo local fica no disco intacto",
+      "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/1- Bola de Futebol de Campo/Modos/Laboratorio biomecanico.md - a linha do arsenal diz que o arquivo e local, fora do git, e que sem ele o modo abre com os presets de fabrica",
+      "src/biomecanica/rig.rs - so a doc de arsenal_path, dizendo que o arquivo e local e fora do git"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Usar o modo biomecanica (salvar pose, trocar slot, ajustar) nao muda o git status",
+        "teste": "nao se aplica: conferido com git check-ignore -v assets/data/biomecanica_arsenal.json e git status depois de gravar o arquivo"
+      },
+      {
+        "texto": "O arquivo local atual continua no disco e o modo abre com a ultima sessao do mantenedor",
+        "teste": "nao se aplica: conferido pelo arquivo no disco depois do git rm --cached; roteiro manual"
+      },
+      {
+        "texto": "Sem o arquivo (clone novo), o modo abre com os presets de fabrica e cria o arquivo ao salvar",
+        "teste": "src/biomecanica/rig.rs > fallback_seguro_para_json_ausente_ou_invalido (existente)"
+      },
+      {
+        "texto": "Suite, tipos e lint verdes",
+        "teste": "gates testes, tipos e lint"
+      }
+    ],
+    "pedido_original": "agora resolva cada um dos pontos um uma tarefa pra cada, eu vou decidir cada coisa no planejamento individual de cada / prossiga para a proxima",
+    "solucao_sugerida": "Da RG-002-A02: separar preset versionado de estado de uso (estado em arquivo fora do git, como telemetry/) e ler o caminho em tempo de execucao; talvez so a Ultima Sessao saia do arquivo",
+    "alternativas_profissionais": [
+      {
+        "pratica": "A (recomendada) Arquivo de estado local ignorado pelo git no mesmo caminho: .gitignore + git rm --cached, como ja e feito com telemetry/latest_run.json",
+        "pegaria_o_caso": "Sim: o git para de ver as gravacoes; os presets de fabrica ja vem do codigo (ArsenalStorage::default, KickPreset::parameters), entao nada versionado se perde; o carregamento ja tolera arquivo ausente (criterio da TASK-RF-020)",
+        "custo": "Sem codigo Rust; uma linha no .gitignore, o untrack e uma linha na ficha"
+      },
+      {
+        "pratica": "B Pasta de dados do usuario do sistema (XDG: ~/.local/share/sala_bolas/, crate directories ou dirs)",
+        "pegaria_o_caso": "Sim, e e o padrao de app desktop distribuido: o estado sobrevive a clone novo e a apagar o repositorio",
+        "custo": "Dependencia nova, caminho por sistema operacional, mudanca em arsenal_path e na ficha; o arquivo atual precisa ser migrado; desproporcional num prototipo que roda com cargo run"
+      },
+      {
+        "pratica": "C Separar so a Ultima Sessao: slots versionados no assets, ultima sessao em arquivo local",
+        "pegaria_o_caso": "Parcial: F5 (salvar no slot) ainda gravaria no arquivo versionado e sujaria o git",
+        "custo": "Dois arquivos, formato novo, migracao do arquivo atual"
+      }
+    ],
+    "problema_canonico": "Separacao entre configuracao versionada e estado de usuario (12-factor: config x dados; XDG Base Directory para dados de usuario)",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar para o escopo; B so vale quando o app for distribuido como binario",
+      "o_que_preocupa": "Em outra copia do repositorio, o git pull que traz o untrack apaga o arquivo do disco dela (o arsenal ali volta aos presets de fabrica). O caminho fixado na compilacao (env!(CARGO_MANIFEST_DIR)) continua: so importa se o binario for movido, o que nao acontece hoje. Os testes do arsenal compartilham um arquivo fixo no temp (biomecanica_arsenal_test.json) e rodam em paralelo; nao falharam ate hoje, fica anotado",
+      "o_que_existe_pronto_80_porcento": "O proprio .gitignore; para B, as crates directories/dirs"
+    },
+    "impacto": ".gitignore, indice do git (um arquivo deixa de ser rastreado), ficha do modo biomecanica e a doc de arsenal_path. Comportamento do app nao muda",
+    "riscos": [
+      "git pull em outra copia apaga o arquivo local dela; mitigacao: copiar o arquivo antes do pull nessa copia, se existir"
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram que o arsenal pare de gravar o estado de uso num arquivo versionado; proponho ignorar e deixar de rastrear esse arquivo, sem mudar codigo, porque os presets de fabrica ja estao no codigo. E menor que o sugerido (sem caminho em tempo de execucao) porque o binario nao e distribuido",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": "O efeito (git status limpo) e do repositorio, nao do codigo; conferido por comando",
+      "roteiro": "git check-ignore -v; git status antes e depois de gravar o arquivo",
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null,
+    "decisoes_aplicaveis": [
+      {
+        "id": "DIR-ADR-009-02",
+        "como": "A ficha do modo biomecanica e atualizada junto (onde fica o arsenal)"
+      },
+      {
+        "id": "DIR-ADR-008-01",
+        "como": "Nao se aplica: o nucleo nao e tocado"
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        ".gitignore e o padrao das saidas regravadas (telemetry/latest_run.json etc.)",
+        "ArsenalStorage::default e KickPreset::parameters (presets de fabrica no codigo)",
+        "load_arsenal, que ja trata arquivo ausente e JSON invalido"
+      ],
+      "novos": []
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "planejamento individual obrigatorio",
+          "origem": ".mentor/skills"
+        }
+      ],
+      "execucao": []
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "P",
+        "complexidade": "Baixa",
+        "dimensao_dominante": "incerteza",
+        "perfil_modelo": "economico",
+        "effort": "baixo",
+        "justificativa": "a duvida e de produto (o arsenal versionado era intencional?), nao tecnica"
+      },
+      "execucao": {
+        "tamanho": "P",
+        "complexidade": "Baixa",
+        "dimensao_dominante": "validacao_discriminatoria",
+        "perfil_modelo": "economico",
+        "effort": "baixo",
+        "justificativa": "sem codigo; conferencia por git status"
+      }
+    }
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check --workspace && cargo check -p nucleo_bolas --target wasm32-unknown-unknown",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 15.36s\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.37s",
+      "executado_em": "10/12/26 22:02",
+      "commit_execucao": "96c456bf21f4159de8ac1b79b0a0fa8243d8f2d6",
+      "arvore_hash": "bd0268ea1994a8699879a45542fab7872310d6ea",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-012-tipos-1796950933112.log",
+      "chave_cache": "adb58bffe532eacc3f3f898468d10da1f0fb456987039fb0f875d09e7e38de76",
+      "digest_insumos": "bd0268ea1994a8699879a45542fab7872310d6ea",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy --workspace -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 2.11s",
+      "executado_em": "10/12/26 22:02",
+      "commit_execucao": "96c456bf21f4159de8ac1b79b0a0fa8243d8f2d6",
+      "arvore_hash": "bd0268ea1994a8699879a45542fab7872310d6ea",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-012-lint-1796950936635.log",
+      "chave_cache": "1668b83c7c45674595a5041f6fdb50a871aa0ac29497dab7cb80f79ec597f742",
+      "digest_insumos": "bd0268ea1994a8699879a45542fab7872310d6ea",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test --workspace",
+      "codigo_saida": 0,
+      "saida": "running 117 tests\ntest ambiente::tests::fatores_cor_e_atrito_respeitam_limites_seguros ... ok\ntest ambiente::tests::gravidade_e_ar_umido_conferem_com_referencias_geodesicas ... ok\n... [291 linhas omitidas] ...\n    Finished `test` profile [optimized + debuginfo] target(s) in 48.65s\n     Running unittests src/lib.rs (target/debug/deps/nucleo_bolas-8de034932783a422)\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-1eb611a2da93fa47)",
+      "executado_em": "10/12/26 22:04",
+      "commit_execucao": "96c456bf21f4159de8ac1b79b0a0fa8243d8f2d6",
+      "arvore_hash": "bd0268ea1994a8699879a45542fab7872310d6ea",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-012-testes-1796951049720.log",
+      "chave_cache": "df148c407eb3b9b50991dbaa7812e3a36bcb7a55dfb6761b93341c1644392083",
+      "digest_insumos": "bd0268ea1994a8699879a45542fab7872310d6ea",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build --workspace",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 38.49s",
+      "executado_em": "10/12/26 22:04",
+      "commit_execucao": "96c456bf21f4159de8ac1b79b0a0fa8243d8f2d6",
+      "arvore_hash": "bd0268ea1994a8699879a45542fab7872310d6ea",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-012-build-1796951089726.log",
+      "chave_cache": "1cef95cddd50f8127e4f3db5161a0ac4be8c795493b1ca0eb5405bb9dd6c02b8",
+      "digest_insumos": "bd0268ea1994a8699879a45542fab7872310d6ea",
+      "vermelho_dispensado": null
+    },
+    "determinismo": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "node ferramentas/determinismo/comparar_alvos.mjs",
+      "codigo_saida": 0,
+      "saida": "determinismo: digests no nativo...\ndeterminismo: compilando para wasm32-unknown-unknown...\ndeterminismo: 10 sorteios no wasm32, 6 por vez (cerca de 30 s cada)...\n... [11 linhas omitidas] ...\n9     Manaus      10       89991b8b6dcff6c6  89991b8b6dcff6c6  89991b8b6dcff6c6  ok\n\ndeterminismo: 10 casos iguais na referência, no nativo e no wasm32 [103 s]",
+      "executado_em": "10/12/26 22:06",
+      "commit_execucao": "96c456bf21f4159de8ac1b79b0a0fa8243d8f2d6",
+      "arvore_hash": "bd0268ea1994a8699879a45542fab7872310d6ea",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-012-determinismo-1796951194308.log",
+      "chave_cache": "ed447703e7c6894105c301c6399821de82b4fffd3c0f937d785adda726f3baaf",
+      "digest_insumos": "bd0268ea1994a8699879a45542fab7872310d6ea",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "não se aplica",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": null,
+      "executado_em": "10/12/26 22:08",
+      "commit_execucao": "96c456bf21f4159de8ac1b79b0a0fa8243d8f2d6",
+      "arvore_hash": "bd0268ea1994a8699879a45542fab7872310d6ea",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": "Prototipo pessoal; dispensada pelo mantenedor no Portao 2. Sem mudanca de comportamento no app; efeito conferido por git check-ignore e git status.",
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "dispensado",
+  "validado_em": "10/12/26 22:08",
+  "validacao_motivo": "Prototipo pessoal; dispensada pelo mantenedor no Portao 2. Sem mudanca de comportamento no app; efeito conferido por git check-ignore e git status.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-10--22h08--TASK-BG-012--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "10/12/26 22:06",
+    "commit_base": "96c456bf21f4159de8ac1b79b0a0fa8243d8f2d6",
+    "digest_do_codigo": "f1b753510cfdc36baf44c59e779a3d66fcf51733845bec11e21e7f4719ee96c3",
+    "duracao_ms": 39,
+    "linhas_adicionadas": 2,
+    "arquivos": [
+      "src/biomecanica/rig.rs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:port-oop-to-bevy-ecs",
+      "padrao:rust",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "src/biomecanica/rig.rs linhas 174-175 (so comentario de documentacao de arsenal_path). Fora do escopo do pacote, conferido a mao: .gitignore (entrada nova com comentario), untrack de assets/data/biomecanica_arsenal.json (arquivo local intacto, conferido com cmp contra copia) e a ficha do modo. Bordas: clone novo nao tem assets/data/; save_arsenal faz create_dir_all do diretorio pai antes de gravar, e load_arsenal volta a ArsenalStorage::default quando o arquivo falta. Sem dado pessoal, sem log novo. Nao conferido: lint so nas linhas novas (lint_json nao declarado); o clippy do gate cobre o arquivo inteiro.",
+    "achados": []
+  },
+  "memoria_operacional": {
+    "resultado": "O arsenal do modo biomecanica (assets/data/biomecanica_arsenal.json) passou a ser estado local fora do git; usar o modo nao suja mais o git status. Presets de fabrica continuam no codigo.",
+    "aprendizados": [
+      "git rm --cached num arquivo de estado vira exclusao no disco de quem faz git pull em outra copia",
+      "Os presets de fabrica do arsenal vem de ArsenalStorage::default e KickPreset::parameters; o JSON nunca foi fonte deles"
+    ],
+    "limites_conhecidos": [
+      "O caminho continua fixado na compilacao por env!(CARGO_MANIFEST_DIR); so importa se o binario for movido",
+      "Os testes do arsenal compartilham biomecanica_arsenal_test.json no temp e rodam em paralelo"
+    ]
+  }
+}
