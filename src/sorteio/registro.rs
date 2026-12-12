@@ -319,11 +319,22 @@ pub fn gravar(pasta: &Path, escrita: &Escrita) -> std::io::Result<PathBuf> {
     std::fs::create_dir_all(pasta)?;
     let texto = serde_json::to_string_pretty(&escrita.registro)?;
     let caminho = pasta.join(&escrita.nome);
-    std::fs::write(&caminho, &texto)?;
+    escrever_atomico(&caminho, &texto)?;
     if escrita.ultimo {
-        std::fs::write(pasta.join(NOME_ULTIMO), &texto)?;
+        escrever_atomico(&pasta.join(NOME_ULTIMO), &texto)?;
     }
     Ok(caminho)
+}
+
+/// Escreve num temporário da mesma pasta e troca o nome de uma vez (`rename`): um fechamento no meio
+/// da escrita nunca deixa o arquivo final truncado (RG-002-A05). O pid no nome do temporário separa
+/// duas janelas do sorteio gravando o mesmo `ultimo.json`. Sem `sync_all`: protege do fechamento do
+/// processo, não de queda de energia.
+fn escrever_atomico(caminho: &Path, texto: &str) -> std::io::Result<()> {
+    let mut temporario = caminho.as_os_str().to_owned();
+    temporario.push(format!(".{}.tmp", std::process::id()));
+    std::fs::write(&temporario, texto)?;
+    std::fs::rename(&temporario, caminho)
 }
 
 /// Lê e valida um registro do disco.
@@ -592,10 +603,22 @@ mod tests {
         let escrita = Escrita { nome: "sorteio-1.json".into(), registro: registro(), ultimo: true };
         let caminho = gravar(&pasta, &escrita).expect("grava");
         let lido = ler(&caminho).expect("lê o arquivo da rodada");
-        let ultimo = ler(&pasta.join(NOME_ULTIMO)).expect("lê ultimo.json");
-        std::fs::remove_dir_all(&pasta).expect("limpa");
         assert_eq!(lido.globos, escrita.registro.globos);
-        assert_eq!(ultimo.globos, escrita.registro.globos);
+
+        // A rodada seguinte substitui o ultimo.json que já existe (TASK-REF-007).
+        let mut seguinte = escrita.registro.clone();
+        seguinte.globos[0].resultado = Some(vec![7, 3, 41]);
+        let escrita2 = Escrita { nome: "sorteio-2.json".into(), registro: seguinte, ultimo: true };
+        gravar(&pasta, &escrita2).expect("grava a seguinte");
+        let ultimo = ler(&pasta.join(NOME_ULTIMO)).expect("lê ultimo.json");
+        let mut nomes: Vec<String> = std::fs::read_dir(&pasta)
+            .expect("lista a pasta")
+            .map(|e| e.expect("entrada").file_name().to_string_lossy().into_owned())
+            .collect();
+        nomes.sort();
+        std::fs::remove_dir_all(&pasta).expect("limpa");
+        assert_eq!(ultimo.globos, escrita2.registro.globos, "o ultimo.json é o da rodada seguinte");
+        assert_eq!(nomes, ["sorteio-1.json", "sorteio-2.json", NOME_ULTIMO], "nenhum temporário fica na pasta");
         assert!(ler(&pasta.join("nao-existe.json")).expect_err("sem arquivo").contains("não consegui ler"));
     }
 }

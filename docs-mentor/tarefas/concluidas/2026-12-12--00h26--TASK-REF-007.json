@@ -1,0 +1,261 @@
+{
+  "id": "TASK-REF-007",
+  "revisao_incremental_requerida": false,
+  "tipo": "REF",
+  "titulo": "Gravação atômica do registro do sorteio e do ultimo.json",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": "compacto",
+  "valor": "desejavel",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "P"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "RG-002-A05",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "10/12/26 19:58",
+  "iniciada_em": "11/12/26 23:23",
+  "commit_base": "aefb87bb6fe5a2ad9b63543a06b882d221159bac",
+  "concluida_em": "12/12/26 00:26",
+  "plano": {
+    "muda": [
+      "src/sorteio/registro.rs - funcao privada escrever_atomico(caminho, texto): grava em <nome>.<pid>.tmp na mesma pasta e faz rename para o nome final; gravar usa ela para o arquivo da rodada e para o ultimo.json",
+      "src/sorteio/registro.rs (testes) - grava_no_disco_e_le_de_volta passa a gravar duas vezes (a segunda substitui o ultimo.json existente) e confere que a pasta nao guarda nenhum .tmp"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Um fechamento no meio da escrita nunca deixa o arquivo da rodada nem o ultimo.json truncados: o nome final so passa a apontar para o texto completo (rename na mesma pasta)",
+        "teste": "nao se aplica: garantia do rename do sistema de arquivos, sem injecao de falha; o desenho fica registrado na doc de escrever_atomico"
+      },
+      {
+        "texto": "Gravar de novo substitui o ultimo.json existente e le de volta o registro novo",
+        "teste": "src/sorteio/registro.rs > grava_no_disco_e_le_de_volta"
+      },
+      {
+        "texto": "Depois de gravar, a pasta nao guarda arquivo temporario",
+        "teste": "src/sorteio/registro.rs > grava_no_disco_e_le_de_volta"
+      },
+      {
+        "texto": "Tipos, lint e testes verdes",
+        "teste": "gates tipos, lint e testes"
+      }
+    ],
+    "pedido_original": "agora resolva cada um dos pontos um uma tarefa pra cada [...] / proxima",
+    "solucao_sugerida": "Da RG-002-A05: temporario + rename, como rig.rs::save_arsenal",
+    "alternativas_profissionais": [
+      {
+        "pratica": "A (recomendada) Temporario na mesma pasta com o pid no nome + rename, numa funcao de 4 linhas",
+        "pegaria_o_caso": "Sim para fechamento do processo: rename na mesma pasta troca o nome de uma vez. O pid evita que duas janelas do sorteio abertas ao mesmo tempo misturem o temporario do ultimo.json",
+        "custo": "Uma funcao privada e um teste ampliado, sem dependencia"
+      },
+      {
+        "pratica": "B A, mais sync_all do arquivo e da pasta antes e depois do rename",
+        "pegaria_o_caso": "Tambem para queda de energia",
+        "custo": "Uma chamada de disco sincrona a cada largada e a cada fim de globo, no Update; desproporcional para registro de prototipo cuja rodada se regrava no fim"
+      },
+      {
+        "pratica": "C Crate tempfile (NamedTempFile::persist) ou atomicwrites",
+        "pegaria_o_caso": "Sim",
+        "custo": "Dependencia nova para quatro linhas"
+      },
+      {
+        "pratica": "D Copiar literalmente o save_arsenal (with_extension(\"tmp\"))",
+        "pegaria_o_caso": "Sim para o arquivo da rodada",
+        "custo": "Duas janelas abertas usariam o mesmo ultimo.tmp"
+      }
+    ],
+    "problema_canonico": "Escrita atomica de arquivo (write-to-temp + rename)",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada",
+      "o_que_preocupa": "Se o processo morrer entre o write e o rename, sobra um .tmp na pasta; ele fica ignorado pelo git junto com telemetry/sorteios/ e nao e lido por ninguem (nada lista a pasta). O save_arsenal tem o mesmo desenho sem pid, mas o arsenal so tem uma janela por vez; nao mexo nele",
+      "o_que_existe_pronto_80_porcento": "O padrao de rig.rs::save_arsenal"
+    },
+    "impacto": "So a escrita em telemetry/sorteios/; formato, nomes e leitura nao mudam",
+    "riscos": [
+      "Sobra de .tmp se o processo morrer entre a escrita e o rename (inofensiva, fora do git)"
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram gravacao atomica do registro e do ultimo.json; proponho uma funcao privada de 4 linhas usada nas duas escritas e um teste ampliado, sem dependencia",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": "A atomicidade em si vem do rename; testar exigiria injetar falha no meio da escrita, desproporcional",
+      "roteiro": "teste ampliado; gates tipos, lint e testes",
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null,
+    "decisoes_aplicaveis": [
+      {
+        "id": "DIR-ADR-008-01",
+        "como": "Nao se aplica: a escrita em disco fica no app (src/sorteio), fora do nucleo, como manda a ADR-008"
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        "Padrao temporario + rename de rig.rs::save_arsenal",
+        "Teste grava_no_disco_e_le_de_volta"
+      ],
+      "novos": [
+        "escrever_atomico, privada em registro.rs, usada duas vezes"
+      ]
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "planejamento individual obrigatorio",
+          "origem": ".mentor/skills"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "test-design",
+          "motivo": "ampliar o teste de gravacao",
+          "origem": ".mentor/skills"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "P",
+        "complexidade": "Baixa",
+        "dimensao_dominante": "incerteza",
+        "perfil_modelo": "economico",
+        "effort": "baixo",
+        "justificativa": "padrao conhecido e ja usado no projeto"
+      },
+      "execucao": {
+        "tamanho": "P",
+        "complexidade": "Baixa",
+        "dimensao_dominante": "validacao_discriminatoria",
+        "perfil_modelo": "economico",
+        "effort": "baixo",
+        "justificativa": "a garantia vem do rename; o teste cobre o contrato visivel"
+      }
+    }
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check --workspace && cargo check -p nucleo_bolas --target wasm32-unknown-unknown",
+      "codigo_saida": 0,
+      "saida": "Checking nucleo_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/crates/nucleo_bolas)\n    Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Checking determinismo v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/crates/determinismo)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 17.17s\n    Checking nucleo_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/crates/nucleo_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 1.04s",
+      "executado_em": "12/12/26 00:01",
+      "commit_execucao": "aefb87bb6fe5a2ad9b63543a06b882d221159bac",
+      "arvore_hash": "965cfcf94720851ae73cfa01d537c0cf3bd9b448",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-REF-007-tipos-1797044466693.log",
+      "chave_cache": "502c0ca1da056609334689bb24132401b5de305836af558e2e0f2bba9f980ec3",
+      "digest_insumos": "965cfcf94720851ae73cfa01d537c0cf3bd9b448",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy --workspace -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking nucleo_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/crates/nucleo_bolas)\n    Checking determinismo v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/crates/determinismo)\n    Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 2.87s",
+      "executado_em": "12/12/26 00:01",
+      "commit_execucao": "aefb87bb6fe5a2ad9b63543a06b882d221159bac",
+      "arvore_hash": "965cfcf94720851ae73cfa01d537c0cf3bd9b448",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-REF-007-lint-1797044471270.log",
+      "chave_cache": "a08a4744827e4e02d997e259f79d6b46c86586d7e66c24bd4e0c862fbf4a1c07",
+      "digest_insumos": "965cfcf94720851ae73cfa01d537c0cf3bd9b448",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test --workspace",
+      "codigo_saida": 0,
+      "saida": "running 117 tests\ntest ambiente::tests::fatores_cor_e_atrito_respeitam_limites_seguros ... ok\ntest ambiente::tests::gravidade_e_ar_umido_conferem_com_referencias_geodesicas ... ok\n... [293 linhas omitidas] ...\n    Finished `test` profile [optimized + debuginfo] target(s) in 56.18s\n     Running unittests src/lib.rs (target/debug/deps/nucleo_bolas-8de034932783a422)\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-1eb611a2da93fa47)",
+      "executado_em": "12/12/26 00:03",
+      "commit_execucao": "aefb87bb6fe5a2ad9b63543a06b882d221159bac",
+      "arvore_hash": "965cfcf94720851ae73cfa01d537c0cf3bd9b448",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-REF-007-testes-1797044606566.log",
+      "chave_cache": "eae9e120d748957e69b5ca1db40725976ed18cf802ca5fc1f4b35569ab3b53a4",
+      "digest_insumos": "965cfcf94720851ae73cfa01d537c0cf3bd9b448",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "não se aplica",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": null,
+      "executado_em": "12/12/26 00:26",
+      "commit_execucao": "aefb87bb6fe5a2ad9b63543a06b882d221159bac",
+      "arvore_hash": "965cfcf94720851ae73cfa01d537c0cf3bd9b448",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": "Prototipo pessoal; dispensada pelo mantenedor no Portao 2. Contrato coberto por grava_no_disco_e_le_de_volta.",
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "dispensado",
+  "validado_em": "12/12/26 00:26",
+  "validacao_motivo": "Prototipo pessoal; dispensada pelo mantenedor no Portao 2. Contrato coberto por grava_no_disco_e_le_de_volta.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-12--00h26--TASK-REF-007--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "12/12/26 00:03",
+    "commit_base": "aefb87bb6fe5a2ad9b63543a06b882d221159bac",
+    "digest_do_codigo": "6b6c4075f3d25ac70dde747ea5ad61739e23afa3ebe7d69beb05671d46e9d09c",
+    "duracao_ms": 308,
+    "linhas_adicionadas": 27,
+    "arquivos": [
+      "src/sorteio/registro.rs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:port-oop-to-bevy-ecs",
+      "habilidade:test-design",
+      "padrao:rust",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "src/sorteio/registro.rs: gravar, escrever_atomico e o teste grava_no_disco_e_le_de_volta. Bordas: o temporario fica na mesma pasta do destino, entao o rename nao cruza sistema de arquivos; rename substitui destino existente no Linux (o teste cobre o ultimo.json existente); se o write falhar, o erro sobe antes do rename e o destino antigo fica intacto; se o processo morrer entre write e rename, sobra um .tmp fora do git que nada le. O erro continua chegando ao eprintln de escrever_registros_e_avisos. Sem dado pessoal novo, sem log novo. Nao conferido: comportamento do rename no Windows quando o destino esta aberto por outro processo (o projeto roda em Linux); lint so nas linhas novas (lint_json nao declarado).",
+    "achados": []
+  },
+  "memoria_operacional": {
+    "resultado": "O registro do sorteio e o ultimo.json passam a ser gravados de forma atomica (temporario com pid na mesma pasta + rename); um fechamento no meio da escrita nao deixa mais JSON truncado.",
+    "aprendizados": [
+      "Temporario de escrita atomica fica na mesma pasta do destino; o pid no nome separa janelas que gravam o mesmo arquivo"
+    ],
+    "limites_conhecidos": [
+      "Sem sync_all: queda de energia ainda pode perder a ultima escrita",
+      "Processo morto entre write e rename deixa um .tmp em telemetry/sorteios/"
+    ]
+  }
+}
