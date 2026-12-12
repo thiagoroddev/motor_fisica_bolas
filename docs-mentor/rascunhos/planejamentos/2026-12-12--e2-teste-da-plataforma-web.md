@@ -265,3 +265,24 @@ O mantenedor informou o celular, um **Samsung Galaxy M35**, e decidiu: *rodar no
 
 **Risco que continua de pé:** a maior parte do tráfego da web pública costuma vir de celulares. Se o M35 der `r > 1`, o sandbox no celular do E6 precisa de outra estratégia (seção 3). O E2 não para por isso, mas o relatório da F4 registra o número, para a decisão do E6 ser informada.
 
+
+## Revisão 2 · 12/12/2026 (WebGPU, bolas por código e portabilidade)
+
+No Portão 1 da F2 (`TASK-SPIKE-005`), o mantenedor deu três direções:
+- o recurso principal é o **WebGPU**, e o WebGL2 só entra se o aparelho do usuário não tiver WebGPU;
+- as bolas são **texturizadas por código**, a partir da cor e do número. Há modos futuros com até 100 bolas;
+- ele vai testar **Unity, Unreal e Godot**, principalmente como **jogo nativo no desktop e no Android**. O que puder ser reaproveitado entre engines tem de ser.
+
+A investigação da F2 achou um fato que muda a entrega dos modelos: o Bevy 0.20 **não lê** `EXT_meshopt_compression`, `KHR_mesh_quantization` nem `KHR_texture_basisu` (tabela de suporte do `bevy_gltf` 0.20). Os 10 MB do globo são quase só geometria (216 mil triângulos, nenhuma textura).
+
+| Item | Plano aprovado | O que mudou | Motivo |
+|---|---|---|---|
+| Caminho de desenho | WebGPU e o recuo para WebGL2 eram uma medida entre outras | **WebGPU primeiro**, com o WebGL2 escolhido em tempo de execução só quando o aparelho não tiver WebGPU. Cada F3 mede os dois caminhos | Direção do mantenedor |
+| Bevy web (F3a) | Um binário | Provavelmente **dois `.wasm`** (WebGPU e WebGL2) e um script que escolhe qual carregar. O custo entra na comparação; a F3a confirma | No Bevy, o backend web é escolhido na compilação |
+| Modelos (F2) | `.glb` com meshopt + KTX2 | Duas versões. A **universal** (glTF 2.0 sem extensões de compressão) é a canônica e serve ao Bevy, ao Unity, ao Unreal e ao Godot. A **web compacta** (meshopt + quantização) serve ao Three.js e ao Babylon.js. **Sem KTX2** | O Bevy não lê as extensões, e há uma textura só nos modelos |
+| Números das bolas (F2) | Atlas PNG dos números | **Glifos SDF + shader**. Uma textura pequena com os dígitos e um material único que recebe `(número, cor)` por bola. Há um contrato de bola v1 (`bola.json`), um shader de referência em WGSL e um oráculo em CPU que reproduz as 60 bolas do app. Cobre de 1 a 3 dígitos | Direção do mantenedor. 100 texturas de 512×256 seriam ~50 MB de memória de vídeo |
+| Cena (F2) | Câmeras e luzes em JSON | `cena.json` v1 **neutro de engine**: unidades SI, eixos do glTF, regras de conversão para Unity, Unreal e Godot, e as luzes separadas em essenciais e efeitos só do Bevy | Portabilidade para os testes nativos |
+| F3a, F3b e F3c | Mesma cena e mesmas medidas | Também portam o shader da bola e conferem o porte com as imagens do oráculo | Bolas por código |
+| Tamanho da F2 | M/M | M/G | A ferramenta da bola e o oráculo |
+
+Testar Unity, Unreal e Godot fica **fora do E2**, que continua decidindo a plataforma web. O E2 só deixa os contratos prontos para esses testes. A confirmar se algum desses testes for na web: o Godot 4 exporta para a web só em WebGL2, e o Unreal não tem exportação para a web.

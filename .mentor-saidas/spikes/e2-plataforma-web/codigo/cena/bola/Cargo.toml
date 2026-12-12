@@ -1,0 +1,20 @@
+# E2 · F2 (TASK-SPIKE-005): ferramenta de laboratorio da bola por codigo.
+# Gera os glifos SDF, o contrato de bola v1, o shader de referencia (WGSL, validado pelo naga)
+# e o oraculo, que confere o metodo novo contra a textura_bola do app.
+[package]
+name = "bola_lab"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+nucleo_bolas = { path = "../../../../../../crates/nucleo_bolas" }
+glam = "0.33"
+png = "0.18"
+naga = { version = "30", features = ["wgsl-in"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = 3

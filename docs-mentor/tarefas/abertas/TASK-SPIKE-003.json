@@ -68,7 +68,7 @@
   "hipotese": "No desktop a fisica no Worker custa cerca de 0,42 do tempo real e qualquer candidato desenha a cena a 60 FPS com download de ate 15 MB brotli; a escolha se decide por beleza, tamanho e ergonomia, nao por viabilidade.",
   "sinal_de_desvio": "O autoteste de determinismo diverge em algum navegador; ou r > 1 no desktop; ou nenhum candidato passa nos eliminatorios do desktop (primeiro quadro <= 5 s, >= 60 FPS, <= 15 MB brotli, recuo para WebGL2).",
   "contrato_entre_fatias": {
-   "forma": "Quadro de estado v1: f64 little-endian, layout fixo [tempo, estado, angulo_roda, angulo_agitador, angulo_catraca, abertura_gaveta, pino_trava, n_sorteadas, sorteadas x6, 60 x (px,py,pz,qx,qy,qz,qw)], entregue pelo fisica.worker.js; mais a cena de referencia (glb comprimidos, atlas, HDRI, cameras.json).",
+   "forma": "Quadro de estado v1: f64 little-endian, layout fixo [tempo, estado, angulo_roda, angulo_agitador, angulo_catraca, abertura_gaveta, pino_trava, n_sorteadas, sorteadas x6, 60 x (px,py,pz,qx,qy,qz,qw)], entregue pelo fisica.worker.js; mais a cena de referencia: glb em versao universal e web compacta, cena.json v1 (cameras, luzes, IBL, pos, mapa de animacao, webgpu com recuo webgl2) e contrato de bola v1 (glifos_sdf.png, bola.json, bola.wgsl e oraculo).",
    "tipo": "codigo",
    "onde_vive": ".mentor-saidas/spikes/e2-plataforma-web/codigo/ (fisica_web/, web/fisica.worker.js e cena/)",
    "fatia_que_cria": "TASK-SPIKE-004 (quadro e Worker) e TASK-SPIKE-005 (cena de referencia)"
@@ -79,6 +79,11 @@
     "data": "12/12/2026",
     "quando": "Revisao 1 do planejamento",
     "motivo": "Mantenedor: celular (Galaxy M35) so como teste informativo; maquina principal e o desktop i5-10400F/RX 6600; sem Safari; sai a parada antecipada por r no celular."
+   },
+   {
+    "data": "12/12/2026",
+    "quando": "Revisao 2 do planejamento (Portao 1 da F2)",
+    "motivo": "Mantenedor: WebGPU e o caminho principal, WebGL2 so como recuo; bolas texturizadas por codigo (glifos SDF + shader), ate 100 bolas; contratos neutros de engine porque Unity, UE e Godot serao testados como jogo nativo no desktop e no Android. Investigacao: Bevy 0.20 nao le meshopt, quantizacao nem KTX2, entao os modelos saem em versao universal e web compacta, sem KTX2."
    }
   ]
  }

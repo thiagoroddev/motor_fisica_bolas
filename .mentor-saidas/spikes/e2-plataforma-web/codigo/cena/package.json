@@ -1,0 +1,19 @@
+{
+  "name": "e2-cena-de-referencia",
+  "private": true,
+  "description": "Laboratorio do E2 (TASK-SPIKE-005): prepara a cena de referencia nas versoes universal e web compacta.",
+  "type": "module",
+  "scripts": {
+    "preparar": "node preparar.mjs",
+    "bola": "cargo run --release --manifest-path bola/Cargo.toml --target-dir ../../../../../target/lab-e2",
+    "montar": "node montar_cena.mjs",
+    "cena": "npm run preparar && npm run bola && npm run montar"
+  },
+  "dependencies": {
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "@gltf-transform/functions": "4.5.1",
+    "gltf-validator": "2.0.0-dev.3.10",
+    "meshoptimizer": "1.2.0"
+  }
+}

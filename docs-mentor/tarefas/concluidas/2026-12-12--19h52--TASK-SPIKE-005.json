@@ -1,0 +1,247 @@
+{
+  "id": "TASK-SPIKE-005",
+  "revisao_incremental_requerida": false,
+  "tipo": "SPIKE",
+  "titulo": "F2 do E2: cena de referência portátil com glb comprimidos, atlas dos números, HDRI e três câmeras fixas",
+  "fatia_de": "TASK-SPIKE-003",
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "M"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "12/12/26 04:28",
+  "iniciada_em": "12/12/26 19:11",
+  "commit_base": "fc3e182cac47dc1d0601dcab4518cd63fccc0643",
+  "concluida_em": "12/12/26 19:52",
+  "plano": {
+    "muda": [
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/cena/package.json e package-lock.json (novos) - @gltf-transform/core, functions e extensions 4.5.1, meshoptimizer 1.2.0 e gltf-validator, em versao exata, so no laboratorio; script npm run cena",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/cena/preparar.mjs (novo) - gera as versoes universal e web compacta do globo e do estudio, valida e mede tamanhos",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/cena/bola/Cargo.toml, build.rs e src/main.rs (novos) - recorta as funcoes dos digitos de src/sorteio/mod.rs; gera glifos_sdf.png, bola.json, o oraculo e a comparacao com textura_bola",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/cena/bola/src/bola_corpo.wgsl (novo) - corpo do shader de referencia (o bola.wgsl e gerado) da bola por (numero, cor), no espaco do objeto",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/cena/montar_cena.mjs (novo) - gera o cena.json v1 com os valores efetivos do app e os derivados calculados",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/cena/cena.json (gerado, fora do git) - contrato de cena v1: cameras, luzes essenciais e efeitos, IBL, pos, mapa de animacao, renderizacao webgpu/webgl2, conversoes de eixo e unidade",
+      "docs-mentor/rascunhos/analises/relatorios/2026-12-12--e2-f2-cena-de-referencia.md (novo) - relatorio da F2",
+      "docs-mentor/rascunhos/planejamentos/2026-12-12--e2-teste-da-plataforma-web.md - Revisao 2 do epico",
+      "docs-mentor/tarefas/abertas/TASK-SPIKE-003.json - revisao 2 e contrato entre fatias"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "As versoes universal e web compacta do globo e do estudio passam no validador glTF da Khronos sem erro, com tamanhos bruto, gzip e brotli antes e depois.",
+        "teste": "nao se aplica: spike (saida do preparar.mjs no relatorio)"
+      },
+      {
+        "texto": "O oraculo da bola por glifos SDF reproduz as 60 texturas do app: diferenca media por pixel < 2/255, e as diferencas maiores so na borda dos digitos.",
+        "teste": "nao se aplica: spike (comparacao do exportar_bolas no relatorio)"
+      },
+      {
+        "texto": "bola.wgsl valida no naga; o contrato de bola cobre 1 a 3 digitos e a paleta por final.",
+        "teste": "nao se aplica: spike (validacao naga no exportar_bolas)"
+      },
+      {
+        "texto": "cena.json v1 traz cameras, luzes (essenciais e efeitos), IBL, pos, mapa de animacao, renderizacao webgpu com recuo webgl2 e conversoes de eixo/unidade, cada valor com a linha de origem.",
+        "teste": "nao se aplica: spike (revisao do cena.json)"
+      },
+      {
+        "texto": "Nucleo, app e assets sem diff: git diff --stat main -- crates/ src/ assets/ Cargo.toml Cargo.lock vazio.",
+        "teste": "git diff --stat main -- crates/ src/ assets/ Cargo.toml Cargo.lock"
+      },
+      {
+        "texto": "Validacao manual: as duas versoes do globo no visualizador glTF da Khronos e a folha do oraculo com 100 bolas conferidas pelo mantenedor.",
+        "teste": "nao se aplica: validacao manual"
+      }
+    ],
+    "pedido_original": "Aprovo o plano da F2 | o recurso principal deve ser WEBGPU, WEBGL so se nao tiver disponivel | texturas das bolas por codigo, dinamicamente, ate 100 bolas | testar em outras engines (Unity, UE, Godot), principalmente no desktop e Android como jogo nativo; o que puder ser reaproveitado sera",
+    "solucao_sugerida": "Texturizar as bolas por codigo a partir de cor e numero, em vez de textura unica por bola; WebGPU primeiro.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Glifos SDF em textura pequena + shader no espaco do objeto (Green, Valve 2007)",
+        "pegaria_o_caso": "Sim: uma textura de digitos serve a qualquer numero e cor, sem memoria por bola, e porta para qualquer engine.",
+        "custo": "Um shader de ~40 linhas por engine, conferido pelo oraculo."
+      },
+      {
+        "pratica": "SDF analitico dos digitos inteiro no shader (sem textura)",
+        "pegaria_o_caso": "Sim, mas o dist_digito tem ~70 linhas de arcos e segmentos para portar em WGSL, HLSL, GLSL e linguagem do Godot.",
+        "custo": "Porte maior e mais sujeito a divergir por engine."
+      },
+      {
+        "pratica": "Gerar a textura de cada bola em CPU na hora (canvas ou Rust) e guardar em cache",
+        "pegaria_o_caso": "Parcialmente: e dinamico, mas 100 texturas de 512x256 sao ~50 MB de VRAM, pesado no celular.",
+        "custo": "Memoria de video proporcional ao numero de bolas."
+      }
+    ],
+    "saida_do_laboratorio": {
+      "tipo": "relatorio",
+      "artefato": null,
+      "teste_de_contrato": null
+    },
+    "problema_canonico": "Asset pipeline portavel (glTF 2.0 + compressao meshopt) e renderizacao de texto/numeros por campo de distancia (SDF glyph rendering).",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar: a direcao do mantenedor (bolas por codigo) e a pratica consolidada.",
+      "o_que_preocupa": "O Bevy 0.20 nao le meshopt, quantizacao nem KTX2, entao ele paga mais download (versao universal); e WebGPU no Bevy web provavelmente exige dois .wasm, a confirmar na F3a.",
+      "o_que_existe_pronto_80_porcento": "@gltf-transform/cli para otimizar e validar glTF; as funcoes dist_digito/textura_bola do app como fonte dos glifos e do oraculo."
+    },
+    "impacto": "Nenhum no produto: tudo no laboratorio. Cria o contrato de cena v1 e o contrato de bola v1 que as F3 (e depois Unity, UE e Godot nativos) consomem.",
+    "riscos": [
+      "Recorte do codigo do app por marcadores quebrar se as funcoes mudarem: o build.rs falha com mensagem clara.",
+      "Diferenca do oraculo acima do limite por amostragem do SDF: ajustar a resolucao dos glifos e registrar.",
+      "Extensoes de material (clearcoat, emissive_strength) com suporte desigual entre engines: a tabela do relatorio registra."
+    ],
+    "dependencias_novas": [
+      "@gltf-transform/core, functions e extensions 4.5.1, meshoptimizer 1.2.0, gltf-validator 2.0.0-dev.3.10 (npm, versao exata, so no laboratorio)",
+      "naga 30 e png 0.18 (crates, so na ferramenta de laboratorio da bola)"
+    ],
+    "proporcionalidade": "Pediram glb comprimidos, atlas, HDRI e cameras, mais bolas por codigo e portabilidade. Proponho dois scripts, uma ferramenta Rust de ~250 linhas, um shader de ~60 e um JSON de cena. Cresce so a versao universal dos modelos (sem ela o Bevy nao abre a cena) e o oraculo (sem ele cada porte de shader exige comparacao visual a mao).",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "harness",
+      "meio": "harness",
+      "porque_nao_automatizado": "Paridade de material e legibilidade dos numeros so o olho confere; o oraculo automatiza a parte numerica.",
+      "roteiro": "node cena/preparar.mjs; cargo run --release na ferramenta da bola; abrir as duas versoes do globo no glTF Sample Viewer da Khronos; abrir a folha do oraculo com 100 bolas.",
+      "artefato": null
+    },
+    "composicao": {
+      "o_que_esta_fatia_entrega": "A cena de referencia portavel (modelos em duas versoes, contrato de cena v1, contrato de bola v1 com glifos SDF, shader de referencia e oraculo) que as F3 consomem.",
+      "a_direcao_se_mantem": true,
+      "porque": "A direcao se mantem: os modelos passam no validador nas duas versoes (0,87 MB brotli na compacta), a bola por glifos reproduz o app (diferenca media 0,06/255) e o cena.json leva o visual efetivo como dados. As F3 consomem sem mudar o quadro, com uma lacuna registrada: travas_abertas fora do quadro v1."
+    },
+    "versao": 2,
+    "reguas_de_medicao": {
+      "piso": "Tamanho original: globo 10 MB bruto, 2,2 MB gzip; estudio 1,3 MB bruto, 0,48 MB gzip.",
+      "teto": "Criterio eliminatorio do epico: 15 MB de download inicial.",
+      "padrao": "Oraculo contra textura_bola: diferenca media < 2/255."
+    },
+    "decisoes_aplicaveis": [
+      {
+        "adr": "DIR-ADR-008-01",
+        "aplicacao": "o nucleo nao muda."
+      },
+      {
+        "adr": "ADR-007",
+        "aplicacao": "a ferramenta da bola compila com --target-dir no target/ da raiz."
+      },
+      {
+        "adr": "Padrao bevy-procedural-shaders",
+        "aplicacao": "padrao da bola no espaco do objeto pela normal local, antialias por fwidth, sem textura por bola."
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        "src/sorteio/mod.rs (dist_seg, dist_arco, dist_digito, textura_bola: fonte dos glifos e do oraculo, recortadas sem copia)",
+        "assets/sorteio/globo_stresa.json (paleta por final, raio da bola)",
+        "src/sorteio/graficos_ui.rs (luzes) e src/sorteio/mod.rs (cameras, IBL, pos)",
+        "servir.mjs e fisica.worker.js da F1",
+        "docs-mentor/padroes-de-stack/bevy-procedural-shaders.md"
+      ],
+      "novos": [
+        {
+          "artefato": "cena/preparar.mjs",
+          "local": ".mentor-saidas/spikes/e2-plataforma-web/codigo/cena/",
+          "motivo": "pipeline reprodutivel dos modelos nas duas versoes"
+        },
+        {
+          "artefato": "cena/bola (ferramenta Rust)",
+          "local": ".mentor-saidas/spikes/e2-plataforma-web/codigo/cena/bola/",
+          "motivo": "glifos, contrato e oraculo da bola a partir do codigo do app"
+        },
+        {
+          "artefato": "cena.json v1",
+          "local": ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/cena/",
+          "motivo": "contrato de cena neutro de engine para as F3 e para Unity/UE/Godot"
+        }
+      ]
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "refinamento da F2 com a Revisao 2",
+          "origem": ".mentor/skills"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "spike-e-investigacao",
+          "motivo": "roteiro de SPIKE",
+          "origem": ".mentor/skills"
+        },
+        {
+          "nome": "bevy-procedural-shaders",
+          "motivo": "shader da bola no espaco do objeto",
+          "origem": "docs-mentor/skills"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "M",
+        "complexidade": "Moderada",
+        "dimensao_dominante": "acoplamento",
+        "perfil_modelo": "geral",
+        "effort": "medio",
+        "justificativa": "Contratos consumidos por tres engines web e depois tres nativas."
+      },
+      "execucao": {
+        "tamanho": "G",
+        "complexidade": "Moderada",
+        "dimensao_dominante": "acoplamento",
+        "perfil_modelo": "geral",
+        "effort": "medio",
+        "justificativa": "Ferramenta da bola com oraculo e shader alem do pipeline de modelos."
+      }
+    }
+  },
+  "gates": {
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor abriu o globo (versoes universal e web compacta) no glTF Sample Viewer da Khronos: 'a aparencia e muito melhor que no Bevy', detalhes antes confusos ficaram visiveis e o acrilico mais nitido e visivel; folha do oraculo (bolas 00 e 1..100) entregue e aceita. Ajustes de material e malha revelados viram tarefa propria.",
+      "executado_em": "12/12/26 19:52",
+      "commit_execucao": "fc3e182cac47dc1d0601dcab4518cd63fccc0643",
+      "arvore_hash": "f869967ce1a0a09104230aa723ad674cfc7ef3eb",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "12/12/26 19:52",
+  "validacao_motivo": "Mantenedor abriu o globo (versoes universal e web compacta) no glTF Sample Viewer da Khronos: 'a aparencia e muito melhor que no Bevy', detalhes antes confusos ficaram visiveis e o acrilico mais nitido e visivel; folha do oraculo (bolas 00 e 1..100) entregue e aceita. Ajustes de material e malha revelados viram tarefa propria.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-12--19h52--TASK-SPIKE-005--estudo-humano.md",
+  "memoria_operacional": {
+    "resultado": "Cena de referencia portavel: glb universal (original) e web compacta (meshopt + quantizacao, 0,87 MB brotli), validos na Khronos; bola por glifos SDF + bola.wgsl (naga ok) reproduzindo a textura_bola do app (nivel 1 bit a bit, nivel 2 media 0,06/255); cena.json v1 com cameras, 10 luzes efetivas, tema escuro, exposicao, pos e mapa de animacao.",
+    "aprendizados": [
+      "Bevy 0.20 nao le EXT_meshopt_compression, KHR_mesh_quantization nem KHR_texture_basisu.",
+      "Regravar um glb do Blender com glTF-Transform deixa o brotli maior (atributos intercalados): a versao sem compressao deve ser o original.",
+      "As intensidades e cores de luz do spawn nao sao as efetivas: o painel grafico do app recolore luzes e materiais do glb no primeiro quadro.",
+      "Depois do dedup, contar triangulos por malha subconta; conte pelos nos.",
+      "Recortar as funcoes do app por marcadores no build.rs da ferramenta mantem uma fonte unica sem tocar o produto."
+    ],
+    "limites_conhecidos": [
+      "travas_abertas fora do quadro de estado v1: as F3 deixam as travas paradas.",
+      "Shader WGSL so validado pelo naga, sem rodar em GPU; o porte de cada F3 confere contra o oraculo.",
+      "Tabela de extensoes das engines nativas e documental; conversao de luz de area para nits a conferir."
+    ]
+  }
+}
