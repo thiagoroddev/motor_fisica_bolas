@@ -1,0 +1,153 @@
+{
+  "id": "TASK-DOC-009",
+  "revisao_incremental_requerida": false,
+  "tipo": "DOC",
+  "titulo": "Documento de aleatoriedade aponta semente::misturar como fonte da mistura da semente",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": "compacto",
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "P"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "RG-002-A08",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "10/12/26 19:58",
+  "iniciada_em": "12/12/26 02:16",
+  "commit_base": "83eed39a0dc9680f6737462822fec09135a07ce4",
+  "concluida_em": "12/12/26 02:20",
+  "plano": {
+    "muda": [
+      "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Como funciona o sorteio e a aleatoriedade.md - secao 4, frase de abertura da semente: passa a dizer que entropia.rs coleta e chama semente::misturar, que mistura com BLAKE3",
+      "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Como funciona o sorteio e a aleatoriedade.md - secao 4, ultima frase do paragrafo do digest: a fonte e os testes da mistura sao os do nucleo; derivar_semente_de_insumos so adapta a Localidade"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "O documento aponta semente::misturar (crates/nucleo_bolas/src/semente.rs) como a fonte da mistura e entropia.rs como a coleta da plataforma",
+        "teste": "nao se aplica: leitura do diff contra semente.rs e entropia.rs"
+      },
+      {
+        "texto": "Os testes citados existem com esses nomes no nucleo",
+        "teste": "nao se aplica: grep em crates/nucleo_bolas/src/semente.rs"
+      }
+    ],
+    "pedido_original": "agora resolva cada um dos pontos um uma tarefa pra cada [...] / proxima",
+    "solucao_sugerida": "Da RG-002-A08: apontar semente::misturar como a fonte e entropia.rs como coleta da plataforma",
+    "alternativas_profissionais": [
+      {
+        "pratica": "A (recomendada) Corrigir as duas frases que apontam a fonte",
+        "pegaria_o_caso": "Sim",
+        "custo": "Duas frases"
+      },
+      {
+        "pratica": "B Reescrever a secao 4 inteira",
+        "pegaria_o_caso": "Sim",
+        "custo": "Maior, sem ganho: a tabela de insumos esta certa"
+      }
+    ],
+    "problema_canonico": "Documentacao desatualizada pelo codigo (doc drift)",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada",
+      "o_que_preocupa": "Nada",
+      "o_que_existe_pronto_80_porcento": "A tabela de insumos, que continua certa"
+    },
+    "impacto": "So o documento do sorteio",
+    "riscos": [],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram apontar a fonte certa da mistura; proponho trocar as duas frases que apontam a errada",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": "So documentacao",
+      "roteiro": "leitura do diff contra semente.rs e entropia.rs; grep dos nomes dos testes",
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null,
+    "decisoes_aplicaveis": [
+      {
+        "id": "DIR-ADR-009-02",
+        "como": "Correcao no documento canonico do sorteio"
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        "Tabela de insumos da secao 4"
+      ],
+      "novos": []
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "planejamento individual obrigatorio",
+          "origem": ".mentor/skills"
+        },
+        {
+          "nome": "revisao-de-documentacao",
+          "motivo": "afirmacao conferida contra o codigo",
+          "origem": ".mentor/skills"
+        }
+      ],
+      "execucao": []
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "P",
+        "complexidade": "Baixa",
+        "dimensao_dominante": "incerteza",
+        "perfil_modelo": "economico",
+        "effort": "baixo",
+        "justificativa": "evidencia ja levantada"
+      },
+      "execucao": {
+        "tamanho": "P",
+        "complexidade": "Baixa",
+        "dimensao_dominante": "validacao_discriminatoria",
+        "perfil_modelo": "economico",
+        "effort": "baixo",
+        "justificativa": "duas frases"
+      }
+    }
+  },
+  "gates": {
+    "validacao_manual": {
+      "rotulo": "não se aplica",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": null,
+      "executado_em": "12/12/26 02:20",
+      "commit_execucao": "83eed39a0dc9680f6737462822fec09135a07ce4",
+      "arvore_hash": "e5f26e088a29b50ce1e79044e5b32e4ad0c3bd5d",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": "Nao se aplica: so documentacao.",
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "dispensado",
+  "validado_em": "12/12/26 02:20",
+  "validacao_motivo": "Nao se aplica: so documentacao.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-12--02h20--TASK-DOC-009--estudo-humano.md",
+  "memoria_operacional": {
+    "resultado": "O documento do sorteio aponta semente::misturar no nucleo como a fonte da mistura da semente; entropia.rs aparece como a coleta da plataforma.",
+    "aprendizados": [],
+    "limites_conhecidos": []
+  }
+}

@@ -62,7 +62,7 @@ A resposta está em `posicoes_nos_tubos()` (`crates/nucleo_bolas/src/globe.rs`):
 
 No modo multi-globo (`1` a `6` globos rodando em paralelo via `ComputeTaskPool`), cada instância `InstanciaGlobo` em `src/sorteio/mod.rs` recebe uma **semente exclusiva** gerada por `EstadoSorteio::alocar_semente(globo_idx)` sempre que um globo é criado, reiniciado (`[R]`), disparado de novo após `6/6` ou renovado enquanto ainda está em `Loading` (chegada do clima real da cidade).
 
-Desde a `TASK-RF-045`, a semente vem de `gerar_semente_criptografica()` (`src/sorteio/entropia.rs`), que mistura com **`BLAKE3`**:
+Desde a `TASK-RF-045`, a semente vem de `gerar_semente_criptografica()` (`src/sorteio/entropia.rs`), que coleta da plataforma os bytes do sistema e o horário e chama `semente::misturar` (`crates/nucleo_bolas/src/semente.rs`, desde a `TASK-REF-005`), que mistura com **`BLAKE3`**:
 
 | Insumo | Origem | Por que entra |
 |---|---|---|
@@ -71,7 +71,7 @@ Desde a `TASK-RF-045`, a semente vem de `gerar_semente_criptografica()` (`src/so
 | País, UF e cidade do estúdio | `assets/sorteio/localidades_base.json` | Liga o sorteio à localidade escolhida |
 | Latitude, longitude, altitude, temperatura, pressão de superfície, umidade, `PM2.5`, `PM10` e poeira | Open-Meteo ao vivo (ou o clima salvo da cidade) | Dados reais do ambiente da cidade |
 
-Os 8 primeiros bytes do digest viram a `semente: u64` (nunca zero) e os 12 primeiros caracteres hexadecimais aparecem no cartão `[I]` para auditoria. A função pura `derivar_semente_de_insumos()` é determinística e testada (`entropia.rs`).
+Os 8 primeiros bytes do digest viram a `semente: u64` (nunca zero) e os 12 primeiros caracteres hexadecimais aparecem no cartão `[I]` para auditoria. A mistura é a função pura `semente::misturar`, igual em todo alvo e testada no núcleo (`mistura_igual_a_de_antes_para_insumos_fixos`, `misturar_e_deterministica_e_sensivel_aos_insumos`); `derivar_semente_de_insumos()` (`entropia.rs`) só passa a `Localidade` do app para os insumos.
 
 **Sementes fixas para depuração:** `--semente <u64>` desliga o misturador e volta ao esquema antigo (`S`, `S + 1009`, ...): cada globo montado pega a próxima da sequência. Não é replay: a cidade é sorteada, o clima vem ao vivo e cada chegada do clima com o globo nos tubos o remonta com a próxima semente, então o 1º sorteio usa `S + 1009·k`, com `k` igual ao número de remontagens antes da largada. Para refazer um sorteio, use o registro e o `--reproduzir` (seção 6).
 
