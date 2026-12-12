@@ -1,0 +1,241 @@
+{
+  "id": "TASK-SPIKE-004",
+  "revisao_incremental_requerida": false,
+  "tipo": "SPIKE",
+  "titulo": "F1 do E2: física do núcleo num Web Worker, autoteste de determinismo por navegador e razão custo/tempo no notebook e no celular",
+  "fatia_de": "TASK-SPIKE-003",
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "M"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "12/12/26 04:28",
+  "iniciada_em": "12/12/26 04:48",
+  "commit_base": "fc79846d991d60efe758a70c28eb544b38609d8f",
+  "concluida_em": "12/12/26 18:29",
+  "plano": {
+    "muda": [
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/fisica_web/Cargo.toml (novo) - cdylib fora do workspace, so com nucleo_bolas; release com lto",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/fisica_web/src/lib.rs (novo) - exportacoes C: criar, avancar, quadro_ptr/quadro_len (quadro v1), referencia_quantos/referencia_calcular",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/fisica.worker.js (novo) - carrega o .wasm, calcula em blocos de 240 subpassos, mede cada bloco, anel de quadros e estatisticas para a pagina",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/medir.html (novo) - pagina de medida sem engine",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/medir.js (novo) - aparelho, tamanho do wasm, r ao vivo e por fase, numeros, tempo do quadro da thread principal, autoteste e exportacao do JSON de medida",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/construir.mjs (novo) - cargo build wasm32 com --target-dir no target/ da raiz, copia o .wasm e imprime bruto/gzip/brotli",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/servir.mjs (novo) - servidor estatico node:http em 0.0.0.0 com application/wasm",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/conferir_node.mjs (novo) - roda a semente 1 no V8 sem navegador e confere o digest com o caso 0",
+      "docs-mentor/contexto.json - laboratorio.caminhos e laboratorio.saidas ganham a pasta do E2",
+      "docs-mentor/rascunhos/analises/relatorios/2026-12-12--e2-f1-fisica-no-navegador.md (novo) - relatorio com as medidas por aparelho e navegador e a estrategia recomendada"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "O autoteste da digest igual ao de referencia::CASOS em pelo menos 2 casos no Chrome e no Firefox do desktop (e, informativo, no Chrome do Galaxy M35).",
+        "teste": "nao se aplica: spike (captura do autoteste no relatorio)"
+      },
+      {
+        "texto": "A semente 1 sorteia na pagina os mesmos 6 numeros que o nucleo nativo da para ela.",
+        "teste": "nao se aplica: spike (comparacao com determinismo_nativo no relatorio)"
+      },
+      {
+        "texto": "r medido (medio e pior bloco de 1 s), por fase, no desktop em 3 rodadas seguidas; 1 rodada informativa no celular.",
+        "teste": "nao se aplica: spike (JSON de medida exportado pela pagina)"
+      },
+      {
+        "texto": "A thread principal segue fluida com a fisica no Worker: tempo do quadro <= 16,7 ms no desktop.",
+        "teste": "nao se aplica: spike (medida da pagina)"
+      },
+      {
+        "texto": "Tamanhos do .wasm (bruto, gzip, brotli) anotados.",
+        "teste": "nao se aplica: spike (saida do construir.mjs)"
+      },
+      {
+        "texto": "Nucleo, app e assets sem diff: git diff --stat main -- crates/ src/ assets/ Cargo.toml Cargo.lock vazio.",
+        "teste": "git diff --stat main -- crates/ src/ assets/ Cargo.toml Cargo.lock"
+      },
+      {
+        "texto": "O relatorio recomenda uma estrategia de exibicao (tempo real, pre-rolagem ou trajetoria pronta) com os numeros que a sustentam.",
+        "teste": "nao se aplica: spike (relatorio)"
+      }
+    ],
+    "pedido_original": "Aprovo com Three.js | galxy m35, ver se roda no celular é só teste, não é prioridade | Sim, puxar F1",
+    "solucao_sugerida": null,
+    "alternativas_profissionais": [],
+    "saida_do_laboratorio": {
+      "tipo": "relatorio",
+      "artefato": null,
+      "teste_de_contrato": null
+    },
+    "problema_canonico": "Simulation worker: simulacao deterministica fora da thread principal (Web Worker + wasm32), com medicao de real-time factor.",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar: o Worker com exportacoes C repete o padrao provado no crate determinismo.",
+      "o_que_preocupa": "performance.now() com resolucao reduzida em contexto sem isolamento (100 us a 1 ms): por isso os blocos sao de 0,25 s simulados, nunca subpasso a subpasso. E o celular aberto por http na rede local, que nao e contexto seguro: Worker e WebAssembly funcionam, SharedArrayBuffer nao (nao e usado).",
+      "o_que_existe_pronto_80_porcento": "O crate determinismo e o comparar_alvos.mjs (carga do .wasm, exportacoes C, BigInt para u64)."
+    },
+    "impacto": "Nenhum no produto: todo o codigo fica no laboratorio. Muda o contexto.json (laboratorio) e o .gitignore.",
+    "riscos": [
+      "Resolucao do performance.now() no navegador sem isolamento: blocos de 0,25 s simulados contornam.",
+      "Firefox divergir no digest: seria achado de classe alta para o E9; o relatorio registra e o epico volta ao mantenedor.",
+      "O build do wasm com lto pode demorar; cache no target/ da raiz (ADR-007)."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram a F1 do E2 (fisica no navegador e medida). Proponho um cdylib de ~80 linhas, um Worker e uma pagina de ~250 linhas e dois scripts Node de ~60, sem dependencia nova. E do tamanho do pedido porque repete o padrao do crate determinismo e a pagina so mede.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "harness",
+      "meio": "harness",
+      "porque_nao_automatizado": "A medida depende do navegador e do aparelho reais (Chrome e Firefox no desktop, Chrome no Galaxy M35); nao ha navegador automatizado no gate.",
+      "roteiro": "node construir.mjs; node servir.mjs; abrir medir.html no Chrome e no Firefox do desktop e no celular pelo IP da rede local; rodar o autoteste e 3 rodadas da semente 1; exportar o JSON de medida.",
+      "artefato": ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/medir.html",
+      "casos": null
+    },
+    "composicao": {
+      "o_que_esta_fatia_entrega": "O Worker da fisica e o quadro de estado v1, que os tres candidatos (F3a, F3b, F3c) consomem; e a razao r que decide a estrategia de exibicao.",
+      "a_direcao_se_mantem": true,
+      "porque": "A direcao se mantem: r < 1 no desktop (0,41, pior segundo 0,77) e o quadro de estado v1 sai do Worker sem travar a tela, entao as F3 podem desenhar a mesma fisica nos tres candidatos. O celular (r 0,71, picos 1,2) so pede folga inicial, nao outra arquitetura."
+    },
+    "versao": 2,
+    "reguas_de_medicao": {
+      "piso": "r = 1,0: abaixo disso a fisica acompanha o tempo real; acima, exige pre-rolagem.",
+      "teto": "r nativo = 0,34 (x86_64 --release, sementes 1, 2 e 7): o wasm nao deve passar disso.",
+      "padrao": "r no wasm32 com V8 no Node = 0,42 (TASK-TEST-002): o Chrome deve ficar perto disso."
+    },
+    "decisoes_aplicaveis": [
+      {
+        "adr": "DIR-ADR-008-01",
+        "aplicacao": "o nucleo nao muda; a fronteira wasm vive no laboratorio, como no crate determinismo."
+      },
+      {
+        "adr": "DIR-ADR-008-02",
+        "aplicacao": "o cdylib so copia estado, sem transcendental; o autoteste confere o digest por navegador."
+      },
+      {
+        "adr": "DIR-ADR-003-01, DIR-ADR-005-01 e DIR-ADR-006-01",
+        "aplicacao": "sem mudanca no solver."
+      },
+      {
+        "adr": "ADR-007",
+        "aplicacao": "build com --target-dir no target/ da raiz."
+      },
+      {
+        "adr": "Decisao sorteio oficial x sandbox (09/12/2026)",
+        "aplicacao": "rpm padrao do globo_stresa.json, sem variavel livre."
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        "crates/determinismo/src/lib.rs (padrao de exportacao C)",
+        "ferramentas/determinismo/comparar_alvos.mjs (carga do .wasm e BigInt)",
+        "nucleo_bolas::globe (Globe, carregar_config, passo_s, getters de angulos)",
+        "nucleo_bolas::referencia (CASOS, rodar)",
+        "docs-mentor/padroes-de-stack/rust.md (secao Alvo wasm32)"
+      ],
+      "novos": [
+        {
+          "artefato": "fisica_web (cdylib de laboratorio)",
+          "local": ".mentor-saidas/spikes/e2-plataforma-web/codigo/fisica_web/",
+          "motivo": "a fronteira do Worker precisa do quadro de estado, que o crate determinismo nao exporta; fica no laboratorio porque o spike e descartavel e o produto web nasce no E6"
+        },
+        {
+          "artefato": "web/ e scripts (construir, servir, conferir_node)",
+          "local": ".mentor-saidas/spikes/e2-plataforma-web/codigo/",
+          "motivo": "harness de medida do spike, reusado pelas F3"
+        }
+      ]
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "refinamento da F1 do E2",
+          "origem": ".mentor/skills"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "spike-e-investigacao",
+          "motivo": "roteiro de SPIKE e medicao",
+          "origem": ".mentor/skills"
+        },
+        {
+          "nome": "physics-test-validator",
+          "motivo": "autoteste de determinismo por navegador",
+          "origem": "docs-mentor/skills"
+        },
+        {
+          "nome": "observabilidade-logs",
+          "motivo": "medidas exportadas em JSON",
+          "origem": ".mentor/skills"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "M",
+        "complexidade": "Alta",
+        "dimensao_dominante": "incerteza",
+        "perfil_modelo": "avancado",
+        "effort": "alto",
+        "justificativa": "Decide a estrategia de exibicao do produto web com medidas em navegadores e aparelhos nunca medidos."
+      },
+      "execucao": {
+        "tamanho": "M",
+        "complexidade": "Alta",
+        "dimensao_dominante": "incerteza",
+        "justificativa": "Custo e determinismo fora do V8 nao medidos; o codigo em si repete um padrao provado.",
+        "perfil_modelo": "avancado",
+        "effort": "alto"
+      }
+    }
+  },
+  "gates": {
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor rodou medir.html (servir.mjs, porta 8091) em primeiro plano: Chrome 158 e Firefox 154 do desktop com autoteste 2/2 igual (casos 1 e 8) e 1 sorteio da semente 1 igual ao caso 0 (20 7 23 4 14 2), r 0,413 e 0,461, tela 120 Hz sem quadro acima de 25 ms; Galaxy M35 Chrome 159 e Firefox 162 com semente 1 igual, Firefox autoteste 2/2, r 0,71 e 0,65, 0 quadros faltando. JSONs em .mentor-saidas/spikes/e2-plataforma-web/saida/medidas/.",
+      "executado_em": "12/12/26 18:28",
+      "commit_execucao": "fc79846d991d60efe758a70c28eb544b38609d8f",
+      "arvore_hash": "207b284467f3197e80fe9fe06f7872ea2a240d05",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "12/12/26 18:28",
+  "validacao_motivo": "Mantenedor rodou medir.html (servir.mjs, porta 8091) em primeiro plano: Chrome 158 e Firefox 154 do desktop com autoteste 2/2 igual (casos 1 e 8) e 1 sorteio da semente 1 igual ao caso 0 (20 7 23 4 14 2), r 0,413 e 0,461, tela 120 Hz sem quadro acima de 25 ms; Galaxy M35 Chrome 159 e Firefox 162 com semente 1 igual, Firefox autoteste 2/2, r 0,71 e 0,65, 0 quadros faltando. JSONs em .mentor-saidas/spikes/e2-plataforma-web/saida/medidas/.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-12--18h29--TASK-SPIKE-004--estudo-humano.md",
+  "memoria_operacional": {
+    "resultado": "Fisica do sorteio num Web Worker (wasm32, exportacoes C) com o quadro de estado v1. Deterministico no V8 e no SpiderMonkey, no desktop e no ARM do Galaxy M35 (semente 1 = caso 0; autoteste 2/2 no Chrome e no Firefox). r = 0,41 no Chrome e 0,46 no Firefox do desktop (pior segundo ate 0,81); 0,65 a 0,71 no M35 (picos ate 1,2). Tela a 120 Hz no desktop, nenhum quadro acima de 25 ms. Estrategia: tempo real com Worker adiantado e 2 s de folga.",
+    "aprendizados": [
+      "O painel de navegador do app freia o requestAnimationFrame (mediana 33 ms); tempo de quadro so vale em navegador do mantenedor em primeiro plano.",
+      "Firefox snap sem interface nao tem compositor: rAF nao dispara e o snap recusa o sinal de encerramento vindo da sessao.",
+      "No celular, r medio abaixo de 1 nao basta: a mistura e o fim passam do tempo real por instantes, e a folga inicial e o que absorve.",
+      ".mentor-saidas/ e ignorado inteiro; codigo de laboratorio entra com git add -f."
+    ],
+    "limites_conhecidos": [
+      "Firefox do desktop teve picos isolados de quadro de 20 ms (criterio pedia ate 16,7 ms; p99 de 9 ms).",
+      "Celular informativo, 1 rodada por navegador; Safari e JavaScriptCore nao conferidos.",
+      "Canvas 2D sem custo de GPU: o custo de desenhar a cena 3D fica para as F3."
+    ]
+  }
+}

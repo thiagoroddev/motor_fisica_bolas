@@ -4,10 +4,11 @@
 
 Historico completo por mes: [2026-12](./0-indice-2026-12.md) · [2026-11](./0-indice-2026-11.md) · [2026-10](./0-indice-2026-10.md)
 
-As 90 mais recentes, da mais nova para a mais antiga.
+As 91 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
+| 12/12/26 18:29 | [`TASK-SPIKE-004`](./2026-12-12--18h29--TASK-SPIKE-004--estudo-humano.md) | SPIKE | F1 do E2: física do núcleo num Web Worker, autoteste de determinismo por navegador e razão custo/tempo no notebook e no celular | 1/6 de TASK-SPIKE-003 | concluida | aprovado |
 | 12/12/26 02:43 | [`TASK-DOC-011`](./2026-12-12--02h43--TASK-DOC-011--estudo-humano.md) | DOC | Caminhos antigos de src/physics nos registros Alterações feitas das bolas | - | concluida | dispensado |
 | 12/12/26 02:32 | [`TASK-DOC-010`](./2026-12-12--02h32--TASK-DOC-010--estudo-humano.md) | DOC | README indica o alvo wasm32 e o Node exigidos pelos gates | - | concluida | dispensado |
 | 12/12/26 02:20 | [`TASK-DOC-009`](./2026-12-12--02h20--TASK-DOC-009--estudo-humano.md) | DOC | Documento de aleatoriedade aponta semente::misturar como fonte da mistura da semente | - | concluida | dispensado |

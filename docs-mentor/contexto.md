@@ -140,8 +140,8 @@ Todos os portoes foram respondidos ou dispensados com motivo.
 - `revisao_de_task.habilidades.physics-test-validator.arquivos`: 2 item(s)
 - `revisao_de_task.habilidades.port-oop-to-bevy-ecs.arquivos`: 1 item(s)
 - `revisao_de_task.habilidades.ball-lifecycle-engineer.arquivos`: 3 item(s)
-- `laboratorio.caminhos`: 1 item(s)
-- `laboratorio.saidas`: 1 item(s)
+- `laboratorio.caminhos`: 2 item(s)
+- `laboratorio.saidas`: 2 item(s)
 - `versionamento.ramo_principal`: main
 - `versionamento.estrategia_de_ramos`: direto-no-main
 - `versionamento.revisao_antes_do_merge`: false

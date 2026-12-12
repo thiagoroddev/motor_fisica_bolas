@@ -1,55 +1,85 @@
 {
-  "id": "TASK-SPIKE-003",
-  "revisao_incremental_requerida": false,
-  "tipo": "SPIKE",
-  "titulo": "E2 · Teste da plataforma web: física no navegador e escolha entre Bevy web, Babylon.js e Three.js",
-  "fatia_de": null,
-  "estado": "aberta",
-  "cerimonia": "Strict",
-  "perfil": null,
-  "valor": "importante",
-  "urgencia": "normal",
-  "esforco": {
-    "humano": "G",
-    "ia": "G"
-  },
-  "depende_de": [],
-  "ordem_motivo": null,
-  "fila": "reserva",
-  "ordem": null,
-  "origem": "titulo-autossuficiente",
-  "requisitos": [],
-  "sem_requisito_motivo": null,
-  "criada_em": "12/12/26 04:28",
-  "iniciada_em": null,
-  "commit_base": null,
-  "concluida_em": null,
-  "plano": {
-    "muda": [],
-    "criterios_aceite": [],
-    "impacto": null,
-    "riscos": [],
-    "dependencias_novas": [],
-    "proporcionalidade": null
-  },
-  "gates": {},
-  "achados": [],
-  "validacao": "nao_requer",
-  "validado_em": null,
-  "validacao_motivo": null,
-  "tarefas_geradas": [],
-  "adrs": [],
-  "divida_tecnica": [],
-  "riscos_aceitos": [],
-  "absorvida_por": null,
-  "cancelamento_motivo": null,
-  "narrativa": null,
-  "plano_ref": {
-    "arquivo": "docs-mentor/rascunhos/planejamentos/2026-12-12--e2-teste-da-plataforma-web.md",
-    "sha256": "c78f8a4833f9b69eba22134d11c4dbf339ff1c01c0564252bb91095b88932694",
-    "secao": null,
-    "manifesto": {
-      "docs-mentor/rascunhos/planejamentos/2026-12-12--e2-teste-da-plataforma-web.md": "c78f8a4833f9b69eba22134d11c4dbf339ff1c01c0564252bb91095b88932694"
-    }
+ "id": "TASK-SPIKE-003",
+ "revisao_incremental_requerida": false,
+ "tipo": "SPIKE",
+ "titulo": "E2 · Teste da plataforma web: física no navegador e escolha entre Bevy web, Babylon.js e Three.js",
+ "fatia_de": null,
+ "estado": "aberta",
+ "cerimonia": "Strict",
+ "perfil": null,
+ "valor": "importante",
+ "urgencia": "normal",
+ "esforco": {
+  "humano": "G",
+  "ia": "G"
+ },
+ "depende_de": [],
+ "ordem_motivo": null,
+ "fila": "reserva",
+ "ordem": null,
+ "origem": "titulo-autossuficiente",
+ "requisitos": [],
+ "sem_requisito_motivo": null,
+ "criada_em": "12/12/26 04:28",
+ "iniciada_em": null,
+ "commit_base": null,
+ "concluida_em": null,
+ "plano": {
+  "muda": [],
+  "criterios_aceite": [],
+  "impacto": null,
+  "riscos": [],
+  "dependencias_novas": [],
+  "proporcionalidade": null
+ },
+ "gates": {},
+ "achados": [],
+ "validacao": "nao_requer",
+ "validado_em": null,
+ "validacao_motivo": null,
+ "tarefas_geradas": [],
+ "adrs": [],
+ "divida_tecnica": [],
+ "riscos_aceitos": [],
+ "absorvida_por": null,
+ "cancelamento_motivo": null,
+ "narrativa": null,
+ "plano_ref": {
+  "arquivo": "docs-mentor/rascunhos/planejamentos/2026-12-12--e2-teste-da-plataforma-web.md",
+  "sha256": "c78f8a4833f9b69eba22134d11c4dbf339ff1c01c0564252bb91095b88932694",
+  "secao": null,
+  "manifesto": {
+   "docs-mentor/rascunhos/planejamentos/2026-12-12--e2-teste-da-plataforma-web.md": "c78f8a4833f9b69eba22134d11c4dbf339ff1c01c0564252bb91095b88932694"
   }
+ },
+ "plano_do_epico": {
+  "objetivo": "Decidir a plataforma web do E6 e do E7 (Bevy web, Babylon.js ou Three.js) e saber se a fisica do nucleo cabe no navegador em tempo real, antes de qualquer codigo do produto web.",
+  "problema_canonico": "Technology spike com benchmark harness comum: thin renderers sobre um mesmo simulation worker (fisica deterministica em Web Worker, wasm32).",
+  "estado_da_arte": {
+   "implementacoes_consolidadas": [
+    "Bevy 0.20 web (WebGPU/WebGL2, wasm-bindgen)",
+    "Babylon.js (Apache-2.0, WebGPU, Havok opcional)",
+    "Three.js (MIT, WebGPURenderer, React Three Fiber)",
+    "PlayCanvas engine (MIT, editor na nuvem)"
+   ],
+   "motivo_descarte": "PlayCanvas saiu no Portao 1: sem o editor na nuvem, perde para o ecossistema do Three.js. Godot web (WebGL2, GDExtension no wasm), Unity Web e Unreal (proprietarias) nao entram. A fisica de nenhuma engine serve: quebraria o determinismo da ADR-008.",
+   "o_que_resta_construir": "O Worker do nucleo com o quadro de estado, a cena de referencia comprimida e tres candidatos finos com as mesmas medidas."
+  },
+  "hipotese": "No desktop a fisica no Worker custa cerca de 0,42 do tempo real e qualquer candidato desenha a cena a 60 FPS com download de ate 15 MB brotli; a escolha se decide por beleza, tamanho e ergonomia, nao por viabilidade.",
+  "sinal_de_desvio": "O autoteste de determinismo diverge em algum navegador; ou r > 1 no desktop; ou nenhum candidato passa nos eliminatorios do desktop (primeiro quadro <= 5 s, >= 60 FPS, <= 15 MB brotli, recuo para WebGL2).",
+  "contrato_entre_fatias": {
+   "forma": "Quadro de estado v1: f64 little-endian, layout fixo [tempo, estado, angulo_roda, angulo_agitador, angulo_catraca, abertura_gaveta, pino_trava, n_sorteadas, sorteadas x6, 60 x (px,py,pz,qx,qy,qz,qw)], entregue pelo fisica.worker.js; mais a cena de referencia (glb comprimidos, atlas, HDRI, cameras.json).",
+   "tipo": "codigo",
+   "onde_vive": ".mentor-saidas/spikes/e2-plataforma-web/codigo/ (fisica_web/, web/fisica.worker.js e cena/)",
+   "fatia_que_cria": "TASK-SPIKE-004 (quadro e Worker) e TASK-SPIKE-005 (cena de referencia)"
+  },
+  "restricoes_reavaliadas": [],
+  "revisoes": [
+   {
+    "data": "12/12/2026",
+    "quando": "Revisao 1 do planejamento",
+    "motivo": "Mantenedor: celular (Galaxy M35) so como teste informativo; maquina principal e o desktop i5-10400F/RX 6600; sem Safari; sai a parada antecipada por r no celular."
+   }
+  ]
+ }
 }

@@ -1,0 +1,23 @@
+[package]
+name = "fisica_web"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97.1"
+publish = false
+description = "Laboratório do E2 (TASK-SPIKE-004): o núcleo num Web Worker, com o quadro de estado v1 e o autoteste de determinismo"
+
+# Fora do workspace do produto: o spike é descartável e não entra nos gates.
+[workspace]
+
+[lib]
+crate-type = ["cdylib"]
+test = false
+
+[dependencies]
+nucleo_bolas = { path = "../../../../../crates/nucleo_bolas" }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"

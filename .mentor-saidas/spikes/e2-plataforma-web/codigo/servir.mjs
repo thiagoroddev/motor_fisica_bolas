@@ -1,0 +1,89 @@
+#!/usr/bin/env node
+// Laboratório do E2 (TASK-SPIKE-004): servidor estático da pasta web/, aberto na rede local para o
+// celular. POST /medida grava o JSON da página em ../saida/medidas/ (fora do git).
+// Uso: node servir.mjs [porta]   (padrão: PORT ou 8091). Só para a rede de casa: sem autenticação.
+
+import { createServer } from 'node:http';
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { networkInterfaces } from 'node:os';
+import { dirname, extname, join, normalize, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const AQUI = dirname(fileURLToPath(import.meta.url));
+const WEB = join(AQUI, 'web');
+const MEDIDAS = join(AQUI, '..', 'saida', 'medidas');
+const PORTA = Number(process.argv[2] ?? process.env.PORT ?? 8091);
+const LIMITE_POST = 1 << 20;
+const TIPOS = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.wasm': 'application/wasm',
+  '.json': 'application/json',
+  '.glb': 'model/gltf-binary',
+  '.png': 'image/png',
+  '.ktx2': 'image/ktx2',
+  '.hdr': 'application/octet-stream',
+};
+
+function arquivoPedido(url) {
+  const caminho = decodeURIComponent(new URL(url, 'http://x').pathname);
+  const relativo = normalize(caminho === '/' ? '/medir.html' : caminho).replace(/^[/\\]+/, '');
+  const completo = join(WEB, relativo);
+  // Recusa qualquer caminho que saia de web/.
+  return completo === WEB || completo.startsWith(WEB + sep) ? completo : null;
+}
+
+function gravarMedida(req, res) {
+  let tamanho = 0;
+  const partes = [];
+  req.on('data', (parte) => {
+    tamanho += parte.length;
+    if (tamanho > LIMITE_POST) { res.writeHead(413).end('grande demais'); req.destroy(); return; }
+    partes.push(parte);
+  });
+  req.on('end', () => {
+    try {
+      const medida = JSON.parse(Buffer.concat(partes).toString('utf8'));
+      const ua = String(medida?.aparelho?.userAgent ?? 'desconhecido');
+      const rotulo = (/Firefox\//.test(ua) ? 'firefox' : /Chrome\//.test(ua) ? 'chrome' : 'outro')
+        + (/Android/.test(ua) ? '-android' : /Linux/.test(ua) ? '-linux' : '');
+      mkdirSync(MEDIDAS, { recursive: true });
+      const nome = `${new Date().toISOString().replace(/[:.]/g, '-')}--${rotulo}.json`;
+      writeFileSync(join(MEDIDAS, nome), JSON.stringify(medida, null, 1));
+      console.log(`medida gravada: saida/medidas/${nome}`);
+      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }).end(`saida/medidas/${nome}`);
+    } catch (erro) {
+      res.writeHead(400).end(`JSON inválido: ${erro.message}`);
+    }
+  });
+}
+
+const servidor = createServer((req, res) => {
+  if (req.method === 'POST' && req.url === '/medida') return gravarMedida(req, res);
+  if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405).end();
+  const arquivo = arquivoPedido(req.url);
+  try {
+    if (!arquivo || !statSync(arquivo).isFile()) throw new Error('não existe');
+    res.writeHead(200, {
+      'Content-Type': TIPOS[extname(arquivo)] ?? 'application/octet-stream',
+      'Cache-Control': 'no-store',
+      // Isolamento entre origens: libera o timer de alta resolução onde o contexto é seguro
+      // (localhost). No IP da rede local o navegador ignora, e o timer fica com resolução menor.
+      'Cross-Origin-Opener-Policy': 'same-origin',
+      'Cross-Origin-Embedder-Policy': 'require-corp',
+    });
+    res.end(req.method === 'HEAD' ? undefined : readFileSync(arquivo));
+  } catch {
+    res.writeHead(404).end('não encontrado');
+  }
+});
+
+servidor.listen(PORTA, '0.0.0.0', () => {
+  console.log(`E2 · F1: http://localhost:${PORTA}/`);
+  for (const lista of Object.values(networkInterfaces())) {
+    for (const i of lista ?? []) {
+      if (i.family === 'IPv4' && !i.internal) console.log(`  na rede local: http://${i.address}:${PORTA}/`);
+    }
+  }
+});

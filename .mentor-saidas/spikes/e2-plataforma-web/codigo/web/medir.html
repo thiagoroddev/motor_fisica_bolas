@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>E2 · F1 · Física do sorteio no navegador</title>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+  body { margin: 0 auto; padding: 12px; max-width: 980px; line-height: 1.4; }
+  h1 { font-size: 1.15rem; margin: 0 0 4px; }
+  p.nota { margin: 0 0 12px; opacity: .75; font-size: .9rem; }
+  .botoes { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+  button { font: inherit; padding: 8px 12px; border-radius: 6px; border: 1px solid #888; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  .grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+  section { border: 1px solid #8884; border-radius: 8px; padding: 10px; }
+  h2 { font-size: .95rem; margin: 0 0 6px; }
+  table { border-collapse: collapse; width: 100%; font-size: .85rem; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 3px 6px; border-bottom: 1px solid #8883; }
+  td.num, th.num { text-align: right; }
+  canvas { width: 100%; aspect-ratio: 1; background: #1118; border-radius: 6px; }
+  .ok { color: #2a8a3a; font-weight: 600; }
+  .ruim { color: #c0392b; font-weight: 600; }
+  #estado { font-weight: 600; }
+  pre { font-size: .75rem; white-space: pre-wrap; margin: 0; }
+</style>
+</head>
+<body>
+<h1>E2 · F1 · Física do sorteio no navegador</h1>
+<p class="nota">TASK-SPIKE-004. O núcleo roda num Web Worker em wasm32; esta página só mede e mostra as bolas de frente (x, y). Nada aqui é o produto.</p>
+
+<div class="botoes">
+  <button id="btSorteio">Rodar sorteio (semente 1)</button>
+  <button id="btAutoteste">Autoteste de determinismo (2 casos)</button>
+  <button id="btEnviar" disabled>Enviar medida ao servidor</button>
+  <button id="btBaixar" disabled>Baixar JSON</button>
+</div>
+<p>Situação: <span id="estado">parado</span></p>
+
+<div class="grade">
+  <section>
+    <h2>Aparelho</h2>
+    <table id="tabAparelho"></table>
+  </section>
+  <section>
+    <h2>Sorteio ao vivo</h2>
+    <canvas id="tela" width="600" height="600"></canvas>
+    <table id="tabAoVivo"></table>
+  </section>
+  <section>
+    <h2>Razão custo/tempo simulado (r) por fase</h2>
+    <table id="tabFases"></table>
+  </section>
+  <section>
+    <h2>Rodadas</h2>
+    <table id="tabRodadas"></table>
+  </section>
+  <section>
+    <h2>Autoteste de determinismo</h2>
+    <table id="tabAutoteste"></table>
+  </section>
+  <section>
+    <h2>Medida (JSON)</h2>
+    <pre id="json"></pre>
+  </section>
+</div>
+<script src="medir.js"></script>
+</body>
+</html>
