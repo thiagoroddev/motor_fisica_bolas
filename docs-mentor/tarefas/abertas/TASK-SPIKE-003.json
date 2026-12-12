@@ -1,0 +1,55 @@
+{
+  "id": "TASK-SPIKE-003",
+  "revisao_incremental_requerida": false,
+  "tipo": "SPIKE",
+  "titulo": "E2 · Teste da plataforma web: física no navegador e escolha entre Bevy web, Babylon.js e Three.js",
+  "fatia_de": null,
+  "estado": "aberta",
+  "cerimonia": "Strict",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "G",
+    "ia": "G"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "reserva",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "12/12/26 04:28",
+  "iniciada_em": null,
+  "commit_base": null,
+  "concluida_em": null,
+  "plano": {
+    "muda": [],
+    "criterios_aceite": [],
+    "impacto": null,
+    "riscos": [],
+    "dependencias_novas": [],
+    "proporcionalidade": null
+  },
+  "gates": {},
+  "achados": [],
+  "validacao": "nao_requer",
+  "validado_em": null,
+  "validacao_motivo": null,
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": null,
+  "plano_ref": {
+    "arquivo": "docs-mentor/rascunhos/planejamentos/2026-12-12--e2-teste-da-plataforma-web.md",
+    "sha256": "c78f8a4833f9b69eba22134d11c4dbf339ff1c01c0564252bb91095b88932694",
+    "secao": null,
+    "manifesto": {
+      "docs-mentor/rascunhos/planejamentos/2026-12-12--e2-teste-da-plataforma-web.md": "c78f8a4833f9b69eba22134d11c4dbf339ff1c01c0564252bb91095b88932694"
+    }
+  }
+}

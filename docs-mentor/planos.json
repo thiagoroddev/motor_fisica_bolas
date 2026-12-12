@@ -38,5 +38,13 @@
     "sha256": "e04c390c3f8f4cfa624a06524f82a87e12e11414238d0aad7354d4153820daed",
     "secao": null,
     "registrado_em": "03/12/26"
+  },
+  {
+    "id": "PLAN-2026-12-12--e2-teste-da-plataf",
+    "titulo": "Épico E2 · Teste da plataforma web (SPIKE)",
+    "arquivo": "docs-mentor/rascunhos/planejamentos/2026-12-12--e2-teste-da-plataforma-web.md",
+    "sha256": "c78f8a4833f9b69eba22134d11c4dbf339ff1c01c0564252bb91095b88932694",
+    "secao": null,
+    "registrado_em": "12/12/26"
   }
 ]

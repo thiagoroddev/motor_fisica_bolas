@@ -56,7 +56,7 @@ O jogo só é lançado com o módulo de estudo e as simulações em massa pronto
 | # | Épico | O que entrega | Depende de |
 |---|---|---|---|
 | **E1** | Núcleo independente | física, regras e semente num pacote Rust sem Bevy; teste de que a mesma semente dá o mesmo resultado no desktop, na web e no servidor (mesma biblioteca matemática) | — |
-| **E2** | Teste da plataforma web (SPIKE) | Bevy web × Babylon.js × PlayCanvas com a mesma cena e o núcleo do E1: download compactado, tempo até o primeiro quadro, FPS num celular intermediário e num notebook, física em Web Worker a 240 Hz × 4 | E1 |
+| **E2** | Teste da plataforma web (SPIKE) | Bevy web × Babylon.js × Three.js (PlayCanvas até 12/12/2026) com a mesma cena e o núcleo do E1: download compactado, tempo até o primeiro quadro, FPS num celular intermediário e num notebook, física em Web Worker a 240 Hz × 4 | E1 |
 | **E3** | Modos de sorteio | modos inspirados nos reais (loterias federais do Brasil, EuroMillions, Shuangseqiu) e modo livre; regras em dados; três tipos de regra: k de N num globo, regras diferentes por globo, globos de dígitos; 100 bolas num globo e mais de 6 globos | E1 |
 | **E4** | Simulações em massa configuráveis | lotes de sorteios sem tela, tabelas de resultados, testes estatísticos (qui-quadrado da frequência por bola), medição do custo de CPU por sorteio antes de prometer volumes | E1, E3 |
 | **E5** | Análise de históricos reais | importação dos resultados oficiais, estratégias e padrões com filtros que se combinam, geração de palpites e estudos; usa as simulações do E4 como régua para mostrar, com números, o que um padrão prevê ou não | E3, E4 |
@@ -103,4 +103,5 @@ Os outros modos do motor (futebol, biomecânica, carrinho, falta) seguem os plan
 
 Roteiro em aberto. Cada épico vira planejamento próprio em `docs-mentor/rascunhos/planejamentos/` quando chegar a vez dele; o primeiro é o **E1**.
 
-- **E1** planejado em `docs-mentor/rascunhos/planejamentos/2026-12-06--e1-nucleo-independente.md` (06/12/2026) e aprovado no mesmo dia; F1 em execução como TASK-REF-002.
+- **E1** planejado em `docs-mentor/rascunhos/planejamentos/2026-12-06--e1-nucleo-independente.md` (06/12/2026) e aprovado no mesmo dia. Concluído em 10/12/2026 (TASK-REF-002 a TASK-TEST-002) e revisado na RG-002.
+- **E2** planejado em `docs-mentor/rascunhos/planejamentos/2026-12-12--e2-teste-da-plataforma-web.md` (12/12/2026) e aprovado no mesmo dia, com **Three.js no lugar do PlayCanvas**. É o épico TASK-SPIKE-003, com as fatias TASK-SPIKE-004 a 009.

@@ -610,9 +610,9 @@
   "contagens": {
     "_gerado_por_script": true,
     "tarefas_concluidas": 88,
-    "tarefas_abertas": 8,
+    "tarefas_abertas": 15,
     "tarefas_no_ciclo": 0,
-    "tarefas_na_reserva": 8,
+    "tarefas_na_reserva": 15,
     "validacoes_pendentes": 0,
     "requisitos_total": 8,
     "requisitos_implementados": 5,
