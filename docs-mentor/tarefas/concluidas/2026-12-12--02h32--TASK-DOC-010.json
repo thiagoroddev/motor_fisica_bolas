@@ -1,0 +1,162 @@
+{
+  "id": "TASK-DOC-010",
+  "revisao_incremental_requerida": false,
+  "tipo": "DOC",
+  "titulo": "README indica o alvo wasm32 e o Node exigidos pelos gates",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": "compacto",
+  "valor": "desejavel",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "P"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "RG-002-A09",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "10/12/26 19:58",
+  "iniciada_em": "12/12/26 02:27",
+  "commit_base": "34a3d3829123172a7ef8655b5fcd8da9b0f7833c",
+  "concluida_em": "12/12/26 02:32",
+  "plano": {
+    "muda": [
+      "README.md, secao 'Testes e build' - primeira linha do bloco: rustup target add wasm32-unknown-unknown   # uma vez: os gates compilam o núcleo também para a web; e, logo depois do bloco, o paragrafo: Os comandos completos de cada gate ficam em `docs-mentor/contexto.json` (`gates`); o gate `determinismo` também pede Node 18 ou mais novo. O alvo wasm32 do núcleo está explicado em `docs-mentor/padroes-de-stack/rust.md`."
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Quem chega ve no README o preparo do alvo wasm32 e o Node 18+ antes de rodar os gates",
+        "teste": "nao se aplica: leitura do diff"
+      },
+      {
+        "texto": "O README aponta para contexto.json (gates) e rust.md em vez de copiar os comandos dos gates",
+        "teste": "nao se aplica: leitura do diff"
+      },
+      {
+        "texto": "Os pre-requisitos citados batem com o codigo: gate tipos com --target wasm32-unknown-unknown e o cabecalho de comparar_alvos.mjs (rustup target add e Node 18)",
+        "teste": "nao se aplica: conferencia contra contexto.json e ferramentas/determinismo/comparar_alvos.mjs"
+      }
+    ],
+    "pedido_original": "agora resolva cada um dos pontos um uma tarefa pra cada [...] / proxima",
+    "solucao_sugerida": "Da RG-002-A09: ponteiro para docs-mentor/padroes-de-stack/rust.md resolve sem copiar",
+    "alternativas_profissionais": [
+      {
+        "pratica": "A (recomendada) Uma linha de preparo no bloco (rustup target add) e um paragrafo que aponta os comandos dos gates (contexto.json) e o rust.md, citando o Node 18+",
+        "pegaria_o_caso": "Sim: o preparo que falha sem aviso fica a vista; os comandos continuam numa fonte so",
+        "custo": "Uma linha e um paragrafo"
+      },
+      {
+        "pratica": "B Copiar os cinco comandos dos gates para o README",
+        "pegaria_o_caso": "Sim hoje",
+        "custo": "Duplica contexto.json; diverge na primeira mudanca de gate"
+      },
+      {
+        "pratica": "C So o ponteiro, sem a linha do rustup",
+        "pegaria_o_caso": "Parcial: quem le o README e roda cargo check nao ve o preparo",
+        "custo": "Menor"
+      }
+    ],
+    "problema_canonico": "Pre-requisito de ambiente nao documentado no ponto de entrada (README)",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada",
+      "o_que_preocupa": "O rust.md fala em 'pede o alvo wasm32' sem dar o comando rustup; o README passa a ter o comando, e o cabecalho do comparar_alvos.mjs tambem",
+      "o_que_existe_pronto_80_porcento": "rust.md (secao Alvo wasm32) e o cabecalho de comparar_alvos.mjs"
+    },
+    "impacto": "So o README",
+    "riscos": [],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram que o README avise do alvo wasm32 e do Node; proponho uma linha de preparo e um paragrafo de ponteiros, sem copiar os comandos dos gates",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": "So documentacao",
+      "roteiro": "leitura do diff contra contexto.json e comparar_alvos.mjs; mentor verificar (links)",
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null,
+    "decisoes_aplicaveis": [
+      {
+        "id": "DIR-ADR-009-02",
+        "como": "README continua visao geral e comandos; o detalhe fica no padrao de stack e no contexto"
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        "docs-mentor/padroes-de-stack/rust.md",
+        "docs-mentor/contexto.json (gates)"
+      ],
+      "novos": []
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "planejamento individual obrigatorio",
+          "origem": ".mentor/skills"
+        },
+        {
+          "nome": "revisao-de-documentacao",
+          "motivo": "ponteiro antes de copia",
+          "origem": ".mentor/skills"
+        }
+      ],
+      "execucao": []
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "P",
+        "complexidade": "Baixa",
+        "dimensao_dominante": "incerteza",
+        "perfil_modelo": "economico",
+        "effort": "baixo",
+        "justificativa": "evidencia ja levantada"
+      },
+      "execucao": {
+        "tamanho": "P",
+        "complexidade": "Baixa",
+        "dimensao_dominante": "validacao_discriminatoria",
+        "perfil_modelo": "economico",
+        "effort": "baixo",
+        "justificativa": "uma linha e um paragrafo"
+      }
+    }
+  },
+  "gates": {
+    "validacao_manual": {
+      "rotulo": "não se aplica",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": null,
+      "executado_em": "12/12/26 02:32",
+      "commit_execucao": "34a3d3829123172a7ef8655b5fcd8da9b0f7833c",
+      "arvore_hash": "66c24fe0873744d0d370ee4c08c4c78086790708",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": "Nao se aplica: so documentacao.",
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "dispensado",
+  "validado_em": "12/12/26 02:32",
+  "validacao_motivo": "Nao se aplica: so documentacao.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-12--02h32--TASK-DOC-010--estudo-humano.md",
+  "memoria_operacional": {
+    "resultado": "O README avisa o preparo do alvo wasm32 e o Node 18+ dos gates, apontando para contexto.json e rust.md sem copiar os comandos.",
+    "aprendizados": [],
+    "limites_conhecidos": []
+  }
+}

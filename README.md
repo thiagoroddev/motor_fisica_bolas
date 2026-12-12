@@ -68,9 +68,12 @@ Comandos sem janela:
 ## Testes e build
 
 ```bash
+rustup target add wasm32-unknown-unknown   # uma vez: os gates compilam o núcleo também para a web
 cargo test --workspace     # suíte de validação física (normas FIFA, FIBA, ITTF, USGA, ITF, FIVB)
 cargo check --workspace    # tipos
 ```
+
+Os comandos completos de cada gate ficam em `docs-mentor/contexto.json` (`gates`); o gate `determinismo` também pede Node 18 ou mais novo. O alvo wasm32 do núcleo está explicado em `docs-mentor/padroes-de-stack/rust.md`.
 
 O build vai para o `target/` da raiz (ADR-007). O `.cargo/config.toml` grava no binário o caminho do
 `libmujoco` de `vendor/` (usado pelo `--biomecanica`); ao mover o repositório, atualize esse caminho.

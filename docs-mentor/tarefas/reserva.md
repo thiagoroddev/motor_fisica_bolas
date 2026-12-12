@@ -8,7 +8,6 @@
 | ID | Titulo | Fatia | Tipo | Valor | Esforco H/IA | Origem |
 |---|---|---|---|---|---|---|
 | `TASK-CHORE-001` | Controle focado de chute de futebol com corpo físico e contato real | - | CHORE | importante | M/G | titulo-autossuficiente |
-| `TASK-DOC-010` | README indica o alvo wasm32 e o Node exigidos pelos gates | - | DOC | desejavel | P/P | RG-002-A09 |
 | `TASK-DOC-011` | Caminhos antigos de src/physics nos registros Alterações feitas das bolas | - | DOC | desejavel | P/P | RG-002-A10 |
 | `TASK-RF-001` | Bancada de impacto com carrinho RC em quadra com gols | - | RF | importante | G/G | titulo-autossuficiente |
 | `TASK-RF-005` | Modo cobrança de falta com chuteira anatômica e impacto em câmera lenta | epico, 2 fatias | RF | importante | G/XG | titulo-autossuficiente |
