@@ -1,0 +1,49 @@
+{
+  "id": "TASK-RF-056",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Ajuste de materiais e malha do globo revelados pelo visualizador glTF na F2 do E2 (TASK-SPIKE-005: acrilico mais nitido, detalhes antes confusos), depois da escolha de engine",
+  "fatia_de": null,
+  "estado": "aberta",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "M"
+  },
+  "depende_de": [
+    "TASK-SPIKE-009"
+  ],
+  "ordem_motivo": null,
+  "fila": "reserva",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": "Ajuste visual de asset (materiais e malha do globo_stresa_th.glb), sem regra de negocio nova; criterio vem da avaliacao visual do mantenedor",
+  "criada_em": "12/12/26 19:53",
+  "iniciada_em": null,
+  "commit_base": null,
+  "concluida_em": null,
+  "plano": {
+    "muda": [],
+    "criterios_aceite": [],
+    "impacto": null,
+    "riscos": [],
+    "dependencias_novas": [],
+    "proporcionalidade": null
+  },
+  "gates": {},
+  "achados": [],
+  "validacao": "nao_requer",
+  "validado_em": null,
+  "validacao_motivo": null,
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": null
+}

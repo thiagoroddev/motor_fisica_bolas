@@ -146,7 +146,7 @@ O arquivo é gerado por `cena/montar_cena.mjs`. Cada valor vem com a linha de or
   - o visualizador usa a própria luz ambiente neutra, sem neblina, sem bloom e sem a recoloração do tema escuro;
   - no app, o acrílico da câmara recebe `clearcoat` 0,18 e `reflectance` 0,16 por cima do `.glb`.
   
-  É evidência para o veredito de beleza da F4. Os ajustes de material e de malha que a clareza revelou viram tarefa própria.
+  É evidência para o veredito de beleza da F4. Os ajustes de material e de malha que a clareza revelou viram a `TASK-RF-056`, que espera a escolha de engine (F4).
 - **Fora do E2:** a textura de bolas do app desktop pode trocar pelo shader novo. Seriam cerca de 30 MB de memória de vídeo a menos, mas é tarefa de produto.
 
 ## 7. Armadilhas encontradas
