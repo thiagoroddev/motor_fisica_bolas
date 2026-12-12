@@ -1,0 +1,171 @@
+{
+  "id": "TASK-DOC-011",
+  "revisao_incremental_requerida": false,
+  "tipo": "DOC",
+  "titulo": "Caminhos antigos de src/physics nos registros Alterações feitas das bolas",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": "compacto",
+  "valor": "desejavel",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "P"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "RG-002-A10",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "10/12/26 19:58",
+  "iniciada_em": "12/12/26 02:33",
+  "commit_base": "3b97fbdf0a7219e86bdc549b9593af286b852f7b",
+  "concluida_em": "12/12/26 02:43",
+  "plano": {
+    "muda": [
+      "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/2 - Bola de Basquete/Alteraçoes feitas.md - nota logo abaixo do titulo: > Registro histórico: os caminhos são os da época. Desde a `TASK-REF-002`, `profile.rs` e `solver.rs` estão em `crates/nucleo_bolas/src/`; em `src/physics/` ficaram `ai_calibration.rs`, `mod.rs`, `biomecanica.rs` e `telemetry.rs`.",
+      "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/3 - Bola de Tenis de Mesa - Ping-Pong/Alteraçoes feitas.md - nota logo abaixo do titulo: > Registro histórico: os caminhos são os da época. Desde a `TASK-REF-002`, `profile.rs` e `solver.rs` estão em `crates/nucleo_bolas/src/`; em `src/physics/` ficaram `ai_calibration.rs`, `mod.rs`, `biomecanica.rs` e `telemetry.rs`.",
+      "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/4 - Bola de Tenis de Campo/Alteraçoes feitas.md - nota logo abaixo do titulo: > Registro histórico: os caminhos são os da época. Desde a `TASK-REF-002`, `profile.rs` e `solver.rs` estão em `crates/nucleo_bolas/src/`; em `src/physics/` ficaram `ai_calibration.rs`, `mod.rs`, `biomecanica.rs` e `telemetry.rs`.",
+      "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/5 - Bola de Golfe/Alteraçoes feitas.md - nota logo abaixo do titulo: > Registro histórico: os caminhos são os da época. Desde a `TASK-REF-002`, `profile.rs` e `solver.rs` estão em `crates/nucleo_bolas/src/`; em `src/physics/` ficaram `ai_calibration.rs`, `mod.rs`, `biomecanica.rs` e `telemetry.rs`.",
+      "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/6 - Bola de Beisebol/Alteraçoes feitas.md - nota logo abaixo do titulo: > Registro histórico: os caminhos são os da época. Desde a `TASK-REF-002`, `profile.rs` e `solver.rs` estão em `crates/nucleo_bolas/src/`; em `src/physics/` ficaram `ai_calibration.rs`, `mod.rs`, `biomecanica.rs` e `telemetry.rs`.",
+      "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/7 - Super Ball/Alteraçoes feitas.md - nota logo abaixo do titulo: > Registro histórico: os caminhos são os da época. Desde a `TASK-REF-002`, `profile.rs` e `solver.rs` estão em `crates/nucleo_bolas/src/`; em `src/physics/` ficaram `ai_calibration.rs`, `mod.rs`, `biomecanica.rs` e `telemetry.rs`.",
+      "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/8 - Bola de Futsal/Alteraçoes feitas.md - nota logo abaixo do titulo: > Registro histórico: os caminhos são os da época. Desde a `TASK-REF-002`, `profile.rs` e `solver.rs` estão em `crates/nucleo_bolas/src/`; em `src/physics/` ficaram `ai_calibration.rs`, `mod.rs`, `biomecanica.rs` e `telemetry.rs`.",
+      "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/9 - Bola de Volei Indoor/Alteraçoes feitas.md - nota logo abaixo do titulo: > Registro histórico: os caminhos são os da época. Desde a `TASK-REF-002`, `profile.rs` e `solver.rs` estão em `crates/nucleo_bolas/src/`; em `src/physics/` ficaram `ai_calibration.rs`, `mod.rs`, `biomecanica.rs` e `telemetry.rs`.",
+      "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Alteraçoes feitas.md - nota logo abaixo do titulo: > Registro histórico: os caminhos são os da época. Desde a `TASK-REF-002`, `profile.rs` e `solver.rs` estão em `crates/nucleo_bolas/src/`; em `src/physics/` ficaram `ai_calibration.rs`, `mod.rs`, `biomecanica.rs` e `telemetry.rs`."
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Os 9 registros que citam src/physics/profile.rs ou solver.rs levam a nota logo abaixo do titulo, identica em todos",
+        "teste": "nao se aplica: grep -c da nota nos 9 arquivos"
+      },
+      {
+        "texto": "Nenhum caminho historico do corpo dos registros e reescrito",
+        "teste": "nao se aplica: git diff -U0 so com as linhas da nota"
+      },
+      {
+        "texto": "A nota bate com o codigo: profile.rs e solver.rs em crates/nucleo_bolas/src/; ai_calibration.rs, mod.rs, biomecanica.rs e telemetry.rs em src/physics/",
+        "teste": "nao se aplica: ls das duas pastas"
+      }
+    ],
+    "pedido_original": "agora resolva cada um dos pontos um uma tarefa pra cada [...] / proxima",
+    "solucao_sugerida": "Da RG-002-A10: registros historicos, caminho valia na epoca; fica anotado, sem proposta de edicao",
+    "alternativas_profissionais": [
+      {
+        "pratica": "A (recomendada) Nota de uma linha abaixo do titulo de cada registro, sem tocar no corpo",
+        "pegaria_o_caso": "Sim: quem abre o registro ve na hora que os caminhos sao da epoca e onde estao hoje; o historico fica intacto",
+        "custo": "9 linhas identicas"
+      },
+      {
+        "pratica": "B Reescrever os caminhos no corpo para crates/nucleo_bolas/src/",
+        "pegaria_o_caso": "Sim para navegar",
+        "custo": "Reescreve historia: o registro passaria a dizer que a mudanca foi feita num arquivo que nao existia na epoca"
+      },
+      {
+        "pratica": "C Nao mexer e cancelar a tarefa (a RG-002 nao propos edicao)",
+        "pegaria_o_caso": "Nao: o leitor continua procurando src/physics/profile.rs",
+        "custo": "Zero"
+      }
+    ],
+    "problema_canonico": "Registro historico (changelog) imutavel com referencias que envelheceram; anotacao em vez de reescrita",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada",
+      "o_que_preocupa": "A ficha tecnica da bola de sorteio e a ficha Sala de bolas citam src/physics/ai_calibration.rs, que continua valido; ficam como estao. O registro da bola de futebol de campo nao cita src/physics e fica sem nota",
+      "o_que_existe_pronto_80_porcento": "Nada a reaproveitar alem do texto da RG-002"
+    },
+    "impacto": "So os 9 registros Alteracoes feitas",
+    "riscos": [],
+    "dependencias_novas": [],
+    "proporcionalidade": "A RG-002 anotou caminhos envelhecidos em registros historicos; proponho uma linha identica no topo de cada um, sem reescrever o historico",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": "So documentacao",
+      "roteiro": "grep da nota; git diff -U0; ls das pastas; mentor verificar",
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null,
+    "decisoes_aplicaveis": [
+      {
+        "id": "DIR-ADR-009-02",
+        "como": "Os registros continuam na pasta de cada bola; so ganham a nota"
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        "Estrutura tripartite da skill ball-lifecycle-engineer (Alteracoes feitas como registro executivo)"
+      ],
+      "novos": []
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "planejamento individual obrigatorio",
+          "origem": ".mentor/skills"
+        },
+        {
+          "nome": "revisao-de-documentacao",
+          "motivo": "historico versus documento vigente",
+          "origem": ".mentor/skills"
+        }
+      ],
+      "execucao": []
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "P",
+        "complexidade": "Baixa",
+        "dimensao_dominante": "incerteza",
+        "perfil_modelo": "economico",
+        "effort": "baixo",
+        "justificativa": "decisao entre anotar e reescrever"
+      },
+      "execucao": {
+        "tamanho": "P",
+        "complexidade": "Baixa",
+        "dimensao_dominante": "validacao_discriminatoria",
+        "perfil_modelo": "economico",
+        "effort": "baixo",
+        "justificativa": "uma linha repetida"
+      }
+    }
+  },
+  "gates": {
+    "validacao_manual": {
+      "rotulo": "não se aplica",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": null,
+      "executado_em": "12/12/26 02:43",
+      "commit_execucao": "3b97fbdf0a7219e86bdc549b9593af286b852f7b",
+      "arvore_hash": "c7204cf26fec8fafca68e5b948a298656392c4d2",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": "Nao se aplica: so documentacao.",
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "dispensado",
+  "validado_em": "12/12/26 02:43",
+  "validacao_motivo": "Nao se aplica: so documentacao.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-12--02h43--TASK-DOC-011--estudo-humano.md",
+  "memoria_operacional": {
+    "resultado": "Os registros Alteracoes feitas das bolas 2 a 10 ganharam uma nota dizendo que os caminhos sao da epoca e onde profile.rs e solver.rs estao hoje; o corpo historico ficou intacto.",
+    "aprendizados": [
+      "Registro historico se anota, nao se reescreve"
+    ],
+    "limites_conhecidos": []
+  }
+}

@@ -4,10 +4,11 @@
 
 Historico completo por mes: [2026-12](./0-indice-2026-12.md) · [2026-11](./0-indice-2026-11.md) · [2026-10](./0-indice-2026-10.md)
 
-As 89 mais recentes, da mais nova para a mais antiga.
+As 90 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
+| 12/12/26 02:43 | [`TASK-DOC-011`](./2026-12-12--02h43--TASK-DOC-011--estudo-humano.md) | DOC | Caminhos antigos de src/physics nos registros Alterações feitas das bolas | - | concluida | dispensado |
 | 12/12/26 02:32 | [`TASK-DOC-010`](./2026-12-12--02h32--TASK-DOC-010--estudo-humano.md) | DOC | README indica o alvo wasm32 e o Node exigidos pelos gates | - | concluida | dispensado |
 | 12/12/26 02:20 | [`TASK-DOC-009`](./2026-12-12--02h20--TASK-DOC-009--estudo-humano.md) | DOC | Documento de aleatoriedade aponta semente::misturar como fonte da mistura da semente | - | concluida | dispensado |
 | 12/12/26 02:06 | [`TASK-DOC-008`](./2026-12-12--02h06--TASK-DOC-008--estudo-humano.md) | DOC | Documento de aleatoriedade sem a divergência de passo entre app e núcleo já resolvida | - | concluida | dispensado |

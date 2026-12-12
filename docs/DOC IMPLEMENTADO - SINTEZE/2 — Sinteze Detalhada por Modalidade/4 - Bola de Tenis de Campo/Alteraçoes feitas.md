@@ -1,5 +1,7 @@
 # Alterações Feitas — Implementação da Bola de Tênis de Campo Oficial (ITF Type 2 Pressurizada)
 
+> Registro histórico: os caminhos são os da época. Desde a `TASK-REF-002`, `profile.rs` e `solver.rs` estão em `crates/nucleo_bolas/src/`; em `src/physics/` ficaram `ai_calibration.rs`, `mod.rs`, `biomecanica.rs` e `telemetry.rs`.
+
 Este documento registra todas as alterações arquiteturais, modificações no motor físico de simulação contínua e adições interativas implementadas para incorporar a **Bola de Tênis de Campo Oficial (ITF Type 2)** ao projeto, coexistindo em tempo real com as bolas de **Futebol de Campo**, **Futsal**, **Basquete**, **Tênis de Mesa** e **Golfe**.
 
 ---

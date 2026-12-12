@@ -1,5 +1,7 @@
 # Alterações feitas · Bola de Sorteio
 
+> Registro histórico: os caminhos são os da época. Desde a `TASK-REF-002`, `profile.rs` e `solver.rs` estão em `crates/nucleo_bolas/src/`; em `src/physics/` ficaram `ai_calibration.rs`, `mod.rs`, `biomecanica.rs` e `telemetry.rs`.
+
 Registro executivo da `TASK-RF-025` (F2 do épico `TASK-RF-023`), em 15/11/2026.
 
 ## Resumo

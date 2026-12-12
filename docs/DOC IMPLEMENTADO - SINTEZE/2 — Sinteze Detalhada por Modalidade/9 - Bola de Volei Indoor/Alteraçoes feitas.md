@@ -1,5 +1,7 @@
 # Alterações Feitas — Implementação da Bola de Vôlei Indoor Oficial (FIVB Size 5)
 
+> Registro histórico: os caminhos são os da época. Desde a `TASK-REF-002`, `profile.rs` e `solver.rs` estão em `crates/nucleo_bolas/src/`; em `src/physics/` ficaram `ai_calibration.rs`, `mod.rs`, `biomecanica.rs` e `telemetry.rs`.
+
 Este documento registra todas as alterações arquiteturais, modificações no motor físico de simulação contínua e adições interativas implementadas para incorporar a **Bola de Vôlei Indoor Oficial (FIVB Size 5)** ao projeto, coexistindo em tempo real com as bolas de **Futebol de Campo**, **Futsal**, **Basquete**, **Tênis de Mesa**, **Golfe** e **Tênis de Campo**.
 
 ---
