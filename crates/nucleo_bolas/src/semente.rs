@@ -2,8 +2,12 @@
 //!
 //! Quem chama coleta o que vem da plataforma (bytes do CSPRNG do sistema, horário) e passa como
 //! argumento (DIR-ADR-008-01). A mistura é BLAKE3, que só usa inteiros; os `f64` do ambiente entram
-//! pelos bits. Por isso a mesma semente sai no desktop, na web e no servidor, e qualquer pessoa com
-//! os insumos publicados recalcula a semente de um sorteio.
+//! pelos bits. Por isso a mesma semente sai no desktop, na web e no servidor.
+//!
+//! O registro do sorteio guarda a semente, não os insumos: prova que a semente reproduz o sorteio,
+//! não de onde ela veio. Gravar os insumos depois do sorteio não bastaria, porque quem escolhe os
+//! bytes pode tentar até achar a semente que quer. Verificar a origem exige compromisso publicado
+//! antes do sorteio e revelação depois, trabalho do E9 (RG-002-A06).
 
 use crate::ambiente::AmbienteLocal;
 

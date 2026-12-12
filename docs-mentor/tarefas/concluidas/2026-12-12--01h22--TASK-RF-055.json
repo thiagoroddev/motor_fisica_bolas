@@ -1,0 +1,225 @@
+{
+  "id": "TASK-RF-055",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Documentação da semente não promete verificar a origem dela antes do E9",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": "compacto",
+  "valor": "desejavel",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "P"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "RG-002-A06",
+  "requisitos": [
+    "RF-7"
+  ],
+  "sem_requisito_motivo": null,
+  "criada_em": "10/12/26 19:58",
+  "iniciada_em": "12/12/26 01:12",
+  "commit_base": "a833527b37f9c2282075826de67e65162ed3d35e",
+  "concluida_em": "12/12/26 01:22",
+  "plano": {
+    "muda": [
+      "crates/nucleo_bolas/src/semente.rs - doc do modulo: troca 'qualquer pessoa com os insumos publicados recalcula a semente' por o que vale hoje (a mesma mistura em todo alvo; o registro guarda a semente, que reproduz o sorteio, e nao os insumos) e diz que verificar a origem e trabalho do E9, com compromisso publicado antes do sorteio",
+      "docs-mentor/tarefas (titulo da TASK-RF-055) - renomeada por decisao do mantenedor no Portao 1; titulo anterior: Registro do sorteio guarda os insumos da semente para verificar a origem dela"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Nenhum documento ou comentario promete verificar a origem da semente antes do E9",
+        "teste": "nao se aplica: grep por 'recalcul', 'insumos publicados' e 'qualquer pessoa' fora de rascunhos e tarefas concluidas"
+      },
+      {
+        "texto": "A doc do modulo semente diz o que o registro prova hoje (a semente reproduz o sorteio) e o que nao prova (de onde ela veio)",
+        "teste": "nao se aplica: leitura do diff"
+      },
+      {
+        "texto": "Tipos e lint verdes",
+        "teste": "gates tipos e lint"
+      }
+    ],
+    "pedido_original": "agora resolva cada um dos pontos um uma tarefa pra cada, eu vou decidir cada coisa no planejamento individual de cada / proxima",
+    "solucao_sugerida": "Titulo da tarefa: o registro do sorteio guarda os insumos da semente para verificar a origem dela",
+    "alternativas_profissionais": [
+      {
+        "pratica": "A Gravar os insumos (32 bytes do SO em hex, horario_ns, contador, globo_idx) por globo no registro e o --reproduzir recalcular misturar(insumos) e conferir com a semente gravada",
+        "pegaria_o_caso": "Nao no sentido que importa: confere a conta, mas os insumos sao escritos pelo mesmo programa depois do sorteio. Quem quisesse escolher o resultado sortearia bytes ate achar a semente desejada, e o registro continuaria 'conferindo'. Parece verificacao sem ser",
+        "custo": "M: campo novo no registro (formato 2 ou opcional), compatibilidade com registros antigos, conferencia no --reproduzir, testes"
+      },
+      {
+        "pratica": "B (recomendada) Corrigir a doc que promete a verificacao e deixar os insumos para o E9",
+        "pegaria_o_caso": "Sim para o achado: a RG-002-A06 e uma observacao e pede so que nenhuma documentacao prometa a verificacao da origem antes do E9",
+        "custo": "P: duas linhas de comentario no modulo semente"
+      },
+      {
+        "pratica": "C Compromisso e revelacao ja agora (publicar o hash dos bytes antes do Espaco, revelar depois)",
+        "pegaria_o_caso": "Sim, e o desenho certo",
+        "custo": "G e precisa de alguem para receber o compromisso antes do sorteio (servidor ou publicacao): e o proprio E9"
+      }
+    ],
+    "problema_canonico": "Aleatoriedade verificavel por compromisso e revelacao (commit-reveal); sem compromisso previo, registrar os insumos nao impede escolha da semente por tentativa (grinding)",
+    "discordancia": {
+      "o_que_faria_diferente": "Nao faria o que o titulo pede agora. A gravacao local dos insumos daria aparencia de prova sem ser prova, e o E9 vai trocar a origem da semente pelo compromisso no servidor de qualquer jeito",
+      "o_que_preocupa": "Com B, o titulo da tarefa (guardar os insumos) deixa de descrever o que ela entrega; renomeio a tarefa ou, se preferir, cancelo e faco a correcao da doc junto da TASK-DOC-009, que tambem mexe na documentacao da semente",
+      "o_que_existe_pronto_80_porcento": "O planejamento do E9 (2026-12-05--sorteio-online-justo-verificavel.md) ja preve compromisso e revelacao"
+    },
+    "impacto": "So a doc do modulo semente no nucleo. Formato do registro, --reproduzir e sementes nao mudam",
+    "riscos": [],
+    "dependencias_novas": [],
+    "proporcionalidade": "O titulo pedia campo novo no registro e conferencia no --reproduzir (M); proponho corrigir as duas linhas que prometem a verificacao (P), porque a verificacao de verdade so existe com compromisso previo, no E9",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": "Mudanca so em comentario",
+      "roteiro": "grep das promessas; gates tipos e lint",
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null,
+    "decisoes_aplicaveis": [
+      {
+        "id": "DIR-ADR-008-01",
+        "como": "So comentario no nucleo"
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        "Planejamento do E9 com compromisso e revelacao"
+      ],
+      "novos": []
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "planejamento individual obrigatorio",
+          "origem": ".mentor/skills"
+        },
+        {
+          "nome": "seguranca-privacidade",
+          "motivo": "avaliar se gravar insumos prova a origem (modelo de ameaca do sorteio)",
+          "origem": ".mentor/skills"
+        }
+      ],
+      "execucao": []
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "P",
+        "complexidade": "Moderada",
+        "dimensao_dominante": "incerteza",
+        "perfil_modelo": "geral",
+        "effort": "medio",
+        "justificativa": "a decisao e de produto e de modelo de ameaca, nao de codigo"
+      },
+      "execucao": {
+        "tamanho": "P",
+        "complexidade": "Baixa",
+        "dimensao_dominante": "validacao_discriminatoria",
+        "perfil_modelo": "economico",
+        "effort": "baixo",
+        "justificativa": "so comentario"
+      }
+    }
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check --workspace && cargo check -p nucleo_bolas --target wasm32-unknown-unknown",
+      "codigo_saida": 0,
+      "saida": "Checking nucleo_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/crates/nucleo_bolas)\n    Checking determinismo v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/crates/determinismo)\n    Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 17.34s\n    Checking nucleo_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/crates/nucleo_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 1.10s",
+      "executado_em": "12/12/26 01:15",
+      "commit_execucao": "a833527b37f9c2282075826de67e65162ed3d35e",
+      "arvore_hash": "53afa8030a5e7c2fd5c8752c4c7f79405002cd2f",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-055-tipos-1797048948787.log",
+      "chave_cache": "7b36cb2459875324c52ff61b9bff2e7cf6099226783cf2305323bf152e936631",
+      "digest_insumos": "53afa8030a5e7c2fd5c8752c4c7f79405002cd2f",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy --workspace -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking nucleo_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/crates/nucleo_bolas)\n    Checking determinismo v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/crates/determinismo)\n    Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 2.81s",
+      "executado_em": "12/12/26 01:15",
+      "commit_execucao": "a833527b37f9c2282075826de67e65162ed3d35e",
+      "arvore_hash": "53afa8030a5e7c2fd5c8752c4c7f79405002cd2f",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-055-lint-1797048953294.log",
+      "chave_cache": "232405c93fb5ac4c320c2fcb4df13e2112f6559af6acd7938eebc363794d5cb2",
+      "digest_insumos": "53afa8030a5e7c2fd5c8752c4c7f79405002cd2f",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "não se aplica",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": null,
+      "executado_em": "12/12/26 01:22",
+      "commit_execucao": "a833527b37f9c2282075826de67e65162ed3d35e",
+      "arvore_hash": "53afa8030a5e7c2fd5c8752c4c7f79405002cd2f",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": "Nao se aplica: so documentacao do modulo semente.",
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "dispensado",
+  "validado_em": "12/12/26 01:22",
+  "validacao_motivo": "Nao se aplica: so documentacao do modulo semente.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-12--01h22--TASK-RF-055--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "12/12/26 01:16",
+    "commit_base": "a833527b37f9c2282075826de67e65162ed3d35e",
+    "digest_do_codigo": "9e1551252c385e12b1d479d4cda6f6ab19af6e74c3385dd715e9096819c3d987",
+    "duracao_ms": 76,
+    "linhas_adicionadas": 6,
+    "arquivos": [
+      "crates/nucleo_bolas/src/semente.rs"
+    ],
+    "carregado": [
+      "habilidade:revisao"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "crates/nucleo_bolas/src/semente.rs: so a doc do modulo (//!). Conferido contra o codigo: registro.rs guarda semente e hash curto por globo, nenhum dos insumos (bytes do SO, horario_ns, contador); misturar continua igual. Busca por 'insumos publicados', 'recalcula a semente' e 'qualquer pessoa com' fora de rascunhos, tarefas e revisoes: nenhuma ocorrencia restante. Nao conferido: lint so nas linhas novas (lint_json nao declarado).",
+    "achados": []
+  },
+  "memoria_operacional": {
+    "resultado": "A doc do modulo semente nao promete mais verificar a origem da semente; diz que o registro so prova a reproducao e que a origem fica para o compromisso e revelacao do E9.",
+    "aprendizados": [
+      "Insumos gravados depois do sorteio nao provam a origem da semente (escolha por tentativa); so compromisso previo prova"
+    ],
+    "limites_conhecidos": [
+      "O registro continua sem os insumos da semente ate o E9"
+    ]
+  }
+}
