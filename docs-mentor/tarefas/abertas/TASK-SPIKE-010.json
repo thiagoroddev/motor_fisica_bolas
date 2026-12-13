@@ -1,0 +1,78 @@
+{
+  "id": "TASK-SPIKE-010",
+  "revisao_incremental_requerida": false,
+  "tipo": "SPIKE",
+  "titulo": "E11 · Teste de engines nativas: Godot, Unity e Unreal no desktop, no Android e na web, com painel de efeitos e microteste de linguagem",
+  "fatia_de": null,
+  "estado": "aberta",
+  "cerimonia": "Strict",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "G",
+    "ia": "XG"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "reserva",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "13/12/26 15:45",
+  "iniciada_em": null,
+  "commit_base": null,
+  "concluida_em": null,
+  "plano": {
+    "muda": [],
+    "criterios_aceite": [],
+    "impacto": null,
+    "riscos": [],
+    "dependencias_novas": [],
+    "proporcionalidade": null
+  },
+  "gates": {},
+  "achados": [],
+  "validacao": "nao_requer",
+  "validado_em": null,
+  "validacao_motivo": null,
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": null,
+  "plano_ref": {
+    "arquivo": "docs-mentor/rascunhos/planejamentos/2026-12-13--teste-de-engines-nativas.md",
+    "sha256": "dfec2960cb0478e98dcc432b891f03835acb30ce8f4f6156fb6a86fa05040231",
+    "secao": null,
+    "manifesto": {
+      "docs-mentor/rascunhos/planejamentos/2026-12-13--teste-de-engines-nativas.md": "dfec2960cb0478e98dcc432b891f03835acb30ce8f4f6156fb6a86fa05040231"
+    }
+  },
+  "plano_do_epico": {
+    "objetivo": "Decidir a plataforma do app nativo (desktop e Android) entre Godot, Unity e Unreal, comparando desempenho de tudo (gráficos por preset, física por FFI, memória, tamanho, compilação, linguagem) e a web da Godot e da Unity como dado.",
+    "problema_canonico": "Benchmarking comparativo de engines com carga igual: mesma cena, mesma física (núcleo Rust por ABI C) e os mesmos presets; linguagens comparadas por microteste do passo de contato, sem reescrever o solver.",
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "Godot 4.8 (MIT, GDScript, GDExtension)",
+        "Unity 6.7 LTS (URP, C#, IL2CPP)",
+        "Unreal Engine 5.9 (C++)"
+      ],
+      "motivo_descarte": "Bevy nativo e Babylon em app ficaram fora (Portão 1 de 13/12/2026). Godot .NET fora: C# não exporta para a web. Unreal sem web: sem exportação oficial no UE5. A física das engines não serve (ADR-008, DIR-ADR-003-01).",
+      "o_que_resta_construir": "nucleo_nativo (ABI C com o reprodutor em thread), microteste em quatro linguagens, painel.json comum, nativo.html e três apps finos com o mesmo painel."
+    },
+    "hipotese": "As três engines desenham a cena a 60 FPS no desktop na Alta; no M35 ao menos uma passa na Mínima; a física por FFI custa o mesmo nas três; a escolha se decide por beleza, desempenho no celular, ergonomia e tamanho.",
+    "sinal_de_desvio": "Os digests da referência divergem pelo nucleo_nativo em alguma plataforma; ou nenhuma engine passa no M35 na Mínima; ou a ponte FFI custa mais que o passo da física.",
+    "contrato_entre_fatias": {
+      "forma": "ABI C do nucleo_nativo (nn_iniciar, nn_reiniciar, nn_quadro_em, nn_quadro_len, nn_estado, nn_metricas, nn_digest_referencia) com o quadro de estado v1 do E2; painel.json (chaves, grupos, presets Mínima/Média/Alta, formato do registro); medidas no JSON do medidas.js do E2 com preset e chaves ativas; nativo.html com um link por engine, plataforma e preset.",
+      "tipo": "codigo",
+      "onde_vive": ".mentor-saidas/spikes/e11-engines-nativas/codigo/ (nucleo_nativo/, microteste/, painel.json, nativo.html)",
+      "fatia_que_cria": "TASK-SPIKE-011"
+    },
+    "restricoes_reavaliadas": [],
+    "revisoes": []
+  }
+}

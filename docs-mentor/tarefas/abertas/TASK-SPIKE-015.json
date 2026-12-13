@@ -1,0 +1,60 @@
+{
+  "id": "TASK-SPIKE-015",
+  "revisao_incremental_requerida": false,
+  "tipo": "SPIKE",
+  "titulo": "E11 F5 · Comparação e decisão da plataforma nativa (ADR-011)",
+  "fatia_de": "TASK-SPIKE-010",
+  "estado": "aberta",
+  "cerimonia": "Strict",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "M"
+  },
+  "depende_de": [
+    "TASK-SPIKE-012",
+    "TASK-SPIKE-013",
+    "TASK-SPIKE-014"
+  ],
+  "ordem_motivo": "F2 a F4 usam a biblioteca, o painel.json e o nativo.html da F1; a F5 compara as medidas das três engines.",
+  "fila": "reserva",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "13/12/26 15:45",
+  "iniciada_em": null,
+  "commit_base": null,
+  "concluida_em": null,
+  "plano": {
+    "muda": [],
+    "criterios_aceite": [],
+    "impacto": null,
+    "riscos": [],
+    "dependencias_novas": [],
+    "proporcionalidade": null
+  },
+  "gates": {},
+  "achados": [],
+  "validacao": "nao_requer",
+  "validado_em": null,
+  "validacao_motivo": null,
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": null,
+  "plano_ref": {
+    "arquivo": "docs-mentor/rascunhos/planejamentos/2026-12-13--teste-de-engines-nativas.md",
+    "sha256": "dfec2960cb0478e98dcc432b891f03835acb30ce8f4f6156fb6a86fa05040231",
+    "secao": null,
+    "manifesto": {
+      "docs-mentor/rascunhos/planejamentos/2026-12-13--teste-de-engines-nativas.md": "dfec2960cb0478e98dcc432b891f03835acb30ce8f4f6156fb6a86fa05040231"
+    }
+  },
+  "plano_do_epico": null
+}

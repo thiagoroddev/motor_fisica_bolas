@@ -65,8 +65,9 @@ O jogo só é lançado com o módulo de estudo e as simulações em massa pronto
 | **E8** | Contas, quadro de honra e histórico | login (Google, Discord ou Twitch), apelidos com regras, perfil, registro histórico com dados mínimos | E6 |
 | **E9** | Sorteio oficial | intervalo entre sorteios (a decidir; a proposta é diário em horário fixo, com edições especiais), compromisso no servidor, palpites com limites, pontuação por temporada | E1, E8 |
 | **E10** | Artigos e lançamento | textos com os dados do E4 e do E5 (rascunhos podem começar nas fases 3 a 5), páginas legais (privacidade, termos, cookies), decisão sobre anúncios, checklist de lançamento | E4, E5, E6 |
+| **E11** | Teste de engines nativas (SPIKE) | Godot (GDScript), Unity e Unreal com a cena do E2, a física do núcleo por FFI, painel de efeitos com presets Mínima/Média/Alta e medida manual; desktop, Android e web (o Unreal sem web); microteste de linguagem; decide a plataforma do app nativo (ADR-011). Plano: `2026-12-13--teste-de-engines-nativas.md`, épico TASK-SPIKE-010 | E1, E2 |
 
-**A confirmar com o mantenedor:** a **ferramenta de sorteio para streamers** (bola com nome até a capacidade do globo; bilhete com globos de dígitos acima dela, com novo sorteio visível; lista congelada com hash antes do sorteio) ficou fora da lista de 05/12. Se continuar nos planos, entra como E11 depois do E9, porque reaproveita a lista congelada e o compromisso da semente.
+**A confirmar com o mantenedor:** a **ferramenta de sorteio para streamers** (bola com nome até a capacidade do globo; bilhete com globos de dígitos acima dela, com novo sorteio visível; lista congelada com hash antes do sorteio) ficou fora da lista de 05/12. Se continuar nos planos, entra como E12 depois do E9 (o E11 passou a ser o teste de engines nativas em 13/12/2026), porque reaproveita a lista congelada e o compromisso da semente.
 
 ## 4. Ordem e raciocínio
 
@@ -77,6 +78,7 @@ O jogo só é lançado com o módulo de estudo e as simulações em massa pronto
 | 3 · Dados | E4, depois E5 | As simulações em massa são a régua da análise de históricos: uma estratégia só mostra valor comparada com sorteios sabidamente justos. Isso mantém o módulo de estudo honesto, sem virar "dicas para ganhar" |
 | 4 · Produto | E6, depois E7 | O E6 é a casca de tudo; o E7 é feito uma vez só, na plataforma final |
 | 5 · Online | E8, depois E9 | O sorteio oficial precisa de contas e quadro de honra; é o único épico com servidor, custo e moderação |
+| Paralela · Nativo | E11 | Não toca os arquivos do E6: a F1 vem antes, e as fatias de engine correm em paralelo com o produto web |
 | 6 · Lançamento | E10 | Junta tudo: artigos, páginas legais, anúncios e checklist. Tudo é lançado de uma vez |
 
 ## 5. Pendências que destravam épicos
@@ -84,7 +86,7 @@ O jogo só é lançado com o módulo de estudo e as simulações em massa pronto
 - **E5:** caminho da pasta de pesquisas do mantenedor sobre estudos de loteria ("depois adiciono o caminho aqui"). Foi dessa pesquisa que veio a decisão de começar pelo simulador.
 - **E3:** confirmar nas fontes oficiais as regras atuais de cada modo antes de modelar, porque elas mudam com o tempo.
 - **E9:** intervalo entre sorteios.
-- **E11:** se a ferramenta para streamers continua nos planos.
+- **E12:** se a ferramenta para streamers continua nos planos.
 - **E10:** preço real do plano comercial da Open-Meteo, se um dia o clima ao vivo voltar com anúncios.
 
 ## 6. Rascunhos ligados a este roteiro
