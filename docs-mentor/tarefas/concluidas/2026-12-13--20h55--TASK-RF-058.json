@@ -1,0 +1,207 @@
+{
+  "id": "TASK-RF-058",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Tampo da mesa do globo em cinza quase preto, para a calha de acrílico aparecer nas câmeras ampla e frontal",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "P"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": "Ajuste visual de asset (material do tampo no globo_stresa_th.glb), sem regra de negócio nova; o critério vem da avaliação visual do mantenedor",
+  "criada_em": "13/12/26 19:58",
+  "iniciada_em": "13/12/26 20:02",
+  "commit_base": "8752b15ce79b129456977b1ff6d8fc6796a2d6c9",
+  "concluida_em": "13/12/26 20:55",
+  "plano": {
+    "muda": [
+      "ferramentas/blender/preparar_globo_th.py - a mesa volta ao material tampo_mesa, agora cinza quase preto (base ~0,012 linear, nao metalico, verniz brilhante para refletir os LEDs); plastico_perolado sai do script",
+      "assets/sorteio/globo_stresa_th.glb - regerado pelo script a partir do .blend 2.8.1 (fora do git, HD-Ubuntu/Documentos-ubuntu)",
+      "README.md - secao 'Modelo 3D do globo': o que vem do .blend, o que o script gera, o comando e as copias para a web e as engines (pedido do mantenedor)",
+      "AGENTS.md - bloco curto 'Modelo 3D do globo' apontando para o README, para ficar sempre no contexto",
+      "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Modos/Globo de sorteio.md - onde fica o .blend"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Nas cameras ampla e frontal, o tampo aparece cinza quase preto e a calha de acrilico por cima dele fica visivel, no app, no Babylon (E2) e na Godot (E11)",
+        "teste": "validacao manual do mantenedor sobre as capturas"
+      },
+      {
+        "texto": "O tampo continua distinto do suporte de ferro pintado (estrutura, cinza medio), o motivo da TASK-RF-056",
+        "teste": "validacao manual do mantenedor sobre as capturas"
+      },
+      {
+        "texto": "O script regera o globo sem erro e as auditorias dele passam (mesa, tubos, rodizios, LEDs)",
+        "teste": "ferramentas/blender/preparar_globo_th.py com --python-exit-code 1"
+      },
+      {
+        "texto": "A suite do projeto continua verde com o .glb novo",
+        "teste": "gates tipos, lint e testes pelo mentor"
+      }
+    ],
+    "pedido_original": "o material superior da mesa, em cor branca, precisa ser escuro, cinza quase preto, pra dar pra enxergar o acrilico do corredor das bolas, fica invisivel na camera ampla e frontal por ser muito claro no godot, isso pode ser padrao em todas.",
+    "solucao_sugerida": "tampo em cinza quase preto, como padrao em todas as engines",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Mudar na fonte (script gerador do Blender) e regerar o modelo, que e copiado para a web e as engines",
+        "pegaria_o_caso": "sim: uma fonte so, o tampo escurece no app, no Babylon e em todas as engines",
+        "custo": "uma rodada do Blender e a recopia dos modelos"
+      },
+      {
+        "pratica": "Trocar a cor em tempo de execucao em cada engine (override de material)",
+        "pegaria_o_caso": "sim, mas cada engine diverge do app e do Babylon de referencia",
+        "custo": "um ajuste por engine, para sempre"
+      }
+    ],
+    "problema_canonico": "sem nome canonico (contraste de material em cena: leitura de objeto transparente sobre fundo claro)",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar: escolhido pelo mantenedor na fonte, em tarefa propria.",
+      "o_que_preocupa": "Reverte a escolha da TASK-RF-056 (branco porque o grafite antigo se confundia com o suporte); o quase preto e mais escuro que aquele grafite e nao metalico, e o criterio 2 confere.",
+      "o_que_existe_pronto_80_porcento": "O proprio script ja tinha o material tampo_mesa (escuro, criado para contraste com os acrilicos)."
+    },
+    "impacto": "modelo do globo do app (assets/sorteio/globo_stresa_th.glb) e, por copia, os modelos do E2 (web) e do E11 (engines nativas); nenhum codigo Rust muda",
+    "riscos": [
+      "o .blend fora do git ser diferente do usado na RF-056: o script confere e a comparacao do glb novo com o atual mostra so o material do tampo mudando",
+      "o tampo escuro se confundir com o podio escuro do estudio: conferido nas capturas"
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram o tampo escuro em todas as engines; proponho mudar um material no gerador unico e regerar, mais a nota de onde vem a malha que o mantenedor pediu. E do tamanho do pedido: um material, um arquivo gerado e tres trechos de documentacao.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "manual",
+      "porque_nao_automatizado": "Aparencia so humano confere; a auditoria do script cobre a geometria.",
+      "roteiro": "Rodar --sorteio no app (camera ampla e frontal), a pagina do Babylon do E2 e a Godot do E11 com o modelo novo; conferir a calha de acrilico sobre o tampo e o contraste com o suporte.",
+      "artefato": "ferramentas/blender/preparar_globo_th.py",
+      "casos": null
+    },
+    "composicao": null
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check --workspace && cargo check -p nucleo_bolas --target wasm32-unknown-unknown",
+      "codigo_saida": 0,
+      "saida": "Checking nucleo_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas-wt/tampo/crates/nucleo_bolas)\n   Compiling mujoco-rs v7.0.0+mj-3.17.0\n    Checking determinismo v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas-wt/tampo/crates/determinismo)\n    Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas-wt/tampo)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 17.32s\n    Checking nucleo_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas-wt/tampo/crates/nucleo_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 1.77s",
+      "executado_em": "13/12/26 20:43",
+      "commit_execucao": "8752b15ce79b129456977b1ff6d8fc6796a2d6c9",
+      "arvore_hash": "dda8e25be184460c2d5d8191edac68a351622295",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-058-tipos-1797205408341.log",
+      "chave_cache": "14f607c0a1ae81dff675d0517ea3cd04871bc5712de0b50d958ffff59b0b03a2",
+      "digest_insumos": "dda8e25be184460c2d5d8191edac68a351622295",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy --workspace -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking nucleo_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas-wt/tampo/crates/nucleo_bolas)\n    Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas-wt/tampo)\n    Checking determinismo v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas-wt/tampo/crates/determinismo)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 4.68s",
+      "executado_em": "13/12/26 20:43",
+      "commit_execucao": "8752b15ce79b129456977b1ff6d8fc6796a2d6c9",
+      "arvore_hash": "dda8e25be184460c2d5d8191edac68a351622295",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-058-lint-1797205414570.log",
+      "chave_cache": "6f13aff98348fc398b961577ab46966f46615c8c50ae43860ef92ba25eafa57f",
+      "digest_insumos": "dda8e25be184460c2d5d8191edac68a351622295",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test --workspace",
+      "codigo_saida": 0,
+      "saida": "running 117 tests\ntest ambiente::tests::fatores_cor_e_atrito_respeitam_limites_seguros ... ok\ntest ambiente::tests::gravidade_e_ar_umido_conferem_com_referencias_geodesicas ... ok\n... [294 linhas omitidas] ...\n    Finished `test` profile [optimized + debuginfo] target(s) in 54.72s\n     Running unittests src/lib.rs (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/target/debug/deps/nucleo_bolas-8de034932783a422)\n     Running unittests src/main.rs (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/target/debug/deps/sala_bolas-1eb611a2da93fa47)",
+      "executado_em": "13/12/26 20:45",
+      "commit_execucao": "8752b15ce79b129456977b1ff6d8fc6796a2d6c9",
+      "arvore_hash": "dda8e25be184460c2d5d8191edac68a351622295",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-058-testes-1797205529681.log",
+      "chave_cache": "dfdda6bdd9aa4ea668ba4e2dc72481211239b0934182b83d94a46de23599a84a",
+      "digest_insumos": "dda8e25be184460c2d5d8191edac68a351622295",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build --workspace",
+      "codigo_saida": 0,
+      "saida": "Compiling determinismo v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas-wt/tampo/crates/determinismo)\n   Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas-wt/tampo)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 27.83s",
+      "executado_em": "13/12/26 20:45",
+      "commit_execucao": "8752b15ce79b129456977b1ff6d8fc6796a2d6c9",
+      "arvore_hash": "dda8e25be184460c2d5d8191edac68a351622295",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-058-build-1797205559263.log",
+      "chave_cache": "751863aefa515e1039695661c21818272f6f6e98a26ee97d1570c6ae3c67f253",
+      "digest_insumos": "dda8e25be184460c2d5d8191edac68a351622295",
+      "vermelho_dispensado": null
+    },
+    "determinismo": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "node ferramentas/determinismo/comparar_alvos.mjs",
+      "codigo_saida": 0,
+      "saida": "determinismo: digests no nativo...\ndeterminismo: compilando para wasm32-unknown-unknown...\ndeterminismo: 10 sorteios no wasm32, 6 por vez (cerca de 30 s cada)...\n... [11 linhas omitidas] ...\n9     Manaus      10       89991b8b6dcff6c6  89991b8b6dcff6c6  89991b8b6dcff6c6  ok\n\ndeterminismo: 10 casos iguais na referência, no nativo e no wasm32 [106 s]",
+      "executado_em": "13/12/26 20:47",
+      "commit_execucao": "8752b15ce79b129456977b1ff6d8fc6796a2d6c9",
+      "arvore_hash": "dda8e25be184460c2d5d8191edac68a351622295",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-058-determinismo-1797205666492.log",
+      "chave_cache": "b11b81ea7b951fe0a22c465f40dc418d6d6b9ad1d12249cfe2bf2265c3a457b7",
+      "digest_insumos": "dda8e25be184460c2d5d8191edac68a351622295",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor aprovou em 13/12/2026: 'Escuro para todas'. Viu app Bevy e Babylon nas cameras ampla e frontal com a calha visivel e testou a Godot do E11 com o tampo novo ('esta bom assim', com luzes de area e bloom desligados, ajuste anotado na TASK-SPIKE-012).",
+      "executado_em": "13/12/26 20:53",
+      "commit_execucao": "8752b15ce79b129456977b1ff6d8fc6796a2d6c9",
+      "arvore_hash": "dda8e25be184460c2d5d8191edac68a351622295",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "13/12/26 20:53",
+  "validacao_motivo": "Mantenedor aprovou em 13/12/2026: 'Escuro para todas'. Viu app Bevy e Babylon nas cameras ampla e frontal com a calha visivel e testou a Godot do E11 com o tampo novo ('esta bom assim', com luzes de area e bloom desligados, ajuste anotado na TASK-SPIKE-012).",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-13--20h55--TASK-RF-058--estudo-humano.md"
+}

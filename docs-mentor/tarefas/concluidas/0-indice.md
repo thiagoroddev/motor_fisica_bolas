@@ -4,10 +4,11 @@
 
 Historico completo por mes: [2026-12](./0-indice-2026-12.md) · [2026-11](./0-indice-2026-11.md) · [2026-10](./0-indice-2026-10.md)
 
-As 98 mais recentes, da mais nova para a mais antiga.
+As 99 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
+| 13/12/26 20:55 | [`TASK-RF-058`](./2026-12-13--20h55--TASK-RF-058--estudo-humano.md) | RF | Tampo da mesa do globo em cinza quase preto, para a calha de acrílico aparecer nas câmeras ampla e frontal | - | concluida | aprovado |
 | 13/12/26 17:08 | [`TASK-SPIKE-011`](./2026-12-13--17h08--TASK-SPIKE-011--estudo-humano.md) | SPIKE | E11 F1 · Base nativa: nucleo_nativo por ABI C (Linux e Android), microteste em Rust, C++ e C#, painel.json e nativo.html | 1/5 de TASK-SPIKE-010 | concluida | aprovado |
 | 13/12/26 14:46 | [`TASK-SPIKE-009`](./2026-12-13--14h46--TASK-SPIKE-009--estudo-humano.md) | SPIKE | F4 do E2: comparação dos três candidatos, veredito de beleza do mantenedor, ADR-010 da plataforma web e padrão de stack da vencedora | 6/6 de TASK-SPIKE-003 | concluida | aprovado |
 | 13/12/26 10:45 | [`TASK-SPIKE-008`](./2026-12-13--10h45--TASK-SPIKE-008--estudo-humano.md) | SPIKE | F3c do E2: candidato Three.js desenhando a cena de referência com a física do Worker, com as medidas do contrato | 5/6 de TASK-SPIKE-003 | concluida | aprovado |

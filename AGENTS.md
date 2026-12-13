@@ -196,6 +196,13 @@ O `README.md` é visão geral: bolas, modos e o comando de cada um, sem teclas. 
 com as suas teclas em `docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/<bola>/Modos/`,
 na pasta da bola de onde nasce; a sala principal, que usa todas as bolas, em `.../Modos/Sala de bolas.md`.
 
+## Modelo 3D do globo
+
+A malha do globo vem de um `.blend` fora do git (em `HD-Ubuntu/Documentos-ubuntu/`) mais as partes e
+os materiais gerados pelo script `ferramentas/blender/preparar_globo_th.py`, que é o gerador único.
+Mudança visual no globo se faz no script e se regera o `.glb`, nunca à mão no `.glb`. O caminho
+completo e o comando estão no `README.md`, seção "Modelo 3D do globo".
+
 ## Padrões de Stack e Habilidades de Domínio
 
 Este projeto possui padrões de stack formais em `docs-mentor/padroes-de-stack/` e habilidades canônicas em `docs-mentor/skills/` (espelhadas em `.agents/skills/` e `.claude/skills/`). Ao trabalhar em arquivos do projeto, consulte e aplique obrigatoriamente as diretrizes correspondentes:

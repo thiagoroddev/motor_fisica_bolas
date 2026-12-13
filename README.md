@@ -86,6 +86,27 @@ O build vai para o `target/` da raiz (ADR-007). O `.cargo/config.toml` grava no 
 - `src/falta/`, `src/desafio/`, `src/carrinho/`, `src/biomecanica/`, `src/sorteio/`: um módulo por modo.
 - `src/physics/`: o que precisa da plataforma (calibração, telemetria, MuJoCo); reexporta o núcleo.
 
+### Modelo 3D do globo: de onde vem a malha
+
+A malha do globo tem duas origens:
+- **Partes modeladas à mão** no `.blend` do mantenedor, que fica **fora do git**, em
+  `HD-Ubuntu/Documentos-ubuntu/globo3-catraca-completo-editato-th-2.8.1-atual.blend`. Ele não é
+  editado à mão desde 01/12/2026.
+- **Partes geradas por código** pelo script `ferramentas/blender/preparar_globo_th.py`, que também
+  ajusta os materiais (mesa, rodízios, tubos, LEDs, cadeira da catraca…).
+
+O script é o **gerador único**. Toda mudança visual na malha ou nos materiais do globo é feita nele, e
+nunca no `.glb`:
+
+```bash
+blender --background --factory-startup --python-exit-code 1 --python ferramentas/blender/preparar_globo_th.py -- --entrada "<caminho do .blend acima>"
+```
+
+O resultado é `assets/sorteio/globo_stresa_th.glb`, que o app usa. As versões para a web e para as
+engines nativas (Babylon, Three, Godot, Unity, Unreal) são cópias dele: o
+`.mentor-saidas/spikes/e2-plataforma-web/codigo/cena/preparar.mjs` só comprime. Cada engine pode
+ajustar materiais em tempo de execução (por exemplo, a opacidade mínima do acrílico na web).
+
 ## Documentação
 
 O diagrama mostra as pastas; o [mapa da documentação](docs-mentor/referencias.md) aponta cada
