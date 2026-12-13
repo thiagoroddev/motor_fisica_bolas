@@ -1,0 +1,10 @@
+; Laboratório do E11 (TASK-SPIKE-012): a física do núcleo pela extensão fisica_godot (godot/extensao).
+; As bibliotecas são copiadas pelo preparar.mjs; não são versionadas.
+[configuration]
+entry_symbol = "gdext_rust_init"
+compatibility_minimum = 4.7
+reloadable = false
+
+[libraries]
+linux.x86_64 = "res://bin/linux/libfisica_godot.so"
+android.arm64 = "res://bin/android/libfisica_godot.so"

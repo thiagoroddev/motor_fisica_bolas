@@ -45,3 +45,8 @@ soma = 0 ; para i: soma += x[i] ; soma += y[i] ; soma += z[i] ; soma += vx[i] ; 
 
 **Uso:** `<programa> entrada.json [passos]`. Com `passos` menor (GDScript), a soma muda e é
 comparada com a do Rust rodado com o mesmo `passos`.
+
+**Entrada binária (F2a):** o `gerar_entrada.mjs` grava também a `entrada.f64`: os mesmos números, na
+mesma ordem, em f64 little-endian. Ela existe porque o `String.to_float` da Godot 4.8 não arredonda
+certo e erra até ~90 ulps nos números longos, o que mudava a soma do GDScript. Linguagem cuja leitura
+de texto não arredonda certo lê a `entrada.f64`.

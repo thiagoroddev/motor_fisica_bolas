@@ -1,0 +1,23 @@
+[package]
+name = "fisica_godot"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97.1"
+publish = false
+description = "Laboratório do E11 (TASK-SPIKE-012): a GDExtension que entrega o nucleo_nativo ao GDScript da Godot"
+
+# Fora do workspace do produto, como o nucleo_nativo.
+[workspace]
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+# api-4-7: a API mais nova do gdext 0.5.6; a Godot 4.8 carrega extensões de API anterior.
+godot = { version = "0.5.6", features = ["api-4-7"] }
+nucleo_nativo = { path = "../../nucleo_nativo" }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1

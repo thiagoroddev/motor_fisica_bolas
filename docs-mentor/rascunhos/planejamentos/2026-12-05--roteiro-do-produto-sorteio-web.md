@@ -34,6 +34,12 @@ O jogo só é lançado com o módulo de estudo e as simulações em massa pronto
   - anúncio nunca ligado a palpite;
   - nomes próprios ou descritivos para os modos, sem logo nem identidade visual das loterias reais.
 - **Anúncios × clima:** a Open-Meteo gratuita não permite uso comercial. Sem anúncios, usa a API gratuita com cache no Worker. Com anúncios, o padrão passa a ser o clima salvo ("offline (2024)"); o ao vivo só volta se a receita pagar o plano (cerca de € 29/mês, valor a confirmar).
+- **Internacionalização (pedido de 13/12/2026, a planejar):**
+  - o original é o português do Brasil, como está;
+  - o idioma vem do país do aparelho, e a pessoa pode trocar;
+  - entra no E6 (web) e no E12 (app nativo); o E11, que é teste, fica só em português;
+  - os textos da interface saem do código para tabelas por idioma, no formato de cada engine (Babylon: JSON por idioma; Godot: `TranslationServer`; Unity: pacote Localization; Unreal: Localization Dashboard);
+  - os nomes no código continuam em português (`contexto.json`: `idioma_do_codigo` pt-BR): a tradução é só do que a pessoa lê.
 - **Clima sorteado:** só como opção extra declarada ("clima aleatório"). O clima não dá justiça ao sorteio; quem dá é o `getrandom` e o segredo do servidor.
 - **Hospedagem prevista:**
   - Cloudflare Pages (sem cobrança de tráfego, limite de 25 MiB por arquivo);
@@ -65,9 +71,10 @@ O jogo só é lançado com o módulo de estudo e as simulações em massa pronto
 | **E8** | Contas, quadro de honra e histórico | login (Google, Discord ou Twitch), apelidos com regras, perfil, registro histórico com dados mínimos | E6 |
 | **E9** | Sorteio oficial | intervalo entre sorteios (a decidir; a proposta é diário em horário fixo, com edições especiais), compromisso no servidor, palpites com limites, pontuação por temporada | E1, E8 |
 | **E10** | Artigos e lançamento | textos com os dados do E4 e do E5 (rascunhos podem começar nas fases 3 a 5), páginas legais (privacidade, termos, cookies), decisão sobre anúncios, checklist de lançamento | E4, E5, E6 |
-| **E11** | Teste de engines nativas (SPIKE) | Godot (GDScript), Unity e Unreal com a cena do E2, a física do núcleo por FFI, painel de efeitos com presets Mínima/Média/Alta e medida manual; desktop, Android e web (o Unreal sem web); microteste de linguagem; decide a plataforma do app nativo (ADR-011). Plano: `2026-12-13--teste-de-engines-nativas.md`, épico TASK-SPIKE-010 | E1, E2 |
+| **E11** | Teste de engines nativas (SPIKE) | Godot (GDScript), Unity, Unreal e Babylon (web e Babylon Native) com a cena do E2 e a carga do produto copiada do app Bevy (globos de 1 a 6, TVs e CAM 2 ao vivo, placar, som), a física do núcleo por FFI, painel de efeitos com presets Mínima/Média/Alta e medida manual; Godot e Unity em desktop, Android e web, Unreal no desktop e no Android, Babylon na web e no Android; resultados num formato único em `benchmark/`; microteste de linguagem; decide a plataforma do app nativo (ADR-011). Plano: `2026-12-13--teste-de-engines-nativas.md`, épico TASK-SPIKE-010 (replanejado em 13/12/2026) | E1, E2 |
+| **E12** | App nativo completo | o app do sorteio inteiro na engine escolhida pela ADR-011: o que o E11 já mediu (cena, carga do produto, painel) mais a regra de produto que ficou fora dele (clima e local, coleta da semente, registro e reprodução, atalhos), copiando o desenho do app Bevy | E11 |
 
-**A confirmar com o mantenedor:** a **ferramenta de sorteio para streamers** (bola com nome até a capacidade do globo; bilhete com globos de dígitos acima dela, com novo sorteio visível; lista congelada com hash antes do sorteio) ficou fora da lista de 05/12. Se continuar nos planos, entra como E12 depois do E9 (o E11 passou a ser o teste de engines nativas em 13/12/2026), porque reaproveita a lista congelada e o compromisso da semente.
+**A confirmar com o mantenedor:** a **ferramenta de sorteio para streamers** (bola com nome até a capacidade do globo; bilhete com globos de dígitos acima dela, com novo sorteio visível; lista congelada com hash antes do sorteio) ficou fora da lista de 05/12. Se continuar nos planos, entra como E13 depois do E9 (o E11 passou a ser o teste de engines nativas e o E12 o app nativo completo, ambos em 13/12/2026), porque reaproveita a lista congelada e o compromisso da semente.
 
 ## 4. Ordem e raciocínio
 
@@ -86,7 +93,7 @@ O jogo só é lançado com o módulo de estudo e as simulações em massa pronto
 - **E5:** caminho da pasta de pesquisas do mantenedor sobre estudos de loteria ("depois adiciono o caminho aqui"). Foi dessa pesquisa que veio a decisão de começar pelo simulador.
 - **E3:** confirmar nas fontes oficiais as regras atuais de cada modo antes de modelar, porque elas mudam com o tempo.
 - **E9:** intervalo entre sorteios.
-- **E12:** se a ferramenta para streamers continua nos planos.
+- **E13:** se a ferramenta para streamers continua nos planos.
 - **E10:** preço real do plano comercial da Open-Meteo, se um dia o clima ao vivo voltar com anúncios.
 
 ## 6. Rascunhos ligados a este roteiro

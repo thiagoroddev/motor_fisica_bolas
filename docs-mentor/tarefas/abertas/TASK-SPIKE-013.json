@@ -2,7 +2,7 @@
   "id": "TASK-SPIKE-013",
   "revisao_incremental_requerida": false,
   "tipo": "SPIKE",
-  "titulo": "E11 F3 · Unity 6.7 URP: cena, painel com presets, Espaço/R e física por P/Invoke no desktop, no Android e na web",
+  "titulo": "E11 F3 · Unity 6.7 URP: cena, painel com presets, Espaço/R, física por P/Invoke e a carga do produto no desktop, no Android e na web",
   "fatia_de": "TASK-SPIKE-010",
   "estado": "aberta",
   "cerimonia": "Strict",
@@ -14,9 +14,9 @@
     "ia": "XG"
   },
   "depende_de": [
-    "TASK-SPIKE-011"
+    "TASK-SPIKE-018"
   ],
-  "ordem_motivo": "F2 a F4 usam a biblioteca, o painel.json e o nativo.html da F1; a F5 compara as medidas das três engines.",
+  "ordem_motivo": "A Unity vem depois do Babylon (ordem do replanejamento de 13/12/2026) e nasce com a ABI de vários globos, a carga do produto e o esquema de resultados.",
   "fila": "reserva",
   "ordem": null,
   "origem": "titulo-autossuficiente",

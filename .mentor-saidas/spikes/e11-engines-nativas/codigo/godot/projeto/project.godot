@@ -1,0 +1,22 @@
+; Laboratório do E11 (TASK-SPIKE-012): a Godot 4.8 em GDScript.
+; Forward+ no desktop, Mobile no Android; luzes em unidades físicas. A interface escala pela densidade
+; da tela (painel.gd: DPI / 160, o dp do Android), não por um tamanho base.
+config_version=5
+
+[application]
+config/name="E11 Godot"
+run/main_scene="res://principal.tscn"
+config/features=PackedStringArray("4.8", "Forward Plus")
+
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/mode=2
+window/handheld/orientation=6
+
+[rendering]
+renderer/rendering_method="forward_plus"
+renderer/rendering_method.mobile="mobile"
+lights_and_shadows/use_physical_light_units=true
+lights_and_shadows/contact_shadow/enabled=true
+textures/vram_compression/import_etc2_astc=true

@@ -8,8 +8,8 @@
 // Formato de entrada.json (cada linguagem lê os números em ordem, sem biblioteca de JSON):
 //   parametros: [n, passos, dt, raio, massa, k_par, a_amassamento, alfa, mu, c_t, g, k_parede, meia]
 //   bolas: n × [x, y, z, vx, vy, vz]
-// Os números saem na forma mais curta que volta ao mesmo f64 (JSON.stringify), e toda linguagem lê
-// com arredondamento correto: a entrada é bit a bit a mesma.
+// Os números saem na forma mais curta que volta ao mesmo f64 (JSON.stringify), e Rust, C++ e C# leem
+// com arredondamento correto: a entrada é bit a bit a mesma. O GDScript lê entrada.f64 (ver abaixo).
 //
 // node gerar_entrada.mjs
 import { writeFileSync } from 'node:fs';
@@ -59,4 +59,9 @@ const linhas = [
   '}',
 ];
 writeFileSync(new URL('./entrada.json', import.meta.url), linhas.join('\n') + '\n');
-console.log(`entrada.json: ${N} bolas, ${PARAMETROS.passos} passos de ${PARAMETROS.dt} s`);
+// Os mesmos números em f64 little-endian, na mesma ordem, para o GDScript (F2a): o String.to_float da
+// Godot 4.8 não arredonda certo (erra até ~90 ulps em números longos), então o porte em GDScript lê os
+// bits prontos em vez do texto.
+const todos = [...Object.values(PARAMETROS), ...bolas.flat()];
+writeFileSync(new URL('./entrada.f64', import.meta.url), new Uint8Array(new Float64Array(todos).buffer));
+console.log(`entrada.json e entrada.f64: ${N} bolas, ${PARAMETROS.passos} passos de ${PARAMETROS.dt} s`);

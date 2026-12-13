@@ -2,7 +2,7 @@
   "id": "TASK-SPIKE-014",
   "revisao_incremental_requerida": false,
   "tipo": "SPIKE",
-  "titulo": "E11 F4 · Unreal 5: cena, painel com presets, Espaço/R e física em C++ no desktop e no Android",
+  "titulo": "E11 F4 · Unreal 5: cena, painel com presets, Espaço/R, física em C++ e a carga do produto no desktop e no Android",
   "fatia_de": "TASK-SPIKE-010",
   "estado": "aberta",
   "cerimonia": "Strict",
@@ -14,9 +14,9 @@
     "ia": "XG"
   },
   "depende_de": [
-    "TASK-SPIKE-011"
+    "TASK-SPIKE-013"
   ],
-  "ordem_motivo": "F2 a F4 usam a biblioteca, o painel.json e o nativo.html da F1; a F5 compara as medidas das três engines.",
+  "ordem_motivo": "O Unreal vem depois da Unity (ordem do replanejamento de 13/12/2026) e nasce com a ABI de vários globos, a carga do produto e o esquema de resultados.",
   "fila": "reserva",
   "ordem": null,
   "origem": "titulo-autossuficiente",

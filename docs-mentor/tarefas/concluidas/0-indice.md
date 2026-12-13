@@ -8,7 +8,7 @@ As 98 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
-| 13/12/26 17:08 | [`TASK-SPIKE-011`](./2026-12-13--17h08--TASK-SPIKE-011--estudo-humano.md) | SPIKE | E11 F1 · Base nativa: nucleo_nativo por ABI C (Linux e Android), microteste em Rust, C++ e C#, painel.json e nativo.html | 1/5 de TASK-SPIKE-010 | concluida | aprovado |
+| 13/12/26 17:08 | [`TASK-SPIKE-011`](./2026-12-13--17h08--TASK-SPIKE-011--estudo-humano.md) | SPIKE | E11 F1 · Base nativa: nucleo_nativo por ABI C (Linux e Android), microteste em Rust, C++ e C#, painel.json e nativo.html | 1/8 de TASK-SPIKE-010 | concluida | aprovado |
 | 13/12/26 14:46 | [`TASK-SPIKE-009`](./2026-12-13--14h46--TASK-SPIKE-009--estudo-humano.md) | SPIKE | F4 do E2: comparação dos três candidatos, veredito de beleza do mantenedor, ADR-010 da plataforma web e padrão de stack da vencedora | 6/6 de TASK-SPIKE-003 | concluida | aprovado |
 | 13/12/26 10:45 | [`TASK-SPIKE-008`](./2026-12-13--10h45--TASK-SPIKE-008--estudo-humano.md) | SPIKE | F3c do E2: candidato Three.js desenhando a cena de referência com a física do Worker, com as medidas do contrato | 5/6 de TASK-SPIKE-003 | concluida | aprovado |
 | 13/12/26 08:16 | [`TASK-SPIKE-007`](./2026-12-13--08h16--TASK-SPIKE-007--estudo-humano.md) | SPIKE | F3b do E2: candidato Babylon.js desenhando a cena de referência com a física do Worker, com as medidas do contrato | 4/6 de TASK-SPIKE-003 | concluida | aprovado |

@@ -407,3 +407,58 @@ clique, como as páginas do E2 abriam pelos links do relatório.
 - a F1 entra no ciclo.
 
 <!-- mentor:plano:fim -->
+
+## 12. Replanejamento de 13/12/2026 (aprovado pelo mantenedor)
+
+Durante a F2a, o mantenedor notou que a cena do E11 não tinha recursos que o app Bevy de desktop tem.
+Não foi esquecimento de contexto: o E2 definiu cada candidato como um desenhista fino (carrega a cena e
+desenha os quadros) e o E11 copiou "a mesma cena do E2" sem listar o que o app tem a mais nem perguntar.
+Falha de planejamento, corrigida aqui.
+
+**Decisões:**
+1. **Carga do produto entra na comparação**, copiando o desenho do Bevy (`src/sorteio/`) e mudando só o
+   que cada engine obriga (tipo de nó de interface, câmera desenhando numa textura, player de áudio):
+   - globos de 1 a 6 (`multi_globo.rs`: 1,02 m entre globos, enquadramento por quantidade, sementes
+     S, S + 1009, …);
+   - TVs da mesa e monitor CAM 2 com câmera ao vivo (`placar_tv.rs`: 480×300 e 320×200);
+   - placar de TV com as 6 bolas 2D, os cards por globo e as animações deles;
+   - som: trilha e 3 efeitos, os mesmos `.ogg` de `assets/sorteio/audio/` (`audio_sorteio.rs`).
+
+   Os números do desenho (cores, tamanhos, tempos, pivôs) saem uma vez do Bevy para um arquivo neutro,
+   como o `cena.json`. Cada item é uma chave do painel e vai para o registro. A ABI do núcleo passa a
+   aceitar vários globos (um identificador por globo), porque hoje guarda uma sessão por processo.
+2. **Fica fora do E11** o que é regra de produto: clima e local, coleta da semente, registro e
+   reprodução, painel de atalhos. Vai para o épico novo "App nativo completo", depois da ADR-011.
+3. **Babylon entra como engine do E11**, numa fatia própria, depois da Godot inteira: web como no E2 e
+   **Babylon Native** no Android. O empacotado numa WebView foi descartado por redundância (é a web);
+   se o Native ficar ruim, a prática mostra.
+4. **Resultados num formato único e versionado** (feito na F2a, primeira engine a usar):
+   - `benchmark/esquema/registro.schema.json`, o contrato de toda rodada;
+   - `benchmark/resultados/<engine>/<plataforma>/<data-hora>--<preset>[-personalizado][-gN].json`,
+     validado e salvo na pasta certa pelo servidor de medidas; `indice.json` gerado;
+   - `benchmark/resultados/legado-e2/` com as rodadas do E2 como estão;
+   - campos: identificação, aparelho (com estado térmico no Android), configuração e carga, tempos de
+     carregamento e tamanho do pacote, quadros (médio, mediana, 1% e 0,1% baixos, pior, mínimo em 5 s,
+     engasgos, por câmera, série completa), física (passos, subpassos, ms por passo, passos por quadro,
+     custo, r, digest de cada globo), ponte, CPU e GPU por quadro, draw calls, triângulos e memória.
+     O que a engine não dá fica `null` com o motivo. Nenhum dado pessoal;
+   - a ADR-009 ganha a linha da pasta `benchmark/`.
+5. **Plataformas:** Godot e Unity em desktop, Android e web; Unreal no desktop e no Android (confirmado
+   pelo mantenedor; o Unreal não exporta para a web); Babylon na web e no Android (Native).
+
+**Ordem nova das fatias:**
+
+| Ordem | Fatia | Entrega |
+|---|---|---|
+| 0 | RF do tampo (fora do E11) | tampo da mesa em cinza quase preto no script do Blender; modelo do app e da web regerados |
+| 1 | F2a · TASK-SPIKE-012 | Godot base no desktop e no Android, com o esquema e a pasta `benchmark/` |
+| 2 | F2c · nova | Godot com a carga do produto |
+| 3 | F2b · TASK-SPIKE-016 | Godot na web |
+| 4 | Babylon · nova | web e Babylon Native no Android, com a carga do produto |
+| 5 | F3 · TASK-SPIKE-013 | Unity, já com a carga |
+| 6 | F4 · TASK-SPIKE-014 | Unreal, já com a carga |
+| 7 | F5 · TASK-SPIKE-015 | comparação e ADR-011, lendo o `indice.json` |
+
+**Ideia anotada:** o projeto mostra potencial de virar um software de benchmark de engines (cena
+neutra, painel e presets comuns, física única por ABI C, registro único, microteste de linguagens).
+Fica como ideia em `docs-mentor/rascunhos/ideias/`, sem mudar o escopo do E11.
