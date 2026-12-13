@@ -24,6 +24,8 @@ const TIPOS = {
   '.png': 'image/png',
   '.ktx2': 'image/ktx2',
   '.hdr': 'application/octet-stream',
+  '.wesl': 'text/plain; charset=utf-8',
+  '.wgsl': 'text/plain; charset=utf-8',
 };
 
 function arquivoPedido(url) {
@@ -46,7 +48,9 @@ function gravarMedida(req, res) {
     try {
       const medida = JSON.parse(Buffer.concat(partes).toString('utf8'));
       const ua = String(medida?.aparelho?.userAgent ?? 'desconhecido');
-      const rotulo = (/Firefox\//.test(ua) ? 'firefox' : /Chrome\//.test(ua) ? 'chrome' : 'outro')
+      const candidato = String(medida?.candidato ?? '').replace(/[^a-z0-9]/gi, '');
+      const variante = String(medida?.variante ?? '').replace(/[^a-z0-9.-]/gi, '');
+      const rotulo = (candidato ? `${candidato}-${medida.caminho ?? ''}-${variante ? `${variante}-` : ''}` : '') + (/Firefox\//.test(ua) ? 'firefox' : /Chrome\//.test(ua) ? 'chrome' : 'outro')
         + (/Android/.test(ua) ? '-android' : /Linux/.test(ua) ? '-linux' : '');
       mkdirSync(MEDIDAS, { recursive: true });
       const nome = `${new Date().toISOString().replace(/[:.]/g, '-')}--${rotulo}.json`;

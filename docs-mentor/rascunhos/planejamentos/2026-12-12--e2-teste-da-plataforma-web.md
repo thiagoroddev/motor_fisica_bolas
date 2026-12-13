@@ -286,3 +286,20 @@ A investigação da F2 achou um fato que muda a entrega dos modelos: o Bevy 0.20
 | Tamanho da F2 | M/M | M/G | A ferramenta da bola e o oráculo |
 
 Testar Unity, Unreal e Godot fica **fora do E2**, que continua decidindo a plataforma web. O E2 só deixa os contratos prontos para esses testes. A confirmar se algum desses testes for na web: o Godot 4 exporta para a web só em WebGL2, e o Unreal não tem exportação para a web.
+
+## Revisão 3 · 13/12/2026 (o celular volta a contar)
+
+Na F3a (`TASK-SPIKE-006`), o Bevy web desenhou a cena de referência a **0,5 FPS** no Galaxy M35. Sem o estúdio, foi a 0,6 FPS; sem o estúdio e com um quarto dos pixels, a 1,3 FPS. A física acompanhou em todas as rodadas. O mantenedor julgou: *"muito ruim, sem condições de rodar no navegador do celular"*. Consultado se o celular passa a contar na comparação das engines, ele decidiu: **conta**.
+
+| Item | Revisão 1 | O que mudou | Motivo |
+|---|---|---|---|
+| Peso do celular nas F3b, F3c e F4 | Teste informativo, uma rodada no plano aberto | **Critério de comparação**, com os limites do Portão 1 (seção 11, item 3): pelo menos **30 FPS no plano aberto** e **primeiro quadro em até 10 s**. O tempo é medido no Wi-Fi da rede local; o 4G simulado continua fora | Decisão do mantenedor depois da medida da F3a |
+| Rodadas no celular | 1 informativa | **3 rodadas do roteiro**, como no desktop | Agora é medida de decisão |
+| Diagnóstico | — | Toda página de candidato aceita `?sem_estudio` (só o globo, a mesa e as luzes) e `?escala=0.5` (metade da resolução em cada eixo), como a do Bevy. Quando a cena inteira não passar dos 30 FPS no M35, mede-se também `?sem_estudio&escala=0.5`, para separar o custo da cena do custo da engine | O diagnóstico da F3a mostrou que o estúdio quase não pesa e que a resolução não explica tudo |
+| Leitura na F4 | O número do celular só era registrado | Um candidato que passe no celular ganha peso decisivo sobre os que não passam. Se nenhum passar, a F4 registra que o navegador do M35 não serve para a cena de referência e leva isso à decisão da plataforma: o que vale para o E6 (sandbox no celular) e para a portabilidade nativa no Android | Mesma decisão |
+
+**O que fica igual:**
+- os critérios eliminatórios do desktop;
+- a parada antecipada por `r > 1,5`, que continua fora, porque a física passou no M35 na F1 e na F3a.
+
+**Situação do Bevy web (F3a):** não passa no critério do celular. Na F4, isso se soma aos números do desktop.

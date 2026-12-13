@@ -4,10 +4,11 @@
 
 Historico completo por mes: [2026-12](./0-indice-2026-12.md) · [2026-11](./0-indice-2026-11.md) · [2026-10](./0-indice-2026-10.md)
 
-As 93 mais recentes, da mais nova para a mais antiga.
+As 94 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
+| 13/12/26 01:11 | [`TASK-SPIKE-006`](./2026-12-13--01h11--TASK-SPIKE-006--estudo-humano.md) | SPIKE | F3a do E2: candidato Bevy web desenhando a cena de referência com a física do Worker, com as medidas do contrato | 3/6 de TASK-SPIKE-003 | concluida | aprovado |
 | 12/12/26 21:13 | [`TASK-RF-056`](./2026-12-12--21h13--TASK-RF-056--estudo-humano.md) | RF | Correcoes de material e geometria do globo antes das F3 do E2 (mesa perolada sobre rodizios, cadeira em acrilico, LEDs assentados, cabo do pistao fora do motor, boca dos tubos sem tampa) | - | concluida | aprovado |
 | 12/12/26 19:52 | [`TASK-SPIKE-005`](./2026-12-12--19h52--TASK-SPIKE-005--estudo-humano.md) | SPIKE | F2 do E2: cena de referência portátil com glb comprimidos, atlas dos números, HDRI e três câmeras fixas | 2/6 de TASK-SPIKE-003 | concluida | aprovado |
 | 12/12/26 18:29 | [`TASK-SPIKE-004`](./2026-12-12--18h29--TASK-SPIKE-004--estudo-humano.md) | SPIKE | F1 do E2: física do núcleo num Web Worker, autoteste de determinismo por navegador e razão custo/tempo no notebook e no celular | 1/6 de TASK-SPIKE-003 | concluida | aprovado |

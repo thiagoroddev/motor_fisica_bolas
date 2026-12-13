@@ -1,0 +1,49 @@
+[package]
+name = "candidato_bevy"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97.1"
+publish = false
+description = "Laboratório do E2 (TASK-SPIKE-006): candidato Bevy web que desenha a cena de referência com os quadros do Worker de física"
+
+# Fora do workspace do produto: o spike é descartável e não entra nos gates.
+[workspace]
+
+[lib]
+crate-type = ["cdylib"]
+test = false
+
+[features]
+# O backend web do Bevy se escolhe na compilação: um .wasm por caminho.
+webgpu = ["bevy/webgpu"]
+webgl2 = ["bevy/webgl2"]
+
+[dependencies]
+# Mesma versão do app (decisão do Bevy 0.20.0 estável). Sem default_platform: ele liga webgl2, gilrs e áudio.
+bevy = { version = "=0.20.0", default-features = false, features = [
+    "default_app",
+    "std",
+    "bevy_winit",
+    "3d_bevy_render",
+    "scene",
+    "area_light_luts",
+] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# A versão do wasm-bindgen-cli tem de ser a mesma (0.2.129, em target/lab-e2/ferramentas).
+wasm-bindgen = "=0.2.129"
+
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = "debuginfo"
+
+# Para iterar: compila em poucos minutos; as medidas usam o release.
+[profile.rapido]
+inherits = "release"
+opt-level = 1
+lto = false
+codegen-units = 256
+incremental = true

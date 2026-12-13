@@ -1,0 +1,417 @@
+{
+  "id": "TASK-SPIKE-006",
+  "revisao_incremental_requerida": false,
+  "tipo": "SPIKE",
+  "titulo": "F3a do E2: candidato Bevy web desenhando a cena de referência com a física do Worker, com as medidas do contrato",
+  "fatia_de": "TASK-SPIKE-003",
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "G"
+  },
+  "depende_de": [
+    "TASK-SPIKE-004",
+    "TASK-SPIKE-005"
+  ],
+  "ordem_motivo": "Cada candidato desenha o quadro de estado do Worker da F1 (TASK-SPIKE-004) e carrega a cena de referência da F2 (TASK-SPIKE-005)",
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "12/12/26 04:28",
+  "iniciada_em": "12/12/26 21:39",
+  "commit_base": "fd3b221e05898a0bbd1f2890e879f46f834f42f5",
+  "concluida_em": "13/12/26 01:11",
+  "plano": {
+    "muda": [
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/comum/reprodutor.js (novo) - recebe os blocos do Worker da F1, guarda os quadros e entrega o quadro do instante atual em tempo real com 2 s de folga; comum aos tres candidatos",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/comum/medidas.js (novo) - primeiro quadro, FPS medio, 1% low e pior quadro por camera, memoria, caminho WebGPU/WebGL2 e variante de diagnostico; grava o JSON pelo servir.mjs; comum aos tres candidatos",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/bevy/Cargo.toml (novo) - crate standalone com bevy 0.20.0 (features minimas, webgpu ou webgl2) e wasm-bindgen na versao do lock",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/bevy/Cargo.lock (novo) - copia do lock da raiz, para as mesmas versoes do produto",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/bevy/src/lib.rs (novo) - le o cena.json, carrega os glb universais (ou so o globo com ?sem_estudio), aplica o tema escuro por nome de no, luzes, cameras, exposicao, ACES e bloom, IBL do .hdr (so WebGPU), anima as pecas pelo mapa de animacao e recebe o quadro por definir_quadro(&[f64])",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/bevy/src/hdr.rs (novo) - le o .hdr sem std::fs, calcula a media por angulo solido (recuo WebGL2) e projeta o cubemap como o app",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/bevy/src/bola.rs (novo) - 60 bolas com ExtendedMaterial portado do bola.wgsl e o modo oraculo",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/bevy/bola_bevy.wesl (novo) - fragment WESL que chama o bola.wgsl da F2 sem mudanca",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/bevy/construir.mjs (novo) - compila os dois .wasm (webgpu e webgl2) com --target-dir target/lab-e2, roda wasm-bindgen e wasm-opt, mede bruto/gzip/brotli",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/bevy/index.html (novo) - pagina do candidato",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/bevy/principal.js (novo) - escolhe o .wasm pelo navigator.gpu, liga Worker, reprodutor, medidas e a troca de cameras; modos ?oraculo, ?show, ?sem_estudio e ?escala",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/servir.mjs - serve .wesl e .wgsl e poe candidato, caminho e variante no nome do arquivo da medida",
+      "docs-mentor/rascunhos/analises/relatorios/2026-12-12--e2-f3a-bevy-web.md (novo) - relatorio da F3a",
+      "docs-mentor/rascunhos/planejamentos/2026-12-12--e2-teste-da-plataforma-web.md - Revisao 3: o celular volta a contar na comparacao"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Cena de referencia no Chrome e no Firefox do desktop pelo caminho WebGPU, com o sorteio da semente 1 tocando em tempo real a partir do Worker da F1",
+        "teste": "nao se aplica: spike; captura das tres cameras e validacao manual"
+      },
+      {
+        "texto": "Caminho WebGL2 funcionando (forcado por parametro), com o que nao foi possivel anotado",
+        "teste": "nao se aplica: spike; captura e anotacao no relatorio"
+      },
+      {
+        "texto": "Bolas por codigo: o porte do bola.wgsl confere com a oraculo_folha.png no modo oraculo",
+        "teste": "nao se aplica: comparacao visual da captura com a folha"
+      },
+      {
+        "texto": "Medidas do contrato gravadas em JSON: download brotli (codigo e assets), primeiro quadro, FPS medio, 1% low e pior quadro por camera, memoria, nos dois caminhos, 3 rodadas no desktop e 1 informativa no M35",
+        "teste": "nao se aplica: arquivos em saida/medidas"
+      },
+      {
+        "texto": "Nucleo, app e assets sem mudanca",
+        "teste": "git diff --stat main -- crates/ src/ assets/ Cargo.toml Cargo.lock vazio"
+      }
+    ],
+    "pedido_original": "ok puxe a proxima",
+    "solucao_sugerida": null,
+    "alternativas_profissionais": [],
+    "saida_do_laboratorio": {
+      "tipo": "relatorio",
+      "artefato": null,
+      "teste_de_contrato": null
+    },
+    "problema_canonico": "technology spike com benchmark harness comum; renderer fino sobre simulation worker",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar",
+      "o_que_preocupa": "O Bevy pode perder por tamanho de wasm e pelo WebGL2 sem luz ambiente gerada; e preciso medir sem dar ao Bevy vantagem de efeitos que as outras engines nao terao (neblina volumetrica fica desligada na medida).",
+      "o_que_existe_pronto_80_porcento": "O proprio app desktop: projecao do .hdr em cubemap, cameras e tema; o candidato copia o necessario porque o app nao compila para a web"
+    },
+    "reguas_de_medicao": {
+      "piso": "Criterios eliminatorios do epico no desktop: download <= 15 MB brotli, primeiro quadro <= 5 s, 60 FPS medios, recuo WebGL2 funcionando; no celular (Revisao 3): 30 FPS no plano aberto e primeiro quadro <= 10 s.",
+      "teto": "A taxa do monitor: 120 Hz no desktop (8,33 ms por quadro) e 60 Hz no M35.",
+      "padrao": "Os outros dois candidatos (F3b Babylon.js e F3c Three.js) na mesma cena, com o mesmo Worker, o mesmo roteiro e os mesmos aparelhos."
+    },
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "Babylon.js 8 (Apache-2.0): engine web com WebGPU e WebGL2 no mesmo build",
+        "Three.js (MIT): renderizador web com WebGPURenderer e recuo WebGL2",
+        "PlayCanvas (MIT): engine web com editor"
+      ],
+      "motivo_descarte": "Nenhuma descartada por esta fatia: Babylon.js e Three.js sao os candidatos da F3b e da F3c, medidos com as mesmas pecas comuns; o PlayCanvas saiu no Portao 1 do E2 em favor do Three.js. A F3a mede o Bevy web, que reaproveitaria o codigo do app.",
+      "o_que_resta_construir": "Com qualquer engine: a ponte do quadro v1 e do cena.json, o porte do bola.wgsl para o material da engine e a pagina de medida; a F3a deixa prontos o reprodutor e as medidas comuns."
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "O app desktop em Bevy (nao roda na web como esta: std::fs e laco nativo) e as engines web open source acima.",
+      "custo_estimado": "Zero em licenca: Bevy (MIT/Apache-2.0), Babylon.js (Apache-2.0) e Three.js (MIT).",
+      "dependencias_ou_infra": "Nenhum backend: hospedagem estatica; o laboratorio usa um servidor node:http local.",
+      "tempo_substituido": "Nao substitui desenvolvimento: mede. Evita semanas de porte para uma engine que nao serve, que e o que a F4 decide com os tres numeros."
+    },
+    "impacto": "So o laboratorio do E2 e o relatorio. O reprodutor e as medidas comuns passam a ser usados pela F3b e pela F3c.",
+    "riscos": [
+      "wasm-bindgen-cli 0.2.100 instalado nao casa com o 0.2.129 do lock: instalar o 0.2.129 com cargo install --root dentro de target/lab-e2, sem trocar o global",
+      "No WebGL2 o GeneratedEnvironmentMapLight se desliga (exige compute, conferido no bevy_pbr 0.20): o recuo fica com luz ambiente constante, anotado",
+      "Luz de area (rect) e bloom podem nao existir ou custar caro no WebGL2: anotar o que cair",
+      "Tamanho do wasm do Bevy (dezenas de MB antes do wasm-opt): medido e comparado ao limite de 15 MB brotli",
+      "Limite de tempo do epico: 1 sessao para cena e cameras e meia para medidas; o que nao ficar pronto entra como nao alcancado"
+    ],
+    "dependencias_novas": [
+      "bevy 0.20.0 e wasm-bindgen (crates, so no laboratorio)",
+      "wasm-bindgen-cli 0.2.129 (instalado em target/lab-e2, fora do PATH global)",
+      "binaryen (wasm-opt) por npx, versao exata"
+    ],
+    "proporcionalidade": "Pediram a proxima fatia, a F3a: o candidato Bevy com as medidas do contrato. Proponho o candidato e dois modulos JS comuns (reprodutor e medidas). Os comuns sao do tamanho do pedido porque a F3b e a F3c precisam medir igual; escritos uma vez, a comparacao fica justa e cada candidato so desenha.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "harness",
+      "porque_nao_automatizado": "Spike de renderizacao: aparencia e medidas no navegador real.",
+      "roteiro": "servir.mjs; abrir bevy/index.html no Chrome e no Firefox (WebGPU e ?webgl2), rodar o roteiro de 70 s 3 vezes; modo oraculo contra a folha; celular 1 rodada",
+      "artefato": ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/comum/medidas.js",
+      "casos": null
+    },
+    "composicao": {
+      "o_que_esta_fatia_entrega": "O candidato Bevy web medido no desktop e no M35, e as pecas comuns que a F3b e a F3c reusam: reprodutor.js (Worker da F1 em tempo real), medidas.js (marcas, FPS por camera, envio) e os modos de diagnostico ?sem_estudio e ?escala.",
+      "a_direcao_se_mantem": true,
+      "porque": "A direcao se mantem: comparar tres engines web sobre os contratos da F1 e da F2 funcionou de ponta a ponta, sem mudar o quadro v1 nem o cena.json. O Bevy passa nos quatro eliminatorios do desktop (6,0/6,5 MB, primeiro quadro de 3,0 a 3,2 s, 82 a 103 FPS, recuo WebGL2), mas desenha a 0,5 FPS no M35. Por decisao do mantenedor, o celular volta a contar na comparacao (Revisao 3 do plano do E2), sem mudar as fatias. Lacunas para as F3: fundo e luz ambiente fora do cena.json v1, e o requestAdapter sem limite de tempo."
+    },
+    "decisoes_aplicaveis": [
+      {
+        "adr": "DIR-ADR-008-01",
+        "aplicacao": "o nucleo nao muda; a fisica vem pronta do Worker da F1."
+      },
+      {
+        "adr": "ADR-007",
+        "aplicacao": "o candidato compila com --target-dir no target/ da raiz (target/lab-e2)."
+      },
+      {
+        "adr": "Decisao Bevy 0.20.0 estavel",
+        "aplicacao": "mesma versao do app."
+      },
+      {
+        "adr": "Decisao sorteio oficial x sandbox",
+        "aplicacao": "semente 1, rpm padrao, sem variavel livre."
+      },
+      {
+        "adr": "Padrao bevy-procedural-shaders",
+        "aplicacao": "bola no espaco do objeto pela normal local, fwidth em fluxo uniforme, sem textura por bola."
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/fisica.worker.js e fisica_web.wasm (F1)",
+        ".mentor-saidas/spikes/e2-plataforma-web/codigo/servir.mjs (F1, ja grava medidas)",
+        ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/cena/ (F2: glb universais, cena.json, bola.json, glifos_sdf.png, bola.wgsl, oraculo_folha.png)",
+        "src/sorteio/mod.rs (ler_hdr_equiretangular e projecao em cubemap, copiadas)",
+        "docs-mentor/padroes-de-stack/bevy-procedural-shaders.md"
+      ],
+      "novos": [
+        {
+          "artefato": "web/comum/reprodutor.js e medidas.js",
+          "local": ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/comum/",
+          "motivo": "reproducao e medida iguais para os tres candidatos"
+        },
+        {
+          "artefato": "candidato Bevy web",
+          "local": ".mentor-saidas/spikes/e2-plataforma-web/codigo/bevy/",
+          "motivo": "F3a do epico"
+        }
+      ]
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "plano da F3a",
+          "origem": ".mentor/skills"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "spike-e-investigacao",
+          "motivo": "roteiro de SPIKE",
+          "origem": ".mentor/skills"
+        },
+        {
+          "nome": "bevy-procedural-shaders",
+          "motivo": "porte do shader da bola para material do Bevy",
+          "origem": "docs-mentor/skills"
+        },
+        {
+          "nome": "observabilidade-logs",
+          "motivo": "medidas exportadas em JSON",
+          "origem": ".mentor/skills"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "M",
+        "complexidade": "Alta",
+        "dimensao_dominante": "incerteza",
+        "perfil_modelo": "geral de alta capacidade",
+        "effort": "alto",
+        "justificativa": "Bevy no navegador nao medido: tamanho do wasm, WebGPU x WebGL2 e ligacao com o Worker."
+      },
+      "execucao": {
+        "tamanho": "G",
+        "complexidade": "Alta",
+        "dimensao_dominante": "incerteza",
+        "perfil_modelo": "geral de alta capacidade",
+        "effort": "alto",
+        "justificativa": "Dois builds wasm, porte do shader, IBL sem compute no WebGL2 e o harness comum."
+      }
+    },
+    "versao": 2
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check --workspace && cargo check -p nucleo_bolas --target wasm32-unknown-unknown",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 4.43s\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.40s",
+      "executado_em": "13/12/26 01:08",
+      "commit_execucao": "fd3b221e05898a0bbd1f2890e879f46f834f42f5",
+      "arvore_hash": "5d63118c6b1ad9d7894de19b67ce947bec91d77f",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-006-tipos-1797134921932.log",
+      "chave_cache": "b8f2b2ad652830d7898b8cf7d47f39b694ca899fd427229ebb08841e355fedac",
+      "digest_insumos": "5d63118c6b1ad9d7894de19b67ce947bec91d77f",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy --workspace -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.34s",
+      "executado_em": "13/12/26 01:08",
+      "commit_execucao": "fd3b221e05898a0bbd1f2890e879f46f834f42f5",
+      "arvore_hash": "5d63118c6b1ad9d7894de19b67ce947bec91d77f",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-006-lint-1797134923737.log",
+      "chave_cache": "7a6ddbd8a39cd50a03ab10e09d904e392fb367c6f1489f811cf739ab01a6bec3",
+      "digest_insumos": "5d63118c6b1ad9d7894de19b67ce947bec91d77f",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test --workspace",
+      "codigo_saida": 0,
+      "saida": "running 117 tests\ntest ambiente::tests::fatores_cor_e_atrito_respeitam_limites_seguros ... ok\ntest ambiente::tests::gravidade_e_ar_umido_conferem_com_referencias_geodesicas ... ok\n... [291 linhas omitidas] ...\n    Finished `test` profile [optimized + debuginfo] target(s) in 1.63s\n     Running unittests src/lib.rs (target/debug/deps/nucleo_bolas-8de034932783a422)\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-1eb611a2da93fa47)",
+      "executado_em": "13/12/26 01:09",
+      "commit_execucao": "fd3b221e05898a0bbd1f2890e879f46f834f42f5",
+      "arvore_hash": "5d63118c6b1ad9d7894de19b67ce947bec91d77f",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-006-testes-1797134989714.log",
+      "chave_cache": "7e65461783df82f33aff26e21aeb5173b23841ee7f01c23bf41187e5807679ab",
+      "digest_insumos": "5d63118c6b1ad9d7894de19b67ce947bec91d77f",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build --workspace",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.31s",
+      "executado_em": "13/12/26 01:09",
+      "commit_execucao": "fd3b221e05898a0bbd1f2890e879f46f834f42f5",
+      "arvore_hash": "5d63118c6b1ad9d7894de19b67ce947bec91d77f",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-006-build-1797134991440.log",
+      "chave_cache": "d6b732ce06e70b39184e4648b9f420e3651939b8200c03796003d06f82b54f8d",
+      "digest_insumos": "5d63118c6b1ad9d7894de19b67ce947bec91d77f",
+      "vermelho_dispensado": null
+    },
+    "determinismo": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "node ferramentas/determinismo/comparar_alvos.mjs",
+      "codigo_saida": 0,
+      "saida": "determinismo: digests no nativo...\ndeterminismo: compilando para wasm32-unknown-unknown...\ndeterminismo: 10 sorteios no wasm32, 6 por vez (cerca de 30 s cada)...\n... [11 linhas omitidas] ...\n9     Manaus      10       89991b8b6dcff6c6  89991b8b6dcff6c6  89991b8b6dcff6c6  ok\n\ndeterminismo: 10 casos iguais na referência, no nativo e no wasm32 [99 s]",
+      "executado_em": "13/12/26 01:11",
+      "commit_execucao": "fd3b221e05898a0bbd1f2890e879f46f834f42f5",
+      "arvore_hash": "5d63118c6b1ad9d7894de19b67ce947bec91d77f",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-006-determinismo-1797135092136.log",
+      "chave_cache": "f69bc7f50a94597cc2c078a031803e394258ee24e5d74ead0edfeac684ee445f",
+      "digest_insumos": "5d63118c6b1ad9d7894de19b67ce947bec91d77f",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor rodou o roteiro de 70 s: 3 rodadas no Chrome WebGPU, 4 no Chrome WebGL2, 4 no Firefox WebGL2 (sem WebGPU no Linux) e 3 no Galaxy M35, mais 2 de diagnostico no M35 (?sem_estudio e ?sem_estudio&escala=0.5); 16 arquivos em saida/medidas. Julgou a aparencia praticamente a mesma entre WebGPU e WebGL2, o ?show com FPS ruim, e o celular 'muito ruim, sem condicoes de rodar no navegador do celular'. Oraculo conferido contra oraculo_folha.png na rodada de 12/12.",
+      "executado_em": "13/12/26 00:58",
+      "commit_execucao": "fd3b221e05898a0bbd1f2890e879f46f834f42f5",
+      "arvore_hash": "5d63118c6b1ad9d7894de19b67ce947bec91d77f",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "13/12/26 00:58",
+  "validacao_motivo": "Mantenedor rodou o roteiro de 70 s: 3 rodadas no Chrome WebGPU, 4 no Chrome WebGL2, 4 no Firefox WebGL2 (sem WebGPU no Linux) e 3 no Galaxy M35, mais 2 de diagnostico no M35 (?sem_estudio e ?sem_estudio&escala=0.5); 16 arquivos em saida/medidas. Julgou a aparencia praticamente a mesma entre WebGPU e WebGL2, o ?show com FPS ruim, e o celular 'muito ruim, sem condicoes de rodar no navegador do celular'. Oraculo conferido contra oraculo_folha.png na rodada de 12/12.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-13--01h11--TASK-SPIKE-006--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "13/12/26 00:58",
+    "commit_base": "fd3b221e05898a0bbd1f2890e879f46f834f42f5",
+    "digest_do_codigo": "aec5b906439e5a3f4cee77b144a7bf346713742c0517f9bfee2fba0c870f4f61",
+    "duracao_ms": 131,
+    "linhas_adicionadas": 7605,
+    "arquivos": [
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/bevy/bola_bevy.wesl",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/bevy/Cargo.lock",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/bevy/Cargo.toml",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/bevy/construir.mjs",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/bevy/src/bola.rs",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/bevy/src/hdr.rs",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/bevy/src/lib.rs",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/servir.mjs",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/bevy/index.html",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/bevy/principal.js",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/comum/medidas.js",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/comum/reprodutor.js"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:ui-design",
+      "habilidade:spike-e-investigacao",
+      "habilidade:bevy-procedural-shaders",
+      "habilidade:observabilidade-logs",
+      "padrao:rust"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Fontes do laboratorio da F3a: web/bevy/principal.js, web/comum/reprodutor.js e medidas.js lidos inteiros; bevy/src/lib.rs (opcoes, montagem, prontidao, diagnostico, estado compartilhado com a pagina) e servir.mjs (rotulo da medida). Nao conferido: bola.rs, hdr.rs e bola_bevy.wesl linha a linha (validados pelo oraculo e pela rodada visual); Cargo.lock (copia do lock da raiz); lint nao declarado para a revisao de task (contexto.revisao_de_task.lint_json ausente).",
+    "achados": [
+      {
+        "nivel": "recomendacao",
+        "arquivo": ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/comum/medidas.js",
+        "linha": 137,
+        "problema": "A peca comum gravava tarefa: 'TASK-SPIKE-006' fixo; as medidas da F3b e da F3c sairiam rotuladas como da F3a.",
+        "sugestao": "Receber a tarefa no construtor de Medidas e passar o ID em cada pagina.",
+        "destino": "corrigir",
+        "motivo": "Corrigido nesta tarefa: Medidas recebe tarefa; principal.js passa TASK-SPIKE-006."
+      },
+      {
+        "nivel": "recomendacao",
+        "arquivo": ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/bevy/principal.js",
+        "linha": 44,
+        "problema": "navigator.gpu.requestAdapter() sem limite de tempo: no M35 levou de 5,7 a 13,9 s antes de cair no WebGL2, e esse tempo entra no primeiro quadro. medidas.js (aparelho) chama de novo no envio.",
+        "sugestao": "Corrida com um limite de ~500 ms nas paginas dos candidatos, como a lacuna 2 do relatorio propoe.",
+        "destino": "divida",
+        "motivo": "Nao muda aqui porque as medidas da F3a foram feitas sem o limite; a F3b e a F3c aplicam desde o inicio e a F4 compara com o numero registrado."
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/bevy/principal.js",
+        "linha": 29,
+        "problema": "?escala fora de (0, 1) nao era aplicada, mas entrava no rotulo da variante, gravando uma medida rotulada com escala que nao valeu.",
+        "sugestao": "So rotular a escala quando ela e aplicada.",
+        "destino": "corrigir",
+        "motivo": "Corrigido nesta tarefa: escala invalida vira null e nao entra no rotulo."
+      }
+    ]
+  },
+  "memoria_operacional": {
+    "resultado": "Bevy 0.20 web passa nos quatro eliminatorios do desktop (6,0/6,5 MB brotli; primeiro quadro 3,0/3,2 s a frio; 82-86 FPS WebGPU e 103 WebGL2 no Chrome, 89-134 no Firefox WebGL2; recuo WebGL2 funcionando) com o bola.wgsl da F2 sem mudanca e o digest da F1 em todas as rodadas, mas desenha a 0,5 FPS no Galaxy M35 (0,6 sem estudio, 1,3 com um quarto dos pixels). O mantenedor tornou o celular criterio de comparacao (Revisao 3 do E2).",
+    "aprendizados": [
+      "No Bevy 0.20 o backend web e escolhido na compilacao: dois .wasm e a pagina escolhe por navigator.gpu; o requestAdapter precisa de limite de tempo (5,7 a 13,9 s no M35).",
+      "Shaders de material do Bevy 0.20 sao WESL (import, @if, constants::MATERIAL_BIND_GROUP); um WGSL de referencia entra sem mudanca colado a um fragment WESL.",
+      "No Chrome do desktop o caminho WebGPU do Bevy rendeu menos que o WebGL2 (83 x 103 FPS), provavelmente pelos efeitos que so ele liga (env map gerado, clustering na GPU).",
+      "scale_factor_override do Bevy nao reduz o canvas na web; escala de resolucao se faz pela pagina (pai menor e canvas ampliado por CSS).",
+      "No M35 o estudio quase nao pesa e um quarto dos pixels so dobra o FPS: sobra um custo fixo de centenas de ms por quadro no Bevy WebGL2 movel."
+    ],
+    "limites_conhecidos": [
+      "A causa do custo fixo no M35 nao foi isolada (clustering na CPU, luzes de area LTC ou driver Mali via ANGLE).",
+      "Firefox no Linux sem WebGPU: o caminho WebGPU so foi medido no Chrome.",
+      "O 1% low ficou entre 31 e 54 no desktop; o criterio do E2 e so a media.",
+      "As medidas foram feitas sem limite de tempo no requestAdapter."
+    ]
+  }
+}
