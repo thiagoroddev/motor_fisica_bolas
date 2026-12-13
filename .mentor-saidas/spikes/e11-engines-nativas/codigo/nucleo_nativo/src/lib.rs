@@ -1,0 +1,438 @@
+//! Laboratório do E11 (TASK-SPIKE-011): o núcleo do sorteio por ABI C, para as três engines.
+//!
+//! Faz o papel do Web Worker do E2 (`fisica_web` + `fisica.worker.js`) dentro de uma biblioteca nativa:
+//! uma thread calcula o sorteio inteiro o mais rápido que puder e grava um quadro a cada 1/60 s simulado;
+//! a engine pede o quadro do instante que quer desenhar e recebe a interpolação dos dois vizinhos. Assim o
+//! custo da física é o mesmo nas três engines e fica fora do laço de desenho.
+//!
+//! - **Uma sessão por processo.** `nn_iniciar` encerra a anterior.
+//! - **Quem chama** é uma só thread (a de desenho da engine). O ponteiro de `nn_quadro_em` vale até a
+//!   próxima chamada.
+//! - **Quadro de estado v1** do E2, sem mudança (`f64`, `nn_quadro_len()` valores):
+//!
+//! | Índice | Conteúdo |
+//! |---|---|
+//! | 0 | tempo simulado (s) |
+//! | 1 | código do `EstadoSorteio` (0 Loading … 8 Finished) |
+//! | 2..=6 | ângulo da roda, do agitador e da catraca (rad), abertura da gaveta (0 a 1), deslocamento do pino (m) |
+//! | 7 | quantidade de sorteadas |
+//! | 8..=13 | números sorteados, na ordem (0 = vazio) |
+//! | 14.. | por bola: `px, py, pz, qx, qy, qz, qw` (m, sistema do núcleo) |
+//!
+//! O núcleo não muda (DIR-ADR-008-01): a thread, a gravação e a interpolação vivem aqui. A interpolação
+//! serve só ao desenho; o digest sai do estado do núcleo, nunca do quadro interpolado.
+
+use std::f64::consts::{PI, TAU};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::thread::JoinHandle;
+use std::time::Instant;
+
+use nucleo_bolas::globe::{Globe, carregar_config};
+use nucleo_bolas::referencia::{CASOS, digest, rodar};
+use nucleo_bolas::sorteio::EstadoSorteio;
+
+const CABECALHO: usize = 14;
+const POR_BOLA: usize = 7;
+const MAX_SORTEADAS: usize = 6;
+/// Quadros gravados por segundo simulado.
+const QUADROS_POR_S: f64 = 60.0;
+/// Quadros calculados antes de abrir a trava da gravação.
+const QUADROS_POR_BLOCO: usize = 15;
+/// O mesmo teto de `referencia::rodar`.
+const LIMITE_S: f64 = 150.0;
+
+/// O que a thread grava e a engine lê.
+struct Gravacao {
+    quadros: Vec<f64>,
+    n: usize,
+    fim: bool,
+    custo_s: f64,
+    digest_final: u64,
+}
+
+struct Sessao {
+    semente: u64,
+    rpm: f64,
+    len: usize,
+    bolas: usize,
+    gravacao: Arc<Mutex<Gravacao>>,
+    parar: Arc<AtomicBool>,
+    thread: Option<JoinHandle<()>>,
+    saida: Vec<f64>,
+    esperas: u64,
+}
+
+impl Sessao {
+    fn encerrar(&mut self) {
+        self.parar.store(true, Ordering::Relaxed);
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
+    }
+}
+
+static SESSAO: Mutex<Option<Sessao>> = Mutex::new(None);
+
+fn travar<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn codigo_do_estado(estado: Option<EstadoSorteio>) -> f64 {
+    let Some(e) = estado else { return -1.0 };
+    let codigo = match e {
+        EstadoSorteio::Loading => 0,
+        EstadoSorteio::ReleasingBalls => 1,
+        EstadoSorteio::Mixing => 2,
+        EstadoSorteio::WaitingForAlignment => 3,
+        EstadoSorteio::SlowingForCapture => 4,
+        EstadoSorteio::Capturing => 5,
+        EstadoSorteio::ReturningToNormalSpeed => 6,
+        EstadoSorteio::Finishing => 7,
+        EstadoSorteio::Finished => 8,
+    };
+    f64::from(codigo)
+}
+
+fn concluido(g: &Globe) -> bool {
+    g.ciclo.as_ref().is_some_and(|c| c.concluido()) || g.tempo >= LIMITE_S
+}
+
+fn escrever_quadro(g: &Globe, q: &mut [f64]) {
+    q[0] = g.tempo;
+    q[1] = codigo_do_estado(g.estado());
+    q[2] = g.angulo_roda();
+    q[3] = g.angulo_agitador();
+    q[4] = g.angulo_catraca();
+    q[5] = g.abertura_da_gaveta();
+    q[6] = g.deslocamento_pino_trava();
+    let sorteados = g.numeros_sorteados();
+    q[7] = sorteados.len() as f64;
+    for k in 0..MAX_SORTEADAS {
+        q[8 + k] = sorteados.get(k).map_or(0.0, |&n| n as f64);
+    }
+    for (k, b) in g.scene.balls.iter().enumerate() {
+        let o = CABECALHO + k * POR_BOLA;
+        let (p, r) = (b.kin.pos, b.kin.rot);
+        q[o..o + POR_BOLA].copy_from_slice(&[p.x, p.y, p.z, r.x, r.y, r.z, r.w]);
+    }
+}
+
+fn novo_globo(semente: u64, rpm: f64) -> (Globe, f64) {
+    let mut config = carregar_config();
+    config.bolas.semente = semente;
+    let dt = config.passo_s();
+    let mut globo = Globe::novo_sorteio(config, true);
+    // rpm <= 0 é o padrão do globo (sorteio oficial e toda reprodução: sem variável livre).
+    if rpm > 0.0 {
+        let agitador = globo.rpm_agitador;
+        globo.definir_rpm(rpm, agitador);
+    }
+    (globo, dt)
+}
+
+/// A thread: calcula o sorteio inteiro, um quadro a cada 1/60 s simulado, em blocos de 15 quadros.
+fn calcular(mut globo: Globe, dt: f64, len: usize, gravacao: Arc<Mutex<Gravacao>>, parar: Arc<AtomicBool>) {
+    let subpassos = ((1.0 / QUADROS_POR_S) / dt).round().max(1.0) as u32;
+    let mut bloco = vec![0.0; QUADROS_POR_BLOCO * len];
+    let mut fim = concluido(&globo);
+    while !fim && !parar.load(Ordering::Relaxed) {
+        let inicio = Instant::now();
+        let mut n = 0;
+        while n < QUADROS_POR_BLOCO && !fim {
+            for _ in 0..subpassos {
+                if concluido(&globo) {
+                    break;
+                }
+                globo.passo(dt);
+            }
+            fim = concluido(&globo);
+            escrever_quadro(&globo, &mut bloco[n * len..(n + 1) * len]);
+            n += 1;
+        }
+        let custo = inicio.elapsed().as_secs_f64();
+        let mut g = travar(&gravacao);
+        g.quadros.extend_from_slice(&bloco[..n * len]);
+        g.n += n;
+        g.custo_s += custo;
+        if fim {
+            g.fim = true;
+            g.digest_final = digest(&globo);
+        }
+    }
+}
+
+fn iniciar_sessao(semente: u64, rpm: f64) -> Sessao {
+    let (globo, dt) = novo_globo(semente, rpm);
+    let bolas = globo.scene.balls.len();
+    let len = CABECALHO + bolas * POR_BOLA;
+    // O quadro 0 é o estado inicial, antes do primeiro passo.
+    let mut primeiro = vec![0.0; len];
+    escrever_quadro(&globo, &mut primeiro);
+    let gravacao = Arc::new(Mutex::new(Gravacao { quadros: primeiro, n: 1, fim: false, custo_s: 0.0, digest_final: 0 }));
+    let parar = Arc::new(AtomicBool::new(false));
+    let thread = {
+        let (gravacao, parar) = (Arc::clone(&gravacao), Arc::clone(&parar));
+        std::thread::Builder::new()
+            .name("nucleo_nativo".into())
+            .spawn(move || calcular(globo, dt, len, gravacao, parar))
+            .expect("thread da física")
+    };
+    Sessao { semente, rpm, len, bolas, gravacao, parar, thread: Some(thread), saida: vec![0.0; len], esperas: 0 }
+}
+
+/// Diferença angular em (-π, π]: a catraca vem com sinal e as outras acumulam voltas.
+fn diferenca_angular(a: f64, b: f64) -> f64 {
+    let d = (b - a) % TAU;
+    if d > PI {
+        d - TAU
+    } else if d <= -PI {
+        d + TAU
+    } else {
+        d
+    }
+}
+
+/// Interpola os quadros `a` e `b` em `f` (0 a 1). O que é discreto (estado, sorteadas) vem de `a`.
+fn interpolar(a: &[f64], b: &[f64], f: f64, saida: &mut [f64]) {
+    saida.copy_from_slice(a);
+    saida[0] = a[0] + (b[0] - a[0]) * f;
+    for i in 2..=4 {
+        saida[i] = a[i] + diferenca_angular(a[i], b[i]) * f;
+    }
+    for i in 5..=6 {
+        saida[i] = a[i] + (b[i] - a[i]) * f;
+    }
+    for o in (CABECALHO..a.len()).step_by(POR_BOLA) {
+        for i in o..o + 3 {
+            saida[i] = a[i] + (b[i] - a[i]) * f;
+        }
+        // nlerp pelo caminho curto.
+        let (qa, qb) = (&a[o + 3..o + 7], &b[o + 3..o + 7]);
+        let sinal = if qa.iter().zip(qb).map(|(x, y)| x * y).sum::<f64>() < 0.0 { -1.0 } else { 1.0 };
+        let mut q = [0.0; 4];
+        for k in 0..4 {
+            q[k] = qa[k] + (sinal * qb[k] - qa[k]) * f;
+        }
+        let norma = q.iter().map(|x| x * x).sum::<f64>().sqrt();
+        for k in 0..4 {
+            saida[o + 3 + k] = q[k] / norma;
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------
+// API em Rust (a GDExtension da F2 usa estas, sem passar pelo C).
+// ---------------------------------------------------------------------------------------------------
+
+/// Métricas da sessão, na ordem de `nn_metricas`.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Metricas {
+    /// Tempo simulado já calculado (s)
+    pub calculado_s: f64,
+    /// Custo da thread para calcular esse tempo (s de relógio)
+    pub custo_s: f64,
+    /// custo / calculado: abaixo de 1, a física anda mais rápido que o tempo real
+    pub r: f64,
+    pub quadros: f64,
+    /// Pedidos de quadro além do que já estava calculado
+    pub esperas: f64,
+    /// 1 quando o sorteio foi calculado inteiro
+    pub fim: f64,
+    pub bolas: f64,
+    pub quadro_len: f64,
+}
+
+impl Metricas {
+    pub const QUANTAS: usize = 8;
+
+    pub fn como_vetor(&self) -> [f64; Self::QUANTAS] {
+        [self.calculado_s, self.custo_s, self.r, self.quadros, self.esperas, self.fim, self.bolas, self.quadro_len]
+    }
+}
+
+pub fn iniciar(semente: u64, rpm: f64) -> usize {
+    let mut s = travar(&SESSAO);
+    if let Some(antiga) = s.as_mut() {
+        antiga.encerrar();
+    }
+    let nova = iniciar_sessao(semente, rpm);
+    let bolas = nova.bolas;
+    *s = Some(nova);
+    bolas
+}
+
+/// Volta ao início com a mesma semente e o mesmo rpm. Devolve `false` sem sessão.
+pub fn reiniciar() -> bool {
+    let (semente, rpm) = match travar(&SESSAO).as_ref() {
+        Some(s) => (s.semente, s.rpm),
+        None => return false,
+    };
+    iniciar(semente, rpm);
+    true
+}
+
+pub fn encerrar() {
+    if let Some(mut s) = travar(&SESSAO).take() {
+        s.encerrar();
+    }
+}
+
+/// O quadro no instante `t` (s simulado), interpolado. Além do calculado, devolve o último e conta
+/// uma espera. Copia para `destino` e devolve quantos `f64` escreveu (0 sem sessão).
+pub fn quadro_em(t: f64, destino: &mut [f64]) -> usize {
+    let mut guarda = travar(&SESSAO);
+    let Some(s) = guarda.as_mut() else { return 0 };
+    escrever_quadro_em(s, t);
+    let n = destino.len().min(s.len);
+    destino[..n].copy_from_slice(&s.saida[..n]);
+    n
+}
+
+fn escrever_quadro_em(s: &mut Sessao, t: f64) {
+    let len = s.len;
+    let g = travar(&s.gravacao);
+    let posicao = (t.max(0.0) * QUADROS_POR_S).min((g.n - 1) as f64);
+    let i = posicao.floor() as usize;
+    if t * QUADROS_POR_S > (g.n - 1) as f64 && !g.fim {
+        s.esperas += 1;
+    }
+    let a = &g.quadros[i * len..(i + 1) * len];
+    if i + 1 < g.n {
+        let b = &g.quadros[(i + 1) * len..(i + 2) * len];
+        interpolar(a, b, posicao - i as f64, &mut s.saida);
+    } else {
+        s.saida.copy_from_slice(a);
+    }
+}
+
+pub fn metricas() -> Metricas {
+    let guarda = travar(&SESSAO);
+    let Some(s) = guarda.as_ref() else { return Metricas::default() };
+    let g = travar(&s.gravacao);
+    let calculado_s = g.quadros[(g.n - 1) * s.len];
+    Metricas {
+        calculado_s,
+        custo_s: g.custo_s,
+        r: if calculado_s > 0.0 { g.custo_s / calculado_s } else { 0.0 },
+        quadros: g.n as f64,
+        esperas: s.esperas as f64,
+        fim: if g.fim { 1.0 } else { 0.0 },
+        bolas: s.bolas as f64,
+        quadro_len: s.len as f64,
+    }
+}
+
+/// Digest do fim do sorteio (`referencia::digest`), ou 0 enquanto a thread calcula.
+pub fn digest_final() -> u64 {
+    let guarda = travar(&SESSAO);
+    guarda.as_ref().map_or(0, |s| travar(&s.gravacao).digest_final)
+}
+
+// ---------------------------------------------------------------------------------------------------
+// ABI C (Unity por P/Invoke, Unreal em C++, a web por Emscripten). Cabeçalho: include/nucleo_nativo.h.
+// ---------------------------------------------------------------------------------------------------
+
+/// Começa a sessão: a thread passa a calcular o sorteio da `semente`. `rpm` <= 0 usa o padrão do globo.
+/// Devolve a quantidade de bolas.
+#[unsafe(no_mangle)]
+pub extern "C" fn nn_iniciar(semente: u64, rpm: f64) -> u32 {
+    iniciar(semente, rpm) as u32
+}
+
+/// Recomeça a sessão com a mesma semente e o mesmo rpm (tecla R). Devolve 0 sem sessão.
+#[unsafe(no_mangle)]
+pub extern "C" fn nn_reiniciar() -> u32 {
+    u32::from(reiniciar())
+}
+
+/// Para a thread e libera a gravação.
+#[unsafe(no_mangle)]
+pub extern "C" fn nn_encerrar() {
+    encerrar();
+}
+
+/// Quantos `f64` tem o quadro (0 sem sessão).
+#[unsafe(no_mangle)]
+pub extern "C" fn nn_quadro_len() -> u32 {
+    travar(&SESSAO).as_ref().map_or(0, |s| s.len as u32)
+}
+
+/// O quadro interpolado no instante `t_s`. O ponteiro é da biblioteca e vale até a próxima chamada;
+/// nulo sem sessão.
+#[unsafe(no_mangle)]
+pub extern "C" fn nn_quadro_em(t_s: f64) -> *const f64 {
+    let mut guarda = travar(&SESSAO);
+    let Some(s) = guarda.as_mut() else { return std::ptr::null() };
+    escrever_quadro_em(s, t_s);
+    s.saida.as_ptr()
+}
+
+/// 0 sem sessão, 1 calculando, 2 o sorteio inteiro já calculado.
+#[unsafe(no_mangle)]
+pub extern "C" fn nn_estado() -> u32 {
+    let guarda = travar(&SESSAO);
+    match guarda.as_ref() {
+        None => 0,
+        Some(s) if travar(&s.gravacao).fim => 2,
+        Some(_) => 1,
+    }
+}
+
+/// Escreve até `n` métricas em `destino`, na ordem de [`Metricas`]: calculado_s, custo_s, r, quadros,
+/// esperas, fim, bolas, quadro_len. Devolve quantas escreveu.
+///
+/// # Safety
+/// `destino` aponta para pelo menos `n` `f64` graváveis.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn nn_metricas(destino: *mut f64, n: u32) -> u32 {
+    if destino.is_null() {
+        return 0;
+    }
+    let v = metricas().como_vetor();
+    let k = (n as usize).min(v.len());
+    // SAFETY: o chamador garante `n` posições; escrevemos `k <= n`.
+    unsafe { std::ptr::copy_nonoverlapping(v.as_ptr(), destino, k) };
+    k as u32
+}
+
+/// Digest do fim do sorteio da sessão, ou 0 enquanto calcula.
+#[unsafe(no_mangle)]
+pub extern "C" fn nn_digest_final() -> u64 {
+    digest_final()
+}
+
+/// Quantos casos de referência o núcleo tem.
+#[unsafe(no_mangle)]
+pub extern "C" fn nn_referencia_quantos() -> u32 {
+    CASOS.len() as u32
+}
+
+/// Semente do caso `i`.
+#[unsafe(no_mangle)]
+pub extern "C" fn nn_referencia_semente(i: u32) -> u64 {
+    CASOS[i as usize].semente
+}
+
+/// Digest gravado no núcleo para o caso `i`.
+#[unsafe(no_mangle)]
+pub extern "C" fn nn_referencia_esperado(i: u32) -> u64 {
+    CASOS[i as usize].digest
+}
+
+/// Digest do caso `i` calculado nesta plataforma: roda o sorteio inteiro na thread de quem chama.
+#[unsafe(no_mangle)]
+pub extern "C" fn nn_digest_referencia(i: u32) -> u64 {
+    rodar(&CASOS[i as usize])
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[test]
+    fn diferenca_angular_pega_o_caminho_curto() {
+        assert!((diferenca_angular(0.1, TAU - 0.1) + 0.2).abs() < 1e-12);
+        assert!((diferenca_angular(3.0, 3.5) - 0.5).abs() < 1e-12);
+    }
+}

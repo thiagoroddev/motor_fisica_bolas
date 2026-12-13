@@ -1,0 +1,426 @@
+{
+  "id": "TASK-SPIKE-011",
+  "revisao_incremental_requerida": false,
+  "tipo": "SPIKE",
+  "titulo": "E11 F1 · Base nativa: nucleo_nativo por ABI C (Linux e Android), microteste em Rust, C++ e C#, painel.json e nativo.html",
+  "fatia_de": "TASK-SPIKE-010",
+  "estado": "concluida",
+  "cerimonia": "Strict",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "M"
+  },
+  "depende_de": [],
+  "ordem_motivo": "F2 a F4 usam a biblioteca, o painel.json e o nativo.html da F1; a F5 compara as medidas das três engines.",
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "13/12/26 15:45",
+  "iniciada_em": "13/12/26 16:21",
+  "commit_base": "42b828d68989ae1e9b4672e37f8799b751069e8b",
+  "concluida_em": "13/12/26 17:08",
+  "plano": {
+    "muda": [
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/nucleo_nativo/Cargo.toml (novo) - cdylib, staticlib e rlib fora do workspace, so com nucleo_bolas; release com lto",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/nucleo_nativo/src/lib.rs (novo) - ABI C nn_*: reprodutor numa std::thread que calcula a 60 quadros por segundo simulado, gravacao dos quadros, quadro interpolado em qualquer t, metricas, reiniciar e digests da referencia",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/nucleo_nativo/include/nucleo_nativo.h (novo) - cabecalho C para Unity (P/Invoke) e Unreal (C++)",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/nucleo_nativo/examples/conferir.rs (novo) - os 10 digests pela ABI e o reprodutor em tempo real contra o relogio",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/microteste/gerar_entrada.mjs e microteste/entrada.json (novos) - 60 bolas numa caixa, parametros do contato, numeros com 17 algarismos",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/microteste/rust/ (novo) - o passo de contato (Hertz com amassamento, Hunt-Crossley, atrito regularizado) e Euler semi-implicito",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/microteste/cpp/microteste.cpp (novo) - o mesmo, g++ -O2 -ffp-contract=off",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/microteste/csharp/ (novo) - o mesmo, console .NET 10",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/microteste/comparar.mjs (novo) - compila e roda os tres, compara as somas (bits do f64) e os ns por par",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/painel.json (novo) - chaves, grupos, presets Minima/Media/Alta, preset inicial por plataforma, acoes e formato do registro",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/construir.mjs (novo) - compila o nucleo_nativo para Linux e, com o NDK, para aarch64-linux-android",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/web/nativo.html, web/engines.json e servir.mjs (novos) - pagina de links por engine, plataforma e preset (mobile first), registro de onde cada engine exporta, servidor com COOP/COEP, POST /medida e /disponivel.json",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/atalhos.mjs (novo) - um atalho .desktop por engine e preset, para as engines ja exportadas",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/microteste/ALGORITMO.md (novo) - o algoritmo operacao por operacao, comum as linguagens",
+      "docs-mentor/contexto.json - laboratorio.caminhos e saidas ganham a pasta do E11",
+      "docs-mentor/rascunhos/analises/relatorios/2026-12-13--e11-f1-base-nativa.md (novo) - relatorio da F1"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Os 10 digests da referencia saem iguais pelo nucleo_nativo no Linux.",
+        "teste": "cargo run --release --example conferir (saida no relatorio)"
+      },
+      {
+        "texto": "O reprodutor entrega o quadro em qualquer t sem travar quem chama; nn_metricas da r coerente com o E2 (r nativo 0,34); nn_reiniciar volta ao inicio com a mesma semente e o mesmo digest final.",
+        "teste": "cargo run --release --example conferir"
+      },
+      {
+        "texto": "O microteste da a mesma soma em Rust, C++ e C# (bits iguais; tolerancia declarada 0), com ns por par de cada um.",
+        "teste": "node microteste/comparar.mjs"
+      },
+      {
+        "texto": "O painel.json tem os tres presets, o preset inicial por plataforma, as acoes e o formato do registro.",
+        "teste": "nao se aplica: spike (conferido no relatorio)"
+      },
+      {
+        "texto": "O nativo.html abre no desktop e no M35 pela rede local.",
+        "teste": "nao se aplica: spike (validacao manual do mantenedor)"
+      },
+      {
+        "texto": "A biblioteca compila para aarch64-linux-android; sem o NDK, vira passo do mantenedor com o roteiro de instalacao.",
+        "teste": "node construir.mjs --android"
+      },
+      {
+        "texto": "Nucleo, app e assets sem diff.",
+        "teste": "git diff --stat main -- crates/ src/ assets/ Cargo.toml Cargo.lock"
+      }
+    ],
+    "impacto": "Nenhum no produto: todo o codigo fica no laboratorio (ja ignorado pelo .gitignore, entra com add -f). Muda o contexto.json (laboratorio).",
+    "riscos": [
+      "O NDK, o JDK e o SDK do Android nao estao instalados: o alvo Android pode ficar para o mantenedor.",
+      "Bits iguais entre linguagens exigem a mesma ordem de operacoes e nenhuma contracao em FMA; o C++ usa -ffp-contract=off. No Android (clang) e no IL2CPP isso precisa ser conferido nas F2 a F4.",
+      "Gravar todos os quadros do sorteio custa cerca de 3,5 KB por quadro (algumas dezenas de MB por sorteio); aceitavel no laboratorio, registrado para o produto."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram a F1 do E11 (base comum das engines). Proponho um crate de ~250 linhas que repete o fisica_web do E2 com uma thread, um microteste de ~150 linhas em cada linguagem, um JSON de painel e uma pagina de links, sem dependencia nova. E do tamanho do pedido porque cada peca e consumida pelas F2 a F4.",
+    "decisoes_aplicaveis": [
+      {
+        "adr": "DIR-ADR-008-01",
+        "aplicacao": "o nucleo nao muda; a thread e a ABI vivem no nucleo_nativo, no laboratorio."
+      },
+      {
+        "adr": "DIR-ADR-008-02",
+        "aplicacao": "o reprodutor so copia e interpola estado para desenho; os digests da referencia saem do nucleo intocado."
+      },
+      {
+        "adr": "DIR-ADR-003-01 e DIR-ADR-005-01",
+        "aplicacao": "sem mudanca no solver; o microteste e uma copia simplificada so para medir linguagem."
+      },
+      {
+        "adr": "ADR-007",
+        "aplicacao": "--target-dir target/lab-nativo."
+      },
+      {
+        "adr": "Decisao sorteio oficial x sandbox",
+        "aplicacao": "nn_iniciar com rpm 0 usa o rpm padrao; a pagina e as engines sempre chamam assim."
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        ".mentor-saidas/spikes/e2-plataforma-web/codigo/fisica_web/src/lib.rs (quadro v1 e exportacoes C)",
+        "nucleo_bolas::referencia (CASOS, rodar, digest)",
+        "nucleo_bolas::ball_contact (lei do par, base do microteste)",
+        ".mentor-saidas/spikes/e2-plataforma-web/codigo/servir.mjs (servidor e POST)",
+        ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/comum/painel.js (chaves e opcoes)",
+        "docs-mentor/padroes-de-stack/rust.md"
+      ],
+      "novos": [
+        {
+          "artefato": "nucleo_nativo",
+          "local": ".mentor-saidas/spikes/e11-engines-nativas/codigo/nucleo_nativo/",
+          "motivo": "a ponte das tres engines precisa de thread e de quadro em qualquer t, que o fisica_web nao tem"
+        },
+        {
+          "artefato": "microteste",
+          "local": ".mentor-saidas/spikes/e11-engines-nativas/codigo/microteste/",
+          "motivo": "comparacao de linguagens pedida pelo mantenedor"
+        },
+        {
+          "artefato": "painel.json, nativo.html, servir.mjs",
+          "local": ".mentor-saidas/spikes/e11-engines-nativas/codigo/",
+          "motivo": "contrato comum do painel e os links por engine"
+        }
+      ]
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "refinamento da F1",
+          "origem": ".mentor/skills"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "spike-e-investigacao",
+          "motivo": "roteiro de SPIKE",
+          "origem": ".mentor/skills"
+        },
+        {
+          "nome": "physics-test-validator",
+          "motivo": "digests e equivalencia do microteste",
+          "origem": "docs-mentor/skills"
+        },
+        {
+          "nome": "bevy-ball-physics",
+          "motivo": "a lei de contato que o microteste copia",
+          "origem": "docs-mentor/skills"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "M",
+        "complexidade": "Moderada",
+        "dimensao_dominante": "incerteza",
+        "perfil_modelo": "geral",
+        "effort": "medio",
+        "justificativa": "Detalhada no plano do epico aprovado."
+      },
+      "execucao": {
+        "tamanho": "M",
+        "complexidade": "Moderada",
+        "dimensao_dominante": "incerteza",
+        "perfil_modelo": "geral",
+        "effort": "medio",
+        "justificativa": "Repete o padrao do fisica_web; a incerteza e o NDK e a igualdade de bits entre linguagens."
+      }
+    },
+    "pedido_original": "Sim, comece a F1 (plano do E11 aprovado em 13/12/2026: Godot em GDScript, Unreal sem web)",
+    "solucao_sugerida": "Nucleo Rust por FFI em cada engine e microteste do passo de contato (mantenedor, Portao 1 do E11)",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Portar a fisica inteira para cada linguagem",
+        "pegaria_o_caso": "sim, mas recusada pelo mantenedor: tres reescritas e o determinismo quebrado (ADR-008)",
+        "custo": "G/XG por linguagem"
+      },
+      {
+        "pratica": "Benchmark padrao de linguagens (Computer Language Benchmarks Game, nbody)",
+        "pegaria_o_caso": "parcial: mede a linguagem num nucleo generico, nao o contato do projeto nem o runtime de cada engine",
+        "custo": "baixo, mas responde outra pergunta"
+      },
+      {
+        "pratica": "Fisica de cada engine (Jolt, PhysX, Chaos)",
+        "pegaria_o_caso": "nao: nao reproduz o contato viscoelastico nem o globo (DIR-ADR-003-01)",
+        "custo": "medio"
+      }
+    ],
+    "saida_do_laboratorio": {
+      "tipo": "relatorio",
+      "artefato": "docs-mentor/rascunhos/analises/relatorios/2026-12-13--e11-f1-base-nativa.md",
+      "teste_de_contrato": null
+    },
+    "problema_canonico": "Biblioteca de simulacao com ABI C estavel e reprodutor em thread (simulation server), mais microbenchmark com resultado verificavel por soma de controle.",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar ao desenho aprovado.",
+      "o_que_preocupa": "O alvo Android sem NDK instalado, e a igualdade de bits entre linguagens fora do x86_64.",
+      "o_que_existe_pronto_80_porcento": "O fisica_web do E2 (ABI C e quadro v1) e o crate determinismo."
+    },
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "harness",
+      "meio": "harness",
+      "porque_nao_automatizado": "Spike de laboratorio fora do workspace; a conferencia e por exemplo e script, e a pagina pede o celular real.",
+      "roteiro": "cargo run --release --example conferir; node microteste/comparar.mjs; node servir.mjs e abrir nativo.html no desktop e no M35.",
+      "artefato": ".mentor-saidas/spikes/e11-engines-nativas/codigo/web/nativo.html",
+      "casos": null
+    },
+    "reguas_de_medicao": {
+      "piso": "r = 1,0: acima disso o reprodutor nao acompanha o tempo real.",
+      "teto": "r nativo = 0,34 (x86_64 --release, E2 F1): o nucleo_nativo nao deve passar disso por causa da thread.",
+      "padrao": "microteste: Rust como referencia; C++ -O2 deve empatar, C# .NET JIT costuma ficar a 1,2-2x."
+    },
+    "composicao": {
+      "o_que_esta_fatia_entrega": "O nucleo_nativo (ABI C com reprodutor em thread), o microteste comum (algoritmo, entrada e tres portes), o painel.json, o nativo.html, o servir.mjs e os atalhos, que as F2 a F4 consomem.",
+      "a_direcao_se_mantem": true,
+      "porque": "A direcao se mantem: a fisica pela ABI da os 10 digests da referencia e r 0,342 em tempo real, entao as tres engines podem desenhar a mesma fisica; o microteste da bits iguais, entao a comparacao de linguagens e justa. O Android so espera o NDK, sem mudar a arquitetura."
+    }
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check --workspace && cargo check -p nucleo_bolas --target wasm32-unknown-unknown",
+      "codigo_saida": 0,
+      "saida": "Compiling proc-macro2 v1.0.107\n   Compiling unicode-ident v1.0.27\n   Compiling quote v1.0.47\n... [433 linhas omitidas] ...\n   Compiling blake3 v1.8.7\n    Checking nucleo_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/crates/nucleo_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 10.55s",
+      "executado_em": "13/12/26 16:35",
+      "commit_execucao": "42b828d68989ae1e9b4672e37f8799b751069e8b",
+      "arvore_hash": "ed392a8c9d57a2c0ccdc50d40a5fbc345d9d3b1b",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-011-tipos-1797190524545.log",
+      "chave_cache": "a2e00d7cf0e068f1845c10da30392263c781664ba3823d1b8133e02912ac7ca7",
+      "digest_insumos": "ed392a8c9d57a2c0ccdc50d40a5fbc345d9d3b1b",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy --workspace -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking nucleo_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/crates/nucleo_bolas)\n    Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Checking determinismo v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/crates/determinismo)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 5.47s",
+      "executado_em": "13/12/26 16:35",
+      "commit_execucao": "42b828d68989ae1e9b4672e37f8799b751069e8b",
+      "arvore_hash": "ed392a8c9d57a2c0ccdc50d40a5fbc345d9d3b1b",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-011-lint-1797190531601.log",
+      "chave_cache": "36c06f1ca8138ed2744b2729f0e11ab5aa39e45789455263140dc308c02662bd",
+      "digest_insumos": "ed392a8c9d57a2c0ccdc50d40a5fbc345d9d3b1b",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test --workspace",
+      "codigo_saida": 0,
+      "saida": "running 117 tests\ntest ambiente::tests::gravidade_e_ar_umido_conferem_com_referencias_geodesicas ... ok\ntest ambiente::tests::modo_isa_preserva_padrao_exato_do_motor ... ok\n... [293 linhas omitidas] ...\n    Finished `test` profile [optimized + debuginfo] target(s) in 1m 04s\n     Running unittests src/lib.rs (target/debug/deps/nucleo_bolas-8de034932783a422)\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-1eb611a2da93fa47)",
+      "executado_em": "13/12/26 16:43",
+      "commit_execucao": "42b828d68989ae1e9b4672e37f8799b751069e8b",
+      "arvore_hash": "ed392a8c9d57a2c0ccdc50d40a5fbc345d9d3b1b",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-011-testes-1797190982968.log",
+      "chave_cache": "07d33cb851cffdc7e939ed7a918d4d0cb99860b78124624b58ac04d81e89ead8",
+      "digest_insumos": "ed392a8c9d57a2c0ccdc50d40a5fbc345d9d3b1b",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build --workspace",
+      "codigo_saida": 0,
+      "saida": "Compiling determinismo v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/crates/determinismo)\n   Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 35.14s",
+      "executado_em": "13/12/26 16:43",
+      "commit_execucao": "42b828d68989ae1e9b4672e37f8799b751069e8b",
+      "arvore_hash": "ed392a8c9d57a2c0ccdc50d40a5fbc345d9d3b1b",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-011-build-1797191019539.log",
+      "chave_cache": "dff6b95499f9b644a5de4c98cf9baa6c302e1c318ccde60638ed88349f988d15",
+      "digest_insumos": "ed392a8c9d57a2c0ccdc50d40a5fbc345d9d3b1b",
+      "vermelho_dispensado": null
+    },
+    "determinismo": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "node ferramentas/determinismo/comparar_alvos.mjs",
+      "codigo_saida": 0,
+      "saida": "determinismo: digests no nativo...\ndeterminismo: compilando para wasm32-unknown-unknown...\ndeterminismo: 10 sorteios no wasm32, 6 por vez (cerca de 30 s cada)...\n... [11 linhas omitidas] ...\n9     Manaus      10       89991b8b6dcff6c6  89991b8b6dcff6c6  89991b8b6dcff6c6  ok\n\ndeterminismo: 10 casos iguais na referência, no nativo e no wasm32 [112 s]",
+      "executado_em": "13/12/26 16:45",
+      "commit_execucao": "42b828d68989ae1e9b4672e37f8799b751069e8b",
+      "arvore_hash": "ed392a8c9d57a2c0ccdc50d40a5fbc345d9d3b1b",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-011-determinismo-1797191133516.log",
+      "chave_cache": "190bc1f7d84fa0b2ff07db1b0927eb1d96146cf41cf95c0a11a4e688f6b33b5e",
+      "digest_insumos": "ed392a8c9d57a2c0ccdc50d40a5fbc345d9d3b1b",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor abriu o nativo.html (servir.mjs, porta 8093) no desktop e no Galaxy M35 pela rede local em 13/12/2026 e confirmou que abre certo. Conferência automática: 10/10 digests pela ABI, r 0,342 em tempo real, microteste com bits iguais em Rust, C++ e C#.",
+      "executado_em": "13/12/26 17:04",
+      "commit_execucao": "42b828d68989ae1e9b4672e37f8799b751069e8b",
+      "arvore_hash": "ed392a8c9d57a2c0ccdc50d40a5fbc345d9d3b1b",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "13/12/26 17:04",
+  "validacao_motivo": "Mantenedor abriu o nativo.html (servir.mjs, porta 8093) no desktop e no Galaxy M35 pela rede local em 13/12/2026 e confirmou que abre certo. Conferência automática: 10/10 digests pela ABI, r 0,342 em tempo real, microteste com bits iguais em Rust, C++ e C#.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-13--17h08--TASK-SPIKE-011--estudo-humano.md",
+  "plano_ref": {
+    "arquivo": "docs-mentor/rascunhos/planejamentos/2026-12-13--teste-de-engines-nativas.md",
+    "sha256": "dfec2960cb0478e98dcc432b891f03835acb30ce8f4f6156fb6a86fa05040231",
+    "secao": null,
+    "manifesto": {
+      "docs-mentor/rascunhos/planejamentos/2026-12-13--teste-de-engines-nativas.md": "dfec2960cb0478e98dcc432b891f03835acb30ce8f4f6156fb6a86fa05040231"
+    }
+  },
+  "plano_do_epico": null,
+  "saida_do_laboratorio": {
+    "tipo": "relatorio",
+    "artefato": "docs-mentor/rascunhos/analises/relatorios/2026-12-13--e11-f1-base-nativa.md",
+    "teste_de_contrato": null
+  },
+  "revisao_de_task": {
+    "em": "13/12/26 16:32",
+    "commit_base": "42b828d68989ae1e9b4672e37f8799b751069e8b",
+    "digest_do_codigo": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "duracao_ms": 20,
+    "linhas_adicionadas": 0,
+    "arquivos": [],
+    "carregado": [],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Todo o código novo do laboratório do E11 (nucleo_nativo com lib.rs, cabeçalho e exemplo; o microteste em Rust, C++ e C#, com o gerador e o comparador; painel.json; web/nativo.html e web/engines.json; servir.mjs, construir.mjs e atalhos.mjs), mais o contexto.json, o relatório e o registro da tarefa. O núcleo, o app e os assets não mudaram. Não conferido: o alvo Android (sem NDK) e a página no M35 real, que ficam com a validação do mantenedor.",
+    "achados": [
+      {
+        "nivel": "recomendacao",
+        "arquivo": ".mentor-saidas/spikes/e11-engines-nativas/codigo/microteste/cpp/microteste.cpp",
+        "linha": 21,
+        "problema": "A leitura dos números era mais frouxa no C++ e no C# que no Rust: um '-' solto virava 0 no C++ (strtod sem conferir o fim) e derrubava o C# (double.Parse). Com outra entrada, as linguagens leriam números diferentes sem aviso.",
+        "sugestao": "Aceitar só o token que é um número inteiro, como o parse do Rust: strtod com o ponteiro de fim no C++ e TryParse no C#.",
+        "destino": "corrigir",
+        "motivo": "Corrigido nesta tarefa; o comparar.mjs rodou de novo com os mesmos bits nas três linguagens."
+      },
+      {
+        "nivel": "recomendacao",
+        "arquivo": ".mentor-saidas/spikes/e11-engines-nativas/codigo/web/nativo.html",
+        "linha": 31,
+        "problema": "No celular, o comando de desktop empurrava o botão de copiar para fora da tela: o cartão da grade não encolhia abaixo do conteúdo.",
+        "sugestao": "min-width: 0 no cartão e no código.",
+        "destino": "corrigir",
+        "motivo": "Corrigido e conferido a 375 px: sem rolagem horizontal."
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": ".mentor-saidas/spikes/e11-engines-nativas/codigo/nucleo_nativo/src/lib.rs",
+        "linha": 318,
+        "problema": "O ponteiro de nn_quadro_em aponta para a memória da sessão; um nn_iniciar ou nn_reiniciar de outra thread enquanto a engine lê o quadro o invalidaria.",
+        "sugestao": "Documentar que quem chama é uma só thread, ou oferecer uma variante que copia para um buffer da engine.",
+        "destino": "descartar",
+        "motivo": "Já documentado no cabeçalho e no módulo (uma só thread chama, ponteiro válido até a próxima chamada). A API em Rust (quadro_em com destino) já copia; a F3 pode usar a cópia se o P/Invoke pedir."
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": ".mentor-saidas/spikes/e11-engines-nativas/codigo/nucleo_nativo/src/lib.rs",
+        "linha": 140,
+        "problema": "A thread grava o sorteio inteiro (cerca de 14 MB em 67 s). Num celular com pouca memória, ou num sorteio de 100 bolas, isso cresce.",
+        "sugestao": "No produto, guardar só uma janela de quadros.",
+        "destino": "descartar",
+        "motivo": "Laboratório com 60 bolas; o limite está no relatório e na memória da tarefa, para o produto decidir."
+      }
+    ]
+  },
+  "memoria_operacional": {
+    "resultado": "Base nativa do E11 pronta no Linux: nucleo_nativo (ABI C, reprodutor em thread, quadro v1 interpolado) com 10/10 digests da referência, r 0,342 em tempo real e reinício com o mesmo digest; microteste do passo de contato com soma bit a bit igual em Rust, C++ (0,97x) e C# .NET 10 (1,56x); painel.json com presets Mínima/Média/Alta, ações e registro; nativo.html mobile first, servir.mjs (8093, COOP/COEP, POST /medida) e atalhos.mjs. Android pendente do NDK.",
+    "aprendizados": [
+      "Tocar contra o relógio desde t=0 gera 5 esperas: o primeiro bloco de 15 quadros custa ~85 ms; a engine começa o relógio depois do primeiro bloco.",
+      "Soma bit a bit entre linguagens exige a mesma ordem de operações, só sqrt e nenhuma contração em FMA; o clang do Android contrai por padrão (-ffp-contract=off).",
+      "Item de grade CSS não encolhe abaixo do conteúdo sem min-width: 0; o código longo empurrava os botões para fora no celular.",
+      "O navegador não abre programa local: links do desktop viram comando copiável e atalhos .desktop."
+    ],
+    "limites_conhecidos": [
+      "Só medido no x86_64 Linux; Android sem NDK instalado; igualdade de bits fora do x86_64 não medida.",
+      "A gravação inteira do sorteio custa ~14 MB; o produto pode guardar só uma janela.",
+      "O microteste mede a linguagem num laço quente, não a engine; o custo da ponte FFI vem nas F2 a F4."
+    ]
+  }
+}

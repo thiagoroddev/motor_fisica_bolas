@@ -609,10 +609,10 @@
   },
   "contagens": {
     "_gerado_por_script": true,
-    "tarefas_concluidas": 95,
-    "tarefas_abertas": 16,
+    "tarefas_concluidas": 96,
+    "tarefas_abertas": 15,
     "tarefas_no_ciclo": 0,
-    "tarefas_na_reserva": 16,
+    "tarefas_na_reserva": 15,
     "validacoes_pendentes": 0,
     "requisitos_total": 8,
     "requisitos_implementados": 5,
@@ -620,7 +620,7 @@
     "divida_tecnica_aberta": 0,
     "riscos_aceitos_ativos": 0,
     "riscos_aceitos_vencidos": 0,
-    "tarefas_desde_revisao_geral": 18,
+    "tarefas_desde_revisao_geral": 19,
     "adrs": 10,
     "ferramentas_sem_padrao": 0,
     "campos_nulos_do_contexto": 47,
@@ -642,11 +642,13 @@
     "_leia": "Onde o experimento vive e o que dele chega ao produto (processos/laboratorio.md). caminhos null = nao declarado; [] = o projeto nao tem laboratorio. Com caminhos declarados, o finalizar de SPIKE recusa codigo mudado fora deles.",
     "caminhos": [
       ".mentor-saidas/spikes/futebol-controle-focado/codigo/**",
-      ".mentor-saidas/spikes/e2-plataforma-web/codigo/**"
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/**",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/**"
     ],
     "saidas": [
       ".mentor-saidas/spikes/futebol-controle-focado/saida/**",
-      ".mentor-saidas/spikes/e2-plataforma-web/saida/**"
+      ".mentor-saidas/spikes/e2-plataforma-web/saida/**",
+      ".mentor-saidas/spikes/e11-engines-nativas/saida/**"
     ],
     "saidas_nota": "Onde a saida do experimento cai. O doctor avisa se o git guardaria: saida de experimento costuma levar dado real.",
     "chaves": [],
