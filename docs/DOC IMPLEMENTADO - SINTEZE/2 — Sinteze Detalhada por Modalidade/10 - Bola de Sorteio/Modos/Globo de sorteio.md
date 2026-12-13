@@ -34,7 +34,8 @@ do estúdio (clima e qualidade do ar reais, Open-Meteo, com reserva offline) ent
 
 - Modelo do globo: `assets/sorteio/globo_stresa_th.glb`, gerado pelo script do Blender a partir do
   `.blend` de `ENTRADA_PADRAO` em `ferramentas/blender/preparar_globo_th.py` (ou de `--entrada`). Os
-  `.blend` ficam fora do git.
+  `.blend` ficam fora do git, em `HD-Ubuntu/Documentos-ubuntu/` (o atual é o `…-2.8.1-atual.blend`);
+  a seção "Modelo 3D do globo" do `README.md` explica o que vem do `.blend` e o que o script gera.
 - Palco: `assets/sorteio/estudio_tv.glb`. Parâmetros físicos: `assets/sorteio/globo_stresa.json`.
 
 ## Controles

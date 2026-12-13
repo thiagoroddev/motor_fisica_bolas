@@ -133,17 +133,6 @@ PERFIS_PBR_ESTUDIO = {
         "Coat Weight": 0.18,
         "Coat Roughness": 0.38,
     },
-    # Tampo da mesa em plástico branco perolado (TASK-RF-056): o grafite se confundia com o suporte de ferro
-    # pintado. Branco quente com verniz: contrasta com o suporte e o estúdio escuro e reflete os LEDs.
-    "plastico_perolado": {
-        "Base Color": (0.70, 0.69, 0.66, 1.0),
-        "Metallic": 0.0,
-        "Roughness": 0.32,
-        "Alpha": 1.0,
-        "IOR": 1.46,
-        "Coat Weight": 0.60,
-        "Coat Roughness": 0.08,
-    },
     # Plástico cinza fosco: foi o da cadeira da catraca até a TASK-RF-056, que a devolveu ao acrílico.
     "plastico_cinza": {
         "Base Color": (0.22, 0.23, 0.245, 1.0),
@@ -218,14 +207,17 @@ PERFIS_PBR_ESTUDIO = {
         "Coat Weight": 0.85,
         "Coat Roughness": 0.06,
     },
+    # Tampo da mesa em plástico cinza quase preto (TASK-RF-058): o branco perolado da TASK-RF-056 apagava
+    # a calha de acrílico nas câmeras ampla e frontal. Mais escuro que o grafite metálico de antes (que se
+    # confundia com o suporte cinza médio) e não metálico; o verniz brilhante reflete os LEDs.
     "tampo_mesa": {
-        "Base Color": (0.042, 0.052, 0.072, 1.0),
-        "Metallic": 0.22,
-        "Roughness": 0.44,
+        "Base Color": (0.012, 0.013, 0.015, 1.0),
+        "Metallic": 0.0,
+        "Roughness": 0.32,
         "Alpha": 1.0,
-        "IOR": 1.5,
-        "Coat Weight": 0.06,
-        "Coat Roughness": 0.22,
+        "IOR": 1.46,
+        "Coat Weight": 0.60,
+        "Coat Roughness": 0.08,
     },
     "Material.001": {
         "Base Color": (0.035, 0.038, 0.044, 1.0),
@@ -243,7 +235,7 @@ def corrigir_materiais():
     # Garante a existência do material dedicado `acrilico_calha` (leitura geométrica nítida na calha/catraca,
     # preservando a transparência cristalina de `acrilico` na cúpula do globo) e `tampo_mesa` (base superior
     # escura da mesa para alto contraste com os acrílicos).
-    for nome_novo in ("acrilico_calha", "acrilico_denso", "tampo_mesa", "plastico_cinza", "plastico_perolado"):
+    for nome_novo in ("acrilico_calha", "acrilico_denso", "tampo_mesa", "plastico_cinza"):
         if nome_novo not in bpy.data.materials:
             mat_novo = bpy.data.materials.new(name=nome_novo)
             mat_novo.use_nodes = True
@@ -2203,11 +2195,11 @@ def refazer_mesa():
     def pedestal(bm):  # corpo laqueado (o topo fica sob o tampo, sem encostar); o rodapé deu lugar aos rodízios
         _prisma(bm, corpo, Z_CORPO[0], Z_CORPO[1], 0, 0, 0)
 
-    def mesa(bm):  # 0 tampo plástico perolado, 1 aro cromado
+    def mesa(bm):  # 0 tampo plástico quase preto, 1 aro cromado
         _prisma(bm, tampo, Z_TAMPO[0], Z_TAMPO[1], 1, 0, 1, chanfro_topo=0.0035, mat_chanfro=1)
 
     objeto("pedestal", ("pedestal",), pedestal)
-    objeto("mesa", ("plastico_perolado", "aluminio"), mesa)
+    objeto("mesa", ("tampo_mesa", "aluminio"), mesa)
 
     primario = bpy.data.materials["globo_neon_primario"]
     secundario = bpy.data.materials["globo_neon_secundario"]
@@ -2223,7 +2215,7 @@ def refazer_mesa():
         quinas.cilindro("globo_neon_secundario", 0.0028, (cx + sx * d, cy + sy * d, 0.10), (cx + sx * d, cy + sy * d, 0.62), segmentos=10)
     quinas.criar_objeto("globo_neon_mesa_quinas", colecao)
     adicionar_rodizios(colecao)
-    print("[TASK-RF-052] mesa de cantos redondos com tampo perolado, rodízios e 3 LEDs (TASK-RF-056)")
+    print("[TASK-RF-052] mesa de cantos redondos com tampo quase preto (TASK-RF-058), rodízios e 3 LEDs (TASK-RF-056)")
 
 
 def adicionar_rodizios(colecao):
