@@ -20,6 +20,9 @@
 //                  viram dielétricos com cores fixas por grupo (CORES_MINIMO): metal sem reflexo do
 //                  ambiente fica preto, e com a cor base dele fica branco
 //   ?brilho=1.5    com ?minimo: multiplica a luz base (padrão em BRILHO_MINIMO)
+//   ?painel        F4 (TASK-SPIKE-009): painel de efeitos (web/comum/painel.js) para ligar e desligar cada
+//                  efeito sem recarregar, com o FPS ao vivo. Parte do normal ou, com ?completo, do completo;
+//                  cria também as luzes de show (desligadas) e monta o pós pela função montarPos
 //   ?cores_metal=0 com ?minimo, diagnóstico: sem as cores fixas dos metais e sem o preenchimento extra
 //                  (o mínimo como estava antes delas), para comparar o FPS em sequência no mesmo aparelho
 //
@@ -60,6 +63,7 @@ import { Medidas } from '../comum/medidas.js';
 import { papelDaMalha, poseDasPecas, NOS_ANIMADOS, QUADRO_BOLAS, BOLAS } from '../comum/cena.js';
 import { BRILHO_MINIMO, LED_MINIMO, CORES_MINIMO, ganhoAmbienteMinimo, ehLed, grupoMinimo, escalaMetalOutro, opacidadeMinimo } from '../comum/minimo.js';
 import { prepararBolas, criarBolas, montarOraculo } from './bola.js';
+import { PainelEfeitos, lerEstado } from '../comum/painel.js';
 
 const CAMERAS = ['plano_aberto', 'close_catraca', 'frontal'];
 const MEIO_FLOAT = 2; // Constants.TEXTURETYPE_HALF_FLOAT
@@ -81,8 +85,12 @@ const minimo = p.has('minimo') && !oraculo;
 const brilho = Number(p.get('brilho')) > 0 ? Number(p.get('brilho')) : BRILHO_MINIMO;
 const coresMetal = !(minimo && p.get('cores_metal') === '0');
 const completo = p.has('completo') && !oraculo && !minimo;
+const comPainel = p.has('painel') && !oraculo && !minimo;
+// O que o completo liga por cima do normal (o mesmo do caminho sem painel, abaixo).
+const PERFIL_COMPLETO = { ssao: true, nitidez: true, vinheta: true, saturacao: true, deband: true };
+const efeitos = comPainel ? lerEstado(completo ? PERFIL_COMPLETO : {}) : null;
 // Rótulo da variante: vai na medida e no nome do arquivo.
-const variante = [completo && 'completo', minimo && 'minimo', semEstudio && 'sem-estudio', escala && `escala-${escala}`, minimo && p.has('brilho') && `brilho-${brilho}`, !coresMetal && 'sem-cores-metal'].filter(Boolean).join('-');
+const variante = [completo && 'completo', minimo && 'minimo', semEstudio && 'sem-estudio', escala && `escala-${escala}`, minimo && p.has('brilho') && `brilho-${brilho}`, !coresMetal && 'sem-cores-metal', comPainel && 'painel'].filter(Boolean).join('-');
 const $ = (id) => document.getElementById(id);
 
 const escolha = await escolherCaminho({ forcarWebgl2: p.has('webgl2') });
@@ -105,7 +113,9 @@ const canvas = $('tela');
 let engine;
 if (caminho === 'webgpu') {
   try {
-    engine = new WebGPUEngine(canvas, { antialias: true, adaptToDeviceRatio: true });
+    // Com o painel, os limites máximos do adaptador: o SSAO, o SSR e o TAA juntos passam dos 32 bytes por
+    // amostra do padrão nos alvos do pré-passe. As medidas sem o painel ficam nos limites padrão.
+    engine = new WebGPUEngine(canvas, { antialias: true, adaptToDeviceRatio: true, setMaximumLimits: comPainel });
     await engine.initAsync();
   } catch (erro) {
     console.warn('WebGPU falhou, recuo para WebGL2:', erro);
@@ -118,11 +128,12 @@ if (caminho === 'webgpu') {
 }
 engine ??= new Engine(canvas, true, { adaptToDeviceRatio: true, preserveDrawingBuffer: false, stencil: true });
 if (escala) engine.setHardwareScalingLevel(engine.getHardwareScalingLevel() / escala);
+const nivelDeEscalaBase = engine.getHardwareScalingLevel();
 addEventListener('resize', () => engine.resize());
 
 $('caminho').textContent = caminho + (oraculo ? ' · oráculo' : '') + (variante ? ` · ${variante}` : '');
 // Rótulo fixo para as capturas de comparação (fica visível com o painel escondido).
-$('rotulo').textContent = `Babylon.js ${Engine.Version} · ${caminho === 'webgpu' ? 'WebGPU' : 'WebGL2'} · ${completo ? 'completo' : minimo ? 'mínimo' : 'enxuto'}${semEstudio ? ' · sem estúdio' : ''}${escala ? ` · escala ${escala}` : ''}${minimo && p.has('brilho') ? ` · brilho ${brilho}` : ''}${coresMetal ? '' : ' · sem cores de metal'}`;
+$('rotulo').textContent = `Babylon.js ${Engine.Version} · ${caminho === 'webgpu' ? 'WebGPU' : 'WebGL2'} · ${completo ? 'completo' : minimo ? 'mínimo' : 'enxuto'}${semEstudio ? ' · sem estúdio' : ''}${escala ? ` · escala ${escala}` : ''}${minimo && p.has('brilho') ? ` · brilho ${brilho}` : ''}${coresMetal ? '' : ' · sem cores de metal'}${comPainel ? ' · painel' : ''}`;
 if (oraculo) $('rotulo').hidden = true;
 $('rodada').textContent = `${rodada}/${auto ? rodadas : '-'}`;
 if (oraculo) {
@@ -147,6 +158,15 @@ const pecas = {};
 const originais = {};
 let cameraAtual = Number(p.get('camera') ?? 0);
 let camera;
+// Para o painel: as luzes por papel, os materiais do neon e o pós montado (montarPos).
+const luzesArea = [];
+const luzesShow = [];
+let luzNeon = null;
+const materiaisNeon = new Map();
+let ambienteIbl = 0;
+let posPainel = null;
+let modulosPainel = null;
+let painelEfeitos = null;
 
 if (oraculo) {
   montarOraculo({ cena, ...recursosBola, raio: bolaJson.raio_m });
@@ -183,6 +203,7 @@ async function montarCena(fator) {
     if (!malha.material || malha.name.startsWith('bola')) continue;
     const papel = papelDaMalha(c, malha.name, malha.parent?.name);
     if (papel) aplicarMaterial(malha.material, c.tema.materiais[papel]);
+    if (papel?.startsWith('neon_globo')) materiaisNeon.set(malha.material, null);
     if (minimo) malha.material = materialMinimo(malha, papel ? c.tema.materiais[papel] : null);
     malha.receiveShadows = true;
     // O acrílico transparente não projeta sombra (o app faz o mesmo em acrilico_sem_sombra).
@@ -210,7 +231,8 @@ async function montarCena(fator) {
 
   // Luzes essenciais e de área do cena.json (as de show são só do Bevy). Intensidades pré-expostas.
   for (const luz of minimo ? [] : c.luzes) {
-    if (luz.papel === 'show') continue;
+    // Com o painel elas nascem e ficam desligadas até a chave (aplicarLuzes).
+    if (luz.papel === 'show' && !comPainel) continue;
     const cor = Color3.FromArray(luz.cor.linear);
     const pos = Vector3.FromArray(luz.posicao);
     let l;
@@ -237,6 +259,9 @@ async function montarCena(fator) {
     l.diffuse = cor;
     l.specular = cor;
     if (luz.alcance_m) l.range = luz.alcance_m;
+    if (luz.nome === 'neon_globo') luzNeon = l;
+    else if (luz.papel === 'show') luzesShow.push(l);
+    else if (luz.papel === 'area') luzesArea.push(l);
     if (luz.sombra && l instanceof SpotLight) {
       const s = new ShadowGenerator(2048, l);
       s.usePercentageCloserFiltering = true;
@@ -248,7 +273,12 @@ async function montarCena(fator) {
   }
 
   // O Babylon aceita 4 luzes por material no padrão; a cena tem 6 e todas precisam chegar a todos.
-  const totalDeLuzes = cena.lights.length;
+  // Com as luzes de show (?painel) são 11: no WebGPU o Babylon usa um bloco de uniformes por luz e mais
+  // 4 por material, até o limite do aparelho por estágio (12 no padrão: 8 luzes). Acima disso ignora as
+  // últimas da lista; os spots de show vêm antes das pontuais de banho e do neon.
+  const blocos = engine.getCaps().maxUniformBuffersPerShaderStage;
+  const totalDeLuzes = Math.min(cena.lights.length, blocos ? blocos - 4 : cena.lights.length);
+  if (totalDeLuzes < cena.lights.length) console.warn(`luzes por material: ${totalDeLuzes} de ${cena.lights.length} (limite de ${blocos} blocos de uniformes)`);
   for (const m of cena.materials) m.maxSimultaneousLights = Math.max(m.maxSimultaneousLights ?? 4, totalDeLuzes);
 
   // Luz ambiente do .hdr (IBL pré-filtrado; funciona também no WebGL2). O mínimo fica sem ela.
@@ -256,6 +286,7 @@ async function montarCena(fator) {
   const hdr = new HDRCubeTexture('../cena/estudio_tv_ibl.hdr', cena, 256, false, true, false, true);
   cena.environmentTexture = hdr;
   cena.environmentIntensity = c.ambiente.intensidade * fator;
+  ambienteIbl = cena.environmentIntensity;
   }
 
   // Câmera: as 3 do cena.json, trocadas pela posição e pelo alvo.
@@ -264,6 +295,11 @@ async function montarCena(fator) {
   camera.maxZ = c.cameras[0].longe_m;
   definirCamera(cameraAtual);
   cena.activeCamera = camera;
+
+  if (comPainel) {
+    await montarPainel();
+    return;
+  }
 
   // SSAO do modo completo (o app usa o do Bevy, qualidade média sem TAA). Antes do pós padrão.
   // Os módulos do modo completo só baixam com ?completo: o download do enxuto não paga por eles.
@@ -336,6 +372,154 @@ async function montarCena(fator) {
   }
 }
 
+/**
+ * Painel de efeitos (?painel): baixa os módulos de todos os efeitos, cria as bolas, liga as luzes e
+ * monta o pós pelo estado. As luzes trocam na hora; o pós é remontado inteiro a cada troca, porque a
+ * ordem dos passes importa (SSAO, SSR e TAA antes do pós padrão, que faz o bloom e o ACES).
+ */
+async function montarPainel() {
+  const [ssao2, curvas, ssr, taa, movimento, multi] = await Promise.all([
+    import('@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/ssao2RenderingPipeline.js'),
+    import('@babylonjs/core/Materials/colorCurves.js'),
+    import('@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/ssrRenderingPipeline.js'),
+    import('@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/taaRenderingPipeline.js'),
+    import('@babylonjs/core/PostProcesses/motionBlurPostProcess.js'),
+    caminho === 'webgpu' ? import('@babylonjs/core/Engines/WebGPU/Extensions/engine.multiRender.js') : null,
+  ]);
+  modulosPainel = { ssao2, curvas, ssr, taa, movimento, multi };
+  for (const m of materiaisNeon.keys()) materiaisNeon.set(m, m.emissiveColor.clone());
+  bolas = criarBolas(recursosBola, BOLAS);
+  for (const bola of bolas) bola.receiveShadows = true;
+  for (const l of cena.lights) {
+    for (const bola of bolas) l.metadata?.sombra?.addShadowCaster(bola, false);
+  }
+  painelEfeitos = new PainelEfeitos({
+    engine: `Babylon.js ${Engine.Version}`,
+    estado: efeitos,
+    opcoesAA: ['nenhum', 'msaa', 'msaa_fxaa', 'taa'],
+    indisponivel: {
+      sombras_contato: 'o Babylon não tem sombras de contato prontas',
+      neblina: 'o Babylon não tem neblina volumétrica pronta (só neblina de distância e raios de luz)',
+    },
+    aoMudar: (id, _valor, e) => {
+      if (['luzes_area', 'luzes_show', 'sombras', 'neon', 'ibl'].includes(id)) aplicarLuzes(e);
+      else if (id === 'escala') engine.setHardwareScalingLevel(nivelDeEscalaBase / e.escala);
+      else montarPos(e);
+    },
+  });
+  // Depois do painel: ele corrige o estado lido do endereço (antisserrilhado que a engine não tem).
+  aplicarLuzes(efeitos);
+  engine.setHardwareScalingLevel(nivelDeEscalaBase / efeitos.escala);
+  montarPos(efeitos);
+}
+
+function aplicarLuzes(e) {
+  for (const l of luzesArea) l.setEnabled(e.luzes_area);
+  for (const l of luzesShow) l.setEnabled(e.luzes_show);
+  // A pontual do neon é uma luz de show do app: acende com o neon e com as luzes de show.
+  luzNeon?.setEnabled(e.neon && e.luzes_show);
+  for (const [m, cor] of materiaisNeon) m.emissiveColor = e.neon ? cor : Color3.Black();
+  for (const l of cena.lights) if (l.metadata?.sombra) l.shadowEnabled = e.sombras;
+  cena.environmentIntensity = e.ibl ? ambienteIbl : 0;
+}
+
+/** Desfaz o pós anterior e monta o do estado, na ordem SSAO → SSR → TAA → pós padrão → desfoque. */
+function montarPos(e) {
+  const { ssao2, curvas, ssr, taa, movimento } = modulosPainel;
+  for (const desfazer of posPainel?.desfazer ?? []) desfazer();
+  cena.disablePrePassRenderer?.();
+  cena.disableGeometryBufferRenderer?.();
+  const desfazer = [];
+  const amostras = e.aa === 'msaa' || e.aa === 'msaa_fxaa' ? 4 : 1;
+  if (e.ssao) {
+    const s = new ssao2.SSAO2RenderingPipeline('ssao', cena, { ssaoRatio: 0.5, blurRatio: 1 }, [camera], false, MEIO_FLOAT);
+    s.radius = 0.25;
+    s.totalStrength = 1.0;
+    s.samples = 16;
+    s.maxZ = 20;
+    s.expensiveBlur = true;
+    s.textureSamples = amostras;
+    desfazer.push(() => s.dispose());
+  }
+  if (e.ssr) {
+    const r = new ssr.SSRRenderingPipeline('ssr', cena, [camera], false, MEIO_FLOAT);
+    r.thickness = 0.1;
+    r.maxDistance = 10;
+    r.step = 1;
+    r.strength = 1;
+    r.reflectivityThreshold = 0.04;
+    r.samples = amostras;
+    // Sem estas linhas o metal vira espelho (achado do veredito, 13/12/2026):
+    // - a imagem chega aqui em HDR linear (antes do ACES do pós padrão), mas o SSR do Babylon supõe
+    //   entrada e saída em gama, e o pós padrão espera a saída linear;
+    // - sem borrão pela rugosidade, o aço escovado reflete nítido como cromo;
+    // - sem Fresnel, a reflexão tem a mesma força em qualquer ângulo.
+    r.inputTextureColorIsInGammaSpace = false;
+    r.generateOutputInGammaSpace = false;
+    r.blurDispersionStrength = 0.03;
+    r.roughnessFactor = 0.2;
+    r.useFresnel = true;
+    r.attenuateFacingCamera = true;
+    // attenuateBackfaceReflection fica desligado: no WebGPU o shader WGSL do SSR do Babylon 9.39 não
+    // compila com ele ("unresolved value 'hitPixel'") e a tela fica preta.
+    desfazer.push(() => r.dispose());
+  }
+  if (e.aa === 'taa') {
+    const t = new taa.TAARenderingPipeline('taa', cena, [camera], MEIO_FLOAT);
+    // Reprojeção pela velocidade: sem ela as bolas em movimento deixam rastro.
+    t.reprojectHistory = true;
+    t.clampHistory = true;
+    desfazer.push(() => t.dispose());
+  }
+  const b = cenaJson.pos.essencial.bloom;
+  const pos = new DefaultRenderingPipeline('pos', true, cena, [camera]);
+  pos.samples = amostras;
+  pos.fxaaEnabled = e.aa === 'msaa_fxaa';
+  pos.bloomEnabled = e.bloom;
+  pos.bloomThreshold = b.limiar;
+  pos.bloomWeight = b.intensidade;
+  pos.bloomKernel = 64;
+  pos.bloomScale = 0.5;
+  pos.imageProcessingEnabled = true;
+  pos.imageProcessing.toneMappingEnabled = true;
+  pos.imageProcessing.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
+  pos.imageProcessing.exposure = 1;
+  pos.sharpenEnabled = e.nitidez;
+  pos.sharpen.edgeAmount = 0.45;
+  pos.sharpen.colorAmount = 1;
+  pos.imageProcessing.vignetteEnabled = e.vinheta;
+  pos.imageProcessing.vignetteWeight = 1.2;
+  pos.imageProcessing.vignetteStretch = 0.2;
+  if (e.saturacao) {
+    const cc = new curvas.ColorCurves();
+    cc.globalSaturation = 8;
+    pos.imageProcessing.colorCurvesEnabled = true;
+    pos.imageProcessing.colorCurves = cc;
+  }
+  pos.imageProcessing.ditheringEnabled = e.deband;
+  pos.chromaticAberrationEnabled = e.aberracao;
+  pos.depthOfFieldEnabled = e.dof;
+  desfazer.push(() => pos.dispose());
+  if (e.movimento) {
+    const m = new movimento.MotionBlurPostProcess('movimento', cena, 1.0, camera);
+    m.motionStrength = 1;
+    m.motionBlurSamples = 32;
+    desfazer.push(() => m.dispose(camera));
+  }
+  posPainel = { pos, desfazer: desfazer.reverse() };
+  focarDof();
+}
+
+/** Profundidade de campo: foco no alvo da câmera atual (o Babylon mede a distância em milímetros). */
+function focarDof() {
+  const pos = posPainel?.pos;
+  if (!pos?.depthOfFieldEnabled) return;
+  const cam = cenaJson.cameras[cameraAtual];
+  pos.depthOfField.focusDistance = Vector3.Distance(Vector3.FromArray(cam.posicao), Vector3.FromArray(cam.alvo)) * 1000;
+  pos.depthOfField.fStop = 2.8;
+  pos.depthOfField.focalLength = 50;
+}
+
 /** Cores e parâmetros de um papel do tema (cena.json → tema.materiais), como aplicar_material da F3a. */
 function aplicarMaterial(m, def) {
   if (!def || !(m instanceof PBRMaterial)) return;
@@ -400,6 +584,7 @@ function definirCamera(i) {
   camera.setTarget(Vector3.FromArray(cam.alvo));
   camera.fov = (cam.fov_vertical_graus * Math.PI) / 180;
   cameraAtual = i;
+  focarDof();
 }
 
 function aplicarQuadro(q) {
@@ -482,6 +667,7 @@ if (rep) {
 engine.runRenderLoop(() => {
   const agora = performance.now();
   medidas.quadro(agora);
+  painelEfeitos?.quadro(agora);
   if (tocando && !terminado) {
     aplicarQuadro(rep.quadroEm(agora));
     if (medindo) {

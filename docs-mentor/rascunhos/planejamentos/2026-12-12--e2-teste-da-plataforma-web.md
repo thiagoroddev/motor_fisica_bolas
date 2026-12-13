@@ -303,3 +303,22 @@ Na F3a (`TASK-SPIKE-006`), o Bevy web desenhou a cena de referência a **0,5 FPS
 - a parada antecipada por `r > 1,5`, que continua fora, porque a física passou no M35 na F1 e na F3a.
 
 **Situação do Bevy web (F3a):** não passa no critério do celular. Na F4, isso se soma aos números do desktop.
+
+## Resultado · 13/12/2026 (F4)
+
+**Vencedor: Babylon.js.**
+- Os dois candidatos JS passam no celular:
+  - Babylon: 54–58 FPS no mínimo sem estúdio;
+  - Three: 59–60 FPS.
+- O Bevy web não passa, nem no mínimo nem pelo WebGPU.
+- O desempate foi o veredito de beleza do mantenedor, refeito com o painel de efeitos.
+
+| Item | Onde |
+|---|---|
+| Relatório da F4 | `docs-mentor/rascunhos/analises/relatorios/2026-12-13--e2-f4-comparacao-e-decisao.md` |
+| Decisão | ADR-010 (`docs-mentor/decisoes/2026-12-13--ADR-010--plataforma-web-babylonjs.md`) |
+| Padrão de stack | `docs-mentor/padroes-de-stack/babylonjs.md` |
+
+**Mudança de plano durante a F4 (aprovada em 13/12/2026):** o painel de efeitos (`?painel`) entrou no
+Babylon e no Three antes do veredito.
+

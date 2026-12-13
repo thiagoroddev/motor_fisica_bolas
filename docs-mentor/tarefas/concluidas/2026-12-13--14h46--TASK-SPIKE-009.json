@@ -1,0 +1,464 @@
+{
+  "id": "TASK-SPIKE-009",
+  "revisao_incremental_requerida": false,
+  "tipo": "SPIKE",
+  "titulo": "F4 do E2: comparação dos três candidatos, veredito de beleza do mantenedor, ADR-010 da plataforma web e padrão de stack da vencedora",
+  "fatia_de": "TASK-SPIKE-003",
+  "estado": "concluida",
+  "cerimonia": "Strict",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "M"
+  },
+  "depende_de": [
+    "TASK-SPIKE-006",
+    "TASK-SPIKE-007",
+    "TASK-SPIKE-008"
+  ],
+  "ordem_motivo": "A comparação usa as medidas e capturas dos três candidatos",
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "12/12/26 04:28",
+  "iniciada_em": "13/12/26 11:49",
+  "commit_base": "af27429e95f32c96e35f171e95c51251ab6e4810",
+  "concluida_em": "13/12/26 14:46",
+  "plano": {
+    "muda": [
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/bevy/src/minimo.rs (novo) - perfil minimo no Bevy: as regras de web/comum/minimo.js (LED unlit, grupos de cor dos metais, limite do metal 'outro', opacidade minima do acrilico) portadas para Rust; os numeros chegam do minimo.js pela pagina, nao ficam repetidos no Rust",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/bevy/src/lib.rs (alterado) - opcoes minimo, brilho e numeros do minimo; em ?minimo: sem as luzes do cena.json, uma direcional na direcao do key (candela/d2 x brilho, sem sombra), ambiente 14 x brilho x preenchimento, sem IBL nem a media do .hdr, camera sem Hdr e sem Bloom (ACES no shader, MSAA 4x), sem sombra; o tema passa pelas regras do minimo.rs depois do aplicar_material",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/bevy/principal.js e web/bevy/index.html (alterados) - ?minimo (com ?brilho e ?cores_metal) importa web/comum/minimo.js e manda os numeros ao Bevy; ?minimo nos dois caminhos (WebGPU e WebGL2); variante e rotulo da engine com 'minimo'",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/bevy/pkg-webgl2/ e pkg-webgpu/ (gerados, fora do git) - recompilados em release (node bevy/construir.mjs ambos); o WebGPU para medir o Bevy no M35 pelo caminho principal dele (decisao do Portao 1)",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/comum/painel.js (novo, aprovado em 13/12/2026 antes do veredito) - painel de efeitos com ?painel: chaves de liga/desliga espelhando o app nativo (luzes de area e de show, sombras, neon, IBL, neblina, SSAO, SSR, antisserrilhado, nitidez, bloom, profundidade de campo, desfoque de movimento, vinheta, saturacao, aberracao cromatica, deband, escala), FPS ao vivo e o estado no endereco para repetir a captura",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/babylon/principal.js (alterado) - ?painel: o pos sempre montado, as luzes de show criadas desligadas e os efeitos que o Babylon tem (SSAO, SSR, TAA, FXAA, MSAA, profundidade de campo, desfoque de movimento, aberracao cromatica) ligados pelo painel",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/three/principal.js (alterado) - ?painel: as luzes de show e a caixa da neblina sempre criadas e o pos por nos remontado a cada troca, com os efeitos que o Three tem (GTAO, neblina, MSAA, FXAA, SMAA, profundidade de campo, aberracao cromatica)",
+      "docs-mentor/rascunhos/analises/relatorios/<data>--e2-f4-comparacao-e-decisao.md (novo) - relatorio da F4: tabela unica dos tres candidatos (desktop e M35, mesmos perfis), limites das medidas, ergonomia, capturas lado a lado e o veredito de beleza do mantenedor",
+      "docs-mentor/decisoes/<data>--ADR-010--plataforma-web.md (novo, depois do veredito) - a plataforma web do E6 e do E7, com alternativas, consequencias e o que fica de fora",
+      "docs-mentor/padroes-de-stack/<vencedora>.md (novo, depois da ADR) - padrao de stack da vencedora pelo processos/padroes-de-stack.md, com as armadilhas medidas no E2",
+      "docs-mentor/rascunhos/planejamentos/2026-12-05--roteiro-do-produto-sorteio-web.md e 2026-12-12--e2-teste-da-plataforma-web.md (alterados) - roteiro do E6/E7 com a vencedora e o fechamento do E2",
+      "docs-mentor/tarefas/ (tarefas geradas) - painel de efeitos com FPS ao vivo na vencedora (reserva) e rascunho do epico de teste nativo (Godot, Unity, Unreal)",
+      "docs-mentor/tarefas/abertas/TASK-SPIKE-009.md (novo) - narrativa da tarefa com o plano, os achados e o desfecho",
+      ".agents/skills/.mentor-skills.json (regenerado por mentor gerar) - copias da habilidade consistencia-do-projeto com as diretrizes da ADR-010",
+      ".agents/skills/consistencia-do-projeto/SKILL.md (regenerado por mentor gerar) - copias da habilidade consistencia-do-projeto com as diretrizes da ADR-010",
+      ".claude/skills/.mentor-skills.json (regenerado por mentor gerar) - copias da habilidade consistencia-do-projeto com as diretrizes da ADR-010",
+      ".claude/skills/consistencia-do-projeto/SKILL.md (regenerado por mentor gerar) - copias da habilidade consistencia-do-projeto com as diretrizes da ADR-010"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Bevy ?minimo no WebGL2 com as regras e os numeros de web/comum/minimo.js: so a geometria, os materiais e a luz base; LEDs unlit, cores fixas dos metais, acrilico a 0,18; sem luzes do cena.json, sombra, IBL, bloom nem passe HDR",
+        "teste": "nao se aplica: spike; captura do Bevy ?minimo ao lado do Babylon e do Three ?minimo, mesma camera, no desktop"
+      },
+      {
+        "texto": "Bevy ?minimo nos dois caminhos: o rotulo e a medida dizem o caminho e 'minimo'",
+        "teste": "nao se aplica: spike; abrir ?minimo e ?minimo&webgl2 e conferir caminho e rotulo"
+      },
+      {
+        "texto": "Bola do Bevy igual a da F3a: o oraculo nao muda",
+        "teste": "nao se aplica: spike; ?oraculo&webgl2 contra cena/bola/oraculo_folha.png"
+      },
+      {
+        "texto": "M35: 3 rodadas do Bevy ?minimo&sem_estudio e 3 do ?minimo pelo WebGL2, e 3 do ?minimo&sem_estudio pelo WebGPU (Chrome com a origem da rede local tratada como segura), com o digest 34fd7be2d5a90bd0",
+        "teste": "nao se aplica: spike; arquivos em saida/medidas"
+      },
+      {
+        "texto": "Painel de efeitos com ?painel no Babylon e no Three: cada chave liga e desliga o efeito sem recarregar, o FPS aparece ao vivo, o estado fica no endereco e o que a engine nao tem aparece como indisponivel",
+        "teste": "nao se aplica: spike; trocar cada chave no Chrome e conferir a imagem e o FPS"
+      },
+      {
+        "texto": "Relatorio da F4 com a tabela unica dos tres candidatos nos mesmos perfis (desktop: normal nos tres caminhos; M35: minimo, minimo sem estudio e cena do contrato) e os limites declarados: WebGPU no celular nao medido, calor, Firefox, glb universal no Bevy",
+        "teste": "nao se aplica: documento; conferido contra os arquivos de medida"
+      },
+      {
+        "texto": "Veredito de beleza do mantenedor registrado, com capturas rotuladas por engine: o mais bonito no desktop (?completo/?show) e o minimo no celular",
+        "teste": "nao se aplica: validacao manual"
+      },
+      {
+        "texto": "ADR-010 da plataforma web escrita so depois do veredito e aprovada pelo mantenedor; padrao de stack da vencedora; roteiro do E6/E7 atualizado",
+        "teste": "nao se aplica: documento; mentor verificar"
+      },
+      {
+        "texto": "Tarefas geradas: painel de efeitos com FPS ao vivo na vencedora e rascunho do epico de teste nativo",
+        "teste": "nao se aplica: registro; mentor verificar"
+      }
+    ],
+    "impacto": "O laboratorio do Bevy ganha o ?minimo (so o pacote WebGL2 e recompilado). A decisao (ADR-010) define a plataforma do E6 e do E7: e a primeira decisao do produto web. O nucleo, o app desktop e os gates do produto nao mudam.",
+    "riscos": [
+      "Compilacao release do Bevy (LTO fat) demorada. Mitigacao: iterar no perfil --rapido e compilar o release uma vez so para as medidas.",
+      "Nome do material do glb no Bevy: os grupos do minimo dependem dele. Mitigacao: o componente de nome de material do glTF do Bevy; se nao houver, o nome do no, e o relatorio anota.",
+      "O minimo do Bevy pode sair com brilho diferente do Babylon e do Three (ACES no shader sem Hdr). Mitigacao: comparar as capturas; diferenca pequena fica anotada, sem ajuste so para o Bevy.",
+      "Comparacao Three x Babylon decidida sem WebGPU no celular. Mitigacao: limite declarado no relatorio; medida opcional (ver discordancia).",
+      "Veredito de beleza subjetivo. Mitigacao: capturas com o rotulo da engine, mesmas cameras e mesma hora; a regra da Revisao 3 (o celular pesa decisivo) entra antes do gosto."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram a F4 com o ?minimo do Bevy no comeco, so WebGL2. Proponho uma etapa de codigo pequena (um modulo Rust de ~150 linhas e o parametro na pagina) e os documentos que o epico ja previa (relatorio, ADR-010, padrao de stack e roteiro). O que cresce: as duas tarefas geradas, pedidas pelo mantenedor em 13/12/2026 (painel de efeitos e teste nativo), so registradas, sem execucao.",
+    "pedido_original": "ok (depois de: 'Coloco o ?minimo do Bevy como primeiro passo da F4' e 'apenas webgl pra compilar')",
+    "solucao_sugerida": "?minimo do Bevy antes da comparacao; no Portao 1, o WebGPU no celular so para o Bevy",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Regras do minimo repetidas no Rust com os numeros escritos de novo",
+        "pegaria_o_caso": "nao: Os numeros divergiriam do minimo.js no primeiro ajuste. A pagina manda os numeros; o Rust so porta a logica dos grupos",
+        "custo": "baixo de escrever, alto de manter: dois lugares com os mesmos numeros"
+      },
+      {
+        "pratica": "Comparar sem o minimo do Bevy",
+        "pegaria_o_caso": "nao: Recusada pelo mantenedor: o Bevy foi medido no celular antes de existir o perfil",
+        "custo": "nenhum de codigo, mas a comparacao no celular ficaria injusta com o Bevy"
+      },
+      {
+        "pratica": "WebGPU no celular tambem para o Three e o Babylon",
+        "pegaria_o_caso": "nao: Decisao do mantenedor no Portao 1: o WebGPU no celular so para o Bevy, cujo caminho principal e o WebGPU; Three e Babylon ficam com o WebGL2 ja medido",
+        "custo": "duas baterias a mais no M35 com a opcao do Chrome"
+      },
+      {
+        "pratica": "Plataforma web por engine nativa exportada (Godot web, Unity Web)",
+        "pegaria_o_caso": "nao: Fora desde o Portao 1 do E2: WebGL2 so, ou runtime pesado e WebGPU experimental. O teste nativo vira epico proprio",
+        "custo": "um epico inteiro de portes antes de decidir a web"
+      }
+    ],
+    "saida_do_laboratorio": {
+      "tipo": "relatorio",
+      "artefato": "docs-mentor/rascunhos/analises/relatorios/2026-12-13--e2-f4-comparacao-e-decisao.md",
+      "teste_de_contrato": null
+    },
+    "problema_canonico": "technology spike com benchmark harness comum; selecao de tecnologia por criterios eliminatorios e matriz de decisao, registrada em ADR",
+    "discordancia": {
+      "o_que_faria_diferente": "Medir o WebGPU no celular para o Three e o Babylon tambem. Recusado no Portao 1: so o Bevy. A comparacao fica desigual a favor do Bevy, o que so reforca o resultado se ele perder.",
+      "o_que_preocupa": "A vantagem 'Babylon tem nativo' (Babylon Native) so vale se o app do celular for reaproveitar o codigo web; se o nativo for para Godot ou Unity, ela pesa pouco. Empacotar a pagina (WebView) serve aos dois e ja da o FPS medido no navegador.",
+      "o_que_existe_pronto_80_porcento": "Medidas das F3a, F3b e F3c, os tres relatorios, o roteiro e os perfis; o Bevy ja tem ?sem_estudio, o caminho WebGL2 e o construir.mjs com o alvo webgl2."
+    },
+    "reguas_de_medicao": {
+      "piso": "Criterios do E2: desktop com download <= 15 MB brotli, primeiro quadro <= 5 s, 60 FPS e recuo WebGL2; M35 (Revisao 3) com 30 FPS no plano aberto e primeiro quadro <= 10 s.",
+      "teto": "A taxa do monitor: 120 Hz no desktop e 60 Hz no M35.",
+      "padrao": "No M35, minimo sem estudio: Three 59-60 FPS e Babylon 54-58; minimo com a cena inteira: Three 54-60 e Babylon 42-48. Desktop Chrome: Babylon no teto de 120 Hz, Three 76-116."
+    },
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "harness",
+      "porque_nao_automatizado": "Spike de renderizacao e decisao de produto: aparencia, medidas no navegador real e veredito do mantenedor.",
+      "roteiro": "servir.mjs; Bevy ?minimo&webgl2 no desktop, captura ao lado do Babylon e do Three ?minimo; ?oraculo&webgl2 contra a folha; M35: bevy/index.html?minimo&sem_estudio&auto&rodadas=3 e ?minimo&auto&rodadas=3 pelo WebGL2, e ?minimo&sem_estudio&auto&rodadas=3 pelo WebGPU; capturas de beleza rotuladas dos tres; veredito; ADR-010 aprovada",
+      "artefato": ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/comum/medidas.js",
+      "casos": null
+    },
+    "composicao": {
+      "o_que_esta_fatia_entrega": "A decisao do E2. O Bevy ganhou o perfil minimo e foi medido no M35 pelo WebGL2 (8,6-8,7 FPS) e pelo WebGPU (6 FPS), e nao passa. O relatorio junta os tres candidatos. O Babylon e o Three ganharam o painel de efeitos (?painel), com FPS ao vivo. O mantenedor deu o veredito de beleza pelo Babylon.js. Saem a ADR-010 (aceita), o padrao de stack babylonjs.md (aprovado), o roteiro e o plano do E2 atualizados, a TASK-RF-057 na reserva e o rascunho do epico nativo.",
+      "a_direcao_se_mantem": true,
+      "porque": "O epico previa a decisao na F4, e ela saiu. O celular decidiu entre os que passam (Revisao 3): o Bevy saiu, e o Babylon e o Three passam. A beleza desempatou, como previsto no plano. A unica mudanca foi o painel de efeitos antes do veredito, aprovado em 13/12/2026, porque a comparacao de beleza estava confundida."
+    },
+    "decisoes_aplicaveis": [
+      {
+        "adr": "DIR-ADR-008-01",
+        "aplicacao": "o nucleo nao muda; a fisica vem pronta do Worker da F1 em todos os candidatos."
+      },
+      {
+        "adr": "ADR-007",
+        "aplicacao": "o Bevy compila em target/lab-e2 na raiz, como na F3a."
+      },
+      {
+        "adr": "DIR-ADR-009-01 a 05",
+        "aplicacao": "a F4 cria a ADR-010 e o padrao de stack e atualiza o roteiro; README e fichas so mudam quando o produto web existir."
+      },
+      {
+        "adr": "Decisao sorteio oficial x sandbox",
+        "aplicacao": "semente 1, rpm padrao, sem variavel livre."
+      },
+      {
+        "adr": "Revisao 3 do E2",
+        "aplicacao": "o celular e criterio de comparacao; quem passa no M35 ganha peso decisivo."
+      },
+      {
+        "adr": "Decisoes do mantenedor de 13/12/2026",
+        "aplicacao": "no celular o padrao e o minimo; o normal sem efeitos que embacam; completo e o maximo de cada engine; painel de efeitos e teste nativo depois da F4."
+      },
+      {
+        "adr": "Decisao do Portao 1 da F4 (13/12/2026)",
+        "aplicacao": "?minimo do Bevy nos dois pacotes; WebGPU no M35 so para o Bevy, pela flag unsafely-treat-insecure-origin-as-secure."
+      },
+      {
+        "adr": "Mudanca de plano aprovada em 13/12/2026 (antes do veredito)",
+        "aplicacao": "o painel de efeitos entra na F4, no Babylon e no Three, porque o veredito de beleza ficou confundido: o completo do Three tem a neblina e o bloom que o mantenedor nao gosta, e o do Babylon nao tinha o melhor antisserrilhado. O mantenedor anotou que a dificuldade do Three ja conta pontos para o Babylon."
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        ".mentor-saidas/spikes/e2-plataforma-web/codigo/bevy/ (candidato da F3a: lib.rs, bola.rs, hdr.rs, construir.mjs com o alvo webgl2)",
+        ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/comum/minimo.js (regras e numeros do minimo, F3b e F3c)",
+        ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/comum/medidas.js, reprodutor.js e servir.mjs (roteiro e gravacao das medidas)",
+        "docs-mentor/rascunhos/analises/relatorios/ (relatorios da F1, F2, F3a, F3b e F3c)",
+        ".mentor/processos/padroes-de-stack.md e analise-de-impacto.md"
+      ],
+      "novos": [
+        {
+          "artefato": "bevy/src/minimo.rs",
+          "local": ".mentor-saidas/spikes/e2-plataforma-web/codigo/bevy/src/",
+          "motivo": "a logica dos grupos do minimo no Bevy, com os numeros vindos do minimo.js"
+        },
+        {
+          "artefato": "relatorio da F4, ADR-010 e padrao de stack da vencedora",
+          "local": "docs-mentor/",
+          "motivo": "previstos no plano do E2"
+        }
+      ]
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "plano da F4",
+          "origem": ".claude/skills"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "spike-e-investigacao",
+          "motivo": "roteiro de SPIKE",
+          "origem": ".mentor/skills"
+        },
+        {
+          "nome": "pesquisa-tecnica-de-jogos",
+          "motivo": "comparacao rastreavel e decisao fundamentada entre engines",
+          "origem": "docs-mentor/skills"
+        },
+        {
+          "nome": "port-oop-to-bevy-ecs",
+          "motivo": "o minimo no ECS do Bevy (sistemas e materiais)",
+          "origem": "docs-mentor/skills"
+        },
+        {
+          "nome": "observabilidade-logs",
+          "motivo": "medidas exportadas em JSON",
+          "origem": ".mentor/skills"
+        }
+      ],
+      "lacuna": "Padrao de stack da vencedora: criado nesta tarefa, pelo processos/padroes-de-stack.md."
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "P",
+        "complexidade": "Moderada",
+        "dimensao_dominante": "validacao discriminatoria",
+        "perfil_modelo": "geral",
+        "effort": "medio",
+        "justificativa": "Medidas e regras prontas; o que pesa e deixar a comparacao justa e a decisao defensavel."
+      },
+      "execucao": {
+        "tamanho": "M",
+        "complexidade": "Moderada",
+        "dimensao_dominante": "validacao discriminatoria",
+        "perfil_modelo": "geral",
+        "effort": "medio",
+        "justificativa": "Codigo pequeno no Bevy; o grosso e o relatorio, a ADR e o padrao, que dependem do veredito do mantenedor."
+      }
+    }
+  },
+  "gates": {
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor mediu no Galaxy M35 o ?minimo&sem_estudio do Bevy, com 3 rodadas no WebGL2 (8,6-8,7 FPS) e 3 no WebGPU (6 FPS), arquivos em saida/medidas. Julgou a beleza dos tres com o painel de efeitos (?painel): preferiu a limpeza do Babylon, apontou o metal espelhado pelo SSR, que era configuracao e foi corrigida, e escolheu o Babylon.js. Aprovou a ADR-010 e o padrao de stack babylonjs.md em 13/12/2026. O ?minimo do Bevy com a cena inteira ficou sem medida.",
+      "executado_em": "13/12/26 14:36",
+      "commit_execucao": "af27429e95f32c96e35f171e95c51251ab6e4810",
+      "arvore_hash": "fab4697a194cced704aa2534375d5151092fb347",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    },
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check --workspace && cargo check -p nucleo_bolas --target wasm32-unknown-unknown",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 5.29s\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.39s",
+      "executado_em": "13/12/26 14:36",
+      "commit_execucao": "af27429e95f32c96e35f171e95c51251ab6e4810",
+      "arvore_hash": "fab4697a194cced704aa2534375d5151092fb347",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-009-tipos-1797183388184.log",
+      "chave_cache": "da971f8d68461fe5253354d82b770e668d9402897e7fae00b2e758e91ef61b5c",
+      "digest_insumos": "fab4697a194cced704aa2534375d5151092fb347",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy --workspace -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.37s",
+      "executado_em": "13/12/26 14:36",
+      "commit_execucao": "af27429e95f32c96e35f171e95c51251ab6e4810",
+      "arvore_hash": "fab4697a194cced704aa2534375d5151092fb347",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-009-lint-1797183390096.log",
+      "chave_cache": "8688134b72b521794725a9a340d92a7b52329010b62d1f4788dd2917f9c77ad1",
+      "digest_insumos": "fab4697a194cced704aa2534375d5151092fb347",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test --workspace",
+      "codigo_saida": 0,
+      "saida": "running 117 tests\ntest ambiente::tests::gravidade_e_ar_umido_conferem_com_referencias_geodesicas ... ok\ntest ambiente::tests::fatores_cor_e_atrito_respeitam_limites_seguros ... ok\n... [291 linhas omitidas] ...\n    Finished `test` profile [optimized + debuginfo] target(s) in 1.76s\n     Running unittests src/lib.rs (target/debug/deps/nucleo_bolas-8de034932783a422)\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-1eb611a2da93fa47)",
+      "executado_em": "13/12/26 14:37",
+      "commit_execucao": "af27429e95f32c96e35f171e95c51251ab6e4810",
+      "arvore_hash": "fab4697a194cced704aa2534375d5151092fb347",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-009-testes-1797183457186.log",
+      "chave_cache": "0ba4891130c3cacb4793e042747921ec5190a5a75d64797899c6d03826085310",
+      "digest_insumos": "fab4697a194cced704aa2534375d5151092fb347",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build --workspace",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.30s",
+      "executado_em": "13/12/26 14:37",
+      "commit_execucao": "af27429e95f32c96e35f171e95c51251ab6e4810",
+      "arvore_hash": "fab4697a194cced704aa2534375d5151092fb347",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-009-build-1797183458963.log",
+      "chave_cache": "e152abbef539a3390382397ccdc55fc8e1eb6ce3db59f15a69d5f1da652f6e42",
+      "digest_insumos": "fab4697a194cced704aa2534375d5151092fb347",
+      "vermelho_dispensado": null
+    },
+    "determinismo": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "node ferramentas/determinismo/comparar_alvos.mjs",
+      "codigo_saida": 0,
+      "saida": "determinismo: digests no nativo...\ndeterminismo: compilando para wasm32-unknown-unknown...\ndeterminismo: 10 sorteios no wasm32, 6 por vez (cerca de 30 s cada)...\n... [11 linhas omitidas] ...\n9     Manaus      10       89991b8b6dcff6c6  89991b8b6dcff6c6  89991b8b6dcff6c6  ok\n\ndeterminismo: 10 casos iguais na referência, no nativo e no wasm32 [99 s]",
+      "executado_em": "13/12/26 14:39",
+      "commit_execucao": "af27429e95f32c96e35f171e95c51251ab6e4810",
+      "arvore_hash": "fab4697a194cced704aa2534375d5151092fb347",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-009-determinismo-1797183559570.log",
+      "chave_cache": "9020697334bfdd918a95c4fa49f01d56531252183a4f7e38151000fb365f8ec5",
+      "digest_insumos": "fab4697a194cced704aa2534375d5151092fb347",
+      "vermelho_dispensado": null
+    }
+  },
+  "achados": [
+    {
+      "origem": "TASK-SPIKE-008",
+      "em": "13/12/2026",
+      "texto": "Primeiro passo da F4 (decidido pelo mantenedor em 13/12/2026, no fechamento da F3c): ?minimo no Bevy web com as regras de web/comum/minimo.js, para medir os tres no M35 em condicao igual. A pagina do Bevy da F3a so foi medida no celular com a cena do contrato (0,4-0,9 FPS, primeiro quadro 10-19 s), antes de existir o perfil minimo. Compilar so o pacote WebGL2: o M35 por HTTP na rede local nao expoe navigator.gpu e roda sempre no WebGL2, e o minimo e o perfil do celular. Ressalva: no desktop o WebGPU foi mais rapido no Three (116/94/76 contra 88/70/70 FPS) e empatou no teto no Babylon; o WebGPU no celular nunca foi medido.",
+      "destino": "tarefa",
+      "ref": "TASK-SPIKE-009"
+    }
+  ],
+  "validacao": "aprovado",
+  "validado_em": "13/12/26 14:36",
+  "validacao_motivo": "Mantenedor mediu no Galaxy M35 o ?minimo&sem_estudio do Bevy, com 3 rodadas no WebGL2 (8,6-8,7 FPS) e 3 no WebGPU (6 FPS), arquivos em saida/medidas. Julgou a beleza dos tres com o painel de efeitos (?painel): preferiu a limpeza do Babylon, apontou o metal espelhado pelo SSR, que era configuracao e foi corrigida, e escolheu o Babylon.js. Aprovou a ADR-010 e o padrao de stack babylonjs.md em 13/12/2026. O ?minimo do Bevy com a cena inteira ficou sem medida.",
+  "tarefas_geradas": [
+    "TASK-RF-057"
+  ],
+  "adrs": [
+    "2026-12-13--ADR-010--plataforma-web-babylonjs"
+  ],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-13--14h46--TASK-SPIKE-009--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "13/12/26 14:36",
+    "commit_base": "af27429e95f32c96e35f171e95c51251ab6e4810",
+    "digest_do_codigo": "6df1d5e5ce9adb196b2bc43059fc068a3ad5ad27df6b1e88d5bd78b29e12a3f9",
+    "duracao_ms": 223,
+    "linhas_adicionadas": 805,
+    "arquivos": [
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/bevy/construir.mjs",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/bevy/src/lib.rs",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/bevy/src/minimo.rs",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/babylon/principal.js",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/bevy/principal.js",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/comum/painel.js",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/three/principal.js"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:spike-e-investigacao",
+      "habilidade:pesquisa-tecnica-de-jogos",
+      "habilidade:port-oop-to-bevy-ecs",
+      "habilidade:observabilidade-logs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Os 7 arquivos do laboratório alterados desde af27429: o mínimo do Bevy (minimo.rs, lib.rs, construir.mjs, web/bevy/principal.js), o painel comum (web/comum/painel.js) e as páginas do Babylon e do Three com ?painel. Não conferido: não há lint declarado para a revisão de task; o painel foi conferido só no Chrome do desktop.",
+    "achados": [
+      {
+        "nivel": "recomendacao",
+        "arquivo": ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/comum/painel.js",
+        "linha": 49,
+        "problema": "lerEstado aceitava qualquer valor do endereço: #efeitos=escala:abc virava NaN na escala do renderizador, e aa:smaa aberto no Babylon (que não tem SMAA) ficava sem antisserrilhado e com o seletor vazio.",
+        "sugestao": "Validar escala e aa contra OPCOES, cair no MSAA quando a engine não tem a opção e criar o painel antes de montar o pós.",
+        "destino": "corrigir",
+        "motivo": "Corrigido nesta tarefa e conferido no Chrome com os dois endereços."
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/babylon/principal.js",
+        "linha": 296,
+        "problema": "O teto de luzes por material usa 'blocos - 4', que repete uma constante interna do Babylon 9.39 (_NonLightVertexUniformBufferCount). Se ela mudar numa versão nova, o teto fica errado e as luzes voltam a ser cortadas em silêncio.",
+        "sugestao": "No produto, ler o aviso do Babylon ou medir o limite ao subir de versão.",
+        "destino": "descartar",
+        "motivo": "Código de laboratório com versão travada. O padrão babylonjs.md registra a regra e o gatilho 'Revisar quando uma versão nova mudar o limite de luzes do WebGPU'."
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/three/principal.js",
+        "linha": 420,
+        "problema": "aplicarLuzes marca needsUpdate em todos os materiais a cada troca de luz, inclusive no IBL e no neon, que não pedem recompilação. Isso causa uma travada de compilação desnecessária a cada clique.",
+        "sugestao": "Recompilar só quando muda o conjunto de luzes visíveis ou a sombra.",
+        "destino": "descartar",
+        "motivo": "O Three perdeu na ADR-010, e a página dele fica como registro do laboratório."
+      }
+    ]
+  },
+  "produto_tocado_motivo": "As copias da habilidade consistencia-do-projeto (.agents e .claude) sao regeneradas pelo mentor gerar a partir das ADRs; a ADR-010 desta tarefa mudou as diretrizes. [arquivos: .agents/skills/.mentor-skills.json, .agents/skills/consistencia-do-projeto/SKILL.md, .claude/skills/.mentor-skills.json, .claude/skills/consistencia-do-projeto/SKILL.md]",
+  "memoria_operacional": {
+    "resultado": "E2 decidido: Babylon.js e a plataforma web do E6 e do E7 (ADR-010, aceita em 13/12/2026). O Bevy web nao passa no M35 nem no perfil minimo (8,6 FPS no WebGL2, 6 no WebGPU). O Babylon (54-58 FPS) e o Three (59-60) passam no minimo; o desempate foi o veredito de beleza com o painel de efeitos (?painel).",
+    "aprendizados": [
+      "Babylon 9.39 no WebGPU: no maximo 8 luzes por material (um bloco de uniformes por luz, limite de 12 por estagio); acima disso ignora as ultimas da lista.",
+      "Babylon: SSAO2, SSR e TAA juntos passam dos 32 bytes por amostra do pre-passe; precisa de setMaximumLimits no WebGPUEngine.",
+      "Babylon SSR: os padroes supoem imagem em gama e sem borrao pela rugosidade, e o metal vira espelho. Usar entrada e saida lineares, blurDispersionStrength acima de 0 e useFresnel. Com attenuateBackfaceReflection, o WGSL nao compila.",
+      "Three r187: chromaticAberration quebra com o centro nulo (passar vec2(0.5, 0.5)); o SSRNode pede a normal de vista crua numa saida MRT de meia precisao.",
+      "O painel de efeitos custou cerca de 200 linhas no Babylon e 220 no Three: esforco parecido nas duas."
+    ],
+    "limites_conhecidos": [
+      "Um aparelho de cada lado (o M35 e o desktop do mantenedor).",
+      "Sem WebGPU no celular para o Babylon e o Three.",
+      "O ?minimo do Bevy com a cena inteira nao foi medido.",
+      "O painel so foi conferido no Chrome do desktop.",
+      "Pelo WebGPU, o Babylon perde as luzes pontuais de banho e o neon quando as luzes de show estao ligadas."
+    ]
+  }
+}

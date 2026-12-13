@@ -90,7 +90,7 @@ for (const caminho of caminhos) {
     'candidato_bevy_bg.wasm': medir(readFileSync(wasm)),
     'candidato_bevy.js': medir(readFileSync(join(pkg, 'candidato_bevy.js'))),
   };
-  for (const a of ['bevy/principal.js', 'comum/reprodutor.js', 'comum/medidas.js', 'fisica.worker.js', 'fisica_web.wasm']) codigo[a] = medir(readFileSync(join(WEB, a)));
+  for (const a of ['bevy/principal.js', 'comum/reprodutor.js', 'comum/medidas.js', 'comum/minimo.js', 'fisica.worker.js', 'fisica_web.wasm']) codigo[a] = medir(readFileSync(join(WEB, a)));
   const soma = (o) => +Object.values(o).reduce((s, m) => s + m.brotli_kib, 0).toFixed(1);
   const relatorio = {
     candidato: 'bevy',

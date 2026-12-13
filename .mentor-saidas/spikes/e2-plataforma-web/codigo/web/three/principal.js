@@ -15,6 +15,10 @@
 //   ?cores_metal=0 com ?minimo, diagnóstico: sem as cores fixas dos metais e sem o preenchimento extra
 //   ?completo      a versão mais bonita do Three.js: o máximo que ele tem (decisão do Portão 1 da F3c),
 //                  mesmo que difira das outras engines. Medidas com ele são informativas
+//   ?painel        F4 (TASK-SPIKE-009): painel de efeitos (web/comum/painel.js) para ligar e desligar cada
+//                  efeito sem recarregar, com o FPS ao vivo. Parte do normal ou, com ?completo, do completo;
+//                  cria também as luzes de show (escondidas) e a caixa da neblina, e monta o pós pela
+//                  função montarPosPainel
 //
 // O normal (sem parâmetro) é o meio-termo igual nas engines: a cena do contrato com as luzes
 // essenciais e de área, o reflexo do .hdr, a sombra do key, bloom, ACES e MSAA 4×.
@@ -30,7 +34,7 @@
 // do Three são as do contrato: candela no spot e no ponto, nits na luz de área, lux na direcional.
 
 import * as THREE from 'three/webgpu';
-import { pass, mrt, output, normalView, builtinAOContext, renderOutput, saturation, screenUV, vec4, float, uniform, interleavedGradientNoise, screenCoordinate } from 'three/tsl';
+import { pass, mrt, output, normalView, builtinAOContext, renderOutput, saturation, screenUV, vec2, vec4, float, uniform, interleavedGradientNoise, screenCoordinate, metalness, roughness, velocity, blendColor } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { RectAreaLightTexturesLib } from 'three/addons/lights/RectAreaLightTexturesLib.js';
@@ -43,6 +47,7 @@ import { Medidas } from '../comum/medidas.js';
 import { papelDaMalha, poseDasPecas, NOS_ANIMADOS, QUADRO_BOLAS, BOLAS } from '../comum/cena.js';
 import { BRILHO_MINIMO, LED_MINIMO, CORES_MINIMO, ganhoAmbienteMinimo, ehLed, grupoMinimo, escalaMetalOutro, srgbParaLinear, opacidadeMinimo } from '../comum/minimo.js';
 import { prepararBolas, criarBolas, montarOraculo } from './bola.js';
+import { PainelEfeitos, lerEstado } from '../comum/painel.js';
 
 const CAMERAS = ['plano_aberto', 'close_catraca', 'frontal'];
 const TROCA_CAMERA_S = 10;
@@ -63,8 +68,12 @@ const minimo = p.has('minimo') && !oraculo;
 const brilho = Number(p.get('brilho')) > 0 ? Number(p.get('brilho')) : BRILHO_MINIMO;
 const coresMetal = !(minimo && p.get('cores_metal') === '0');
 const completo = p.has('completo') && !oraculo && !minimo;
+const comPainel = p.has('painel') && !oraculo && !minimo;
+// O que o completo liga por cima do normal (o mesmo do caminho sem painel, abaixo).
+const PERFIL_COMPLETO = { luzes_show: true, neblina: true, ssao: true, nitidez: true, vinheta: true, saturacao: true, deband: true };
+const efeitos = comPainel ? lerEstado(completo ? PERFIL_COMPLETO : {}) : null;
 // Rótulo da variante: vai na medida e no nome do arquivo.
-const variante = [completo && 'completo', minimo && 'minimo', semEstudio && 'sem-estudio', escala && `escala-${escala}`, minimo && p.has('brilho') && `brilho-${brilho}`, !coresMetal && 'sem-cores-metal'].filter(Boolean).join('-');
+const variante = [completo && 'completo', minimo && 'minimo', semEstudio && 'sem-estudio', escala && `escala-${escala}`, minimo && p.has('brilho') && `brilho-${brilho}`, !coresMetal && 'sem-cores-metal', comPainel && 'painel'].filter(Boolean).join('-');
 const $ = (id) => document.getElementById(id);
 
 const escolha = await escolherCaminho({ forcarWebgl2: p.has('webgl2') });
@@ -94,7 +103,7 @@ if (caminho === 'webgpu' && !webgpu) {
   medidas.caminho = caminho;
   escolha.motivo = 'o WebGPURenderer caiu no backend WebGL2 ao iniciar';
 }
-const razaoDePixel = () => devicePixelRatio * (escala ?? 1);
+const razaoDePixel = () => devicePixelRatio * (escala ?? 1) * (efeitos?.escala ?? 1);
 // Declarada antes do ouvinte de resize: no Android a barra de endereço some durante o carregamento e
 // dispara resize antes de a cena existir.
 let camera;
@@ -117,7 +126,7 @@ THREE.RectAreaLightNode.setLTC(RectAreaLightTexturesLib.init());
 
 $('caminho').textContent = caminho + (oraculo ? ' · oráculo' : '') + (variante ? ` · ${variante}` : '');
 // Rótulo fixo para as capturas de comparação (fica visível com o painel escondido).
-$('rotulo').textContent = `Three.js r${THREE.REVISION} · ${caminho === 'webgpu' ? 'WebGPU' : 'WebGL2'} · ${completo ? 'completo' : minimo ? 'mínimo' : 'enxuto'}${semEstudio ? ' · sem estúdio' : ''}${escala ? ` · escala ${escala}` : ''}${minimo && p.has('brilho') ? ` · brilho ${brilho}` : ''}${coresMetal ? '' : ' · sem cores de metal'}`;
+$('rotulo').textContent = `Three.js r${THREE.REVISION} · ${caminho === 'webgpu' ? 'WebGPU' : 'WebGL2'} · ${completo ? 'completo' : minimo ? 'mínimo' : 'enxuto'}${semEstudio ? ' · sem estúdio' : ''}${escala ? ` · escala ${escala}` : ''}${minimo && p.has('brilho') ? ` · brilho ${brilho}` : ''}${coresMetal ? '' : ' · sem cores de metal'}${comPainel ? ' · painel' : ''}`;
 if (oraculo) $('rotulo').hidden = true;
 $('rodada').textContent = `${rodada}/${auto ? rodadas : '-'}`;
 medidas.marcar('engine_pronta');
@@ -135,6 +144,18 @@ const originais = {};
 let cameraAtual = Number(p.get('camera') ?? 0);
 let pos = null;
 const luzesDeShow = [];
+// Para o painel: as luzes de área, a do neon, os materiais do neon, a neblina e o pós montado.
+const luzesArea = [];
+let luzNeon = null;
+const materiaisNeon = new Map();
+let ambienteIbl = 0;
+let modulosPainel = null;
+let caixaNeblina = null;
+let efeitosMontados = [];
+let painelEfeitos = null;
+const focoDof = uniform(3);
+// Camada só da caixa da neblina e dos spots de show que fazem os feixes.
+const CAMADA_VOLUME = 10;
 
 if (oraculo) {
   camera = montarOraculo({ cena, ...recursosBola, raio: bolaJson.raio_m });
@@ -170,6 +191,7 @@ async function montarCena(fator) {
     const def = papel ? c.tema.materiais[papel] : null;
     if (def) malha.material = aplicarMaterial(malha.material, def);
     materiaisPorNome.set(malha.material.name, malha.material);
+    if (papel?.startsWith('neon_globo')) materiaisNeon.set(malha.material, malha.material.emissive.clone());
   }
   if (minimo) for (const malha of malhas) malha.material = materialMinimo(malha, papelDaMalha(c, malha.name, malha.parent?.name));
   for (const malha of malhas) {
@@ -199,7 +221,7 @@ async function montarCena(fator) {
   // Luzes do cena.json: as essenciais e as de área no normal; no completo, também as de show (o máximo
   // do Three). Intensidades pré-expostas.
   for (const luz of minimo ? [] : c.luzes) {
-    if (luz.papel === 'show' && !completo) continue;
+    if (luz.papel === 'show' && !completo && !comPainel) continue;
     const cor = new THREE.Color().fromArray(luz.cor.linear);
     const posicao = new THREE.Vector3().fromArray(luz.posicao);
     let l;
@@ -230,6 +252,8 @@ async function montarCena(fator) {
       l.shadow.camera.far = luz.alcance_m ?? 20;
     }
     if (luz.papel === 'show') luzesDeShow.push(l);
+    if (luz.nome === 'neon_globo') luzNeon = l;
+    else if (luz.papel === 'area') luzesArea.push(l);
     cena.add(l);
   }
 
@@ -239,6 +263,7 @@ async function montarCena(fator) {
     hdr.mapping = THREE.EquirectangularReflectionMapping;
     cena.environment = hdr;
     cena.environmentIntensity = c.ambiente.intensidade * fator;
+    ambienteIbl = cena.environmentIntensity;
   }
 
   // Câmera: as 3 do cena.json, trocadas pela posição e pelo alvo.
@@ -256,6 +281,10 @@ async function montarCena(fator) {
 
   // Pós do normal: HDR, MSAA 4× no passe da cena, bloom do pós essencial, ACES e sRGB na saída.
   const b = c.pos.essencial.bloom;
+  if (comPainel) {
+    await montarPainel();
+    return;
+  }
   const passe = pass(cena, camera, { samples: 4 });
   pos = new THREE.RenderPipeline(renderer);
   if (!completo) {
@@ -283,7 +312,6 @@ async function montarCena(fator) {
   // caixa com VolumeNodeMaterial, iluminada só pelas luzes de show (camada própria), desenhada num passe
   // a meia resolução, borrada e somada à imagem HDR. A profundidade da cena corta os raios.
   const nb = c.neblina;
-  const CAMADA_VOLUME = 10;
   const volume = new THREE.VolumeNodeMaterial({ steps: 16 });
   volume.offsetNode = interleavedGradientNoise(screenCoordinate.xy);
   // Densidade × espalhamento × intensidade da luz do app, sobre o 0,01 interno do Three e a fase
@@ -321,6 +349,140 @@ async function montarCena(fator) {
   ldr = sharpen(ldr, uniform(0.6));
   const ruido = interleavedGradientNoise(screenCoordinate.xy).sub(0.5).div(255);
   pos.outputNode = vec4(ldr.rgb.add(ruido), 1);
+}
+
+/**
+ * Painel de efeitos (?painel): baixa os módulos de todos os efeitos, cria a caixa da neblina, liga as
+ * luzes e monta o pós pelo estado. As luzes trocam na hora (a troca de luzes ou de sombra recompila os
+ * materiais); o pós por nós é remontado inteiro a cada troca.
+ */
+async function montarPainel() {
+  const nomes = ['GTAONode', 'SharpenNode', 'GaussianBlurNode', 'SSRNode', 'TRAANode', 'FXAANode', 'SMAANode', 'DepthOfFieldNode', 'ChromaticAberrationNode', 'MotionBlur'];
+  const mods = await Promise.all([
+    import('three/addons/tsl/display/GTAONode.js'),
+    import('three/addons/tsl/display/SharpenNode.js'),
+    import('three/addons/tsl/display/GaussianBlurNode.js'),
+    import('three/addons/tsl/display/SSRNode.js'),
+    import('three/addons/tsl/display/TRAANode.js'),
+    import('three/addons/tsl/display/FXAANode.js'),
+    import('three/addons/tsl/display/SMAANode.js'),
+    import('three/addons/tsl/display/DepthOfFieldNode.js'),
+    import('three/addons/tsl/display/ChromaticAberrationNode.js'),
+    import('three/addons/tsl/display/MotionBlur.js'),
+  ]);
+  modulosPainel = Object.fromEntries(nomes.map((n, i) => [n, mods[i]]));
+
+  // Neblina: a mesma caixa do completo (ver montarCena), criada sempre e escondida pela chave.
+  const nb = cenaJson.neblina;
+  const volume = new THREE.VolumeNodeMaterial({ steps: 16 });
+  volume.offsetNode = interleavedGradientNoise(screenCoordinate.xy);
+  const GANHO_NEBLINA = 15;
+  const espalhamento = uniform(new THREE.Color().fromArray(nb.cor.linear).multiplyScalar((GANHO_NEBLINA * nb.densidade * nb.espalhamento * nb.intensidade_luz * 100) / (4 * Math.PI)));
+  volume.scatteringNode = () => espalhamento;
+  caixaNeblina = new THREE.Mesh(new THREE.BoxGeometry(...nb.caixa.tamanho), volume);
+  caixaNeblina.position.fromArray(nb.caixa.centro);
+  caixaNeblina.receiveShadow = true;
+  caixaNeblina.layers.set(CAMADA_VOLUME);
+  caixaNeblina.name = 'neblina';
+  cena.add(caixaNeblina);
+  for (const l of luzesDeShow) if (l.isSpotLight) l.layers.enable(CAMADA_VOLUME);
+
+  pos = new THREE.RenderPipeline(renderer);
+  painelEfeitos = new PainelEfeitos({
+    engine: `Three.js r${THREE.REVISION}`,
+    estado: efeitos,
+    opcoesAA: ['nenhum', 'msaa', 'msaa_fxaa', 'smaa', 'taa'],
+    indisponivel: { sombras_contato: 'o Three não tem sombras de contato prontas' },
+    aoMudar: (id, _valor, e) => {
+      if (['luzes_area', 'luzes_show', 'sombras', 'neon', 'ibl'].includes(id)) aplicarLuzes(e);
+      else if (id === 'escala') redimensionar();
+      else montarPosPainel(e);
+    },
+  });
+  // Depois do painel: ele corrige o estado lido do endereço (antisserrilhado que a engine não tem).
+  aplicarLuzes(efeitos);
+  montarPosPainel(efeitos);
+}
+
+function aplicarLuzes(e) {
+  for (const l of luzesArea) l.visible = e.luzes_area;
+  for (const l of luzesDeShow) l.visible = e.luzes_show;
+  // A pontual do neon é uma luz de show do app: acende com o neon e com as luzes de show.
+  if (luzNeon) luzNeon.visible = e.neon && e.luzes_show;
+  for (const [m, cor] of materiaisNeon) m.emissive.copy(e.neon ? cor : new THREE.Color(0, 0, 0));
+  renderer.shadowMap.enabled = e.sombras;
+  cena.traverse((o) => {
+    if (o.isMesh && o.material) o.material.needsUpdate = true;
+  });
+  cena.environmentIntensity = e.ibl ? ambienteIbl : 0;
+}
+
+/**
+ * Monta o pós do estado. Ordem: passe da cena (com MSAA, ou com as saídas extras que o SSR, o TAA e o
+ * desfoque pedem) → SSAO na luz indireta → SSR → feixes da neblina → TAA → desfoque de movimento →
+ * profundidade de campo → bloom → ACES e sRGB → saturação, vinheta, aberração, FXAA ou SMAA, nitidez,
+ * deband.
+ */
+function montarPosPainel(e) {
+  const M = modulosPainel;
+  for (const n of efeitosMontados) n.dispose?.();
+  efeitosMontados = [];
+  const guardar = (n) => (efeitosMontados.push(n), n);
+  const b = cenaJson.pos.essencial.bloom;
+  const usaVelocidade = e.aa === 'taa' || e.movimento;
+  const amostras = e.aa === 'msaa' || e.aa === 'msaa_fxaa' ? 4 : 0;
+  const passe = guardar(pass(cena, camera, { samples: amostras }));
+  const saidas = { output };
+  if (e.ssr) {
+    // O SSR lê a normal de vista crua (amostra e normaliza): o alvo do passe já é de meia precisão.
+    saidas.normal = normalView;
+    saidas.metalrough = vec2(metalness, roughness);
+  }
+  if (usaVelocidade) saidas.velocity = velocity;
+  if (Object.keys(saidas).length > 1) passe.setMRT(mrt(saidas));
+  if (e.ssao) {
+    const prePasse = guardar(pass(cena, camera));
+    prePasse.setMRT(mrt({ output: normalView }));
+    const oclusao = guardar(M.GTAONode.ao(prePasse.getTextureNode('depth'), prePasse.getTextureNode(), camera));
+    oclusao.resolutionScale = 0.5;
+    oclusao.radius.value = 0.25;
+    passe.contextNode = builtinAOContext(oclusao.getTextureNode().sample(screenUV).r);
+  }
+  let hdr = passe.getTextureNode('output');
+  if (e.ssr) {
+    const mr = passe.getTextureNode('metalrough');
+    const reflexo = guardar(M.SSRNode.ssr(hdr, passe.getTextureNode('depth'), passe.getTextureNode('normal'), { metalnessNode: mr.r, roughnessNode: mr.g, camera }));
+    hdr = blendColor(hdr, reflexo);
+  }
+  caixaNeblina.visible = e.neblina;
+  if (e.neblina) {
+    caixaNeblina.material.depthNode = passe.getTextureNode('depth').sample(screenUV).r;
+    caixaNeblina.material.needsUpdate = true;
+    const camadas = new THREE.Layers();
+    camadas.set(CAMADA_VOLUME);
+    const passeVolume = guardar(pass(cena, camera, { depthBuffer: false }));
+    passeVolume.setLayers(camadas);
+    passeVolume.setResolutionScale(0.5);
+    hdr = hdr.add(guardar(M.GaussianBlurNode.gaussianBlur(passeVolume.getTextureNode(), 1, 1)));
+  }
+  if (e.aa === 'taa') hdr = guardar(M.TRAANode.traa(hdr, passe.getTextureNode('depth'), passe.getTextureNode('velocity'), camera));
+  if (e.movimento) hdr = M.MotionBlur.motionBlur(hdr, passe.getTextureNode('velocity'));
+  if (e.dof) hdr = guardar(M.DepthOfFieldNode.dof(hdr, passe.getViewZNode(), focoDof, 1.5, 1));
+  if (e.bloom) hdr = hdr.add(guardar(bloom(hdr, b.intensidade, 0.5, b.limiar)));
+  pos.outputColorTransform = false;
+  let ldr = renderOutput(hdr);
+  if (e.saturacao) ldr = saturation(ldr, float(cenaJson.pos.efeitos.saturacao ?? 1.08));
+  if (e.vinheta) {
+    const vinheta = float(1).sub(screenUV.sub(0.5).length().mul(1.25).pow(2.5).mul(0.34)).clamp(0, 1);
+    ldr = vec4(ldr.rgb.mul(vinheta), ldr.a);
+  }
+  if (e.aberracao) ldr = guardar(M.ChromaticAberrationNode.chromaticAberration(ldr, 1.0, vec2(0.5, 0.5)));
+  if (e.aa === 'msaa_fxaa') ldr = guardar(M.FXAANode.fxaa(ldr));
+  if (e.aa === 'smaa') ldr = guardar(M.SMAANode.smaa(ldr));
+  if (e.nitidez) ldr = guardar(M.SharpenNode.sharpen(ldr, uniform(0.6)));
+  if (e.deband) ldr = vec4(ldr.rgb.add(interleavedGradientNoise(screenCoordinate.xy).sub(0.5).div(255)), 1);
+  pos.outputNode = vec4(ldr.rgb, 1);
+  pos.needsUpdate = true;
 }
 
 /** Cores e parâmetros de um papel do tema (cena.json → tema.materiais), como aplicar_material da F3a. */
@@ -430,6 +592,8 @@ function definirCamera(i) {
   camera.fov = cam.fov_vertical_graus;
   camera.updateProjectionMatrix();
   cameraAtual = i;
+  // Profundidade de campo do painel: foco no alvo da câmera.
+  focoDof.value = camera.position.distanceTo(new THREE.Vector3().fromArray(cam.alvo));
 }
 
 function aplicarQuadro(q) {
@@ -509,6 +673,7 @@ if (rep) {
 renderer.setAnimationLoop(() => {
   const agora = performance.now();
   medidas.quadro(agora);
+  if (pronto) painelEfeitos?.quadro(agora);
   if (tocando && !terminado) {
     aplicarQuadro(rep.quadroEm(agora));
     if (medindo) {

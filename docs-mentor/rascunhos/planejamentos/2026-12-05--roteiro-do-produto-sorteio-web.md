@@ -60,7 +60,7 @@ O jogo só é lançado com o módulo de estudo e as simulações em massa pronto
 | **E3** | Modos de sorteio | modos inspirados nos reais (loterias federais do Brasil, EuroMillions, Shuangseqiu) e modo livre; regras em dados; três tipos de regra: k de N num globo, regras diferentes por globo, globos de dígitos; 100 bolas num globo e mais de 6 globos | E1 |
 | **E4** | Simulações em massa configuráveis | lotes de sorteios sem tela, tabelas de resultados, testes estatísticos (qui-quadrado da frequência por bola), medição do custo de CPU por sorteio antes de prometer volumes | E1, E3 |
 | **E5** | Análise de históricos reais | importação dos resultados oficiais, estratégias e padrões com filtros que se combinam, geração de palpites e estudos; usa as simulações do E4 como régua para mostrar, com números, o que um padrão prevê ou não | E3, E4 |
-| **E6** | Produto web | o jogo na engine escolhida no E2, interface do sandbox (modos e modo livre), páginas do módulo de estudo com gráficos em HTML/CSS (indexáveis) | E2, E3; mostra E4 e E5 |
+| **E6** | Produto web | o jogo no Babylon.js (escolhido no E2, ADR-010), interface do sandbox (modos e modo livre), páginas do módulo de estudo com gráficos em HTML/CSS (indexáveis) | E2, E3; mostra E4 e E5 |
 | **E7** | Estúdio em primeira pessoa | andar pelo estúdio, pegar bolas de demonstração e arremessá-las; a física da bola livre contra o estúdio entra no núcleo e pode ser testada antes | E1, E6 |
 | **E8** | Contas, quadro de honra e histórico | login (Google, Discord ou Twitch), apelidos com regras, perfil, registro histórico com dados mínimos | E6 |
 | **E9** | Sorteio oficial | intervalo entre sorteios (a decidir; a proposta é diário em horário fixo, com edições especiais), compromisso no servidor, palpites com limites, pontuação por temporada | E1, E8 |
@@ -105,3 +105,8 @@ Roteiro em aberto. Cada épico vira planejamento próprio em `docs-mentor/rascun
 
 - **E1** planejado em `docs-mentor/rascunhos/planejamentos/2026-12-06--e1-nucleo-independente.md` (06/12/2026) e aprovado no mesmo dia. Concluído em 10/12/2026 (TASK-REF-002 a TASK-TEST-002) e revisado na RG-002.
 - **E2** planejado em `docs-mentor/rascunhos/planejamentos/2026-12-12--e2-teste-da-plataforma-web.md` (12/12/2026) e aprovado no mesmo dia, com **Three.js no lugar do PlayCanvas**. É o épico TASK-SPIKE-003, com as fatias TASK-SPIKE-004 a 009.
+  - **Resultado (13/12/2026, F4 · TASK-SPIKE-009):** a plataforma web é o **Babylon.js** (ADR-010, `docs-mentor/decisoes/2026-12-13--ADR-010--plataforma-web-babylonjs.md`, aprovada em 13/12/2026).
+  - **Babylon e Three:** os dois passam no celular. O Babylon ganhou pela beleza e pelo desktop estável.
+  - **Bevy web:** não passa no celular.
+  - **O que isso muda no E6 e no E7:** os dois são escritos em JavaScript com o Babylon, sobre os contratos do E2 (cena, quadro da física e bola por shader). O E6 começa com o painel de efeitos da reserva.
+  - **Nativo:** Godot, Unity e Unreal no desktop e no Android viram um épico próprio, ainda em rascunho (`docs-mentor/rascunhos/planejamentos/2026-12-13--teste-de-engines-nativas.md`).

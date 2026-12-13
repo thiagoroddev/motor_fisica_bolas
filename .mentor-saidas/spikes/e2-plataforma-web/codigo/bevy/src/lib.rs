@@ -14,6 +14,7 @@
 
 mod bola;
 mod hdr;
+mod minimo;
 
 use std::sync::{
     Mutex,
@@ -83,6 +84,10 @@ struct Opcoes {
     oraculo: bool,
     /// Diagnóstico do celular: não carrega o `estudio.glb`; ficam o globo, a mesa e as luzes.
     sem_estudio: bool,
+    /// Perfil mínimo, o padrão do celular (F4): só a geometria, os materiais e a luz base, com as regras
+    /// e os números de `web/comum/minimo.js` (ver `minimo.rs`).
+    minimo: bool,
+    numeros_minimo: minimo::NumerosMinimo,
 }
 
 #[derive(Resource)]
@@ -199,8 +204,30 @@ fn montar(
     ambiente.color = Color::srgb(0.55, 0.70, 0.95);
     ambiente.brightness = 14.0;
 
-    let show = config.0.show;
-    for luz in c["luzes"].as_array().into_iter().flatten() {
+    // Mínimo: a luz base é a ambiente vezes o ganho do minimo.js mais uma direcional na direção do key,
+    // sem sombra, com a iluminância que o key entrega no centro do globo vezes o brilho. Nenhuma luz do
+    // cena.json, nenhum IBL.
+    let minimo = config.0.minimo;
+    let n = config.0.numeros_minimo;
+    if minimo {
+        ambiente.brightness = 14.0 * n.ganho_ambiente;
+        if let Some(key) = c["luzes"].as_array().into_iter().flatten().find(|l| l["nome"] == "key") {
+            let direcao = vec3_de(&key["direcao"]).normalize_or(Vec3::NEG_Y);
+            let cima = if direcao.y.abs() > 0.99 { Vec3::Z } else { Vec3::Y };
+            commands.spawn((
+                DirectionalLight {
+                    color: cor_linear(&key["cor"]["linear"]),
+                    illuminance: num(&key["intensidade"]["candela"]) / vec3_de(&key["posicao"]).length_squared() * n.brilho,
+                    shadow_maps_enabled: false,
+                    ..default()
+                },
+                Transform::default().looking_to(direcao, cima),
+            ));
+        }
+    }
+
+    let show = config.0.show && !minimo;
+    for luz in c["luzes"].as_array().into_iter().flatten().filter(|_| !minimo) {
         let papel = luz["papel"].as_str().unwrap_or_default();
         if papel == "show" && !show {
             continue;
@@ -287,21 +314,29 @@ fn montar(
             ..default()
         }),
         transform_de(cam),
-        Hdr,
         Tonemapping::AcesFitted,
-        Bloom {
-            intensity: num(&b["intensidade"]),
-            low_frequency_boost: num(&b["reforco_baixa_frequencia"]),
-            prefilter: BloomPrefilter { threshold: num(&b["limiar"]), threshold_softness: num(&b["suavidade_do_limiar"]) },
-            ..default()
-        },
         Msaa::Sample4,
         CameraPrincipal,
     ));
+    // Mínimo: sem passe HDR nem bloom. Sem o Hdr, o Bevy aplica o ACES no próprio shader dos materiais e
+    // desenha direto na tela, como o mínimo do Babylon e do Three.
+    if !minimo {
+        camera.insert((
+            Hdr,
+            Bloom {
+                intensity: num(&b["intensidade"]),
+                low_frequency_boost: num(&b["reforco_baixa_frequencia"]),
+                prefilter: BloomPrefilter { threshold: num(&b["limiar"]), threshold_softness: num(&b["suavidade_do_limiar"]) },
+                ..default()
+            },
+        ));
+    }
 
     let (w, h, pixels) = ibl.0.take().expect("ibl");
     let intensidade = num(&c["ambiente"]["intensidade"]);
-    if cfg!(feature = "webgl2") {
+    if minimo {
+        // Sem IBL e sem a média do .hdr: a ambiente acima faz o preenchimento.
+    } else if cfg!(feature = "webgl2") {
         // Sem compute shader, o Bevy não gera o mapa de ambiente: o recuo soma a média do .hdr à luz
         // ambiente constante.
         let m = hdr::media(w, h, &pixels);
@@ -406,14 +441,27 @@ struct Prontidao {
 fn aplicar_tema(
     mut commands: Commands,
     cena: Res<Cena>,
+    config: Res<Config>,
     mut materiais: ResMut<Assets<StandardMaterial>>,
-    malhas: Query<(Entity, Option<&Name>, Option<&ChildOf>, &MeshMaterial3d<StandardMaterial>), Added<MeshMaterial3d<StandardMaterial>>>,
+    malhas: Query<(Entity, Option<&Name>, Option<&ChildOf>, &MeshMaterial3d<StandardMaterial>, Option<&bevy::gltf::GltfMaterialName>), Added<MeshMaterial3d<StandardMaterial>>>,
     nomes: Query<&Name>,
     mut prontidao: ResMut<Prontidao>,
+    mut estado_minimo: Local<minimo::EstadoMinimo>,
 ) {
     let tema = &cena.0["tema"];
     let regras = tema["regras"].as_array().map(Vec::as_slice).unwrap_or_default();
-    for (ent, nome, pai, mat) in &malhas {
+    let minimo = config.0.minimo;
+    // A cor do suporte ("estrutura") é a do aro da boca no mínimo: anotada antes de o lote mudar.
+    if minimo {
+        for (_, _, _, mat, nome_material) in &malhas {
+            estado_minimo.anotar_estrutura(&materiais, &mat.0, nome_material.map_or("", |n| n.0.as_str()));
+        }
+    }
+    for (ent, nome, pai, mat, nome_material) in &malhas {
+        // Uma cópia do mínimo já tem tudo: o tema não passa de novo por ela.
+        if minimo && estado_minimo.eh_copia(&mat.0) {
+            continue;
+        }
         let papel = nome
             .and_then(|n| papel_do_nome(regras, n.as_str()))
             .or_else(|| pai.and_then(|p| nomes.get(p.parent()).ok()).and_then(|n| papel_do_nome(regras, n.as_str())));
@@ -428,6 +476,17 @@ fn aplicar_tema(
             && let Some(mut m) = materiais.get_mut(&mat.0)
         {
             aplicar_material(&mut *m, &tema["materiais"][p]);
+        }
+        if minimo {
+            // Os nomes da peça: o do nó (pai da primitiva, o nome que o Three e o Babylon usam) e o da
+            // primitiva.
+            let nome_pai = pai.and_then(|p| nomes.get(p.parent()).ok()).map(Name::as_str);
+            let nomes_malha: Vec<&str> = nome_pai.into_iter().chain(nome.map(Name::as_str)).collect();
+            let def = papel.map_or(&Value::Null, |p| &tema["materiais"][p]);
+            let nome_material = nome_material.map_or("", |n| n.0.as_str());
+            if let Some(copia) = estado_minimo.aplicar(&mut materiais, &mat.0, def, &nomes_malha, nome_material, &config.0.numeros_minimo) {
+                commands.entity(ent).insert(MeshMaterial3d(copia));
+            }
         }
     }
 }

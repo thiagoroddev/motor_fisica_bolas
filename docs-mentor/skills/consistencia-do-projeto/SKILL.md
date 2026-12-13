@@ -71,6 +71,17 @@ Em caso de dúvida ou necessidade de aprofundamento de contexto e alternativas c
 - **Alcance**: `docs/DOC IMPLEMENTADO - SINTEZE`
 - **Regra**: Documento em docs/DOC IMPLEMENTADO - SINTEZE que descreve desenho e não o que está implementado traz, logo abaixo do título, a linha de status dizendo que é desenho original e que o código é a fonte.
 
+### DIR-ADR-010-01 · Babylon.js é a engine 3D da web
+- **ADR de origem**: `2026-12-13--ADR-010--plataforma-web-babylonjs`
+- **Alcance**: `código web do E6 e do E7`
+- **Regra**: O produto web (E6) e o estúdio (E7) desenham com Babylon.js (@babylonjs/core em módulos ES, empacotado pelo projeto). Nenhuma outra engine 3D entra na web sem nova ADR. A física roda no núcleo em wasm num Web Worker; o desenho só lê os quadros.
+- **Exceções**: laboratórios de spike em .mentor-saidas/
+
+### DIR-ADR-010-02 · Perfis gráficos da web
+- **ADR de origem**: `2026-12-13--ADR-010--plataforma-web-babylonjs`
+- **Alcance**: `código web do E6 e do E7`
+- **Regra**: No celular, o padrão é o perfil mínimo (web/comum/minimo.js do E2). No desktop, o padrão não liga efeitos que embaçam a imagem (neblina, bloom forte, profundidade de campo); o completo liga o máximo da engine. O ajuste fino é um painel com uma chave por efeito e o FPS ao vivo.
+
 ## Decisões Legadas em Linguagem Natural
 
 ⚠️ Os seguintes arquivos de ADR não possuem bloco estruturado `mentor:diretrizes` (extração pendente) e dependem de consulta direta ao texto original:

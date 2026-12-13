@@ -15,5 +15,5 @@
 | `TASK-RF-023` | Simulador de sorteio de alta fidelidade com globo giratório e bolas de borracha maciça | epico, 2 fatias | RF | importante | G/G | RF-7 |
 | `TASK-RF-028` | Calibração do contato da bola de sorteio com outras bolas e com o globo | 5/8 de TASK-RF-023 | RF | importante | M/M | RF-7 |
 | `TASK-RF-030` | Demonstrações do sorteio: efeito borboleta, repetição por semente e bola alterada | 7/8 de TASK-RF-023 | RF | importante | M/M | RF-7 |
-| `TASK-SPIKE-003` | E2 · Teste da plataforma web: física no navegador e escolha entre Bevy web, Babylon.js e Three.js | epico, 1 fatias | SPIKE | importante | G/G | titulo-autossuficiente |
-| `TASK-SPIKE-009` | F4 do E2: comparação dos três candidatos, veredito de beleza do mantenedor, ADR-010 da plataforma web e padrão de stack da vencedora | 6/6 de TASK-SPIKE-003 | SPIKE | importante | P/M | titulo-autossuficiente |
+| `TASK-RF-057` | E6 · Painel de efeitos com FPS ao vivo no produto web (Babylon.js), a partir do ?painel do E2 | - | RF | importante | M/M | ADR-010 |
+| `TASK-SPIKE-003` | E2 · Teste da plataforma web: física no navegador e escolha entre Bevy web, Babylon.js e Three.js | - | SPIKE | importante | G/G | titulo-autossuficiente |

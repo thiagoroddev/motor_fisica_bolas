@@ -12,9 +12,14 @@
 //   ?escala=0.5    diagnóstico do celular: fração da resolução nativa em cada eixo (0.5 = um quarto dos
 //                  pixels). Feito na página: o winit dimensiona o canvas pelo elemento pai, então o pai
 //                  encolhe e o canvas é ampliado por CSS
+//   ?minimo        o padrão do celular (F4, TASK-SPIKE-009), igual ao do Babylon e do Three: as regras e os
+//                  números de web/comum/minimo.js, nos dois caminhos
+//   ?brilho=1.5    com ?minimo: multiplica a luz base (padrão em BRILHO_MINIMO)
+//   ?cores_metal=0 com ?minimo, diagnóstico: sem as cores fixas dos metais e sem o preenchimento extra
 
 import { Reprodutor } from '../comum/reprodutor.js';
 import { Medidas } from '../comum/medidas.js';
+import { BRILHO_MINIMO, LED_MINIMO, CORES_MINIMO, LIMITE_METAL_MINIMO, OPACIDADE_ACRILICO_MINIMO, ganhoAmbienteMinimo } from '../comum/minimo.js';
 
 const CAMERAS = ['plano_aberto', 'close_catraca', 'frontal'];
 const TROCA_CAMERA_S = 10;
@@ -26,6 +31,21 @@ const rodadas = Number(p.get('rodadas') ?? 1);
 const oraculo = p.has('oraculo');
 const show = p.has('show');
 const semEstudio = p.has('sem_estudio');
+const minimo = p.has('minimo') && !oraculo;
+const brilho = Number(p.get('brilho')) > 0 ? Number(p.get('brilho')) : BRILHO_MINIMO;
+const coresMetal = !(minimo && p.get('cores_metal') === '0');
+// Os números do mínimo vão ao Bevy: o Rust (bevy/src/minimo.rs) só tem a lógica dos grupos.
+const numerosMinimo = {
+  brilho,
+  ganho_ambiente: ganhoAmbienteMinimo(brilho, coresMetal),
+  led: LED_MINIMO,
+  ferro_fosco: CORES_MINIMO.ferro_fosco,
+  aluminio: CORES_MINIMO.aluminio,
+  parafuso: CORES_MINIMO.parafuso,
+  limite_metal: LIMITE_METAL_MINIMO,
+  opacidade_acrilico: OPACIDADE_ACRILICO_MINIMO,
+  cores_metal: coresMetal,
+};
 const escalaPedida = Number(p.get('escala'));
 const escala = escalaPedida > 0 && escalaPedida < 1 ? escalaPedida : null;
 if (escala) {
@@ -35,7 +55,7 @@ if (escala) {
   });
 }
 // Rótulo da variante de diagnóstico: vai na medida e no nome do arquivo.
-const variante = [semEstudio && 'sem-estudio', escala && `escala-${escala}`].filter(Boolean).join('-');
+const variante = [minimo && 'minimo', semEstudio && 'sem-estudio', escala && `escala-${escala}`, minimo && p.has('brilho') && `brilho-${brilho}`, !coresMetal && 'sem-cores-metal'].filter(Boolean).join('-');
 const $ = (id) => document.getElementById(id);
 
 async function escolherCaminho() {
@@ -53,14 +73,14 @@ async function escolherCaminho() {
 const caminho = await escolherCaminho();
 $('caminho').textContent = caminho + (show ? ' · show' : '') + (oraculo ? ' · oráculo' : '') + (variante ? ` · ${variante}` : '');
 // Rótulo fixo para as capturas de comparação (fica visível com o painel escondido).
-$('rotulo').textContent = `Bevy 0.20 · ${caminho === 'webgpu' ? 'WebGPU' : 'WebGL2'} · ${show ? 'show' : 'enxuto'}${semEstudio ? ' · sem estúdio' : ''}${escala ? ` · escala ${escala}` : ''}`;
+$('rotulo').textContent = `Bevy 0.20 · ${caminho === 'webgpu' ? 'WebGPU' : 'WebGL2'} · ${minimo ? 'mínimo' : show ? 'show' : 'enxuto'}${semEstudio ? ' · sem estúdio' : ''}${escala ? ` · escala ${escala}` : ''}${minimo && p.has('brilho') ? ` · brilho ${brilho}` : ''}${coresMetal ? '' : ' · sem cores de metal'}`;
 if (oraculo) $('rotulo').hidden = true;
 $('rodada').textContent = `${rodada}/${auto ? rodadas : '-'}`;
 if (oraculo) {
   $('palco').classList.add('oraculo');
   $('painel').classList.add('escondido');
 }
-const medidas = new Medidas({ tarefa: 'TASK-SPIKE-006', candidato: 'bevy', caminho, rodada, variante });
+const medidas = new Medidas({ tarefa: minimo ? 'TASK-SPIKE-009' : 'TASK-SPIKE-006', candidato: 'bevy', caminho, rodada, variante });
 medidas.marcar('caminho_escolhido');
 
 // A física começa junto com o download da engine, igual nos três candidatos.
@@ -90,7 +110,7 @@ let cameraAtual = Number(p.get('camera') ?? 0);
 mod.definir_camera(cameraAtual);
 rep?.aoPrimeiroQuadro((q) => mod.definir_quadro(q));
 try {
-  mod.iniciar(cenaJson, bolaJson, new Uint8Array(hdr), JSON.stringify({ show, oraculo, sem_estudio: semEstudio }));
+  mod.iniciar(cenaJson, bolaJson, new Uint8Array(hdr), JSON.stringify({ show: show && !minimo, oraculo, sem_estudio: semEstudio, minimo, numeros_minimo: numerosMinimo }));
 } catch (erro) {
   // O winit no navegador pode usar uma exceção para sair do iniciar sem bloquear.
   if (!String(erro).includes('Using exceptions for control flow')) throw erro;
@@ -193,7 +213,7 @@ async function terminarRoteiro() {
     wasmBytes: wasm.memory.buffer.byteLength,
     reprodutor: rep,
     canvas: $('tela'),
-    extra: { info_candidato: infoPronto },
+    extra: { info_candidato: { ...infoPronto, minimo, brilho: minimo ? brilho : null, cores_metal: minimo ? coresMetal : null } },
   });
   const f = m.fps;
   $('saida').textContent = [
