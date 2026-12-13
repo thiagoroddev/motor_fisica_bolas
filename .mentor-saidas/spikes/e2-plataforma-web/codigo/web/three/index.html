@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>E2 · F3c · Three.js</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #04060b; color: #dde4ee; font: 13px/1.4 system-ui, sans-serif; overflow: hidden; }
+    #palco { position: fixed; inset: 0; }
+    #palco.oraculo { inset: auto; width: 1232px; height: 1120px; }
+    canvas { display: block; width: 100%; height: 100%; outline: none; }
+    #painel { position: fixed; top: 8px; left: 8px; background: rgba(4, 6, 11, 0.78); padding: 8px 10px; border-radius: 6px; max-width: 360px; }
+    #painel.escondido { display: none; }
+    #painel b { color: #7fd8ff; }
+    #painel button { margin: 4px 4px 0 0; }
+    pre { margin: 6px 0 0; white-space: pre-wrap; font-size: 11px; }
+    #rotulo { position: fixed; top: 8px; right: 8px; background: rgba(4, 6, 11, 0.78); color: #7fd8ff; padding: 5px 9px; border-radius: 6px; font-weight: 600; pointer-events: none; }
+  </style>
+</head>
+<body>
+  <div id="palco"><canvas id="tela"></canvas></div>
+  <div id="rotulo"></div>
+  <div id="painel">
+    <div><b>Three.js</b> · <span id="caminho">…</span> · rodada <span id="rodada">1</span></div>
+    <div id="estado">carregando…</div>
+    <div>
+      <button id="cam0">1 · plano aberto</button><button id="cam1">2 · catraca</button><button id="cam2">3 · frontal</button>
+    </div>
+    <div><button id="btRoteiro" disabled>medir roteiro</button><button id="btEsconder">esconder painel (H)</button></div>
+    <pre id="saida"></pre>
+  </div>
+  <!-- O construir.mjs empacota principal.js (e as peças de ../comum) em pacote/. -->
+  <script type="module" src="pacote/principal.js"></script>
+</body>
+</html>

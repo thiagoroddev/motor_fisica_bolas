@@ -58,29 +58,13 @@ import { escolherCaminho } from '../comum/caminho.js';
 import { Reprodutor } from '../comum/reprodutor.js';
 import { Medidas } from '../comum/medidas.js';
 import { papelDaMalha, poseDasPecas, NOS_ANIMADOS, QUADRO_BOLAS, BOLAS } from '../comum/cena.js';
+import { BRILHO_MINIMO, LED_MINIMO, CORES_MINIMO, ganhoAmbienteMinimo, ehLed, grupoMinimo, escalaMetalOutro, opacidadeMinimo } from '../comum/minimo.js';
 import { prepararBolas, criarBolas, montarOraculo } from './bola.js';
 
 const CAMERAS = ['plano_aberto', 'close_catraca', 'frontal'];
 const MEIO_FLOAT = 2; // Constants.TEXTURETYPE_HALF_FLOAT
 const TROCA_CAMERA_S = 10;
-// Ganho da luz base do mínimo sobre a luz ambiente do tema mais o key: sem as outras luzes e sem o IBL
-// a cena fica escura. Escolhido a olho no plano aberto contra o enxuto (13/12/2026): 1 fica escuro, 8 estoura.
-const BRILHO_MINIMO = 3;
-const PREENCHIMENTO_MINIMO = 4;
-// LEDs e neon no mínimo: sem luz própria nem bloom, a cor base deles sob a luz forte do mínimo ia ao
-// branco. Ficam sem iluminação (unlit), na cor base vezes este fator: azul e laranja, como antes.
-const LED_MINIMO = 0.5;
-// Cores dos metais no mínimo (sRGB), definidas com o mantenedor em 13/12/2026. O aro da boca usa a cor
-// do material "estrutura" do globo.glb (o suporte cinza). Os outros metais (do estúdio, a mola) ficam com
-// a cor deles, limitada a LIMITE_METAL_MINIMO (linear) para não estourar.
-const CORES_MINIMO = {
-  ferro_fosco: [0.3, 0.31, 0.33], // aço
-  aluminio: [0.68, 0.7, 0.73],
-  parafuso: [0.56, 0.58, 0.61], // eixo da catraca e parafusos: mais claro que o suporte, sem chegar ao branco
-};
-const LIMITE_METAL_MINIMO = 0.4;
-const PECAS_DO_ARO = /^(estrutura_aro_boca_globo|borda_flange_\d+)$/;
-const PECAS_PARAFUSO = /^(bolt|nut_|parafuso|eixo_catraca$|porca_de_mao_eixo_catraca$)/i;
+// Números e grupos do perfil mínimo: web/comum/minimo.js (o mesmo da F3c).
 // Estado do mínimo: metálico de cada material antes da troca e as cópias por grupo (materialMinimo).
 const metalicoOriginal = new Map();
 const copiasMinimo = new Map();
@@ -186,7 +170,7 @@ async function montarCena(fator) {
   ambiente.specular = Color3.Black();
   // No mínimo a ambiente faz também o papel do IBL, que é quase toda a luz de preenchimento do enxuto:
   // sem isso o lado das peças de costas para a direcional fica preto.
-  ambiente.intensity = 14 * fator * (minimo ? brilho * (coresMetal ? PREENCHIMENTO_MINIMO : 1) : 1);
+  ambiente.intensity = 14 * fator * (minimo ? ganhoAmbienteMinimo(brilho, coresMetal) : 1);
 
   // Modelos: a versão web compacta (meshopt + quantização), lida pelo loader glTF do Babylon.
   const modelos = c.modelos.web_compacta.filter((m) => !(semEstudio && m.includes('estudio')));
@@ -389,26 +373,20 @@ function materialMinimo(malha, def) {
   m.metallic = 0;
   m.emissiveColor = Color3.Black();
   m.emissiveTexture = null;
-  if (def?.emissivo_linear && def.cor_base?.linear) {
+  m.alpha = opacidadeMinimo(m.name, m.alpha);
+  if (ehLed(def)) {
     m.unlit = true;
     m.albedoColor = Color3.FromArray(def.cor_base.linear).scale(LED_MINIMO);
     return m;
   }
   if (!coresMetal) return m;
-  // A porca de mão do eixo da catraca não é metálica no .glb (é quase preta): entra no grupo dos
-  // parafusos pelo nome, como o eixo.
-  let grupo;
-  if (PECAS_PARAFUSO.test(malha.name)) grupo = 'parafuso';
-  else if (!(metalicoOriginal.get(m) > 0.5)) return m;
-  else if (PECAS_DO_ARO.test(malha.name)) grupo = 'aro';
-  else if (m.name === 'aco') grupo = 'ferro_fosco';
-  else if (m.name === 'aluminio') grupo = 'aluminio';
-  else grupo = 'outro';
+  const grupo = grupoMinimo({ nomeMalha: malha.name, nomeMaterial: m.name, metalicoOriginal: metalicoOriginal.get(m) });
+  if (!grupo) return m;
   const chave = `${m.name}·${grupo}`;
   if (!copiasMinimo.has(chave)) {
     const copia = m.clone(`${m.name}_minimo_${grupo}`);
     if (grupo === 'aro') copia.albedoColor = (cena.getMaterialByName('estrutura')?.albedoColor ?? Color3.FromArray(CORES_MINIMO.ferro_fosco).toLinearSpace()).clone();
-    else if (grupo === 'outro') copia.albedoColor = m.albedoColor.scale(Math.min(1, LIMITE_METAL_MINIMO / Math.max(m.albedoColor.r, m.albedoColor.g, m.albedoColor.b, 1e-6)));
+    else if (grupo === 'outro') copia.albedoColor = m.albedoColor.scale(escalaMetalOutro(m.albedoColor.asArray()));
     else copia.albedoColor = Color3.FromArray(CORES_MINIMO[grupo]).toLinearSpace();
     copiasMinimo.set(chave, copia);
   }

@@ -1,0 +1,15 @@
+{
+  "name": "e2-candidato-three",
+  "private": true,
+  "type": "module",
+  "description": "Laboratório do E2 · F3c (TASK-SPIKE-008): candidato Three.js",
+  "scripts": {
+    "construir": "node construir.mjs"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

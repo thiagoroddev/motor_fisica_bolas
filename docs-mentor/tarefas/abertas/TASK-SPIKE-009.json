@@ -37,7 +37,13 @@
     "proporcionalidade": null
   },
   "gates": {},
-  "achados": [],
+  "achados": [
+    {
+      "origem": "TASK-SPIKE-008",
+      "em": "13/12/2026",
+      "texto": "Primeiro passo da F4 (decidido pelo mantenedor em 13/12/2026, no fechamento da F3c): ?minimo no Bevy web com as regras de web/comum/minimo.js, para medir os tres no M35 em condicao igual. A pagina do Bevy da F3a so foi medida no celular com a cena do contrato (0,4-0,9 FPS, primeiro quadro 10-19 s), antes de existir o perfil minimo. Compilar so o pacote WebGL2: o M35 por HTTP na rede local nao expoe navigator.gpu e roda sempre no WebGL2, e o minimo e o perfil do celular. Ressalva: no desktop o WebGPU foi mais rapido no Three (116/94/76 contra 88/70/70 FPS) e empatou no teto no Babylon; o WebGPU no celular nunca foi medido."
+    }
+  ],
   "validacao": "nao_requer",
   "validado_em": null,
   "validacao_motivo": null,

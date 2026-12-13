@@ -1,0 +1,432 @@
+{
+  "id": "TASK-SPIKE-008",
+  "revisao_incremental_requerida": false,
+  "tipo": "SPIKE",
+  "titulo": "F3c do E2: candidato Three.js desenhando a cena de referência com a física do Worker, com as medidas do contrato",
+  "fatia_de": "TASK-SPIKE-003",
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "M"
+  },
+  "depende_de": [
+    "TASK-SPIKE-004",
+    "TASK-SPIKE-005"
+  ],
+  "ordem_motivo": "Cada candidato desenha o quadro de estado do Worker da F1 (TASK-SPIKE-004) e carrega a cena de referência da F2 (TASK-SPIKE-005)",
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "12/12/26 04:28",
+  "iniciada_em": "13/12/26 08:35",
+  "commit_base": "f75a5ed20ad5229c827674dc6e93539684d71011",
+  "concluida_em": "13/12/26 10:45",
+  "plano": {
+    "muda": [
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/three/package.json (novo) - three 0.187.0 e esbuild 0.28.2, versao exata, so no laboratorio",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/three/package-lock.json (novo) - trava das dependencias do laboratorio do Three.js",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/three/construir.mjs (novo) - empacota a pagina com esbuild (ESM minificado, divisao de codigo) em web/three/pacote/, com o decodificador do meshoptimizer 1.2.0 que comprimiu os modelos; mede bruto/gzip/brotli em web/three/tamanhos.json",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/three/index.html (novo) - pagina do candidato, mesmo leiaute das do Bevy e do Babylon, com o rotulo fixo da engine",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/three/principal.js (novo) - WebGPURenderer com recuo WebGL2 (forceWebGL quando caminho.js escolhe WebGL2), cena pelo cena.json, Worker, reprodutor, medidas e cameras; modos ?webgl2, ?auto, ?rodadas, ?camera, ?oraculo, ?sem_estudio, ?escala, ?minimo (com ?brilho e ?cores_metal) e ?completo; rotulo da engine; ACES com exposicao 0,6 (desfaz o 1/0,6 do ACES do Three) e hemisferica x pi (o Three divide a ambiente por pi); ?minimo com ACES e sRGB no outputNode de cada material e o renderizador direto no canvas (sem o alvo intermediario HalfFloat com MSAA, que segurava o M35 em ~36 FPS); ?completo com o maximo do Three (decisao do Portao 1): luzes de show, GTAO por pre-passe e builtinAOContext, neblina volumetrica dos spots de show (VolumeNodeMaterial em camada propria, meia resolucao, GANHO_NEBLINA 15), saturacao, vinheta, nitidez e deband",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/three/bola.js (novo) - material da bola por nos: o bola.wgsl da F2 sem mudanca pelo wgslFn no WebGPU e o porte GLSL da F3b pelo glslFn no WebGL2 (o glslFn nao passa textura: o no da textura ganha o nome global glifosSampler e entra como parametro vec4 sem uso)",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/comum/bola_glsl.js (novo) - o porte GLSL da bola, tirado de web/babylon/bola.js sem mudar o codigo, para os dois candidatos JS usarem o mesmo",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/comum/minimo.js (novo) - o perfil minimo neutro de engine, tirado de web/babylon/principal.js sem mudar o comportamento: BRILHO_MINIMO, PREENCHIMENTO_MINIMO, LED_MINIMO, CORES_MINIMO, grupos de pecas e a regra de grupo; e OPACIDADE_ACRILICO_MINIMO 0,18 (pedido do mantenedor em 13/12/2026: a camara de acrilico sumia no celular)",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/babylon/bola.js (alterado) - importa o GLSL de web/comum/bola_glsl.js",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/babylon/principal.js (alterado) - importa as constantes e a regra de grupo de web/comum/minimo.js; aplica a opacidade minima do acrilico de web/comum/minimo.js",
+      "docs-mentor/rascunhos/analises/relatorios/2026-12-13--e2-f3c-threejs-web.md (novo) - relatorio da F3c"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Cena de referencia (versao web compacta dos glb) no Chrome pelo WebGPU e no Firefox pelo recuo, com o sorteio da semente 1 tocando em tempo real a partir do Worker da F1 e as 3 cameras",
+        "teste": "nao se aplica: spike; captura das tres cameras e validacao manual"
+      },
+      {
+        "texto": "Caminho WebGL2 funcionando (forcado por ?webgl2), com o que nao foi possivel anotado no relatorio",
+        "teste": "nao se aplica: spike; captura e anotacao no relatorio"
+      },
+      {
+        "texto": "Bolas por codigo: o bola.wgsl no WebGPU e o porte GLSL no WebGL2 conferem com a oraculo_folha.png no modo ?oraculo",
+        "teste": "nao se aplica: comparacao visual das duas capturas com a folha"
+      },
+      {
+        "texto": "A pagina nao faz nenhum pedido fora do servidor do laboratorio",
+        "teste": "lista de recursos da medida (medidas.js > recursos) sem hosts externos"
+      },
+      {
+        "texto": "Medidas do contrato gravadas em JSON: 3 rodadas no Chrome (WebGPU e WebGL2) e no Firefox no desktop; no M35, 3 rodadas da cena do contrato e 3 do ?minimo&sem_estudio (padrao do celular decidido na F3b), mais ?minimo com a cena inteira",
+        "teste": "nao se aplica: arquivos em saida/medidas"
+      },
+      {
+        "texto": "Tres perfis (decisao do Portao 1, 13/12/2026): ?minimo igual ao do Babylon (web/comum/minimo.js: mesmas cores, brilho, preenchimento e LEDs); o normal (sem parametro) e o meio-termo, a cena do contrato igual nas engines; ?completo com o maximo de recursos que o Three.js tem, mesmo diferindo das outras engines, com o que faltar anotado",
+        "teste": "nao se aplica: capturas com o rotulo e conferencia dos materiais no console"
+      },
+      {
+        "texto": "A extracao para web/comum nao muda o Babylon: oraculo nos dois caminhos e ?minimo&sem_estudio com as mesmas cores depois de reempacotar",
+        "teste": "nao se aplica: conferencia no navegador"
+      },
+      {
+        "texto": "Nucleo, app e assets sem mudanca",
+        "teste": "git diff --stat main -- crates/ src/ assets/ Cargo.toml Cargo.lock vazio"
+      }
+    ],
+    "pedido_original": "ok proxima",
+    "solucao_sugerida": null,
+    "alternativas_profissionais": [],
+    "saida_do_laboratorio": {
+      "tipo": "relatorio",
+      "artefato": null,
+      "teste_de_contrato": null
+    },
+    "problema_canonico": "technology spike com benchmark harness comum; renderer fino sobre simulation worker",
+    "discordancia": {
+      "o_que_faria_diferente": "Dois pontos de metodo. 1) Usar o WebGPURenderer unico do Three (o caminho oficial para WebGPU, com recuo WebGL2 interno) e nao o WebGLRenderer classico no recuo: um pacote e um sistema de material so, como no Babylon. 2) Tirar o perfil minimo e o porte GLSL do Babylon para web/comum, para os dois candidatos JS medirem exatamente a mesma coisa.",
+      "o_que_preocupa": "O recuo WebGL2 do WebGPURenderer e mais novo que o WebGLRenderer classico e pode ser mais lento no celular, que e onde a comparacao se decide; o glslFn pode nao aceitar sampler2D como parametro; e o Bevy da F3a so foi medido no celular com a cena do contrato, sem o perfil minimo, o que a F4 precisa levar em conta.",
+      "o_que_existe_pronto_80_porcento": "O proprio Three.js 0.187 cobre quase tudo: GLTFLoader com meshopt, luzes fisicas em candela e nits (as unidades do cena.json), RectAreaLight com a tabela LTC embutida (sem CDN), HDRLoader e PMREM, sombras, ACES e pos por nos (bloom, GTAO, SMAA, nitidez, sombras de contato e volume para neblina)."
+    },
+    "reguas_de_medicao": {
+      "piso": "Criterios do E2: no desktop, download <= 15 MB brotli, primeiro quadro <= 5 s, 60 FPS medios e recuo WebGL2; no M35 (Revisao 3), 30 FPS no plano aberto e primeiro quadro <= 10 s.",
+      "teto": "A taxa do monitor: 120 Hz no desktop e 60 Hz no M35.",
+      "padrao": "O Babylon da F3b nos mesmos aparelhos: ~1,6 MB, primeiro quadro 1,1-2,4 s no Chrome e 5,0-5,8 s no Firefox, Chrome no teto de 120 Hz, Firefox 84-96 FPS; no M35, ~9 FPS na cena do contrato, 48-51 no minimo e 56-59 no minimo sem estudio."
+    },
+    "impacto": "So o laboratorio do E2 e o relatorio. O Babylon passa a importar o GLSL da bola e o perfil minimo de web/comum, sem mudar o comportamento.",
+    "riscos": [
+      "Recuo WebGL2 do WebGPURenderer mais lento no celular que o WebGLRenderer classico. Mitigacao: medir o minimo no M35 primeiro; se ficar bem abaixo do Babylon, anotar no relatorio e levar a variante WebGLRenderer a F4 como pergunta, sem fazer aqui.",
+      "glslFn sem parametro sampler2D (o parser GLSL do Three repassa o tipo sem mapear). Mitigacao: passar a textura como no de textura pelo TSL; se nao der, portar a bola para TSL e conferir pelo oraculo nos dois caminhos.",
+      "wgslFn com o bola.wgsl de varias funcoes: as auxiliares entram como codigo incluido e uma funcao fina chama cor_da_bola_srgb.",
+      "Unidades de luz: o Three usa o angulo do cone como meio-angulo (o do Bevy) e a penumbra como fracao; conferir contra as capturas do Babylon e do Bevy.",
+      "Luz de area no WebGPURenderer pede RectAreaLightNode.setLTC com a tabela do RectAreaLightTexturesLib (embutida, sem CDN).",
+      "Material dividido entre malhas: aplicar o tema e o minimo a cada malha (achado da F3b).",
+      "Tempo: o limite do epico e o mesmo dos tres candidatos. Do ?completo, a neblina volumetrica com as luzes de show e as sombras de contato entram se couberem; o que nao couber fica como nao alcancado."
+    ],
+    "dependencias_novas": [
+      "three 0.187.0 (npm, MIT, versao exata, so no laboratorio)",
+      "esbuild 0.28.2 (npm, versao exata, so no laboratorio; a mesma do Babylon, num package.json proprio)"
+    ],
+    "proporcionalidade": "Pediram a proxima fatia, a F3c: o candidato Three.js com as medidas do contrato. Proponho o candidato e dois modulos comuns pequenos tirados do Babylon (bola_glsl.js e minimo.js), sem mudar o comportamento dele. Sao do tamanho do pedido porque a comparacao do celular so e justa se os dois candidatos JS usarem o mesmo perfil minimo e o mesmo porte GLSL; copiar duplicaria codigo que ja divergiu uma vez na F3b.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "harness",
+      "porque_nao_automatizado": "Spike de renderizacao: aparencia e medidas no navegador real.",
+      "roteiro": "servir.mjs; abrir three/index.html no Chrome (WebGPU e ?webgl2) e no Firefox, roteiro de 70 s 3 vezes; ?oraculo nos dois caminhos contra a folha; M35: 3 rodadas da cena do contrato e 3 do ?minimo&sem_estudio, mais ?minimo; capturas do ?completo contra o Babylon ?completo e o Bevy ?show; Babylon reempacotado conferido no oraculo e no minimo",
+      "artefato": ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/comum/medidas.js",
+      "casos": null
+    },
+    "composicao": {
+      "o_que_esta_fatia_entrega": "O terceiro candidato do E2 medido com o mesmo roteiro, o mesmo Worker e os mesmos perfis das F3a e F3b: Three.js r187 (WebGPURenderer com recuo WebGL2) passa no desktop abaixo do Babylon e e o melhor no M35 no perfil minimo (59-60 FPS sem estudio). Deixa o perfil minimo e o porte GLSL da bola num modulo comum aos dois candidatos JS. A F4 junta as tres medidas.",
+      "a_direcao_se_mantem": true,
+      "porque": "O epico previa os tres candidatos e a decisao na F4. A F3c confirma a Revisao 3: o celular decide, e so passa no perfil minimo. Muda o peso da F4: no minimo o Three passa o Babylon no celular, e no desktop fica abaixo dele."
+    },
+    "decisoes_aplicaveis": [
+      {
+        "adr": "DIR-ADR-008-01",
+        "aplicacao": "o nucleo nao muda; a fisica vem pronta do Worker da F1."
+      },
+      {
+        "adr": "Decisao sorteio oficial x sandbox",
+        "aplicacao": "semente 1, rpm padrao, sem variavel livre."
+      },
+      {
+        "adr": "Revisao 2 do E2 (WebGPU primeiro, bolas por codigo, glb web compacta)",
+        "aplicacao": "WebGPU com recuo WebGL2 em tempo de execucao; bola pelo shader; o Three le a versao web compacta (meshopt + quantizacao)."
+      },
+      {
+        "adr": "Revisao 3 do E2 (o celular conta)",
+        "aplicacao": "3 rodadas no M35 contra 30 FPS e 10 s, com os modos de diagnostico."
+      },
+      {
+        "adr": "Decisao do mantenedor na F3b (13/12/2026)",
+        "aplicacao": "o ?minimo&sem_estudio e o padrao do celular, com meta de 60 FPS; o Three mede o mesmo perfil, com as mesmas cores e o mesmo brilho."
+      },
+      {
+        "adr": "Padrao bevy-procedural-shaders",
+        "aplicacao": "a bola no espaco do objeto, sem textura por bola; o WGSL da F2 sem mudanca e o porte GLSL da F3b."
+      },
+      {
+        "adr": "ADR-007",
+        "aplicacao": "nao se aplica: a F3c nao compila Rust."
+      },
+      {
+        "adr": "Decisao do Portao 1 da F3c (13/12/2026)",
+        "aplicacao": "a versao mais bonita de cada engine usa o maximo de recursos que ela tem, mesmo diferindo; o minimo e sempre o do celular definido no Babylon; o normal e o meio-termo comum (cena do contrato)."
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/fisica.worker.js e fisica_web.wasm (F1)",
+        ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/comum/reprodutor.js, medidas.js, caminho.js e cena.js (F3a e F3b)",
+        ".mentor-saidas/spikes/e2-plataforma-web/codigo/servir.mjs (grava medidas com candidato, caminho e variante)",
+        ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/cena/ (F2: glb web compacta, cena.json, bola.json, glifos_sdf.png, bola.wgsl, oraculo_folha.png, estudio_tv_ibl.hdr)",
+        ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/babylon/principal.js e babylon/construir.mjs (roteiro, parametros, modos, rotulo e empacotamento, como modelo)",
+        ".mentor-saidas/spikes/e2-plataforma-web/codigo/cena/node_modules/meshoptimizer (o decodificador da mesma versao que comprimiu os modelos)"
+      ],
+      "novos": [
+        {
+          "artefato": "web/comum/bola_glsl.js e minimo.js",
+          "local": ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/comum/",
+          "motivo": "porte GLSL da bola e perfil minimo iguais para Babylon e Three.js"
+        },
+        {
+          "artefato": "candidato Three.js",
+          "local": ".mentor-saidas/spikes/e2-plataforma-web/codigo/three/ e web/three/",
+          "motivo": "F3c do epico"
+        }
+      ]
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "plano da F3c",
+          "origem": ".claude/skills"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "spike-e-investigacao",
+          "motivo": "roteiro de SPIKE",
+          "origem": ".mentor/skills"
+        },
+        {
+          "nome": "bevy-procedural-shaders",
+          "motivo": "o algoritmo da bola no espaco do objeto, ligado ao material por nos do Three",
+          "origem": "docs-mentor/skills"
+        },
+        {
+          "nome": "observabilidade-logs",
+          "motivo": "medidas exportadas em JSON",
+          "origem": ".mentor/skills"
+        }
+      ],
+      "lacuna": "Sem padrao de stack para Three.js: so a vencedora ganha padrao, na F4 (secao 9 do plano do E2)."
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "P",
+        "complexidade": "Moderada",
+        "dimensao_dominante": "incerteza",
+        "perfil_modelo": "geral",
+        "effort": "medio",
+        "justificativa": "Harness, contratos e perfis prontos; a incerteza e a API de nos do Three, lida no pacote 0.187."
+      },
+      "execucao": {
+        "tamanho": "M",
+        "complexidade": "Moderada",
+        "dimensao_dominante": "incerteza",
+        "perfil_modelo": "geral",
+        "effort": "medio",
+        "justificativa": "Um pacote JS para os dois caminhos; o trabalho novo e ligar o shader da bola ao material por nos, a luz de area no WebGPURenderer e o pos por nos do ?completo."
+      }
+    }
+  },
+  "gates": {
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor mediu no desktop 3 rodadas no Chrome WebGPU, 3 no Chrome WebGL2 e 3 no Firefox WebGL2; no Galaxy M35 o ?minimo e o ?minimo&sem_estudio antes da correção do alvo intermediário (3+3) e depois dela (3+3, mais uma bateria de 3 com o aparelho quente) e uma rodada da cena do contrato (1,4 FPS); arquivos em saida/medidas. Julgou os perfis: o normal tem véu de neblina quase igual ao completo e deve ficar sem os efeitos que embaçam (ajuste fino depois, efeito a efeito); no celular o padrão é sempre o mínimo. Pediu o acrílico visível no mínimo e aprovou a opacidade 0,18 nas duas engines no celular ('Ficou bom'). Não fez: as 3 rodadas da cena do contrato no celular (uma só) e a comparação formal de beleza do ?completo, que fica para a F4.",
+      "executado_em": "13/12/26 10:26",
+      "commit_execucao": "f75a5ed20ad5229c827674dc6e93539684d71011",
+      "arvore_hash": "63815d2332aaf99ecae97bcd206ada13a97b173a",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    },
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check --workspace && cargo check -p nucleo_bolas --target wasm32-unknown-unknown",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 5.15s\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.37s",
+      "executado_em": "13/12/26 10:27",
+      "commit_execucao": "f75a5ed20ad5229c827674dc6e93539684d71011",
+      "arvore_hash": "63815d2332aaf99ecae97bcd206ada13a97b173a",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-008-tipos-1797168427390.log",
+      "chave_cache": "02a4d512296f1d238ada6a11e6c2d7f90dc28e596b16991854ae773a31393ee6",
+      "digest_insumos": "63815d2332aaf99ecae97bcd206ada13a97b173a",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy --workspace -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.35s",
+      "executado_em": "13/12/26 10:27",
+      "commit_execucao": "f75a5ed20ad5229c827674dc6e93539684d71011",
+      "arvore_hash": "63815d2332aaf99ecae97bcd206ada13a97b173a",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-008-lint-1797168429284.log",
+      "chave_cache": "2f4dd33c280774f2f4c036d1d0809e1d0afce34eeb0c9b35f6ee77b4270ae6c5",
+      "digest_insumos": "63815d2332aaf99ecae97bcd206ada13a97b173a",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test --workspace",
+      "codigo_saida": 0,
+      "saida": "running 117 tests\ntest ambiente::tests::fatores_cor_e_atrito_respeitam_limites_seguros ... ok\ntest ambiente::tests::gravidade_e_ar_umido_conferem_com_referencias_geodesicas ... ok\n... [291 linhas omitidas] ...\n    Finished `test` profile [optimized + debuginfo] target(s) in 1.42s\n     Running unittests src/lib.rs (target/debug/deps/nucleo_bolas-8de034932783a422)\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-1eb611a2da93fa47)",
+      "executado_em": "13/12/26 10:28",
+      "commit_execucao": "f75a5ed20ad5229c827674dc6e93539684d71011",
+      "arvore_hash": "63815d2332aaf99ecae97bcd206ada13a97b173a",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-008-testes-1797168491776.log",
+      "chave_cache": "a2805f7583bbf664b8c82203ed754fff9ba7e3c80f5c72922a82426cf07277ae",
+      "digest_insumos": "63815d2332aaf99ecae97bcd206ada13a97b173a",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build --workspace",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.28s",
+      "executado_em": "13/12/26 10:28",
+      "commit_execucao": "f75a5ed20ad5229c827674dc6e93539684d71011",
+      "arvore_hash": "63815d2332aaf99ecae97bcd206ada13a97b173a",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-008-build-1797168493432.log",
+      "chave_cache": "3c4c2c5670086635609fe3351a449bba38e75a84f076433a6b861e9a06a84a8c",
+      "digest_insumos": "63815d2332aaf99ecae97bcd206ada13a97b173a",
+      "vermelho_dispensado": null
+    },
+    "determinismo": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "node ferramentas/determinismo/comparar_alvos.mjs",
+      "codigo_saida": 0,
+      "saida": "determinismo: digests no nativo...\ndeterminismo: compilando para wasm32-unknown-unknown...\ndeterminismo: 10 sorteios no wasm32, 6 por vez (cerca de 30 s cada)...\n... [11 linhas omitidas] ...\n9     Manaus      10       89991b8b6dcff6c6  89991b8b6dcff6c6  89991b8b6dcff6c6  ok\n\ndeterminismo: 10 casos iguais na referência, no nativo e no wasm32 [94 s]",
+      "executado_em": "13/12/26 10:29",
+      "commit_execucao": "f75a5ed20ad5229c827674dc6e93539684d71011",
+      "arvore_hash": "63815d2332aaf99ecae97bcd206ada13a97b173a",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-008-determinismo-1797168588404.log",
+      "chave_cache": "cd593bbd7d47d0cc1eb7973869c5b7ed998c3b858c62aca94152dd89d7490232",
+      "digest_insumos": "63815d2332aaf99ecae97bcd206ada13a97b173a",
+      "vermelho_dispensado": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "13/12/26 10:26",
+  "validacao_motivo": "Mantenedor mediu no desktop 3 rodadas no Chrome WebGPU, 3 no Chrome WebGL2 e 3 no Firefox WebGL2; no Galaxy M35 o ?minimo e o ?minimo&sem_estudio antes da correção do alvo intermediário (3+3) e depois dela (3+3, mais uma bateria de 3 com o aparelho quente) e uma rodada da cena do contrato (1,4 FPS); arquivos em saida/medidas. Julgou os perfis: o normal tem véu de neblina quase igual ao completo e deve ficar sem os efeitos que embaçam (ajuste fino depois, efeito a efeito); no celular o padrão é sempre o mínimo. Pediu o acrílico visível no mínimo e aprovou a opacidade 0,18 nas duas engines no celular ('Ficou bom'). Não fez: as 3 rodadas da cena do contrato no celular (uma só) e a comparação formal de beleza do ?completo, que fica para a F4.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-13--10h45--TASK-SPIKE-008--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "13/12/26 10:26",
+    "commit_base": "f75a5ed20ad5229c827674dc6e93539684d71011",
+    "digest_do_codigo": "be5b70b7b995f3fee882a7f1acf9efc7ad9c205cb37f4d1b3068b464407251bb",
+    "duracao_ms": 565,
+    "linhas_adicionadas": 1555,
+    "arquivos": [
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/three/construir.mjs",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/three/package-lock.json",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/three/package.json",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/babylon/bola.js",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/babylon/principal.js",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/comum/bola_glsl.js",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/comum/minimo.js",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/three/bola.js",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/three/index.html",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/three/principal.js"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:ui-design",
+      "habilidade:spike-e-investigacao",
+      "habilidade:bevy-procedural-shaders",
+      "habilidade:observabilidade-logs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Fontes da F3c lidos inteiros: web/three/principal.js, web/three/bola.js, web/three/index.html, web/comum/minimo.js, web/comum/bola_glsl.js e three/construir.mjs; diffs de web/babylon/bola.js e web/babylon/principal.js (extração para web/comum sem mudar o comportamento e opacidade mínima do acrílico). package-lock.json conferido só pelas versões (three 0.187.0, esbuild 0.28.2). Habilidades carregadas: revisao (modo leve), spike-e-investigacao, bevy-procedural-shaders (bola por código, sem textura por bola), observabilidade-logs (medidas e painel) e ui-design (index.html copia o leiaute das páginas do Bevy e do Babylon). Lint não declarado no contexto: nada conferido por regra.",
+    "achados": [
+      {
+        "nivel": "recomendacao",
+        "arquivo": ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/three/principal.js",
+        "linha": 100,
+        "problema": "O ouvinte de resize era registrado antes de 'let camera' (declarada mais abaixo, depois de awaits). Um resize durante o carregamento (no Android a barra de endereço some) lia a câmera na zona morta temporal e lançava ReferenceError no console.",
+        "sugestao": "Declarar a câmera antes de redimensionar().",
+        "destino": "corrigir",
+        "motivo": "Corrigido (declaração movida para antes do ouvinte; pacote reconstruído e conferido no Chrome sem erro)"
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/three/principal.js",
+        "linha": 418,
+        "problema": "tonemappingNosMateriais troca os materiais da cena pelas versões de nós, mas window.e2_three.copiasMinimo continuava apontando para as cópias antigas: um ajuste pelo console não mudava nada na tela.",
+        "sugestao": "Atualizar o mapa com as versões convertidas.",
+        "destino": "corrigir",
+        "motivo": "Corrigido (as 17 cópias expostas são as que estão na cena, conferido no Chrome)"
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/three/principal.js",
+        "linha": 54,
+        "problema": "Leitura dos parâmetros da URL, painel, botões, roteiro automático e gravação da medida repetem ~200 linhas de web/babylon/principal.js quase sem mudança.",
+        "sugestao": "Levar a casca comum para web/comum se o laboratório continuar com mais de um candidato.",
+        "destino": "descartar",
+        "motivo": "Código de laboratório; a F4 escolhe uma engine e a casca de quem perder sai junto. Extrair agora mexeria nas páginas já medidas das F3a e F3b."
+      }
+    ]
+  },
+  "achados_encaminhados": [
+    {
+      "dona": "TASK-SPIKE-009",
+      "texto": "Primeiro passo da F4 (decidido pelo mantenedor em 13/12/2026, no fechamento da F3c): ?minimo no Bevy web com as regras de web/comum/minimo.js, para medir os tres no M35 em condicao igual. A pagina do Bevy da F3a so foi medida no celular com a cena do contrato (0,4-0,9 FPS, primeiro quadro 10-19 s), antes de existir o perfil minimo. Compilar so o pacote WebGL2: o M35 por HTTP na rede local nao expoe navigator.gpu e roda sempre no WebGL2, e o minimo e o perfil do celular. Ressalva: no desktop o WebGPU foi mais rapido no Three (116/94/76 contra 88/70/70 FPS) e empatou no teto no Babylon; o WebGPU no celular nunca foi medido."
+    }
+  ],
+  "memoria_operacional": {
+    "resultado": "Three.js r187 (WebGPURenderer com recuo WebGL2) desenha a cena de referencia do E2 com a fisica do Worker: ~1,4 MB brotli, sem CDN, oraculo conferido nos dois caminhos. Desktop abaixo do Babylon (Chrome WebGPU 116->76 FPS em 3 rodadas, WebGL2 88->70, Firefox 51-61 com primeiro quadro 5,9-10,7 s). No M35 e o melhor candidato no perfil minimo: 59-60 FPS sem estudio e 54-60 com a cena inteira (Babylon 54-58 e 42-48); cena do contrato a 1,4 FPS.",
+    "aprendizados": [
+      "WebGPURenderer com toneMapping ou outputColorSpace desenha num alvo HalfFloat com MSAA e copia para a tela: no celular e um custo fixo por pixel; no perfil leve, renderOutput no outputNode de cada material e renderizador sem tonemapping e com saida linear.",
+      "O ACES do Three multiplica a cor por 1/0,6: exposicao 0,6 iguala ao ACES fitted do Bevy e do Babylon.",
+      "O Three divide a luz ambiente (hemisferica) por pi; a hemisferica PBR do Babylon nao: x pi para a mesma luz.",
+      "glslFn do Three nao passa textura como parametro: nomear o no da textura (setName) e referenciar o nome global no GLSL.",
+      "GTAO do r187 pede pre-passe com normalView e builtinAOContext (oclusao so na luz indireta).",
+      "Transparencia desenhada direto no canvas se mistura em sRGB: camadas finas ficam mais escuras que na mistura linear.",
+      "Luz de area do Three emite no -Z local, o mesmo eixo da rotacao do cena.json."
+    ],
+    "limites_conhecidos": [
+      "Desktop abaixo do Babylon e caindo a cada rodada; o r da fisica sobe junto (0,47 -> 0,79), indicio de mais carga de CPU e calor; nao isolado.",
+      "Primeiro quadro do Firefox acima de 5 s (5,9-10,7 s).",
+      "Cena do contrato no M35 a 1,4 FPS: o normal nao serve no celular.",
+      "Normal com veu de neblina (provavel bloom); o mantenedor ajusta depois com controle efeito a efeito.",
+      "?completo sem sombras de contato, SSR e TRAA; ganho da neblina calibrado a olho.",
+      "Com o M35 quente a fisica passa de r = 1 (esperas), mesmo com o desenho no teto."
+    ]
+  }
+}
