@@ -1,0 +1,290 @@
+{
+  "id": "TASK-RF-056",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Correcoes de material e geometria do globo antes das F3 do E2 (mesa perolada sobre rodizios, cadeira em acrilico, LEDs assentados, cabo do pistao fora do motor, boca dos tubos sem tampa)",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "M"
+  },
+  "depende_de": [],
+  "ordem_motivo": "Antes das F3: material e geometria valem em qualquer engine; afinacao fina de parametros fica para depois da F4",
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": "Ajuste visual de asset (materiais e malha do globo_stresa_th.glb), sem regra de negocio nova; criterio vem da avaliacao visual do mantenedor",
+  "criada_em": "12/12/26 19:53",
+  "iniciada_em": "12/12/26 20:15",
+  "commit_base": "bf7ff2b5b93c32fffd4dd5ac2e56487c1eb3f786",
+  "concluida_em": "12/12/26 21:13",
+  "plano": {
+    "muda": [
+      "ferramentas/blender/preparar_globo_th.py - mesa em plastico_perolado; cadeira da catraca em acrilico_calha com bordas polidas; aneis neon da boca e da emenda assentados na borda externa da peca que os segura (medida no modelo), com folga aberta em volta de presilha e parafuso; cabo do pistao reto sobre o tampo e terminando na face da base do motor; auditoria de LEDs encostados e cabos sem cruzar pecas; uso documenta --python-exit-code 1; ampliacao aprovada: placa do topo dos tubos refeita com 10 furos (borda superior que aceita extensao, boca de cada tubo livre), filete dourado do topo removido (atravessava os tubos), rodape trocado por 4 rodizios (garfo e roda com pivo proprio) e LED do rodape colado sob o corpo; auditoria da boca dos tubos e dos rodizios",
+      "assets/sorteio/globo_stresa_th.glb - regerado pelo script"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Tampo da mesa em plastico branco perolado, distinto do suporte de ferro pintado",
+        "teste": "nao se aplica: aparencia; validacao manual no visualizador da Khronos e no app"
+      },
+      {
+        "texto": "Cadeira da catraca em acrilico (acrilico_calha + bordas_do_acrilico), sem plastico_cinza no .glb",
+        "teste": "auditoria do script e inspecao dos materiais do no catraca_rotativa no .glb"
+      },
+      {
+        "texto": "Aneis de LED da boca e da emenda a no maximo 1 mm da peca que os segura e sem cruzar nenhuma peca",
+        "teste": "ferramentas/blender/preparar_globo_th.py > auditar_neon_e_cabos"
+      },
+      {
+        "texto": "Cabos do pistao sem cruzar o motor, a mesa ou outra peca (fora das pontas que se encaixam)",
+        "teste": "ferramentas/blender/preparar_globo_th.py > auditar_neon_e_cabos"
+      },
+      {
+        "texto": "Nos animados, nomes e origens preservados; fisica e app sem mudanca de codigo",
+        "teste": "auditoria do script (nos animados) e gates tipos, lint, testes, build e determinismo"
+      },
+      {
+        "texto": "Placa do topo presente como borda superior, com a boca dos 10 tubos livre (furo igual a parede interna do tubo), e sem filete de LED atravessando os tubos",
+        "teste": "ferramentas/blender/preparar_globo_th.py > auditar_mesa_e_tubos (raio de cima em cada boca e entre os tubos)"
+      },
+      {
+        "texto": "Quatro rodizios tocando o chao e presos sob o corpo, sem cruzar pecas, com nos rodizio_<canto>_garfo e _roda de pivo proprio; mesa e globo na mesma altura",
+        "teste": "ferramentas/blender/preparar_globo_th.py > auditar_mesa_e_tubos"
+      }
+    ],
+    "pedido_original": "a mesa esta com a mesma cor e material do suporte que sustenta o globo e rotor, a cadeira da catraca tambem. Essa cor e pra ser apenas do suporte de ferro pintado de cinza. A mesa precisa ser plastico de outra cor. A cadeira da catraca devia ser acrilico [...] o led do globo frontal parece flutuar, nao esta preso a nada. o led anterior esta dentro de outro material atravessando. O led precia paracer colado em alguma coisa, sem flutuar ou atravessar nada. Os fios do pistao atravessam o rotor. || Ampliacao: coloque rodinhas na mesa (ja preparando pro modo sandbox que permitira mudar o resultado durante o sorteio com a inercia), e remova a placa superior que tampa a entrada dos tubos que comportam as bolas, a entrada e livre sem tampa. || Correcao: a placa na verdade precisa permanecer, mas sem tampar os buracos; ela deve ser a borda final superior, que permita ate conectar outra extensao, mantendo os orificios dos tubos livres.",
+    "solucao_sugerida": "Mesa em plastico de outra cor (escolhido: branco perolado); cadeira em plastico ou acrilico (escolhido: acrilico); LEDs colados sem flutuar nem atravessar; fios fora do rotor.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Editar o .blend do mantenedor a mao no Blender",
+        "pegaria_o_caso": "Sim, mas a correcao some na proxima versao do .blend e nao e auditada",
+        "custo": "Baixo agora, alto na manutencao: o pipeline existente ja recria a mesa, os LEDs e o pistao"
+      },
+      {
+        "pratica": "Corrigir no pipeline procedural com medida do modelo e auditoria (escolhida)",
+        "pegaria_o_caso": "Sim: a posicao do LED e o fim do cabo derivam das pecas, e a auditoria barra regressao",
+        "custo": "Moderado: funcoes de borda, folga e auditoria no script"
+      }
+    ],
+    "problema_canonico": "Interpenetracao e assentamento de malhas (mesh interpenetration / clearance check)",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar",
+      "o_que_preocupa": "No Bevy a cadeira em acrilico volta a ficar dificil de ver; o mantenedor ja ponderou e escolheu acrilico.",
+      "o_que_existe_pronto_80_porcento": "BVHTree do Blender (overlap e find_nearest), ja usada para os testes de interpenetracao"
+    },
+    "impacto": "assets/sorteio/globo_stresa_th.glb (modo --sorteio) e a cena do laboratorio do E2, regerada com npm run cena. Codigo do app, fisica e colisores sem mudanca.",
+    "riscos": [
+      "Tampo branco estourar sob as luzes do tema escuro no Bevy (conferir na validacao manual)",
+      "Cadeira em acrilico pouco visivel no Bevy, aceito pelo mantenedor",
+      "Modo sandbox com inercia exige referencial acelerado na fisica; fica fora desta tarefa e nunca entra no sorteio oficial nem nas reproducoes"
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram quatro correcoes visuais no globo; proponho as quatro no script que ja gera o .glb, mais uma funcao de auditoria que barra LED solto ou atravessando e cabo cruzando peca. A auditoria e do tamanho do pedido porque o defeito so apareceu num visualizador melhor: sem ela, a proxima versao do modelo volta a esconder o mesmo erro. Na ampliacao: pediram rodinhas e a boca dos tubos livre; proponho quatro rodizios no vao que ja existe (sem mudar a altura de nada) com nos prontos para o sandbox animar, e a remocao da tampa com o filete que so existia colado nela. Nada de fisica nova: mover a mesa com inercia e tarefa do sandbox.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "manual",
+      "porque_nao_automatizado": "Aparencia so humano confere; a auditoria do script cobre assentamento dos LEDs e cabos sem cruzar pecas.",
+      "roteiro": "Abrir o globo no glTF Sample Viewer da Khronos e rodar --sorteio no app; conferir mesa, cadeira, os dois LEDs e o cabo do pistao.",
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null,
+    "decisoes_aplicaveis": [
+      {
+        "adr": "Padrao blender",
+        "aplicacao": "geracao pelo script do pipeline; nos animados com nomes e origens preservados; .blend de origem intacto."
+      },
+      {
+        "adr": "DIR-ADR-008-01",
+        "aplicacao": "o nucleo nao muda; malha visual nao e colisor, e nenhuma peca em contato com bola mudou."
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        "ferramentas/blender/preparar_globo_th.py (pipeline, _cabo_detalhe_motor, auditar_geometria)",
+        "materiais acrilico_calha e bordas_do_acrilico da calha",
+        "docs-mentor/padroes-de-stack/blender.md"
+      ],
+      "novos": [
+        {
+          "artefato": "plastico_perolado",
+          "local": "ferramentas/blender/preparar_globo_th.py",
+          "motivo": "material do tampo da mesa pedido pelo mantenedor"
+        },
+        {
+          "artefato": "abrir_folgas_neon e auditar_neon_e_cabos",
+          "local": "ferramentas/blender/preparar_globo_th.py",
+          "motivo": "assentar os LEDs sem cruzar pecas e barrar regressao"
+        }
+      ]
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "plano da correcao",
+          "origem": ".mentor/skills"
+        }
+      ],
+      "execucao": []
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "P",
+        "complexidade": "Baixa",
+        "dimensao_dominante": "incerteza",
+        "perfil_modelo": "geral",
+        "effort": "medio",
+        "justificativa": "Pedido concreto com prints; so a peca chamada de rotor precisou de medida."
+      },
+      "execucao": {
+        "tamanho": "G",
+        "complexidade": "Moderada",
+        "dimensao_dominante": "validacao discriminatoria",
+        "perfil_modelo": "geral",
+        "effort": "medio",
+        "justificativa": "Assentamento e folga medidos por BVH no Blender; aparencia so o humano confere. Ampliada com rodizios e a remocao da tampa dos tubos."
+      }
+    },
+    "versao": 2
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check --workspace && cargo check -p nucleo_bolas --target wasm32-unknown-unknown",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 1.79s\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.35s",
+      "executado_em": "12/12/26 21:08",
+      "commit_execucao": "bf7ff2b5b93c32fffd4dd5ac2e56487c1eb3f786",
+      "arvore_hash": "e65fdcfcfb9e25403aa4f8b1b833b3128aa6d3bc",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-056-tipos-1797120533523.log",
+      "chave_cache": "8a62d3cc838f0e4c07611d7af42c8368d7cf8119081dd309314be2fb0122d567",
+      "digest_insumos": "e65fdcfcfb9e25403aa4f8b1b833b3128aa6d3bc",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy --workspace -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.32s",
+      "executado_em": "12/12/26 21:08",
+      "commit_execucao": "bf7ff2b5b93c32fffd4dd5ac2e56487c1eb3f786",
+      "arvore_hash": "e65fdcfcfb9e25403aa4f8b1b833b3128aa6d3bc",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-056-lint-1797120535354.log",
+      "chave_cache": "b36397b825356faf56d7369683528567c8582813ce5b1c113eb82734e3cff8b5",
+      "digest_insumos": "e65fdcfcfb9e25403aa4f8b1b833b3128aa6d3bc",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test --workspace",
+      "codigo_saida": 0,
+      "saida": "running 117 tests\ntest body_contact::tests::bola_de_frente_para_a_placa_tem_normal_da_face ... ok\ntest ambiente::tests::gravidade_e_ar_umido_conferem_com_referencias_geodesicas ... ok\n... [291 linhas omitidas] ...\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.28s\n     Running unittests src/lib.rs (target/debug/deps/nucleo_bolas-8de034932783a422)\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-1eb611a2da93fa47)",
+      "executado_em": "12/12/26 21:09",
+      "commit_execucao": "bf7ff2b5b93c32fffd4dd5ac2e56487c1eb3f786",
+      "arvore_hash": "e65fdcfcfb9e25403aa4f8b1b833b3128aa6d3bc",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-056-testes-1797120596081.log",
+      "chave_cache": "db25f7b4d3f5291282574184521c5b32063e19a8d1a93156e9a560495aa0022e",
+      "digest_insumos": "e65fdcfcfb9e25403aa4f8b1b833b3128aa6d3bc",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build --workspace",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.21s",
+      "executado_em": "12/12/26 21:09",
+      "commit_execucao": "bf7ff2b5b93c32fffd4dd5ac2e56487c1eb3f786",
+      "arvore_hash": "e65fdcfcfb9e25403aa4f8b1b833b3128aa6d3bc",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-056-build-1797120597772.log",
+      "chave_cache": "94d97d838a8a2ef5034251ab81370b00a363427987314e56119f0bad62282599",
+      "digest_insumos": "e65fdcfcfb9e25403aa4f8b1b833b3128aa6d3bc",
+      "vermelho_dispensado": null
+    },
+    "determinismo": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "node ferramentas/determinismo/comparar_alvos.mjs",
+      "codigo_saida": 0,
+      "saida": "determinismo: digests no nativo...\ndeterminismo: compilando para wasm32-unknown-unknown...\ndeterminismo: 10 sorteios no wasm32, 6 por vez (cerca de 30 s cada)...\n... [11 linhas omitidas] ...\n9     Manaus      10       89991b8b6dcff6c6  89991b8b6dcff6c6  89991b8b6dcff6c6  ok\n\ndeterminismo: 10 casos iguais na referência, no nativo e no wasm32 [96 s]",
+      "executado_em": "12/12/26 21:11",
+      "commit_execucao": "bf7ff2b5b93c32fffd4dd5ac2e56487c1eb3f786",
+      "arvore_hash": "e65fdcfcfb9e25403aa4f8b1b833b3128aa6d3bc",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-056-determinismo-1797120695383.log",
+      "chave_cache": "c5117f7e0de70962f28ce5854a94285929dd23f5231a5a4f7848b76b957b9e91",
+      "digest_insumos": "e65fdcfcfb9e25403aa4f8b1b833b3128aa6d3bc",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor aprovou o globo regerado (visualizador glTF da Khronos e app): mesa em plastico perolado sobre 4 rodizios, cadeira da catraca em acrilico, LEDs da boca e da emenda colados sem atravessar, cabo do pistao ate a face do motor, placa do topo mantida com 10 furos.",
+      "executado_em": "12/12/26 21:12",
+      "commit_execucao": "bf7ff2b5b93c32fffd4dd5ac2e56487c1eb3f786",
+      "arvore_hash": "e65fdcfcfb9e25403aa4f8b1b833b3128aa6d3bc",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "12/12/26 21:12",
+  "validacao_motivo": "Mantenedor aprovou o globo regerado (visualizador glTF da Khronos e app): mesa em plastico perolado sobre 4 rodizios, cadeira da catraca em acrilico, LEDs da boca e da emenda colados sem atravessar, cabo do pistao ate a face do motor, placa do topo mantida com 10 furos.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-12--21h13--TASK-RF-056--estudo-humano.md",
+  "memoria_operacional": {
+    "resultado": "Globo regerado pelo script: tampo em plastico_perolado, mesa sobre 4 rodizios (garfo e roda com pivo proprio para o sandbox), LED do rodape colado sob o corpo, cadeira da catraca em acrilico, aneis neon da boca e da emenda assentados na borda externa com folga em volta de obstaculos, cabo do pistao reto ate a face da base do motor, placa do topo dos tubos com 10 furos e filete dourado removido; auditoria nova barra LED solto ou atravessando, cabo cruzando peca, boca de tubo tampada e rodizio fora do chao.",
+    "aprendizados": [
+      "Blender sai com codigo 0 quando o script falha: rode com --python-exit-code 1.",
+      "O .blend de entrada mora em Documentos-ubuntu, nao em assets/sorteio: passe --entrada.",
+      "BVHTree do depsgraph nao ve a malha editada no mesmo passo; monte a arvore do bmesh editado.",
+      "Antes de anexar filho a pai recem-posicionado, chame view_layer.update(): a matrix_world fica velha.",
+      "Alca AUTO de Bezier faz barriga ao descer para um trecho plano; alcas horizontais deixam o trecho reto."
+    ],
+    "limites_conhecidos": [
+      "O .glb nao e reproduzivel byte a byte no Blender 5.3: 5 pecas trocam a ordem dos triangulos entre execucoes.",
+      "O cabo do proprio motor ainda cruza 3 faces da base na ponta; fora do pedido.",
+      "Rodizios sao so visuais; mover a mesa com inercia e o modo sandbox, tarefa propria."
+    ]
+  }
+}

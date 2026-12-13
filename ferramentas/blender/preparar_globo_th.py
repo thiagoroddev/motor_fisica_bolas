@@ -1,7 +1,7 @@
 """Prepara o modelo 3D modelado pelo mantenedor (o .blend de ENTRADA_PADRAO) para uso com a física do modo --sorteio.
 
 Uso, sem janela:
-    blender --background --factory-startup --python ferramentas/blender/preparar_globo_th.py -- \
+    blender --background --factory-startup --python-exit-code 1 --python ferramentas/blender/preparar_globo_th.py -- \
         [--entrada caminho.blend] [--saida caminho.glb] [--render pasta_renders] \
         [--salvar-blend caminho_novo.blend]
 
@@ -21,7 +21,8 @@ Mantém o .blend de origem intacto. Aplica no pipeline:
   - catraca_rotativa (união de cadeira + placa-lateral, pivô no eixo de eixo_catraca,
     repouso 0° = fechada, abertura = -48,6° em X sob o furo)
   - pino_trava (de pino-trava-bola-caixa-coletara-principal)
-- Executa auditoria geométrica automatizada antes de exportar o GLB (falha se houver violação).
+- Executa auditoria geométrica automatizada antes de exportar o GLB (falha se houver violação). Sem
+  `--python-exit-code 1` o Blender sai com código 0 mesmo quando a auditoria falha.
 """
 
 import math
@@ -31,6 +32,7 @@ import sys
 import bmesh
 import bpy
 from mathutils import Matrix, Quaternion, Vector
+from mathutils.bvhtree import BVHTree
 
 RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 SORTEIO = os.path.join(RAIZ, "assets", "sorteio")
@@ -52,7 +54,7 @@ REMOVER_NOMES = {
 }
 
 MATERIAIS_PADRAO = {
-    "cadeira": "plastico_cinza",
+    "cadeira": "acrilico_calha",
     "eixo_catraca": "aco",
     "suporte_catraca": "estrutura",
     "suporte_principal_globo": "estrutura",
@@ -131,7 +133,18 @@ PERFIS_PBR_ESTUDIO = {
         "Coat Weight": 0.18,
         "Coat Roughness": 0.38,
     },
-    # Cadeira da catraca em plástico cinza fosco, para ser vista (antes acrílico translúcido).
+    # Tampo da mesa em plástico branco perolado (TASK-RF-056): o grafite se confundia com o suporte de ferro
+    # pintado. Branco quente com verniz: contrasta com o suporte e o estúdio escuro e reflete os LEDs.
+    "plastico_perolado": {
+        "Base Color": (0.70, 0.69, 0.66, 1.0),
+        "Metallic": 0.0,
+        "Roughness": 0.32,
+        "Alpha": 1.0,
+        "IOR": 1.46,
+        "Coat Weight": 0.60,
+        "Coat Roughness": 0.08,
+    },
+    # Plástico cinza fosco: foi o da cadeira da catraca até a TASK-RF-056, que a devolveu ao acrílico.
     "plastico_cinza": {
         "Base Color": (0.22, 0.23, 0.245, 1.0),
         "Metallic": 0.0,
@@ -230,7 +243,7 @@ def corrigir_materiais():
     # Garante a existência do material dedicado `acrilico_calha` (leitura geométrica nítida na calha/catraca,
     # preservando a transparência cristalina de `acrilico` na cúpula do globo) e `tampo_mesa` (base superior
     # escura da mesa para alto contraste com os acrílicos).
-    for nome_novo in ("acrilico_calha", "acrilico_denso", "tampo_mesa", "plastico_cinza"):
+    for nome_novo in ("acrilico_calha", "acrilico_denso", "tampo_mesa", "plastico_cinza", "plastico_perolado"):
         if nome_novo not in bpy.data.materials:
             mat_novo = bpy.data.materials.new(name=nome_novo)
             mat_novo.use_nodes = True
@@ -253,22 +266,20 @@ def corrigir_materiais():
     print(f"[TH-2.8.1] perfis PBR de estúdio aplicados ({len(PERFIS_PBR_ESTUDIO)} materiais)")
 
     # Normaliza geometria e aplica `acrilico_calha` + realce real de bordas cortadas (`bordas_do_acrilico`)
-    # na calha, nas placas laterais e no miolo central da catraca (`cadeira`).
+    # na calha, nas placas laterais e no miolo central da catraca (`cadeira`). A cadeira voltou ao acrílico
+    # na TASK-RF-056: no plástico cinza ela se confundia com o suporte de ferro pintado.
     # Antes, `min(arestas) < 9 mm` classificava triângulos finos nas faces planas como borda fosca,
     # criando riscos diagonais atravessando o acrílico; agora dissolvemos coplanares, limpamos faces
     # degeneradas, separamos arestas vivas (> 30°) e classificamos por orientação e largura efetiva.
     mat_calha = bpy.data.materials["acrilico_calha"]
-    mat_cadeira = bpy.data.materials["plastico_cinza"]
     mat_borda = bpy.data.materials["bordas_do_acrilico"]
     for nome_peca in ("caixa-coletara-principal", "placa-lateral", "cadeira"):
         obj = bpy.data.objects.get(nome_peca)
         if not obj or obj.type != "MESH":
             continue
-        mat_base = mat_cadeira if nome_peca == "cadeira" else mat_calha
         obj.data.materials.clear()
-        obj.data.materials.append(mat_base)
-        # Plástico não tem a borda polida do acrílico: a cadeira usa o mesmo material nas bordas.
-        obj.data.materials.append(mat_cadeira if nome_peca == "cadeira" else mat_borda)
+        obj.data.materials.append(mat_calha)
+        obj.data.materials.append(mat_borda)
 
         bm = bmesh.new()
         bm.from_mesh(obj.data)
@@ -381,12 +392,7 @@ def corrigir_materiais():
             f"{qtd_bordas} regiões de borda lapidada, {corrigidas} normais planas corrigidas, 0 degeneradas)"
         )
 
-    # Aplica tampo metálico escuro dedicado à placa superior `mesa` para destacar a calha e a catraca em acrílico.
-    obj_mesa = bpy.data.objects.get("mesa")
-    if obj_mesa and obj_mesa.type == "MESH":
-        obj_mesa.data.materials.clear()
-        obj_mesa.data.materials.append(bpy.data.materials["tampo_mesa"])
-        print("[TASK-RF-040] mesa: material tampo_mesa (grafite metálico escuro) aplicado")
+    # O material do tampo da `mesa` é definido em `refazer_mesa()`, que troca a peça inteira.
 
     # Limpa slot vazio (None) em camara
     cam = bpy.data.objects["camara"]
@@ -505,6 +511,109 @@ def simetrizar_pas_agitador(pas):
     bm.free()
     pas.data.update()
     print(f"[TH-2.8.1] pás simetrizadas (3× setor 0): {len(pas.data.vertices)} verts, {len(pas.data.polygons)} faces")
+
+
+def _bocas_dos_tubos(bm, acrilico):
+    """(cx, cy, raio do furo, lados, ângulo do 1º vértice) da boca de cada tubo, num bmesh em coordenadas
+    de mundo: anéis de faces de acrílico em z=2,060, uma parte conectada por tubo."""
+    livres = {f for f in bm.faces if f.material_index in acrilico and abs(f.calc_center_median().z - 2.060) < 5e-4}
+    bocas = []
+    while livres:
+        pilha, parte = [livres.pop()], []
+        while pilha:
+            f = pilha.pop()
+            parte.append(f)
+            for e in f.edges:
+                for g in e.link_faces:
+                    if g in livres:
+                        livres.remove(g)
+                        pilha.append(g)
+        vs = {v for f in parte for v in f.verts}
+        cx = (min(v.co.x for v in vs) + max(v.co.x for v in vs)) * 0.5
+        cy = (min(v.co.y for v in vs) + max(v.co.y for v in vs)) * 0.5
+        raio = min(math.hypot(v.co.x - cx, v.co.y - cy) for v in vs)
+        internos = [v for v in vs if math.hypot(v.co.x - cx, v.co.y - cy) < raio + 1e-4]
+        ang0 = min(math.atan2(v.co.y - cy, v.co.x - cx) % math.tau for v in internos)
+        bocas.append((cx, cy, raio, len(internos), ang0))
+    return sorted(bocas)
+
+
+def furar_placa_dos_tubos():
+    """A placa de 6 mm no topo do `reservatorio` passa a ter um furo sobre cada tubo (TASK-RF-056).
+
+    Ela tampava a boca dos 10 tubos. Fica como borda superior, que pode receber uma extensão, com a boca
+    de cada tubo livre: o furo repete o polígono da parede interna do tubo. A física (`TuboVertical`) já
+    não tem tampa em cima. A placa antiga são as faces de `bordas_do_acrilico` acima de z=2,0598 e com
+    mais de 8 cm de lado; as bordas lapidadas da boca de cada tubo, logo abaixo, ficam.
+    """
+    o = bpy.data.objects["reservatorio"]
+    mw = o.matrix_world
+    materiais = [m.name for m in o.data.materials]
+    borda = materiais.index("bordas_do_acrilico")
+    acrilico = {i for i, n in enumerate(materiais) if n == "acrilico"}
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bm.transform(mw)
+    placa = []
+    for f in bm.faces:
+        if f.material_index != borda:
+            continue
+        pts = [v.co for v in f.verts]
+        lado = max(max(p.x for p in pts) - min(p.x for p in pts), max(p.y for p in pts) - min(p.y for p in pts))
+        if min(p.z for p in pts) >= 2.0598 and lado >= 0.08:
+            placa.append(f)
+    assert len(placa) >= 6, f"placa dos tubos não encontrada no reservatorio ({len(placa)} faces)"
+    pts = [v.co.copy() for f in placa for v in f.verts]
+    x0, x1 = min(p.x for p in pts), max(p.x for p in pts)
+    y0, y1 = min(p.y for p in pts), max(p.y for p in pts)
+    z0, z1 = min(p.z for p in pts), max(p.z for p in pts)
+    bmesh.ops.delete(bm, geom=placa, context="FACES")
+    bocas = _bocas_dos_tubos(bm, acrilico)
+    assert len(bocas) == 10, f"esperadas 10 bocas de tubo, achadas {len(bocas)}"
+
+    def contornos(z):
+        retangulo = [bm.verts.new((x, y, z)) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
+        furos = [
+            [bm.verts.new((cx + r * math.cos(a0 + math.tau * k / n), cy + r * math.sin(a0 + math.tau * k / n), z))
+             for k in range(n)]
+            for cx, cy, r, n, a0 in bocas
+        ]
+        return retangulo, furos
+
+    def laco(vs):
+        return [bm.edges.new((vs[k], vs[(k + 1) % len(vs)])) for k in range(len(vs))]
+
+    novas = set()
+    camadas = {}
+    for z, para_cima in ((z1, True), (z0, False)):
+        retangulo, furos = contornos(z)
+        camadas[z] = (retangulo, furos)
+        arestas = laco(retangulo) + [e for furo in furos for e in laco(furo)]
+        cheio = bmesh.ops.triangle_fill(bm, use_beauty=True, use_dissolve=False, edges=arestas)
+        for f in cheio["geom"]:
+            if isinstance(f, bmesh.types.BMFace):
+                f.normal_update()
+                if (f.normal.z > 0) != para_cima:
+                    f.normal_flip()
+                novas.add(f)
+    # Laterais da placa e parede de cada furo.
+    (ret_c, furos_c), (ret_b, furos_b) = camadas[z1], camadas[z0]
+    for cima, baixo in [(ret_c, ret_b)] + list(zip(furos_c, furos_b)):
+        for k in range(len(cima)):
+            novas.add(bm.faces.new((baixo[k], baixo[(k + 1) % len(baixo)], cima[(k + 1) % len(cima)], cima[k])))
+    area_furos = sum(0.5 * n * r * r * math.sin(math.tau / n) for _, _, r, n, _ in bocas)
+    area_topo = sum(f.calc_area() for f in novas if f.normal.z > 0.99)
+    esperado = (x1 - x0) * (y1 - y0) - area_furos
+    assert abs(area_topo - esperado) < 1e-6, f"topo da placa com área {area_topo:.6f}, esperado {esperado:.6f}"
+    bmesh.ops.recalc_face_normals(bm, faces=list(novas))
+    for f in novas:
+        f.material_index = borda
+        f.smooth = False
+    bm.transform(mw.inverted())
+    bm.to_mesh(o.data)
+    bm.free()
+    o.data.update()
+    print(f"[TASK-RF-056] reservatorio: placa do topo refeita com {len(bocas)} furos de {bocas[0][2] * 1000:.1f} mm de raio")
 
 
 def preparar_agitador():
@@ -1102,7 +1211,9 @@ def _material_detalhe_motor(nome, cor_rgb, metallic, roughness):
     return mat
 
 
-def _cabo_detalhe_motor(nome, pontos, raio, material, colecao):
+def _cabo_detalhe_motor(nome, pontos, raio, material, colecao, horizontais=()):
+    """Cabo por curva de Bézier. Nos pontos de `horizontais` as alças ficam no plano: o trecho deitado
+    entre eles fica reto, sem a barriga que a alça automática faz ao descer (TASK-RF-056)."""
     curva = bpy.data.curves.new(nome, "CURVE")
     curva.dimensions = "3D"
     curva.bevel_depth = raio
@@ -1113,6 +1224,13 @@ def _cabo_detalhe_motor(nome, pontos, raio, material, colecao):
     for bp, p in zip(spline.bezier_points, pontos):
         bp.co = p
         bp.handle_left_type = bp.handle_right_type = "AUTO"
+    for i in horizontais:
+        bp = spline.bezier_points[i]
+        anterior, seguinte = Vector(pontos[i - 1]), Vector(pontos[i + 1])
+        direcao = (seguinte - anterior).to_2d().normalized().to_3d()
+        bp.handle_left_type = bp.handle_right_type = "ALIGNED"
+        bp.handle_left = bp.co - direcao * (bp.co - anterior).length / 3.0
+        bp.handle_right = bp.co + direcao * (seguinte - bp.co).length / 3.0
     temp = bpy.data.objects.new(nome + "_curva", curva)
     colecao.objects.link(temp)
     avaliado = temp.evaluated_get(bpy.context.evaluated_depsgraph_get())
@@ -1572,7 +1690,8 @@ def adicionar_pistao_catraca():
     mola["comprimento_repouso_m"] = repouso
 
     # --- Cabo: trecho curto preso ao corpo até o eixo do pino da mesa (onde o corpo não se desloca),
-    # depois deitado na mesa até a base do motor, onde chega o cabo dele.
+    # depois deitado na mesa até a face frontal da base do motor. Antes ele subia por dentro da base
+    # (TASK-RF-056); agora termina encostado na face, achada por um raio ao longo da mesa.
     borracha = bpy.data.materials["motor_borracha"]
     saida_conector = a + direcao.to_track_quat("Z", "Y") @ Vector((0.020, 0.0, 0.016))
     no_eixo = Vector((xp + 0.026, a.y, a.z))
@@ -1580,10 +1699,20 @@ def adicionar_pistao_catraca():
         saida_conector, saida_conector + Vector((0.006, 0.0, -0.004)), no_eixo,
     ], 0.0022, borracha, colecao)
     _anexar_mantendo_posicao(curto, obj_corpo)
+    raio_cabo = 0.0022
+    z_deitado = Z_TAMPO[1] + raio_cabo + 0.0006
+    z_entrada = 0.704
+    cena = bpy.context.scene
+    achou, face_motor, _, _, obj_face, _ = cena.ray_cast(
+        bpy.context.evaluated_depsgraph_get(), Vector((-0.050, 0.200, z_entrada)), Vector((0.0, 1.0, 0.0))
+    )
+    assert achou and obj_face.name == "motor_externo", "face frontal da base do motor não encontrada"
+    y_fim = face_motor.y - 0.0003
     _cabo_detalhe_motor(PREFIXO_PISTAO + "cabo_mesa", [
-        no_eixo, Vector((xp + 0.031, a.y + 0.012, 0.700)), Vector((xp + 0.031, 0.130, 0.6955)),
-        Vector((-0.047, 0.300, 0.6955)), Vector((-0.050, 0.336, 0.701)), Vector((-0.050, 0.352, 0.7205)),
-    ], 0.0022, borracha, colecao)
+        no_eixo, Vector((xp + 0.031, a.y + 0.012, 0.700)), Vector((xp + 0.031, 0.130, z_deitado)),
+        Vector((-0.047, y_fim - 0.055, z_deitado)), Vector((-0.050, y_fim - 0.024, z_deitado)),
+        Vector((-0.050, y_fim - 0.009, z_entrada - 0.0012)), Vector((-0.050, y_fim, z_entrada)),
+    ], raio_cabo, borracha, colecao, horizontais=(2, 3, 4))
 
     tris = sum(
         sum(len(p.vertices) - 2 for p in o.data.polygons)
@@ -1707,6 +1836,82 @@ def auditar_geometria():
         "tela da TV frontal (`tv_mesa_tela`) ausente ou sem mapa UV"
     )
     print("[AUDITORIA] Anti-z-fighting + mini câmera PTZ + TV frontal UV OK")
+    auditar_neon_e_cabos()
+
+
+# Contatos esperados entre cabos e peças: a ponta de um cabo entra na outra (TASK-RF-056).
+CONTATOS_PERMITIDOS_CABOS = {
+    frozenset((PREFIXO_PISTAO + "cabo_corpo", PREFIXO_PISTAO + "corpo")),
+    frozenset((PREFIXO_PISTAO + "cabo_corpo", PREFIXO_PISTAO + "cabo_mesa")),
+}
+
+
+def auditar_neon_e_cabos():
+    """LED anelar encostado na peça que o segura, sem cruzar nada; cabo do pistão sem cruzar nada."""
+    malhas = [o for o in bpy.data.objects if o.type == "MESH"]
+    arvores = {o.name: _arvore(o) for o in malhas}
+    aneis = [o for o in malhas if "neon_suporte" in o]
+    assert len(aneis) == 2, f"esperados 2 anéis neon assentados, achados {[o.name for o in aneis]}"
+    for anel in aneis:
+        cruzados = [n for n, t in arvores.items() if n != anel.name and arvores[anel.name].overlap(t)]
+        assert not cruzados, f"{anel.name} atravessa {cruzados}"
+        suporte = arvores[anel["neon_suporte"]]
+        dist = min(suporte.find_nearest(anel.matrix_world @ v.co)[3] for v in anel.data.vertices)
+        assert dist <= DIST_MAX_NEON_ASSENTADO_M, (
+            f"{anel.name} flutua {dist * 1000:.2f} mm longe de {anel['neon_suporte']}"
+        )
+        print(f"[AUDITORIA] {anel.name}: encostado em {anel['neon_suporte']} ({dist * 1000:.2f} mm), sem cruzar peças")
+    for cabo in [o for o in malhas if o.name.startswith(PREFIXO_PISTAO + "cabo")]:
+        cruzados = [
+            n for n, t in arvores.items()
+            if n != cabo.name
+            and frozenset((cabo.name, n)) not in CONTATOS_PERMITIDOS_CABOS
+            and arvores[cabo.name].overlap(t)
+        ]
+        assert not cruzados, f"{cabo.name} atravessa {cruzados}"
+    print("[AUDITORIA] cabos do pistão sem atravessar peças")
+    auditar_mesa_e_tubos(arvores)
+
+
+def auditar_mesa_e_tubos(arvores):
+    """Boca dos tubos livre; rodízios no chão e sob o corpo; LED de baixo colado no corpo (TASK-RF-056)."""
+    cena = bpy.context.scene
+    grafo = bpy.context.evaluated_depsgraph_get()
+    # Boca de cada tubo livre e a placa do topo presente entre os furos.
+    res = bpy.data.objects["reservatorio"]
+    bm = bmesh.new()
+    bm.from_mesh(res.data)
+    bm.transform(res.matrix_world)
+    bocas = _bocas_dos_tubos(bm, {i for i, m in enumerate(res.data.materials) if m.name == "acrilico"})
+    bm.free()
+    assert len(bocas) == 10, f"esperadas 10 bocas de tubo, achadas {len(bocas)}"
+    for (xa, ya, ra, _, _), (xb, _, _, _, _) in zip(bocas, bocas[1:]):
+        achou, ponto, _, _, obj, _ = cena.ray_cast(grafo, Vector(((xa + xb) * 0.5, ya, 2.40)), Vector((0.0, 0.0, -1.0)))
+        assert achou and obj.name == "reservatorio" and abs(ponto.z - 2.066) < 5e-4, (
+            f"placa do topo ausente entre os tubos em x={(xa + xb) * 0.5:+.3f}"
+        )
+    bocas = [(x, y) for x, y, _, _, _ in bocas]
+    for x, y in bocas:
+        achou, ponto, _, _, obj, _ = cena.ray_cast(grafo, Vector((x, y, 2.40)), Vector((0.0, 0.0, -1.0)))
+        assert not achou or ponto.z < 2.0, f"boca do tubo em x={x:+.3f} tampada por {obj.name} em z={ponto.z:.4f}"
+
+    pecas_rodizio = {n for n in arvores if n.startswith("rodizio_") or n == "mesa_rodizios_base"}
+    for nome in sorted(pecas_rodizio):
+        cruzados = [n for n, t in arvores.items() if n not in pecas_rodizio and arvores[nome].overlap(t)]
+        assert not cruzados, f"{nome} atravessa {cruzados}"
+    for nome in [n for n in pecas_rodizio if n.endswith("_roda")]:
+        o = bpy.data.objects[nome]
+        z_min = min((o.matrix_world @ v.co).z for v in o.data.vertices)
+        assert -1e-4 <= z_min <= 0.001, f"{nome} não encosta no chão (z mínimo {z_min:.4f})"
+    pedestal = arvores["pedestal"]
+    for nome in ("mesa_rodizios_base", "globo_neon_mesa_rodape"):
+        o = bpy.data.objects[nome]
+        dist = min(pedestal.find_nearest(o.matrix_world @ v.co)[3] for v in o.data.vertices)
+        assert dist <= 0.001, f"{nome} solto {dist * 1000:.2f} mm do corpo da mesa"
+    led = "globo_neon_mesa_rodape"
+    cruzados = [n for n, t in arvores.items() if n != led and arvores[led].overlap(t)]
+    assert not cruzados, f"{led} atravessa {cruzados}"
+    print("[AUDITORIA] placa do topo com a boca dos 10 tubos livre; 4 rodízios no chão e sob o corpo; LED de baixo colado no corpo")
 
 
 def renderizar_conferencia(pasta):
@@ -1780,14 +1985,18 @@ def adicionar_leds_neon_acrilico():
         return mat
 
     mat_ciano = criar_mat_neon("globo_neon_primario", (0.14, 0.86, 1.0), 6.5)
-    mat_quente = criar_mat_neon("globo_neon_secundario", (1.0, 0.72, 0.28), 5.2)
+    criar_mat_neon("globo_neon_secundario", (1.0, 0.72, 0.28), 5.2)  # quinas da mesa
 
-    def anel_neon(nome, y_bl, raio, esp, mat):
-        # Torus no plano XZ do Blender (perpendicular ao eixo Y_bl / Z_jogo do globo)
+    def anel_neon(nome, suporte, esp, mat):
+        # Torus no plano XZ do Blender (perpendicular ao eixo Y_bl / Z_jogo do globo), assentado na borda
+        # externa da peça `suporte` (TASK-RF-056): antes o anel da boca flutuava 5 mm fora do aro e o da
+        # emenda atravessava os flanges. A folga em volta de presilhas e parafusos vem de `abrir_folgas_neon()`.
+        y_bl, raio_borda = _borda_externa(suporte)
+        raio = raio_borda + esp + FOLGA_NEON_M
         bpy.ops.mesh.primitive_torus_add(
             major_radius=raio,
             minor_radius=esp,
-            major_segments=96,
+            major_segments=SEGMENTOS_NEON,
             minor_segments=14,
             location=(0.0, y_bl, CENTRO_GLOBO_BL.z),
             rotation=(math.pi * 0.5, 0.0, 0.0),
@@ -1798,6 +2007,8 @@ def adicionar_leds_neon_acrilico():
         o.data.materials.append(mat)
         for p in o.data.polygons:
             p.use_smooth = True
+        o["neon_suporte"] = suporte
+        print(f"[TASK-RF-056] {nome}: assentado na borda de {suporte} (y={y_bl:+.4f}, raio={raio:.4f} m)")
 
     def barra_neon(nome, loc_bl, dim_bl, mat):
         bpy.ops.mesh.primitive_cube_add(size=1.0, location=loc_bl)
@@ -1808,16 +2019,93 @@ def adicionar_leds_neon_acrilico():
         o.data.materials.clear()
         o.data.materials.append(mat)
 
-    # 1. Anel neon ciano na borda frontal do aro/acrílico da boca (z_jogo = +0,268 m)
-    anel_neon("globo_neon_boca", -0.268, 0.323, 0.0036, mat_ciano)
-    # 2. Anel neon na emenda central da cúpula de acrílico (z_jogo = -0,058 m)
-    anel_neon("globo_neon_emenda", 0.058, 0.354, 0.0032, mat_ciano)
-    # 3. Filete neon dourado na borda frontal superior do suporte dos 10 tubos de acrílico
-    barra_neon("globo_neon_tubos_topo", (0.0, -0.072, 2.048), (0.610, 0.006, 0.007), mat_quente)
+    # 1. Anel neon ciano abraçando a borda externa do aro da boca
+    anel_neon("globo_neon_boca", "estrutura_aro_boca_globo", 0.0036, mat_ciano)
+    # 2. Anel neon abraçando a borda externa do flange da emenda central da cúpula
+    anel_neon("globo_neon_emenda", "flange_juncao_globo_acrilico", 0.0032, mat_ciano)
+    # 3. O filete dourado sob a placa do topo saiu (TASK-RF-056): ele atravessava a parede dos 10 tubos.
     # 4. Os LEDs da mesa nascem com a mesa arredondada, em `refazer_mesa()` (TASK-RF-052).
     # 5. Filete neon na base inferior da vitrine acrílica do coletor zig-zag (z_jogo = +0,398 m)
     barra_neon("globo_neon_vitrine_base", (0.0, -0.400, 0.396), (0.548, 0.006, 0.007), mat_ciano)
-    print("[TH-2.7] 4 frisos LED neon adicionados ao acrílico do globo")
+    print("[TH-2.7] 3 frisos LED neon adicionados ao acrílico do globo")
+
+
+# LEDs anelares (TASK-RF-056): folga entre o tubo e a borda que o segura (invisível na tela, evita z-fighting)
+# e margem de arco deixada em volta de cada peça que cruza o anel (presilha da mini câmera, parafuso).
+FOLGA_NEON_M = 0.0004
+MARGEM_FOLGA_NEON_M = 0.004
+DIST_MAX_NEON_ASSENTADO_M = 0.001
+SEGMENTOS_NEON = 256  # passo de 8 mm no anel: a folga em volta de presilhas fica justa
+
+
+def _borda_externa(nome_suporte):
+    """(y, raio) da faixa mais externa da peça em volta do eixo do globo, no referencial do Blender."""
+    o = bpy.data.objects[nome_suporte]
+    pontos = [o.matrix_world @ v.co for v in o.data.vertices]
+    raios = [math.hypot(p.x - CENTRO_GLOBO_BL.x, p.z - CENTRO_GLOBO_BL.z) for p in pontos]
+    r_max = max(raios)
+    ys = [p.y for p, r in zip(pontos, raios) if r >= r_max - 0.0003]
+    return (min(ys) + max(ys)) * 0.5, r_max
+
+
+def _arvore(obj):
+    bm = bmesh.new()
+    bm.from_object(obj, bpy.context.evaluated_depsgraph_get())
+    bm.transform(obj.matrix_world)
+    arvore = BVHTree.FromBMesh(bm)
+    bm.free()
+    return arvore
+
+
+def abrir_folgas_neon():
+    """Corta cada anel neon onde ele cruzaria outra peça e tampa as pontas (TASK-RF-056).
+
+    Roda depois de todas as peças existirem: a presilha da mini câmera nasce depois dos LEDs. O corte
+    se repete até não sobrar cruzamento, porque a peça pode passar da margem em volta das faces achadas.
+    """
+    for anel in [o for o in bpy.data.objects if "neon_suporte" in o]:
+        malha = anel.data
+        raio = max(math.hypot(v.co.x, v.co.y) for v in malha.vertices)
+        # Um passo a mais que a margem: senão a tampa da ponta seria recortada e refeita no mesmo lugar.
+        margem_rad = MARGEM_FOLGA_NEON_M / raio + math.tau / SEGMENTOS_NEON
+        mw = anel.matrix_world
+        cortadas, obstaculos = 0, set()
+        for rodada in range(5):
+            bm = bmesh.new()
+            bm.from_mesh(malha)
+            bm.faces.ensure_lookup_table()
+            bm_mundo = bm.copy()
+            bm_mundo.transform(mw)
+            arvore_anel = BVHTree.FromBMesh(bm_mundo)  # da malha já cortada: a árvore do depsgraph fica velha
+            bm_mundo.free()
+            angulos_cruzados = []
+            for outro in bpy.data.objects:
+                if outro.type != "MESH" or outro is anel:
+                    continue
+                pares = arvore_anel.overlap(_arvore(outro))
+                if pares:
+                    obstaculos.add(outro.name)
+                for i, _ in pares:
+                    c = mw @ bm.faces[i].calc_center_median()
+                    angulos_cruzados.append(math.atan2(c.z - CENTRO_GLOBO_BL.z, c.x - CENTRO_GLOBO_BL.x))
+            if not angulos_cruzados:
+                bm.free()
+                break
+            assert rodada < 4, f"{anel.name}: folga não fechou em 5 rodadas"
+
+            def perto_de_obstaculo(face):
+                c = mw @ face.calc_center_median()
+                a = math.atan2(c.z - CENTRO_GLOBO_BL.z, c.x - CENTRO_GLOBO_BL.x)
+                return any(abs(math.remainder(a - b, math.tau)) <= margem_rad for b in angulos_cruzados)
+
+            cortar = [f for f in bm.faces if perto_de_obstaculo(f)]
+            cortadas += len(cortar)
+            bmesh.ops.delete(bm, geom=cortar, context="FACES")
+            bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=0)
+            bm.to_mesh(malha)
+            bm.free()
+            malha.update()
+        print(f"[TASK-RF-056] {anel.name}: {cortadas} faces cortadas em volta de {sorted(obstaculos) or 'nada'}")
 
 
 # Mesa (TASK-RF-052): cantos arredondados, corpo laqueado sobre um rodapé recuado (parece flutuar), tampo
@@ -1825,7 +2113,14 @@ def adicionar_leds_neon_acrilico():
 # Mantém a altura do tampo (0,678 a 0,693 m) e a frente em y=-0,330, onde encostam a vitrine e a TV.
 MESA_TAMPO = (-0.405, 0.405, -0.345, 0.700, 0.075)  # x0, x1, y0, y1, raio do canto
 MESA_CORPO = (-0.385, 0.385, -0.330, 0.684, 0.060)
-MESA_RODAPE = (-0.360, 0.360, -0.305, 0.660, 0.040)
+# Rodízios (TASK-RF-056) no vão de 55 mm sob o corpo, onde ficava o rodapé: a mesa e o globo não mudam de
+# altura. Cada rodízio é garfo (gira no eixo vertical) e roda (gira no eixo dela), com pivôs próprios
+# para o modo sandbox animá-los; a placa de fixação é estática.
+RODIZIO_DO_CANTO_M = 0.065  # centro da placa a partir das laterais do corpo
+RODIZIO_PLACA = (0.050, 0.004)  # lado, espessura
+RODIZIO_RAIO_RODA = 0.018  # roda de 36 mm: 2,8 mm de folga sob a chapa do garfo
+RODIZIO_LARGURA_RODA = 0.018
+RODIZIO_AVANCO_M = 0.012  # deslocamento do eixo da roda em relação ao eixo de giro (rodízio "segue")
 Z_TAMPO = (0.678, 0.693)
 Z_CORPO = (0.055, 0.672)
 
@@ -1903,32 +2198,81 @@ def refazer_mesa():
         return obj
 
     corpo = _contorno_arredondado(*MESA_CORPO, segmentos=12)
-    rodape = _contorno_arredondado(*MESA_RODAPE, segmentos=10)
     tampo = _contorno_arredondado(*MESA_TAMPO, segmentos=14)
 
-    def pedestal(bm):  # 0 corpo laqueado, 1 rodapé grafite (o topo do corpo fica sob o tampo, sem encostar)
+    def pedestal(bm):  # corpo laqueado (o topo fica sob o tampo, sem encostar); o rodapé deu lugar aos rodízios
         _prisma(bm, corpo, Z_CORPO[0], Z_CORPO[1], 0, 0, 0)
-        _prisma(bm, rodape, 0.0, Z_CORPO[0], 1, 1, 1)
 
-    def mesa(bm):  # 0 tampo grafite, 1 aro cromado
+    def mesa(bm):  # 0 tampo plástico perolado, 1 aro cromado
         _prisma(bm, tampo, Z_TAMPO[0], Z_TAMPO[1], 1, 0, 1, chanfro_topo=0.0035, mat_chanfro=1)
 
-    objeto("pedestal", ("pedestal", "tampo_mesa"), pedestal)
-    objeto("mesa", ("tampo_mesa", "aluminio"), mesa)
+    objeto("pedestal", ("pedestal",), pedestal)
+    objeto("mesa", ("plastico_perolado", "aluminio"), mesa)
 
     primario = bpy.data.materials["globo_neon_primario"]
     secundario = bpy.data.materials["globo_neon_secundario"]
     _laco_led("globo_neon_mesa_contorno", _contorno_arredondado(*MESA_CORPO, segmentos=12, folga=0.004),
               Z_CORPO[1] - 0.010, 0.006, 0.004, primario, colecao)
-    _laco_led("globo_neon_mesa_rodape", _contorno_arredondado(*MESA_RODAPE, segmentos=10, folga=0.002),
-              Z_CORPO[0] - 0.006, 0.005, 0.004, primario, colecao)
+    # Luz por baixo do corpo, colada na face de baixo, 12 mm para dentro da borda (TASK-RF-056).
+    _laco_led("globo_neon_mesa_rodape", _contorno_arredondado(*MESA_CORPO, segmentos=12, folga=-0.016),
+              Z_CORPO[0] - 0.0052, 0.005, 0.004, primario, colecao)
     quinas = _MalhaDetalhe(("globo_neon_secundario",))
     x0, x1, y0, y1, r = MESA_CORPO
     for cx, cy, sx, sy in ((x1 - r, y0 + r, 1, -1), (x1 - r, y1 - r, 1, 1), (x0 + r, y1 - r, -1, 1), (x0 + r, y0 + r, -1, -1)):
         d = (r + 0.0015) / math.sqrt(2.0)
         quinas.cilindro("globo_neon_secundario", 0.0028, (cx + sx * d, cy + sy * d, 0.10), (cx + sx * d, cy + sy * d, 0.62), segmentos=10)
     quinas.criar_objeto("globo_neon_mesa_quinas", colecao)
-    print("[TASK-RF-052] mesa de cantos redondos com tampo cromado, rodapé recuado e 3 LEDs")
+    adicionar_rodizios(colecao)
+    print("[TASK-RF-052] mesa de cantos redondos com tampo perolado, rodízios e 3 LEDs (TASK-RF-056)")
+
+
+def adicionar_rodizios(colecao):
+    """Quatro rodízios giratórios com trava sob o corpo da mesa (TASK-RF-056).
+
+    Nós: `mesa_rodizios_base` (placas e rolamentos, estáticos) e, por canto, `rodizio_<canto>_garfo`
+    (origem no eixo de giro) com o filho `rodizio_<canto>_roda` (origem no eixo da roda).
+    """
+    x0, x1, y0, y1, _ = MESA_CORPO
+    z_teto = Z_CORPO[0] - 0.0002  # face de baixo do corpo, com folga contra z-fighting
+    lado, esp_placa = RODIZIO_PLACA
+    z_giro = z_teto - esp_placa - 0.006  # rolamento de 6 mm sob a placa
+    z_eixo = RODIZIO_RAIO_RODA
+    base = _MalhaDetalhe(("aco",))
+    cantos = {
+        "fe": (x0 + RODIZIO_DO_CANTO_M, y0 + RODIZIO_DO_CANTO_M, 1.0),
+        "fd": (x1 - RODIZIO_DO_CANTO_M, y0 + RODIZIO_DO_CANTO_M, 1.0),
+        "te": (x0 + RODIZIO_DO_CANTO_M, y1 - RODIZIO_DO_CANTO_M, -1.0),
+        "td": (x1 - RODIZIO_DO_CANTO_M, y1 - RODIZIO_DO_CANTO_M, -1.0),
+    }
+    meia = RODIZIO_LARGURA_RODA * 0.5
+    for canto, (cx, cy, para_dentro) in cantos.items():
+        base.caixa("aco", (cx, cy, z_teto - esp_placa * 0.5), (lado, lado, esp_placa), chanfro=0.0015)
+        base.cilindro("aco", 0.019, (cx, cy, z_giro), (cx, cy, z_teto - esp_placa), segmentos=24)
+
+        # Garfo: chapa de cima e duas pernas até o eixo, recuado para dentro da mesa; pedal da trava atrás.
+        ye = cy + para_dentro * RODIZIO_AVANCO_M
+        garfo = _MalhaDetalhe(("aco", "motor_borracha"))
+        garfo.cilindro("aco", 0.016, (cx, cy, z_giro - 0.003), (cx, cy, z_giro), segmentos=24)
+        garfo.caixa("aco", (cx, (cy + ye) * 0.5, z_giro - 0.0045), (RODIZIO_LARGURA_RODA + 0.010, 0.036, 0.003))
+        for sx in (-1.0, 1.0):
+            xl = cx + sx * (meia + 0.0035)
+            garfo.caixa("aco", (xl, ye, (z_giro - 0.006 + z_eixo - 0.004) * 0.5),
+                        (0.003, 0.016, z_giro - 0.006 - z_eixo + 0.004))
+        garfo.caixa("motor_borracha", (cx, cy - para_dentro * 0.012, z_giro - 0.008), (0.014, 0.014, 0.004), chanfro=0.001)
+        obj_garfo = garfo.criar_objeto(f"rodizio_{canto}_garfo", colecao)
+        definir_origem_mundo(obj_garfo, Vector((cx, cy, z_giro)))
+
+        # Roda: banda de borracha, cubo de alumínio e o pino do eixo, que passa pelas pernas do garfo.
+        roda = _MalhaDetalhe(("motor_borracha", "aluminio", "aco"))
+        roda.cilindro("motor_borracha", RODIZIO_RAIO_RODA, (cx - meia, ye, z_eixo), (cx + meia, ye, z_eixo), segmentos=32)
+        roda.cilindro("aluminio", 0.009, (cx - meia - 0.0004, ye, z_eixo), (cx + meia + 0.0004, ye, z_eixo), segmentos=20)
+        roda.cilindro("aco", 0.0025, (cx - meia - 0.0050, ye, z_eixo), (cx + meia + 0.0050, ye, z_eixo), segmentos=10)
+        obj_roda = roda.criar_objeto(f"rodizio_{canto}_roda", colecao)
+        definir_origem_mundo(obj_roda, Vector((cx, ye, z_eixo)))
+        bpy.context.view_layer.update()  # matrix_world do garfo e da roda ainda refletem a origem antiga
+        _anexar_mantendo_posicao(obj_roda, obj_garfo)
+    base.criar_objeto("mesa_rodizios_base", colecao)
+    print(f"[TASK-RF-056] 4 rodízios: placa sob o corpo em z={z_teto:.4f}, eixo da roda em z={z_eixo:.3f}")
 
 
 def adicionar_mini_camera_mesa():
@@ -2124,6 +2468,7 @@ def main():
     aplicar_modificadores()
     remover_objetos_descartaveis()
     corrigir_materiais()
+    furar_placa_dos_tubos()
     preparar_agitador()
     preparar_catraca()
     preparar_demais_nos()
@@ -2136,6 +2481,7 @@ def main():
     adicionar_tv_frontal_mesa()
     detalhar_motor()
     adicionar_pistao_catraca()
+    abrir_folgas_neon()
     auditar_geometria()
 
     bpy.ops.export_scene.gltf(

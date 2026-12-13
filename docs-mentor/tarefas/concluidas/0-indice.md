@@ -4,10 +4,11 @@
 
 Historico completo por mes: [2026-12](./0-indice-2026-12.md) · [2026-11](./0-indice-2026-11.md) · [2026-10](./0-indice-2026-10.md)
 
-As 92 mais recentes, da mais nova para a mais antiga.
+As 93 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
+| 12/12/26 21:13 | [`TASK-RF-056`](./2026-12-12--21h13--TASK-RF-056--estudo-humano.md) | RF | Correcoes de material e geometria do globo antes das F3 do E2 (mesa perolada sobre rodizios, cadeira em acrilico, LEDs assentados, cabo do pistao fora do motor, boca dos tubos sem tampa) | - | concluida | aprovado |
 | 12/12/26 19:52 | [`TASK-SPIKE-005`](./2026-12-12--19h52--TASK-SPIKE-005--estudo-humano.md) | SPIKE | F2 do E2: cena de referência portátil com glb comprimidos, atlas dos números, HDRI e três câmeras fixas | 2/6 de TASK-SPIKE-003 | concluida | aprovado |
 | 12/12/26 18:29 | [`TASK-SPIKE-004`](./2026-12-12--18h29--TASK-SPIKE-004--estudo-humano.md) | SPIKE | F1 do E2: física do núcleo num Web Worker, autoteste de determinismo por navegador e razão custo/tempo no notebook e no celular | 1/6 de TASK-SPIKE-003 | concluida | aprovado |
 | 12/12/26 02:43 | [`TASK-DOC-011`](./2026-12-12--02h43--TASK-DOC-011--estudo-humano.md) | DOC | Caminhos antigos de src/physics nos registros Alterações feitas das bolas | - | concluida | dispensado |
