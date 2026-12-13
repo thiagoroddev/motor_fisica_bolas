@@ -14,10 +14,12 @@
     #painel b { color: #7fd8ff; }
     #painel button { margin: 4px 4px 0 0; }
     pre { margin: 6px 0 0; white-space: pre-wrap; font-size: 11px; }
+    #rotulo { position: fixed; top: 8px; right: 8px; background: rgba(4, 6, 11, 0.78); color: #7fd8ff; padding: 5px 9px; border-radius: 6px; font-weight: 600; pointer-events: none; }
   </style>
 </head>
 <body>
   <div id="palco"><canvas id="tela"></canvas></div>
+  <div id="rotulo"></div>
   <div id="painel">
     <div><b>Bevy web</b> · <span id="caminho">…</span> · rodada <span id="rodada">1</span></div>
     <div id="estado">carregando…</div>

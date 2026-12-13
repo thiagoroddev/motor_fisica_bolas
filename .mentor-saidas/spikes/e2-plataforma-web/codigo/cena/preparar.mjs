@@ -91,18 +91,54 @@ const contar = (doc) => {
   return { nos: doc.getRoot().listNodes().length, malhas: doc.getRoot().listMeshes().length, vertices, triangulos }
 }
 
+/** Pose local (translacao, rotacao, escala) de cada no animado, pelo nome. */
+const poseDosAnimados = (doc) =>
+  Object.fromEntries(
+    doc.getRoot().listNodes()
+      .filter((n) => NOS_ANIMADOS.includes(n.getName()))
+      .map((n) => [n.getName(), [...n.getTranslation(), ...n.getRotation(), ...n.getScale()]]),
+  )
+
+/**
+ * TASK-SPIKE-007: a quantizacao das posicoes (meshopt) grava a transformacao que desfaz a
+ * quantizacao no no' da malha. Num no' sem filhos ela vai para o proprio no', e a pose dele deixa de
+ * ser a do contrato de cena (cena.json -> animacao: "posicoes de no' sao locais ao pai, como no .glb");
+ * num no' com filhos a glTF-Transform ja' poe a malha num filho. Aqui todo no' animado passa a malha
+ * para um filho <nome>_malha sem transformacao, e a quantizacao so' mexe no filho.
+ */
+const separarMalhasAnimadas = (doc) => {
+  for (const no of doc.getRoot().listNodes()) {
+    const malha = no.getMesh()
+    if (!malha || !NOS_ANIMADOS.includes(no.getName())) continue
+    const filho = doc.createNode(`${no.getName()}_malha`).setMesh(malha)
+    no.setMesh(null).addChild(filho)
+  }
+}
+
+/** A pose dos nos animados nao pode mudar na versao compacta (tolerancia de float32). */
+const conferirPoses = (doc, antes) => {
+  const depois = poseDosAnimados(doc)
+  for (const [nome, pose] of Object.entries(antes)) {
+    const dif = Math.max(...pose.map((v, i) => Math.abs(v - depois[nome][i])))
+    if (!(dif < 1e-6)) throw new Error(`a versao compacta mudou a pose do no' animado ${nome} (diferenca ${dif})`)
+  }
+}
+
 // A universal e' o arquivo original, so validado: regravado pela glTF-Transform (dedup/prune), o .glb
 // ficava menor bruto mas maior em gzip/brotli, porque os atributos saem intercalados por vertice e
 // comprimem pior que os blocos separados que o Blender exporta (medido: globo 1262 -> 1526 KiB brotli).
 const VERSOES = {
   universal: null,
   'web-compacta': async (doc) => {
+    const poses = poseDosAnimados(doc)
+    separarMalhasAnimadas(doc)
     await doc.transform(
       dedup(),
       prune({ keepLeaves: true, keepAttributes: true }),
       weld(),
       meshopt({ encoder: MeshoptEncoder, level: 'medium' }),
     )
+    conferirPoses(doc, poses)
   },
 }
 

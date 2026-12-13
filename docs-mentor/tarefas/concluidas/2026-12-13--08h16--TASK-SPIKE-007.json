@@ -1,0 +1,431 @@
+{
+  "id": "TASK-SPIKE-007",
+  "revisao_incremental_requerida": false,
+  "tipo": "SPIKE",
+  "titulo": "F3b do E2: candidato Babylon.js desenhando a cena de referência com a física do Worker, com as medidas do contrato",
+  "fatia_de": "TASK-SPIKE-003",
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "M"
+  },
+  "depende_de": [
+    "TASK-SPIKE-004",
+    "TASK-SPIKE-005"
+  ],
+  "ordem_motivo": "Cada candidato desenha o quadro de estado do Worker da F1 (TASK-SPIKE-004) e carrega a cena de referência da F2 (TASK-SPIKE-005)",
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "12/12/26 04:28",
+  "iniciada_em": "13/12/26 01:47",
+  "commit_base": "722cc00df8344377959f754116302f6075fd66c1",
+  "concluida_em": "13/12/26 08:16",
+  "plano": {
+    "muda": [
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/babylon/package.json (novo) - @babylonjs/core e @babylonjs/loaders 9.39.0 e esbuild 0.28.2, versao exata, so no laboratorio",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/babylon/package-lock.json (novo) - trava das dependencias do laboratorio do Babylon",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/babylon/construir.mjs (novo) - empacota a pagina com esbuild (minificado, so os modulos usados), copia o decodificador do meshopt e a tabela LTC para web/babylon/vendor/ e mede bruto/gzip/brotli como o construir.mjs do Bevy",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/babylon/vendor/areaLightsLTC.bin (novo) - tabela das luzes de area, baixada uma vez de assets.babylonjs.com, para a pagina nao depender da CDN",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/babylon/index.html (novo) - pagina do candidato, mesmo leiaute da do Bevy; rotulo fixo da engine no canto",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/babylon/principal.js (novo) - escolhe WebGPU ou WebGL2 (requestAdapter com limite de 500 ms), monta a cena pelo cena.json, liga Worker, reprodutor, medidas, cameras e os modos ?webgl2, ?auto, ?oraculo, ?sem_estudio e ?escala; ?completo (aprovado em 13/12/2026: SSAO, nitidez, vinheta, saturacao e deband do padrao do app, modulos sob demanda), rotulo fixo da engine para as capturas e limite de luzes por material igual ao total de luzes; MSAA no pre-passe do SSAO do completo (textureSamples 4); ?minimo (pedido em 13/12/2026: so geometria, materiais e luz base, sem luzes de area, sombra, IBL, verniz, emissivo e pos em textura; metais viram dieletricos com cores fixas por grupo (CORES_MINIMO: ferro fosco, aluminio, aro na cor da estrutura, eixo e parafusos), luz base com ganho BRILHO_MINIMO 3 ajustavel por ?brilho e preenchimento da ambiente x4; LEDs e neon unlit na cor base x LED_MINIMO; desligamento de verniz/metalico/emissivo a cada malha (corrige defeito que religava o verniz do acrilico); diagnostico ?cores_metal=0)",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/babylon/bola.js (novo) - plugin de material do PBR do Babylon: o bola.wgsl da F2 sem mudanca no WebGPU e um porte em GLSL no WebGL2, com a posicao local da esfera",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/comum/cena.js (novo) - pecas neutras de engine que a F3c tambem usa: papel do no pelo tema (regras e excecoes do cena.json) e pose das pecas animadas a partir do quadro v1",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/comum/caminho.js (novo) - escolha WebGPU/WebGL2 com limite de tempo no requestAdapter, comum a F3b e F3c (achado da revisao da F3a)",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/cena/preparar.mjs (alterado, aprovado em 13/12/2026 depois do Portao 1) - na versao web compacta, a malha de cada no animado desce para um filho <nome>_malha antes da quantizacao, para a pose dos nos animados continuar a do contrato de cena; regera web/cena/web-compacta/ (arquivo gerado, fora do git)",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/comum/medidas.js (alterado) - a lista de recursos guarda a URL inteira de pedido a outro host; antes guardava so o caminho, e um pedido a CDN passaria por local no criterio 'sem CDN'",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/bevy/index.html e web/bevy/principal.js (alterados, pedido do mantenedor em 13/12/2026) - rotulo fixo 'Bevy 0.20 · caminho · show/enxuto' para as capturas de comparacao; sem recompilar o Bevy",
+      "docs-mentor/rascunhos/analises/relatorios/2026-12-13--e2-f3b-babylon-web.md (novo) - relatorio da F3b"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Cena de referencia (versao web compacta dos glb) no Chrome pelo WebGPU e no Firefox pelo recuo, com o sorteio da semente 1 tocando em tempo real a partir do Worker da F1 e as 3 cameras",
+        "teste": "nao se aplica: spike; captura das tres cameras e validacao manual"
+      },
+      {
+        "texto": "Caminho WebGL2 funcionando (forcado por ?webgl2), com o que nao foi possivel anotado no relatorio",
+        "teste": "nao se aplica: spike; captura e anotacao no relatorio"
+      },
+      {
+        "texto": "Bolas por codigo: o bola.wgsl no WebGPU e o porte GLSL no WebGL2 conferem com a oraculo_folha.png no modo ?oraculo",
+        "teste": "nao se aplica: comparacao visual das duas capturas com a folha"
+      },
+      {
+        "texto": "A pagina nao faz nenhum pedido a CDN da Babylon (cdn.babylonjs.com, assets.babylonjs.com): decodificador do meshopt, tabela LTC e compilador GLSL do WebGPU vem do servidor do laboratorio ou nao sao usados",
+        "teste": "lista de recursos da medida (medidas.js > recursos) sem hosts externos"
+      },
+      {
+        "texto": "Medidas do contrato gravadas em JSON: download brotli (codigo e assets), primeiro quadro, FPS medio, 1% low e pior quadro por camera, memoria; 3 rodadas no Chrome (WebGPU e WebGL2) e no Firefox no desktop, e 3 rodadas no M35 (Revisao 3), com ?sem_estudio&escala=0.5 se a cena inteira ficar abaixo de 30 FPS",
+        "teste": "nao se aplica: arquivos em saida/medidas"
+      },
+      {
+        "texto": "Nucleo, app e assets sem mudanca",
+        "teste": "git diff --stat main -- crates/ src/ assets/ Cargo.toml Cargo.lock vazio"
+      }
+    ],
+    "pedido_original": "proxima",
+    "solucao_sugerida": null,
+    "alternativas_profissionais": [],
+    "saida_do_laboratorio": {
+      "tipo": "relatorio",
+      "artefato": null,
+      "teste_de_contrato": null
+    },
+    "problema_canonico": "technology spike com benchmark harness comum; renderer fino sobre simulation worker",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar no escopo. Um ponto de metodo: extrair o tema e a animacao para web/comum/cena.js agora, e nao copiar a logica do Rust da F3a dentro da pagina do Babylon, porque a F3c precisa da mesma logica e as duas devem ler o cena.json igual.",
+      "o_que_preocupa": "O porte GLSL da bola e codigo novo que so o oraculo confere; as unidades de luz do Babylon (candela, nits da area, exposicao e emissivo fora da exposicao no Bevy) podem nao bater de primeira, e a beleza depende disso; o Babylon busca tres pecas na CDN por padrao.",
+      "o_que_existe_pronto_80_porcento": "O proprio Babylon cobre quase tudo: loader glTF com meshopt e quantizacao, PBR, RectAreaLight, HDRCubeTexture com prefiltragem, DefaultRenderingPipeline (ACES, bloom, MSAA). Resta a ponte com o quadro v1 e o material da bola."
+    },
+    "reguas_de_medicao": {
+      "piso": "Criterios do E2: no desktop, download <= 15 MB brotli, primeiro quadro <= 5 s, 60 FPS medios e recuo WebGL2; no M35 (Revisao 3), 30 FPS no plano aberto e primeiro quadro <= 10 s.",
+      "teto": "A taxa do monitor: 120 Hz no desktop e 60 Hz no M35.",
+      "padrao": "O Bevy web da F3a na mesma cena e nos mesmos aparelhos: 6,0/6,5 MB, primeiro quadro 3,0/3,2 s, 82-103 FPS no Chrome, 0,5 FPS no M35."
+    },
+    "impacto": "So o laboratorio do E2 e o relatorio. Os novos web/comum/cena.js e caminho.js passam a ser usados pela F3c.",
+    "riscos": [
+      "Decodificador do meshopt: o Babylon carrega por script e espera o global MeshoptDecoder; o meshoptimizer so traz versoes ESM e CJS. Mitigacao: importar o .mjs no pacote, publicar o global e apontar a configuracao para um script local vazio.",
+      "WebGPU com shader GLSL dispara o download do glslang e do twgsl. Mitigacao: o plugin da bola entrega WGSL no WebGPU; o criterio 4 confere.",
+      "Unidades de luz: a conversao do cena.json (candela, nits) pode nao casar com o modo de intensidade do Babylon; o emissivo nao sofre exposicao no Bevy. Mitigacao: comparar com a captura do Bevy e registrar os ajustes no relatorio.",
+      "Referencial: o Babylon e canhoto por padrao. Mitigacao: scene.useRightHandedSystem = true, o mesmo referencial do glTF e do quadro v1.",
+      "Bloom do Babylon nao tem os mesmos parametros do Bevy: aproximar e registrar.",
+      "Tempo: o limite do epico e o mesmo dos tres candidatos; o que nao ficar pronto entra como nao alcancado."
+    ],
+    "dependencias_novas": [
+      "@babylonjs/core 9.39.0 e @babylonjs/loaders 9.39.0 (npm, versao exata, so no laboratorio)",
+      "esbuild 0.28.2 (npm, versao exata, so no laboratorio)",
+      "areaLightsLTC.bin baixado uma vez de assets.babylonjs.com para babylon/vendor/"
+    ],
+    "proporcionalidade": "Pediram a proxima fatia, a F3b: o candidato Babylon.js com as medidas do contrato. Proponho o candidato e dois modulos JS comuns pequenos (cena.js com tema e animacao, caminho.js com a escolha do backend). Sao do tamanho do pedido porque a F3c precisa da mesma leitura do cena.json e do mesmo teste de WebGPU; escritos uma vez, a comparacao fica justa.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "harness",
+      "porque_nao_automatizado": "Spike de renderizacao: aparencia e medidas no navegador real.",
+      "roteiro": "servir.mjs; abrir babylon/index.html no Chrome (WebGPU e ?webgl2) e no Firefox, roteiro de 70 s 3 vezes; ?oraculo nos dois caminhos contra a folha; M35 3 rodadas, mais ?sem_estudio&escala=0.5 se ficar abaixo de 30 FPS",
+      "artefato": ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/comum/medidas.js",
+      "casos": null
+    },
+    "composicao": {
+      "o_que_esta_fatia_entrega": "O candidato Babylon.js 9.39 medido no desktop e no M35 com o mesmo Worker, roteiro e medidas da F3a; as pecas comuns que a F3c reusa (web/comum/cena.js com tema e animacao do cena.json, caminho.js com o requestAdapter limitado a 500 ms); os modos ?completo (comparacao de beleza) e ?minimo (perfil do celular); a correcao da F2 que preserva a pose dos nos animados na versao web compacta; e medidas.js gravando a URL inteira de pedido a outro host.",
+      "a_direcao_se_mantem": true,
+      "porque": "A direcao se mantem: o Babylon leu os mesmos contratos (quadro v1, cena.json, glb web compacta, bola.wgsl) sem mudar nenhum. Passa no desktop: ~1,6 MB brotli contra 6,0/6,5 MB do Bevy, recuo WebGL2 com IBL, Chrome no teto de 120 Hz, Firefox 84-96 FPS, sem CDN; o primeiro quadro fica em 1,1-2,4 s no Chrome e no limite no Firefox (5,0-5,8 s). No M35, a cena do contrato fica em ~9 FPS e o perfil minimo em 48-51 FPS (sem estudio, 54-59), e o mantenedor escolheu o minimo sem estudio como padrao do celular, com meta de 60 FPS. Na beleza do desktop, o Babylon nao tem neblina volumetrica para spot nem sombras de contato. A F3c mede o Three.js no mesmo roteiro, com os mesmos perfis, e a F4 compara."
+    },
+    "decisoes_aplicaveis": [
+      {
+        "adr": "DIR-ADR-008-01",
+        "aplicacao": "o nucleo nao muda; a fisica vem pronta do Worker da F1."
+      },
+      {
+        "adr": "Decisao sorteio oficial x sandbox",
+        "aplicacao": "semente 1, rpm padrao, sem variavel livre."
+      },
+      {
+        "adr": "Revisao 2 do E2 (WebGPU primeiro, bolas por codigo, glb web compacta)",
+        "aplicacao": "WebGPU com recuo WebGL2 em tempo de execucao; bola pelo shader; o Babylon le a versao web compacta (meshopt + quantizacao)."
+      },
+      {
+        "adr": "Revisao 3 do E2 (o celular conta)",
+        "aplicacao": "3 rodadas no M35 contra 30 FPS e 10 s, com os modos de diagnostico."
+      },
+      {
+        "adr": "Padrao bevy-procedural-shaders",
+        "aplicacao": "a bola no espaco do objeto, sem textura por bola; o porte GLSL segue o mesmo algoritmo do bola.wgsl."
+      },
+      {
+        "adr": "ADR-007",
+        "aplicacao": "nao se aplica: a F3b nao compila Rust."
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/fisica.worker.js e fisica_web.wasm (F1)",
+        ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/comum/reprodutor.js e medidas.js (F3a)",
+        ".mentor-saidas/spikes/e2-plataforma-web/codigo/servir.mjs (grava medidas com candidato, caminho e variante)",
+        ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/cena/ (F2: glb web compacta, cena.json, bola.json, glifos_sdf.png, bola.wgsl, oraculo_folha.png, estudio_tv_ibl.hdr)",
+        ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/bevy/principal.js (roteiro, parametros e modos, como modelo)",
+        ".mentor-saidas/spikes/e2-plataforma-web/codigo/bevy/src/lib.rs (regras do tema e formulas da animacao, portadas para JS comum)"
+      ],
+      "novos": [
+        {
+          "artefato": "web/comum/cena.js e caminho.js",
+          "local": ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/comum/",
+          "motivo": "leitura do cena.json e escolha do backend iguais para Babylon e Three.js"
+        },
+        {
+          "artefato": "candidato Babylon.js",
+          "local": ".mentor-saidas/spikes/e2-plataforma-web/codigo/babylon/ e web/babylon/",
+          "motivo": "F3b do epico"
+        }
+      ]
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "plano da F3b",
+          "origem": ".claude/skills"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "spike-e-investigacao",
+          "motivo": "roteiro de SPIKE",
+          "origem": ".mentor/skills"
+        },
+        {
+          "nome": "bevy-procedural-shaders",
+          "motivo": "o algoritmo da bola no espaco do objeto, portado para GLSL e WGSL do Babylon",
+          "origem": "docs-mentor/skills"
+        },
+        {
+          "nome": "observabilidade-logs",
+          "motivo": "medidas exportadas em JSON",
+          "origem": ".mentor/skills"
+        }
+      ],
+      "lacuna": "Sem padrao de stack para Babylon.js: so a vencedora ganha padrao, na F4 (secao 9 do plano do E2)."
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "P",
+        "complexidade": "Moderada",
+        "dimensao_dominante": "incerteza",
+        "perfil_modelo": "geral",
+        "effort": "medio",
+        "justificativa": "Harness e contratos prontos; a incerteza e a API do Babylon, lida no codigo-fonte da 9.39."
+      },
+      "execucao": {
+        "tamanho": "M",
+        "complexidade": "Moderada",
+        "dimensao_dominante": "incerteza",
+        "perfil_modelo": "geral",
+        "effort": "medio",
+        "justificativa": "Um pacote JS para os dois caminhos; o trabalho novo e o plugin da bola em duas linguagens, as unidades de luz e tirar a dependencia da CDN."
+      }
+    }
+  },
+  "gates": {
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor mediu a 2a bateria (6 luzes): 3 rodadas no Chrome WebGPU, 3 no Chrome WebGL2 e 3 no Firefox WebGL2 do desktop, e no Galaxy M35 o enxuto sem estudio em meia resolucao (3), o ?minimo (3), o ?minimo&sem_estudio (3) e rodadas isoladas depois das correcoes, com o aparelho quente e frio; arquivos em saida/medidas. Comparou a beleza do ?completo com o ?show do Bevy pelas capturas com o rotulo da engine (completo serrilhava, corrigido). Pediu e aprovou o perfil minimo sem estudio como padrao do celular, o brilho e as cores dos metais ('melhorou'), e confirmou que o calor tira uns 4 FPS. Oraculo conferido contra oraculo_folha.png nos dois caminhos.",
+      "executado_em": "13/12/26 08:13",
+      "commit_execucao": "722cc00df8344377959f754116302f6075fd66c1",
+      "arvore_hash": "4f6e40de6c4bfd0e5e3a1e1a0e696d1f4d9d75ce",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    },
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check --workspace && cargo check -p nucleo_bolas --target wasm32-unknown-unknown",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 3.16s\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.45s",
+      "executado_em": "13/12/26 08:13",
+      "commit_execucao": "722cc00df8344377959f754116302f6075fd66c1",
+      "arvore_hash": "4f6e40de6c4bfd0e5e3a1e1a0e696d1f4d9d75ce",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-007-tipos-1797160408031.log",
+      "chave_cache": "3010c7c2b46076d970abd6b9f256ee67047978e09f475a590558eb5a8e2fff60",
+      "digest_insumos": "4f6e40de6c4bfd0e5e3a1e1a0e696d1f4d9d75ce",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy --workspace -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.40s",
+      "executado_em": "13/12/26 08:13",
+      "commit_execucao": "722cc00df8344377959f754116302f6075fd66c1",
+      "arvore_hash": "4f6e40de6c4bfd0e5e3a1e1a0e696d1f4d9d75ce",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-007-lint-1797160409995.log",
+      "chave_cache": "297c50be59ce6abb0035e1cc8b0703d42ffc6c79b412d02a768e202612570639",
+      "digest_insumos": "4f6e40de6c4bfd0e5e3a1e1a0e696d1f4d9d75ce",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test --workspace",
+      "codigo_saida": 0,
+      "saida": "running 117 tests\ntest ambiente::tests::fatores_cor_e_atrito_respeitam_limites_seguros ... ok\ntest ambiente::tests::gravidade_e_ar_umido_conferem_com_referencias_geodesicas ... ok\n... [291 linhas omitidas] ...\n    Finished `test` profile [optimized + debuginfo] target(s) in 1.70s\n     Running unittests src/lib.rs (target/debug/deps/nucleo_bolas-8de034932783a422)\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-1eb611a2da93fa47)",
+      "executado_em": "13/12/26 08:14",
+      "commit_execucao": "722cc00df8344377959f754116302f6075fd66c1",
+      "arvore_hash": "4f6e40de6c4bfd0e5e3a1e1a0e696d1f4d9d75ce",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-007-testes-1797160475533.log",
+      "chave_cache": "ff4cbf26d1b0693bf74fe5a4c6e5b3c2c442476639609a249661218590b074c9",
+      "digest_insumos": "4f6e40de6c4bfd0e5e3a1e1a0e696d1f4d9d75ce",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build --workspace",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 3.18s",
+      "executado_em": "13/12/26 08:14",
+      "commit_execucao": "722cc00df8344377959f754116302f6075fd66c1",
+      "arvore_hash": "4f6e40de6c4bfd0e5e3a1e1a0e696d1f4d9d75ce",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-007-build-1797160480284.log",
+      "chave_cache": "bcf74944f230b0ccee2aeb52fba43575763326710b34c27d518205f8b04e55c1",
+      "digest_insumos": "4f6e40de6c4bfd0e5e3a1e1a0e696d1f4d9d75ce",
+      "vermelho_dispensado": null
+    },
+    "determinismo": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "node ferramentas/determinismo/comparar_alvos.mjs",
+      "codigo_saida": 0,
+      "saida": "determinismo: digests no nativo...\ndeterminismo: compilando para wasm32-unknown-unknown...\ndeterminismo: 10 sorteios no wasm32, 6 por vez (cerca de 30 s cada)...\n... [11 linhas omitidas] ...\n9     Manaus      10       89991b8b6dcff6c6  89991b8b6dcff6c6  89991b8b6dcff6c6  ok\n\ndeterminismo: 10 casos iguais na referência, no nativo e no wasm32 [98 s]",
+      "executado_em": "13/12/26 08:16",
+      "commit_execucao": "722cc00df8344377959f754116302f6075fd66c1",
+      "arvore_hash": "4f6e40de6c4bfd0e5e3a1e1a0e696d1f4d9d75ce",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-007-determinismo-1797160580033.log",
+      "chave_cache": "cad3834ea2231916b3f1dcd484b6c046303175e49572a519891ce9e6a41105f1",
+      "digest_insumos": "4f6e40de6c4bfd0e5e3a1e1a0e696d1f4d9d75ce",
+      "vermelho_dispensado": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "13/12/26 08:13",
+  "validacao_motivo": "Mantenedor mediu a 2a bateria (6 luzes): 3 rodadas no Chrome WebGPU, 3 no Chrome WebGL2 e 3 no Firefox WebGL2 do desktop, e no Galaxy M35 o enxuto sem estudio em meia resolucao (3), o ?minimo (3), o ?minimo&sem_estudio (3) e rodadas isoladas depois das correcoes, com o aparelho quente e frio; arquivos em saida/medidas. Comparou a beleza do ?completo com o ?show do Bevy pelas capturas com o rotulo da engine (completo serrilhava, corrigido). Pediu e aprovou o perfil minimo sem estudio como padrao do celular, o brilho e as cores dos metais ('melhorou'), e confirmou que o calor tira uns 4 FPS. Oraculo conferido contra oraculo_folha.png nos dois caminhos.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-13--08h16--TASK-SPIKE-007--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "13/12/26 08:11",
+    "commit_base": "722cc00df8344377959f754116302f6075fd66c1",
+    "digest_do_codigo": "13e5c2db11fe8f8ed61dff2d7be3c1eeaa8d6a26a42befbfd744a467cdd022c2",
+    "duracao_ms": 2386,
+    "linhas_adicionadas": 1754,
+    "arquivos": [
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/babylon/construir.mjs",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/babylon/package-lock.json",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/babylon/package.json",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/cena/preparar.mjs",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/babylon/bola.js",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/babylon/index.html",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/babylon/principal.js",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/bevy/index.html",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/bevy/principal.js",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/comum/caminho.js",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/comum/cena.js",
+      ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/comum/medidas.js"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:ui-design",
+      "habilidade:spike-e-investigacao",
+      "habilidade:bevy-procedural-shaders",
+      "habilidade:observabilidade-logs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Fontes da F3b lidos inteiros: web/babylon/principal.js, web/comum/cena.js e caminho.js; diffs de cena/preparar.mjs, web/comum/medidas.js e web/bevy/index.html e principal.js. Conferidos contra o navegador: oraculo nos dois caminhos, tres cameras, modos ?completo e ?minimo no WebGL2 do navegador embutido e no WebGPU do Chrome. Nao conferido linha a linha: web/babylon/bola.js (validado pelo oraculo contra oraculo_folha.png nos dois caminhos) e babylon/construir.mjs (saida conferida pelo tamanhos.json e pela lista de recursos sem CDN). Lint nao declarado para a revisao de task (contexto.revisao_de_task.lint_json ausente).",
+    "achados": [
+      {
+        "nivel": "recomendacao",
+        "arquivo": ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/babylon/principal.js",
+        "linha": 268,
+        "problema": "PBRMaterial.maxSimultaneousLights e 4 no padrao do Babylon e a cena tem 6 luzes: softbox_dir e telao nao iluminavam nada, e a 1a bateria de medidas saiu mais barata e mais escura que a cena do contrato.",
+        "sugestao": "Subir o limite de cada material para o total de luzes da cena e registrar o limite na medida.",
+        "destino": "corrigir",
+        "motivo": "Corrigido nesta tarefa; a 1a bateria esta marcada no relatorio como invalida e foi refeita."
+      },
+      {
+        "nivel": "recomendacao",
+        "arquivo": ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/babylon/principal.js",
+        "linha": 381,
+        "problema": "materialMinimo desligava verniz, metalico e emissivo so na primeira malha de cada material; aplicarMaterial roda de novo nas malhas que dividem o material e religava os tres (verniz do acrilico da camara, emissivo do neon), derrubando o plano aberto do M35 de 57 para 48 FPS.",
+        "sugestao": "Desligar a cada chamada e guardar so o metalico original na primeira.",
+        "destino": "corrigir",
+        "motivo": "Corrigido nesta tarefa; conferido no navegador que nenhum material usado fica com verniz, metalico ou emissivo, e o M35 voltou a 56-59 FPS."
+      },
+      {
+        "nivel": "recomendacao",
+        "arquivo": ".mentor-saidas/spikes/e2-plataforma-web/codigo/cena/preparar.mjs",
+        "linha": 109,
+        "problema": "Lacuna da F2: o meshopt() do glTF-Transform assa a dequantizacao (translacao e escala) nos nos com malha e sem filhos; nos nos animados isso troca a pose do contrato, e a mola e o globo apareciam com escala e posicao erradas em quem aplica a pose do cena.json.",
+        "sugestao": "Descer a malha de cada no animado para um filho <nome>_malha antes da compressao e conferir as poses depois.",
+        "destino": "corrigir",
+        "motivo": "Corrigido nesta tarefa com aprovacao do mantenedor; conferirPoses barra diferenca acima de 1e-6 e a versao compacta foi regerada."
+      },
+      {
+        "nivel": "recomendacao",
+        "arquivo": ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/comum/medidas.js",
+        "linha": 109,
+        "problema": "A lista de recursos guardava so o caminho da URL: um pedido a CDN de outro host apareceria como local, e o criterio 'sem CDN' passaria sem checar nada.",
+        "sugestao": "Guardar a URL inteira quando a origem nao e a da pagina.",
+        "destino": "corrigir",
+        "motivo": "Corrigido nesta tarefa; vale tambem para as medidas da F3c."
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/babylon/principal.js",
+        "linha": 305,
+        "problema": "Com o SSAO2, a cena e desenhada no alvo do pre-passe dele, que nasce sem MSAA: o ?completo serrilhava mais que o enxuto.",
+        "sugestao": "ssao.textureSamples = 4.",
+        "destino": "corrigir",
+        "motivo": "Corrigido nesta tarefa; prePassRenderer.samples = 4 conferido no WebGL2 e no WebGPU."
+      }
+    ]
+  },
+  "memoria_operacional": {
+    "resultado": "Babylon.js 9.39 desenha a cena de referencia do E2 com a fisica do Worker nos dois caminhos: ~1,6 MB brotli, Chrome no teto de 120 Hz, Firefox 84-96 FPS, primeiro quadro 1,1-2,4 s no Chrome e 5,0-5,8 s no Firefox, sem CDN. No M35 a cena do contrato fica em ~9 FPS; o perfil ?minimo (geometria, materiais e luz base) da 48-51 FPS e, sem estudio, 56-59, escolhido pelo mantenedor como padrao do celular com meta de 60 FPS.",
+    "aprendizados": [
+      "PBRMaterial do Babylon aceita 4 luzes por padrao: subir maxSimultaneousLights para o total de luzes da cena.",
+      "Com esbuild, modulos do Babylon que so se registram por efeito colateral somem: desligar a tela de carregamento, definir o material padrao e importar a extensao WebGPU de render target multiplo para o SSAO.",
+      "SSAO2 precisa de meio-float sobre HDR e de textureSamples = 4, senao lava a imagem e perde o MSAA.",
+      "meshopt() do glTF-Transform assa a dequantizacao em nos com malha e sem filhos: descer a malha dos nos animados para um filho antes de comprimir.",
+      "No celular o custo e de luzes, sombra, IBL, verniz e pos, nao de pixels nem de objetos: cortar resolucao e estudio quase nao muda, tirar as luzes leva de 9 para 57 FPS.",
+      "Sem IBL o metal fica preto e com a propria cor base fica branco: no perfil minimo os metais precisam de cor fixa por grupo.",
+      "Material dividido entre malhas recebe o tema de novo a cada malha: qualquer simplificacao precisa ser reaplicada em cada chamada.",
+      "Chrome do Android por HTTP na rede local nao expoe navigator.gpu: o M35 roda no WebGL2."
+    ],
+    "limites_conhecidos": [
+      "Babylon 9.39 nao tem neblina volumetrica para spot nem sombras de contato: o ?completo fica sem luzes de show e sem contato.",
+      "Primeiro quadro do Firefox no limite de 5 s (5,0-5,8 s); causa nao isolada (busca do cena.json, bola.json e bola.wgsl).",
+      "No M35, 1% low de 24-29 FPS no minimo sem estudio; o calor tira 3-4 FPS. Otimizar as quedas fica para depois da F4.",
+      "WebGPU no M35 nao foi medido: so ha navigator.gpu em contexto seguro (HTTPS ou localhost)."
+    ]
+  }
+}

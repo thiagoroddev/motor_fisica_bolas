@@ -52,6 +52,9 @@ async function escolherCaminho() {
 
 const caminho = await escolherCaminho();
 $('caminho').textContent = caminho + (show ? ' · show' : '') + (oraculo ? ' · oráculo' : '') + (variante ? ` · ${variante}` : '');
+// Rótulo fixo para as capturas de comparação (fica visível com o painel escondido).
+$('rotulo').textContent = `Bevy 0.20 · ${caminho === 'webgpu' ? 'WebGPU' : 'WebGL2'} · ${show ? 'show' : 'enxuto'}${semEstudio ? ' · sem estúdio' : ''}${escala ? ` · escala ${escala}` : ''}`;
+if (oraculo) $('rotulo').hidden = true;
 $('rodada').textContent = `${rodada}/${auto ? rodadas : '-'}`;
 if (oraculo) {
   $('palco').classList.add('oraculo');

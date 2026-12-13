@@ -103,9 +103,10 @@ export class Medidas {
     return m;
   }
 
+  /** Do próprio servidor, só o caminho; de outro host (uma CDN, por exemplo), a URL inteira. */
   recursos() {
     return performance.getEntriesByType('resource').map((r) => ({
-      nome: new URL(r.name).pathname,
+      nome: new URL(r.name).origin === location.origin ? new URL(r.name).pathname : r.name,
       bytes: r.decodedBodySize,
       transferidos: r.transferSize,
       ms: Math.round(r.duration),

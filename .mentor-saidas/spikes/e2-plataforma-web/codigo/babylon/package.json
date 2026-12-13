@@ -1,0 +1,14 @@
+{
+  "name": "e2-candidato-babylon",
+  "private": true,
+  "description": "Laboratorio do E2 (TASK-SPIKE-007): candidato Babylon.js desenhando a cena de referencia com a fisica do Worker da F1.",
+  "type": "module",
+  "scripts": {
+    "construir": "node construir.mjs"
+  },
+  "dependencies": {
+    "@babylonjs/core": "9.39.0",
+    "@babylonjs/loaders": "9.39.0",
+    "esbuild": "0.28.2"
+  }
+}
