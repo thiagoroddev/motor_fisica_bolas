@@ -14,9 +14,10 @@
     "ia": "G"
   },
   "depende_de": [
-    "TASK-SPIKE-017"
+    "TASK-SPIKE-017",
+    "TASK-RF-060"
   ],
-  "ordem_motivo": "A carga entra no projeto Godot já igualado ao Bevy na parte A e usa a disposição de 10 globos desenhada no Bevy.",
+  "ordem_motivo": "A carga da Godot copia os 1 a 10 globos em anel desenhados no Bevy (RF-060), sobre a paridade da parte A (017).",
   "fila": "reserva",
   "ordem": null,
   "origem": "titulo-autossuficiente",

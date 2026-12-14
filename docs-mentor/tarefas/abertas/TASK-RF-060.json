@@ -1,0 +1,50 @@
+{
+  "id": "TASK-RF-060",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Bevy com 1 a 10 globos: até 6 na linha de hoje; de 7 a 10 em anel, com a câmera girando por fora do anel e todos os globos sempre no quadro (são transparentes); placares em duas colunas; limite de 10 no app, no registro do sorteio e nos placares",
+  "fatia_de": "TASK-SPIKE-010",
+  "estado": "aberta",
+  "cerimonia": "Strict",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "G"
+  },
+  "depende_de": [
+    "TASK-REF-008",
+    "TASK-RF-059"
+  ],
+  "ordem_motivo": "Os 10 globos se medem com o globo enxuto (TASK-REF-008) e o anel precisa do estúdio maior com o chão num nível só (TASK-RF-059).",
+  "fila": "reserva",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": "Carga do benchmark de engines (E11): teste de quantos globos cada engine aguenta, decidido pelo mantenedor em 13 e 14/12/2026",
+  "criada_em": "14/12/26 02:43",
+  "iniciada_em": null,
+  "commit_base": null,
+  "concluida_em": null,
+  "plano": {
+    "muda": [],
+    "criterios_aceite": [],
+    "impacto": null,
+    "riscos": [],
+    "dependencias_novas": [],
+    "proporcionalidade": null
+  },
+  "gates": {},
+  "achados": [],
+  "validacao": "nao_requer",
+  "validado_em": null,
+  "validacao_motivo": null,
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": null
+}

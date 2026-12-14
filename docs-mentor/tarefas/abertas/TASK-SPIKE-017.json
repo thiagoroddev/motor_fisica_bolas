@@ -14,9 +14,11 @@
     "ia": "G"
   },
   "depende_de": [
-    "TASK-SPIKE-020"
+    "TASK-SPIKE-023",
+    "TASK-REF-008",
+    "TASK-RF-059"
   ],
-  "ordem_motivo": "A parte A copia o desenho do Bevy depois que o modo de benchmark dele aplica o contrato v2 (segundo replanejamento do E11, 13/12/2026).",
+  "ordem_motivo": "A Godot copia o Bevy já com a régua e o modo de benchmark (020, 022), calibra pela imagem (023) e usa o globo enxuto (REF-008) e o estúdio maior (RF-059).",
   "fila": "reserva",
   "ordem": null,
   "origem": "titulo-autossuficiente",
@@ -51,6 +53,15 @@
       "linha": null,
       "problema": "O mantenedor achou a causa principal (14/12/2026): o celular estava em pé. Deitado, no mesmo M35, na Mínima e com o mesmo número de pixels (2340 × 1080), a GPU cai de 31,6 ms para 18,2 a 19,8 ms por quadro e a média sobe de 23,1 para 40 e 43 FPS (rodadas 03-27-41Z e 03-29-47Z). Hipótese: a câmera mantém o ângulo vertical, então em pé o globo (acrílico transparente e bolas) ocupa muito mais da tela, e esses pixels são os caros. A média travada em 40 nas três câmeras é o VSync: com a tela a 120 Hz, um quadro de 19 ms passa dos 16,7 ms e espera a terceira atualização (120 / 3 = 40). O 60 do contador na tela aparece só nos trechos mais leves. Com o APK da TASK-SPIKE-019 (04-11-18Z e 04-12-39Z): a Mínima deu 43 FPS com a tela em 120 Hz; a Média deu 20 FPS cravados com a GPU em 46,7 ms e a tela em 60 Hz (60 / 3). O Android troca o modo da tela sozinho.",
       "sugestao": "Na investigação desta tarefa: (1) medir sempre com o aparelho deitado e travar a orientação em paisagem no benchmark (display/window/handheld/orientation); (2) confirmar a hipótese da cobertura do globo, ligando e desligando o acrílico e o shader das bolas; (3) baixar a GPU para menos de 16,7 ms ou medir com a taxa da tela em 60 Hz, para o VSync não arredondar para 40. Direção do mantenedor para a interface (mobile first): no celular ela é maior, para enxergar, e guarda a mesma proporção da tela no PC e no celular. Na Godot, isso é o stretch canvas_items com uma resolução base, e não a escala por DPI de hoje (painel.gd).",
+      "destino": "tarefa",
+      "ref": "TASK-SPIKE-017"
+    },
+    {
+      "nivel": "recomendacao",
+      "arquivo": "docs-mentor/rascunhos/planejamentos/2026-12-13--teste-de-engines-nativas.md",
+      "linha": null,
+      "problema": "Terceiro replanejamento do E11 (14/12/2026, seção 14 do rascunho). Esta fatia começa depois da régua e do modo de benchmark do Bevy (020, 022), da calibração por imagem (023), do globo enxuto (REF-008) e do estúdio maior (RF-059). A cena da Godot ainda vem de .mentor-saidas/spikes/e2-plataforma-web/codigo/web/cena, fora do git, e não tem o globo enxuto nem o estúdio novo.",
+      "sugestao": "Gerar a cena da Godot a partir dos assets do produto (globo_stresa_th.glb e estudio_tv.glb regerados), com o gerador versionado em benchmark/. Aplicar as regras da seção 14.1: ajustes de valor em tudo o que a Godot tiver; Contraste nos presets; Mínima e Média com o conjunto comum e FXAA; Alta com o melhor AA da Godot; LOD automático da Godot vale (mérito da engine); um valor só quando a aparência fica igual ao Bevy, ajuste fino só onde diverge. Ao fim da 021 e da 016, a Godot vira a referência das engines seguintes.",
       "destino": "tarefa",
       "ref": "TASK-SPIKE-017"
     }

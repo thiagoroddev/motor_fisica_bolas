@@ -2,7 +2,7 @@
   "id": "TASK-SPIKE-020",
   "revisao_incremental_requerida": false,
   "tipo": "SPIKE",
-  "titulo": "E11 Bevy como engine de referência: modo de benchmark no app com os presets comuns, Medir e R, registro no esquema, até 10 globos e contraste no painel",
+  "titulo": "E11 Bevy A1 · régua no painel [G]: Contraste e as forças de holofotes, luz de área e neon; os presets Mínima, Média e Alta do contrato v2 com o Personalizado; o contrato com Média em FXAA, Alta com o melhor AA de cada engine, teclas do Bevy e valor comum com ajuste fino por engine",
   "fatia_de": "TASK-SPIKE-010",
   "estado": "aberta",
   "cerimonia": "Strict",
@@ -11,12 +11,12 @@
   "urgencia": "normal",
   "esforco": {
     "humano": "M",
-    "ia": "G"
+    "ia": "M"
   },
   "depende_de": [
     "TASK-SPIKE-019"
   ],
-  "ordem_motivo": "O modo de benchmark do Bevy aplica os presets, os nomes e o esquema definidos no contrato v2.",
+  "ordem_motivo": "Aplica no Bevy o contrato v2 da TASK-SPIKE-019; é a primeira fatia do terceiro replanejamento (14/12/2026).",
   "fila": "reserva",
   "ordem": null,
   "origem": "titulo-autossuficiente",
