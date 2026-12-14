@@ -90,10 +90,12 @@ O build vai para o `target/` da raiz (ADR-007). O `.cargo/config.toml` grava no 
 
 A malha do globo tem duas origens:
 - **Partes modeladas à mão** no `.blend` do mantenedor, que fica **fora do git**, em
-  `HD-Ubuntu/Documentos-ubuntu/globo3-catraca-completo-editato-th-2.8.1-atual.blend`. Ele não é
-  editado à mão desde 01/12/2026.
+  `HD-Ubuntu/Documentos-ubuntu/globo3-catraca-completo-editato-th-2.8.1-atual.blend`. É o único `.blend`
+  fonte, e não é editado à mão desde 01/12/2026.
 - **Partes geradas por código** pelo script `ferramentas/blender/preparar_globo_th.py`, que também
-  ajusta os materiais (mesa, rodízios, tubos, LEDs, cadeira da catraca…).
+  ajusta os materiais (mesa, rodízios, tubos, LEDs, cadeira da catraca…) e troca os parafusos e porcas
+  que vieram de um addon do Blender por versões simples, com o mesmo lugar, tamanho e material: eram 57%
+  dos triângulos do globo.
 
 O script é o **gerador único**. Toda mudança visual na malha ou nos materiais do globo é feita nele, e
 nunca no `.glb`:
@@ -102,7 +104,8 @@ nunca no `.glb`:
 blender --background --factory-startup --python-exit-code 1 --python ferramentas/blender/preparar_globo_th.py -- --entrada "<caminho do .blend acima>"
 ```
 
-O resultado é `assets/sorteio/globo_stresa_th.glb`, que o app usa. As versões para a web e para as
+O `--entrada` é obrigatório. O resultado é `assets/sorteio/globo_stresa_th.glb`, que o app usa; a
+auditoria do script falha se o globo passar de 120 mil triângulos. As versões para a web e para as
 engines nativas (Babylon, Three, Godot, Unity, Unreal) são cópias dele: o
 `.mentor-saidas/spikes/e2-plataforma-web/codigo/cena/preparar.mjs` só comprime. Cada engine pode
 ajustar materiais em tempo de execução (por exemplo, a opacidade mínima do acrílico na web).

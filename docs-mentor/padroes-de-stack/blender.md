@@ -1,14 +1,15 @@
 # Blender
 
-Papel no projeto: geração paramétrica do GLB do sorteio · versão instalada: 5.2.
+Papel no projeto: geração do GLB do globo do sorteio · versão instalada: 5.3.
 
 ## Decidido
 
-- O fluxo existente usa `ferramentas/blender/globo_stresa.py` com `assets/sorteio/globo_stresa.json`; a física lê o mesmo JSON.
+- O globo sai de `ferramentas/blender/preparar_globo_th.py`, o gerador único, a partir do `.blend` do mantenedor (fora do git; caminho no `README.md`, "Modelo 3D do globo"). Mudança visual se faz no gerador e se regera o `.glb`, nunca à mão. A física lê `assets/sorteio/globo_stresa.json`.
+- Peça pronta de addon (parafusos com rosca modelada) entra simplificada pelo gerador; a auditoria limita o globo a 120 mil triângulos, porque ele se repete na cena.
 - Dimensões estimadas por fotos devem ser identificadas como estimativas. A imagem CAD gerada por IA não é fonte dimensional.
 - A conversão do referencial do produto para o Blender é `(x, y, z) → (x, -z, y)`; o exportador converte de volta para glTF com Y para cima.
 - Alteração de peça em contato com bola exige a mesma posição/orientação no gerador e nos contatos de `crates/nucleo_bolas/src/globe.rs`.
-- Preservar os nomes e origens dos nós animados: `roda_de_pas`, `agitador`, `gaveta`, `travas`, `comporta`.
+- Preservar os nomes e origens dos nós animados: `roda_de_pas`, `agitador`, `travas`, `catraca_rotativa`, `pino_trava`.
 - Conferir render e captura no Bevy: o render do Blender não comprova os materiais nem a animação no aplicativo.
 
 ## Por quê
@@ -22,7 +23,7 @@ Não introduzir outro CAD apenas para substituir a geração paramétrica já in
 ## Exemplo curto
 
 ```text
-blender --background --factory-startup --python ferramentas/blender/globo_stresa.py -- --render caminho.png
+blender --background --factory-startup --python-exit-code 1 --python ferramentas/blender/preparar_globo_th.py -- --entrada <.blend fonte> --render pasta_renders
 ```
 
 ## Revisar quando

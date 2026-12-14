@@ -8,7 +8,6 @@
 | ID | Titulo | Fatia | Tipo | Valor | Esforco H/IA | Origem |
 |---|---|---|---|---|---|---|
 | `TASK-CHORE-001` | Controle focado de chute de futebol com corpo físico e contato real | - | CHORE | importante | M/G | titulo-autossuficiente |
-| `TASK-REF-008` | Globo enxuto: tirar do gerador (ferramentas/blender/preparar_globo_th.py) os parafusos e porcas que vieram do addon (cerca de 60% dos 228 mil triângulos do globo), manter um .blend só como fonte, regerar o globo_stresa_th.glb, medir triângulos e FPS antes e depois e aposentar os .glb e scripts antigos do globo com confirmação | 1/16 de TASK-SPIKE-010 | REF | importante | P/M | titulo-autossuficiente |
 | `TASK-RF-001` | Bancada de impacto com carrinho RC em quadra com gols | - | RF | importante | G/G | titulo-autossuficiente |
 | `TASK-RF-005` | Modo cobrança de falta com chuteira anatômica e impacto em câmera lenta | epico, 2 fatias | RF | importante | G/XG | titulo-autossuficiente |
 | `TASK-RF-008` | Arena de falta em campo aberto com barreira e gol oficial | 3/6 de TASK-RF-005 | RF | importante | M/G | titulo-autossuficiente |
@@ -20,7 +19,7 @@
 | `TASK-RF-059` | Estúdio maior com o chão num nível só (sem os degraus), pelo gerador ferramentas/blender/gerar_estudio_tv.py, e os limites da câmera livre do app tirados do tamanho do estúdio em vez de números fixos | 2/16 de TASK-SPIKE-010 | RF | importante | M/M | titulo-autossuficiente |
 | `TASK-RF-060` | Bevy com 1 a 10 globos: até 6 na linha de hoje; de 7 a 10 em anel, com a câmera girando por fora do anel e todos os globos sempre no quadro (são transparentes); placares em duas colunas; limite de 10 no app, no registro do sorteio e nos placares | 3/16 de TASK-SPIKE-010 | RF | importante | M/G | titulo-autossuficiente |
 | `TASK-SPIKE-003` | E2 · Teste da plataforma web: física no navegador e escolha entre Bevy web, Babylon.js e Three.js | - | SPIKE | importante | G/G | titulo-autossuficiente |
-| `TASK-SPIKE-010` | E11 · Teste de engines nativas: Godot, Unity e Unreal no desktop, no Android e na web, com painel de efeitos e microteste de linguagem | epico, 12 fatias | SPIKE | importante | G/XG | titulo-autossuficiente |
+| `TASK-SPIKE-010` | E11 · Teste de engines nativas: Godot, Unity e Unreal no desktop, no Android e na web, com painel de efeitos e microteste de linguagem | epico, 11 fatias | SPIKE | importante | G/XG | titulo-autossuficiente |
 | `TASK-SPIKE-013` | E11 F3 · Unity 6.7 URP: cena, painel com presets, Espaço/R, física por P/Invoke e a carga do produto no desktop, no Android e na web | 6/16 de TASK-SPIKE-010 | SPIKE | importante | G/XG | titulo-autossuficiente |
 | `TASK-SPIKE-014` | E11 F4 · Unreal 5: cena, painel com presets, Espaço/R, física em C++ e a carga do produto no desktop e no Android | 7/16 de TASK-SPIKE-010 | SPIKE | importante | G/XG | titulo-autossuficiente |
 | `TASK-SPIKE-015` | E11 F5 · Comparação e decisão da plataforma nativa (ADR-011) | 8/16 de TASK-SPIKE-010 | SPIKE | importante | M/M | titulo-autossuficiente |

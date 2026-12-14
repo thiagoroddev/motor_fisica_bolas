@@ -1,0 +1,219 @@
+{
+  "id": "TASK-REF-008",
+  "revisao_incremental_requerida": false,
+  "tipo": "REF",
+  "titulo": "Globo enxuto: tirar do gerador (ferramentas/blender/preparar_globo_th.py) os parafusos e porcas que vieram do addon (cerca de 60% dos 228 mil triângulos do globo), manter um .blend só como fonte, regerar o globo_stresa_th.glb, medir triângulos e FPS antes e depois e aposentar os .glb e scripts antigos do globo com confirmação",
+  "fatia_de": "TASK-SPIKE-010",
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "M"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "14/12/26 02:43",
+  "iniciada_em": "14/12/26 06:54",
+  "commit_base": "93b520b70e5bd4f0fa48c2b17151365849cc422d",
+  "concluida_em": "14/12/26 07:32",
+  "plano": {
+    "muda": [
+      "ferramentas/blender/preparar_globo_th.py - parafusos e porcas do addon viram sólidos de revolução lidos do perfil de cada peça (mesma posição, tamanho e material); laterais do reservatorio em acrilico_das_pecas; --entrada obrigatório; teto de triângulos do globo e dos parafusos na auditoria",
+      "assets/sorteio/globo_stresa_th.glb - regerado pelo gerador: 228.166 -> 102.022 triângulos, 10,6 -> 3,7 MB",
+      "README.md - seção Modelo 3D do globo: o .blend 2.8.1 é a fonte única, --entrada obrigatório, parafusos simplificados no gerador",
+      "assets/sorteio/globo_stresa.glb, globo_stresa_backup.glb, catraca_globo.glb, globo_stresa_catraca.glb - removidos (confirmado pelo mantenedor): o app e as engines não os carregam",
+      "ferramentas/blender/globo_stresa.py, globo_stresa_catraca.py - removidos (confirmado pelo mantenedor): geravam só os .glb antigos",
+      "assets/sorteio/globo_stresa.json - só o campo descricao: o modelo 3D vem do .blend e do preparar_globo_th.py",
+      "docs-mentor/padroes-de-stack/blender.md - fluxo do gerador atual, nós animados de hoje e o teto de triângulos"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "O .glb sai do gerador com a auditoria verde: globo <= 120 mil triângulos, parafusos do addon <= 8 mil, reservatorio sem faces de estrutura",
+        "teste": "ferramentas/blender/preparar_globo_th.py > auditar_geometria (blender --python-exit-code 1 sai com 1 se falhar)"
+      },
+      {
+        "texto": "Parafusos e porcas continuam na mesma posição, tamanho e material (alumínio na emenda, aço no pé)",
+        "teste": "nao se aplica: conferência visual por render antes/depois e no app (roteiro da narrativa)"
+      },
+      {
+        "texto": "Nós e malhas que o Rust e os testes leem (pino_trava, pistão, cam_mesa_cabeca) não mudam",
+        "teste": "cargo test --workspace (testes de src/sorteio/mod.rs e placar_tv.rs que leem o .glb)"
+      },
+      {
+        "texto": "Contagem de triângulos antes e depois registrada; FPS medido pelo mantenedor",
+        "teste": "nao se aplica: medida do mantenedor no app (F9, 6 globos)"
+      }
+    ],
+    "pedido_original": "Fazer a TASK-REF-008 (globo enxuto): tirar do gerador os parafusos e porcas do addon, manter um .blend só como fonte, regerar o globo_stresa_th.glb, medir triângulos e FPS antes e depois, passar as laterais do reservatorio para acrilico_das_pecas e aposentar os .glb e scripts antigos com confirmação. No Portão 1: \"vc vai colocar cabeças de parafusos no lugar, faz parte da aparencia. com o mesmo material que estava.\"",
+    "solucao_sugerida": "Tirar os parafusos e porcas do addon do modelo; no Portão 1, trocá-los por cabeças de parafuso no mesmo material.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Decimate do Blender (colapso de arestas) nas peças do addon",
+        "pegaria_o_caso": "Em parte: reduz, mas a rosca vira ruído e a cabeça perde a forma; o controle fino de triângulos é ruim",
+        "custo": "Baixo, mas o resultado visual é pior que o do perfil"
+      },
+      {
+        "pratica": "Proxy de baixa contagem (low-poly) gerado do perfil de revolução da peça original",
+        "pegaria_o_caso": "Sim: as peças são de revolução (cabeça abaulada, sextavada, porca); o perfil preserva tamanho, posição e forma",
+        "custo": "~150 linhas no gerador; escolhida"
+      },
+      {
+        "pratica": "Instanciamento na GPU (EXT_mesh_gpu_instancing) de um parafuso só",
+        "pegaria_o_caso": "Não: reduz memória e draw calls, não os triângulos desenhados, que são o custo medido",
+        "custo": "Extensão glTF que nem toda engine do E11 lê"
+      },
+      {
+        "pratica": "Normal map com os parafusos em textura",
+        "pegaria_o_caso": "Não: o projeto evita texturas no globo (materiais PBR portáteis) e as cabeças têm relevo visível",
+        "custo": "Bake e UV novos"
+      }
+    ],
+    "problema_canonico": "Simplificação de malha / LOD por proxy (mesh decimation, impostor de baixa contagem)",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar: a troca por cabeças simples mantém a aparência com ~4% dos triângulos dos parafusos",
+      "o_que_preocupa": "A fenda Phillips das cabeças abauladas (1 a 2 mm) some; só aparece em zoom extremo",
+      "o_que_existe_pronto_80_porcento": "Decimate do Blender, recusado pela qualidade na rosca e nas cabeças"
+    },
+    "impacto": "Só o asset do globo e o gerador: nomes de nós, materiais e pivôs não mudam; as cópias do globo para web e engines nativas pegam o novo ao serem montadas de novo",
+    "riscos": [
+      "Peça do addon que não seja de revolução sairia deformada: conferido por render das 34 peças (12 parafusos e 12 porcas da emenda, 10 parafusos do pé)",
+      "O .blend fonte fica fora do git: o gerador agora exige --entrada e aponta o README"
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram tirar os parafusos do addon e pôr cabeças simples no lugar; proponho uma função de ~150 linhas no gerador que lê o perfil de cada peça, mais um teto de triângulos na auditoria (~15 linhas). É do tamanho do pedido porque digitar as medidas de 3 tipos de cabeça e de porca à mão seria do mesmo tamanho, menos fiel e contra o 'se dá para gerar, gere'.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "manual",
+      "porque_nao_automatizado": "Aparência e FPS só o humano confere no app; a auditoria do gerador cobre a geometria e os testes cobrem os nós lidos pelo Rust.",
+      "roteiro": "Ver a seção 'Roteiro Sugerido de Validacao Manual' da narrativa: emenda, pé do suporte e tubo de perto; FPS com 6 globos no F9, antes (main) e depois (worktree).",
+      "artefato": "ferramentas/blender/preparar_globo_th.py",
+      "casos": null
+    },
+    "composicao": {
+      "o_que_esta_fatia_entrega": "O globo com 102 mil triângulos em vez de 228 mil, que é o que se repete até 10 vezes no benchmark do E11 (RF-060, 017, 021).",
+      "a_direcao_se_mantem": true,
+      "porque": "O custo de vários globos é desenhar, não carregar (seção 14.2); cortar 55% dos triângulos do globo ataca direto esse custo sem mudar o contrato entre fatias."
+    }
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check --workspace && cargo check -p nucleo_bolas --target wasm32-unknown-unknown",
+      "codigo_saida": 0,
+      "saida": "Checking nucleo_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/infallible-tu-7165e5/crates/nucleo_bolas)\n    Checking determinismo v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/infallible-tu-7165e5/crates/determinismo)\n    Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/infallible-tu-7165e5)\n    Checking nucleo_nativo v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/infallible-tu-7165e5/benchmark/nucleo_nativo)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 8.85s\n    Checking nucleo_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/infallible-tu-7165e5/crates/nucleo_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.83s",
+      "executado_em": "14/12/26 07:08",
+      "commit_execucao": "93b520b70e5bd4f0fa48c2b17151365849cc422d",
+      "arvore_hash": "37af14febad7f6aa074dea719951d7cd384eb0e8",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-REF-008-tipos-1797242914148.log",
+      "chave_cache": "9186c3130b21631c92d8c3305a049a28b4a38490ac683a8a61fbda09461b3d23",
+      "digest_insumos": "37af14febad7f6aa074dea719951d7cd384eb0e8",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy --workspace -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking nucleo_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/infallible-tu-7165e5/crates/nucleo_bolas)\n    Checking determinismo v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/infallible-tu-7165e5/crates/determinismo)\n    Checking nucleo_nativo v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/infallible-tu-7165e5/benchmark/nucleo_nativo)\n    Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/infallible-tu-7165e5)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 2.84s",
+      "executado_em": "14/12/26 07:08",
+      "commit_execucao": "93b520b70e5bd4f0fa48c2b17151365849cc422d",
+      "arvore_hash": "37af14febad7f6aa074dea719951d7cd384eb0e8",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-REF-008-lint-1797242918371.log",
+      "chave_cache": "5b2156e3885c03b1ff9d2a434a80b462a728b6865ccab85d2ffb68536dd68491",
+      "digest_insumos": "37af14febad7f6aa074dea719951d7cd384eb0e8",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test --workspace",
+      "codigo_saida": 0,
+      "saida": "running 117 tests\ntest ambiente::tests::fatores_cor_e_atrito_respeitam_limites_seguros ... ok\ntest ambiente::tests::gravidade_e_ar_umido_conferem_com_referencias_geodesicas ... ok\n... [305 linhas omitidas] ...\n     Running unittests src/lib.rs (target/debug/deps/nucleo_bolas-501102145f75cb2f)\n     Running unittests src/lib.rs (target/debug/deps/nucleo_nativo-832296eb743280ec)\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-3c646b36448133b0)",
+      "executado_em": "14/12/26 07:09",
+      "commit_execucao": "93b520b70e5bd4f0fa48c2b17151365849cc422d",
+      "arvore_hash": "37af14febad7f6aa074dea719951d7cd384eb0e8",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-REF-008-testes-1797242989108.log",
+      "chave_cache": "4e666d39158f327fd62117c014287e36e45a4b75913d4fd74faa545e6ac8aabe",
+      "digest_insumos": "37af14febad7f6aa074dea719951d7cd384eb0e8",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build --workspace",
+      "codigo_saida": 0,
+      "saida": "Compiling determinismo v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/infallible-tu-7165e5/crates/determinismo)\n   Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/infallible-tu-7165e5)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 24.86s",
+      "executado_em": "14/12/26 07:10",
+      "commit_execucao": "93b520b70e5bd4f0fa48c2b17151365849cc422d",
+      "arvore_hash": "37af14febad7f6aa074dea719951d7cd384eb0e8",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-REF-008-build-1797243015343.log",
+      "chave_cache": "f5482a9d9b7ab011dc9ad7d588d0a350d53cd155977e8710ac4be77a7c7eb957",
+      "digest_insumos": "37af14febad7f6aa074dea719951d7cd384eb0e8",
+      "vermelho_dispensado": null
+    },
+    "determinismo": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "node ferramentas/determinismo/comparar_alvos.mjs",
+      "codigo_saida": 0,
+      "saida": "determinismo: digests no nativo...\ndeterminismo: compilando para wasm32-unknown-unknown...\ndeterminismo: 10 sorteios no wasm32, 6 por vez (cerca de 30 s cada)...\n... [11 linhas omitidas] ...\n9     Manaus      10       89991b8b6dcff6c6  89991b8b6dcff6c6  89991b8b6dcff6c6  ok\n\ndeterminismo: 10 casos iguais na referência, no nativo e no wasm32 [100 s]",
+      "executado_em": "14/12/26 07:11",
+      "commit_execucao": "93b520b70e5bd4f0fa48c2b17151365849cc422d",
+      "arvore_hash": "37af14febad7f6aa074dea719951d7cd384eb0e8",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-REF-008-determinismo-1797243116424.log",
+      "chave_cache": "82c665815eafb05df94be3adcc92dd5f4e3e12cb1386e8ef8605b1a7a40bf2f5",
+      "digest_insumos": "37af14febad7f6aa074dea719951d7cd384eb0e8",
+      "vermelho_dispensado": null
+    }
+  },
+  "achados": [
+    {
+      "nivel": "recomendacao",
+      "arquivo": "ferramentas/blender/preparar_globo_th.py",
+      "linha": null,
+      "problema": "As duas laterais do reservatorio (o tubo que guarda as bolas sorteadas) saem com o material estrutura (cinza do metal): no globo_stresa_th.glb, a primitiva estrutura do reservatorio tem 24 triângulos em x = ±0,32 m, de y 0,38 a 0,77 m. O resto do tubo é acrílico. Visto pelo mantenedor no Bevy em 14/12/2026, durante a validação da TASK-SPIKE-020.",
+      "sugestao": "No gerador, trocar o material dessas faces do reservatorio para o acrílico das peças (acrilico_das_pecas, com bordas_do_acrilico se combinar) e regerar o globo_stresa_th.glb junto com a retirada dos parafusos.",
+      "destino": "tarefa",
+      "ref": "TASK-REF-008"
+    }
+  ],
+  "validacao": "nao_requer",
+  "validado_em": null,
+  "validacao_motivo": "Perfil enxuto: validação manual aconselhada, sem bloqueio para esta mudança.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-14--07h32--TASK-REF-008--estudo-humano.md"
+}

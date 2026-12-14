@@ -1,8 +1,8 @@
-"""Prepara o modelo 3D modelado pelo mantenedor (o .blend de ENTRADA_PADRAO) para uso com a física do modo --sorteio.
+"""Prepara o modelo 3D modelado pelo mantenedor (o .blend NOME_BLEND_FONTE) para uso com a física do modo --sorteio.
 
 Uso, sem janela:
     blender --background --factory-startup --python-exit-code 1 --python ferramentas/blender/preparar_globo_th.py -- \
-        [--entrada caminho.blend] [--saida caminho.glb] [--render pasta_renders] \
+        --entrada caminho.blend [--saida caminho.glb] [--render pasta_renders] \
         [--salvar-blend caminho_novo.blend]
 
 Mantém o .blend de origem intacto. Aplica no pipeline:
@@ -11,8 +11,11 @@ Mantém o .blend de origem intacto. Aplica no pipeline:
   estática (bola_sorteio_50mm).
 - Converte modificadores (Geometry Nodes Array e Mirror), aplica escalas/rotações e recalcula
   normais de peças que tinham escala negativa.
+- Troca os parafusos e porcas do addon (`PARAFUSOS_DO_ADDON`, 57% dos triângulos) por sólidos de revolução
+  lidos do perfil de cada peça, com a mesma posição, tamanho e material (TASK-REF-008).
 - Atribui materiais coerentes às peças sem material, remove slot vazio de camara e corrige
-  Roughness fora do intervalo [0, 1].
+  Roughness fora do intervalo [0, 1]. As laterais do `reservatorio` saem do cinza de `estrutura` para o
+  acrílico das peças (TASK-REF-008).
 - Prepara os 5 nós animados com nomes exatos, pivôs nos eixos físicos e rotação/escala identidade:
   - roda_de_pas (de roda_de_pas_traseiras, eixo em (0, 0, 1.295))
   - agitador (união de cone_rotor_interno + hastes_agitador_1 + pa_menor_agitador_1, centrado em
@@ -36,7 +39,7 @@ from mathutils.bvhtree import BVHTree
 
 RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 SORTEIO = os.path.join(RAIZ, "assets", "sorteio")
-ENTRADA_PADRAO = os.path.join(SORTEIO, "globo3-catraca-completo-editato-th-2.8.1-atual.blend")
+NOME_BLEND_FONTE = "globo3-catraca-completo-editato-th-2.8.1-atual.blend"  # fora do git, único .blend fonte
 SAIDA_PADRAO = os.path.join(SORTEIO, "globo_stresa_th.glb")
 
 CENTRO_GLOBO_BL = Vector((0.0, 0.0, 1.295))
@@ -71,11 +74,14 @@ MATERIAIS_PADRAO = {
 
 def argumentos():
     args = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
-    opts = {"--entrada": ENTRADA_PADRAO, "--saida": SAIDA_PADRAO, "--render": None, "--salvar-blend": None}
+    opts = {"--entrada": None, "--saida": SAIDA_PADRAO, "--render": None, "--salvar-blend": None}
     for chave, valor in zip(args[::2], args[1::2]):
         if chave not in opts:
             raise SystemExit(f"argumento desconhecido: {chave}")
         opts[chave] = os.path.abspath(os.path.expanduser(valor))
+    if not opts["--entrada"] or not os.path.isfile(opts["--entrada"]):
+        # O .blend fonte fica fora do git; o caminho dele está no README, seção "Modelo 3D do globo".
+        raise SystemExit(f"--entrada precisa apontar para {NOME_BLEND_FONTE} (README, \"Modelo 3D do globo\")")
     return opts["--entrada"], opts["--saida"], opts["--render"], opts["--salvar-blend"]
 
 
@@ -100,6 +106,216 @@ def remover_objetos_descartaveis():
             removidos.append(o.name)
             bpy.data.objects.remove(o, do_unlink=True)
     print(f"[TH-2.7] removidos ({len(removidos)}): {sorted(removidos)}")
+
+
+# Parafusos e porcas do addon (TASK-REF-008): ~131 mil triângulos, 57% do globo, em peças de 6 a 12 mm com
+# rosca modelada. Cada peça vira um sólido de revolução lido do perfil dela (raio ao longo do eixo, redondo ou
+# sextavado): mesma posição, tamanho e material, com ~1% dos triângulos. Nenhum é colisor nem aparece nos testes.
+PARAFUSOS_DO_ADDON = (
+    "Bolt_juncao_acrilico_globo",
+    "nut_juncao_crilico_globo",
+    "Bolt.001",
+    "Bolt.002",
+    "Bolt.003",
+    "Bolt.004",
+    "Bolt.005",
+)
+LADOS_PARAFUSO = 12  # sextavado exato: cantos nos lados pares, meio das faces nos ímpares
+PASSO_PERFIL_PARAFUSO_M = 0.00025
+TOLERANCIA_PERFIL_PARAFUSO_M = 0.0003
+SETORES_SEXTAVADO = 36
+FATIAS_MIN_SEXTAVADO = 3  # 0,75 mm
+LIMITE_TRIANGULOS_PARAFUSOS = 8_000
+LIMITE_TRIANGULOS_GLOBO = 120_000  # o globo se repete até 10 vezes na cena (E11); antes desta tarefa, 228 mil
+
+
+def _ilhas(bm):
+    """Vértices e arestas (pares de coordenadas) de cada parte solta do bmesh."""
+    vistos, ilhas = set(), []
+    for v in bm.verts:
+        if v in vistos:
+            continue
+        pontos, arestas, pilha = [], set(), [v]
+        vistos.add(v)
+        while pilha:
+            a = pilha.pop()
+            pontos.append(a.co.copy())
+            for e in a.link_edges:
+                arestas.add(e)
+                b = e.other_vert(a)
+                if b not in vistos:
+                    vistos.add(b)
+                    pilha.append(b)
+        ilhas.append((pontos, [(e.verts[0].co.copy(), e.verts[1].co.copy()) for e in arestas]))
+    return ilhas
+
+
+def _eixo_de_revolucao(pontos):
+    """Centro e eixo de uma peça de revolução: o autovetor cujo autovalor destoa dos outros dois.
+
+    Na seção de uma peça girada os dois autovalores do plano são iguais; o do eixo é maior no parafuso
+    (comprido) e menor na porca (achatada).
+    """
+    import numpy as np
+
+    p = np.array([v[:] for v in pontos])
+    centro = p.mean(axis=0)
+    valores, vetores = np.linalg.eigh(np.cov((p - centro).T))
+    i = max(range(3), key=lambda k: abs(valores[k] - (valores.sum() - valores[k]) * 0.5))
+    return Vector(centro), Vector(vetores[:, i]).normalized()
+
+
+def _simplificar_perfil(pontos, tolerancia):
+    """Douglas-Peucker em (t, r, sextavado); mantém onde a seção troca de redonda para sextavada."""
+    if len(pontos) <= 2:
+        return list(pontos)
+    (t0, r0, _), (t1, r1, _) = pontos[0], pontos[-1]
+    comp = math.hypot(t1 - t0, r1 - r0) or 1e-12
+
+    def distancia(p):
+        return abs((t1 - t0) * (r0 - p[1]) - (t0 - p[0]) * (r1 - r0)) / comp
+
+    i_max = max(range(1, len(pontos) - 1), key=lambda i: distancia(pontos[i]))
+    if distancia(pontos[i_max]) > tolerancia:
+        return _simplificar_perfil(pontos[: i_max + 1], tolerancia)[:-1] + _simplificar_perfil(pontos[i_max:], tolerancia)
+    troca = next((i for i in range(1, len(pontos)) if pontos[i][2] != pontos[i - 1][2]), None)
+    if troca is None:
+        return [pontos[0], pontos[-1]]
+    # Os dois lados da troca ficam como anéis próprios, um de cada forma.
+    return _simplificar_perfil(pontos[:troca], tolerancia) + _simplificar_perfil(pontos[troca:], tolerancia)
+
+
+def _peca_de_revolucao(bm_saida, pontos, arestas):
+    """Acrescenta ao `bm_saida` a versão simples da peça: anéis de LADOS_PARAFUSO vértices no perfil dela.
+
+    O perfil vem da seção da malha em cada fatia ao longo do eixo (os vértices da fatia e o cruzamento das
+    arestas com o meio dela): só os vértices não bastam, porque a parede lisa de uma porca não tem vértice
+    no meio e a fatia cairia para o raio do furo.
+    """
+    centro, eixo = _eixo_de_revolucao(pontos)
+    u = eixo.orthogonal().normalized()
+    w = eixo.cross(u)
+
+    def local(p):
+        d = p - centro
+        x, y = d.dot(u), d.dot(w)
+        return d.dot(eixo), math.hypot(x, y), math.atan2(y, x)
+
+    t_min = min(local(p)[0] for p in pontos)
+    fatias = {}
+    for p in pontos:
+        t, r, a = local(p)
+        fatias.setdefault(int((t - t_min) / PASSO_PERFIL_PARAFUSO_M), []).append((r, a))
+    for a, b in arestas:
+        ta, tb = (a - centro).dot(eixo), (b - centro).dot(eixo)
+        if abs(tb - ta) < 1e-9:
+            continue
+        lo, hi = min(ta, tb), max(ta, tb)
+        for i in range(int((lo - t_min) / PASSO_PERFIL_PARAFUSO_M), int((hi - t_min) / PASSO_PERFIL_PARAFUSO_M) + 1):
+            tc = t_min + (i + 0.5) * PASSO_PERFIL_PARAFUSO_M
+            if lo <= tc <= hi:
+                _, r, ang = local(a.lerp(b, (tc - ta) / (tb - ta)))
+                fatias.setdefault(i, []).append((r, ang))
+
+    secoes = []  # (índice da fatia, raio máximo, sextavada, ângulo do canto, quanto o meio da face cai)
+    for i in sorted(fatias):
+        f = fatias[i]
+        r_max, a_max = max(f)
+        setores = {}
+        for r, a in f:
+            s = int((a + math.pi) / math.tau * SETORES_SEXTAVADO) % SETORES_SEXTAVADO
+            setores[s] = max(setores.get(s, 0.0), r)
+        # Sextavado: no meio das faces o raio cai para cos 30° = 0,87 do canto, e o contorno se repete a cada
+        # 60°. A rosca também deixa a seção irregular, mas numa volta só (hélice), e não passa no segundo teste.
+        razao = min(setores.values()) / r_max if r_max > 0 else 1.0
+        passo_60 = SETORES_SEXTAVADO // 6
+        pares = [(r, setores[(k + passo_60) % SETORES_SEXTAVADO]) for k, r in setores.items()
+                 if (k + passo_60) % SETORES_SEXTAVADO in setores]
+        periodico = bool(pares) and sum(abs(a - b) for a, b in pares) / len(pares) < 0.03 * r_max
+        sextavado = len(setores) >= SETORES_SEXTAVADO * 2 // 3 and razao < 0.92 and periodico
+        secoes.append([i, r_max, sextavado, a_max, 1.0 - razao])
+    # Uma fatia sextavada solta (ponta da rosca) não é cabeça nem porca: vale só sequência de FATIAS_MIN_SEXTAVADO.
+    inicio = 0
+    while inicio < len(secoes):
+        fim = inicio
+        while fim + 1 < len(secoes) and secoes[fim + 1][2] == secoes[inicio][2]:
+            fim += 1
+        if secoes[inicio][2] and fim - inicio + 1 < FATIAS_MIN_SEXTAVADO:
+            for k in range(inicio, fim + 1):
+                secoes[k][2] = False
+        inicio = fim + 1
+    sextavadas = [x for x in secoes if x[2]]
+    fase = max(sextavadas, key=lambda x: x[4])[3] if sextavadas else 0.0
+
+    perfil = []
+    for i, r_max, sextavado, _, _ in secoes:
+        t0 = t_min + i * PASSO_PERFIL_PARAFUSO_M
+        perfil += [(t0, r_max, sextavado), (t0 + PASSO_PERFIL_PARAFUSO_M, r_max, sextavado)]
+    perfil = _simplificar_perfil(perfil, TOLERANCIA_PERFIL_PARAFUSO_M)
+
+    aneis = []
+    for t, r, sextavado in perfil:
+        anel = []
+        for k in range(LADOS_PARAFUSO):
+            a = fase + math.tau * k / LADOS_PARAFUSO
+            rk = r * math.cos(math.pi / 6.0) if sextavado and k % 2 else r
+            anel.append(bm_saida.verts.new(centro + eixo * t + (u * math.cos(a) + w * math.sin(a)) * rk))
+        aneis.append(anel)
+    for atual, prox in zip(aneis, aneis[1:]):
+        for k in range(LADOS_PARAFUSO):
+            k1 = (k + 1) % LADOS_PARAFUSO
+            bm_saida.faces.new((atual[k], atual[k1], prox[k1], prox[k]))
+    bm_saida.faces.new(aneis[0])
+    bm_saida.faces.new(list(reversed(aneis[-1])))
+
+
+def simplificar_parafusos_do_addon():
+    """Troca a malha de cada parafuso e porca do addon pela versão de revolução, no mesmo objeto (TASK-REF-008)."""
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    antes = depois = 0
+    for nome in PARAFUSOS_DO_ADDON:
+        o = bpy.data.objects[nome]
+        assert len(o.data.materials) == 1, f"{nome}: esperado um material só, há {len(o.data.materials)}"
+        antes += sum(len(p.vertices) - 2 for p in o.data.polygons)
+        bm = bmesh.new()
+        bm.from_object(o, depsgraph)
+        bm.transform(o.matrix_world)
+        ilhas = _ilhas(bm)
+        bm.free()
+
+        novo = bmesh.new()
+        for pontos, arestas in ilhas:
+            _peca_de_revolucao(novo, pontos, arestas)
+        bmesh.ops.recalc_face_normals(novo, faces=novo.faces)
+        novo.transform(o.matrix_world.inverted())
+        for f in novo.faces:
+            f.smooth = True
+        malha = bpy.data.meshes.new(nome)
+        novo.to_mesh(malha)
+        novo.free()
+        malha.materials.append(o.data.materials[0])
+        malha.set_sharp_from_angle(angle=math.radians(35.0))
+        o.data = malha
+        tris = sum(len(p.vertices) - 2 for p in malha.polygons)
+        depois += tris
+        print(f"[TASK-REF-008] {nome}: {len(ilhas)} peças, {tris} triângulos")
+    print(f"[TASK-REF-008] parafusos e porcas do addon: {antes} -> {depois} triângulos")
+
+
+def reservatorio_todo_em_acrilico():
+    """As duas laterais do tubo das bolas sorteadas saíam no cinza de `estrutura`; passam ao acrílico das peças."""
+    o = bpy.data.objects["reservatorio"]
+    nomes = [m.name for m in o.data.materials]
+    if "estrutura" not in nomes:
+        return
+    i_estrutura, i_acrilico = nomes.index("estrutura"), nomes.index("acrilico_das_pecas")
+    trocadas = 0
+    for p in o.data.polygons:
+        if p.material_index == i_estrutura:
+            p.material_index = i_acrilico
+            trocadas += 1
+    o.data.materials.pop(index=i_estrutura)  # o Blender desloca os índices das faces acima do slot tirado
+    print(f"[TASK-REF-008] reservatorio: {trocadas} faces de estrutura passaram a acrilico_das_pecas")
 
 
 # Perfis PBR portáteis (glTF 2.0 + KHR_materials_clearcoat + KHR_materials_ior)
@@ -1736,6 +1952,22 @@ def auditar_geometria():
             f"material faltante em {o.name}"
         )
 
+    # Orçamento do globo inteiro e dos parafusos do addon (TASK-REF-008): o globo se repete a cada globo da cena
+    def triangulos(o):
+        return sum(len(p.vertices) - 2 for p in o.data.polygons)
+
+    malhas = [o for o in bpy.data.objects if o.type == "MESH"]
+    tris_globo = sum(triangulos(o) for o in malhas)
+    tris_parafusos = sum(triangulos(bpy.data.objects[n]) for n in PARAFUSOS_DO_ADDON)
+    assert tris_globo <= LIMITE_TRIANGULOS_GLOBO, f"globo com {tris_globo} triângulos (limite {LIMITE_TRIANGULOS_GLOBO})"
+    assert 0 < tris_parafusos <= LIMITE_TRIANGULOS_PARAFUSOS, (
+        f"parafusos do addon com {tris_parafusos} triângulos (limite {LIMITE_TRIANGULOS_PARAFUSOS})"
+    )
+    res = bpy.data.objects["reservatorio"]
+    assert all(m.name != "estrutura" for m in res.data.materials), "reservatorio ainda tem faces de estrutura"
+    assert all(p.material_index < len(res.data.materials) for p in res.data.polygons), "reservatorio com slot inválido"
+    print(f"[AUDITORIA] globo com {tris_globo} triângulos, {tris_parafusos} nos parafusos do addon")
+
     # Orçamento do detalhe do motor (TASK-RF-050): o modelo se repete a cada globo da cena
     tris_motor = sum(
         sum(len(p.vertices) - 2 for p in o.data.polygons)
@@ -2459,7 +2691,9 @@ def main():
     # Aplica modificadores ANTES de remover objetos auxiliares (ex.: Mirror/Array podem referenciar Empty).
     aplicar_modificadores()
     remover_objetos_descartaveis()
+    simplificar_parafusos_do_addon()
     corrigir_materiais()
+    reservatorio_todo_em_acrilico()
     furar_placa_dos_tubos()
     preparar_agitador()
     preparar_catraca()
