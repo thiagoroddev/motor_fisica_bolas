@@ -1,0 +1,176 @@
+{
+ "versao": 1,
+ "tarefa": "TASK-SPIKE-006",
+ "candidato": "bevy",
+ "caminho": "webgl2",
+ "rodada": 3,
+ "quando": "2026-12-13T02:55:48.994Z",
+ "url": "http://localhost:8091/bevy/index.html?webgl2=&auto=&rodadas=3&rodada=3",
+ "marcas_ms": {
+  "caminho_escolhido": 129,
+  "js_carregado": 154,
+  "wasm_instanciado": 301,
+  "iniciar_retornou": 347,
+  "primeiro_quadro": 1156,
+  "roteiro_inicio": 1300,
+  "roteiro_fim": 68761
+ },
+ "fps": {
+  "plano_aberto": {
+   "quadros": 2888,
+   "segundos": 27.46,
+   "fps_medio": 105.2,
+   "fps_1pct_low": 56.1,
+   "pior_quadro_ms": 25,
+   "mediana_ms": 8.34
+  },
+  "close_catraca": {
+   "quadros": 2075,
+   "segundos": 20.01,
+   "fps_medio": 103.7,
+   "fps_1pct_low": 51.4,
+   "pior_quadro_ms": 25,
+   "mediana_ms": 8.34
+  },
+  "frontal": {
+   "quadros": 2002,
+   "segundos": 19.99,
+   "fps_medio": 100.1,
+   "fps_1pct_low": 44.4,
+   "pior_quadro_ms": 33.4,
+   "mediana_ms": 8.34
+  },
+  "total": {
+   "quadros": 6965,
+   "segundos": 67.46,
+   "fps_medio": 103.3,
+   "fps_1pct_low": 50.9,
+   "pior_quadro_ms": 33.4,
+   "mediana_ms": 8.34
+  }
+ },
+ "memoria": {
+  "wasm_bytes": 105775104,
+  "js_heap_usado_bytes": 35456392,
+  "js_heap_total_bytes": 37157700,
+  "pagina_bytes": 37696780
+ },
+ "recursos": [
+  {
+   "nome": "/bevy/principal.js",
+   "bytes": 6612,
+   "transferidos": 6912,
+   "ms": 45
+  },
+  {
+   "nome": "/comum/reprodutor.js",
+   "bytes": 5888,
+   "transferidos": 6188,
+   "ms": 13
+  },
+  {
+   "nome": "/comum/medidas.js",
+   "bytes": 6580,
+   "transferidos": 6880,
+   "ms": 14
+  },
+  {
+   "nome": "/bevy/pkg-webgl2/candidato_bevy.js",
+   "bytes": 104073,
+   "transferidos": 104373,
+   "ms": 9
+  },
+  {
+   "nome": "/cena/cena.json",
+   "bytes": 23027,
+   "transferidos": 23327,
+   "ms": 9
+  },
+  {
+   "nome": "/cena/bola/bola.json",
+   "bytes": 6667,
+   "transferidos": 6967,
+   "ms": 10
+  },
+  {
+   "nome": "/cena/estudio_tv_ibl.hdr",
+   "bytes": 524397,
+   "transferidos": 524697,
+   "ms": 12
+  },
+  {
+   "nome": "/bevy/pkg-webgl2/candidato_bevy_bg.wasm",
+   "bytes": 25551176,
+   "transferidos": 25551476,
+   "ms": 112
+  },
+  {
+   "nome": "/fisica.worker.js",
+   "bytes": 3191,
+   "transferidos": 3491,
+   "ms": -14
+  },
+  {
+   "nome": "/bevy/bola.wesl",
+   "bytes": 8758,
+   "transferidos": 9058,
+   "ms": 2
+  },
+  {
+   "nome": "/cena/bola/glifos_sdf.png",
+   "bytes": 12004,
+   "transferidos": 12304,
+   "ms": 2
+  },
+  {
+   "nome": "/cena/universal/globo.glb",
+   "bytes": 10617384,
+   "transferidos": 10617684,
+   "ms": 480
+  },
+  {
+   "nome": "/cena/universal/estudio.glb",
+   "bytes": 1353836,
+   "transferidos": 1354136,
+   "ms": 8
+  }
+ ],
+ "aparelho": {
+  "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+  "nucleos": 12,
+  "memoria_gb": 16,
+  "tela": [
+   1920,
+   1080
+  ],
+  "devicePixelRatio": 0.8999999761581421,
+  "canvas": [
+   1853,
+   927
+  ],
+  "gpu": {
+   "fabricante": "amd",
+   "arquitetura": "rdna-2",
+   "descricao": ""
+  }
+ },
+ "fisica": {
+  "semente": 1,
+  "duracao_s": 67.47187499995918,
+  "custo_ms": 28625,
+  "r": 0.4242538835573044,
+  "esperas": 0,
+  "digest": "34fd7be2d5a90bd0",
+  "numeros": [
+   20,
+   7,
+   23,
+   4,
+   14,
+   2
+  ]
+ },
+ "info_candidato": {
+  "caminho": "webgl2"
+ }
+}

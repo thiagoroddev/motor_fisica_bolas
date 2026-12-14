@@ -1,0 +1,49 @@
+{
+  "id": "TASK-SPIKE-021",
+  "revisao_incremental_requerida": false,
+  "tipo": "SPIKE",
+  "titulo": "E11 F2c parte B · Godot com a carga do produto: globos de 1 a 10 com a ABI de vários globos, TVs e CAM 2 ao vivo, placar animado, música e efeitos",
+  "fatia_de": "TASK-SPIKE-010",
+  "estado": "aberta",
+  "cerimonia": "Strict",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "G",
+    "ia": "G"
+  },
+  "depende_de": [
+    "TASK-SPIKE-017"
+  ],
+  "ordem_motivo": "A carga entra no projeto Godot já igualado ao Bevy na parte A e usa a disposição de 10 globos desenhada no Bevy.",
+  "fila": "reserva",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "13/12/26 22:51",
+  "iniciada_em": null,
+  "commit_base": null,
+  "concluida_em": null,
+  "plano": {
+    "muda": [],
+    "criterios_aceite": [],
+    "impacto": null,
+    "riscos": [],
+    "dependencias_novas": [],
+    "proporcionalidade": null
+  },
+  "gates": {},
+  "achados": [],
+  "validacao": "nao_requer",
+  "validado_em": null,
+  "validacao_motivo": null,
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": null
+}

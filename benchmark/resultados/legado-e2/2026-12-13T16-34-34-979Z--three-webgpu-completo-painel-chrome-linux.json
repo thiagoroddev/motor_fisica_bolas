@@ -1,0 +1,240 @@
+{
+ "versao": 1,
+ "tarefa": "TASK-SPIKE-008",
+ "candidato": "three",
+ "caminho": "webgpu",
+ "variante": "completo-painel",
+ "rodada": 3,
+ "quando": "2026-12-13T16:34:25.868Z",
+ "url": "http://localhost:8092/three/index.html?painel=&completo=&auto=&rodadas=3&rodada=3#efeitos=luzes_area:1,luzes_show:1,sombras:0,sombras_contato:0,neon:1,ibl:1,neblina:1,ssao:1,ssr:0,aa:smaa,nitidez:1,bloom:0,dof:0,movimento:0,vinheta:0,saturacao:0,aberracao:0,deband:0,escala:1",
+ "marcas_ms": {
+  "caminho_escolhido": 190,
+  "engine_pronta": 195,
+  "js_carregado": 216,
+  "modelos_carregados": 273,
+  "iniciar_retornou": 311,
+  "primeiro_quadro": 2303,
+  "roteiro_inicio": 2304,
+  "roteiro_fim": 70232
+ },
+ "fps": {
+  "plano_aberto": {
+   "quadros": 2386,
+   "segundos": 27.65,
+   "fps_medio": 86.3,
+   "fps_1pct_low": 3.6,
+   "pior_quadro_ms": 1923.2,
+   "mediana_ms": 8.91
+  },
+  "close_catraca": {
+   "quadros": 2391,
+   "segundos": 19.99,
+   "fps_medio": 119.6,
+   "fps_1pct_low": 86,
+   "pior_quadro_ms": 22.9,
+   "mediana_ms": 8.34
+  },
+  "frontal": {
+   "quadros": 1924,
+   "segundos": 20.01,
+   "fps_medio": 96.2,
+   "fps_1pct_low": 6.6,
+   "pior_quadro_ms": 2655.5,
+   "mediana_ms": 9.03
+  },
+  "total": {
+   "quadros": 6701,
+   "segundos": 67.64,
+   "fps_medio": 99.1,
+   "fps_1pct_low": 6.8,
+   "pior_quadro_ms": 2655.5,
+   "mediana_ms": 8.44
+  }
+ },
+ "memoria": {
+  "wasm_bytes": null,
+  "js_heap_usado_bytes": 137937779,
+  "js_heap_total_bytes": 356829267,
+  "pagina_bytes": 112836565
+ },
+ "recursos": [
+  {
+   "nome": "/three/pacote/principal.js",
+   "bytes": 528358,
+   "transferidos": 528658,
+   "ms": 28
+  },
+  {
+   "nome": "/three/pacote/partes/chunk-IBJXI7GJ.js",
+   "bytes": 446331,
+   "transferidos": 446631,
+   "ms": 4
+  },
+  {
+   "nome": "/three/pacote/partes/chunk-L3RSUVOK.js",
+   "bytes": 685282,
+   "transferidos": 685582,
+   "ms": 5
+  },
+  {
+   "nome": "/cena/cena.json",
+   "bytes": 23027,
+   "transferidos": 23327,
+   "ms": 5
+  },
+  {
+   "nome": "/cena/bola/bola.json",
+   "bytes": 6667,
+   "transferidos": 6967,
+   "ms": 6
+  },
+  {
+   "nome": "/cena/bola/bola.wgsl",
+   "bytes": 6465,
+   "transferidos": 6765,
+   "ms": 8
+  },
+  {
+   "nome": "/fisica.worker.js",
+   "bytes": 3191,
+   "transferidos": 3491,
+   "ms": -6
+  },
+  {
+   "nome": "/cena/bola/glifos_sdf.png",
+   "bytes": 12004,
+   "transferidos": 12304,
+   "ms": 2
+  },
+  {
+   "nome": "/cena/web-compacta/globo.glb",
+   "bytes": 2441872,
+   "transferidos": 2442172,
+   "ms": 9
+  },
+  {
+   "nome": "/cena/web-compacta/estudio.glb",
+   "bytes": 536604,
+   "transferidos": 536904,
+   "ms": 6
+  },
+  {
+   "nome": "/cena/estudio_tv_ibl.hdr",
+   "bytes": 524397,
+   "transferidos": 524697,
+   "ms": 3
+  },
+  {
+   "nome": "/three/pacote/partes/GTAONode-VFW5343I.js",
+   "bytes": 6507,
+   "transferidos": 6807,
+   "ms": 6
+  },
+  {
+   "nome": "/three/pacote/partes/SharpenNode-LRDSAXSR.js",
+   "bytes": 2370,
+   "transferidos": 2670,
+   "ms": 6
+  },
+  {
+   "nome": "/three/pacote/partes/GaussianBlurNode-SYOLEDEH.js",
+   "bytes": 166,
+   "transferidos": 466,
+   "ms": 7
+  },
+  {
+   "nome": "/three/pacote/partes/SSRNode-DYW4RCRI.js",
+   "bytes": 23805,
+   "transferidos": 24105,
+   "ms": 7
+  },
+  {
+   "nome": "/three/pacote/partes/TRAANode-AY36H4SO.js",
+   "bytes": 7301,
+   "transferidos": 7601,
+   "ms": 7
+  },
+  {
+   "nome": "/three/pacote/partes/FXAANode-LYXEY5WD.js",
+   "bytes": 3395,
+   "transferidos": 3695,
+   "ms": 7
+  },
+  {
+   "nome": "/three/pacote/partes/SMAANode-37RCZ7YE.js",
+   "bytes": 53102,
+   "transferidos": 53402,
+   "ms": 8
+  },
+  {
+   "nome": "/three/pacote/partes/DepthOfFieldNode-YW2J2EKW.js",
+   "bytes": 5462,
+   "transferidos": 5762,
+   "ms": 8
+  },
+  {
+   "nome": "/three/pacote/partes/ChromaticAberrationNode-ECCRWQB6.js",
+   "bytes": 882,
+   "transferidos": 1182,
+   "ms": 8
+  },
+  {
+   "nome": "/three/pacote/partes/MotionBlur-E7TCUZGK.js",
+   "bytes": 323,
+   "transferidos": 623,
+   "ms": 10
+  },
+  {
+   "nome": "/three/pacote/partes/chunk-FWFH45DU.js",
+   "bytes": 3472,
+   "transferidos": 3772,
+   "ms": 6
+  }
+ ],
+ "aparelho": {
+  "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+  "nucleos": 12,
+  "memoria_gb": 16,
+  "tela": [
+   1920,
+   1080
+  ],
+  "devicePixelRatio": 0.8999999761581421,
+  "canvas": [
+   1853,
+   926
+  ],
+  "gpu": {
+   "fabricante": "amd",
+   "arquitetura": "rdna-2",
+   "descricao": ""
+  }
+ },
+ "fisica": {
+  "semente": 1,
+  "duracao_s": 67.47187499995918,
+  "custo_ms": 28302,
+  "r": 0.41946322078534976,
+  "esperas": 0,
+  "digest": "34fd7be2d5a90bd0",
+  "numeros": [
+   20,
+   7,
+   23,
+   4,
+   14,
+   2
+  ]
+ },
+ "info_candidato": {
+  "caminho": "webgpu",
+  "motivo_do_caminho": "adaptador",
+  "adaptador_ms": 37,
+  "three": "187",
+  "completo": true,
+  "minimo": false,
+  "brilho": null,
+  "cores_metal": null,
+  "luzes_de_show": 5
+ }
+}

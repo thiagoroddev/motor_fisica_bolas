@@ -4,22 +4,34 @@
 // - GET /                 nativo.html, a página de links por engine, plataforma e preset
 // - GET /painel.json      o contrato do painel (codigo/painel.json)
 // - GET /disponivel.json  o que cada engine já exportou (os caminhos de web/engines.json que existem)
-// - GET /medidas.json     a lista das medidas gravadas
-// - POST /medida          grava o JSON de uma rodada em ../saida/medidas/ (fora do git)
+// - GET /medidas.json     o benchmark/resultados/indice.json (todas as rodadas registradas)
+// - POST /medida          valida a rodada contra benchmark/esquema/registro.schema.json e grava em
+//                          benchmark/resultados/<engine>/<plataforma>/ (versionado); fora do esquema, 422
 // Cabeçalhos COOP/COEP em tudo: a web das engines precisa do SharedArrayBuffer para a física em thread.
 // Uso: node servir.mjs [porta]   (padrão: PORT ou 8093). Só para a rede de casa: sem autenticação.
 
 import { createServer } from 'node:http';
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { dirname, extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { RESULTADOS, gravar, validar } from '../../../../benchmark/registro.mjs';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const WEB = join(AQUI, 'web');
-const MEDIDAS = join(AQUI, '..', 'saida', 'medidas');
 const PORTA = Number(process.argv[2] ?? process.env.PORT ?? 8093);
 const LIMITE_POST = 4 << 20;
+// Rodada recusada: guardada com os erros fora de benchmark/resultados, para o diagnóstico não depender
+// do terminal do servidor. Não é resultado: pode ser apagada.
+const RECUSADAS = join(AQUI, 'saida/recusadas');
+function guardarRecusada(texto, erros) {
+  mkdirSync(RECUSADAS, { recursive: true });
+  const arquivo = join(RECUSADAS, `${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
+  let medida = texto;
+  try { medida = JSON.parse(texto); } catch { /* guarda o texto como veio */ }
+  writeFileSync(arquivo, `${JSON.stringify({ erros, medida }, null, 2)}\n`);
+  console.log(`rodada recusada (${erros.length} erro(s)), guardada em ${arquivo}:\n  ${erros.join('\n  ')}`);
+}
 const TIPOS = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -50,8 +62,8 @@ function disponivel() {
 }
 
 function listaDeMedidas() {
-  if (!existsSync(MEDIDAS)) return [];
-  return readdirSync(MEDIDAS).filter((n) => n.endsWith('.json')).sort().reverse();
+  const indice = join(RESULTADOS, 'indice.json');
+  return existsSync(indice) ? JSON.parse(readFileSync(indice, 'utf8')) : { rodadas: [] };
 }
 
 function gravarMedida(req, res) {
@@ -63,18 +75,21 @@ function gravarMedida(req, res) {
     partes.push(parte);
   });
   req.on('end', () => {
+    const texto = Buffer.concat(partes).toString('utf8');
     try {
-      const medida = JSON.parse(Buffer.concat(partes).toString('utf8'));
-      const limpo = (v) => String(v ?? '').replace(/[^a-z0-9.-]/gi, '');
-      const rotulo = [medida.engine, medida.plataforma, medida.preset_origem, medida.personalizado ? 'personalizado' : '']
-        .map(limpo).filter(Boolean).join('-') || 'desconhecido';
-      mkdirSync(MEDIDAS, { recursive: true });
-      const nome = `${new Date().toISOString().replace(/[:.]/g, '-')}--${rotulo}.json`;
-      writeFileSync(join(MEDIDAS, nome), JSON.stringify(medida, null, 1));
-      console.log(`medida gravada: saida/medidas/${nome}`);
-      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }).end(`saida/medidas/${nome}`);
+      const medida = JSON.parse(texto);
+      const erros = validar(medida);
+      if (erros.length) {
+        guardarRecusada(texto, erros);
+        res.writeHead(422, { 'Content-Type': 'text/plain; charset=utf-8' }).end(`fora do esquema:\n${erros.join('\n')}`);
+        return;
+      }
+      const caminho = gravar(medida);
+      console.log(`rodada gravada: benchmark/resultados/${caminho}`);
+      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }).end(`benchmark/resultados/${caminho}`);
     } catch (erro) {
-      res.writeHead(400).end(`JSON inválido: ${erro.message}`);
+      guardarRecusada(texto, [`não gravada: ${erro.message}`]);
+      res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' }).end(`não gravada: ${erro.message}`);
     }
   });
 }

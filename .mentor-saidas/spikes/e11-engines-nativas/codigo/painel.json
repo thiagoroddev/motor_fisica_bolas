@@ -34,20 +34,20 @@
   "presets": {
     "minima": {
       "rotulo": "Mínima",
-      "descricao": "só iluminação e material básico, sem estúdio",
-      "ligadas": ["luzes_area", "neon", "ibl"],
+      "descricao": "só o reflexo do ambiente, o neon e material básico, sem estúdio",
+      "ligadas": ["neon", "ibl"],
       "escolhas": { "aa": "fxaa", "escalonador": "nativo", "escala": "1" }
     },
     "media": {
       "rotulo": "Média",
-      "descricao": "tudo, menos sombras e reflexos na tela",
-      "ligadas": ["estudio", "luzes_area", "luzes_show", "neon", "ibl", "neblina", "ssao", "nitidez", "bloom", "dof", "movimento", "vinheta", "saturacao", "aberracao", "deband", "gi"],
+      "descricao": "tudo, menos sombras, reflexos na tela, luzes de área e bloom",
+      "ligadas": ["estudio", "luzes_show", "neon", "ibl", "neblina", "ssao", "nitidez", "dof", "movimento", "vinheta", "saturacao", "aberracao", "deband", "gi"],
       "escolhas": { "aa": "msaa", "escalonador": "nativo", "escala": "1" }
     },
     "alta": {
       "rotulo": "Alta",
-      "descricao": "tudo",
-      "ligadas": ["estudio", "luzes_area", "luzes_show", "sombras", "sombras_contato", "neon", "ibl", "neblina", "ssao", "ssr", "nitidez", "bloom", "dof", "movimento", "vinheta", "saturacao", "aberracao", "deband", "gi"],
+      "descricao": "tudo, menos luzes de área e bloom (decisão do mantenedor em 13/12/2026: o bloom só atrapalha e as luzes de área apagam a calha de acrílico)",
+      "ligadas": ["estudio", "luzes_show", "sombras", "sombras_contato", "neon", "ibl", "neblina", "ssao", "ssr", "nitidez", "dof", "movimento", "vinheta", "saturacao", "aberracao", "deband", "gi"],
       "escolhas": { "aa": "temporal", "escalonador": "nativo", "escala": "1" }
     }
   },

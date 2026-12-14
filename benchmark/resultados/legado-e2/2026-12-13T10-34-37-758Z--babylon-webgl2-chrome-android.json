@@ -1,0 +1,1080 @@
+{
+ "versao": 1,
+ "tarefa": "TASK-SPIKE-007",
+ "candidato": "babylon",
+ "caminho": "webgl2",
+ "variante": "minimo-sem-estudio",
+ "rodada": 3,
+ "quando": "2026-12-13T10:34:37.139Z",
+ "url": "http://rede-local:8091/babylon/index.html?minimo=&sem_estudio=&auto=&rodadas=3&rodada=3",
+ "marcas_ms": {
+  "caminho_escolhido": 676,
+  "engine_pronta": 717,
+  "js_carregado": 725,
+  "modelos_carregados": 1130,
+  "iniciar_retornou": 1216,
+  "primeiro_quadro": 1668,
+  "roteiro_inicio": 2549,
+  "roteiro_fim": 70019
+ },
+ "fps": {
+  "plano_aberto": {
+   "quadros": 1590,
+   "segundos": 27.46,
+   "fps_medio": 57.9,
+   "fps_1pct_low": 28.6,
+   "pior_quadro_ms": 50,
+   "mediana_ms": 16.7
+  },
+  "close_catraca": {
+   "quadros": 1199,
+   "segundos": 20,
+   "fps_medio": 60,
+   "fps_1pct_low": 44.9,
+   "pior_quadro_ms": 56.6,
+   "mediana_ms": 16.7
+  },
+  "frontal": {
+   "quadros": 1170,
+   "segundos": 20,
+   "fps_medio": 58.5,
+   "fps_1pct_low": 29.6,
+   "pior_quadro_ms": 34.7,
+   "mediana_ms": 16.7
+  },
+  "total": {
+   "quadros": 3959,
+   "segundos": 67.46,
+   "fps_medio": 58.7,
+   "fps_1pct_low": 28.8,
+   "pior_quadro_ms": 56.6,
+   "mediana_ms": 16.7
+  }
+ },
+ "memoria": {
+  "wasm_bytes": null,
+  "js_heap_usado_bytes": 56800000,
+  "js_heap_total_bytes": 76600000
+ },
+ "recursos": [
+  {
+   "nome": "/babylon/pacote/principal.js",
+   "bytes": 273312,
+   "transferidos": 273612,
+   "ms": 55
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-7SPRBLGD.js",
+   "bytes": 19390,
+   "transferidos": 19690,
+   "ms": 27
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-TIVYXI3K.js",
+   "bytes": 202,
+   "transferidos": 502,
+   "ms": 34
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-QKOQN2UF.js",
+   "bytes": 69,
+   "transferidos": 369,
+   "ms": 35
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-VI3BA34T.js",
+   "bytes": 1637,
+   "transferidos": 1937,
+   "ms": 37
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-7Z4C2T4P.js",
+   "bytes": 113,
+   "transferidos": 413,
+   "ms": 37
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-3EBVAHUV.js",
+   "bytes": 69,
+   "transferidos": 369,
+   "ms": 42
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-AYMKNIIC.js",
+   "bytes": 393,
+   "transferidos": 693,
+   "ms": 39
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-3RALL6HD.js",
+   "bytes": 69,
+   "transferidos": 369,
+   "ms": 43
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-DK5JDIFJ.js",
+   "bytes": 48,
+   "transferidos": 348,
+   "ms": 54
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-5GHTSMJT.js",
+   "bytes": 45,
+   "transferidos": 345,
+   "ms": 78
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-CLHQDRVS.js",
+   "bytes": 45,
+   "transferidos": 345,
+   "ms": 80
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-TEXQYVOS.js",
+   "bytes": 9185,
+   "transferidos": 9485,
+   "ms": 101
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-Y6FUCFCX.js",
+   "bytes": 7412,
+   "transferidos": 7712,
+   "ms": 101
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-VVYSMOGF.js",
+   "bytes": 12438,
+   "transferidos": 12738,
+   "ms": 102
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-JGIS6HYC.js",
+   "bytes": 269951,
+   "transferidos": 270251,
+   "ms": 168
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-VXQRNZAL.js",
+   "bytes": 0,
+   "transferidos": 300,
+   "ms": 106
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-ZRK5QPIU.js",
+   "bytes": 10898,
+   "transferidos": 11198,
+   "ms": 107
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-4EE5Q27H.js",
+   "bytes": 414,
+   "transferidos": 714,
+   "ms": 108
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-LVCAHCJC.js",
+   "bytes": 49163,
+   "transferidos": 49463,
+   "ms": 125
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-6YO2NYNL.js",
+   "bytes": 2142,
+   "transferidos": 2442,
+   "ms": 117
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-2PJGN5F4.js",
+   "bytes": 10973,
+   "transferidos": 11273,
+   "ms": 120
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-NICYZZDT.js",
+   "bytes": 240,
+   "transferidos": 540,
+   "ms": 119
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-53FW74QN.js",
+   "bytes": 45,
+   "transferidos": 345,
+   "ms": 130
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-2GWHXMY4.js",
+   "bytes": 161,
+   "transferidos": 461,
+   "ms": 126
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-Z5Q4TN3Q.js",
+   "bytes": 11718,
+   "transferidos": 12018,
+   "ms": 134
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-AICLADHK.js",
+   "bytes": 198631,
+   "transferidos": 198931,
+   "ms": 194
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-BUMN2A2R.js",
+   "bytes": 21746,
+   "transferidos": 22046,
+   "ms": 144
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-3DLH3SZB.js",
+   "bytes": 790,
+   "transferidos": 1090,
+   "ms": 146
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-MXM2JOBJ.js",
+   "bytes": 14319,
+   "transferidos": 14619,
+   "ms": 153
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-S6W5OY6J.js",
+   "bytes": 12388,
+   "transferidos": 12688,
+   "ms": 157
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-77MDJ5BQ.js",
+   "bytes": 285,
+   "transferidos": 585,
+   "ms": 169
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-QM4ZGXGX.js",
+   "bytes": 476,
+   "transferidos": 776,
+   "ms": 172
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-WLJGV3J3.js",
+   "bytes": 11549,
+   "transferidos": 11849,
+   "ms": 170
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-5OII7O3Q.js",
+   "bytes": 137071,
+   "transferidos": 137371,
+   "ms": 207
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-TEWBAK3G.js",
+   "bytes": 14493,
+   "transferidos": 14793,
+   "ms": 181
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-CNISK5RL.js",
+   "bytes": 58678,
+   "transferidos": 58978,
+   "ms": 198
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-FCJPRZK4.js",
+   "bytes": 4797,
+   "transferidos": 5097,
+   "ms": 192
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-JN76ZHMG.js",
+   "bytes": 8237,
+   "transferidos": 8537,
+   "ms": 193
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-I2G4XMTC.js",
+   "bytes": 7694,
+   "transferidos": 7994,
+   "ms": 200
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-JGUEHIHG.js",
+   "bytes": 45,
+   "transferidos": 345,
+   "ms": 207
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-2NJYX2ZL.js",
+   "bytes": 76564,
+   "transferidos": 76864,
+   "ms": 214
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-BNKAX57S.js",
+   "bytes": 1035,
+   "transferidos": 1335,
+   "ms": 208
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-CKADBIN5.js",
+   "bytes": 274,
+   "transferidos": 574,
+   "ms": 209
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-CQWUZAPV.js",
+   "bytes": 492,
+   "transferidos": 792,
+   "ms": 209
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-5HA7CI3Q.js",
+   "bytes": 4739,
+   "transferidos": 5039,
+   "ms": 217
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-LQSBSOXF.js",
+   "bytes": 14578,
+   "transferidos": 14878,
+   "ms": 220
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-OJW4KPMU.js",
+   "bytes": 511,
+   "transferidos": 811,
+   "ms": 221
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-VZSL4MOA.js",
+   "bytes": 4104,
+   "transferidos": 4404,
+   "ms": 221
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-76N434IF.js",
+   "bytes": 277,
+   "transferidos": 577,
+   "ms": 221
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-CJ3R3BD4.js",
+   "bytes": 2854,
+   "transferidos": 3154,
+   "ms": 222
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-NL3AMYTE.js",
+   "bytes": 1877,
+   "transferidos": 2177,
+   "ms": 227
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-BDF52TB3.js",
+   "bytes": 4036,
+   "transferidos": 4336,
+   "ms": 231
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-5N4FFXHI.js",
+   "bytes": 1416,
+   "transferidos": 1716,
+   "ms": 229
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-YO724NEC.js",
+   "bytes": 157143,
+   "transferidos": 157443,
+   "ms": 247
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-VO2Q2PIY.js",
+   "bytes": 1632,
+   "transferidos": 1932,
+   "ms": 236
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-LVQWMZS5.js",
+   "bytes": 358,
+   "transferidos": 658,
+   "ms": 238
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-JVKBIJVI.js",
+   "bytes": 778,
+   "transferidos": 1078,
+   "ms": 241
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-HU7DR7JN.js",
+   "bytes": 4092,
+   "transferidos": 4392,
+   "ms": 244
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-Z4K4DTG6.js",
+   "bytes": 13331,
+   "transferidos": 13631,
+   "ms": 245
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-H4VQEXWD.js",
+   "bytes": 6567,
+   "transferidos": 6867,
+   "ms": 249
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-HLTWPE3N.js",
+   "bytes": 8356,
+   "transferidos": 8656,
+   "ms": 248
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-PO4HVXLV.js",
+   "bytes": 3706,
+   "transferidos": 4006,
+   "ms": 251
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-PNALMXHT.js",
+   "bytes": 5744,
+   "transferidos": 6044,
+   "ms": 252
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-7YRQI7ZP.js",
+   "bytes": 808,
+   "transferidos": 1108,
+   "ms": 252
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-CSYDEOKH.js",
+   "bytes": 21398,
+   "transferidos": 21698,
+   "ms": 253
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-OIDZRF2Z.js",
+   "bytes": 38526,
+   "transferidos": 38826,
+   "ms": 254
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-BGJATDSW.js",
+   "bytes": 1212,
+   "transferidos": 1512,
+   "ms": 258
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-5UMKJDHM.js",
+   "bytes": 34169,
+   "transferidos": 34469,
+   "ms": 256
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-MSXMMG52.js",
+   "bytes": 25,
+   "transferidos": 325,
+   "ms": 264
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-JUTOK65J.js",
+   "bytes": 565,
+   "transferidos": 865,
+   "ms": 263
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-SZKU6RNT.js",
+   "bytes": 20215,
+   "transferidos": 20515,
+   "ms": 264
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-M357YXZ7.js",
+   "bytes": 37232,
+   "transferidos": 37532,
+   "ms": 265
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-6GYBJE65.js",
+   "bytes": 911,
+   "transferidos": 1211,
+   "ms": 264
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-WHDLXDZR.js",
+   "bytes": 1808,
+   "transferidos": 2108,
+   "ms": 266
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-G23T6DJ4.js",
+   "bytes": 4848,
+   "transferidos": 5148,
+   "ms": 270
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-7NJ6BLVV.js",
+   "bytes": 12631,
+   "transferidos": 12931,
+   "ms": 270
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-ZSDPYIBJ.js",
+   "bytes": 8925,
+   "transferidos": 9225,
+   "ms": 273
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-47M6GNM6.js",
+   "bytes": 65189,
+   "transferidos": 65489,
+   "ms": 278
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-SC7K47K3.js",
+   "bytes": 333,
+   "transferidos": 633,
+   "ms": 274
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-KA45PDTF.js",
+   "bytes": 1550,
+   "transferidos": 1850,
+   "ms": 279
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-3JQ2KCML.js",
+   "bytes": 7648,
+   "transferidos": 7948,
+   "ms": 279
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-RJL6S6PW.js",
+   "bytes": 3921,
+   "transferidos": 4221,
+   "ms": 279
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-ETG4I7HL.js",
+   "bytes": 158,
+   "transferidos": 458,
+   "ms": 283
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-Y4SLAGRB.js",
+   "bytes": 3606,
+   "transferidos": 3906,
+   "ms": 284
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-DD3XRK4L.js",
+   "bytes": 33252,
+   "transferidos": 33552,
+   "ms": 281
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-6PTDAVRP.js",
+   "bytes": 81,
+   "transferidos": 381,
+   "ms": 285
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-4FYR7OA6.js",
+   "bytes": 2090,
+   "transferidos": 2390,
+   "ms": 285
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-UAUC5B5B.js",
+   "bytes": 70962,
+   "transferidos": 71262,
+   "ms": 288
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-UVVZ73SA.js",
+   "bytes": 65418,
+   "transferidos": 65718,
+   "ms": 298
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-GL5XM5WY.js",
+   "bytes": 7919,
+   "transferidos": 8219,
+   "ms": 295
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-A3WSFDSV.js",
+   "bytes": 15304,
+   "transferidos": 15604,
+   "ms": 296
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-S46Z7FXW.js",
+   "bytes": 640,
+   "transferidos": 940,
+   "ms": 297
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-TTXW3IEW.js",
+   "bytes": 500,
+   "transferidos": 800,
+   "ms": 297
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-LD3YXFR6.js",
+   "bytes": 178,
+   "transferidos": 478,
+   "ms": 298
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-DQKUGZSH.js",
+   "bytes": 262,
+   "transferidos": 562,
+   "ms": 300
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-X3JJVDX3.js",
+   "bytes": 360,
+   "transferidos": 660,
+   "ms": 301
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-UT47OEDE.js",
+   "bytes": 1882,
+   "transferidos": 2182,
+   "ms": 303
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-3ZHR6KBY.js",
+   "bytes": 3235,
+   "transferidos": 3535,
+   "ms": 304
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-DNONLZFB.js",
+   "bytes": 470,
+   "transferidos": 770,
+   "ms": 304
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-MLH6OIO2.js",
+   "bytes": 106,
+   "transferidos": 406,
+   "ms": 304
+  },
+  {
+   "nome": "/cena/cena.json",
+   "bytes": 23027,
+   "transferidos": 23327,
+   "ms": 4
+  },
+  {
+   "nome": "/cena/bola/bola.json",
+   "bytes": 6667,
+   "transferidos": 6967,
+   "ms": 8
+  },
+  {
+   "nome": "/cena/bola/bola.wgsl",
+   "bytes": 6465,
+   "transferidos": 6765,
+   "ms": 10
+  },
+  {
+   "nome": "/fisica.worker.js",
+   "bytes": 3191,
+   "transferidos": 3491,
+   "ms": -42
+  },
+  {
+   "nome": "/babylon/pacote/partes/glTFLoader.pure-6W7GEXVC.js",
+   "bytes": 1934,
+   "transferidos": 2234,
+   "ms": 4
+  },
+  {
+   "nome": "/babylon/pacote/partes/instancedMesh.pure-PIZR3KCC.js",
+   "bytes": 1156,
+   "transferidos": 1456,
+   "ms": 4
+  },
+  {
+   "nome": "/cena/bola/glifos_sdf.png",
+   "bytes": 12004,
+   "transferidos": 12304,
+   "ms": 6
+  },
+  {
+   "nome": "/babylon/pacote/partes/rgbdDecode.fragment-AH64VCIQ.js",
+   "bytes": 538,
+   "transferidos": 838,
+   "ms": 7
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-PQK6QBGY.js",
+   "bytes": 6924,
+   "transferidos": 7224,
+   "ms": 12
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-2ADZ43KM.js",
+   "bytes": 66669,
+   "transferidos": 66969,
+   "ms": 21
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-JWHSX6SP.js",
+   "bytes": 178,
+   "transferidos": 478,
+   "ms": 13
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-PJPSAIW5.js",
+   "bytes": 15709,
+   "transferidos": 16009,
+   "ms": 14
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-AVRDEZI4.js",
+   "bytes": 11922,
+   "transferidos": 12222,
+   "ms": 15
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-PUYVCFJL.js",
+   "bytes": 15757,
+   "transferidos": 16057,
+   "ms": 16
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-XYJBLQNZ.js",
+   "bytes": 11887,
+   "transferidos": 12187,
+   "ms": 19
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-C3M5KPEL.js",
+   "bytes": 11773,
+   "transferidos": 12073,
+   "ms": 21
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-RJXQOYR5.js",
+   "bytes": 23238,
+   "transferidos": 23538,
+   "ms": 23
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-IFQMGMIR.js",
+   "bytes": 490,
+   "transferidos": 790,
+   "ms": 26
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-TP2523HP.js",
+   "bytes": 11814,
+   "transferidos": 12114,
+   "ms": 29
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-CEDFPSES.js",
+   "bytes": 17652,
+   "transferidos": 17952,
+   "ms": 30
+  },
+  {
+   "nome": "/babylon/pacote/partes/postprocess.vertex-42NSEZMP.js",
+   "bytes": 483,
+   "transferidos": 783,
+   "ms": 19
+  },
+  {
+   "nome": "/cena/web-compacta/globo.glb",
+   "bytes": 2441872,
+   "transferidos": 2442172,
+   "ms": 120
+  },
+  {
+   "nome": "/babylon/pacote/partes/EXT_meshopt_compression.pure-SDYAVR67.js",
+   "bytes": 3418,
+   "transferidos": 3718,
+   "ms": 5
+  },
+  {
+   "nome": "/babylon/pacote/partes/ExtrasAsMetadata.pure-T44GL3MT.js",
+   "bytes": 866,
+   "transferidos": 1166,
+   "ms": 9
+  },
+  {
+   "nome": "/babylon/pacote/partes/KHR_materials_clearcoat.pure-GUJH4HMO.js",
+   "bytes": 3505,
+   "transferidos": 3805,
+   "ms": 11
+  },
+  {
+   "nome": "/babylon/pacote/partes/KHR_mesh_quantization.pure-G5IV2OSV.js",
+   "bytes": 339,
+   "transferidos": 639,
+   "ms": 12
+  },
+  {
+   "nome": "/babylon/pacote/partes/KHR_materials_emissive_strength.pure-LPCVEK6E.js",
+   "bytes": 2506,
+   "transferidos": 2806,
+   "ms": 12
+  },
+  {
+   "nome": "/babylon/pacote/partes/pbrMaterial.pure-SZBZ6SD4.js",
+   "bytes": 1543,
+   "transferidos": 1843,
+   "ms": 8
+  },
+  {
+   "nome": "/babylon/pacote/partes/pbrMaterialLoadingAdapter-UTP3YZ7J.js",
+   "bytes": 17463,
+   "transferidos": 17763,
+   "ms": 8
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-AVBIDIMG.js",
+   "bytes": 8587,
+   "transferidos": 8887,
+   "ms": 5
+  },
+  {
+   "nome": "/babylon/vendor/meshopt_decoder.js",
+   "bytes": 26305,
+   "transferidos": 26605,
+   "ms": 9
+  },
+  {
+   "nome": "/babylon/pacote/partes/pbr.vertex-IKRHYGNK.js",
+   "bytes": 17568,
+   "transferidos": 17868,
+   "ms": 10
+  },
+  {
+   "nome": "/babylon/pacote/partes/pbr.fragment-7YCFKXRP.js",
+   "bytes": 99820,
+   "transferidos": 100120,
+   "ms": 19
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-HYPVJGW6.js",
+   "bytes": 359,
+   "transferidos": 659,
+   "ms": 16
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-5RAIKZK3.js",
+   "bytes": 535,
+   "transferidos": 835,
+   "ms": 17
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-PU26DRKY.js",
+   "bytes": 429,
+   "transferidos": 729,
+   "ms": 22
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-QABF4WNK.js",
+   "bytes": 6876,
+   "transferidos": 7176,
+   "ms": 23
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-JVJIQMHB.js",
+   "bytes": 304,
+   "transferidos": 604,
+   "ms": 22
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-QOK2GH6K.js",
+   "bytes": 374,
+   "transferidos": 674,
+   "ms": 22
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-HPBES6B5.js",
+   "bytes": 928,
+   "transferidos": 1228,
+   "ms": 22
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-A237BK4Z.js",
+   "bytes": 1757,
+   "transferidos": 2057,
+   "ms": 23
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-DVJOKBHK.js",
+   "bytes": 224,
+   "transferidos": 524,
+   "ms": 29
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-XLFKNG6D.js",
+   "bytes": 265,
+   "transferidos": 565,
+   "ms": 29
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-6S5PLU73.js",
+   "bytes": 1121,
+   "transferidos": 1421,
+   "ms": 30
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-UIXYE7IA.js",
+   "bytes": 4386,
+   "transferidos": 4686,
+   "ms": 31
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-NLSMUFEX.js",
+   "bytes": 11926,
+   "transferidos": 12226,
+   "ms": 30
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-VXZYUQ6M.js",
+   "bytes": 7728,
+   "transferidos": 8028,
+   "ms": 31
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-KMLIJJKF.js",
+   "bytes": 1170,
+   "transferidos": 1470,
+   "ms": 39
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-Q66KWXDZ.js",
+   "bytes": 340,
+   "transferidos": 640,
+   "ms": 43
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-LNVWH5HG.js",
+   "bytes": 359,
+   "transferidos": 659,
+   "ms": 45
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-EGYB4AW2.js",
+   "bytes": 20570,
+   "transferidos": 20870,
+   "ms": 47
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-GNJUJAUW.js",
+   "bytes": 29765,
+   "transferidos": 30065,
+   "ms": 49
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-S2UH5KDT.js",
+   "bytes": 44393,
+   "transferidos": 44693,
+   "ms": 49
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-OTKOK2Y2.js",
+   "bytes": 3466,
+   "transferidos": 3766,
+   "ms": 51
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-3E3QE6RI.js",
+   "bytes": 1078,
+   "transferidos": 1378,
+   "ms": 60
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-RUDDTLGP.js",
+   "bytes": 6851,
+   "transferidos": 7151,
+   "ms": 61
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-7DN6AUIX.js",
+   "bytes": 4931,
+   "transferidos": 5231,
+   "ms": 61
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-VW26XYBZ.js",
+   "bytes": 484,
+   "transferidos": 784,
+   "ms": 60
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-AFVKURFP.js",
+   "bytes": 4666,
+   "transferidos": 4966,
+   "ms": 61
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-BX7BFNDK.js",
+   "bytes": 5661,
+   "transferidos": 5961,
+   "ms": 61
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-MFKFP66X.js",
+   "bytes": 8801,
+   "transferidos": 9101,
+   "ms": 66
+  },
+  {
+   "nome": "/babylon/pacote/partes/chunk-PX575P3V.js",
+   "bytes": 1173,
+   "transferidos": 1473,
+   "ms": 66
+  }
+ ],
+ "aparelho": {
+  "userAgent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36",
+  "nucleos": 8,
+  "memoria_gb": null,
+  "tela": [
+   412,
+   892
+  ],
+  "devicePixelRatio": 2.625,
+  "canvas": [
+   1078,
+   1819
+  ]
+ },
+ "fisica": {
+  "semente": 1,
+  "duracao_s": 67.47187499995918,
+  "custo_ms": 48226,
+  "r": 0.714760038905355,
+  "esperas": 0,
+  "digest": "34fd7be2d5a90bd0",
+  "numeros": [
+   20,
+   7,
+   23,
+   4,
+   14,
+   2
+  ]
+ },
+ "info_candidato": {
+  "caminho": "webgl2",
+  "motivo_do_caminho": "sem navigator.gpu",
+  "adaptador_ms": null,
+  "babylon": "9.39.0",
+  "completo": false,
+  "minimo": true,
+  "brilho": 3,
+  "cores_metal": true,
+  "luzes_por_material": 4
+ }
+}

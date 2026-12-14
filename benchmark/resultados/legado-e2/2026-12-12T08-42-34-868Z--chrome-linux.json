@@ -1,0 +1,327 @@
+{
+ "tarefa": "TASK-SPIKE-004",
+ "pagina": "medir.html",
+ "criada_em": "2026-12-12T08:38:42.251Z",
+ "aparelho": {
+  "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+  "plataforma": "Linux",
+  "movel": false,
+  "nucleos": 12,
+  "memoria_gb": 16,
+  "tela": "800×600 @1",
+  "isolamento_cross_origin": true
+ },
+ "wasm_bytes": 399270,
+ "rodadas": [
+  {
+   "rodada": 1,
+   "semente": 1,
+   "tempo_simulado_s": 67.47187499995918,
+   "custo_s": 27.565790000021458,
+   "r": 0.4085523042013896,
+   "r_pior_segundo": 0.7107900000214576,
+   "r_pior_bloco": 0.7282200000286102,
+   "por_fase": [
+    {
+     "estado": 0,
+     "fase": "Carga",
+     "simulado_s": 0.75,
+     "r_medio": 0.5284066666762034,
+     "r_pior_bloco": 0.5771999998092652
+    },
+    {
+     "estado": 1,
+     "fase": "Soltando bolas",
+     "simulado_s": 2,
+     "r_medio": 0.45815250000357627,
+     "r_pior_bloco": 0.6932599999904633
+    },
+    {
+     "estado": 2,
+     "fase": "Mistura",
+     "simulado_s": 27.25,
+     "r_medio": 0.40732018348711346,
+     "r_pior_bloco": 0.7282200000286102
+    },
+    {
+     "estado": 3,
+     "fase": "Esperando alinhar",
+     "simulado_s": 0.25,
+     "r_medio": 0.4036399998664856,
+     "r_pior_bloco": 0.4036399998664856
+    },
+    {
+     "estado": 4,
+     "fase": "Desacelerando",
+     "simulado_s": 8.75,
+     "r_medio": 0.395516000011989,
+     "r_pior_bloco": 0.43366000008583067
+    },
+    {
+     "estado": 5,
+     "fase": "Capturando",
+     "simulado_s": 13.5,
+     "r_medio": 0.4516429629590776,
+     "r_pior_bloco": 0.4873999998569489
+    },
+    {
+     "estado": 6,
+     "fase": "Voltando à rotação",
+     "simulado_s": 7.5,
+     "r_medio": 0.4327199999809265,
+     "r_pior_bloco": 0.4898399999141693
+    },
+    {
+     "estado": 7,
+     "fase": "Finalizando",
+     "simulado_s": 7.25,
+     "r_medio": 0.30884482760264953,
+     "r_pior_bloco": 0.7239000000953675
+    },
+    {
+     "estado": 8,
+     "fase": "Concluído",
+     "simulado_s": 0.25,
+     "r_medio": 0.041299999952316285,
+     "r_pior_bloco": 0.041299999952316285
+    }
+   ],
+   "numeros": [
+    20,
+    7,
+    23,
+    4,
+    14,
+    2
+   ],
+   "digest": "34fd7be2d5a90bd0",
+   "digest_igual_ao_caso_0": true,
+   "quadros_faltaram": 0,
+   "folga_inicial_s": 1,
+   "quadro_de_tela_ms": {
+    "n": 4097,
+    "p50": 16.644999980926514,
+    "p95": 16.9099999666214,
+    "p99": 17.12000000476837,
+    "max": 17.695000052452087
+   },
+   "quadros_de_tela_acima_de_25ms": 0,
+   "tela_valida": false,
+   "vezes_oculta": 0
+  },
+  {
+   "rodada": 2,
+   "semente": 1,
+   "tempo_simulado_s": 67.47187499995918,
+   "custo_s": 27.664219999670983,
+   "r": 0.41001113426428004,
+   "r_pior_segundo": 0.7231100000143051,
+   "r_pior_bloco": 0.7963600001335144,
+   "por_fase": [
+    {
+     "estado": 0,
+     "fase": "Carga",
+     "simulado_s": 0.75,
+     "r_medio": 0.5291533332665761,
+     "r_pior_bloco": 0.5773999998569489
+    },
+    {
+     "estado": 1,
+     "fase": "Soltando bolas",
+     "simulado_s": 2,
+     "r_medio": 0.4597374999523163,
+     "r_pior_bloco": 0.7120999999046326
+    },
+    {
+     "estado": 2,
+     "fase": "Mistura",
+     "simulado_s": 27.25,
+     "r_medio": 0.40637137614696395,
+     "r_pior_bloco": 0.7963600001335144
+    },
+    {
+     "estado": 3,
+     "fase": "Esperando alinhar",
+     "simulado_s": 0.25,
+     "r_medio": 0.4012000000476837,
+     "r_pior_bloco": 0.4012000000476837
+    },
+    {
+     "estado": 4,
+     "fase": "Desacelerando",
+     "simulado_s": 8.75,
+     "r_medio": 0.3976960000242506,
+     "r_pior_bloco": 0.47258000016212465
+    },
+    {
+     "estado": 5,
+     "fase": "Capturando",
+     "simulado_s": 13.5,
+     "r_medio": 0.45515888887864575,
+     "r_pior_bloco": 0.6025600001811982
+    },
+    {
+     "estado": 6,
+     "fase": "Voltando à rotação",
+     "simulado_s": 7.5,
+     "r_medio": 0.43458199994564056,
+     "r_pior_bloco": 0.5
+    },
+    {
+     "estado": 7,
+     "fase": "Finalizando",
+     "simulado_s": 7.25,
+     "r_medio": 0.31442482760856894,
+     "r_pior_bloco": 0.737960000038147
+    },
+    {
+     "estado": 8,
+     "fase": "Concluído",
+     "simulado_s": 0.25,
+     "r_medio": 0.04211999988555908,
+     "r_pior_bloco": 0.04211999988555908
+    }
+   ],
+   "numeros": [
+    20,
+    7,
+    23,
+    4,
+    14,
+    2
+   ],
+   "digest": "34fd7be2d5a90bd0",
+   "digest_igual_ao_caso_0": true,
+   "quadros_faltaram": 0,
+   "folga_inicial_s": 1,
+   "quadro_de_tela_ms": {
+    "n": 4084,
+    "p50": 16.664999961853027,
+    "p95": 16.930000007152557,
+    "p99": 17.115000009536743,
+    "max": 17.69999998807907
+   },
+   "quadros_de_tela_acima_de_25ms": 0,
+   "tela_valida": false,
+   "vezes_oculta": 0
+  },
+  {
+   "rodada": 3,
+   "semente": 1,
+   "tempo_simulado_s": 67.47187499995918,
+   "custo_s": 27.759590000391007,
+   "r": 0.4114246121129404,
+   "r_pior_segundo": 0.7305500000119209,
+   "r_pior_bloco": 0.7424000000953674,
+   "por_fase": [
+    {
+     "estado": 0,
+     "fase": "Carga",
+     "simulado_s": 0.75,
+     "r_medio": 0.5170133333206176,
+     "r_pior_bloco": 0.5755999999046326
+    },
+    {
+     "estado": 1,
+     "fase": "Soltando bolas",
+     "simulado_s": 2,
+     "r_medio": 0.4601575000286102,
+     "r_pior_bloco": 0.7032800002098083
+    },
+    {
+     "estado": 2,
+     "fase": "Mistura",
+     "simulado_s": 27.25,
+     "r_medio": 0.41050715596522763,
+     "r_pior_bloco": 0.7267999999523163
+    },
+    {
+     "estado": 3,
+     "fase": "Esperando alinhar",
+     "simulado_s": 0.25,
+     "r_medio": 0.41053999996185303,
+     "r_pior_bloco": 0.41053999996185303
+    },
+    {
+     "estado": 4,
+     "fase": "Desacelerando",
+     "simulado_s": 8.75,
+     "r_medio": 0.3968679999964578,
+     "r_pior_bloco": 0.44055999994277956
+    },
+    {
+     "estado": 5,
+     "fase": "Capturando",
+     "simulado_s": 13.5,
+     "r_medio": 0.4537322222391764,
+     "r_pior_bloco": 0.4990199999809265
+    },
+    {
+     "estado": 6,
+     "fase": "Voltando à rotação",
+     "simulado_s": 7.5,
+     "r_medio": 0.43400333331425983,
+     "r_pior_bloco": 0.4927400000095367
+    },
+    {
+     "estado": 7,
+     "fase": "Finalizando",
+     "simulado_s": 7.25,
+     "r_medio": 0.3170144827859155,
+     "r_pior_bloco": 0.7424000000953674
+    },
+    {
+     "estado": 8,
+     "fase": "Concluído",
+     "simulado_s": 0.25,
+     "r_medio": 0.044800000190734865,
+     "r_pior_bloco": 0.044800000190734865
+    }
+   ],
+   "numeros": [
+    20,
+    7,
+    23,
+    4,
+    14,
+    2
+   ],
+   "digest": "34fd7be2d5a90bd0",
+   "digest_igual_ao_caso_0": true,
+   "quadros_faltaram": 0,
+   "folga_inicial_s": 1,
+   "quadro_de_tela_ms": {
+    "n": 4082,
+    "p50": 16.664999961853027,
+    "p95": 16.964999973773956,
+    "p99": 17.19999998807907,
+    "max": 17.82499998807907
+   },
+   "quadros_de_tela_acima_de_25ms": 0,
+   "tela_valida": false,
+   "vezes_oculta": 0
+  }
+ ],
+ "autoteste": [
+  {
+   "tipo": "autoteste",
+   "indice": 1,
+   "semente": 2,
+   "esperado": "0a9d8f624d56574c",
+   "calculado": "0a9d8f624d56574c",
+   "custoMs": 28017.19999998808,
+   "igual": true
+  },
+  {
+   "tipo": "autoteste",
+   "indice": 8,
+   "semente": 9,
+   "esperado": "e5a118d2ee2d51d5",
+   "calculado": "e5a118d2ee2d51d5",
+   "custoMs": 28426.65499997139,
+   "igual": true
+  }
+ ],
+ "modo": "auto",
+ "atualizada_em": "2026-12-12T08:42:34.867Z"
+}

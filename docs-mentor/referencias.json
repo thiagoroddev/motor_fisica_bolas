@@ -84,5 +84,13 @@
     "titulo": null,
     "pergunta": "Como a documentacao esta organizada em pastas e onde mora cada tipo de documento?",
     "registrado_em": "07/12/26"
+  },
+  {
+    "id": "MAPA-BENCHMARK-OBSERVACOES",
+    "onde": "benchmark/OBSERVACOES.md",
+    "sistema": "mapa-da-documentacao",
+    "titulo": "Observações do benchmark de engines",
+    "pergunta": "O que as medidas de engines e linguagens já mostraram (desempenho de cada linguagem, determinismo entre processadores)?",
+    "registrado_em": "13/12/26"
   }
 ]

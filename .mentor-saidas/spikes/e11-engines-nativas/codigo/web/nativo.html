@@ -55,7 +55,7 @@
 
   <section class="cartao">
     <h2>Medidas gravadas</h2>
-    <p class="fraco">Em <code style="display:inline;padding:1px 4px">e11-engines-nativas/saida/medidas/</code>, uma rodada por arquivo.</p>
+    <p class="fraco">Em <code style="display:inline;padding:1px 4px">benchmark/resultados/&lt;engine&gt;/&lt;plataforma&gt;/</code>, uma rodada por arquivo (só as do botão Medir).</p>
     <div id="medidas" class="fraco">carregando…</div>
   </section>
 
@@ -118,9 +118,12 @@
     }
 
     const lista = document.getElementById('medidas');
-    lista.replaceChildren(medidas.length
-      ? el('div', {}, `${medidas.length} rodada(s). Últimas:`, el('ul', {}, ...medidas.slice(0, 20).map((n) => el('li', {}, n))))
-      : 'nenhuma ainda');
+    const novas = medidas.rodadas.filter((r) => !r.legado);
+    const linha = (r) => `${r.engine} · ${r.plataforma} · ${r.preset}${r.personalizado ? ' (personalizado)' : ''} · ${r.fps_medio} FPS · digest ${r.digest_ok ? 'ok' : 'DIFERENTE'} · ${r.arquivo}`;
+    lista.replaceChildren(novas.length
+      ? el('div', {}, `${novas.length} rodada(s) do E11 (mais ${medidas.rodadas.length - novas.length} do E2 no legado). Últimas:`,
+        el('ul', {}, ...novas.slice(0, 20).map((r) => el('li', {}, linha(r)))))
+      : `nenhuma do E11 ainda (${medidas.rodadas.length} do E2 no legado)`);
   </script>
 </body>
 </html>

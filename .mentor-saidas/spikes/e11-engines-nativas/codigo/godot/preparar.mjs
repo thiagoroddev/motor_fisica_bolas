@@ -7,7 +7,7 @@
 //
 // Os assets, as bibliotecas e as exportações não são versionados: este script os refaz.
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, networkInterfaces } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,6 +38,8 @@ for (const f of ['cena.json', 'estudio_tv_ibl.hdr', 'universal/globo.glb', 'univ
   copiar(join(cenaE2, f), join(projeto, 'cena', f.replace('universal/', '')));
 }
 copiar(join(codigo, 'painel.json'), join(projeto, 'painel.json'));
+// A configuração do globo que o nucleo_nativo embute: o registro lê dela o passo (hz e subpassos).
+copiar(join(raiz, 'assets/sorteio/globo_stresa.json'), join(projeto, 'cena/globo_stresa.json'));
 // Os glifos SDF são dado, não imagem: sem compressão com perda e sem mipmap (bola.json → glifos).
 copiar(join(aqui, 'glifos_sdf.png.import'), join(projeto, 'cena/bola/glifos_sdf.png.import'));
 
@@ -79,9 +81,23 @@ execFileSync('godot', ['--headless', '--path', projeto, '--import'], { stdio: 'i
 if (exportar) {
   const exportados = [['Linux', join(aqui, 'exportado/linux/e11-godot.x86_64')]];
   if (comAndroid) exportados.push(['Android', join(codigo, 'web/apk/e11-godot.apk')]);
+  // O APK do laboratório sai em modo depuração, assinado com a chave local godot/chave/debug.keystore
+  // (não versionada; criada aqui com o keytool do JDK das configurações da Godot ou do JAVA_HOME).
+  const chave = join(aqui, 'chave/debug.keystore');
+  const envAndroid = { ...process.env, GODOT_ANDROID_KEYSTORE_DEBUG_PATH: chave,
+    GODOT_ANDROID_KEYSTORE_DEBUG_USER: 'androiddebugkey', GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: 'android' };
+  if (comAndroid && !existsSync(chave)) {
+    const config = join(homedir(), '.config/godot/editor_settings-4.8.tres');
+    const java = (existsSync(config) && /java_sdk_path = "([^"]+)"/.exec(readFileSync(config, 'utf8'))?.[1]) || process.env.JAVA_HOME;
+    if (!java) throw new Error('android: falta o JDK 17 (export/android/java_sdk_path na Godot ou JAVA_HOME)');
+    mkdirSync(dirname(chave), { recursive: true });
+    execFileSync(join(java, 'bin/keytool'), ['-genkeypair', '-keystore', chave, '-storepass', 'android', '-keypass', 'android',
+      '-alias', 'androiddebugkey', '-dname', 'CN=Android Debug,O=Android,C=US', '-keyalg', 'RSA', '-keysize', '2048', '-validity', '10000'], { stdio: 'inherit' });
+  }
   for (const [preset, saida] of exportados) {
     mkdirSync(dirname(saida), { recursive: true });
-    execFileSync('godot', ['--headless', '--path', projeto, '--export-release', preset, saida], { stdio: 'inherit' });
+    const modo = preset === 'Android' ? '--export-debug' : '--export-release';
+    execFileSync('godot', ['--headless', '--path', projeto, modo, preset, saida], { stdio: 'inherit', env: envAndroid });
     console.log(`${preset}: ${saida} (${(statSync(saida).size / 1048576).toFixed(1)} MiB)`);
   }
 }

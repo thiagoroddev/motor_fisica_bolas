@@ -1,0 +1,611 @@
+{
+  "id": "TASK-SPIKE-012",
+  "revisao_incremental_requerida": false,
+  "tipo": "SPIKE",
+  "titulo": "E11 F2a · Godot 4.8 em GDScript no desktop e no Android: cena, painel com presets, Espaço/R, física por GDExtension e microteste",
+  "fatia_de": "TASK-SPIKE-010",
+  "estado": "concluida",
+  "cerimonia": "Strict",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "G",
+    "ia": "G"
+  },
+  "depende_de": [
+    "TASK-SPIKE-011"
+  ],
+  "ordem_motivo": "F2 a F4 usam a biblioteca, o painel.json e o nativo.html da F1; a F5 compara as medidas das três engines.",
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "13/12/26 15:45",
+  "iniciada_em": "13/12/26 18:00",
+  "commit_base": "8752b15ce79b129456977b1ff6d8fc6796a2d6c9",
+  "concluida_em": "13/12/26 23:49",
+  "plano": {
+    "muda": [
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/godot/extensao/Cargo.toml (novo) - crate fisica_godot (cdylib), godot 0.5.6 com api-4-7, depende do nucleo_nativo por path",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/godot/extensao/src/lib.rs (novo) - classe Fisica (RefCounted) para o GDScript: iniciar, reiniciar, quadro_em -> PackedFloat64Array, metricas -> Dictionary, digest_final, autoteste dos digests da referencia",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/godot/projeto/project.godot (novo) - Forward+ no desktop e Mobile no Android, unidades fisicas de luz, stretch canvas_items/expand, acoes de entrada do painel.json",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/godot/projeto/fisica.gdextension (novo) - bibliotecas Linux e Android da extensao",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/godot/projeto/principal.tscn e principal.gd (novos) - carrega os .glb, aplica o cena.json (tema, luzes, camera, exposicao, IBL), toca o quadro e anima as pecas",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/godot/projeto/cena.gd (novo) - porte do comum/cena.js: papel pelo nome, pose das pecas do quadro v1",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/godot/projeto/bola.gdshader (novo) - porte do bola.wgsl para a linguagem de shader da Godot",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/godot/projeto/painel.gd e painel.tscn (novos) - painel montado do painel.json: grupos, chaves, presets Minima/Media/Alta, Personalizado, chaves sem suporte desligadas com o motivo, botoes de toque",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/godot/projeto/efeitos.gd (novo) - liga cada chave do painel ao recurso da Godot (Environment, CameraAttributes, sombras, AA, escala, FSR2, SDFGI/SSIL)",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/godot/projeto/medida.gd (novo) - Espaco/R, roteiro de 70 s com troca de camera a cada 10 s, FPS medio, 1% low, pior quadro, memoria, ffi_us, r, esperas, digest; POST /medida ou arquivo em user://",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/godot/projeto/export_presets.cfg (novo) - Linux para godot/exportado/linux/e11-godot.x86_64 e Android para web/apk/e11-godot.apk",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/godot/preparar.mjs (novo) - copia os .glb, o .hdr, o cena.json e a bola do E2 para o projeto (nao versionados), compila a extensao e exporta",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/microteste/gdscript/microteste.gd (novo) - porte do ALGORITMO.md em GDScript, rodado com godot --headless --script",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/microteste/comparar.mjs - entra o GDScript, comparado com o Rust no mesmo numero de passos",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/construir.mjs - --android aceita a extensao da Godot alem do nucleo_nativo",
+      "docs-mentor/rascunhos/analises/relatorios/2026-12-13--e11-f2a-godot.md (novo) - relatorio da F2a",
+      "docs-mentor/tarefas/abertas/TASK-SPIKE-012.json, TASK-SPIKE-012.md, TASK-SPIKE-015.json, TASK-SPIKE-016.json e vistas geradas - divisao da F2 em F2a e F2b",
+      "benchmark/esquema/registro.schema.json (novo, versionado) - contrato unico de toda rodada (replanejamento de 13/12/2026): identificacao, aparelho (estado termico no Android), configuracao e carga, carregamento e tamanho do pacote, quadros (medio, mediana, 1% e 0,1% baixos, pior, minimo em 5 s, engasgos, por camera, serie completa), fisica (passos, subpassos, ms por passo, passos por quadro, custo, r, digest por globo), ponte, CPU e GPU por quadro, draw calls, triangulos, memoria; null com motivo quando a engine nao da",
+      "benchmark/resultados/<engine>/<plataforma>/ (novo, versionado) - uma rodada por arquivo <data-hora>--<preset>[-personalizado][-gN].json; indice.json gerado; legado-e2/ com as rodadas do E2 como estao",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/servir.mjs - POST /medida valida contra o esquema e grava na pasta da engine e da plataforma; regenera o indice.json; rodada fora do esquema e recusada",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/godot/projeto/medida.gd - registro no esquema novo: ms por passo e passos por quadro, minimo em 5 s, 0,1% baixo, engasgos, monitores da Godot (tempo de CPU e GPU por quadro, draw calls, primitivas, memoria de video), estado termico no Android",
+      "docs-mentor/decisoes/2026-12-07--ADR-009--organizacao-da-documentacao-do-projeto.md - linha da pasta benchmark/ (resultados versionados das engines)",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/godot/extensao/Cargo.lock - travamento das dependências da extensão fisica_godot (gerado pelo cargo)",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/godot/glifos_sdf.png.import - importação da Godot do atlas de glifos das bolas (gerado pela Godot)",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/godot/projeto/export_presets.cfg - preset Android (arm64, depuração, internet) ao lado do Linux",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/godot/projeto/medida.gd - registro no esquema v1 de benchmark/, com RAM pelo /proc/meminfo quando a Godot não informa",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/microteste/ALGORITMO.md, microteste/gerar_entrada.mjs, microteste/comparar.mjs, microteste/gdscript/microteste.gd - o porte em GDScript e a comparação com o Rust nos mesmos passos",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/painel.json - presets sem bloom e sem luzes de área (decisão do mantenedor, 13/12/2026)",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/servir.mjs - valida cada rodada contra o esquema, grava em benchmark/resultados/ e guarda a recusada em saida/recusadas/",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/web/nativo.html - lista das rodadas do E11 lida do benchmark/resultados/indice.json",
+      "benchmark/ - esquema, registrador (ajv 8.20.0), índice, OBSERVACOES.md, legado do E2 e a primeira rodada da Godot no Android (replanejamento de 13/12/2026, seção 12 do plano do épico; linha na ADR-009)",
+      "AGENTS.md, README.md, assets/sorteio/globo_stresa_th.glb, ferramentas/blender/preparar_globo_th.py - vêm do merge da main com a TASK-RF-058, já concluída; não são mudança desta tarefa",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/godot/projeto/principal.gd - marcas de carregamento e passo da física lidos do globo_stresa.json para o registro; sem o código de calibração das luzes de área"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "A Godot exportada para Linux abre pelo comando do nativo.html em cada preset (--preset=minima|media|alta) e mostra o globo, o estudio e as 60 bolas com o shader portado, conferidas pelo mantenedor contra a captura do Babylon no mesmo preset.",
+        "teste": "validacao manual do mantenedor"
+      },
+      {
+        "texto": "A fisica vem do nucleo pela GDExtension: o autoteste na abertura confere os digests da referencia e mostra o resultado no painel; a semente 1 termina com o digest 34fd7be2d5a90bd0.",
+        "teste": "saida do autoteste no console e no registro"
+      },
+      {
+        "texto": "O painel nasce do painel.json: os tres presets ligam as chaves certas, qualquer mudanca mostra Personalizado, e as chaves que o renderizador nao tem ficam desligadas com o motivo.",
+        "teste": "validacao manual do mantenedor"
+      },
+      {
+        "texto": "Espaco comeca a medida de 70 s e R reinicia; o registro chega ao servir.mjs com engine, plataforma, renderizador, preset, as chaves ativas, FPS medio, 1% low, pior quadro, memoria, ffi_us, r, esperas e digest.",
+        "teste": "arquivo em saida/medidas/ apos uma rodada"
+      },
+      {
+        "texto": "O microteste em GDScript da a mesma soma bit a bit do Rust no mesmo numero de passos, e a razao de tempo fica registrada.",
+        "teste": "node microteste/comparar.mjs"
+      },
+      {
+        "texto": "O APK da Godot instala no M35 pelo link do nativo.html, abre em Minima com os botoes de toque, mede e envia o registro.",
+        "teste": "validacao manual no M35; depende do NDK, do JDK 17 e dos modelos de exportacao"
+      },
+      {
+        "texto": "O nucleo, o app e os assets do produto nao mudam; os gates declarados passam.",
+        "teste": "git diff main e mentor task gates"
+      },
+      {
+        "texto": "Uma rodada da Godot (Espaco) grava um arquivo valido contra benchmark/esquema/registro.schema.json em benchmark/resultados/godot/<plataforma>/, e o indice.json passa a lista-lo; um JSON fora do esquema e recusado pelo servidor.",
+        "teste": "node no esquema (validacao) e uma rodada real do mantenedor"
+      }
+    ],
+    "impacto": "Nenhum no produto: tudo fica no laboratorio do E11 (entra com add -f). Os .glb, o .hdr, as exportacoes, o APK e as medidas nao sao versionados.",
+    "riscos": [
+      "O gdext 0.5.6 vai ate a API 4.7; a Godot 4.8 carrega extensoes de API anterior, mas isso precisa ser conferido logo no comeco.",
+      "A Godot recomenda o JDK 17 para o Android. Decisao do mantenedor (13/12/2026): usar primeiro o mais recente que ja esta na maquina (o JDK 25 do Android Studio) e o NDK mais novo; so se der problema trocar pelos recomendados (JDK 17, NDK r28b).",
+      "Os modelos de exportacao da Godot 4.8 nao estao instalados (download de cerca de 1 GB); sem eles so ha a medida pelo editor, que nao vale.",
+      "O porte do shader da bola pode divergir do WGSL; a conferencia e visual, contra o oraculo e a captura do Babylon.",
+      "O renderizador Mobile nao tem SSR, SSAO, neblina volumetrica nem GI: essas chaves ficam desligadas no M35, e a comparacao com o desktop deixa isso claro.",
+      "Unidades de luz: a conversao do cena.json (candela, nits, EV100) precisa casar com as unidades fisicas da Godot; se nao casar, o ajuste fica registrado."
+    ],
+    "dependencias_novas": [
+      "crate godot 0.5.6 (gdext, MPL-2.0) so na extensao do laboratorio",
+      "modelos de exportacao da Godot 4.8 (download, com autorizacao)",
+      "alvo rustup aarch64-linux-android (com autorizacao); JDK: o 25 do Android Studio primeiro, o 17 (apt) so se falhar; NDK: o mais novo pelo Android Studio, com o mantenedor"
+    ],
+    "proporcionalidade": "Pediram a Godot no desktop e no Android com o painel, os presets, Espaco/R e a medida desde o inicio. Proponho um projeto Godot em GDScript (cena, painel, efeitos, medida), uma extensao Rust de ~150 linhas que so expoe o nucleo_nativo e o microteste em GDScript. E do tamanho do pedido porque cada arquivo cobre um item do painel.json ou do contrato da cena; a web fica na F2b.",
+    "decisoes_aplicaveis": [
+      {
+        "adr": "DIR-ADR-008-01",
+        "aplicacao": "o nucleo nao muda; a Godot chama o nucleo_nativo pela extensao."
+      },
+      {
+        "adr": "DIR-ADR-008-02",
+        "aplicacao": "a Godot so desenha o quadro interpolado; o digest sai do estado do nucleo."
+      },
+      {
+        "adr": "ADR-010",
+        "aplicacao": "a web segue Babylon.js; o E11 decide so o nativo, e a F2b mede a Godot na web como comparacao."
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        ".mentor-saidas/spikes/e11-engines-nativas/codigo/nucleo_nativo (API Rust iniciar, quadro_em, metricas)",
+        ".mentor-saidas/spikes/e11-engines-nativas/codigo/painel.json, servir.mjs, web/nativo.html, web/engines.json",
+        ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/cena (cena.json, globo.glb, estudio.glb, estudio_tv_ibl.hdr, bola/)",
+        ".mentor-saidas/spikes/e2-plataforma-web/codigo/web/comum/cena.js e minimo.js (regras a portar)",
+        ".mentor-saidas/spikes/e11-engines-nativas/codigo/microteste/ALGORITMO.md e entrada.json"
+      ],
+      "novos": [
+        "o projeto godot/ e a extensao fisica_godot: a Godot precisa de projeto proprio e de uma classe registrada pelo gdext"
+      ]
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "plano da F2a",
+          "origem": ".mentor/skills"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "spike-e-investigacao",
+          "motivo": "roteiro de SPIKE",
+          "origem": ".mentor/skills"
+        },
+        {
+          "nome": "bevy-procedural-shaders",
+          "motivo": "o shader da bola em WGSL e a origem do porte",
+          "origem": "docs-mentor/skills"
+        },
+        {
+          "nome": "ui-design",
+          "motivo": "painel mobile first com estados e toque",
+          "origem": ".mentor/skills"
+        },
+        {
+          "nome": "physics-test-validator",
+          "motivo": "digests e microteste",
+          "origem": "docs-mentor/skills"
+        }
+      ],
+      "lacunas": "Nao ha padrao de stack da Godot; so se escreve na F5, para a engine vencedora."
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "M",
+        "complexidade": "Alta",
+        "dimensao_dominante": "incerteza",
+        "perfil_modelo": "avancado",
+        "effort": "alto",
+        "justificativa": "Engine nova, extensao em Rust e exportacao Android a conferir."
+      },
+      "execucao": {
+        "tamanho": "G",
+        "complexidade": "Alta",
+        "dimensao_dominante": "incerteza",
+        "perfil_modelo": "avancado",
+        "effort": "alto",
+        "justificativa": "Porte do shader, painel em outra UI, unidades de luz e o Android com JDK e NDK."
+      }
+    },
+    "pedido_original": "Sim, comece a F2 (mantenedor, 13/12/2026, depois de instalar o SDK do Android)",
+    "solucao_sugerida": "Godot 4.8 em GDScript com o nucleo por GDExtension (Portao 1 do E11)",
+    "alternativas_profissionais": [
+      {
+        "pratica": "GDExtension em C++ (godot-cpp) chamando a .so do nucleo_nativo pela ABI C",
+        "pegaria_o_caso": "sim, mas soma SCons e outra cadeia de build; o gdext chama a API Rust direto",
+        "custo": "M"
+      },
+      {
+        "pratica": "Carregar a .so por GDScript sem extensao",
+        "pegaria_o_caso": "nao: o GDScript nao tem FFI",
+        "custo": "-"
+      },
+      {
+        "pratica": "Portar a fisica para GDScript",
+        "pegaria_o_caso": "nao: recusada no Portao 1 do E11 (determinismo e ADR-008); o microteste ja mede a linguagem",
+        "custo": "XG"
+      }
+    ],
+    "saida_do_laboratorio": {
+      "tipo": "relatorio",
+      "artefato": "docs-mentor/rascunhos/analises/relatorios/2026-12-13--e11-f2a-godot.md",
+      "teste_de_contrato": null
+    },
+    "problema_canonico": "Benchmark comparativo de engine com carga igual: a mesma cena, a mesma fisica deterministica e os mesmos presets, com o motor de jogo so desenhando.",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar ao desenho aprovado.",
+      "o_que_preocupa": "O JDK 17 e os modelos de exportacao, que sao downloads, e o gdext ainda sem a API 4.8.",
+      "o_que_existe_pronto_80_porcento": "O nucleo_nativo, o painel.json, o servidor e a cena do E2."
+    },
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "harness",
+      "meio": "harness",
+      "porque_nao_automatizado": "Spike de laboratorio; a imagem e o celular so o mantenedor confere.",
+      "roteiro": "node godot/preparar.mjs; exportado Linux por preset; node microteste/comparar.mjs; APK no M35 pelo nativo.html; Espaco em cada preset e conferencia do registro em saida/medidas/",
+      "artefato": ".mentor-saidas/spikes/e11-engines-nativas/codigo/godot/preparar.mjs"
+    },
+    "reguas_de_medicao": {
+      "piso": "r = 1,0 com a Godot desenhando: acima disso a fisica nao acompanha.",
+      "teto": "Babylon WebGPU do E2 no mesmo preset e no mesmo aparelho (FPS medio e 1% low).",
+      "padrao": "desktop Alta a 60 FPS ou mais; M35 Minima a 60 FPS; GDScript no microteste muito mais lento que o Rust (interpretado), so registrado"
+    },
+    "composicao": {
+      "o_que_esta_fatia_entrega": "A Godot 4.8 em GDScript com a física do núcleo por GDExtension no desktop e no Android (APK arm64), o formato único de resultados em benchmark/ (esquema v1, registrador, índice, legado do E2) com o servidor validando cada rodada, o porte do microteste em GDScript e a primeira rodada real no M35.",
+      "a_direcao_se_mantem": true,
+      "porque": "A física pela ABI deu o digest da referência também no ARM e não pesa no quadro (ponte de 34 µs), e o GDScript 112 vezes mais lento que o Rust confirma a física nativa. A direção se mantém, mas o segundo replanejamento (13/12/2026) eleva a régua: contrato v2 com os nomes do Bevy, presets no conjunto comum, Bevy como referência e paridade com o app antes de medida oficial."
+    },
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "godot-rust (gdext) para ligar Rust à Godot",
+        "exportador Android da Godot sem Gradle",
+        "JSON Schema 2020-12 com ajv para validar registros",
+        "Performance e RenderingServer da Godot para tempos de CPU, GPU, draw calls e memória de vídeo"
+      ],
+      "motivo_descarte": "Nada foi descartado: a fatia usa essas peças prontas. Ferramentas de benchmark genéricas (o profiler da Godot, ferramentas de captura de GPU) medem uma engine por vez e não gravam a física nem o formato comum entre engines.",
+      "o_que_resta_construir": "A cena e o painel na Godot, a ponte da física pela ABI C do núcleo, o registro no formato comum e o servidor que valida e arquiva as rodadas."
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "O núcleo nativo e o microteste da F1, os assets e o cena.json do E2, o exportador da Godot e o SDK Android que já estava na máquina (com o JDK e a plataforma vindos da Unity).",
+      "custo_estimado": "G/G: uma sessão longa de IA mais as conferências do mantenedor no desktop e no M35; downloads de 150 MB (build-tools) e da biblioteca ajv.",
+      "dependencias_ou_infra": "Godot 4.8 com os modelos de exportação, Rust com o alvo aarch64-linux-android, NDK r30, JDK 17, build-tools 36.1.0, Node para o servidor e a validação.",
+      "tempo_substituido": "Evita escrever à mão um validador e um formato por engine e evita portar a física para GDScript, que o microteste mostrou ser 112 vezes mais lento."
+    }
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check --workspace && cargo check -p nucleo_bolas --target wasm32-unknown-unknown",
+      "codigo_saida": 0,
+      "saida": "Compiling mujoco-rs v7.0.0+mj-3.17.0\n    Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 18.42s\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.38s",
+      "executado_em": "13/12/26 23:38",
+      "commit_execucao": "714063453a322d567a670ba7ab5363156a4521a6",
+      "arvore_hash": "0afe75b144b95b8e9c570272bdf27678c42e0d38",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-012-tipos-1797215921058.log",
+      "chave_cache": "f1aac89319be94f57cc55560ee45de0ce85366d265ce6bc201a44e72b0478f59",
+      "digest_insumos": "0afe75b144b95b8e9c570272bdf27678c42e0d38",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy --workspace -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 3.88s",
+      "executado_em": "13/12/26 23:38",
+      "commit_execucao": "714063453a322d567a670ba7ab5363156a4521a6",
+      "arvore_hash": "0afe75b144b95b8e9c570272bdf27678c42e0d38",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-012-lint-1797215926399.log",
+      "chave_cache": "c36621a2a5c3d1d821666df851c7a50face60a8c8a40556b199c3e014ec49ecb",
+      "digest_insumos": "0afe75b144b95b8e9c570272bdf27678c42e0d38",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test --workspace",
+      "codigo_saida": 0,
+      "saida": "running 117 tests\ntest ambiente::tests::fatores_cor_e_atrito_respeitam_limites_seguros ... ok\ntest ambiente::tests::modo_isa_preserva_padrao_exato_do_motor ... ok\n... [293 linhas omitidas] ...\n    Finished `test` profile [optimized + debuginfo] target(s) in 54.33s\n     Running unittests src/lib.rs (target/debug/deps/nucleo_bolas-8de034932783a422)\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-1eb611a2da93fa47)",
+      "executado_em": "13/12/26 23:40",
+      "commit_execucao": "714063453a322d567a670ba7ab5363156a4521a6",
+      "arvore_hash": "b5aaf4e195d7fb1d990131480856848456d14fbd",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": "Insumos modificados durante a execucao: cache desabilitado",
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-012-testes-1797216045349.log",
+      "chave_cache": null,
+      "digest_insumos": "b5aaf4e195d7fb1d990131480856848456d14fbd",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build --workspace",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 28.42s",
+      "executado_em": "13/12/26 23:41",
+      "commit_execucao": "714063453a322d567a670ba7ab5363156a4521a6",
+      "arvore_hash": "b5aaf4e195d7fb1d990131480856848456d14fbd",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-012-build-1797216075498.log",
+      "chave_cache": "b33b113c5ba9fc7e6202d01ef2cb6a4106d673c82bada0540967322634140636",
+      "digest_insumos": "b5aaf4e195d7fb1d990131480856848456d14fbd",
+      "vermelho_dispensado": null
+    },
+    "determinismo": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "node ferramentas/determinismo/comparar_alvos.mjs",
+      "codigo_saida": 0,
+      "saida": "determinismo: digests no nativo...\ndeterminismo: compilando para wasm32-unknown-unknown...\ndeterminismo: 10 sorteios no wasm32, 6 por vez (cerca de 30 s cada)...\n... [11 linhas omitidas] ...\n9     Manaus      10       89991b8b6dcff6c6  89991b8b6dcff6c6  89991b8b6dcff6c6  ok\n\ndeterminismo: 10 casos iguais na referência, no nativo e no wasm32 [94 s]",
+      "executado_em": "13/12/26 23:42",
+      "commit_execucao": "714063453a322d567a670ba7ab5363156a4521a6",
+      "arvore_hash": "b5aaf4e195d7fb1d990131480856848456d14fbd",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-012-determinismo-1797216172198.log",
+      "chave_cache": "f6658abf74f4761cac89cb00b25127050e37e80a325ccc4d61a6844553bdb6a2",
+      "digest_insumos": "b5aaf4e195d7fb1d990131480856848456d14fbd",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor conferiu a Godot no desktop contra o Bevy (tampo escuro, luzes de área desligadas: 'está bom assim') e rodou o APK no M35 pelo nativo.html, com a rodada gravada em benchmark/resultados/godot/android/2026-12-14T02-35-46Z--minima.json (13/12/2026).",
+      "executado_em": "13/12/26 23:47",
+      "commit_execucao": "714063453a322d567a670ba7ab5363156a4521a6",
+      "arvore_hash": "a719c351b815e7b97a36c757833eb0fb41bc09b1",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [
+    {
+      "nivel": "recomendacao",
+      "arquivo": ".mentor-saidas/spikes/e11-engines-nativas/codigo/godot/projeto/principal.gd",
+      "linha": null,
+      "problema": "As luzes de área da Godot (AreaLight3D, as softboxes sobre a mesa) iluminam demais: com o tampo quase preto da TASK-RF-058, a câmera frontal no preset Média mede brilho 223 no tampo com elas ligadas e 124 sem elas; no Babylon e no app o tampo fica escuro e a calha de acrílico aparece. É o mesmo exagero que deixa o preset Alta mais claro que o Babylon (brilho médio 191 contra 144).",
+      "sugestao": "Validado pelo mantenedor em 13/12/2026 no preset Média, plano aberto: com o tampo quase preto, luzes de área desligadas, sombras e sombras de contato ligadas e bloom desligado, o tampo fica escuro e a calha de acrílico aparece (\"está bom assim\"). Levar isso para os presets da Godot (ou calibrar a energia das AreaLight3D até o mesmo resultado) antes de fechar a F2a, conferindo as câmeras ampla e frontal. RESOLVIDO ao retomar: o mantenedor decidiu tirar as luzes de área e o bloom de todos os presets do painel.json, em todas as engines.",
+      "destino": "descartado",
+      "ref": "Resolvido: o mantenedor tirou as luzes de área e o bloom dos presets de todas as engines (painel.json, 13/12/2026)."
+    }
+  ],
+  "validacao": "aprovado",
+  "validado_em": "13/12/26 23:47",
+  "validacao_motivo": "Mantenedor conferiu a Godot no desktop contra o Bevy (tampo escuro, luzes de área desligadas: 'está bom assim') e rodou o APK no M35 pelo nativo.html, com a rodada gravada em benchmark/resultados/godot/android/2026-12-14T02-35-46Z--minima.json (13/12/2026).",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-13--23h49--TASK-SPIKE-012--estudo-humano.md",
+  "plano_ref": {
+    "arquivo": "docs-mentor/rascunhos/planejamentos/2026-12-13--teste-de-engines-nativas.md",
+    "sha256": "2ac6e0f2e86db819eb4d8ae978c632f186f83fe73ae2fd225bff46d4238c216d",
+    "secao": null,
+    "manifesto": {
+      "docs-mentor/rascunhos/planejamentos/2026-12-13--teste-de-engines-nativas.md": "2ac6e0f2e86db819eb4d8ae978c632f186f83fe73ae2fd225bff46d4238c216d"
+    }
+  },
+  "plano_do_epico": null,
+  "pausas": [
+    {
+      "pausada_em": "13/12/26 20:02",
+      "retomada_em": "13/12/26 20:59",
+      "motivo": "Ordem aprovada no replanejamento de 13/12/2026: a TASK-RF-058 (tampo quase preto) vem antes, porque muda o modelo do globo que a F2a usa.",
+      "bloqueada_por": [],
+      "commit_pausa": "063fa8cff9a18dcb6c145d14eae8b38a605aa435",
+      "commit_retomada": "714063453a322d567a670ba7ab5363156a4521a6"
+    }
+  ],
+  "pausada_em": "13/12/26 20:02",
+  "pausa_motivo": "Ordem aprovada no replanejamento de 13/12/2026: a TASK-RF-058 (tampo quase preto) vem antes, porque muda o modelo do globo que a F2a usa.",
+  "bloqueada_por": [],
+  "revisao_de_task": {
+    "em": "13/12/26 23:48",
+    "commit_base": "8752b15ce79b129456977b1ff6d8fc6796a2d6c9",
+    "digest_do_codigo": "78aa714fb9b327e5b738c153c4d2c78f018726aa147cadd4bf1cce9a9ab6a85e",
+    "duracao_ms": 61,
+    "linhas_adicionadas": 70941,
+    "arquivos": [
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/godot/extensao/Cargo.lock",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/godot/extensao/Cargo.toml",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/godot/extensao/src/lib.rs",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/godot/glifos_sdf.png.import",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/godot/preparar.mjs",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/godot/projeto/bola.gdshader",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/godot/projeto/cena.gd",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/godot/projeto/efeitos.gd",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/godot/projeto/export_presets.cfg",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/godot/projeto/fisica.gdextension",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/godot/projeto/medida.gd",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/godot/projeto/painel.gd",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/godot/projeto/principal.gd",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/godot/projeto/principal.tscn",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/godot/projeto/project.godot",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/microteste/comparar.mjs",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/microteste/gdscript/microteste.gd",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/microteste/gerar_entrada.mjs",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/painel.json",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/servir.mjs",
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/web/nativo.html",
+      "benchmark/esquema/registro.schema.json",
+      "benchmark/package-lock.json",
+      "benchmark/package.json",
+      "benchmark/registro.mjs",
+      "benchmark/resultados/godot/android/2026-12-14T02-35-46Z--minima.json",
+      "benchmark/resultados/indice.json",
+      "benchmark/resultados/legado-e2/2026-12-12T08-26-24-387Z--chrome-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-12T08-42-34-868Z--chrome-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-12T20-59-22-953Z--chrome-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-12T21-07-32-983Z--chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-12T21-07-47-515Z--chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-12T21-07-52-238Z--chrome-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-12T21-15-57-987Z--firefox-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-12T21-18-22-930Z--firefox-android.json",
+      "benchmark/resultados/legado-e2/2026-12-12T21-20-54-517Z--firefox-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-12T21-20-57-332Z--firefox-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T01-41-00-267Z--bevy-webgl2-chrome-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T02-48-15-205Z--bevy-webgpu-chrome-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T02-49-31-054Z--bevy-webgpu-chrome-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T02-50-51-101Z--bevy-webgpu-chrome-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T02-53-11-445Z--bevy-webgl2-chrome-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T02-54-37-212Z--bevy-webgl2-chrome-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T02-56-03-061Z--bevy-webgl2-chrome-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T03-07-54-499Z--bevy-webgl2-chrome-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T03-10-48-031Z--bevy-webgl2-firefox-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T03-12-00-213Z--bevy-webgl2-firefox-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T03-13-12-376Z--bevy-webgl2-firefox-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T03-15-22-075Z--bevy-webgl2-firefox-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T03-16-37-366Z--bevy-webgl2-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T03-18-44-910Z--bevy-webgl2-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T03-20-59-158Z--bevy-webgl2-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T03-49-51-080Z--bevy-webgl2-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T03-52-04-974Z--bevy-webgl2-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T06-04-28-394Z--babylon-webgl2-chrome-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T06-06-28-208Z--babylon-webgl2-chrome-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T06-11-56-161Z--babylon-webgpu-chrome-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T06-13-23-039Z--babylon-webgpu-chrome-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T06-14-49-863Z--babylon-webgpu-chrome-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T06-17-12-573Z--babylon-webgl2-chrome-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T06-18-34-485Z--babylon-webgl2-chrome-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T06-21-22-402Z--babylon-webgl2-firefox-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T06-22-37-421Z--babylon-webgl2-firefox-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T06-23-53-670Z--babylon-webgl2-firefox-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T06-29-45-296Z--babylon-webgl2-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T06-30-58-963Z--babylon-webgl2-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T06-32-12-821Z--babylon-webgl2-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T07-31-15-283Z--babylon-webgpu-chrome-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T07-37-21-060Z--babylon-webgpu-chrome-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T07-38-48-036Z--babylon-webgpu-chrome-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T07-49-51-474Z--babylon-webgl2-chrome-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T07-51-18-421Z--babylon-webgl2-chrome-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T07-52-45-340Z--babylon-webgl2-chrome-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T07-55-32-911Z--babylon-webgl2-firefox-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T07-56-49-258Z--babylon-webgl2-firefox-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T07-58-05-469Z--babylon-webgl2-firefox-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T08-05-34-572Z--babylon-webgl2-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T08-06-48-661Z--babylon-webgl2-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T08-08-03-248Z--babylon-webgl2-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T08-44-33-870Z--babylon-webgl2-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T08-45-46-597Z--babylon-webgl2-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T08-46-59-330Z--babylon-webgl2-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T08-48-39-939Z--babylon-webgl2-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T08-49-52-741Z--babylon-webgl2-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T08-51-05-502Z--babylon-webgl2-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T09-27-48-771Z--babylon-webgl2-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T09-29-01-657Z--babylon-webgl2-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T09-30-14-459Z--babylon-webgl2-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T09-53-09-451Z--babylon-webgl2-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T09-54-22-209Z--babylon-webgl2-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T09-55-34-996Z--babylon-webgl2-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T09-57-47-944Z--babylon-webgl2-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T09-59-00-643Z--babylon-webgl2-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T10-00-13-599Z--babylon-webgl2-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T10-24-19-651Z--babylon-webgl2-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T10-32-46-910Z--babylon-webgl2-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T10-34-37-758Z--babylon-webgl2-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T10-35-59-467Z--babylon-webgl2-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T10-37-50-757Z--babylon-webgl2-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T10-51-31-156Z--babylon-webgl2-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T12-05-27-292Z--three-webgpu-chrome-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T12-13-36-481Z--three-webgpu-chrome-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T12-14-55-786Z--three-webgpu-chrome-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T12-16-17-612Z--three-webgpu-chrome-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T12-18-06-576Z--three-webgl2-chrome-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T12-19-29-925Z--three-webgl2-chrome-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T12-20-58-557Z--three-webgl2-chrome-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T12-22-45-553Z--three-webgl2-firefox-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T12-24-02-095Z--three-webgl2-firefox-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T12-24-03-745Z--three-webgl2-minimo-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T12-25-16-402Z--three-webgl2-minimo-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T12-25-21-084Z--three-webgl2-firefox-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T12-26-29-143Z--three-webgl2-minimo-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T12-28-01-566Z--three-webgl2-minimo-sem-estudio-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T12-29-14-600Z--three-webgl2-minimo-sem-estudio-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T12-30-27-447Z--three-webgl2-minimo-sem-estudio-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T12-40-55-297Z--three-webgl2-minimo-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T12-42-08-061Z--three-webgl2-minimo-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T12-43-21-370Z--three-webgl2-minimo-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T12-47-26-365Z--three-webgl2-minimo-sem-estudio-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T12-48-38-935Z--three-webgl2-minimo-sem-estudio-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T12-49-51-475Z--three-webgl2-minimo-sem-estudio-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T12-52-52-798Z--three-webgl2-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T13-11-17-323Z--three-webgl2-minimo-sem-estudio-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T13-12-32-917Z--three-webgl2-minimo-sem-estudio-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T13-13-49-026Z--three-webgl2-minimo-sem-estudio-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T15-25-14-889Z--bevy-webgl2-minimo-sem-estudio-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T15-26-29-197Z--bevy-webgl2-minimo-sem-estudio-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T15-27-43-090Z--bevy-webgl2-minimo-sem-estudio-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T15-31-59-392Z--bevy-webgpu-minimo-sem-estudio-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T15-33-24-389Z--bevy-webgpu-minimo-sem-estudio-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T15-34-53-077Z--bevy-webgpu-minimo-sem-estudio-chrome-android.json",
+      "benchmark/resultados/legado-e2/2026-12-13T15-50-32-755Z--three-webgpu-completo-chrome-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T15-51-59-065Z--babylon-webgpu-completo-chrome-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T16-26-58-674Z--three-webgpu-completo-painel-chrome-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T16-28-20-518Z--three-webgpu-completo-painel-chrome-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T16-34-34-979Z--three-webgpu-completo-painel-chrome-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T16-37-14-822Z--three-webgpu-completo-painel-chrome-linux.json",
+      "benchmark/resultados/legado-e2/2026-12-13T16-46-33-635Z--three-webgpu-completo-painel-chrome-linux.json"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:ui-design",
+      "habilidade:data-modeling",
+      "habilidade:spike-e-investigacao",
+      "habilidade:bevy-procedural-shaders",
+      "habilidade:physics-test-validator",
+      "padrao:rust"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Código desta tarefa: benchmark/registro.mjs e o esquema; no laboratório do E11, godot/preparar.mjs, godot/projeto/medida.gd, principal.gd, export_presets.cfg, servir.mjs, web/nativo.html e painel.json. Sem habilidade específica de GDScript nem padrão de stack da Godot (a fatia é laboratório; o padrão de stack da engine vencedora sai na F5). O lint do projeto (clippy) não confere GDScript nem os .mjs.",
+    "achados": [
+      {
+        "nivel": "recomendacao",
+        "arquivo": ".mentor-saidas/spikes/e11-engines-nativas/codigo/godot/projeto/medida.gd",
+        "linha": 155,
+        "problema": "No Android a leitura de /proc/self/status, /proc/meminfo e /sys/class/thermal falhou na rodada real do M35: o pico de memória do processo, a RAM e a temperatura ficam nulos no celular, e a comparação de memória perde a medida principal.",
+        "sugestao": "Ler por outra via no Android (plugin Java pequeno com ActivityManager e PowerManager, ou API da engine) e conferir na rodada seguinte.",
+        "destino": "tarefa",
+        "ref": "TASK-SPIKE-019",
+        "motivo": null
+      },
+      {
+        "nivel": "recomendacao",
+        "arquivo": ".mentor-saidas/spikes/e11-engines-nativas/codigo/godot/projeto/medida.gd",
+        "linha": 292,
+        "problema": "atualizacao_hz grava 20 no M35, cuja tela é de 120 Hz: a Godot devolve a taxa adaptativa do momento, e o valor entra no registro como se fosse a taxa da tela.",
+        "sugestao": "No Android, ler a taxa máxima do modo de tela ou gravar null com o motivo.",
+        "destino": "tarefa",
+        "ref": "TASK-SPIKE-019",
+        "motivo": null
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "benchmark/registro.mjs",
+        "linha": 68,
+        "problema": "A checagem existsSync e a escrita eram separadas: duas rodadas com o mesmo nome no mesmo segundo podiam se sobrescrever entre uma e outra.",
+        "sugestao": "Escrever com a flag 'wx'. Corrigido nesta tarefa.",
+        "destino": "corrigir",
+        "ref": "corrigido nesta tarefa (writeFileSync com flag 'wx')",
+        "motivo": null
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": ".mentor-saidas/spikes/e11-engines-nativas/codigo/godot/preparar.mjs",
+        "linha": 90,
+        "problema": "O caminho das configurações do editor está fixo em editor_settings-4.8.tres; com outra versão da Godot a busca do JDK cai no JAVA_HOME sem avisar.",
+        "sugestao": "Aceitar: a versão da Godot está fixada no plano do E11 (4.8), e sem JDK o script para com a mensagem do que falta.",
+        "destino": "descartar",
+        "ref": "versão da Godot fixada em 4.8 no plano do E11; sem JDK o script falha com mensagem",
+        "motivo": "A versão da Godot está fixada em 4.8 no plano do E11, e sem JDK o script para com a mensagem do que falta."
+      }
+    ]
+  },
+  "produto_tocado_motivo": "benchmark/ é a pasta versionada de resultados de todas as engines, criada por decisão do mantenedor no replanejamento de 13/12/2026 (seção 12 do plano do épico, linha na ADR-009); AGENTS.md, README.md, o globo .glb e o script do Blender vêm do merge da main com a TASK-RF-058 já concluída e não mudaram nesta tarefa. [arquivos: benchmark/OBSERVACOES.md, benchmark/esquema/registro.schema.json, benchmark/package-lock.json, benchmark/package.json, benchmark/registro.mjs, benchmark/resultados/godot/android/2026-12-14T02-35-46Z--minima.json, benchmark/resultados/indice.json, benchmark/resultados/legado-e2/2026-12-12T08-26-24-387Z--chrome-linux.json, benchmark/resultados/legado-e2/2026-12-12T08-42-34-868Z--chrome-linux.json, benchmark/resultados/legado-e2/2026-12-12T20-59-22-953Z--chrome-linux.json, benchmark/resultados/legado-e2/2026-12-12T21-07-32-983Z--chrome-android.json, benchmark/resultados/legado-e2/2026-12-12T21-07-47-515Z--chrome-android.json, benchmark/resultados/legado-e2/2026-12-12T21-07-52-238Z--chrome-linux.json, benchmark/resultados/legado-e2/2026-12-12T21-15-57-987Z--firefox-linux.json, benchmark/resultados/legado-e2/2026-12-12T21-18-22-930Z--firefox-android.json, benchmark/resultados/legado-e2/2026-12-12T21-20-54-517Z--firefox-linux.json, benchmark/resultados/legado-e2/2026-12-12T21-20-57-332Z--firefox-android.json, benchmark/resultados/legado-e2/2026-12-13T01-41-00-267Z--bevy-webgl2-chrome-linux.json, benchmark/resultados/legado-e2/2026-12-13T02-48-15-205Z--bevy-webgpu-chrome-linux.json, benchmark/resultados/legado-e2/2026-12-13T02-49-31-054Z--bevy-webgpu-chrome-linux.json, benchmark/resultados/legado-e2/2026-12-13T02-50-51-101Z--bevy-webgpu-chrome-linux.json, benchmark/resultados/legado-e2/2026-12-13T02-53-11-445Z--bevy-webgl2-chrome-linux.json, benchmark/resultados/legado-e2/2026-12-13T02-54-37-212Z--bevy-webgl2-chrome-linux.json, benchmark/resultados/legado-e2/2026-12-13T02-56-03-061Z--bevy-webgl2-chrome-linux.json, benchmark/resultados/legado-e2/2026-12-13T03-07-54-499Z--bevy-webgl2-chrome-linux.json, benchmark/resultados/legado-e2/2026-12-13T03-10-48-031Z--bevy-webgl2-firefox-linux.json, benchmark/resultados/legado-e2/2026-12-13T03-12-00-213Z--bevy-webgl2-firefox-linux.json, benchmark/resultados/legado-e2/2026-12-13T03-13-12-376Z--bevy-webgl2-firefox-linux.json, benchmark/resultados/legado-e2/2026-12-13T03-15-22-075Z--bevy-webgl2-firefox-linux.json, benchmark/resultados/legado-e2/2026-12-13T03-16-37-366Z--bevy-webgl2-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T03-18-44-910Z--bevy-webgl2-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T03-20-59-158Z--bevy-webgl2-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T03-49-51-080Z--bevy-webgl2-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T03-52-04-974Z--bevy-webgl2-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T06-04-28-394Z--babylon-webgl2-chrome-linux.json, benchmark/resultados/legado-e2/2026-12-13T06-06-28-208Z--babylon-webgl2-chrome-linux.json, benchmark/resultados/legado-e2/2026-12-13T06-11-56-161Z--babylon-webgpu-chrome-linux.json, benchmark/resultados/legado-e2/2026-12-13T06-13-23-039Z--babylon-webgpu-chrome-linux.json, benchmark/resultados/legado-e2/2026-12-13T06-14-49-863Z--babylon-webgpu-chrome-linux.json, benchmark/resultados/legado-e2/2026-12-13T06-17-12-573Z--babylon-webgl2-chrome-linux.json, benchmark/resultados/legado-e2/2026-12-13T06-18-34-485Z--babylon-webgl2-chrome-linux.json, benchmark/resultados/legado-e2/2026-12-13T06-21-22-402Z--babylon-webgl2-firefox-linux.json, benchmark/resultados/legado-e2/2026-12-13T06-22-37-421Z--babylon-webgl2-firefox-linux.json, benchmark/resultados/legado-e2/2026-12-13T06-23-53-670Z--babylon-webgl2-firefox-linux.json, benchmark/resultados/legado-e2/2026-12-13T06-29-45-296Z--babylon-webgl2-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T06-30-58-963Z--babylon-webgl2-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T06-32-12-821Z--babylon-webgl2-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T07-31-15-283Z--babylon-webgpu-chrome-linux.json, benchmark/resultados/legado-e2/2026-12-13T07-37-21-060Z--babylon-webgpu-chrome-linux.json, benchmark/resultados/legado-e2/2026-12-13T07-38-48-036Z--babylon-webgpu-chrome-linux.json, benchmark/resultados/legado-e2/2026-12-13T07-49-51-474Z--babylon-webgl2-chrome-linux.json, benchmark/resultados/legado-e2/2026-12-13T07-51-18-421Z--babylon-webgl2-chrome-linux.json, benchmark/resultados/legado-e2/2026-12-13T07-52-45-340Z--babylon-webgl2-chrome-linux.json, benchmark/resultados/legado-e2/2026-12-13T07-55-32-911Z--babylon-webgl2-firefox-linux.json, benchmark/resultados/legado-e2/2026-12-13T07-56-49-258Z--babylon-webgl2-firefox-linux.json, benchmark/resultados/legado-e2/2026-12-13T07-58-05-469Z--babylon-webgl2-firefox-linux.json, benchmark/resultados/legado-e2/2026-12-13T08-05-34-572Z--babylon-webgl2-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T08-06-48-661Z--babylon-webgl2-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T08-08-03-248Z--babylon-webgl2-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T08-44-33-870Z--babylon-webgl2-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T08-45-46-597Z--babylon-webgl2-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T08-46-59-330Z--babylon-webgl2-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T08-48-39-939Z--babylon-webgl2-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T08-49-52-741Z--babylon-webgl2-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T08-51-05-502Z--babylon-webgl2-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T09-27-48-771Z--babylon-webgl2-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T09-29-01-657Z--babylon-webgl2-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T09-30-14-459Z--babylon-webgl2-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T09-53-09-451Z--babylon-webgl2-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T09-54-22-209Z--babylon-webgl2-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T09-55-34-996Z--babylon-webgl2-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T09-57-47-944Z--babylon-webgl2-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T09-59-00-643Z--babylon-webgl2-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T10-00-13-599Z--babylon-webgl2-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T10-24-19-651Z--babylon-webgl2-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T10-32-46-910Z--babylon-webgl2-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T10-34-37-758Z--babylon-webgl2-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T10-35-59-467Z--babylon-webgl2-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T10-37-50-757Z--babylon-webgl2-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T10-51-31-156Z--babylon-webgl2-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T12-05-27-292Z--three-webgpu-chrome-linux.json, benchmark/resultados/legado-e2/2026-12-13T12-13-36-481Z--three-webgpu-chrome-linux.json, benchmark/resultados/legado-e2/2026-12-13T12-14-55-786Z--three-webgpu-chrome-linux.json, benchmark/resultados/legado-e2/2026-12-13T12-16-17-612Z--three-webgpu-chrome-linux.json, benchmark/resultados/legado-e2/2026-12-13T12-18-06-576Z--three-webgl2-chrome-linux.json, benchmark/resultados/legado-e2/2026-12-13T12-19-29-925Z--three-webgl2-chrome-linux.json, benchmark/resultados/legado-e2/2026-12-13T12-20-58-557Z--three-webgl2-chrome-linux.json, benchmark/resultados/legado-e2/2026-12-13T12-22-45-553Z--three-webgl2-firefox-linux.json, benchmark/resultados/legado-e2/2026-12-13T12-24-02-095Z--three-webgl2-firefox-linux.json, benchmark/resultados/legado-e2/2026-12-13T12-24-03-745Z--three-webgl2-minimo-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T12-25-16-402Z--three-webgl2-minimo-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T12-25-21-084Z--three-webgl2-firefox-linux.json, benchmark/resultados/legado-e2/2026-12-13T12-26-29-143Z--three-webgl2-minimo-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T12-28-01-566Z--three-webgl2-minimo-sem-estudio-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T12-29-14-600Z--three-webgl2-minimo-sem-estudio-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T12-30-27-447Z--three-webgl2-minimo-sem-estudio-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T12-40-55-297Z--three-webgl2-minimo-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T12-42-08-061Z--three-webgl2-minimo-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T12-43-21-370Z--three-webgl2-minimo-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T12-47-26-365Z--three-webgl2-minimo-sem-estudio-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T12-48-38-935Z--three-webgl2-minimo-sem-estudio-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T12-49-51-475Z--three-webgl2-minimo-sem-estudio-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T12-52-52-798Z--three-webgl2-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T13-11-17-323Z--three-webgl2-minimo-sem-estudio-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T13-12-32-917Z--three-webgl2-minimo-sem-estudio-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T13-13-49-026Z--three-webgl2-minimo-sem-estudio-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T15-25-14-889Z--bevy-webgl2-minimo-sem-estudio-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T15-26-29-197Z--bevy-webgl2-minimo-sem-estudio-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T15-27-43-090Z--bevy-webgl2-minimo-sem-estudio-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T15-31-59-392Z--bevy-webgpu-minimo-sem-estudio-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T15-33-24-389Z--bevy-webgpu-minimo-sem-estudio-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T15-34-53-077Z--bevy-webgpu-minimo-sem-estudio-chrome-android.json, benchmark/resultados/legado-e2/2026-12-13T15-50-32-755Z--three-webgpu-completo-chrome-linux.json, benchmark/resultados/legado-e2/2026-12-13T15-51-59-065Z--babylon-webgpu-completo-chrome-linux.json, benchmark/resultados/legado-e2/2026-12-13T16-26-58-674Z--three-webgpu-completo-painel-chrome-linux.json, benchmark/resultados/legado-e2/2026-12-13T16-28-20-518Z--three-webgpu-completo-painel-chrome-linux.json, benchmark/resultados/legado-e2/2026-12-13T16-34-34-979Z--three-webgpu-completo-painel-chrome-linux.json, benchmark/resultados/legado-e2/2026-12-13T16-37-14-822Z--three-webgpu-completo-painel-chrome-linux.json, benchmark/resultados/legado-e2/2026-12-13T16-46-33-635Z--three-webgpu-completo-painel-chrome-linux.json]"
+}

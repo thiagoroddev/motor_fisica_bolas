@@ -1,0 +1,159 @@
+{
+ "versao": 1,
+ "tarefa": "TASK-SPIKE-008",
+ "candidato": "three",
+ "caminho": "webgpu",
+ "rodada": 1,
+ "quando": "2026-12-13T12:05:20.256Z",
+ "url": "http://localhost:8092/three/index.html?auto&rodadas=3&rodada=1",
+ "marcas_ms": {
+  "caminho_escolhido": 173,
+  "engine_pronta": 198,
+  "js_carregado": 198,
+  "modelos_carregados": 304,
+  "iniciar_retornou": 323,
+  "primeiro_quadro": 1302,
+  "roteiro_inicio": 1402,
+  "roteiro_fim": 500102
+ },
+ "fps": {
+  "plano_aberto": {
+   "quadros": 148,
+   "segundos": 10.02,
+   "fps_medio": 14.8,
+   "fps_1pct_low": 0.9,
+   "pior_quadro_ms": 1067,
+   "mediana_ms": 41.47
+  },
+  "close_catraca": {
+   "quadros": 95,
+   "segundos": 488.66,
+   "fps_medio": 0.2,
+   "fps_1pct_low": 0,
+   "pior_quadro_ms": 480079.3,
+   "mediana_ms": 133.46
+  },
+  "total": {
+   "quadros": 243,
+   "segundos": 498.68,
+   "fps_medio": 0.5,
+   "fps_1pct_low": 0,
+   "pior_quadro_ms": 480079.3,
+   "mediana_ms": 41.65
+  }
+ },
+ "memoria": {
+  "wasm_bytes": null,
+  "js_heap_usado_bytes": 52692718,
+  "js_heap_total_bytes": 54959450,
+  "pagina_bytes": 46009170
+ },
+ "recursos": [
+  {
+   "nome": "/three/pacote/principal.js",
+   "bytes": 518670,
+   "transferidos": 518970,
+   "ms": 21
+  },
+  {
+   "nome": "/three/pacote/partes/chunk-M6DES7LT.js",
+   "bytes": 1119095,
+   "transferidos": 1119395,
+   "ms": 9
+  },
+  {
+   "nome": "/cena/cena.json",
+   "bytes": 23027,
+   "transferidos": 23327,
+   "ms": 10
+  },
+  {
+   "nome": "/cena/bola/bola.json",
+   "bytes": 6667,
+   "transferidos": 6967,
+   "ms": 11
+  },
+  {
+   "nome": "/cena/bola/bola.wgsl",
+   "bytes": 6465,
+   "transferidos": 6765,
+   "ms": 12
+  },
+  {
+   "nome": "/fisica.worker.js",
+   "bytes": 3191,
+   "transferidos": 3491,
+   "ms": -11
+  },
+  {
+   "nome": "/cena/bola/glifos_sdf.png",
+   "bytes": 12004,
+   "transferidos": 12304,
+   "ms": 3
+  },
+  {
+   "nome": "/cena/web-compacta/globo.glb",
+   "bytes": 2441872,
+   "transferidos": 2442172,
+   "ms": 29
+  },
+  {
+   "nome": "/cena/web-compacta/estudio.glb",
+   "bytes": 536604,
+   "transferidos": 536904,
+   "ms": 14
+  },
+  {
+   "nome": "/cena/estudio_tv_ibl.hdr",
+   "bytes": 524397,
+   "transferidos": 524697,
+   "ms": 2
+  }
+ ],
+ "aparelho": {
+  "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+  "nucleos": 12,
+  "memoria_gb": 16,
+  "tela": [
+   1920,
+   1080
+  ],
+  "devicePixelRatio": 0.8999999761581421,
+  "canvas": [
+   1218,
+   847
+  ],
+  "gpu": {
+   "fabricante": "amd",
+   "arquitetura": "rdna-2",
+   "descricao": ""
+  }
+ },
+ "fisica": {
+  "semente": 1,
+  "duracao_s": 67.47187499995918,
+  "custo_ms": 28619,
+  "r": 0.424166884351666,
+  "esperas": 0,
+  "digest": "34fd7be2d5a90bd0",
+  "numeros": [
+   20,
+   7,
+   23,
+   4,
+   14,
+   2
+  ]
+ },
+ "info_candidato": {
+  "caminho": "webgpu",
+  "motivo_do_caminho": "adaptador",
+  "adaptador_ms": 22,
+  "three": "187",
+  "completo": false,
+  "minimo": false,
+  "brilho": null,
+  "cores_metal": null,
+  "luzes_de_show": 0
+ }
+}

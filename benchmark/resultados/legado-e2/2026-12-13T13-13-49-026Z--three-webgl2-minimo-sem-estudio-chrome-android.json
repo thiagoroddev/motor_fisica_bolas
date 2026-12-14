@@ -1,0 +1,150 @@
+{
+ "versao": 1,
+ "tarefa": "TASK-SPIKE-008",
+ "candidato": "three",
+ "caminho": "webgl2",
+ "variante": "minimo-sem-estudio",
+ "rodada": 3,
+ "quando": "2026-12-13T13:13:48.323Z",
+ "url": "http://rede-local:8092/three/index.html?minimo=&sem_estudio=&auto=&rodadas=3&rodada=3",
+ "marcas_ms": {
+  "caminho_escolhido": 348,
+  "engine_pronta": 389,
+  "js_carregado": 402,
+  "modelos_carregados": 612,
+  "iniciar_retornou": 645,
+  "primeiro_quadro": 1550,
+  "roteiro_inicio": 2977,
+  "roteiro_fim": 73078
+ },
+ "fps": {
+  "plano_aberto": {
+   "quadros": 1719,
+   "segundos": 29.01,
+   "fps_medio": 59.3,
+   "fps_1pct_low": 25.9,
+   "pior_quadro_ms": 165.6,
+   "mediana_ms": 16.7
+  },
+  "close_catraca": {
+   "quadros": 1205,
+   "segundos": 20.08,
+   "fps_medio": 60,
+   "fps_1pct_low": 51.7,
+   "pior_quadro_ms": 21.7,
+   "mediana_ms": 16.7
+  },
+  "frontal": {
+   "quadros": 1255,
+   "segundos": 21,
+   "fps_medio": 59.8,
+   "fps_1pct_low": 40.7,
+   "pior_quadro_ms": 37.4,
+   "mediana_ms": 16.7
+  },
+  "total": {
+   "quadros": 4179,
+   "segundos": 70.09,
+   "fps_medio": 59.6,
+   "fps_1pct_low": 34.6,
+   "pior_quadro_ms": 165.6,
+   "mediana_ms": 16.7
+  }
+ },
+ "memoria": {
+  "wasm_bytes": null,
+  "js_heap_usado_bytes": 60300000,
+  "js_heap_total_bytes": 86400000
+ },
+ "recursos": [
+  {
+   "nome": "/three/pacote/principal.js",
+   "bytes": 519773,
+   "transferidos": 520073,
+   "ms": 82
+  },
+  {
+   "nome": "/three/pacote/partes/chunk-YWZSNMQZ.js",
+   "bytes": 1119161,
+   "transferidos": 1119461,
+   "ms": 112
+  },
+  {
+   "nome": "/cena/cena.json",
+   "bytes": 23027,
+   "transferidos": 23327,
+   "ms": 11
+  },
+  {
+   "nome": "/cena/bola/bola.json",
+   "bytes": 6667,
+   "transferidos": 6967,
+   "ms": 16
+  },
+  {
+   "nome": "/cena/bola/bola.wgsl",
+   "bytes": 6465,
+   "transferidos": 6765,
+   "ms": 18
+  },
+  {
+   "nome": "/fisica.worker.js",
+   "bytes": 3191,
+   "transferidos": 3491,
+   "ms": -36
+  },
+  {
+   "nome": "/cena/bola/glifos_sdf.png",
+   "bytes": 12004,
+   "transferidos": 12304,
+   "ms": 8
+  },
+  {
+   "nome": "/cena/web-compacta/globo.glb",
+   "bytes": 2441872,
+   "transferidos": 2442172,
+   "ms": 128
+  }
+ ],
+ "aparelho": {
+  "userAgent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36",
+  "nucleos": 8,
+  "memoria_gb": null,
+  "tela": [
+   412,
+   892
+  ],
+  "devicePixelRatio": 2.625,
+  "canvas": [
+   1078,
+   1819
+  ]
+ },
+ "fisica": {
+  "semente": 1,
+  "duracao_s": 67.47187499995918,
+  "custo_ms": 68739,
+  "r": 1.0187874577305691,
+  "esperas": 181,
+  "digest": "34fd7be2d5a90bd0",
+  "numeros": [
+   20,
+   7,
+   23,
+   4,
+   14,
+   2
+  ]
+ },
+ "info_candidato": {
+  "caminho": "webgl2",
+  "motivo_do_caminho": "sem navigator.gpu",
+  "adaptador_ms": null,
+  "three": "187",
+  "completo": false,
+  "minimo": true,
+  "brilho": 3,
+  "cores_metal": true,
+  "luzes_de_show": 0
+ }
+}

@@ -1,12 +1,18 @@
-# Laboratório do E11 · F2a (TASK-SPIKE-012): a medida de uma rodada (Espaço) no formato do registro do
-# painel.json (o medidas.js do E2 com os campos do E11).
+# Laboratório do E11 · F2a (TASK-SPIKE-012): a medida de uma rodada, no registro comum de toda engine
+# (benchmark/esquema/registro.schema.json, versão 1). Só roda quando o mantenedor aperta Medir (Espaço).
 #
-# - FPS: intervalos entre os _process durante o roteiro (o laço da Godot desenha um quadro por _process)
-#   - fps_medio = quadros / segundos; fps_1pct_baixo = 1000 / média do 1% de intervalos mais longos
-# - ffi_us: o custo do Fisica.quadro_em (extensão → nucleo_nativo), medido em volta da chamada
-# - memória: o pico do processo (VmHWM do /proc, Linux e Android) e o pico estático da Godot
-# - envio: POST /medida no servir.mjs; sem rede, grava em user://medidas/
+# - quadros: intervalos entre os _process durante o roteiro (o laço da Godot desenha um quadro por _process)
+# - física: o nucleo_nativo calcula numa thread própria, em blocos; daqui saem o custo acumulado, o r e o
+#   avanço do tempo simulado a cada quadro (passos por quadro)
+# - ponte: o custo do Fisica.quadro_em (extensão → nucleo_nativo), medido em volta da chamada
+# - render: monitores da Godot a cada quadro (tempo de CPU e GPU do desenho do viewport, draw calls, primitivas)
+# - memória: o pico do processo (VmHWM do /proc, Linux e Android) e a memória de vídeo
+# - envio: POST /medida no servir.mjs, que valida e grava em benchmark/resultados/; sem rede, fica em
+#   user://medidas/
 extends RefCounted
+
+const LIMIAR_16 := 1000.0 / 60.0
+const LIMIAR_33 := 1000.0 / 30.0
 
 var preparada := false
 var rodando := false
@@ -14,9 +20,16 @@ var tarefa := "TASK-SPIKE-012"
 var roteiro_s := 70.0
 var inicio_iso := ""
 var _ultimo_us := 0
+var _ultimo_t := -1.0
 var _intervalos := PackedFloat64Array()
 var _por_camera := {}
 var _ffi := PackedFloat64Array()
+var _passos_quadro := PackedFloat64Array()
+var _cpu_ms := PackedFloat64Array()
+var _gpu_ms := PackedFloat64Array()
+var _draw_calls := PackedFloat64Array()
+var _primitivas := PackedFloat64Array()
+var _temperatura_inicio = null
 var resultado := ""  # texto do último resultado, para o painel
 var progresso := 0.0
 
@@ -33,15 +46,18 @@ func comecar(p: Node3D) -> void:
 	rodando = true
 	inicio_iso = Time.get_datetime_string_from_system(true) + "Z"
 	_ultimo_us = 0
+	_ultimo_t = -1.0
+	_temperatura_inicio = _temperatura_c()
+	RenderingServer.viewport_set_measure_render_time(p.get_viewport().get_viewport_rid(), true)
 	p.definir_camera(0)
 
 
 func descartar() -> void:
 	preparada = false
 	rodando = false
-	_intervalos.clear()
+	for v in [_intervalos, _ffi, _passos_quadro, _cpu_ms, _gpu_ms, _draw_calls, _primitivas]:
+		v.clear()
 	_por_camera.clear()
-	_ffi.clear()
 	progresso = 0.0
 
 
@@ -59,98 +75,289 @@ func quadro(p: Node3D, t: float) -> void:
 		if not _por_camera.has(nome):
 			_por_camera[nome] = PackedFloat64Array()
 		_por_camera[nome].append(ms)
+		_passos_quadro.append((t - _ultimo_t) * p.passo_hz * p.subpassos)
+		var vp := p.get_viewport().get_viewport_rid()
+		_cpu_ms.append(RenderingServer.viewport_get_measured_render_time_cpu(vp))
+		_gpu_ms.append(RenderingServer.viewport_get_measured_render_time_gpu(vp))
+		_draw_calls.append(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+		_primitivas.append(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
 	_ultimo_us = agora
+	_ultimo_t = t
 	progresso = t / roteiro_s
 	if t >= roteiro_s:
 		rodando = false
 		_terminar(p)
 
 
-static func _estatisticas(v: PackedFloat64Array) -> Dictionary:
+static func _media_pico(v: PackedFloat64Array, casas: float):
 	if v.is_empty():
-		return {}
+		return null
+	var soma := 0.0
+	var pico := 0.0
+	for x in v:
+		soma += x
+		pico = maxf(pico, x)
+	return {"medio": snappedf(soma / v.size(), casas), "pico": snappedf(pico, casas)}
+
+
+static func _baixo(ordenados: PackedFloat64Array, fracao: float) -> float:
+	var n := maxi(1, int(ceil(ordenados.size() * fracao)))
+	var soma := 0.0
+	for i in n:
+		soma += ordenados[ordenados.size() - 1 - i]
+	return snappedf(1000.0 / (soma / n), 0.1)
+
+
+static func _minimo_5s(v: PackedFloat64Array) -> float:
+	# Menor FPS médio numa janela deslizante de 5 s de quadros consecutivos.
 	var soma := 0.0
 	for x in v:
 		soma += x
+	if soma < 5000.0:
+		return snappedf(v.size() / (soma / 1000.0), 0.1)
+	var minimo := INF
+	var ini := 0
+	var janela := 0.0
+	for fim in v.size():
+		janela += v[fim]
+		while janela - v[ini] >= 5000.0:
+			janela -= v[ini]
+			ini += 1
+		if janela >= 5000.0:
+			minimo = minf(minimo, (fim - ini + 1) / (janela / 1000.0))
+	return snappedf(minimo, 0.1)
+
+
+static func _estatisticas(v: PackedFloat64Array) -> Dictionary:
+	var soma := 0.0
+	var e16 := 0
+	var e33 := 0
+	for x in v:
+		soma += x
+		e16 += int(x > LIMIAR_16)
+		e33 += int(x > LIMIAR_33)
 	var ordenados := v.duplicate()
 	ordenados.sort()
-	var n := maxi(1, int(ceil(ordenados.size() * 0.01)))
-	var piores := 0.0
-	for i in n:
-		piores += ordenados[ordenados.size() - 1 - i]
 	return {
 		"quadros": v.size(),
+		"segundos": snappedf(soma / 1000.0, 0.01),
 		"fps_medio": snappedf(v.size() / (soma / 1000.0), 0.1),
-		"fps_1pct_baixo": snappedf(1000.0 / (piores / n), 0.1),
+		"mediana_ms": snappedf(ordenados[ordenados.size() / 2], 0.01),
+		"fps_1pct_baixo": _baixo(ordenados, 0.01),
+		"fps_01pct_baixo": _baixo(ordenados, 0.001),
 		"pior_quadro_ms": snappedf(ordenados[ordenados.size() - 1], 0.01),
+		"fps_minimo_5s": _minimo_5s(v),
+		"engasgos_16ms": e16,
+		"engasgos_33ms": e33,
 	}
 
 
-static func _vm_hwm_mb() -> float:
+static func _vm_hwm_mb():
 	var f := FileAccess.open("/proc/self/status", FileAccess.READ)
 	if f == null:
-		return -1.0
+		return null
 	# O /proc informa tamanho 0: lê linha a linha até o fim.
 	while not f.eof_reached():
 		var linha := f.get_line()
 		if linha.begins_with("VmHWM:"):
 			return snappedf(float(linha.split(":")[1].strip_edges().split(" ")[0]) / 1024.0, 0.1)
+	return null
+
+
+## RAM física em bytes. No Android a Godot 4.8 devolve -1 em get_memory_info; o /proc/meminfo é legível.
+static func _ram_bytes() -> float:
+	var ram := float(OS.get_memory_info().get("physical", -1))
+	if ram > 0:
+		return ram
+	var f := FileAccess.open("/proc/meminfo", FileAccess.READ)
+	if f == null:
+		return -1.0
+	while not f.eof_reached():
+		var linha := f.get_line()
+		if linha.begins_with("MemTotal:"):
+			return float(linha.split(":")[1].strip_edges().split(" ")[0]) * 1024.0
 	return -1.0
 
 
+static func _temperatura_c():
+	# Android: a zona térmica 0 costuma ser a da CPU; em muitos aparelhos o sistema não deixa ler.
+	if not OS.has_feature("android"):
+		return null
+	var f := FileAccess.open("/sys/class/thermal/thermal_zone0/temp", FileAccess.READ)
+	if f == null:
+		return null
+	var v := f.get_line().strip_edges()
+	return snappedf(float(v) / 1000.0, 0.1) if v.is_valid_float() else null
+
+
+static func _pacote_bytes():
+	# Executável exportado: o binário e o .pck ao lado. Pelo editor não há pacote.
+	if not OS.has_feature("template") or OS.has_feature("android"):
+		return null
+	var exe := OS.get_executable_path()
+	var total := 0
+	for caminho in [exe, exe.get_basename() + ".pck"]:
+		var f := FileAccess.open(caminho, FileAccess.READ)
+		if f:
+			total += f.get_length()
+	return total
+
+
+func _numeros(p: Node3D) -> Array:
+	var q: PackedFloat64Array = p.quadro_atual
+	var n := []
+	if q.size() > 13:
+		for k in int(q[7]):
+			n.append(int(q[8 + k]))
+	return n
+
+
 func _terminar(p: Node3D) -> void:
-	var geral := _estatisticas(_intervalos)
 	var cameras := {}
 	for nome in _por_camera:
 		cameras[nome] = _estatisticas(_por_camera[nome])
-	var ffi_soma := 0.0
-	var ffi_pior := 0.0
-	for x in _ffi:
-		ffi_soma += x
-		ffi_pior = maxf(ffi_pior, x)
 	var m: Dictionary = p.fisica.metricas()
 	var janela := DisplayServer.window_get_size()
+	var escala := float(p.estado.get("escala", "1"))
+	var passos := int(round(m["calculado_s"] * p.passo_hz))
+	var android := OS.has_feature("android")
+	var ausentes := {
+		"fisica.ms_por_passo.pico": "a física roda numa thread própria, em blocos de 15 quadros, e o nucleo_nativo só soma o custo: sai a média sem pico",
+		"memoria.js_heap_mb": "só existe na web",
+	}
+	var ms_passo = null
+	if passos > 0:
+		ms_passo = {"medio": snappedf(m["custo_s"] * 1000.0 / passos, 0.0001), "pico": null}
+	else:
+		ausentes["fisica.ms_por_passo"] = "nenhum passo calculado"
+	var temp_fim = _temperatura_c()
+	var termico = null
+	if android:
+		termico = {"temperatura_inicio_c": _temperatura_inicio, "temperatura_fim_c": temp_fim, "estado": null}
+		ausentes["aparelho.termico.estado"] = "a Godot 4.8 não expõe o estado térmico do Android"
+		if _temperatura_inicio == null:
+			ausentes["aparelho.termico.temperatura_inicio_c"] = "o sistema não deixou ler /sys/class/thermal"
+		if temp_fim == null:
+			ausentes["aparelho.termico.temperatura_fim_c"] = "o sistema não deixou ler /sys/class/thermal"
+	var pacote = _pacote_bytes()
+	if pacote == null:
+		ausentes["carregamento.pacote_bytes"] = "a Godot não informa o caminho do APK" if android else "rodando pelo editor, sem pacote exportado"
+	var pico_processo = _vm_hwm_mb()
+	if pico_processo == null:
+		ausentes["memoria.pico_processo_mb"] = "sem /proc/self/status nesta plataforma"
+	var gpu = _media_pico(_gpu_ms, 0.01)
+	var gpu_tem := false
+	for x in _gpu_ms:
+		gpu_tem = gpu_tem or x > 0.0
+	if not gpu_tem:
+		gpu = null
+		ausentes["render.gpu_ms"] = "o renderizador não mediu o tempo de GPU (viewport_get_measured_render_time_gpu = 0)"
+	var ram := _ram_bytes()
+	if ram <= 0:
+		ausentes["aparelho.ram_gb"] = "nem a Godot (get_memory_info) nem o /proc/meminfo informaram a RAM"
+	var tela := DisplayServer.screen_get_size()
+	var marcas: Dictionary = p.marcas_ms.duplicate()
+	for k in marcas:
+		if marcas[k] == null:
+			ausentes["carregamento.marcas_ms." + k] = "a marca não foi registrada nesta sessão"
+	var digest: String = p.fisica.digest_final()
+	if digest == "":
+		ausentes["fisica.globos.0.digest"] = "a física ainda não tinha terminado o sorteio ao fim do roteiro"
+	var serie := []
+	for x in _intervalos:
+		serie.append(snappedf(x, 0.01))
+
 	var r := {
-		"tarefa": tarefa,
-		"engine": "godot",
-		"versao_engine": Engine.get_version_info()["string"],
-		"plataforma": p.plataforma,
-		"renderizador": p.renderizador,
+		"versao_esquema": 1,
+		"identificacao": {
+			"engine": "godot",
+			"versao_engine": Engine.get_version_info()["string"],
+			"linguagem": "GDScript",
+			"renderizador": p.renderizador,
+			"plataforma": p.plataforma,
+			"navegador": null,
+			"tarefa": tarefa,
+			"inicio": inicio_iso,
+		},
 		"aparelho": {
 			"modelo": OS.get_model_name(),
 			"so": OS.get_name() + " " + OS.get_version(),
 			"cpu": OS.get_processor_name(),
 			"nucleos": OS.get_processor_count(),
+			"ram_gb": snappedf(ram / 1073741824.0, 0.1) if ram > 0 else null,
 			"gpu": RenderingServer.get_video_adapter_name(),
 			"driver": RenderingServer.get_video_adapter_api_version(),
-			"janela": [janela.x, janela.y],
+			"tela": [tela.x, tela.y],
 			"densidade_dpi": DisplayServer.screen_get_dpi(),
-			"atualizacao_hz": DisplayServer.screen_get_refresh_rate(),
+			"atualizacao_hz": snappedf(DisplayServer.screen_get_refresh_rate(), 0.01),
+			"orientacao": "retrato" if janela.y > janela.x else "paisagem",
+			"resolucao_desenho": [int(janela.x * escala), int(janela.y * escala)],
+			"termico": termico,
+		},
+		"configuracao": {
+			"preset": p.preset_origem,
+			"personalizado": p.personalizado,
+			"efeitos_pedidos": p.estado,
+			"efeitos_efetivos": p.get_meta("efeitos_efetivos", {}),
+			"indisponiveis": p.indisponiveis(),
+			"escala_resolucao": escala,
 			"vsync": DisplayServer.window_get_vsync_mode() != DisplayServer.VSYNC_DISABLED,
+			"carga": {"globos": 1, "tvs": false, "placar": false, "som": false},
 		},
-		"preset_origem": p.preset_origem,
-		"personalizado": p.personalizado,
-		"efeitos": p.get_meta("efeitos_efetivos", {}),
-		"efeitos_pedidos": p.estado,
-		"indisponiveis": p.indisponiveis(),
-		"fps_medio": geral.get("fps_medio"),
-		"fps_1pct_baixo": geral.get("fps_1pct_baixo"),
-		"pior_quadro_ms": geral.get("pior_quadro_ms"),
-		"por_camera": cameras,
-		"primeiro_quadro_s": snappedf(p.primeiro_quadro_s, 0.001),
-		"quadros": _intervalos,
+		"carregamento": {"marcas_ms": marcas, "pacote_bytes": pacote},
+		"quadros": {
+			"roteiro_s": roteiro_s,
+			"total": _estatisticas(_intervalos),
+			"por_camera": cameras,
+			"serie_ms": serie,
+		},
 		"fisica": {
-			"calculado_s": m["calculado_s"], "custo_s": m["custo_s"], "r": m["r"], "esperas": m["esperas"],
-			"fim": m["fim"], "digest_final": p.fisica.digest_final(), "digest_esperado": p.fisica.digest_esperado(0),
+			"passo_hz": p.passo_hz,
+			"subpassos": p.subpassos,
+			"globos": [{
+				"semente": p.cena_semente(),
+				"rpm": null,
+				"digest": digest if digest != "" else null,
+				"digest_esperado": p.fisica.digest_esperado(0),
+				"numeros": _numeros(p),
+			}],
+			"passos": passos,
+			"subpassos_total": passos * p.subpassos,
+			"ms_por_passo": ms_passo,
+			"passos_por_quadro": _media_pico(_passos_quadro, 0.01),
+			"calculado_s": snappedf(m["calculado_s"], 0.001),
+			"custo_s": snappedf(m["custo_s"], 0.001),
+			"r": snappedf(m["r"], 0.0001),
+			"esperas": int(m["esperas"]),
 		},
-		"ffi_us": {"medio": snappedf(ffi_soma / maxf(1, _ffi.size()), 0.01), "pior": snappedf(ffi_pior, 0.01), "chamadas": _ffi.size()},
-		"memoria_mb": {"pico_processo": _vm_hwm_mb(), "pico_estatico_godot": snappedf(OS.get_static_memory_peak_usage() / 1048576.0, 0.1), "video": snappedf(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, 0.1)},
-		"orientacao": "retrato" if janela.y > janela.x else "paisagem",
-		"inicio": inicio_iso,
+		"ponte": {
+			"tipo": "ffi",
+			"chamadas": _ffi.size(),
+			"us_medio": _media_pico(_ffi, 0.01)["medio"] if not _ffi.is_empty() else null,
+			"us_pior": _media_pico(_ffi, 0.01)["pico"] if not _ffi.is_empty() else null,
+		},
+		"render": {
+			"cpu_ms": _media_pico(_cpu_ms, 0.01),
+			"gpu_ms": gpu,
+			"draw_calls": _media_pico(_draw_calls, 0.1),
+			"triangulos": _media_pico(_primitivas, 1.0),
+		},
+		"memoria": {
+			"pico_processo_mb": pico_processo,
+			"video_mb": snappedf(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, 0.1),
+			"js_heap_mb": null,
+		},
+		"ausentes": ausentes,
+		"extra": {
+			"pico_estatico_godot_mb": snappedf(OS.get_static_memory_peak_usage() / 1048576.0, 0.1),
+			"cpu_ms_e": "viewport_get_measured_render_time_cpu: só a CPU do desenho, sem scripts nem física",
+			"triangulos_e": "RENDER_TOTAL_PRIMITIVES_IN_FRAME",
+		},
 	}
+	var t: Dictionary = r["quadros"]["total"]
 	resultado = "%s · %s FPS (1%% baixo %s, pior %s ms) · r %.3f · digest %s" % [
-		"personalizado" if p.personalizado else p.preset_origem, r["fps_medio"], r["fps_1pct_baixo"],
-		r["pior_quadro_ms"], m["r"], "ok" if r["fisica"]["digest_final"] == r["fisica"]["digest_esperado"] else "DIFERENTE"]
+		"personalizado" if p.personalizado else p.preset_origem, t["fps_medio"], t["fps_1pct_baixo"],
+		t["pior_quadro_ms"], m["r"], "ok" if digest == r["fisica"]["globos"][0]["digest_esperado"] else "DIFERENTE"]
 	_enviar(p, r)
 
 
@@ -168,8 +375,10 @@ func _enviar(p: Node3D, r: Dictionary) -> void:
 	http.request_completed.connect(func(res: int, codigo: int, _h, corpo: PackedByteArray) -> void:
 		if res == HTTPRequest.RESULT_SUCCESS and codigo == 200:
 			resultado += "\ngravada em " + corpo.get_string_from_utf8()
+		elif res == HTTPRequest.RESULT_SUCCESS:
+			resultado += "\nrecusada pelo servidor (%d): %s\nficou em %s" % [codigo, corpo.get_string_from_utf8().left(300), ProjectSettings.globalize_path("user://medidas/" + nome)]
 		else:
-			resultado += "\nsem servidor (%d/%d): ficou em %s" % [res, codigo, ProjectSettings.globalize_path("user://medidas/" + nome)]
+			resultado += "\nsem servidor (%d): ficou em %s" % [res, ProjectSettings.globalize_path("user://medidas/" + nome)]
 		http.queue_free())
 	var servidor: String = p.painel.servidor()
 	http.request(servidor + "/medida", ["Content-Type: application/json"], HTTPClient.METHOD_POST, texto)

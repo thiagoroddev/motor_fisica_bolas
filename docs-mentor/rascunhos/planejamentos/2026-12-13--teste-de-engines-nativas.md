@@ -455,3 +455,66 @@ Falha de planejamento, corrigida aqui.
 **Ideia anotada:** o projeto mostra potencial de virar um software de benchmark de engines (cena
 neutra, painel e presets comuns, física única por ABI C, registro único, microteste de linguagens).
 Fica como ideia em `docs-mentor/rascunhos/ideias/`, sem mudar o escopo do E11.
+
+## 13. Segundo replanejamento de 13/12/2026 (aprovado pelo mantenedor)
+
+O mantenedor comparou a Godot da F2a com o app Bevy lado a lado e decidiu que o E11 deixa de ser
+protótipo: com a ideia do software de teste de engines, cada engine tem de chegar ao nível do app Bevy
+antes de qualquer medida oficial. A F2a tinha posto no painel só chaves de liga e desliga, copiando o
+`painel.js` do E2. Foi escolha da fatia, não limite da Godot (conferido na API da Godot 4.8, abaixo).
+
+**Decisões:**
+1. **Nomes do Bevy em todas as engines.** O rótulo e o tipo de cada ajuste (liga e desliga, escolha,
+   valor com − e +) são os do painel `[G]` do Bevy (`src/sorteio/graficos_ui.rs`). Um dicionário único
+   no `painel.json` v2.
+2. **Tudo o que for ajustável entra no painel**, inclusive a intensidade de cada grupo de luzes e a
+   exposição. A tarefa inicial de cada engine é achar, por tentativa e erro com o mantenedor, o valor
+   padrão de cada ajuste em cada preset. Ajustar luz e exposição substitui mexer na cor dos modelos.
+3. **O painel mostra só o que a engine tem.** Some a linha desligada com o motivo. No Personalizado
+   aparece tudo da engine, inclusive o que só ela tem.
+4. **Os presets usam só o conjunto comum das cinco engines** (Bevy, Godot, Unity, Unreal, Babylon, pela
+   seção 3), para as medidas gravadas agora valerem quando as outras chegarem:
+   - **Mínima:** sem estúdio (Cenário "Só Chão"), neon, IBL, FXAA, ACES, sem pós. É o preset do teste
+     de globos: de 1 a 10, até onde passa de 30 FPS;
+   - **Média:** estúdio, TVs e câmera da mesa, SSAO, MSAA 4×, deband e saturação, sem sombras;
+   - **Alta:** a Média mais sombras dos holofotes, SSR e TAA;
+   - **Personalizado:** tudo o que cada engine tem;
+   - VSync desligado nos três presets (ligado, o FPS para na taxa do monitor);
+   - bloom e luz de área fora dos presets (decisão de 13/12), com ajuste no Personalizado;
+   - o preset guarda a intenção (por exemplo, IBL médio); o valor de cada engine sai da calibração.
+5. **Bevy como engine de referência** no desktop: modo de benchmark no app, com os presets comuns, o
+   Medir, o R e o registro no esquema.
+6. **Até 10 globos em todas as engines**, desenhado primeiro no Bevy; o esquema passa a aceitar 10.
+7. **Paridade com o app Bevy em cada engine:** cenário, tema claro e escuro, câmeras F1 a F4 e livre
+   (orbitar, mover, zoom), TVs e CAM 2, globos, barra e painéis animados com as cores do Bevy, painel
+   de Desempenho com os mesmos campos (FPS, 1% low, mín 5 s, Frame, Física, Contatos), música e
+   efeitos. Clima e local e o painel Info técnica continuam fora do E11.
+8. **O código sai do laboratório** para `benchmark/engines/<engine>/`, versionado, com a linha na
+   ADR-009. Feito na fatia do contrato v2.
+
+**O que a Godot 4.8 tem e o que não tem** (conferido em `godot --dump-extension-api`, 13/12/2026):
+- **Tem, e entra no painel dela:** exposição (`tonemap_exposure`, `exposure_multiplier`, exposição
+  automática), tonemapping (Linear, Reinhard, Filmic, ACES, AgX, com branco e contraste do AgX), glow
+  (intensidade, força, bloom, limiar, mistura, modo), brilho, contraste e saturação
+  (`adjustment_*`), SSAO e SSR com os parâmetros, SSIL, SDFGI, neblina comum e volumétrica com
+  densidade, energia, temperatura, tamanho e desfoque de sombra de cada luz, energia da luz na neblina,
+  sombra de contato por luz, DOF com distâncias, filtro anisotrópico, limiar de LOD, FSR com nitidez,
+  rugosidade e cor de cada material.
+- **Não tem embutido** (nenhuma classe na API; só escrevendo um efeito de compositor): vinheta,
+  desfoque de movimento, aberração cromática e nitidez separada (a `fsr_sharpness` só vale com o FSR).
+  Ficam só no Personalizado do Bevy.
+
+**Fatias e ordem:**
+
+| Ordem | Fatia | Entrega | Tamanho H/IA |
+|---|---|---|---|
+| 0 | F2a · TASK-SPIKE-012 | prova da exportação Android da Godot base, sem medida oficial; Portão 2 | P/M |
+| 1 | Contrato v2 · nova | dicionário de nomes, presets no conjunto comum, exclusivas por engine, painel de Desempenho comum, esquema com até 10 globos e valores numéricos, código movido para `benchmark/engines/` | P/M |
+| 2 | Bevy referência · nova | modo de benchmark no app Bevy: presets comuns, Medir e R, registro, até 10 globos, contraste no painel | M/G |
+| 3 | F2c · TASK-SPIKE-017, parte A | Godot igual ao Bevy no visual e nos controles, com o painel completo e a calibração dos valores padrão | G/G |
+| 4 | F2c, parte B · nova | Godot com a carga: globos de 1 a 10 (ABI com vários globos), TVs e CAM 2, placar animado, som | G/G |
+| — | mantenedor mede | Godot e Bevy no desktop, Godot no Android | — |
+| 5 a 8 | F2b, Babylon, Unity, Unreal, F5 | a mesma paridade em cada uma; cada fatia de engine se divide em paridade e carga | — |
+
+O Bevy vem antes da Godot porque copiar do Bevy pede que ele já tenha o que vai ser copiado: os 10
+globos e a disposição deles se desenham uma vez nele.

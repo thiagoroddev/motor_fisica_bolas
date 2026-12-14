@@ -63,6 +63,11 @@ var personalizado := false
 var painel: Painel
 var medida: Medida
 var primeiro_quadro_s := -1.0
+# O passo da física (globo_stresa.json → simulacao), o mesmo que o nucleo_nativo embute.
+var passo_hz := 240.0
+var subpassos := 4
+# Marcas do carregamento, em ms desde o início do processo (Time.get_ticks_msec), para o registro.
+var marcas_ms := {"engine_pronta": null, "modelos_carregados": null, "fisica_pronta": null, "primeiro_quadro": null}
 var captura := ""
 var escala_ui := 0.0  # --escala-ui=<f>: diagnóstico da escala do celular no desktop
 var oraculo_vp: SubViewport
@@ -71,11 +76,15 @@ var quadros_desenhados := 0
 
 
 func _ready() -> void:
+	marcas_ms["engine_pronta"] = Time.get_ticks_msec()
 	plataforma = "android" if OS.has_feature("android") else ("web" if OS.has_feature("web") else "desktop")
 	renderizador = RenderingServer.get_current_rendering_method()
 	cena = _ler_json("res://cena/cena.json")
 	bola = _ler_json("res://cena/bola/bola.json")
 	painel_json = _ler_json("res://painel.json")
+	var simulacao: Dictionary = _ler_json("res://cena/globo_stresa.json")["simulacao"]
+	passo_hz = simulacao["hz"]
+	subpassos = simulacao["subpassos"]
 	fator = cena["exposicao"]["fator_linear"]
 	var args := _argumentos()
 
@@ -100,6 +109,7 @@ func _ready() -> void:
 		ambiente.tonemap_white = float(args["branco"])
 	ganho_emissivo = float(args.get("emissivo", GANHO_EMISSIVO))
 	_montar_modelos()
+	marcas_ms["modelos_carregados"] = Time.get_ticks_msec()
 	_montar_luzes()
 	_montar_neblina()
 	_montar_camera()
@@ -491,6 +501,8 @@ func _process(_delta: float) -> void:
 		return
 	if esperando_bloco and fisica.metricas()["calculado_s"] >= BLOCO_INICIAL_S:
 		esperando_bloco = false
+		if marcas_ms["fisica_pronta"] == null:
+			marcas_ms["fisica_pronta"] = Time.get_ticks_msec()
 		tocando = true
 		inicio_us = Time.get_ticks_usec()
 		if medida.preparada:
@@ -508,6 +520,7 @@ func _process(_delta: float) -> void:
 	quadros_desenhados += 1
 	if primeiro_quadro_s < 0 and quadros_desenhados == 2:
 		primeiro_quadro_s = Time.get_ticks_msec() / 1000.0
+		marcas_ms["primeiro_quadro"] = Time.get_ticks_msec()
 	painel.quadro(t)
 
 

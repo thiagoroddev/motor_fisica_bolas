@@ -14,9 +14,9 @@
     "ia": "G"
   },
   "depende_de": [
-    "TASK-SPIKE-017"
+    "TASK-SPIKE-021"
   ],
-  "ordem_motivo": "A F2b exporta para a web o projeto Godot já com a carga do produto da F2c (replanejamento de 13/12/2026).",
+  "ordem_motivo": "A F2b exporta para a web o projeto Godot já igualado ao Bevy e com a carga (partes A e B da F2c, segundo replanejamento de 13/12/2026).",
   "fila": "reserva",
   "ordem": null,
   "origem": "titulo-autossuficiente",

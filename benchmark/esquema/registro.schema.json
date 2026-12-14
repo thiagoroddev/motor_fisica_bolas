@@ -1,0 +1,233 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "registro.schema.json",
+  "title": "Registro de uma rodada de benchmark do sorteio",
+  "description": "Contrato comum de toda rodada medida, de toda engine e plataforma (TASK-SPIKE-012, replanejamento do E11 de 13/12/2026). Campo que a engine não oferece fica null e leva o motivo em `ausentes`, com o caminho do campo como chave (ex.: \"render.gpu_ms\"). Nenhum campo guarda dado pessoal: sem IP, sem nome de usuário.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["versao_esquema", "identificacao", "aparelho", "configuracao", "carregamento", "quadros", "fisica", "ponte", "render", "memoria", "ausentes"],
+  "properties": {
+    "versao_esquema": { "const": 1 },
+
+    "identificacao": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["engine", "versao_engine", "linguagem", "renderizador", "plataforma", "navegador", "tarefa", "inicio"],
+      "properties": {
+        "engine": { "enum": ["godot", "unity", "unreal", "babylon", "three", "bevy"] },
+        "versao_engine": { "type": "string", "minLength": 1 },
+        "linguagem": { "type": "string", "description": "Linguagem do código da cena: GDScript, C#, C++, TypeScript, Rust." },
+        "renderizador": { "type": "string", "description": "Ex.: forward_plus (Vulkan), mobile, gl_compatibility, webgl2, webgpu." },
+        "plataforma": { "enum": ["desktop", "android", "web", "android-native"] },
+        "navegador": { "type": ["string", "null"], "description": "Só na web: user agent do navegador." },
+        "tarefa": { "type": "string", "pattern": "^TASK-[A-Z]+-[0-9]+$" },
+        "inicio": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$", "description": "Início do roteiro medido, em UTC." }
+      }
+    },
+
+    "aparelho": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["modelo", "so", "cpu", "nucleos", "ram_gb", "gpu", "driver", "tela", "densidade_dpi", "atualizacao_hz", "orientacao", "resolucao_desenho", "termico"],
+      "properties": {
+        "modelo": { "type": ["string", "null"] },
+        "so": { "type": ["string", "null"] },
+        "cpu": { "type": ["string", "null"] },
+        "nucleos": { "type": ["integer", "null"], "minimum": 1 },
+        "ram_gb": { "type": ["number", "null"], "minimum": 0 },
+        "gpu": { "type": ["string", "null"] },
+        "driver": { "type": ["string", "null"] },
+        "tela": { "$ref": "#/$defs/tamanho_ou_null", "description": "Tela inteira em pixels físicos." },
+        "densidade_dpi": { "type": ["number", "null"] },
+        "atualizacao_hz": { "type": ["number", "null"] },
+        "orientacao": { "enum": ["paisagem", "retrato"] },
+        "resolucao_desenho": { "$ref": "#/$defs/tamanho_ou_null", "description": "Pixels efetivamente desenhados (janela ou canvas vezes a escala de resolução)." },
+        "termico": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "required": ["temperatura_inicio_c", "temperatura_fim_c", "estado"],
+          "properties": {
+            "temperatura_inicio_c": { "type": ["number", "null"] },
+            "temperatura_fim_c": { "type": ["number", "null"] },
+            "estado": { "type": ["string", "null"], "description": "Estado térmico informado pelo sistema (Android: nenhum, leve, moderado, severo...)." }
+          }
+        }
+      }
+    },
+
+    "configuracao": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["preset", "personalizado", "efeitos_pedidos", "efeitos_efetivos", "indisponiveis", "escala_resolucao", "vsync", "carga"],
+      "properties": {
+        "preset": { "enum": ["minima", "media", "alta"], "description": "Preset de origem; com `personalizado` true, o operador mexeu depois dele." },
+        "personalizado": { "type": "boolean" },
+        "efeitos_pedidos": { "type": "object", "description": "Chaves do painel.json pedidas pelo operador." },
+        "efeitos_efetivos": { "type": "object", "description": "O que a engine de fato ligou." },
+        "indisponiveis": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Efeito → motivo de a engine não ter." },
+        "escala_resolucao": { "type": "number", "exclusiveMinimum": 0 },
+        "vsync": { "type": "boolean" },
+        "carga": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["globos", "tvs", "placar", "som"],
+          "properties": {
+            "globos": { "type": "integer", "minimum": 1, "maximum": 6 },
+            "tvs": { "type": "boolean", "description": "TVs e CAM 2 com render-to-texture ao vivo." },
+            "placar": { "type": "boolean" },
+            "som": { "type": "boolean" }
+          }
+        }
+      }
+    },
+
+    "carregamento": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["marcas_ms", "pacote_bytes"],
+      "properties": {
+        "marcas_ms": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["engine_pronta", "modelos_carregados", "fisica_pronta", "primeiro_quadro"],
+          "description": "Milissegundos desde o início do processo (nativo) ou da navegação (web).",
+          "properties": {
+            "engine_pronta": { "$ref": "#/$defs/numero_ou_null" },
+            "modelos_carregados": { "$ref": "#/$defs/numero_ou_null" },
+            "fisica_pronta": { "$ref": "#/$defs/numero_ou_null" },
+            "primeiro_quadro": { "$ref": "#/$defs/numero_ou_null" }
+          }
+        },
+        "pacote_bytes": { "type": ["integer", "null"], "minimum": 0, "description": "Tamanho do APK, do executável com seus pacotes, ou do download da página." }
+      }
+    },
+
+    "quadros": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["roteiro_s", "total", "por_camera", "serie_ms"],
+      "properties": {
+        "roteiro_s": { "type": "number", "exclusiveMinimum": 0 },
+        "total": { "$ref": "#/$defs/estatisticas_quadros" },
+        "por_camera": { "type": "object", "additionalProperties": { "$ref": "#/$defs/estatisticas_quadros" } },
+        "serie_ms": { "type": "array", "items": { "type": "number", "minimum": 0 }, "description": "Duração de cada quadro do roteiro, em ordem, com 0,01 ms." }
+      }
+    },
+
+    "fisica": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["passo_hz", "subpassos", "globos", "passos", "subpassos_total", "ms_por_passo", "passos_por_quadro", "calculado_s", "custo_s", "r", "esperas"],
+      "properties": {
+        "passo_hz": { "type": "number", "exclusiveMinimum": 0 },
+        "subpassos": { "type": "integer", "minimum": 1 },
+        "globos": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["semente", "rpm", "digest", "digest_esperado", "numeros"],
+            "properties": {
+              "semente": { "type": "integer" },
+              "rpm": { "type": ["array", "null"], "items": { "type": "number" }, "description": "Rotação usada por fase; null é o padrão do globo (57/27)." },
+              "digest": { "type": ["string", "null"], "pattern": "^[0-9a-f]{16}$" },
+              "digest_esperado": { "type": ["string", "null"], "pattern": "^[0-9a-f]{16}$" },
+              "numeros": { "type": "array", "items": { "type": "integer" } }
+            }
+          }
+        },
+        "passos": { "$ref": "#/$defs/numero_ou_null" },
+        "subpassos_total": { "$ref": "#/$defs/numero_ou_null" },
+        "ms_por_passo": { "$ref": "#/$defs/media_pico" },
+        "passos_por_quadro": { "$ref": "#/$defs/media_pico" },
+        "calculado_s": { "type": "number", "minimum": 0, "description": "Tempo simulado calculado." },
+        "custo_s": { "type": "number", "minimum": 0, "description": "Tempo de CPU gasto calculando." },
+        "r": { "type": "number", "minimum": 0, "description": "custo_s / calculado_s: abaixo de 1 a física acompanha o tempo real." },
+        "esperas": { "type": "integer", "minimum": 0, "description": "Quadros em que a tela esperou a física." }
+      }
+    },
+
+    "ponte": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tipo", "chamadas", "us_medio", "us_pior"],
+      "description": "Custo de pedir o estado à física a cada quadro: FFI nas engines nativas, Worker na web.",
+      "properties": {
+        "tipo": { "enum": ["ffi", "worker", "nenhuma"] },
+        "chamadas": { "type": ["integer", "null"], "minimum": 0 },
+        "us_medio": { "$ref": "#/$defs/numero_ou_null" },
+        "us_pior": { "$ref": "#/$defs/numero_ou_null" }
+      }
+    },
+
+    "render": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cpu_ms", "gpu_ms", "draw_calls", "triangulos"],
+      "properties": {
+        "cpu_ms": { "$ref": "#/$defs/media_pico", "description": "Tempo de CPU por quadro (lógica e envio do desenho)." },
+        "gpu_ms": { "$ref": "#/$defs/media_pico", "description": "Tempo de GPU por quadro." },
+        "draw_calls": { "$ref": "#/$defs/media_pico" },
+        "triangulos": { "$ref": "#/$defs/media_pico" }
+      }
+    },
+
+    "memoria": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pico_processo_mb", "video_mb", "js_heap_mb"],
+      "properties": {
+        "pico_processo_mb": { "$ref": "#/$defs/numero_ou_null" },
+        "video_mb": { "$ref": "#/$defs/numero_ou_null" },
+        "js_heap_mb": { "$ref": "#/$defs/numero_ou_null" }
+      }
+    },
+
+    "ausentes": {
+      "type": "object",
+      "additionalProperties": { "type": "string", "minLength": 3 },
+      "description": "Caminho do campo null → motivo. O validador recusa null sem motivo."
+    },
+
+    "extra": { "type": "object", "description": "Dados próprios da engine, fora da comparação (ex.: caminho escolhido no Babylon)." }
+  },
+
+  "$defs": {
+    "numero_ou_null": { "type": ["number", "null"] },
+    "tamanho_ou_null": {
+      "oneOf": [
+        { "type": "null" },
+        { "type": "array", "items": { "type": "integer", "minimum": 0 }, "minItems": 2, "maxItems": 2 }
+      ]
+    },
+    "media_pico": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["medio", "pico"],
+          "properties": { "medio": { "type": "number" }, "pico": { "type": ["number", "null"] } }
+        }
+      ]
+    },
+    "estatisticas_quadros": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["quadros", "segundos", "fps_medio", "mediana_ms", "fps_1pct_baixo", "fps_01pct_baixo", "pior_quadro_ms", "fps_minimo_5s", "engasgos_16ms", "engasgos_33ms"],
+      "properties": {
+        "quadros": { "type": "integer", "minimum": 0 },
+        "segundos": { "type": "number", "minimum": 0 },
+        "fps_medio": { "type": "number", "minimum": 0 },
+        "mediana_ms": { "type": "number", "minimum": 0 },
+        "fps_1pct_baixo": { "type": "number", "minimum": 0, "description": "1000 / média do 1% de quadros mais longos." },
+        "fps_01pct_baixo": { "type": "number", "minimum": 0, "description": "1000 / média do 0,1% de quadros mais longos." },
+        "pior_quadro_ms": { "type": "number", "minimum": 0 },
+        "fps_minimo_5s": { "type": "number", "minimum": 0, "description": "Menor FPS médio numa janela deslizante de 5 s." },
+        "engasgos_16ms": { "type": "integer", "minimum": 0, "description": "Quadros acima de 16,7 ms." },
+        "engasgos_33ms": { "type": "integer", "minimum": 0, "description": "Quadros acima de 33,3 ms." }
+      }
+    }
+  }
+}

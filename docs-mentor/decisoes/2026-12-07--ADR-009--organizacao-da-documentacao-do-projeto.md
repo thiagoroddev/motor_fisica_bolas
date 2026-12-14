@@ -55,6 +55,11 @@ catálogo de atalhos.
   número da linha.
 - **Desenho anterior ao código:** documento que descreve o desenho, e não o que está implementado,
   traz na primeira linha que é desenho e que o código é a fonte.
+- **Resultados de benchmark** (TASK-SPIKE-012, replanejamento do E11 de 13/12/2026): a pasta
+  `benchmark/` na raiz, versionada, guarda o esquema de toda rodada (`esquema/registro.schema.json`) e
+  as rodadas em `resultados/<engine>/<plataforma>/`, uma por arquivo, com o `indice.json` gerado por
+  `benchmark/registro.mjs` e as rodadas do E2 em `resultados/legado-e2/`. Só entra rodada do botão
+  Medir; teste de laboratório fica fora do git.
 
 ## Consequências
 

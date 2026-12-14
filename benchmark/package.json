@@ -1,0 +1,9 @@
+{
+  "name": "benchmark-sorteio",
+  "private": true,
+  "type": "module",
+  "description": "Registro das rodadas de benchmark das engines: validação contra o esquema e índice gerado.",
+  "dependencies": {
+    "ajv": "8.20.0"
+  }
+}

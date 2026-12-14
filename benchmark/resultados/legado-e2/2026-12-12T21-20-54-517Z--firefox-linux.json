@@ -1,0 +1,134 @@
+{
+ "tarefa": "TASK-SPIKE-004",
+ "pagina": "medir.html",
+ "criada_em": "2026-12-12T21:14:00.759Z",
+ "aparelho": {
+  "userAgent": "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:154.0) Gecko/20100101 Firefox/154.0",
+  "plataforma": "Linux x86_64",
+  "movel": false,
+  "nucleos": 8,
+  "memoria_gb": null,
+  "tela": "2560×1080 @1",
+  "isolamento_cross_origin": true
+ },
+ "wasm_bytes": 399270,
+ "rodadas": [
+  {
+   "rodada": 1,
+   "semente": 1,
+   "tempo_simulado_s": 67.47187499995918,
+   "custo_s": 31.071779999999997,
+   "r": 0.46051454772849865,
+   "r_pior_segundo": 0.8049399999999987,
+   "r_pior_bloco": 0.8203200000000069,
+   "por_fase": [
+    {
+     "estado": 0,
+     "fase": "Carga",
+     "simulado_s": 0.75,
+     "r_medio": 0.5959199999999999,
+     "r_pior_bloco": 0.6629599999999998
+    },
+    {
+     "estado": 1,
+     "fase": "Soltando bolas",
+     "simulado_s": 2,
+     "r_medio": 0.5288399999999999,
+     "r_pior_bloco": 0.7896799999999994
+    },
+    {
+     "estado": 2,
+     "fase": "Mistura",
+     "simulado_s": 27.25,
+     "r_medio": 0.4551222018348627,
+     "r_pior_bloco": 0.8007999999999993
+    },
+    {
+     "estado": 3,
+     "fase": "Esperando alinhar",
+     "simulado_s": 0.25,
+     "r_medio": 0.4533600000000006,
+     "r_pior_bloco": 0.4533600000000006
+    },
+    {
+     "estado": 4,
+     "fase": "Desacelerando",
+     "simulado_s": 8.75,
+     "r_medio": 0.4413622857142858,
+     "r_pior_bloco": 0.48808000000000173
+    },
+    {
+     "estado": 5,
+     "fase": "Capturando",
+     "simulado_s": 13.5,
+     "r_medio": 0.5140607407407403,
+     "r_pior_bloco": 0.5587200000000012
+    },
+    {
+     "estado": 6,
+     "fase": "Voltando à rotação",
+     "simulado_s": 7.5,
+     "r_medio": 0.4914266666666665,
+     "r_pior_bloco": 0.5619199999999982
+    },
+    {
+     "estado": 7,
+     "fase": "Finalizando",
+     "simulado_s": 7.25,
+     "r_medio": 0.352057931034482,
+     "r_pior_bloco": 0.8203200000000069
+    },
+    {
+     "estado": 8,
+     "fase": "Concluído",
+     "simulado_s": 0.25,
+     "r_medio": 0.04751999999998952,
+     "r_pior_bloco": 0.04751999999998952
+    }
+   ],
+   "numeros": [
+    20,
+    7,
+    23,
+    4,
+    14,
+    2
+   ],
+   "digest": "34fd7be2d5a90bd0",
+   "digest_igual_ao_caso_0": true,
+   "quadros_faltaram": 0,
+   "folga_inicial_s": 1,
+   "quadro_de_tela_ms": {
+    "n": 8162,
+    "p50": 8,
+    "p95": 9,
+    "p99": 9,
+    "max": 20
+   },
+   "quadros_de_tela_acima_de_25ms": 0,
+   "tela_valida": true,
+   "vezes_oculta": 0
+  }
+ ],
+ "autoteste": [
+  {
+   "tipo": "autoteste",
+   "indice": 1,
+   "semente": 2,
+   "esperado": "0a9d8f624d56574c",
+   "calculado": "0a9d8f624d56574c",
+   "custoMs": 30764.8,
+   "igual": true
+  },
+  {
+   "tipo": "autoteste",
+   "indice": 8,
+   "semente": 9,
+   "esperado": "e5a118d2ee2d51d5",
+   "calculado": "e5a118d2ee2d51d5",
+   "custoMs": 30931.38,
+   "igual": true
+  }
+ ],
+ "atualizada_em": "2026-12-12T21:16:23.730Z"
+}

@@ -1,7 +1,7 @@
 # TASK-SPIKE-012 · E11 F2a · Godot 4.8 em GDScript no desktop e no Android: cena, painel com presets, Espaço/R, física por GDExtension e microteste
 
 Plano de referencia: docs-mentor/rascunhos/planejamentos/2026-12-13--teste-de-engines-nativas.md
-<!-- mentor:plano:inicio sha256="dfec2960cb0478e98dcc432b891f03835acb30ce8f4f6156fb6a86fa05040231" -->
+<!-- mentor:plano:inicio sha256="2ac6e0f2e86db819eb4d8ae978c632f186f83fe73ae2fd225bff46d4238c216d" -->
 
 # Épico E11 · Teste de engines nativas (SPIKE): Godot, Unity e Unreal no desktop, no Android e na web
 
@@ -406,6 +406,124 @@ clique, como as páginas do E2 abriam pelos links do relatório.
 - o roteiro do produto ganha a linha do E11 (a ferramenta para streamers, se confirmada, passa a E12);
 - a F1 entra no ciclo.
 
+## 12. Replanejamento de 13/12/2026 (aprovado pelo mantenedor)
+
+Durante a F2a, o mantenedor notou que a cena do E11 não tinha recursos que o app Bevy de desktop tem.
+Não foi esquecimento de contexto: o E2 definiu cada candidato como um desenhista fino (carrega a cena e
+desenha os quadros) e o E11 copiou "a mesma cena do E2" sem listar o que o app tem a mais nem perguntar.
+Falha de planejamento, corrigida aqui.
+
+**Decisões:**
+1. **Carga do produto entra na comparação**, copiando o desenho do Bevy (`src/sorteio/`) e mudando só o
+   que cada engine obriga (tipo de nó de interface, câmera desenhando numa textura, player de áudio):
+   - globos de 1 a 6 (`multi_globo.rs`: 1,02 m entre globos, enquadramento por quantidade, sementes
+     S, S + 1009, …);
+   - TVs da mesa e monitor CAM 2 com câmera ao vivo (`placar_tv.rs`: 480×300 e 320×200);
+   - placar de TV com as 6 bolas 2D, os cards por globo e as animações deles;
+   - som: trilha e 3 efeitos, os mesmos `.ogg` de `assets/sorteio/audio/` (`audio_sorteio.rs`).
+
+   Os números do desenho (cores, tamanhos, tempos, pivôs) saem uma vez do Bevy para um arquivo neutro,
+   como o `cena.json`. Cada item é uma chave do painel e vai para o registro. A ABI do núcleo passa a
+   aceitar vários globos (um identificador por globo), porque hoje guarda uma sessão por processo.
+2. **Fica fora do E11** o que é regra de produto: clima e local, coleta da semente, registro e
+   reprodução, painel de atalhos. Vai para o épico novo "App nativo completo", depois da ADR-011.
+3. **Babylon entra como engine do E11**, numa fatia própria, depois da Godot inteira: web como no E2 e
+   **Babylon Native** no Android. O empacotado numa WebView foi descartado por redundância (é a web);
+   se o Native ficar ruim, a prática mostra.
+4. **Resultados num formato único e versionado** (feito na F2a, primeira engine a usar):
+   - `benchmark/esquema/registro.schema.json`, o contrato de toda rodada;
+   - `benchmark/resultados/<engine>/<plataforma>/<data-hora>--<preset>[-personalizado][-gN].json`,
+     validado e salvo na pasta certa pelo servidor de medidas; `indice.json` gerado;
+   - `benchmark/resultados/legado-e2/` com as rodadas do E2 como estão;
+   - campos: identificação, aparelho (com estado térmico no Android), configuração e carga, tempos de
+     carregamento e tamanho do pacote, quadros (médio, mediana, 1% e 0,1% baixos, pior, mínimo em 5 s,
+     engasgos, por câmera, série completa), física (passos, subpassos, ms por passo, passos por quadro,
+     custo, r, digest de cada globo), ponte, CPU e GPU por quadro, draw calls, triângulos e memória.
+     O que a engine não dá fica `null` com o motivo. Nenhum dado pessoal;
+   - a ADR-009 ganha a linha da pasta `benchmark/`.
+5. **Plataformas:** Godot e Unity em desktop, Android e web; Unreal no desktop e no Android (confirmado
+   pelo mantenedor; o Unreal não exporta para a web); Babylon na web e no Android (Native).
+
+**Ordem nova das fatias:**
+
+| Ordem | Fatia | Entrega |
+|---|---|---|
+| 0 | RF do tampo (fora do E11) | tampo da mesa em cinza quase preto no script do Blender; modelo do app e da web regerados |
+| 1 | F2a · TASK-SPIKE-012 | Godot base no desktop e no Android, com o esquema e a pasta `benchmark/` |
+| 2 | F2c · nova | Godot com a carga do produto |
+| 3 | F2b · TASK-SPIKE-016 | Godot na web |
+| 4 | Babylon · nova | web e Babylon Native no Android, com a carga do produto |
+| 5 | F3 · TASK-SPIKE-013 | Unity, já com a carga |
+| 6 | F4 · TASK-SPIKE-014 | Unreal, já com a carga |
+| 7 | F5 · TASK-SPIKE-015 | comparação e ADR-011, lendo o `indice.json` |
+
+**Ideia anotada:** o projeto mostra potencial de virar um software de benchmark de engines (cena
+neutra, painel e presets comuns, física única por ABI C, registro único, microteste de linguagens).
+Fica como ideia em `docs-mentor/rascunhos/ideias/`, sem mudar o escopo do E11.
+
+## 13. Segundo replanejamento de 13/12/2026 (aprovado pelo mantenedor)
+
+O mantenedor comparou a Godot da F2a com o app Bevy lado a lado e decidiu que o E11 deixa de ser
+protótipo: com a ideia do software de teste de engines, cada engine tem de chegar ao nível do app Bevy
+antes de qualquer medida oficial. A F2a tinha posto no painel só chaves de liga e desliga, copiando o
+`painel.js` do E2. Foi escolha da fatia, não limite da Godot (conferido na API da Godot 4.8, abaixo).
+
+**Decisões:**
+1. **Nomes do Bevy em todas as engines.** O rótulo e o tipo de cada ajuste (liga e desliga, escolha,
+   valor com − e +) são os do painel `[G]` do Bevy (`src/sorteio/graficos_ui.rs`). Um dicionário único
+   no `painel.json` v2.
+2. **Tudo o que for ajustável entra no painel**, inclusive a intensidade de cada grupo de luzes e a
+   exposição. A tarefa inicial de cada engine é achar, por tentativa e erro com o mantenedor, o valor
+   padrão de cada ajuste em cada preset. Ajustar luz e exposição substitui mexer na cor dos modelos.
+3. **O painel mostra só o que a engine tem.** Some a linha desligada com o motivo. No Personalizado
+   aparece tudo da engine, inclusive o que só ela tem.
+4. **Os presets usam só o conjunto comum das cinco engines** (Bevy, Godot, Unity, Unreal, Babylon, pela
+   seção 3), para as medidas gravadas agora valerem quando as outras chegarem:
+   - **Mínima:** sem estúdio (Cenário "Só Chão"), neon, IBL, FXAA, ACES, sem pós. É o preset do teste
+     de globos: de 1 a 10, até onde passa de 30 FPS;
+   - **Média:** estúdio, TVs e câmera da mesa, SSAO, MSAA 4×, deband e saturação, sem sombras;
+   - **Alta:** a Média mais sombras dos holofotes, SSR e TAA;
+   - **Personalizado:** tudo o que cada engine tem;
+   - VSync desligado nos três presets (ligado, o FPS para na taxa do monitor);
+   - bloom e luz de área fora dos presets (decisão de 13/12), com ajuste no Personalizado;
+   - o preset guarda a intenção (por exemplo, IBL médio); o valor de cada engine sai da calibração.
+5. **Bevy como engine de referência** no desktop: modo de benchmark no app, com os presets comuns, o
+   Medir, o R e o registro no esquema.
+6. **Até 10 globos em todas as engines**, desenhado primeiro no Bevy; o esquema passa a aceitar 10.
+7. **Paridade com o app Bevy em cada engine:** cenário, tema claro e escuro, câmeras F1 a F4 e livre
+   (orbitar, mover, zoom), TVs e CAM 2, globos, barra e painéis animados com as cores do Bevy, painel
+   de Desempenho com os mesmos campos (FPS, 1% low, mín 5 s, Frame, Física, Contatos), música e
+   efeitos. Clima e local e o painel Info técnica continuam fora do E11.
+8. **O código sai do laboratório** para `benchmark/engines/<engine>/`, versionado, com a linha na
+   ADR-009. Feito na fatia do contrato v2.
+
+**O que a Godot 4.8 tem e o que não tem** (conferido em `godot --dump-extension-api`, 13/12/2026):
+- **Tem, e entra no painel dela:** exposição (`tonemap_exposure`, `exposure_multiplier`, exposição
+  automática), tonemapping (Linear, Reinhard, Filmic, ACES, AgX, com branco e contraste do AgX), glow
+  (intensidade, força, bloom, limiar, mistura, modo), brilho, contraste e saturação
+  (`adjustment_*`), SSAO e SSR com os parâmetros, SSIL, SDFGI, neblina comum e volumétrica com
+  densidade, energia, temperatura, tamanho e desfoque de sombra de cada luz, energia da luz na neblina,
+  sombra de contato por luz, DOF com distâncias, filtro anisotrópico, limiar de LOD, FSR com nitidez,
+  rugosidade e cor de cada material.
+- **Não tem embutido** (nenhuma classe na API; só escrevendo um efeito de compositor): vinheta,
+  desfoque de movimento, aberração cromática e nitidez separada (a `fsr_sharpness` só vale com o FSR).
+  Ficam só no Personalizado do Bevy.
+
+**Fatias e ordem:**
+
+| Ordem | Fatia | Entrega | Tamanho H/IA |
+|---|---|---|---|
+| 0 | F2a · TASK-SPIKE-012 | prova da exportação Android da Godot base, sem medida oficial; Portão 2 | P/M |
+| 1 | Contrato v2 · nova | dicionário de nomes, presets no conjunto comum, exclusivas por engine, painel de Desempenho comum, esquema com até 10 globos e valores numéricos, código movido para `benchmark/engines/` | P/M |
+| 2 | Bevy referência · nova | modo de benchmark no app Bevy: presets comuns, Medir e R, registro, até 10 globos, contraste no painel | M/G |
+| 3 | F2c · TASK-SPIKE-017, parte A | Godot igual ao Bevy no visual e nos controles, com o painel completo e a calibração dos valores padrão | G/G |
+| 4 | F2c, parte B · nova | Godot com a carga: globos de 1 a 10 (ABI com vários globos), TVs e CAM 2, placar animado, som | G/G |
+| — | mantenedor mede | Godot e Bevy no desktop, Godot no Android | — |
+| 5 a 8 | F2b, Babylon, Unity, Unreal, F5 | a mesma paridade em cada uma; cada fatia de engine se divide em paridade e carga | — |
+
+O Bevy vem antes da Godot porque copiar do Bevy pede que ele já tenha o que vai ser copiado: os 10
+globos e a disposição deles se desenham uma vez nele.
+
 <!-- mentor:plano:fim -->
 
 ## Plano da F2a (13/12/2026)
@@ -453,3 +571,70 @@ problema. Se houver troca, ela fica registrada com o erro que a motivou.
 com o servidor de medidas validando e salvando cada rodada no lugar certo (seção 12 do plano do épico). A
 carga do produto (globos, TVs e CAM 2, placar, som) fica para a F2c. O mantenedor testa uma plataforma
 por vez: primeiro o Linux, depois o Android.
+
+**Decisões do mantenedor ao retomar (13/12/2026):**
+- **Sem bloom e sem luzes de área em todos os presets** (`painel.json`, vale para todas as engines). O bloom
+  "só atrapalha em todas". Na Godot, as luzes de área (AreaLight3D) clareavam o tampo quase preto da
+  TASK-RF-058 e apagavam a calha de acrílico: reduzir a força até 12% ou tirar o reflexo especular não bastou.
+  Desligar só na Godot deixaria a comparação injusta, então saem de todas.
+- **Rodada só pelo botão Medir:** nada grava sozinho. Teste do caminho usa `BENCHMARK_RESULTADOS` apontando
+  para fora do git.
+- **Validador:** a biblioteca `ajv` 8.20.0 (download autorizado), em `benchmark/package.json`; a `ajv-formats`
+  ficou de fora, e a data do início é conferida por um padrão de texto no esquema.
+- **Legado do E2:** as 112 rodadas foram copiadas como estão, trocando só o IP da rede de casa por
+  `rede-local` no campo `url` (54 ocorrências); as originais seguem fora do git.
+
+## Segundo replanejamento e Android (13/12/2026)
+
+- O mantenedor aprovou o segundo replanejamento do E11 (seção 13 do rascunho): nomes do Bevy, tudo
+  ajustável, painel só com o que a engine tem, presets no conjunto comum, Bevy como referência, até 10
+  globos. Fatias novas: TASK-SPIKE-019 (contrato v2), TASK-SPIKE-020 (Bevy referência) e
+  TASK-SPIKE-021 (F2c parte B); a TASK-SPIKE-017 virou a parte A. Esta fatia fecha com a prova da
+  exportação Android, sem medida oficial.
+- Android: a extensão `fisica_godot` compila para `aarch64-linux-android` com o NDK r30 (API 26). O JDK
+  17 já está na máquina (o da Unity 6.7). A exportação da Godot 4.8 pede o `build-tools` 36.1.0 (há só
+  o 36.0.0) e o caminho do Java nas configurações do editor. Preset Android e chave de depuração local
+  prontos.
+- APK gerado (13/12/2026), com autorização do mantenedor para baixar o `build-tools` 36.1.0 (150 MB
+  instalados) e pôr o JDK da Unity nas configurações da Godot. A plataforma `android-36` e as
+  `cmdline-tools` foram copiadas do SDK da Unity, sem download. `node godot/preparar.mjs --android
+  --exportar` refaz tudo em 17 s: o Linux (72,3 MiB) e o APK de depuração arm64 (38,0 MiB, com a
+  `libfisica_godot.so`, permissão de internet e o `servidor.txt`). Aviso sem efeito: o projeto não tem
+  ícone, e o APK usa o da Godot.
+- Primeiro teste no M35 (13/12/2026): abriu e rodou a 20 FPS na Mínima. O Medir foi recusado pelo
+  servidor: `aparelho.ram_gb é null sem motivo em "ausentes"`. No Android a Godot 4.8 devolve -1 em
+  `OS.get_memory_info()`; a medida passou a ler o `MemTotal` do `/proc/meminfo` e, sem ele, grava o
+  motivo. O servidor agora guarda a rodada recusada com os erros em `codigo/saida/recusadas/`, fora dos
+  resultados, para o diagnóstico não depender do terminal.
+
+## Desfecho e Validação Real
+
+**Comportamento observado:**
+- **Desktop (Linux, Forward+):** a Godot exportada abre, desenha o globo, o estúdio e as 60 bolas com o
+  shader portado, e a física vem do núcleo pela GDExtension. O mantenedor conferiu a imagem contra o Bevy
+  e aprovou o tampo escuro com as luzes de área desligadas. Rodada de conferência na Média: 119 FPS, digest
+  da referência.
+- **Android (M35, Mobile, Mínima):** o APK instalou pelo `nativo.html`, abriu, mediu e gravou
+  `benchmark/resultados/godot/android/2026-12-14T02-35-46Z--minima.json`: 23,1 FPS, 1% baixo 17,8, GPU
+  31,6 ms contra 1,3 ms de CPU de desenho, física com r 0,437 e sem esperas, ponte de 34 µs. O digest
+  `34fd7be2d5a90bd0` saiu igual ao da referência: o determinismo vale no ARM.
+- **Microteste:** somas iguais bit a bit; C++ 0,98×, C# 1,57× e GDScript 112,5× o Rust.
+- **Formato único:** o servidor recusou duas rodadas fora do esquema (o teste e a RAM do Android) e gravou
+  a válida no lugar certo, com o índice atualizado.
+
+**Armadilhas de ambiente:**
+- A Godot 4.8 exige versões exatas do SDK Android (`build-tools` 36.1.0, `android-36`,
+  `cmdline-tools/latest`) e o caminho do Java nas configurações do editor; o `JAVA_HOME` não basta.
+- O caminho de saída do `--export-debug` é relativo ao projeto, não à pasta de onde se chama.
+- Os presets de exportação guardam a chave fora do `export_presets.cfg`; a do laboratório entra pelas
+  variáveis `GODOT_ANDROID_KEYSTORE_DEBUG_*`.
+- No Android, a Godot devolve -1 na RAM e não leu `/proc` nem `/sys` (memória do processo e temperatura).
+  Fica para o contrato v2 (TASK-SPIKE-019).
+- O indexador de arquivos do GNOME saturou o disco durante a sessão e travou a máquina com a compilação;
+  é do sistema, não do projeto.
+
+**Critérios de aceite:** os oito atendidos, com duas ressalvas registradas. O painel com chaves
+indisponíveis à mostra foi entregue como planejado, mas o segundo replanejamento o substitui. O registro
+vai para `benchmark/resultados/`, e não para `saida/medidas/`, desde o primeiro replanejamento.
+
+**Relatório:** `docs-mentor/rascunhos/analises/relatorios/2026-12-13--e11-f2a-godot-base.md`.
