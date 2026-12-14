@@ -1,0 +1,134 @@
+<!doctype html>
+<!-- Laboratório do E11 (TASK-SPIKE-011): um link para cada engine, plataforma e preset.
+     Servida pelo servir.mjs; o celular abre pelo IP da rede local. Mobile first: uma coluna no celular,
+     a grade cresce no desktop. -->
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>E11 · engines nativas</title>
+  <style>
+    :root { color-scheme: dark; --fundo: #0e1116; --cartao: #171b22; --linha: #2a303b; --texto: #e6e8eb;
+            --fraco: #8b93a1; --acento: #4fb3ff; --ok: #4ccf8a; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+           max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+           font: 16px/1.45 system-ui, sans-serif; background: var(--fundo); color: var(--texto); }
+    h1 { font-size: 1.35rem; margin: 0 0 4px; }
+    h2 { font-size: 1.1rem; margin: 0 0 2px; }
+    p.sub, .fraco { color: var(--fraco); margin: 0 0 16px; font-size: .9rem; }
+    .grade { display: grid; gap: 12px; grid-template-columns: 1fr; }
+    @media (min-width: 900px) { .grade { grid-template-columns: repeat(3, 1fr); } }
+    .cartao { min-width: 0; background: var(--cartao); border: 1px solid var(--linha); border-radius: 12px; padding: 14px; }
+    .plataforma { border-top: 1px solid var(--linha); padding-top: 10px; margin-top: 10px; }
+    .plataforma b { display: block; margin-bottom: 6px; }
+    .botoes { display: flex; flex-wrap: wrap; gap: 8px; }
+    a.botao, button { min-height: 48px; min-width: 48px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--linha);
+           background: #1f2530; color: var(--texto); font: inherit; text-decoration: none;
+           display: inline-flex; align-items: center; cursor: pointer; }
+    a.botao:hover, button:hover { border-color: var(--acento); }
+    code { display: block; background: #0b0d11; border: 1px solid var(--linha); border-radius: 8px; padding: 8px 10px;
+           font-size: .85rem; overflow-x: auto; white-space: nowrap; margin: 6px 0; }
+    .linha-cmd { display: flex; gap: 8px; align-items: center; }
+    .linha-cmd code { flex: 1; margin: 0; min-width: 0; }
+    .linha-cmd button { flex: none; }
+    .pendente { color: var(--fraco); font-size: .9rem; }
+    .ok { color: var(--ok); }
+    table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+    td, th { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--linha); vertical-align: top; }
+    section { margin-top: 20px; }
+  </style>
+</head>
+<body>
+  <h1>E11 · engines nativas</h1>
+  <p class="sub">Godot, Unity e Unreal com a mesma cena, a mesma física e os mesmos presets. Na engine: <b>Espaço</b> mede,
+    <b>R</b> reinicia, <b>G</b> gráficos, <b>F</b> desempenho, <b>1 2 3</b> presets, <b>C</b> câmera (no celular, botões na tela).</p>
+
+  <div class="grade" id="engines"><p class="fraco">carregando…</p></div>
+
+  <section class="cartao">
+    <h2>Presets</h2>
+    <p class="fraco">Do <code style="display:inline;padding:1px 4px">benchmark/contrato/painel.json</code> (v2): só o que as cinco engines têm.
+      "padrão" é o valor calibrado de cada engine. Mexer numa configuração depois do preset deixa o painel em
+      <b>Personalizado</b>; o registro guarda as configurações efetivas.</p>
+    <table id="presets"></table>
+  </section>
+
+  <section class="cartao">
+    <h2>Medidas gravadas</h2>
+    <p class="fraco">Em <code style="display:inline;padding:1px 4px">benchmark/resultados/&lt;engine&gt;/&lt;plataforma&gt;/</code>, uma rodada por arquivo (só as do botão Medir).</p>
+    <div id="medidas" class="fraco">carregando…</div>
+  </section>
+
+  <script type="module">
+    const [{ engines }, painel, disponivel, medidas] = await Promise.all(
+      ['engines.json', 'painel.json', 'disponivel.json', 'medidas.json'].map((u) => fetch(u).then((r) => r.json())),
+    );
+    const presets = Object.entries(painel.presets);
+    const el = (tag, attrs = {}, ...filhos) => {
+      const e = Object.assign(document.createElement(tag), attrs);
+      e.append(...filhos);
+      return e;
+    };
+    const pendente = (fatia) => el('div', { className: 'pendente' }, `ainda não exportado (${fatia})`);
+
+    const grade = document.getElementById('engines');
+    grade.replaceChildren();
+    for (const e of engines) {
+      const tem = disponivel[e.id] ?? {};
+      const cartao = el('div', { className: 'cartao' }, el('h2', {}, e.nome), el('p', { className: 'fraco' }, `${e.linguagem} · ${e.fatia}`));
+
+      // Android: o APK baixa no próprio celular (instalar de fora da loja pede permissão no aparelho).
+      const android = el('div', { className: 'plataforma' }, el('b', {}, 'Android'));
+      android.append(tem.android
+        ? el('div', { className: 'botoes' }, el('a', { className: 'botao', href: e.android.replace(/^servidor\/web\//, '') }, 'Baixar o APK'))
+        : pendente(e.fatia));
+      if (tem.android) android.append(el('p', { className: 'fraco' }, `Abre na ${painel.presets[painel.preset_inicial.android].rotulo}; troque no painel.`));
+
+      // Web: um link por preset.
+      const web = el('div', { className: 'plataforma' }, el('b', {}, 'Web'));
+      if (!e.web) web.append(el('div', { className: 'pendente' }, 'sem web (Portão 1 do E11)'));
+      else if (!tem.web) web.append(pendente(e.fatia));
+      else web.append(el('div', { className: 'botoes' }, ...presets.map(([id, p]) =>
+        el('a', { className: 'botao', href: `${e.web.replace(/^servidor\/web\//, '')}?preset=${id}` }, p.rotulo))));
+
+      // Desktop: o comando de cada preset (o navegador não abre programa) e os atalhos do atalhos.mjs.
+      const desk = el('div', { className: 'plataforma' }, el('b', {}, 'Desktop (Linux)'));
+      if (!tem.desktop) desk.append(pendente(e.fatia));
+      else {
+        for (const [id, p] of presets) {
+          const cmd = `benchmark/${e.desktop} --preset=${id}`;
+          const copiar = el('button', { title: 'copiar' }, p.rotulo);
+          copiar.onclick = () => navigator.clipboard?.writeText(cmd).then(() => { copiar.textContent = 'copiado'; });
+          desk.append(el('div', { className: 'linha-cmd' }, el('code', {}, cmd), copiar));
+        }
+        desk.append(el('p', { className: 'fraco' }, `Atalhos de um clique: benchmark/atalhos/e11-${e.id}-<preset>.desktop`));
+      }
+      cartao.append(android, web, desk);
+      grade.append(cartao);
+    }
+
+    const tabela = document.getElementById('presets');
+    tabela.append(el('tr', {}, el('th', {}, 'Preset'), el('th', {}, 'Liga'), el('th', {}, 'Escolhas e valores')));
+    const config = Object.fromEntries(painel.configuracoes.map((c) => [c.id, c]));
+    for (const [, p] of presets) {
+      const v = Object.entries(p.valores);
+      const ligadas = v.filter(([k, x]) => config[k].tipo === 'liga' && x === true).map(([k]) => config[k].rotulo);
+      const outras = v.filter(([k]) => config[k].tipo !== 'liga')
+        .map(([k, x]) => `${config[k].rotulo}: ${x === 'padrao' ? 'padrão' : (config[k].opcoes?.[x] ?? x)}`);
+      tabela.append(el('tr', {},
+        el('td', {}, el('b', {}, p.rotulo), el('div', { className: 'fraco' }, p.descricao)),
+        el('td', {}, ligadas.join(', ')),
+        el('td', {}, outras.join(' · '))));
+    }
+
+    const lista = document.getElementById('medidas');
+    const novas = medidas.rodadas.filter((r) => !r.legado);
+    const linha = (r) => `${r.engine} · ${r.plataforma} · ${r.preset}${r.personalizado ? ' (personalizado)' : ''} · ${r.fps_medio} FPS · digest ${r.digest_ok ? 'ok' : 'DIFERENTE'} · ${r.arquivo}`;
+    lista.replaceChildren(novas.length
+      ? el('div', {}, `${novas.length} rodada(s) do E11 (mais ${medidas.rodadas.length - novas.length} do E2 no legado). Últimas:`,
+        el('ul', {}, ...novas.slice(0, 20).map((r) => el('li', {}, linha(r)))))
+      : `nenhuma do E11 ainda (${medidas.rodadas.length} do E2 no legado)`);
+  </script>
+</body>
+</html>

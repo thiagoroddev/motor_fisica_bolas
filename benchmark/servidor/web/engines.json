@@ -1,0 +1,32 @@
+{
+  "_leia": "Onde cada engine deixa o que exporta (relativo a benchmark/). Lido pelo nativo.html, pelo servir.mjs e pelo atalhos.mjs. A fatia de cada engine exporta nesses caminhos.",
+  "engines": [
+    {
+      "id": "godot",
+      "nome": "Godot 4.8",
+      "linguagem": "GDScript",
+      "fatia": "TASK-SPIKE-012",
+      "desktop": "engines/godot/exportado/linux/e11-godot.x86_64",
+      "android": "servidor/web/apk/e11-godot.apk",
+      "web": "servidor/web/godot/index.html"
+    },
+    {
+      "id": "unity",
+      "nome": "Unity 6.7 (URP)",
+      "linguagem": "C#",
+      "fatia": "TASK-SPIKE-013",
+      "desktop": "engines/unity/exportado/linux/e11-unity.x86_64",
+      "android": "servidor/web/apk/e11-unity.apk",
+      "web": "servidor/web/unity/index.html"
+    },
+    {
+      "id": "unreal",
+      "nome": "Unreal 5",
+      "linguagem": "C++",
+      "fatia": "TASK-SPIKE-014",
+      "desktop": "engines/unreal/exportado/linux/e11-unreal.sh",
+      "android": "servidor/web/apk/e11-unreal.apk",
+      "web": null
+    }
+  ]
+}

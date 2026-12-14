@@ -29,3 +29,20 @@ assets/data/biomecanica_arsenal.json
 # Backup local e configuracao pessoal do Obsidian (TASK-DOC-007)
 docs/arquivo-extenso-backup-nao-leia.md
 docs/.obsidian/
+
+# Benchmark de engines (TASK-SPIKE-019): gerados pelos scripts de cada engine, refeitos a cada preparo.
+# O contrato, o esquema, as fontes e os resultados ficam no git; isto não.
+benchmark/engines/godot/projeto/.godot/
+benchmark/engines/godot/projeto/bin/
+benchmark/engines/godot/projeto/cena/
+benchmark/engines/godot/projeto/painel.json
+benchmark/engines/godot/projeto/servidor.txt
+benchmark/engines/godot/exportado/
+benchmark/engines/godot/chave/
+benchmark/servidor/web/apk/
+benchmark/servidor/saida/
+benchmark/atalhos/*.desktop
+benchmark/microteste/csharp/bin/
+benchmark/microteste/csharp/obj/
+benchmark/microteste/entrada.f64
+benchmark/microteste/saida/

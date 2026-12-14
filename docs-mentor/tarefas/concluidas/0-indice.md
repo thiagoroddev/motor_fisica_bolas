@@ -8,6 +8,7 @@ As 100 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
+| 14/12/26 01:17 | [`TASK-SPIKE-019`](./2026-12-14--01h17--TASK-SPIKE-019--estudo-humano.md) | SPIKE | E11 contrato v2: nomes do Bevy em todas as engines, presets no conjunto comum, exclusivas por engine, painel de Desempenho comum, esquema com até 10 globos e o código movido para benchmark/engines/ | 9/11 de TASK-SPIKE-010 | concluida | nao_requer |
 | 13/12/26 23:49 | [`TASK-SPIKE-012`](./2026-12-13--23h49--TASK-SPIKE-012--estudo-humano.md) | SPIKE | E11 F2a · Godot 4.8 em GDScript no desktop e no Android: cena, painel com presets, Espaço/R, física por GDExtension e microteste | 2/11 de TASK-SPIKE-010 | concluida | aprovado |
 | 13/12/26 20:55 | [`TASK-RF-058`](./2026-12-13--20h55--TASK-RF-058--estudo-humano.md) | RF | Tampo da mesa do globo em cinza quase preto, para a calha de acrílico aparecer nas câmeras ampla e frontal | - | concluida | aprovado |
 | 13/12/26 17:08 | [`TASK-SPIKE-011`](./2026-12-13--17h08--TASK-SPIKE-011--estudo-humano.md) | SPIKE | E11 F1 · Base nativa: nucleo_nativo por ABI C (Linux e Android), microteste em Rust, C++ e C#, painel.json e nativo.html | 1/11 de TASK-SPIKE-010 | concluida | aprovado |
@@ -107,4 +108,3 @@ As 100 mais recentes, da mais nova para a mais antiga.
 | 21/10/26 17:37 | [`TASK-DOC-004`](./2026-10-21--17h37--TASK-DOC-004--estudo-humano.md) | DOC | Criar habilidade para pesquisa técnica iterativa do jogo | - | concluida | dispensado |
 | 21/10/26 14:22 | [`TASK-DOC-003`](./2026-10-21--14h22--TASK-DOC-003--estudo-humano.md) | DOC | Pesquisar as interações físicas de tênis de mesa, tênis de campo, beisebol e basquete | - | concluida | dispensado |
 | 21/10/26 13:35 | `TASK-DOC-002` | DOC | Pesquisar o modo de tênis: jogador, raquete, encordoamento e rede | - | absorvida por TASK-DOC-003 | nao_requer |
-| 21/10/26 11:04 | `TASK-DOC-001` | DOC | Organizar as pesquisas de física por modo de jogo | - | cancelada: Criada indevidamente para o trabalho de reorganização; a autorização aprovada prevê os documentos e a tarefa futura de tênis, sem tarefa formal adicional para esta execução. | nao_requer |

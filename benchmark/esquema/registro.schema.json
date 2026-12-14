@@ -62,8 +62,8 @@
       "properties": {
         "preset": { "enum": ["minima", "media", "alta"], "description": "Preset de origem; com `personalizado` true, o operador mexeu depois dele." },
         "personalizado": { "type": "boolean" },
-        "efeitos_pedidos": { "type": "object", "description": "Chaves do painel.json pedidas pelo operador." },
-        "efeitos_efetivos": { "type": "object", "description": "O que a engine de fato ligou." },
+        "efeitos_pedidos": { "type": "object", "additionalProperties": { "anyOf": [{ "type": "boolean" }, { "type": "number" }, { "type": "string" }] }, "description": "Configurações do painel.json (v2: id → valor) pedidas pelo operador." },
+        "efeitos_efetivos": { "type": "object", "additionalProperties": { "anyOf": [{ "type": "boolean" }, { "type": "number" }, { "type": "string" }] }, "description": "O que a engine de fato aplicou (id → valor)." },
         "indisponiveis": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Efeito → motivo de a engine não ter." },
         "escala_resolucao": { "type": "number", "exclusiveMinimum": 0 },
         "vsync": { "type": "boolean" },
@@ -72,7 +72,7 @@
           "additionalProperties": false,
           "required": ["globos", "tvs", "placar", "som"],
           "properties": {
-            "globos": { "type": "integer", "minimum": 1, "maximum": 6 },
+            "globos": { "type": "integer", "minimum": 1, "maximum": 10, "description": "Até 10 desde o contrato v2 (TASK-SPIKE-019): o teste de globos da Mínima." },
             "tvs": { "type": "boolean", "description": "TVs e CAM 2 com render-to-texture ao vivo." },
             "placar": { "type": "boolean" },
             "som": { "type": "boolean" }

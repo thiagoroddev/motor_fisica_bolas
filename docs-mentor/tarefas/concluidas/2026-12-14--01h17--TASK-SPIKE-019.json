@@ -1,0 +1,389 @@
+{
+  "id": "TASK-SPIKE-019",
+  "revisao_incremental_requerida": false,
+  "tipo": "SPIKE",
+  "titulo": "E11 contrato v2: nomes do Bevy em todas as engines, presets no conjunto comum, exclusivas por engine, painel de Desempenho comum, esquema com até 10 globos e o código movido para benchmark/engines/",
+  "fatia_de": "TASK-SPIKE-010",
+  "estado": "concluida",
+  "cerimonia": "Strict",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "M"
+  },
+  "depende_de": [
+    "TASK-SPIKE-012"
+  ],
+  "ordem_motivo": "O contrato v2 reescreve o painel.json e o esquema que a F2a cria e move o projeto Godot dela.",
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "13/12/26 22:51",
+  "iniciada_em": "14/12/26 00:06",
+  "commit_base": "cd6db654406f6ec40ae425e226225cc2a681ce27",
+  "concluida_em": "14/12/26 01:17",
+  "plano": {
+    "muda": [
+      ".mentor-saidas/spikes/e11-engines-nativas/codigo/ - sai do laboratório: as fontes vão para benchmark/ com git mv",
+      "benchmark/contrato/painel.json - painel v2: dicionário com os nomes do Bevy, tipo (liga, escolha, valor com faixa e passo), grupo e o que cada engine tem; presets no conjunto comum; calibração por engine; painel de Desempenho comum; 1 a 10 globos",
+      "benchmark/esquema/registro.schema.json - até 10 globos e configurações com valor numérico (só alarga: a versão 1 continua)",
+      "benchmark/registro.mjs - sem mudança de regra; caminhos conferidos",
+      "benchmark/registro.test.mjs - teste de contrato: rodadas gravadas e de 10 globos válidas, 11 recusada; presets só com o que as cinco engines têm",
+      "benchmark/servidor/ - servir.mjs, web/nativo.html e web/engines.json movidos, caminhos relativos a benchmark/; a tabela de presets lê o v2",
+      "benchmark/nucleo_nativo/ - movido; membro do workspace do Cargo (sem [workspace], perfil e Cargo.lock próprios; doctest = false)",
+      "benchmark/microteste/ - movido; saída em microteste/saida/; o crate rust fica no exclude",
+      "benchmark/engines/godot/ - preparar.mjs, extensao/, projeto/ e glifos_sdf.png.import movidos; a Godot lê o painel v2 com o que já faz; medida.gd lê RAM, pico do processo, temperatura e taxa da tela pelo JavaClassWrapper no Android; --medir e --servidor de diagnóstico",
+      "benchmark/atalhos/ - atalhos.mjs movido, caminhos novos; os .desktop gerados ficam fora do git",
+      "benchmark/construir.mjs - raiz nova e perfil de release por --config",
+      "benchmark/OBSERVACOES.md - caminhos novos do microteste",
+      "benchmark/resultados/ - rodadas do Android gravadas pelo mantenedor no botão Medir durante a tarefa e o indice.json regerado",
+      "Cargo.toml - benchmark/nucleo_nativo nos membros; extensão da Godot e microteste em rust no exclude",
+      "Cargo.lock - o nucleo_nativo passa a usar o lock da raiz",
+      ".gitignore - gerados do benchmark (bin, cena, .godot, exportados, chave, servidor.txt, APKs, saídas, atalhos)",
+      "README.md - benchmark/ no diagrama das pastas da documentação",
+      "docs-mentor/decisoes/2026-12-07--ADR-009--organizacao-da-documentacao-do-projeto.md - benchmark/ com contrato, servidor, núcleo, microteste e engines"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Os gates declarados passam com o nucleo_nativo no workspace.",
+        "teste": "node mentor.mjs task gates TASK-SPIKE-019"
+      },
+      {
+        "texto": "As rodadas já gravadas continuam válidas no esquema alargado, e uma rodada com 10 globos e efeito numérico também passa.",
+        "teste": "node benchmark/registro.mjs validar"
+      },
+      {
+        "texto": "A Godot abre no desktop com o painel nascido do painel.json v2, mostra só o que tem e mede.",
+        "teste": "execução da Godot pelo caminho novo e validação manual do mantenedor"
+      },
+      {
+        "texto": "O preparar.mjs refaz a extensão e o APK pelos caminhos novos.",
+        "teste": "node benchmark/engines/godot/preparar.mjs --android --exportar"
+      },
+      {
+        "texto": "O histórico das fontes movidas é preservado e não sobra fonte do E11 no laboratório.",
+        "teste": "git log --follow e git ls-files .mentor-saidas/spikes/e11-engines-nativas"
+      }
+    ],
+    "pedido_original": "Então vc vai padronizar em todas os nomes que fazem a mesma coisa, o godot precisa ter os mesmo nomes e configs que o bevy, não precisa mostrar nomes de coisas que tem em um e não tem no outro, mostra só o que tem. Tudo que for ajustável é pra colocar lá. Pode planejar os ajustes e épicos necessários e a ordem deles.",
+    "solucao_sugerida": null,
+    "alternativas_profissionais": [],
+    "saida_do_laboratorio": {
+      "tipo": "importavel",
+      "artefato": "benchmark/contrato/painel.json e benchmark/esquema/registro.schema.json, lidos por todas as engines",
+      "teste_de_contrato": "benchmark/registro.test.mjs > validar (rodadas existentes e rodada de 10 globos)"
+    },
+    "problema_canonico": "benchmarking comparativo de engines com configuração normalizada (feature parity matrix)",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar.",
+      "o_que_preocupa": "Mover o código muda muitos caminhos relativos de uma vez; cada script é testado no caminho novo.",
+      "o_que_existe_pronto_80_porcento": "Nenhuma conhecida para o contrato entre engines; o esquema usa JSON Schema com ajv."
+    },
+    "reguas_de_medicao": {
+      "piso": "o painel v1 só de liga e desliga",
+      "teto": "todas as configurações de cada engine com valor, na mesma nomenclatura",
+      "padrao": "tabelas de paridade de recursos e presets de qualidade comuns em ferramentas de benchmark"
+    },
+    "impacto": "benchmark/ (contrato, esquema, servidor, núcleo nativo, microteste, engines/godot), Cargo.toml do workspace, .gitignore, ADR-009. O app Bevy e o nucleo_bolas não mudam.",
+    "riscos": [
+      "Caminhos relativos quebrados no servidor, no engines.json, nos atalhos e no preparar.mjs",
+      "A Godot reimporta o projeto na pasta nova",
+      "O JavaClassWrapper pode não alcançar o serviço do Android: fica null com motivo",
+      "O nucleo_nativo pode falhar no clippy com -D warnings ao entrar no workspace"
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram o contrato comum; proponho também mover o código para benchmark/ e adaptar a Godot ao v2, porque sem isso a Godot quebra até a TASK-SPIKE-017. Por isso M/M e não P/M.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "harness",
+      "porque_nao_automatizado": "o painel da Godot e o APK só o mantenedor confere na tela e no celular",
+      "roteiro": "gates; validar do registro; Godot desktop pelo caminho novo; preparar.mjs --android --exportar; uma rodada no desktop",
+      "artefato": "benchmark/engines/godot/preparar.mjs",
+      "casos": null
+    },
+    "composicao": {
+      "o_que_esta_fatia_entrega": "O contrato v2 do painel (nomes do Bevy, quem tem o quê, presets no conjunto comum, calibração por engine, Desempenho comum, até 10 globos), o esquema alargado e o código do E11 em benchmark/, com o núcleo nativo nos gates. É a base que a TASK-SPIKE-020 (Bevy referência) e as fatias de cada engine (017, 021, 016, 018, 013, 014) implementam.",
+      "a_direcao_se_mantem": true,
+      "porque": "A ordem do segundo replanejamento (13/12/2026) continua: contrato, Bevy referência, Godot parte A e B, medida. A descoberta da orientação do celular muda a investigação da 017, não a ordem; a direção da interface (maior no celular, mesma proporção da tela) entra nas fatias de paridade."
+    },
+    "decisoes_aplicaveis": {
+      "motivo_ausencia": null,
+      "itens": [
+        {
+          "adr": "ADR-008",
+          "aplicacao": "a física continua única, no núcleo Rust por ABI C; o nucleo_nativo entra nos gates de determinismo e testes",
+          "excecoes": null
+        },
+        {
+          "adr": "ADR-009",
+          "aplicacao": "benchmark/ ganha as pastas de contrato, servidor, núcleo, microteste e engines, registradas na ADR",
+          "excecoes": null
+        },
+        {
+          "adr": "ADR-007",
+          "aplicacao": "os builds do laboratório seguem no target/lab-nativo",
+          "excecoes": null
+        }
+      ]
+    },
+    "reuso": {
+      "existentes": [
+        "painel.json v1 e o painel do Bevy (src/sorteio/graficos_ui.rs) como fonte dos nomes e valores",
+        "registro.mjs e o esquema da F2a",
+        "preparar.mjs, servir.mjs e o projeto Godot da F2a"
+      ],
+      "novos": [
+        {
+          "artefato": "benchmark/contrato/",
+          "local": "benchmark/contrato/painel.json",
+          "motivo": "o contrato v2 que todas as engines leem"
+        }
+      ],
+      "motivo_sem_reuso": null
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "fatia de épico",
+          "origem": ".mentor/skills"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "contratos-de-api",
+          "motivo": "contrato entre engines e esquema",
+          "origem": ".mentor/skills"
+        },
+        {
+          "nome": "port-oop-to-bevy-ecs",
+          "motivo": "leitura do painel do Bevy como fonte",
+          "origem": "docs-mentor/skills"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "complexidade": "moderada",
+        "dimensao_dominante": "acoplamento",
+        "justificativa": "muitos caminhos mudam juntos",
+        "perfil_modelo": "geral",
+        "effort": "medio"
+      },
+      "execucao": {
+        "complexidade": "moderada",
+        "dimensao_dominante": "acoplamento",
+        "justificativa": "mudança de pasta com scripts, servidor, projeto Godot e workspace",
+        "perfil_modelo": "geral",
+        "effort": "medio"
+      }
+    }
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check --workspace && cargo check -p nucleo_bolas --target wasm32-unknown-unknown",
+      "codigo_saida": 0,
+      "saida": "Checking nucleo_nativo v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/benchmark/nucleo_nativo)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.37s\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.09s",
+      "executado_em": "14/12/26 00:28",
+      "commit_execucao": "cd6db654406f6ec40ae425e226225cc2a681ce27",
+      "arvore_hash": "e87c8882c5db50660ce8f9b87f0b8802b66cf6ec",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-019-tipos-1797218901152.log",
+      "chave_cache": "b9921360ad7e0e65f606b3ca35414bf4f0d223e6d0f48497de42be15e42bc0d2",
+      "digest_insumos": "e87c8882c5db50660ce8f9b87f0b8802b66cf6ec",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy --workspace -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking nucleo_nativo v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/benchmark/nucleo_nativo)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.28s",
+      "executado_em": "14/12/26 00:28",
+      "commit_execucao": "cd6db654406f6ec40ae425e226225cc2a681ce27",
+      "arvore_hash": "e87c8882c5db50660ce8f9b87f0b8802b66cf6ec",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-019-lint-1797218902878.log",
+      "chave_cache": "9c2f9f04426cebdfad1433193936e6295e4c52e2744055ab2ee7819a5fa9aafe",
+      "digest_insumos": "e87c8882c5db50660ce8f9b87f0b8802b66cf6ec",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test --workspace",
+      "codigo_saida": 0,
+      "saida": "running 117 tests\ntest ambiente::tests::fatores_cor_e_atrito_respeitam_limites_seguros ... ok\ntest ambiente::tests::gravidade_e_ar_umido_conferem_com_referencias_geodesicas ... ok\n... [299 linhas omitidas] ...\n     Running unittests src/lib.rs (target/debug/deps/nucleo_bolas-8de034932783a422)\n     Running unittests src/lib.rs (target/debug/deps/nucleo_nativo-9653563dc5af7d5a)\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-1eb611a2da93fa47)",
+      "executado_em": "14/12/26 00:29",
+      "commit_execucao": "cd6db654406f6ec40ae425e226225cc2a681ce27",
+      "arvore_hash": "18cf5a731459c54ed5c258be302a17ffa9ba6472",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": "Insumos modificados durante a execucao: cache desabilitado",
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-019-testes-1797218961719.log",
+      "chave_cache": null,
+      "digest_insumos": "18cf5a731459c54ed5c258be302a17ffa9ba6472",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build --workspace",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.25s",
+      "executado_em": "14/12/26 00:29",
+      "commit_execucao": "cd6db654406f6ec40ae425e226225cc2a681ce27",
+      "arvore_hash": "18cf5a731459c54ed5c258be302a17ffa9ba6472",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-019-build-1797218963384.log",
+      "chave_cache": "17c5e6c1fa268eab2c358c10986624854006d475e6dcb0d20e9c5780ed946965",
+      "digest_insumos": "18cf5a731459c54ed5c258be302a17ffa9ba6472",
+      "vermelho_dispensado": null
+    },
+    "determinismo": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "node ferramentas/determinismo/comparar_alvos.mjs",
+      "codigo_saida": 0,
+      "saida": "determinismo: digests no nativo...\ndeterminismo: compilando para wasm32-unknown-unknown...\ndeterminismo: 10 sorteios no wasm32, 6 por vez (cerca de 30 s cada)...\n... [11 linhas omitidas] ...\n9     Manaus      10       89991b8b6dcff6c6  89991b8b6dcff6c6  89991b8b6dcff6c6  ok\n\ndeterminismo: 10 casos iguais na referência, no nativo e no wasm32 [93 s]",
+      "executado_em": "14/12/26 00:30",
+      "commit_execucao": "cd6db654406f6ec40ae425e226225cc2a681ce27",
+      "arvore_hash": "18cf5a731459c54ed5c258be302a17ffa9ba6472",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-019-determinismo-1797219057535.log",
+      "chave_cache": "48be22d6bb904704b80e022a7c74c5c2e26c940b3d921dcd8ccd26d330d310f1",
+      "digest_insumos": "18cf5a731459c54ed5c258be302a17ffa9ba6472",
+      "vermelho_dispensado": null
+    }
+  },
+  "achados": [],
+  "validacao": "nao_requer",
+  "validado_em": null,
+  "validacao_motivo": "Perfil enxuto: validação manual aconselhada, sem bloqueio para esta mudança.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-14--01h17--TASK-SPIKE-019--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "14/12/26 01:16",
+    "commit_base": "cd6db654406f6ec40ae425e226225cc2a681ce27",
+    "digest_do_codigo": "42296c9fe33888bce2285ae60c6147d1bd5f95cf9d9f7006e670f79fad6e2588",
+    "duracao_ms": 60,
+    "linhas_adicionadas": 12735,
+    "arquivos": [
+      "benchmark/atalhos/atalhos.mjs",
+      "benchmark/construir.mjs",
+      "benchmark/contrato/painel.json",
+      "benchmark/engines/godot/extensao/Cargo.toml",
+      "benchmark/engines/godot/preparar.mjs",
+      "benchmark/engines/godot/projeto/bola.gdshader.uid",
+      "benchmark/engines/godot/projeto/cena.gd",
+      "benchmark/engines/godot/projeto/cena.gd.uid",
+      "benchmark/engines/godot/projeto/efeitos.gd",
+      "benchmark/engines/godot/projeto/efeitos.gd.uid",
+      "benchmark/engines/godot/projeto/export_presets.cfg",
+      "benchmark/engines/godot/projeto/fisica.gdextension.uid",
+      "benchmark/engines/godot/projeto/medida.gd",
+      "benchmark/engines/godot/projeto/medida.gd.uid",
+      "benchmark/engines/godot/projeto/painel.gd",
+      "benchmark/engines/godot/projeto/painel.gd.uid",
+      "benchmark/engines/godot/projeto/principal.gd",
+      "benchmark/engines/godot/projeto/principal.gd.uid",
+      "benchmark/esquema/registro.schema.json",
+      "benchmark/microteste/comparar.mjs",
+      "benchmark/nucleo_nativo/Cargo.toml",
+      "benchmark/registro.test.mjs",
+      "benchmark/resultados/godot/android/2026-12-14T03-27-41Z--minima.json",
+      "benchmark/resultados/godot/android/2026-12-14T03-29-47Z--minima.json",
+      "benchmark/resultados/godot/android/2026-12-14T04-11-18Z--minima.json",
+      "benchmark/resultados/godot/android/2026-12-14T04-12-39Z--media.json",
+      "benchmark/resultados/indice.json",
+      "benchmark/servidor/servir.mjs",
+      "benchmark/servidor/web/engines.json",
+      "benchmark/servidor/web/nativo.html",
+      "Cargo.lock",
+      "Cargo.toml"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:ui-design",
+      "habilidade:test-design",
+      "habilidade:data-modeling",
+      "habilidade:contratos-de-api",
+      "habilidade:port-oop-to-bevy-ecs",
+      "padrao:rust"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Diff da TASK-SPIKE-019: os arquivos movidos para benchmark/ (caminhos de construir.mjs, preparar.mjs, export_presets.cfg, servir.mjs, nativo.html, engines.json, atalhos.mjs, comparar.mjs, Cargo.toml da raiz, do nucleo_nativo e da extensão), o contrato v2 (painel.json, conferido por script contra a regra dos presets), o esquema, e na Godot efeitos.gd, principal.gd, painel.gd e medida.gd. Sem padrão de stack da Godot (o da engine vencedora sai na F5); o clippy não confere GDScript nem os .mjs, conferidos rodando cada script do caminho novo.",
+    "achados": [
+      {
+        "nivel": "recomendacao",
+        "arquivo": "benchmark/engines/godot/projeto/medida.gd",
+        "linha": 160,
+        "problema": "A leitura pelo Java (JavaClassWrapper) encadeava chamadas: se um passo devolvesse null, o método seguinte, chamado sobre null, interromperia o _terminar e a rodada se perderia.",
+        "sugestao": "Conferir null em cada passo. Corrigido nesta tarefa, e o APK foi reexportado.",
+        "destino": "corrigir",
+        "ref": "corrigido nesta tarefa (null conferido em cada passo do _ler_texto e do _atualizacao_hz)",
+        "motivo": null
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "benchmark/engines/godot/projeto/medida.gd",
+        "linha": 160,
+        "problema": "A leitura de RAM, pico do processo, temperatura e taxa da tela pelo Java não foi conferida num aparelho: não havia celular no adb.",
+        "sugestao": "O mantenedor instala o APK novo e mede uma vez no M35 antes do Portão 2. Se um campo falhar, ele fica null com o motivo, e a correção volta para esta tarefa.",
+        "destino": "descartar",
+        "ref": "validação manual no M35 antes do Portão 2",
+        "motivo": "É a validação manual pedida ao mantenedor nesta tarefa; não é defeito do código."
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "benchmark/engines/godot/preparar.mjs",
+        "linha": 21,
+        "problema": "A cena da Godot vem de .mentor-saidas/spikes/e2-plataforma-web/codigo/web/cena, que não está no git: num clone novo o preparar.mjs não acha a cena.",
+        "sugestao": "Na TASK-SPIKE-020 ou na 017, gerar a cena para benchmark/ a partir dos assets do produto, com o gerador versionado.",
+        "destino": "tarefa",
+        "ref": "TASK-SPIKE-017",
+        "motivo": null
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "docs-mentor/contexto.json",
+        "linha": 646,
+        "problema": "laboratorio.caminhos ainda lista .mentor-saidas/spikes/e11-engines-nativas/codigo/**, que agora só tem arquivos gerados; o código do E11 está em benchmark/, fora do laboratório, e toda SPIKE do E11 vai pedir --produto-tocado no finalizar.",
+        "sugestao": "Decidir com o mantenedor se benchmark/engines/** entra como caminho de laboratório ou se as SPIKEs do E11 seguem declarando --produto-tocado.",
+        "destino": "descartar",
+        "ref": "decisão do mantenedor, apresentada no relatório da tarefa",
+        "motivo": "Mudar o contexto do projeto é decisão do mantenedor; fica apresentada, sem mudança nesta tarefa."
+      }
+    ]
+  },
+  "produto_tocado_motivo": "O código do benchmark de engines saiu do laboratório para benchmark/ (decisão do plano aprovado): contrato v2, servidor, núcleo nativo no workspace, microteste, Godot e atalhos; mais Cargo.toml/Cargo.lock da raiz, README e .gitignore [arquivos: Cargo.lock, Cargo.toml, README.md, benchmark/OBSERVACOES.md, benchmark/atalhos/atalhos.mjs, benchmark/construir.mjs, benchmark/contrato/painel.json, benchmark/engines/godot/extensao/Cargo.lock, benchmark/engines/godot/extensao/Cargo.toml, benchmark/engines/godot/extensao/src/lib.rs, benchmark/engines/godot/glifos_sdf.png.import, benchmark/engines/godot/preparar.mjs, benchmark/engines/godot/projeto/bola.gdshader, benchmark/engines/godot/projeto/bola.gdshader.uid, benchmark/engines/godot/projeto/cena.gd, benchmark/engines/godot/projeto/cena.gd.uid, benchmark/engines/godot/projeto/efeitos.gd, benchmark/engines/godot/projeto/efeitos.gd.uid, benchmark/engines/godot/projeto/export_presets.cfg, benchmark/engines/godot/projeto/fisica.gdextension, benchmark/engines/godot/projeto/fisica.gdextension.uid, benchmark/engines/godot/projeto/medida.gd, benchmark/engines/godot/projeto/medida.gd.uid, benchmark/engines/godot/projeto/painel.gd, benchmark/engines/godot/projeto/painel.gd.uid, benchmark/engines/godot/projeto/principal.gd, benchmark/engines/godot/projeto/principal.gd.uid, benchmark/engines/godot/projeto/principal.tscn, benchmark/engines/godot/projeto/project.godot, benchmark/esquema/registro.schema.json, benchmark/microteste/ALGORITMO.md, benchmark/microteste/comparar.mjs, benchmark/microteste/cpp/microteste.cpp, benchmark/microteste/csharp/Microteste.csproj, benchmark/microteste/csharp/Program.cs, benchmark/microteste/entrada.json, benchmark/microteste/gdscript/microteste.gd, benchmark/microteste/gerar_entrada.mjs, benchmark/microteste/rust/Cargo.lock, benchmark/microteste/rust/Cargo.toml, benchmark/microteste/rust/src/main.rs, benchmark/nucleo_nativo/Cargo.toml, benchmark/nucleo_nativo/examples/conferir.rs, benchmark/nucleo_nativo/include/nucleo_nativo.h, benchmark/nucleo_nativo/src/lib.rs, benchmark/registro.test.mjs, benchmark/resultados/godot/android/2026-12-14T03-27-41Z--minima.json, benchmark/resultados/godot/android/2026-12-14T03-29-47Z--minima.json, benchmark/resultados/godot/android/2026-12-14T04-11-18Z--minima.json, benchmark/resultados/godot/android/2026-12-14T04-12-39Z--media.json, benchmark/resultados/indice.json, benchmark/servidor/servir.mjs, benchmark/servidor/web/engines.json, benchmark/servidor/web/nativo.html]"
+}

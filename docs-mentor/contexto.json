@@ -609,10 +609,10 @@
   },
   "contagens": {
     "_gerado_por_script": true,
-    "tarefas_concluidas": 98,
-    "tarefas_abertas": 20,
+    "tarefas_concluidas": 99,
+    "tarefas_abertas": 19,
     "tarefas_no_ciclo": 0,
-    "tarefas_na_reserva": 20,
+    "tarefas_na_reserva": 19,
     "validacoes_pendentes": 0,
     "requisitos_total": 8,
     "requisitos_implementados": 5,
@@ -620,10 +620,10 @@
     "divida_tecnica_aberta": 0,
     "riscos_aceitos_ativos": 0,
     "riscos_aceitos_vencidos": 0,
-    "tarefas_desde_revisao_geral": 21,
+    "tarefas_desde_revisao_geral": 22,
     "adrs": 10,
     "ferramentas_sem_padrao": 0,
-    "campos_nulos_do_contexto": 47,
+    "campos_nulos_do_contexto": 46,
     "divida_tecnica_com_gatilho_vencido": null
   },
   "auditoria": {
@@ -653,7 +653,12 @@
     "saidas_nota": "Onde a saida do experimento cai. O doctor avisa se o git guardaria: saida de experimento costuma levar dado real.",
     "chaves": [],
     "chaves_forma": "{ nome, onde, padrao: 'desligada', dono, remover_em: 'DD/MM/AA' ou null, teste: 'arquivo > nome do teste com a chave desligada' }",
-    "artefatos_importaveis": [],
+    "artefatos_importaveis": [
+      {
+        "artefato": "benchmark/contrato/painel.json (contrato v2 do painel) e benchmark/esquema/registro.schema.json, lidos por todas as engines do benchmark",
+        "teste_de_contrato": "benchmark/registro.test.mjs > validar (rodadas existentes e rodada de 10 globos)"
+      }
+    ],
     "artefatos_importaveis_forma": "{ artefato, teste_de_contrato: 'arquivo > nome do teste que prende o que o produto recebe por padrao' }"
   },
   "versionamento": {

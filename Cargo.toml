@@ -1,5 +1,7 @@
 [workspace]
-members = ["crates/nucleo_bolas", "crates/determinismo"]
+members = ["crates/nucleo_bolas", "crates/determinismo", "benchmark/nucleo_nativo"]
+# Com perfil e alvo próprios (a extensão compila para o Android; o microteste mede a linguagem).
+exclude = ["benchmark/engines/godot/extensao", "benchmark/microteste/rust"]
 
 [package]
 name = "sala_bolas"

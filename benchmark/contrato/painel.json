@@ -1,0 +1,1016 @@
+{
+  "_leia": "Contrato do painel do benchmark de engines, versão 2 (TASK-SPIKE-019). Nomes e tipos do painel [G] do app Bevy (src/sorteio/graficos_ui.rs). Cada engine mostra só as configurações que tem (tem.<engine> = true); 'a_confirmar' se resolve na fatia da engine e, até lá, não aparece. Os presets usam só o conjunto comum das cinco engines e guardam a intenção: 'padrao' é o valor de calibracao.<engine>. Qualquer mudança depois do preset deixa o painel em Personalizado. Esquema das rodadas: benchmark/esquema/registro.schema.json.",
+  "versao": 2,
+  "engines": [
+    "bevy",
+    "godot",
+    "unity",
+    "unreal",
+    "babylon"
+  ],
+  "tipos": {
+    "liga": "liga e desliga (ON/OFF)",
+    "escolha": "uma opção da lista (opcoes, ou opcoes_por_engine; opcoes_tem diz quem tem cada opção)",
+    "valor": "número com − e + (faixa: min, max, passo; faixa_por_engine: a faixa e o padrão vêm de calibracao.<engine>)"
+  },
+  "grupos": [
+    {
+      "id": "tema",
+      "rotulo": "TEMA & PRESETS"
+    },
+    {
+      "id": "iluminacao",
+      "rotulo": "ILUMINAÇÃO & ESTÚDIO"
+    },
+    {
+      "id": "reflexos",
+      "rotulo": "REFLEXOS & OCLUSÃO"
+    },
+    {
+      "id": "aa",
+      "rotulo": "ANTI-ALIASING"
+    },
+    {
+      "id": "pos",
+      "rotulo": "PÓS-PROCESSAMENTO"
+    },
+    {
+      "id": "tela",
+      "rotulo": "TELA"
+    },
+    {
+      "id": "exclusivo",
+      "rotulo": "SÓ NESTA ENGINE"
+    }
+  ],
+  "configuracoes": [
+    {
+      "id": "cenario",
+      "rotulo": "Cenário",
+      "grupo": "tema",
+      "tipo": "escolha",
+      "tem": {
+        "bevy": true,
+        "godot": true,
+        "unity": true,
+        "unreal": true,
+        "babylon": true
+      },
+      "opcoes": {
+        "estudio_tv": "ESTÚDIO TV",
+        "so_chao": "SÓ CHÃO (ANTES)"
+      }
+    },
+    {
+      "id": "vsync",
+      "rotulo": "VSync (Monitor)",
+      "grupo": "tema",
+      "tipo": "liga",
+      "tem": {
+        "bevy": true,
+        "godot": true,
+        "unity": true,
+        "unreal": true,
+        "babylon": false
+      },
+      "nota": "No celular e no navegador a taxa segue a tela; o VSync só se escolhe no desktop."
+    },
+    {
+      "id": "tema",
+      "rotulo": "Modo Estúdio",
+      "grupo": "tema",
+      "tipo": "escolha",
+      "tem": {
+        "bevy": true,
+        "godot": true,
+        "unity": true,
+        "unreal": true,
+        "babylon": true
+      },
+      "opcoes": {
+        "escuro": "ESCURO (SHOW)",
+        "claro": "CLARO (TV)"
+      }
+    },
+    {
+      "id": "tvs_mesa",
+      "rotulo": "TVs da mesa",
+      "grupo": "iluminacao",
+      "tipo": "liga",
+      "tem": {
+        "bevy": true,
+        "godot": true,
+        "unity": true,
+        "unreal": true,
+        "babylon": true
+      }
+    },
+    {
+      "id": "camera_mesa",
+      "rotulo": "Câmera da mesa",
+      "grupo": "iluminacao",
+      "tipo": "liga",
+      "tem": {
+        "bevy": true,
+        "godot": true,
+        "unity": true,
+        "unreal": true,
+        "babylon": true
+      }
+    },
+    {
+      "id": "luz_area",
+      "rotulo": "Área (RectLight)",
+      "grupo": "iluminacao",
+      "tipo": "liga",
+      "tem": {
+        "bevy": true,
+        "godot": true,
+        "unity": false,
+        "unreal": true,
+        "babylon": true
+      },
+      "nota": "Unity URP: luz de área só pré-calculada."
+    },
+    {
+      "id": "area_forca",
+      "rotulo": "Área Força",
+      "grupo": "iluminacao",
+      "tipo": "valor",
+      "tem": {
+        "bevy": true,
+        "godot": true,
+        "unity": false,
+        "unreal": true,
+        "babylon": true
+      },
+      "faixa_por_engine": true
+    },
+    {
+      "id": "holofotes_forca",
+      "rotulo": "Holofotes Força",
+      "grupo": "iluminacao",
+      "tipo": "valor",
+      "tem": {
+        "bevy": true,
+        "godot": true,
+        "unity": true,
+        "unreal": true,
+        "babylon": true
+      },
+      "faixa_por_engine": true
+    },
+    {
+      "id": "feixes_volumetricos",
+      "rotulo": "Feixes Volumétr.",
+      "grupo": "iluminacao",
+      "tipo": "liga",
+      "tem": {
+        "bevy": true,
+        "godot": true,
+        "unity": false,
+        "unreal": true,
+        "babylon": "a_confirmar"
+      },
+      "nota": "Unity URP não tem neblina volumétrica embutida; na Godot só no Forward+."
+    },
+    {
+      "id": "sombras",
+      "rotulo": "Sombras Holofote",
+      "grupo": "iluminacao",
+      "tipo": "liga",
+      "tem": {
+        "bevy": true,
+        "godot": true,
+        "unity": true,
+        "unreal": true,
+        "babylon": true
+      }
+    },
+    {
+      "id": "filtro_sombras",
+      "rotulo": "Filtro Sombras",
+      "grupo": "iluminacao",
+      "tipo": "escolha",
+      "tem": {
+        "bevy": true,
+        "godot": true,
+        "unity": true,
+        "unreal": true,
+        "babylon": true
+      },
+      "opcoes_por_engine": {
+        "bevy": {
+          "gaussian": "Gaussian",
+          "temporal": "Temporal",
+          "hard_2x2": "Hard 2×2"
+        },
+        "godot": {
+          "hard": "Duro",
+          "muito_baixo": "Muito baixo",
+          "baixo": "Baixo",
+          "medio": "Médio",
+          "alto": "Alto",
+          "ultra": "Ultra"
+        }
+      },
+      "nota": "Mesmo nome, opções de cada engine; fora dos presets."
+    },
+    {
+      "id": "sombras_contato",
+      "rotulo": "Sombras Contato",
+      "grupo": "iluminacao",
+      "tipo": "liga",
+      "tem": {
+        "bevy": true,
+        "godot": true,
+        "unity": "a_confirmar",
+        "unreal": true,
+        "babylon": "a_confirmar"
+      }
+    },
+    {
+      "id": "neon",
+      "rotulo": "LEDs Neon Globo",
+      "grupo": "iluminacao",
+      "tipo": "liga",
+      "tem": {
+        "bevy": true,
+        "godot": true,
+        "unity": true,
+        "unreal": true,
+        "babylon": true
+      }
+    },
+    {
+      "id": "neon_forca",
+      "rotulo": "Neon Força",
+      "grupo": "iluminacao",
+      "tipo": "valor",
+      "tem": {
+        "bevy": true,
+        "godot": true,
+        "unity": true,
+        "unreal": true,
+        "babylon": true
+      },
+      "faixa_por_engine": true
+    },
+    {
+      "id": "cor_led_principal",
+      "rotulo": "Cor LED Principal",
+      "grupo": "iluminacao",
+      "tipo": "escolha",
+      "tem": {
+        "bevy": true,
+        "godot": true,
+        "unity": true,
+        "unreal": true,
+        "babylon": true
+      },
+      "opcoes": {
+        "ciano": "Ciano",
+        "ouro": "Ouro",
+        "magenta": "Magenta",
+        "esmeralda": "Esmeralda",
+        "azul_royal": "Azul Royal",
+        "vermelho": "Vermelho",
+        "branco": "Branco"
+      }
+    },
+    {
+      "id": "cor_led_secundaria",
+      "rotulo": "Cor LED Secund.",
+      "grupo": "iluminacao",
+      "tipo": "escolha",
+      "tem": {
+        "bevy": true,
+        "godot": true,
+        "unity": true,
+        "unreal": true,
+        "babylon": true
+      },
+      "opcoes": {
+        "ciano": "Ciano",
+        "ouro": "Ouro",
+        "magenta": "Magenta",
+        "esmeralda": "Esmeralda",
+        "azul_royal": "Azul Royal",
+        "vermelho": "Vermelho",
+        "branco": "Branco"
+      }
+    },
+    {
+      "id": "ibl",
+      "rotulo": "IBL (HDRI)",
+      "grupo": "iluminacao",
+      "tipo": "liga",
+      "tem": {
+        "bevy": true,
+        "godot": true,
+        "unity": true,
+        "unreal": true,
+        "babylon": true
+      }
+    },
+    {
+      "id": "ibl_forca",
+      "rotulo": "IBL Força",
+      "grupo": "iluminacao",
+      "tipo": "valor",
+      "tem": {
+        "bevy": true,
+        "godot": true,
+        "unity": true,
+        "unreal": true,
+        "babylon": true
+      },
+      "faixa_por_engine": true
+    },
+    {
+      "id": "rugosidade_piso",
+      "rotulo": "Rugosidade Piso",
+      "grupo": "iluminacao",
+      "tipo": "valor",
+      "tem": {
+        "bevy": true,
+        "godot": true,
+        "unity": true,
+        "unreal": true,
+        "babylon": true
+      },
+      "faixa": {
+        "min": 0.0,
+        "max": 1.0,
+        "passo": 0.02
+      }
+    },
+    {
+      "id": "ssr",
+      "rotulo": "Reflexos SSR",
+      "grupo": "reflexos",
+      "tipo": "liga",
+      "tem": {
+        "bevy": true,
+        "godot": true,
+        "unity": true,
+        "unreal": true,
+        "babylon": true
+      },
+      "nota": "Godot: só no Forward+. Unity: a partir da 6.7."
+    },
+    {
+      "id": "ssao",
+      "rotulo": "Oclusão SSAO",
+      "grupo": "reflexos",
+      "tipo": "liga",
+      "tem": {
+        "bevy": true,
+        "godot": true,
+        "unity": true,
+        "unreal": true,
+        "babylon": true
+      },
+      "nota": "Godot: só no Forward+."
+    },
+    {
+      "id": "aa",
+      "rotulo": "Modo AA",
+      "grupo": "aa",
+      "tipo": "escolha",
+      "tem": {
+        "bevy": true,
+        "godot": true,
+        "unity": true,
+        "unreal": true,
+        "babylon": true
+      },
+      "opcoes": {
+        "off": "Off",
+        "msaa": "MSAA 4×",
+        "fxaa": "FXAA",
+        "smaa": "SMAA",
+        "taa": "TAA"
+      },
+      "opcoes_tem": {
+        "smaa": {
+          "bevy": true,
+          "godot": true,
+          "unity": true,
+          "unreal": false,
+          "babylon": false
+        }
+      },
+      "nota": "Godot: TAA só no Forward+."
+    },
+    {
+      "id": "nitidez_cas",
+      "rotulo": "Nitidez CAS",
+      "grupo": "aa",
+      "tipo": "liga",
+      "tem": {
+        "bevy": true,
+        "godot": false,
+        "unity": "a_confirmar",
+        "unreal": "a_confirmar",
+        "babylon": "a_confirmar"
+      },
+      "nota": "Godot: só há nitidez junto do FSR (fsr_sharpness)."
+    },
+    {
+      "id": "tonemapping",
+      "rotulo": "Tonemapping",
+      "grupo": "pos",
+      "tipo": "escolha",
+      "tem": {
+        "bevy": true,
+        "godot": true,
+        "unity": true,
+        "unreal": true,
+        "babylon": true
+      },
+      "opcoes": {
+        "nenhum": "Nenhum",
+        "aces": "ACES Fitted",
+        "agx": "AgX",
+        "tony_mcmapface": "TonyMcMapface",
+        "blender_filmic": "Blender Filmic",
+        "reinhard": "Reinhard",
+        "filmic": "Filmic"
+      },
+      "opcoes_tem": {
+        "agx": {
+          "bevy": true,
+          "godot": true,
+          "unity": false,
+          "unreal": "a_confirmar",
+          "babylon": "a_confirmar"
+        },
+        "tony_mcmapface": {
+          "bevy": true,
+          "godot": false,
+          "unity": false,
+          "unreal": false,
+          "babylon": false
+        },
+        "blender_filmic": {
+          "bevy": true,
+          "godot": false,
+          "unity": false,
+          "unreal": false,
+          "babylon": false
+        },
+        "reinhard": {
+          "bevy": true,
+          "godot": true,
+          "unity": "a_confirmar",
+          "unreal": "a_confirmar",
+          "babylon": "a_confirmar"
+        },
+        "filmic": {
+          "bevy": false,
+          "godot": true,
+          "unity": "a_confirmar",
+          "unreal": "a_confirmar",
+          "babylon": "a_confirmar"
+        }
+      }
+    },
+    {
+      "id": "bloom",
+      "rotulo": "Bloom",
+      "grupo": "pos",
+      "tipo": "liga",
+      "tem": {
+        "bevy": true,
+        "godot": true,
+        "unity": true,
+        "unreal": true,
+        "babylon": true
+      }
+    },
+    {
+      "id": "bloom_forca",
+      "rotulo": "Bloom Força",
+      "grupo": "pos",
+      "tipo": "valor",
+      "tem": {
+        "bevy": true,
+        "godot": true,
+        "unity": true,
+        "unreal": true,
+        "babylon": true
+      },
+      "faixa_por_engine": true
+    },
+    {
+      "id": "dof",
+      "rotulo": "Foco (DOF Bokeh)",
+      "grupo": "pos",
+      "tipo": "liga",
+      "tem": {
+        "bevy": true,
+        "godot": true,
+        "unity": true,
+        "unreal": true,
+        "babylon": true
+      }
+    },
+    {
+      "id": "motion_blur",
+      "rotulo": "Motion Blur",
+      "grupo": "pos",
+      "tipo": "liga",
+      "tem": {
+        "bevy": true,
+        "godot": false,
+        "unity": true,
+        "unreal": true,
+        "babylon": true
+      },
+      "nota": "Godot: não tem embutido."
+    },
+    {
+      "id": "vinheta",
+      "rotulo": "Vinheta",
+      "grupo": "pos",
+      "tipo": "liga",
+      "tem": {
+        "bevy": true,
+        "godot": false,
+        "unity": true,
+        "unreal": true,
+        "babylon": true
+      },
+      "nota": "Godot: não tem embutido."
+    },
+    {
+      "id": "aberracao",
+      "rotulo": "Aberração Crom.",
+      "grupo": "pos",
+      "tipo": "liga",
+      "tem": {
+        "bevy": true,
+        "godot": false,
+        "unity": true,
+        "unreal": true,
+        "babylon": true
+      },
+      "nota": "Godot: não tem embutido."
+    },
+    {
+      "id": "deband",
+      "rotulo": "Deband Dither",
+      "grupo": "pos",
+      "tipo": "liga",
+      "tem": {
+        "bevy": true,
+        "godot": true,
+        "unity": true,
+        "unreal": true,
+        "babylon": true
+      },
+      "nota": "Unreal: o pontilhado do tonemapper (r.Tonemapper.GrainQuantization, ligado por padrão)."
+    },
+    {
+      "id": "exposicao",
+      "rotulo": "Exposição",
+      "grupo": "pos",
+      "tipo": "valor",
+      "tem": {
+        "bevy": true,
+        "godot": true,
+        "unity": true,
+        "unreal": true,
+        "babylon": true
+      },
+      "faixa": {
+        "min": -4.0,
+        "max": 4.0,
+        "passo": 0.1
+      },
+      "unidade": "EV, somado à exposição da cena"
+    },
+    {
+      "id": "saturacao",
+      "rotulo": "Saturação",
+      "grupo": "pos",
+      "tipo": "valor",
+      "tem": {
+        "bevy": true,
+        "godot": true,
+        "unity": true,
+        "unreal": true,
+        "babylon": true
+      },
+      "faixa": {
+        "min": 0.0,
+        "max": 2.0,
+        "passo": 0.02
+      }
+    },
+    {
+      "id": "contraste",
+      "rotulo": "Contraste",
+      "grupo": "pos",
+      "tipo": "valor",
+      "tem": {
+        "bevy": true,
+        "godot": true,
+        "unity": true,
+        "unreal": true,
+        "babylon": true
+      },
+      "faixa": {
+        "min": 0.5,
+        "max": 1.5,
+        "passo": 0.02
+      }
+    },
+    {
+      "id": "escala",
+      "rotulo": "Resolução",
+      "grupo": "tela",
+      "tipo": "escolha",
+      "tem": {
+        "bevy": "a_confirmar",
+        "godot": true,
+        "unity": true,
+        "unreal": true,
+        "babylon": true
+      },
+      "opcoes": {
+        "1": "100%",
+        "0.75": "75%",
+        "0.5": "50%"
+      }
+    },
+    {
+      "id": "sdfgi",
+      "rotulo": "SDFGI",
+      "grupo": "exclusivo",
+      "tipo": "liga",
+      "tem": {
+        "bevy": false,
+        "godot": true,
+        "unity": false,
+        "unreal": false,
+        "babylon": false
+      },
+      "nota": "Iluminação global da Godot (Forward+)."
+    },
+    {
+      "id": "ssil",
+      "rotulo": "SSIL",
+      "grupo": "exclusivo",
+      "tipo": "liga",
+      "tem": {
+        "bevy": false,
+        "godot": true,
+        "unity": false,
+        "unreal": false,
+        "babylon": false
+      },
+      "nota": "Iluminação indireta em espaço de tela da Godot (Forward+)."
+    },
+    {
+      "id": "escalonador",
+      "rotulo": "Escalonador",
+      "grupo": "exclusivo",
+      "tipo": "escolha",
+      "tem": {
+        "bevy": false,
+        "godot": true,
+        "unity": "a_confirmar",
+        "unreal": true,
+        "babylon": false
+      },
+      "opcoes": {
+        "nativo": "Nativo",
+        "qualidade": "Qualidade",
+        "desempenho": "Desempenho"
+      },
+      "nota": "Godot: FSR2 no Forward+, FSR 1 no Mobile. Unreal: TSR."
+    },
+    {
+      "id": "brilho",
+      "rotulo": "Brilho",
+      "grupo": "exclusivo",
+      "tipo": "valor",
+      "tem": {
+        "bevy": false,
+        "godot": true,
+        "unity": false,
+        "unreal": false,
+        "babylon": false
+      },
+      "faixa": {
+        "min": 0.5,
+        "max": 1.5,
+        "passo": 0.02
+      }
+    }
+  ],
+  "presets": {
+    "minima": {
+      "rotulo": "Mínima",
+      "descricao": "sem estúdio, neon e reflexo do ambiente, FXAA e ACES, sem pós; o preset do teste de globos (1 a 10)",
+      "valores": {
+        "cenario": "so_chao",
+        "tema": "escuro",
+        "vsync": false,
+        "tvs_mesa": false,
+        "camera_mesa": false,
+        "luz_area": false,
+        "feixes_volumetricos": false,
+        "sombras": false,
+        "sombras_contato": false,
+        "neon": true,
+        "neon_forca": "padrao",
+        "holofotes_forca": "padrao",
+        "cor_led_principal": "ciano",
+        "cor_led_secundaria": "ouro",
+        "ibl": true,
+        "ibl_forca": "padrao",
+        "rugosidade_piso": "padrao",
+        "ssr": false,
+        "ssao": false,
+        "aa": "fxaa",
+        "tonemapping": "aces",
+        "bloom": false,
+        "bloom_forca": "padrao",
+        "dof": false,
+        "deband": false,
+        "exposicao": "padrao",
+        "saturacao": "padrao",
+        "contraste": "padrao",
+        "escala": "1"
+      }
+    },
+    "media": {
+      "rotulo": "Média",
+      "descricao": "estúdio, TVs e câmera da mesa, SSAO, MSAA 4× e deband, sem sombras",
+      "valores": {
+        "cenario": "estudio_tv",
+        "tema": "escuro",
+        "vsync": false,
+        "tvs_mesa": true,
+        "camera_mesa": true,
+        "luz_area": false,
+        "feixes_volumetricos": false,
+        "sombras": false,
+        "sombras_contato": false,
+        "neon": true,
+        "neon_forca": "padrao",
+        "holofotes_forca": "padrao",
+        "cor_led_principal": "ciano",
+        "cor_led_secundaria": "ouro",
+        "ibl": true,
+        "ibl_forca": "padrao",
+        "rugosidade_piso": "padrao",
+        "ssr": false,
+        "ssao": true,
+        "aa": "msaa",
+        "tonemapping": "aces",
+        "bloom": false,
+        "bloom_forca": "padrao",
+        "dof": false,
+        "deband": true,
+        "exposicao": "padrao",
+        "saturacao": "padrao",
+        "contraste": "padrao",
+        "escala": "1"
+      }
+    },
+    "alta": {
+      "rotulo": "Alta",
+      "descricao": "a Média mais sombras dos holofotes, SSR e TAA",
+      "valores": {
+        "cenario": "estudio_tv",
+        "tema": "escuro",
+        "vsync": false,
+        "tvs_mesa": true,
+        "camera_mesa": true,
+        "luz_area": false,
+        "feixes_volumetricos": false,
+        "sombras": true,
+        "sombras_contato": false,
+        "neon": true,
+        "neon_forca": "padrao",
+        "holofotes_forca": "padrao",
+        "cor_led_principal": "ciano",
+        "cor_led_secundaria": "ouro",
+        "ibl": true,
+        "ibl_forca": "padrao",
+        "rugosidade_piso": "padrao",
+        "ssr": true,
+        "ssao": true,
+        "aa": "taa",
+        "tonemapping": "aces",
+        "bloom": false,
+        "bloom_forca": "padrao",
+        "dof": false,
+        "deband": true,
+        "exposicao": "padrao",
+        "saturacao": "padrao",
+        "contraste": "padrao",
+        "escala": "1"
+      }
+    }
+  },
+  "presets_regras": [
+    "Ligar ou ajustar só o que todas as engines têm (tem = true nas cinco; na escolha, a opção com opcoes_tem = true nas cinco).",
+    "Desligar o que nem todas têm é permitido: quem não tem já está sem.",
+    "VSync desligado: ligado, o FPS para na taxa do monitor. Onde não se escolhe (navegador, celular), a taxa segue a tela.",
+    "Bloom e luz de área fora dos presets (decisão do mantenedor, 13/12/2026); ajustáveis no Personalizado.",
+    "Escala de resolução 100% nos presets.",
+    "O que não está num preset fica como a calibração da engine deixa."
+  ],
+  "calibracao": {
+    "_leia": "Valor de 'padrao' e faixa de cada configuração de valor, por engine e por tema. Bevy: os valores do preset Show Máx do app (graficos_ui.rs). Godot: a calibrar com o mantenedor na TASK-SPIKE-017 (null = ainda não calibrado; a engine usa o valor da cena).",
+    "bevy": {
+      "escuro": {
+        "ibl_forca": {
+          "padrao": 160.0,
+          "min": 0.0,
+          "max": 1000.0,
+          "passo": 20.0
+        },
+        "rugosidade_piso": {
+          "padrao": 0.08
+        },
+        "bloom_forca": {
+          "padrao": 0.14,
+          "min": 0.0,
+          "max": 1.0,
+          "passo": 0.02
+        },
+        "exposicao": {
+          "padrao": 0.0
+        },
+        "saturacao": {
+          "padrao": 1.08
+        },
+        "contraste": {
+          "padrao": 1.0
+        },
+        "holofotes_forca": null,
+        "area_forca": null,
+        "neon_forca": null
+      },
+      "claro": {
+        "ibl_forca": {
+          "padrao": 400.0,
+          "min": 0.0,
+          "max": 1000.0,
+          "passo": 20.0
+        },
+        "rugosidade_piso": {
+          "padrao": 0.18
+        },
+        "bloom_forca": {
+          "padrao": 0.14,
+          "min": 0.0,
+          "max": 1.0,
+          "passo": 0.02
+        },
+        "exposicao": {
+          "padrao": 0.0
+        },
+        "saturacao": {
+          "padrao": 1.08
+        },
+        "contraste": {
+          "padrao": 1.0
+        },
+        "holofotes_forca": null,
+        "area_forca": null,
+        "neon_forca": null
+      }
+    },
+    "godot": {
+      "escuro": {
+        "ibl_forca": null,
+        "rugosidade_piso": null,
+        "bloom_forca": null,
+        "exposicao": {
+          "padrao": 0.0
+        },
+        "saturacao": {
+          "padrao": 1.0
+        },
+        "contraste": {
+          "padrao": 1.0
+        },
+        "holofotes_forca": null,
+        "area_forca": null,
+        "neon_forca": null
+      },
+      "claro": null
+    }
+  },
+  "preset_inicial": {
+    "android": "minima",
+    "web": "media",
+    "desktop": "alta"
+  },
+  "desempenho": {
+    "rotulo": "DESEMPENHO",
+    "tecla": "F",
+    "_leia": "Os mesmos campos do painel de desempenho do Bevy, em todas as engines. Janela de 1 s para o FPS; 5 s para o mínimo e o pior quadro.",
+    "linhas": [
+      {
+        "id": "fps",
+        "texto": "FPS: {fps} | 1% low: {fps_1pct} | mín 5s: {fps_min_5s}"
+      },
+      {
+        "id": "frame",
+        "texto": "Frame: {frame_ms} ms (pior 5s: {pior_5s_ms} ms)"
+      },
+      {
+        "id": "fisica",
+        "texto": "Física: {fisica_ms} / {passo_ms} ms ({hz} Hz × {subpassos} sub)"
+      },
+      {
+        "id": "contatos",
+        "texto": "Contatos: {pares} pares · {ilhas} ilhas | {rpm} rpm",
+        "opcional": true
+      }
+    ]
+  },
+  "acoes": [
+    {
+      "id": "medir",
+      "rotulo": "Medir",
+      "tecla": "Espaço",
+      "botao_na_tela": true,
+      "faz": "começa a rodada: sorteio do início (semente 1, rpm padrão), câmera no roteiro de 70 s, medida até o fim do roteiro"
+    },
+    {
+      "id": "reiniciar",
+      "rotulo": "Reiniciar",
+      "tecla": "R",
+      "botao_na_tela": true,
+      "faz": "volta ao estado inicial e descarta a rodada em curso"
+    },
+    {
+      "id": "painel",
+      "rotulo": "Gráficos",
+      "tecla": "G",
+      "botao_na_tela": true,
+      "faz": "mostra e esconde o painel de gráficos (gaveta no celular)"
+    },
+    {
+      "id": "desempenho",
+      "rotulo": "Desempenho",
+      "tecla": "F",
+      "botao_na_tela": true,
+      "faz": "mostra e esconde o painel de desempenho"
+    },
+    {
+      "id": "preset_minima",
+      "rotulo": "Mínima",
+      "tecla": "1",
+      "botao_na_tela": true,
+      "faz": "aplica o preset"
+    },
+    {
+      "id": "preset_media",
+      "rotulo": "Média",
+      "tecla": "2",
+      "botao_na_tela": true,
+      "faz": "aplica o preset"
+    },
+    {
+      "id": "preset_alta",
+      "rotulo": "Alta",
+      "tecla": "3",
+      "botao_na_tela": true,
+      "faz": "aplica o preset"
+    },
+    {
+      "id": "proxima_camera",
+      "rotulo": "Câmera",
+      "tecla": "C",
+      "botao_na_tela": true,
+      "faz": "fora da rodada, passa para a próxima câmera da cena"
+    }
+  ],
+  "argumentos": {
+    "preset": "--preset=minima|media|alta (na web: ?preset=)",
+    "efeitos": "--efeitos=id:valor,... (na web: #efeitos=); vence o preset"
+  },
+  "medida": {
+    "roteiro_s": 70,
+    "troca_de_camera_s": 10,
+    "semente": 1,
+    "rpm": "padrão (nn_iniciar com rpm 0)",
+    "janela_fps_s": 1,
+    "envio": "POST /medida no benchmark/servidor/servir.mjs; sem rede, grava em arquivo local"
+  },
+  "globos": {
+    "min": 1,
+    "max": 10,
+    "nota": "O teste de globos roda na Mínima: o mantenedor soma globos até o FPS cair abaixo de 30."
+  }
+}

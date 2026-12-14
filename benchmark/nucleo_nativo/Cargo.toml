@@ -1,0 +1,20 @@
+[package]
+name = "nucleo_nativo"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97.1"
+publish = false
+description = "Benchmark de engines (E11): o núcleo do sorteio por ABI C para todas as engines, com o reprodutor numa thread"
+
+# Membro do workspace desde a TASK-SPIKE-019: os gates (tipos, lint, testes) o conferem.
+# O perfil de release (lto, codegen-units 1, panic abort) vem do construir.mjs por --config, porque o
+# perfil de um membro é ignorado pelo Cargo.
+
+[lib]
+# cdylib: Unity (P/Invoke) e Unreal; staticlib: web por Emscripten; rlib: a GDExtension em Rust (F2).
+crate-type = ["cdylib", "staticlib", "rlib"]
+# Sem exemplos na documentação: os doc-tests rodariam vazios e o gate de testes leria "0 testes".
+doctest = false
+
+[dependencies]
+nucleo_bolas = { path = "../../crates/nucleo_bolas" }

@@ -35,7 +35,26 @@
     "proporcionalidade": null
   },
   "gates": {},
-  "achados": [],
+  "achados": [
+    {
+      "nivel": "recomendacao",
+      "arquivo": "benchmark/resultados/godot/android/2026-12-14T02-35-46Z--minima.json",
+      "linha": null,
+      "problema": "Godot no M35 na Mínima: 23,1 FPS, contra 52 a 59 do Babylon e do Three na web no mesmo aparelho (cena sem estúdio). O gargalo é a GPU (31,6 ms por quadro contra 1,3 ms de CPU de desenho); a física e o GDScript não pesam. A Godot desenha 1080 × 2340 (2,5 MP) e a web desenhava 1078 × 1819 (2,0 MP): 29% a mais de pixels, que não explica 2,5 vezes.",
+      "sugestao": "Investigar a fundo, uma variável por vez, com o mantenedor (pedido dele em 14/12/2026): (1) escala de resolução 0,5 para ver se é limite de preenchimento; (2) o renderizador Compatibility (OpenGL ES 3, a mesma família do WebGL2) contra o Mobile (Vulkan) no Mali-G68; (3) APK de release contra o de depuração; (4) IBL, acrílico transparente do globo e shader das bolas ligados um de cada vez; (5) contadores da GPU Mali (Arm Performance Studio ou Android GPU Inspector) por adb.",
+      "destino": "tarefa",
+      "ref": "TASK-SPIKE-017"
+    },
+    {
+      "nivel": "recomendacao",
+      "arquivo": "benchmark/resultados/godot/android/2026-12-14T03-29-47Z--minima.json",
+      "linha": null,
+      "problema": "O mantenedor achou a causa principal (14/12/2026): o celular estava em pé. Deitado, no mesmo M35, na Mínima e com o mesmo número de pixels (2340 × 1080), a GPU cai de 31,6 ms para 18,2 a 19,8 ms por quadro e a média sobe de 23,1 para 40 e 43 FPS (rodadas 03-27-41Z e 03-29-47Z). Hipótese: a câmera mantém o ângulo vertical, então em pé o globo (acrílico transparente e bolas) ocupa muito mais da tela, e esses pixels são os caros. A média travada em 40 nas três câmeras é o VSync: com a tela a 120 Hz, um quadro de 19 ms passa dos 16,7 ms e espera a terceira atualização (120 / 3 = 40). O 60 do contador na tela aparece só nos trechos mais leves. Com o APK da TASK-SPIKE-019 (04-11-18Z e 04-12-39Z): a Mínima deu 43 FPS com a tela em 120 Hz; a Média deu 20 FPS cravados com a GPU em 46,7 ms e a tela em 60 Hz (60 / 3). O Android troca o modo da tela sozinho.",
+      "sugestao": "Na investigação desta tarefa: (1) medir sempre com o aparelho deitado e travar a orientação em paisagem no benchmark (display/window/handheld/orientation); (2) confirmar a hipótese da cobertura do globo, ligando e desligando o acrílico e o shader das bolas; (3) baixar a GPU para menos de 16,7 ms ou medir com a taxa da tela em 60 Hz, para o VSync não arredondar para 40. Direção do mantenedor para a interface (mobile first): no celular ela é maior, para enxergar, e guarda a mesma proporção da tela no PC e no celular. Na Godot, isso é o stretch canvas_items com uma resolução base, e não a escala por DPI de hoje (painel.gd).",
+      "destino": "tarefa",
+      "ref": "TASK-SPIKE-017"
+    }
+  ],
   "validacao": "nao_requer",
   "validado_em": null,
   "validacao_motivo": null,

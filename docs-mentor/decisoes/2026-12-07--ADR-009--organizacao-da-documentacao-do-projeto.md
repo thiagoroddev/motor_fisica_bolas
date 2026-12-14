@@ -60,6 +60,13 @@ catálogo de atalhos.
   as rodadas em `resultados/<engine>/<plataforma>/`, uma por arquivo, com o `indice.json` gerado por
   `benchmark/registro.mjs` e as rodadas do E2 em `resultados/legado-e2/`. Só entra rodada do botão
   Medir; teste de laboratório fica fora do git.
+- **Código do benchmark de engines** (TASK-SPIKE-019): sai do laboratório e mora em `benchmark/`, ao
+  lado dos resultados. `contrato/painel.json` é o contrato do painel que toda engine lê;
+  `servidor/` recebe as rodadas e serve a página de links e os APKs; `nucleo_nativo/` é o núcleo por
+  ABI C (membro do workspace do Cargo, conferido pelos gates); `microteste/` compara as linguagens;
+  `engines/<engine>/` guarda o preparo e o projeto de cada engine; `atalhos/` gera os atalhos do
+  desktop; `OBSERVACOES.md` registra o que as medidas mostraram. O que os scripts geram (exportados,
+  cópias da cena, chave de assinatura, APKs, saídas) fica fora do git pelo `.gitignore`.
 
 ## Consequências
 

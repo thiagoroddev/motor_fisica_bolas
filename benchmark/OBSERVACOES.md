@@ -28,8 +28,8 @@ O C++, o Rust e o C# rodaram 100 mil passos; o GDScript, 5 mil, comparado com o 
   GDScript não é viável; na Godot ela tem de vir de código nativo (aqui, o núcleo Rust por GDExtension).
 - Isso compara a linguagem, não a engine: nas engines a física é a mesma biblioteca Rust para todas.
 
-**Como repetir:** `node microteste/comparar.mjs` na pasta do laboratório do E11
-(`.mentor-saidas/spikes/e11-engines-nativas/codigo/`); o algoritmo está em `microteste/ALGORITMO.md`.
+**Como repetir:** `node benchmark/microteste/comparar.mjs` na raiz do repositório; o algoritmo está em
+`benchmark/microteste/ALGORITMO.md` e a saída cai em `benchmark/microteste/saida/` (fora do git).
 Relatórios: `docs-mentor/rascunhos/analises/relatorios/2026-12-13--e11-f1-base-nativa.md` e
 `2026-12-13--e11-f2a-godot-base.md`.
 

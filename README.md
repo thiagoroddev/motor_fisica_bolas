@@ -119,6 +119,7 @@ flowchart TD
 
     R --> D["docs/<br/>documentação do produto"]
     R --> M["docs-mentor/<br/>processo e decisões"]
+    R --> B["benchmark/<br/>contrato do painel, esquema e resultados<br/>das engines, observações e o código do teste"]
 
     D --> S["DOC IMPLEMENTADO - SINTEZE/"]
     S --> S1["1 - Principios Fundamentais e Arquitetura/<br/>princípios e otimização"]
