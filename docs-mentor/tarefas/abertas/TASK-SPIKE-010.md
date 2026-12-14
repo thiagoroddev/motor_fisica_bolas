@@ -1,12 +1,16 @@
 # TASK-SPIKE-010 · E11 · Teste de engines nativas: Godot, Unity e Unreal no desktop, no Android e na web, com painel de efeitos e microteste de linguagem
 
 Plano de referencia: docs-mentor/rascunhos/planejamentos/2026-12-13--teste-de-engines-nativas.md
-<!-- mentor:plano:inicio sha256="dfec2960cb0478e98dcc432b891f03835acb30ce8f4f6156fb6a86fa05040231" -->
+<!-- mentor:plano:inicio sha256="08aea197388dbc649fdbafbfd87a8e950726f671a95ced73f78bf5bbf3fcfb0d" -->
 
 # Épico E11 · Teste de engines nativas (SPIKE): Godot, Unity e Unreal no desktop, no Android e na web
 
 13/12/2026 · planejamento prévio · **aprovado no Portão 1 em 13/12/2026** (terceira versão). Nasceu do rascunho gerado
 pela F4 do E2 (TASK-SPIKE-009) e das decisões do mantenedor no mesmo dia.
+
+> **Em vigor: seção 14** (terceiro replanejamento, 14/12/2026) do rascunho
+> `docs-mentor/rascunhos/planejamentos/2026-12-13--teste-de-engines-nativas.md`. A ordem das fatias e as regras
+> dos presets mudaram duas vezes; as seções anteriores ficam como histórico, e o que contradiz a 14 vale a 14.
 
 ## 1. Problema de fundo
 
@@ -279,6 +283,8 @@ clique, como as páginas do E2 abriam pelos links do relatório.
 
 ## 7. Fatias (planejamento em ondas)
 
+> **Substituída** pela seção 12, depois a 13 e a 14: a ordem e o conteúdo das fatias abaixo são o histórico de quando foram escritos.
+
 | Fatia | Entrega observável | Depende de | Tamanho H/IA | Complexidade |
 |---|---|---|---|---|
 | **F1 · Base nativa** | `nucleo_nativo` (Linux, e Android se o NDK estiver instalado) com os digests da referência; microteste em Rust, C++ e C# de console; o contrato do painel (chaves, presets, registro) em JSON; o `nativo.html`; relatório | — | M/M | Moderada (incerteza do NDK) |
@@ -405,6 +411,276 @@ clique, como as páginas do E2 abriam pelos links do relatório.
 - o épico e as fatias são cadastrados na reserva;
 - o roteiro do produto ganha a linha do E11 (a ferramenta para streamers, se confirmada, passa a E12);
 - a F1 entra no ciclo.
+
+## 12. Replanejamento de 13/12/2026 (aprovado pelo mantenedor)
+
+Durante a F2a, o mantenedor notou que a cena do E11 não tinha recursos que o app Bevy de desktop tem.
+Não foi esquecimento de contexto: o E2 definiu cada candidato como um desenhista fino (carrega a cena e
+desenha os quadros) e o E11 copiou "a mesma cena do E2" sem listar o que o app tem a mais nem perguntar.
+Falha de planejamento, corrigida aqui.
+
+**Decisões:**
+1. **Carga do produto entra na comparação**, copiando o desenho do Bevy (`src/sorteio/`) e mudando só o
+   que cada engine obriga (tipo de nó de interface, câmera desenhando numa textura, player de áudio):
+   - globos de 1 a 6 (`multi_globo.rs`: 1,02 m entre globos, enquadramento por quantidade, sementes
+     S, S + 1009, …);
+   - TVs da mesa e monitor CAM 2 com câmera ao vivo (`placar_tv.rs`: 480×300 e 320×200);
+   - placar de TV com as 6 bolas 2D, os cards por globo e as animações deles;
+   - som: trilha e 3 efeitos, os mesmos `.ogg` de `assets/sorteio/audio/` (`audio_sorteio.rs`).
+
+   Os números do desenho (cores, tamanhos, tempos, pivôs) saem uma vez do Bevy para um arquivo neutro,
+   como o `cena.json`. Cada item é uma chave do painel e vai para o registro. A ABI do núcleo passa a
+   aceitar vários globos (um identificador por globo), porque hoje guarda uma sessão por processo.
+2. **Fica fora do E11** o que é regra de produto: clima e local, coleta da semente, registro e
+   reprodução, painel de atalhos. Vai para o épico novo "App nativo completo", depois da ADR-011.
+3. **Babylon entra como engine do E11**, numa fatia própria, depois da Godot inteira: web como no E2 e
+   **Babylon Native** no Android. O empacotado numa WebView foi descartado por redundância (é a web);
+   se o Native ficar ruim, a prática mostra.
+4. **Resultados num formato único e versionado** (feito na F2a, primeira engine a usar):
+   - `benchmark/esquema/registro.schema.json`, o contrato de toda rodada;
+   - `benchmark/resultados/<engine>/<plataforma>/<data-hora>--<preset>[-personalizado][-gN].json`,
+     validado e salvo na pasta certa pelo servidor de medidas; `indice.json` gerado;
+   - `benchmark/resultados/legado-e2/` com as rodadas do E2 como estão;
+   - campos: identificação, aparelho (com estado térmico no Android), configuração e carga, tempos de
+     carregamento e tamanho do pacote, quadros (médio, mediana, 1% e 0,1% baixos, pior, mínimo em 5 s,
+     engasgos, por câmera, série completa), física (passos, subpassos, ms por passo, passos por quadro,
+     custo, r, digest de cada globo), ponte, CPU e GPU por quadro, draw calls, triângulos e memória.
+     O que a engine não dá fica `null` com o motivo. Nenhum dado pessoal;
+   - a ADR-009 ganha a linha da pasta `benchmark/`.
+5. **Plataformas:** Godot e Unity em desktop, Android e web; Unreal no desktop e no Android (confirmado
+   pelo mantenedor; o Unreal não exporta para a web); Babylon na web e no Android (Native).
+
+**Ordem nova das fatias:**
+
+> **Substituída** pela seção 13 e depois pela 14 (ordem vigente em 14.3).
+
+| Ordem | Fatia | Entrega |
+|---|---|---|
+| 0 | RF do tampo (fora do E11) | tampo da mesa em cinza quase preto no script do Blender; modelo do app e da web regerados |
+| 1 | F2a · TASK-SPIKE-012 | Godot base no desktop e no Android, com o esquema e a pasta `benchmark/` |
+| 2 | F2c · nova | Godot com a carga do produto |
+| 3 | F2b · TASK-SPIKE-016 | Godot na web |
+| 4 | Babylon · nova | web e Babylon Native no Android, com a carga do produto |
+| 5 | F3 · TASK-SPIKE-013 | Unity, já com a carga |
+| 6 | F4 · TASK-SPIKE-014 | Unreal, já com a carga |
+| 7 | F5 · TASK-SPIKE-015 | comparação e ADR-011, lendo o `indice.json` |
+
+**Ideia anotada:** o projeto mostra potencial de virar um software de benchmark de engines (cena
+neutra, painel e presets comuns, física única por ABI C, registro único, microteste de linguagens).
+Fica como ideia em `docs-mentor/rascunhos/ideias/`, sem mudar o escopo do E11.
+
+## 13. Segundo replanejamento de 13/12/2026 (aprovado pelo mantenedor)
+
+O mantenedor comparou a Godot da F2a com o app Bevy lado a lado e decidiu que o E11 deixa de ser
+protótipo: com a ideia do software de teste de engines, cada engine tem de chegar ao nível do app Bevy
+antes de qualquer medida oficial. A F2a tinha posto no painel só chaves de liga e desliga, copiando o
+`painel.js` do E2. Foi escolha da fatia, não limite da Godot (conferido na API da Godot 4.8, abaixo).
+
+**Decisões:**
+1. **Nomes do Bevy em todas as engines.** O rótulo e o tipo de cada ajuste (liga e desliga, escolha,
+   valor com − e +) são os do painel `[G]` do Bevy (`src/sorteio/graficos_ui.rs`). Um dicionário único
+   no `painel.json` v2.
+2. **Tudo o que for ajustável entra no painel**, inclusive a intensidade de cada grupo de luzes e a
+   exposição. A tarefa inicial de cada engine é achar, por tentativa e erro com o mantenedor, o valor
+   padrão de cada ajuste em cada preset. Ajustar luz e exposição substitui mexer na cor dos modelos.
+3. **O painel mostra só o que a engine tem.** Some a linha desligada com o motivo. No Personalizado
+   aparece tudo da engine, inclusive o que só ela tem.
+4. **Os presets usam só o conjunto comum das cinco engines** (Bevy, Godot, Unity, Unreal, Babylon, pela
+   seção 3), para as medidas gravadas agora valerem quando as outras chegarem:
+   - **Mínima:** sem estúdio (Cenário "Só Chão"), neon, IBL, FXAA, ACES, sem pós. É o preset do teste
+     de globos: de 1 a 10, até onde passa de 30 FPS;
+   - **Média:** estúdio, TVs e câmera da mesa, SSAO, MSAA 4×, deband e saturação, sem sombras;
+   - **Alta:** a Média mais sombras dos holofotes, SSR e TAA;
+   - **Personalizado:** tudo o que cada engine tem;
+   - VSync desligado nos três presets (ligado, o FPS para na taxa do monitor);
+   - bloom e luz de área fora dos presets (decisão de 13/12), com ajuste no Personalizado;
+   - o preset guarda a intenção (por exemplo, IBL médio); o valor de cada engine sai da calibração.
+5. **Bevy como engine de referência** no desktop: modo de benchmark no app, com os presets comuns, o
+   Medir, o R e o registro no esquema.
+6. **Até 10 globos em todas as engines**, desenhado primeiro no Bevy; o esquema passa a aceitar 10.
+7. **Paridade com o app Bevy em cada engine:** cenário, tema claro e escuro, câmeras F1 a F4 e livre
+   (orbitar, mover, zoom), TVs e CAM 2, globos, barra e painéis animados com as cores do Bevy, painel
+   de Desempenho com os mesmos campos (FPS, 1% low, mín 5 s, Frame, Física, Contatos), música e
+   efeitos. Clima e local e o painel Info técnica continuam fora do E11.
+8. **O código sai do laboratório** para `benchmark/engines/<engine>/`, versionado, com a linha na
+   ADR-009. Feito na fatia do contrato v2.
+
+**O que a Godot 4.8 tem e o que não tem** (conferido em `godot --dump-extension-api`, 13/12/2026):
+- **Tem, e entra no painel dela:** exposição (`tonemap_exposure`, `exposure_multiplier`, exposição
+  automática), tonemapping (Linear, Reinhard, Filmic, ACES, AgX, com branco e contraste do AgX), glow
+  (intensidade, força, bloom, limiar, mistura, modo), brilho, contraste e saturação
+  (`adjustment_*`), SSAO e SSR com os parâmetros, SSIL, SDFGI, neblina comum e volumétrica com
+  densidade, energia, temperatura, tamanho e desfoque de sombra de cada luz, energia da luz na neblina,
+  sombra de contato por luz, DOF com distâncias, filtro anisotrópico, limiar de LOD, FSR com nitidez,
+  rugosidade e cor de cada material.
+- **Não tem embutido** (nenhuma classe na API; só escrevendo um efeito de compositor): vinheta,
+  desfoque de movimento, aberração cromática e nitidez separada (a `fsr_sharpness` só vale com o FSR).
+  Ficam só no Personalizado do Bevy.
+
+**Fatias e ordem:**
+
+> **Substituída** pela seção 14 (ordem vigente em 14.3).
+
+| Ordem | Fatia | Entrega | Tamanho H/IA |
+|---|---|---|---|
+| 0 | F2a · TASK-SPIKE-012 | prova da exportação Android da Godot base, sem medida oficial; Portão 2 | P/M |
+| 1 | Contrato v2 · nova | dicionário de nomes, presets no conjunto comum, exclusivas por engine, painel de Desempenho comum, esquema com até 10 globos e valores numéricos, código movido para `benchmark/engines/` | P/M |
+| 2 | Bevy referência · nova | modo de benchmark no app Bevy: presets comuns, Medir e R, registro, até 10 globos, contraste no painel | M/G |
+| 3 | F2c · TASK-SPIKE-017, parte A | Godot igual ao Bevy no visual e nos controles, com o painel completo e a calibração dos valores padrão | G/G |
+| 4 | F2c, parte B · nova | Godot com a carga: globos de 1 a 10 (ABI com vários globos), TVs e CAM 2, placar animado, som | G/G |
+| — | mantenedor mede | Godot e Bevy no desktop, Godot no Android | — |
+| 5 a 8 | F2b, Babylon, Unity, Unreal, F5 | a mesma paridade em cada uma; cada fatia de engine se divide em paridade e carga | — |
+
+O Bevy vem antes da Godot porque copiar do Bevy pede que ele já tenha o que vai ser copiado: os 10
+globos e a disposição deles se desenham uma vez nele.
+
+## 14. Terceiro replanejamento de 14/12/2026 (aprovado pelo mantenedor)
+
+Fechada a TASK-SPIKE-019 (contrato v2 e o código em `benchmark/`), o planejamento da TASK-SPIKE-020
+mostrou conflitos entre o app Bevy e o contrato, e o mantenedor reorientou a sequência. A execução
+segue em conversas separadas, uma fatia por conversa; esta seção é o ponto de partida de cada uma.
+
+### 14.1 O que o mantenedor decidiu
+
+1. **A régua comum vem dos ajustes do Bevy.** Todo ajuste de intensidade que o Bevy tem (força do
+   bloom, do IBL, exposição, saturação, rugosidade) entra em toda engine que também o tiver, como
+   valor com − e +, não só liga e desliga. A F2a da Godot ficou só com liga e desliga por escolha da
+   fatia, e isso se corrige na TASK-SPIKE-017.
+2. **Contraste entra no Bevy e em todas.** As cinco engines o têm (Bevy pela correção de cor, Godot
+   `adjustment_contrast`, Unity Color Adjustments, Unreal Color Grading, Babylon `imageProcessing`),
+   então ele entra no painel de todas e nos três presets com o valor "padrão".
+3. **Presets:**
+   - **Mínima e Média:** só o conjunto comum das cinco engines, com os mesmos itens ligados. "A
+     justiça é só na base."
+   - **Alta:** os itens comuns da Alta, e o antisserrilhamento é o melhor de cada engine.
+   - **Personalizado:** livre. É onde o mantenedor busca a aparência mais bonita de cada engine.
+   - **Antisserrilhamento:** FXAA na Mínima e na Média; na Alta, cada engine com o seu melhor.
+   - **O que só uma ou duas engines têm** fica desligado nos presets, mas disponível no
+     Personalizado.
+   - **O que a engine não tem não aparece no painel**, nem com aviso de "não tem nesta engine".
+4. **Valor comum, ajuste fino só onde precisa.** Se o mesmo valor dá a mesma aparência em todas, fica
+   um valor só. O ajuste por engine existe porque as luzes com o mesmo valor ficaram normais numa e
+   estouradas noutra; só onde a aparência diverge entra a calibração da engine.
+5. **LOD e otimizações próprias são mérito de cada engine**, em todos os presets. A Godot cria LOD
+   sozinha ao importar, e isso vale. Não se iguala nada além do que os presets fixam.
+6. **Ordem das engines.** Primeiro o Bevy recebe as melhorias desta seção. Depois a Godot se iguala
+   ao Bevy no desktop, depois no Android e na web. A Godot, que tem as três plataformas, passa a ser a
+   referência das engines seguintes (Babylon, Unity, Unreal), que copiam dela.
+7. **Globo enxuto.** Os parafusos e porcas do globo vieram prontos de um addon do Blender e saem do
+   modelo. Fica um `.blend` só como fonte.
+8. **Estúdio maior, com o chão num nível só.** Os degraus do palco podem sair. O limite da câmera
+   livre acompanha o estúdio novo.
+9. **Até 10 globos, em anel acima de um número de globos.** Os globos são transparentes e não
+   tapam os de trás. A câmera gira por fora do anel, com todos os globos no campo de visão. 10 é a
+   sugestão do mantenedor para o máximo.
+10. **Divisão em quantas fatias for preciso**, cada uma executada numa conversa própria, com atenção,
+    para nenhuma conversa ficar extensa.
+
+### 14.2 O que o código mostrou (14/12/2026)
+
+- **MSAA no Bevy:** o Bevy 0.20 não liga MSAA 4× junto com SSAO ou SSR. O
+  `normalizar_compatibilidade` do `src/sorteio/graficos_ui.rs` troca para TAA. A Média do contrato
+  v2 pedia MSAA com SSAO, por isso a Média passa a FXAA (decisão 3).
+- **Teclas do app de sorteio** (`src/sorteio/atalhos.rs`):
+  - globos: Espaço inicia todos, de 1 a 6 inicia cada um, Q/E mais e menos globos;
+  - sorteio e interface: R reinicia, P pausa, C câmera lenta, T tema, G gráficos, F ou F9
+    desempenho, B placar, M música, H oculta a interface;
+  - câmeras: F1 a F4.
+
+  O contrato v2 usa C para trocar de câmera e 1/2/3 para os presets. O contrato passa às teclas do
+  Bevy (F1 a F4 nas câmeras, Q/E nos globos, T no tema). No modo de benchmark, Espaço mede e 1/2/3
+  trocam o preset; no app normal as teclas ficam como estão.
+- **Globos:** `MAX_GLOBOS = 6` em `src/sorteio/multi_globo.rs`, em linha reta, com 1,02 m entre
+  centros. Ele também é o tamanho dos vetores de `placar_tv.rs` e o limite do `registro.rs`. Dez em
+  linha mediriam 9,2 m, com a sala de 6,1 m de raio.
+- **"Só Chão (antes)":** no Bevy, ele apaga tudo (neon, IBL, AA, tonemapping). A Mínima do contrato
+  pede o chão com neon, IBL, FXAA e ACES: o preset tem de aplicar o cenário e depois os efeitos.
+- **Painel [G] do Bevy:**
+  - **ajustes de valor que já tem:** IBL Força, Rugosidade Piso, Bloom Força, Exposição e Saturação;
+  - **o que falta:** Contraste e as forças dos holofotes, da luz de área e do neon, que o contrato
+    v2 já marca como do Bevy.
+- **Modelos:**
+  - **No app, só dois arquivos:** o app carrega só `assets/sorteio/globo_stresa_th.glb` e
+    `assets/sorteio/estudio_tv.glb`, uma vez cada, pelo `AssetServer`, em segundo plano.
+  - **Globos extras não carregam de novo:** as instâncias de globo usam o mesmo asset, então 10
+    globos não carregam 10 vezes.
+  - **Leituras do `.glb` nos testes:** os `std::fs::read` dos `.glb` estão só nos testes.
+  - **Assets sem uso no app:** os `.glb` antigos (`globo_stresa.glb`, `globo_stresa_backup.glb`,
+    `catraca_globo.glb`, `globo_stresa_catraca.glb`) não são carregados; só os scripts antigos
+    `ferramentas/blender/globo_stresa.py` e `globo_stresa_catraca.py` os citam.
+- **Peso do globo:**
+  - **total:** 228.166 triângulos em 80 malhas, 131 primitivas e 26 materiais;
+  - **parafusos e porcas:** perto de 60%. `Bolt_juncao_acrilico_globo` tem 51.792 (22,7%),
+    `nut_juncao_crilico_globo` 21.384, e `Bolt.001` a `Bolt.005` cerca de 11 mil cada;
+  - **estúdio:** 42.044 triângulos em 156 malhas.
+
+  O custo de 10 globos é desenhar, não carregar: carregar por partes não mudaria o FPS.
+- **Geradores:**
+  - o globo sai de `ferramentas/blender/preparar_globo_th.py`, a partir de um `.blend` fora do git
+    (README, "Modelo 3D do globo");
+  - o estúdio sai de `ferramentas/blender/gerar_estudio_tv.py`;
+  - mudança visual se faz no gerador e se regera o `.glb`, nunca à mão.
+- **Flag nova:** `--benchmark` já é a calibração das bolas em `src/main.rs`. O modo de benchmark de
+  engines precisa de outro nome: `--benchmark-engines`.
+- **Sorteio de referência:** `crates/nucleo_bolas/src/referencia.rs` tem os 10 casos (sementes 1 a
+  8 sem clima; 9 La Paz e 10 Manaus com clima) e o `digest`. Com o globo k rodando o caso k, cada
+  globo tem digest esperado, no Bevy e em toda engine.
+- **Campos que o Bevy não informa:** draw calls, triângulos e memória de vídeo vão como null com o
+  motivo. A ponte é "nenhuma": a física é chamada direto em Rust. O tempo de GPU vem do diagnóstico
+  de render do Bevy, que depende de timestamp na GPU (a RX 6600 tem).
+
+### 14.3 Fatias e ordem
+
+| Ordem | Tarefa | Entrega | Depende de | H/IA |
+|---|---|---|---|---|
+| 1 | TASK-SPIKE-020 · Bevy A1 | régua no painel [G] (Contraste, forças de holofotes, área e neon), presets Mínima, Média e Alta do contrato com o Personalizado; contrato: Média em FXAA, Alta com o melhor AA de cada engine, teclas do Bevy, valor comum com ajuste fino por engine; a Godot só o necessário para ler as teclas novas | 019 (feita) | M/M |
+| 2 | TASK-SPIKE-022 · Bevy A2 | modo `--benchmark-engines`: Medir e R, roteiro de câmeras de 70 s, registro no esquema enviado ao `servir.mjs` (sem servidor, arquivo local), globo k = caso de referência k com digest conferido | 020 | M/G |
+| 3 | TASK-REF-008 · globo enxuto | sem parafusos e porcas do addon no gerador, um `.blend` só, `globo_stresa_th.glb` regerado, triângulos e FPS antes e depois, os `.glb` e scripts antigos aposentados com confirmação | — | P/M |
+| 4 | TASK-RF-059 · estúdio | estúdio maior com o chão num nível só pelo `gerar_estudio_tv.py`; limites da câmera livre pelo tamanho do estúdio | — | M/M |
+| 5 | TASK-RF-060 · 1 a 10 globos | até 6 em linha; de 7 a 10 em anel com a câmera girando por fora e todos no quadro; placares em duas colunas; limite 10 no app, no registro e nos placares | REF-008, RF-059 | M/G |
+| 6 | TASK-SPIKE-023 · calibração por imagem | mesma câmera, instante e preset capturados no Bevy e na engine; `benchmark/calibracao/` compara o brilho por região e sugere o valor | 022 | P/M |
+| 7 | TASK-SPIKE-017 · Godot A | Godot igual ao Bevy no desktop: painel completo com valores, presets, cenário, tema, câmeras, interface e desempenho, calibração pela 023; globo e estúdio novos; investigação do Android | 023, REF-008, RF-059 | G/G |
+| 8 | TASK-SPIKE-021 · Godot B | a carga: 1 a 10 globos em anel (ABI de vários globos), TVs e CAM 2, placar, música e efeitos | 017, RF-060 | G/G |
+| 9 | TASK-SPIKE-016 · Godot web | a Godot na web; com ela, a Godot fica nas três plataformas e vira a referência | 021 | — |
+| 10 | 018, 013, 014, 015 | Babylon, Unity e Unreal copiam da Godot; F5 compara e decide | — | — |
+
+- **Fatias sem dependência:** as fatias 3 e 4 não dependem das outras. Podem andar em paralelo à 1
+  e à 2, em conversas separadas, porque mexem em arquivos diferentes (geradores do Blender e
+  assets).
+- **Ordem com o mantenedor:** o mantenedor mede o Bevy depois da 2 e da 5, e o Bevy com a Godot no
+  desktop depois da 8.
+
+### 14.4 Decisões em aberto para o Portão 1 de cada fatia
+
+- **020:**
+  - **Presets do app normal:** Show Máx, Equilibrado e Base ficam no app normal, ou o painel [G]
+    passa a ter só Mínima, Média, Alta e Personalizado? Recomendação: uma régua só no painel inteiro,
+    com o Show Máx de hoje como ponto de partida do Personalizado.
+  - **Faixas das forças:** as dos holofotes, da luz de área e do neon como multiplicador de 0 a 3
+    sobre o valor da cena, padrão 1.
+- **022:** o roteiro de medida com 7 ou mais globos é a câmera do anel, com uma volta por rodada de
+  70 s, ou as câmeras fixas a cada 10 s? A resposta depende da 060 e se fecha com ela.
+- **REF-008:**
+  - conferir no `.blend` se algum parafuso é peça de encaixe que a física ou os testes usam;
+  - o `pino_trava` é colisor e fica;
+  - aposentar os `.glb` antigos é ato destrutivo e pede confirmação.
+- **RF-059:**
+  - **Tamanho do estúdio:** raio e altura novos, com folga para 10 globos em anel e para a câmera
+    girar por fora.
+  - **IBL do estúdio:** o HDR do estúdio (`gerar_estudio_ibl.py`) pode ter de ser regerado junto.
+- **RF-060:** de quantos globos o anel começa (7, pela linha de hoje até 6), o raio do anel, a
+  altura e a velocidade da câmera, e o enquadramento com os placares.
+- **017:** a interface mobile first (maior no celular, mesma proporção da tela no PC e no celular)
+  e o celular deitado, registrados nos achados da 017.
+
+### 14.5 Como retomar numa conversa nova
+
+1. Ler esta seção e a ficha da fatia (o `.json` em `docs-mentor/tarefas/abertas/`), e trazê-la da
+   reserva com `node mentor.mjs task puxar <ID>`.
+2. Carregar a skill `planejamento` e fazer o planejamento individual da fatia, com o Portão 1 do
+   mantenedor antes de executar.
+3. Trabalhar no ramo `task/<ID>`; só documentação vai direto na main.
+4. Benchmark só pelo botão Medir; o mantenedor mede.
 
 <!-- mentor:plano:fim -->
 

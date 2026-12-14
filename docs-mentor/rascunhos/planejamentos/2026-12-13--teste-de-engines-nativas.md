@@ -3,6 +3,10 @@
 13/12/2026 · planejamento prévio · **aprovado no Portão 1 em 13/12/2026** (terceira versão). Nasceu do rascunho gerado
 pela F4 do E2 (TASK-SPIKE-009) e das decisões do mantenedor no mesmo dia.
 
+> **Em vigor: seção 14** (terceiro replanejamento, 14/12/2026) do rascunho
+> `docs-mentor/rascunhos/planejamentos/2026-12-13--teste-de-engines-nativas.md`. A ordem das fatias e as regras
+> dos presets mudaram duas vezes; as seções anteriores ficam como histórico, e o que contradiz a 14 vale a 14.
+
 ## 1. Problema de fundo
 
 O E2 decidiu a web: Babylon.js (ADR-010). O app nativo, no desktop e no Android, ainda não tem
@@ -274,6 +278,8 @@ clique, como as páginas do E2 abriam pelos links do relatório.
 
 ## 7. Fatias (planejamento em ondas)
 
+> **Substituída** pela seção 12, depois a 13 e a 14: a ordem e o conteúdo das fatias abaixo são o histórico de quando foram escritos.
+
 | Fatia | Entrega observável | Depende de | Tamanho H/IA | Complexidade |
 |---|---|---|---|---|
 | **F1 · Base nativa** | `nucleo_nativo` (Linux, e Android se o NDK estiver instalado) com os digests da referência; microteste em Rust, C++ e C# de console; o contrato do painel (chaves, presets, registro) em JSON; o `nativo.html`; relatório | — | M/M | Moderada (incerteza do NDK) |
@@ -441,6 +447,8 @@ Falha de planejamento, corrigida aqui.
 
 **Ordem nova das fatias:**
 
+> **Substituída** pela seção 13 e depois pela 14 (ordem vigente em 14.3).
+
 | Ordem | Fatia | Entrega |
 |---|---|---|
 | 0 | RF do tampo (fora do E11) | tampo da mesa em cinza quase preto no script do Blender; modelo do app e da web regerados |
@@ -505,6 +513,8 @@ antes de qualquer medida oficial. A F2a tinha posto no painel só chaves de liga
   Ficam só no Personalizado do Bevy.
 
 **Fatias e ordem:**
+
+> **Substituída** pela seção 14 (ordem vigente em 14.3).
 
 | Ordem | Fatia | Entrega | Tamanho H/IA |
 |---|---|---|---|
