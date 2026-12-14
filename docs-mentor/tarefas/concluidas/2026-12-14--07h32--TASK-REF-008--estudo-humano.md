@@ -143,7 +143,7 @@
   `pivo_da_camera_coincide_com_o_no_do_glb`, `cabeca_da_camera_aponta_para_a_catraca`), build e determinismo
   aprovados. Armadilha: a primeira rodada estourou os 300 s do gate de testes só compilando o worktree a frio;
   depois de um `cargo test --no-run`, os testes rodaram em 56 s.
-- **FPS:** não medido no fechamento. O mantenedor autorizou fechar e commitar antes da medida (14/12/2026); o roteiro acima fica para medir antes e depois no app.
+- **FPS:** medido pelo mantenedor no app depois do fechamento (14/12/2026), pelo roteiro acima: **+3 FPS** com o globo novo.
 
 ## Revisão leve (feita logo depois do fechamento)
 
