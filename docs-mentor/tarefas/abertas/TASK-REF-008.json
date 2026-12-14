@@ -33,7 +33,17 @@
     "proporcionalidade": null
   },
   "gates": {},
-  "achados": [],
+  "achados": [
+    {
+      "nivel": "recomendacao",
+      "arquivo": "ferramentas/blender/preparar_globo_th.py",
+      "linha": null,
+      "problema": "As duas laterais do reservatorio (o tubo que guarda as bolas sorteadas) saem com o material estrutura (cinza do metal): no globo_stresa_th.glb, a primitiva estrutura do reservatorio tem 24 triângulos em x = ±0,32 m, de y 0,38 a 0,77 m. O resto do tubo é acrílico. Visto pelo mantenedor no Bevy em 14/12/2026, durante a validação da TASK-SPIKE-020.",
+      "sugestao": "No gerador, trocar o material dessas faces do reservatorio para o acrílico das peças (acrilico_das_pecas, com bordas_do_acrilico se combinar) e regerar o globo_stresa_th.glb junto com a retirada dos parafusos.",
+      "destino": "tarefa",
+      "ref": "TASK-REF-008"
+    }
+  ],
   "validacao": "nao_requer",
   "validado_em": null,
   "validacao_motivo": null,

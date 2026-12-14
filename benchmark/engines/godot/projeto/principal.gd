@@ -476,7 +476,9 @@ func aplicar_preset(id: String) -> void:
 	var valores: Dictionary = painel_json["presets"][id]["valores"]
 	for c in configuracoes_visiveis():
 		var cid: String = c["id"]
-		if valores.has(cid) and str(valores[cid]) != "padrao":
+		if valores.has(cid) and str(valores[cid]) == "melhor":
+			estado[cid] = melhor_aa()
+		elif valores.has(cid) and str(valores[cid]) != "padrao":
 			estado[cid] = valores[cid]
 		elif not estado.has(cid):
 			# Fora do preset: desligado, ou a primeira opção que a Godot tem.
@@ -485,6 +487,12 @@ func aplicar_preset(id: String) -> void:
 	personalizado = false
 	Efeitos.aplicar(self, estado)
 	painel.atualizar()
+
+
+## O "melhor" AA da Alta (contrato v3, aa_melhor): o da Godot no renderizador atual.
+func melhor_aa() -> String:
+	var m = painel_json["aa_melhor"]["godot"]
+	return m.get(renderizador, "msaa") if m is Dictionary else str(m)
 
 
 func mudar_chave(id: String, valor) -> void:
@@ -592,8 +600,15 @@ func _unhandled_input(evento: InputEvent) -> void:
 		aplicar_preset("media")
 	elif evento.is_action_pressed("preset_alta"):
 		aplicar_preset("alta")
-	elif evento.is_action_pressed("proxima_camera"):
+	elif evento.is_action_pressed("camera"):
 		proxima_camera()
+	else:
+		# F1 a F4: a câmera 1 a 4 do contrato; a cena da Godot tem 3 (a Palco chega na TASK-SPIKE-017).
+		for i in cena["cameras"].size():
+			if InputMap.has_action("camera_%d" % (i + 1)) and evento.is_action_pressed("camera_%d" % (i + 1)):
+				if not medida.rodando:
+					definir_camera(i)
+				return
 
 
 func _notification(o: int) -> void:

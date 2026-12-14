@@ -41,54 +41,6 @@ use bevy::{
     window::{PresentMode, PrimaryWindow},
 };
 
-/// Modo de cenário ativo: estúdio completo de TV ou cena mínima original ("Só Chão" de antes do estúdio).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum ModoCenario {
-    EstudioTv,
-    SoChaoAntes,
-}
-
-impl ModoCenario {
-    pub fn alternar(self) -> Self {
-        match self {
-            Self::EstudioTv => Self::SoChaoAntes,
-            Self::SoChaoAntes => Self::EstudioTv,
-        }
-    }
-
-    pub fn rotulo(self) -> &'static str {
-        match self {
-            Self::EstudioTv => "ESTÚDIO TV",
-            Self::SoChaoAntes => "SÓ CHÃO (ANTES)",
-        }
-    }
-}
-
-/// Snapshot dos toggles gráficos salvos ao entrar em `ModoCenario::SoChaoAntes`,
-/// para restaurar o estúdio exatamente como estava ao voltar.
-#[derive(Debug, Clone)]
-struct EstadoAntesSoChao {
-    rect_lights: bool,
-    volumetric_fog: bool,
-    sombras: bool,
-    contact_shadows: bool,
-    neon_globo: bool,
-    ibl: bool,
-    cameras_tv: bool,
-    camera_mesa: bool,
-    ssr: bool,
-    ssao: bool,
-    aa: ModoAA,
-    cas: bool,
-    tonemapping: ModoTonemapping,
-    bloom: bool,
-    dof: bool,
-    motion_blur: bool,
-    vignette: bool,
-    chromatic_aberration: bool,
-    deband_dither: bool,
-}
-
 /// Tema visual do estúdio (alternável em tempo real sem recarregar a cena).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum TemaEstudio {
@@ -284,11 +236,53 @@ impl ModoFiltroSombra {
     }
 }
 
+/// Presets do contrato do painel v3 (`benchmark/contrato/painel.json`, TASK-SPIKE-020): os mesmos em
+/// toda engine. Fixam todas as configurações; qualquer mudança depois deixa o painel em Personalizado.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum PresetGrafico {
-    ShowMaximo,
-    Equilibrado,
-    Base,
+    Minima,
+    Media,
+    Alta,
+}
+
+impl PresetGrafico {
+    pub fn rotulo(self) -> &'static str {
+        match self {
+            Self::Minima => "MÍNIMA",
+            Self::Media => "MÉDIA",
+            Self::Alta => "ALTA",
+        }
+    }
+
+    /// Nome no contrato e no `--preset`.
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Minima => "minima",
+            Self::Media => "media",
+            Self::Alta => "alta",
+        }
+    }
+
+    pub fn do_id(id: &str) -> Option<Self> {
+        [Self::Minima, Self::Media, Self::Alta].into_iter().find(|p| p.id().eq_ignore_ascii_case(id))
+    }
+}
+
+/// Faixas `(mín, máx, passo)` das configurações de valor, iguais às do contrato v3 (um teste confere).
+pub(super) const FAIXA_FORCA: (f32, f32, f32) = (0.0, 3.0, 0.1);
+pub(super) const FAIXA_RUGOSIDADE: (f32, f32, f32) = (0.0, 1.0, 0.02);
+pub(super) const FAIXA_EXPOSICAO: (f32, f32, f32) = (-4.0, 4.0, 0.1);
+pub(super) const FAIXA_SATURACAO: (f32, f32, f32) = (0.0, 2.0, 0.02);
+pub(super) const FAIXA_CONTRASTE: (f32, f32, f32) = (0.5, 1.5, 0.02);
+/// Padrões comuns do contrato v3 (iguais em toda engine; ajuste fino por engine só onde a aparência diverge).
+const EXPOSICAO_PADRAO: f32 = 0.5;
+const SATURACAO_PADRAO: f32 = 1.08;
+const CONTRASTE_PADRAO: f32 = 1.0;
+
+/// Um passo de − ou + numa configuração de valor, preso à faixa e arredondado ao passo.
+fn passo_na_faixa(valor: &mut f32, faixa: (f32, f32, f32), sinal: f32) {
+    let (min, max, passo) = faixa;
+    *valor = (((*valor + sinal * passo) / passo).round() * passo).clamp(min, max);
 }
 
 /// Estado central de todas as opções gráficas da câmera, luzes, materiais e pós-processamento.
@@ -296,21 +290,30 @@ pub(super) enum PresetGrafico {
 pub(super) struct ConfigGrafica {
     pub painel_visivel: bool,
     pub mouse_sobre_painel: bool,
-    pub cenario: ModoCenario,
-    estado_antes_so_chao: Option<EstadoAntesSoChao>,
+    /// Preset aplicado por último (`None` antes do primeiro) e se algo mudou depois dele.
+    pub preset_origem: Option<PresetGrafico>,
+    pub personalizado: bool,
+    /// Estúdio na cena: desligado, somem as malhas e as luzes do estúdio e fica o chão com a luz
+    /// direcional. Não mexe nos outros efeitos (contrato v3; substitui o "Só Chão").
+    pub estudio: bool,
     pub vsync: bool,
     pub tema: TemaEstudio,
     pub cor_led_primaria: CorLed,
     pub cor_led_secundaria: CorLed,
     // Iluminação & Cena
     pub rect_lights: bool,
+    /// Multiplicadores do contrato v3 (1 = a intensidade que a cena define).
+    pub area_forca: f32,
+    pub holofotes_forca: f32,
     pub volumetric_fog: bool,
     pub sombras: bool,
     pub filtro_sombra: ModoFiltroSombra,
     pub contact_shadows: bool,
     pub neon_globo: bool,
+    pub neon_forca: f32,
     pub ibl: bool,
-    pub ibl_intensidade: f32,
+    /// Multiplicador sobre a base do tema (`base_ibl`).
+    pub ibl_forca: f32,
     pub rugosidade_piso: f32,
     /// Liga/desliga as TVs frontais das mesas (sem elas, tela apagada).
     pub cameras_tv: bool,
@@ -330,7 +333,8 @@ pub(super) struct ConfigGrafica {
     // Pós-processamento
     pub tonemapping: ModoTonemapping,
     pub bloom: bool,
-    pub bloom_intensidade: f32,
+    /// Multiplicador sobre a base do tema (`base_bloom`).
+    pub bloom_forca: f32,
     pub dof: bool,
     pub motion_blur: bool,
     pub vignette: bool,
@@ -338,6 +342,7 @@ pub(super) struct ConfigGrafica {
     pub deband_dither: bool,
     pub exposicao: f32,
     pub saturacao: f32,
+    pub contraste: f32,
     /// Marca necessidade de reaplicar componentes/materiais na cena.
     pub sujo: bool,
     /// Marca necessidade de atualizar textos/cores dos botões do painel `[G]`.
@@ -349,20 +354,25 @@ impl Default for ConfigGrafica {
         let mut c = Self {
             painel_visivel: true,
             mouse_sobre_painel: false,
-            cenario: ModoCenario::EstudioTv,
-            estado_antes_so_chao: None,
+            // O app abre com o visual de sempre (o antigo Show Máx com SMAA), fora dos presets.
+            preset_origem: None,
+            personalizado: true,
+            estudio: true,
             vsync: true,
             tema: TemaEstudio::Escuro,
             cor_led_primaria: CorLed::Ciano,
             cor_led_secundaria: CorLed::Ouro,
             rect_lights: true,
+            area_forca: 1.0,
+            holofotes_forca: 1.0,
             volumetric_fog: true,
             sombras: true,
             filtro_sombra: ModoFiltroSombra::Gaussian,
             contact_shadows: true,
             neon_globo: true,
+            neon_forca: 1.0,
             ibl: true,
-            ibl_intensidade: 160.0,
+            ibl_forca: 1.0,
             rugosidade_piso: 0.08,
             cameras_tv: true,
             camera_mesa: true,
@@ -374,14 +384,15 @@ impl Default for ConfigGrafica {
             cas: true,
             tonemapping: ModoTonemapping::AcesFitted,
             bloom: true,
-            bloom_intensidade: 0.14,
+            bloom_forca: 1.0,
             dof: false,
             motion_blur: false,
             vignette: true,
             chromatic_aberration: false,
             deband_dither: true,
-            exposicao: 0.0,
-            saturacao: 1.08,
+            exposicao: EXPOSICAO_PADRAO,
+            saturacao: SATURACAO_PADRAO,
+            contraste: CONTRASTE_PADRAO,
             sujo: true,
             ui_suja: true,
         };
@@ -391,197 +402,104 @@ impl Default for ConfigGrafica {
 }
 
 impl ConfigGrafica {
-    pub fn definir_cenario(&mut self, destino: ModoCenario) {
-        if self.cenario == destino {
-            return;
+    /// Base do IBL por tema: o valor nativo do Bevy que vale 1× (`calibracao.bevy` do contrato).
+    pub fn base_ibl(tema: TemaEstudio) -> f32 {
+        match tema {
+            TemaEstudio::Escuro => 160.0,
+            TemaEstudio::Claro => 400.0,
         }
-        match destino {
-            ModoCenario::SoChaoAntes => {
-                self.estado_antes_so_chao = Some(EstadoAntesSoChao {
-                    rect_lights: self.rect_lights,
-                    volumetric_fog: self.volumetric_fog,
-                    sombras: self.sombras,
-                    contact_shadows: self.contact_shadows,
-                    neon_globo: self.neon_globo,
-                    ibl: self.ibl,
-                    cameras_tv: self.cameras_tv,
-                    camera_mesa: self.camera_mesa,
-                    ssr: self.ssr,
-                    ssao: self.ssao,
-                    aa: self.aa,
-                    cas: self.cas,
-                    tonemapping: self.tonemapping,
-                    bloom: self.bloom,
-                    dof: self.dof,
-                    motion_blur: self.motion_blur,
-                    vignette: self.vignette,
-                    chromatic_aberration: self.chromatic_aberration,
-                    deband_dither: self.deband_dither,
-                });
-                self.cenario = ModoCenario::SoChaoAntes;
-                self.rect_lights = false;
-                self.volumetric_fog = false;
-                self.sombras = false;
-                self.contact_shadows = false;
-                self.neon_globo = false;
-                self.ibl = false;
-                self.cameras_tv = false;
-                self.camera_mesa = false;
-                self.ssr = false;
-                self.ssao = false;
-                self.ssr_antes_msaa = None;
-                self.ssao_antes_msaa = None;
-                self.aa = ModoAA::Off;
-                self.cas = false;
-                self.tonemapping = ModoTonemapping::None;
-                self.bloom = false;
-                self.dof = false;
-                self.motion_blur = false;
-                self.vignette = false;
-                self.chromatic_aberration = false;
-                self.deband_dither = false;
-            }
-            ModoCenario::EstudioTv => {
-                self.cenario = ModoCenario::EstudioTv;
-                if let Some(prev) = self.estado_antes_so_chao.take() {
-                    self.rect_lights = prev.rect_lights;
-                    self.volumetric_fog = prev.volumetric_fog;
-                    self.sombras = prev.sombras;
-                    self.contact_shadows = prev.contact_shadows;
-                    self.neon_globo = prev.neon_globo;
-                    self.ibl = prev.ibl;
-                    self.cameras_tv = prev.cameras_tv;
-                    self.camera_mesa = prev.camera_mesa;
-                    self.ssr = prev.ssr;
-                    self.ssao = prev.ssao;
-                    self.aa = prev.aa;
-                    self.cas = prev.cas;
-                    self.tonemapping = prev.tonemapping;
-                    self.bloom = prev.bloom;
-                    self.dof = prev.dof;
-                    self.motion_blur = prev.motion_blur;
-                    self.vignette = prev.vignette;
-                    self.chromatic_aberration = prev.chromatic_aberration;
-                    self.deband_dither = prev.deband_dither;
-                }
-            }
-        }
-        self.normalizar_compatibilidade();
-        self.marcar_sujo();
     }
 
-    pub fn alternar_cenario(&mut self) {
-        let proximo = self.cenario.alternar();
-        self.definir_cenario(proximo);
+    /// Base do bloom por tema: o valor nativo do Bevy que vale 1× (`calibracao.bevy` do contrato).
+    pub fn base_bloom(tema: TemaEstudio) -> f32 {
+        match tema {
+            TemaEstudio::Escuro => 0.14,
+            TemaEstudio::Claro => 0.08,
+        }
     }
 
+    /// Rugosidade padrão do piso por tema (`padrao_por_tema` do contrato).
+    pub fn rugosidade_padrao(tema: TemaEstudio) -> f32 {
+        match tema {
+            TemaEstudio::Escuro => 0.08,
+            TemaEstudio::Claro => 0.18,
+        }
+    }
+
+    pub fn ibl_intensidade(&self) -> f32 {
+        Self::base_ibl(self.tema) * self.ibl_forca
+    }
+
+    pub fn bloom_intensidade(&self) -> f32 {
+        Self::base_bloom(self.tema) * self.bloom_forca
+    }
+
+    /// Aplica um preset do contrato v3: fixa todas as configurações, para a mesma rodada ter a mesma
+    /// carga em toda engine. Mínima: sem estúdio, neon, IBL, TVs e câmera da mesa; Média: estúdio, neon,
+    /// IBL, TVs, SSAO; Alta: a Média mais a luz de área, a câmera da mesa, sombras, SSR e o melhor AA do
+    /// Bevy (TAA).
     pub fn aplicar_preset(&mut self, preset: PresetGrafico) {
-        self.cenario = ModoCenario::EstudioTv;
-        self.estado_antes_so_chao = None;
-        match preset {
-            PresetGrafico::ShowMaximo => {
-                self.rect_lights = true;
-                self.volumetric_fog = true;
-                self.sombras = true;
-                self.filtro_sombra = ModoFiltroSombra::Gaussian;
-                self.contact_shadows = true;
-                self.neon_globo = true;
-                self.ibl = true;
-                self.ibl_intensidade = if self.tema == TemaEstudio::Escuro { 160.0 } else { 400.0 };
-                self.rugosidade_piso = if self.tema == TemaEstudio::Escuro { 0.08 } else { 0.18 };
-                self.cameras_tv = true;
-                self.camera_mesa = true;
-                self.ssr = true;
-                self.ssao = true;
-                self.aa = ModoAA::Taa;
-                self.cas = true;
-                self.tonemapping = ModoTonemapping::AcesFitted;
-                self.bloom = true;
-                self.bloom_intensidade = 0.14;
-                self.dof = false;
-                self.motion_blur = false;
-                self.vignette = true;
-                self.chromatic_aberration = false;
-                self.deband_dither = true;
-                self.exposicao = 0.0;
-                self.saturacao = 1.08;
-            }
-            PresetGrafico::Equilibrado => {
-                self.rect_lights = true;
-                self.volumetric_fog = false;
-                self.sombras = true;
-                self.filtro_sombra = ModoFiltroSombra::Gaussian;
-                self.contact_shadows = true;
-                self.neon_globo = true;
-                self.ibl = true;
-                self.ibl_intensidade = if self.tema == TemaEstudio::Escuro { 320.0 } else { 400.0 };
-                self.rugosidade_piso = if self.tema == TemaEstudio::Escuro { 0.12 } else { 0.20 };
-                self.cameras_tv = true;
-                self.camera_mesa = true;
-                self.ssr = false;
-                self.ssao = true;
-                self.aa = ModoAA::Smaa;
-                self.cas = true;
-                self.tonemapping = ModoTonemapping::AcesFitted;
-                self.bloom = true;
-                self.bloom_intensidade = 0.10;
-                self.dof = false;
-                self.motion_blur = false;
-                self.vignette = true;
-                self.chromatic_aberration = false;
-                self.deband_dither = true;
-                self.exposicao = 0.0;
-                self.saturacao = 1.02;
-            }
-            PresetGrafico::Base => {
-                self.rect_lights = false;
-                self.volumetric_fog = false;
-                self.sombras = false;
-                self.contact_shadows = false;
-                self.neon_globo = false;
-                self.ibl = false;
-                self.cameras_tv = false;
-                self.camera_mesa = false;
-                self.ssr = false;
-                self.ssao = false;
-                self.aa = ModoAA::Off;
-                self.cas = false;
-                self.tonemapping = ModoTonemapping::None;
-                self.bloom = false;
-                self.dof = false;
-                self.motion_blur = false;
-                self.vignette = false;
-                self.chromatic_aberration = false;
-                self.deband_dither = false;
-                self.exposicao = 0.0;
-                self.saturacao = 1.0;
-            }
-        }
+        let minima = preset == PresetGrafico::Minima;
+        let alta = preset == PresetGrafico::Alta;
+        self.estudio = !minima;
+        self.tema = TemaEstudio::Escuro;
+        self.vsync = false;
+        self.cameras_tv = !minima;
+        self.camera_mesa = alta;
+        // Luz de área só na Alta: exceção do contrato (o Unity URP não a tem em tempo real).
+        self.rect_lights = alta;
+        self.volumetric_fog = false;
+        self.sombras = alta;
+        self.filtro_sombra = ModoFiltroSombra::Gaussian;
+        self.contact_shadows = false;
+        self.neon_globo = !minima;
+        self.cor_led_primaria = CorLed::Ciano;
+        self.cor_led_secundaria = CorLed::Ouro;
+        self.ibl = !minima;
+        self.ssr = alta;
+        self.ssao = !minima;
+        // FXAA na Mínima e na Média: o Bevy 0.20 não liga MSAA junto com SSAO ou SSR.
+        self.aa = if alta { ModoAA::Taa } else { ModoAA::Fxaa };
+        self.cas = false;
+        self.tonemapping = ModoTonemapping::AcesFitted;
+        self.bloom = false;
+        self.dof = false;
+        self.motion_blur = false;
+        self.vignette = false;
+        self.chromatic_aberration = false;
+        self.deband_dither = !minima;
+        self.area_forca = 1.0;
+        self.holofotes_forca = 1.0;
+        self.neon_forca = 1.0;
+        self.ibl_forca = 1.0;
+        self.bloom_forca = 1.0;
+        self.rugosidade_piso = Self::rugosidade_padrao(self.tema);
+        self.exposicao = EXPOSICAO_PADRAO;
+        self.saturacao = SATURACAO_PADRAO;
+        self.contraste = CONTRASTE_PADRAO;
         self.ssr_antes_msaa = None;
         self.ssao_antes_msaa = None;
+        self.preset_origem = Some(preset);
+        self.personalizado = false;
         self.normalizar_compatibilidade();
         self.marcar_sujo();
+    }
+
+    /// Rótulo do preset no painel: o preset, ou Personalizado (e de qual preset veio).
+    pub fn rotulo_preset(&self) -> String {
+        match (self.preset_origem, self.personalizado) {
+            (Some(p), false) => p.rotulo().to_string(),
+            (Some(p), true) => format!("PERSONALIZ. ({})", p.rotulo()),
+            (None, _) => "PERSONALIZADO".to_string(),
+        }
     }
 
     pub fn alternar_tema(&mut self) {
-        if self.cenario == ModoCenario::SoChaoAntes {
-            self.definir_cenario(ModoCenario::EstudioTv);
-        }
         self.tema = self.tema.alternar();
-        match self.tema {
-            TemaEstudio::Escuro => {
-                self.ibl_intensidade = 160.0;
-                self.rugosidade_piso = 0.08;
-                self.bloom_intensidade = 0.14;
-                self.exposicao = 0.0;
-            }
-            TemaEstudio::Claro => {
-                self.ibl_intensidade = 400.0;
-                self.rugosidade_piso = 0.18;
-                self.bloom_intensidade = 0.08;
-                self.exposicao = 0.0;
-            }
-        }
+        // IBL e bloom seguem a base do novo tema pelo multiplicador; a rugosidade volta ao padrão do tema.
+        self.rugosidade_piso = Self::rugosidade_padrao(self.tema);
+        self.exposicao = EXPOSICAO_PADRAO;
+        self.personalizado = true;
         self.marcar_sujo();
     }
 
@@ -590,11 +508,19 @@ impl ConfigGrafica {
         if self.aa == ModoAA::Msaa4 && (self.ssr || self.ssao) {
             self.aa = ModoAA::Taa;
         }
-        self.ibl_intensidade = self.ibl_intensidade.clamp(0.0, 900.0);
-        self.rugosidade_piso = self.rugosidade_piso.clamp(0.04, 0.70);
-        self.bloom_intensidade = self.bloom_intensidade.clamp(0.0, 0.45);
-        self.exposicao = self.exposicao.clamp(-2.0, 2.0);
-        self.saturacao = self.saturacao.clamp(0.4, 1.8);
+        for forca in [
+            &mut self.ibl_forca,
+            &mut self.bloom_forca,
+            &mut self.holofotes_forca,
+            &mut self.area_forca,
+            &mut self.neon_forca,
+        ] {
+            *forca = forca.clamp(FAIXA_FORCA.0, FAIXA_FORCA.1);
+        }
+        self.rugosidade_piso = self.rugosidade_piso.clamp(FAIXA_RUGOSIDADE.0, FAIXA_RUGOSIDADE.1);
+        self.exposicao = self.exposicao.clamp(FAIXA_EXPOSICAO.0, FAIXA_EXPOSICAO.1);
+        self.saturacao = self.saturacao.clamp(FAIXA_SATURACAO.0, FAIXA_SATURACAO.1);
+        self.contraste = self.contraste.clamp(FAIXA_CONTRASTE.0, FAIXA_CONTRASTE.1);
     }
 
     pub fn selecionar_aa(&mut self, novo: ModoAA) {
@@ -699,16 +625,24 @@ pub(super) enum PapelMaterialCena {
 /// Ações dos botões clicáveis no painel interativo `[G]`.
 #[derive(Component, Clone, Copy, PartialEq, Eq)]
 pub(super) enum AcaoGrafica {
-    AlternarCenario,
+    ToggleEstudio,
     ToggleVsync,
     AlternarTema,
     Preset(PresetGrafico),
+    /// Pílula só de leitura: mostra o preset ou Personalizado.
+    IndicadorPreset,
     ToggleRectLights,
+    AreaMenos,
+    AreaMais,
+    HolofotesMenos,
+    HolofotesMais,
     ToggleVolumetric,
     ToggleSombras,
     CiclarFiltroSombra,
     ToggleContactShadows,
     ToggleNeonGlobo,
+    NeonMenos,
+    NeonMais,
     ToggleCamerasTv,
     ToggleCameraMesa,
     CiclarCorLedPrimaria,
@@ -735,6 +669,8 @@ pub(super) enum AcaoGrafica {
     ExposicaoMais,
     SaturacaoMenos,
     SaturacaoMais,
+    ContrasteMenos,
+    ContrasteMais,
 }
 
 #[derive(Component)]
@@ -1039,10 +975,11 @@ pub(super) fn montar_painel_graficos(
                 ))
                 .with_children(|lista| {
                     secao(lista, &fonte, "TEMA & PRESETS");
-                    linha_toggle(lista, &fonte, "Cenário", AcaoGrafica::AlternarCenario, 128.0);
+                    linha_toggle(lista, &fonte, "Estúdio", AcaoGrafica::ToggleEstudio, 68.0);
                     linha_toggle(lista, &fonte, "VSync (Monitor)", AcaoGrafica::ToggleVsync, 88.0);
                     linha_toggle(lista, &fonte, "Modo Estúdio", AcaoGrafica::AlternarTema, 118.0);
-                    // Linha dos 3 presets rápidos
+                    linha_toggle(lista, &fonte, "Preset", AcaoGrafica::IndicadorPreset, 140.0);
+                    // Os 3 presets do contrato do benchmark (benchmark/contrato/painel.json)
                     lista
                         .spawn(Node {
                             width: Val::Percent(100.0),
@@ -1051,20 +988,23 @@ pub(super) fn montar_painel_graficos(
                             ..default()
                         })
                         .with_children(|row| {
-                            botao_preset(row, &fonte, "Show Máx", AcaoGrafica::Preset(PresetGrafico::ShowMaximo));
-                            botao_preset(row, &fonte, "Equilib.", AcaoGrafica::Preset(PresetGrafico::Equilibrado));
-                            botao_preset(row, &fonte, "Base", AcaoGrafica::Preset(PresetGrafico::Base));
+                            botao_preset(row, &fonte, "Mínima", AcaoGrafica::Preset(PresetGrafico::Minima));
+                            botao_preset(row, &fonte, "Média", AcaoGrafica::Preset(PresetGrafico::Media));
+                            botao_preset(row, &fonte, "Alta", AcaoGrafica::Preset(PresetGrafico::Alta));
                         });
 
                     secao(lista, &fonte, "ILUMINAÇÃO & ESTÚDIO");
                     linha_toggle(lista, &fonte, "TVs da mesa", AcaoGrafica::ToggleCamerasTv, 68.0);
                     linha_toggle(lista, &fonte, "Câmera da mesa", AcaoGrafica::ToggleCameraMesa, 68.0);
                     linha_toggle(lista, &fonte, "Área (RectLight)", AcaoGrafica::ToggleRectLights, 68.0);
+                    linha_passo(lista, &fonte, "Área Força", AcaoGrafica::AreaMenos, AcaoGrafica::AreaMais);
+                    linha_passo(lista, &fonte, "Holofotes Força", AcaoGrafica::HolofotesMenos, AcaoGrafica::HolofotesMais);
                     linha_toggle(lista, &fonte, "Feixes Volumétr.", AcaoGrafica::ToggleVolumetric, 68.0);
                     linha_toggle(lista, &fonte, "Sombras Holofote", AcaoGrafica::ToggleSombras, 68.0);
                     linha_toggle(lista, &fonte, "Filtro Sombras", AcaoGrafica::CiclarFiltroSombra, 88.0);
                     linha_toggle(lista, &fonte, "Sombras Contato", AcaoGrafica::ToggleContactShadows, 68.0);
                     linha_toggle(lista, &fonte, "LEDs Neon Globo", AcaoGrafica::ToggleNeonGlobo, 68.0);
+                    linha_passo(lista, &fonte, "Neon Força", AcaoGrafica::NeonMenos, AcaoGrafica::NeonMais);
                     linha_toggle(lista, &fonte, "Cor LED Principal", AcaoGrafica::CiclarCorLedPrimaria, 96.0);
                     linha_toggle(lista, &fonte, "Cor LED Secund.", AcaoGrafica::CiclarCorLedSecundaria, 96.0);
                     linha_toggle(lista, &fonte, "IBL (HDRI)", AcaoGrafica::ToggleIbl, 68.0);
@@ -1090,6 +1030,7 @@ pub(super) fn montar_painel_graficos(
                     linha_toggle(lista, &fonte, "Deband Dither", AcaoGrafica::ToggleDeband, 68.0);
                     linha_passo(lista, &fonte, "Exposição", AcaoGrafica::ExposicaoMenos, AcaoGrafica::ExposicaoMais);
                     linha_passo(lista, &fonte, "Saturação", AcaoGrafica::SaturacaoMenos, AcaoGrafica::SaturacaoMais);
+                    linha_passo(lista, &fonte, "Contraste", AcaoGrafica::ContrasteMenos, AcaoGrafica::ContrasteMais);
                 });
         });
 }
@@ -1335,7 +1276,11 @@ pub(super) fn interagir_painel_graficos(
         return;
     };
     match acao {
-        AcaoGrafica::AlternarCenario => config.alternar_cenario(),
+        AcaoGrafica::IndicadorPreset => {}
+        AcaoGrafica::ToggleEstudio => {
+            config.estudio = !config.estudio;
+            config.marcar_sujo();
+        }
         AcaoGrafica::ToggleVsync => {
             config.vsync = !config.vsync;
             config.marcar_sujo();
@@ -1386,26 +1331,10 @@ pub(super) fn interagir_painel_graficos(
             config.ibl = !config.ibl;
             config.marcar_sujo();
         }
-        AcaoGrafica::IblMenos => {
-            config.ibl_intensidade -= 40.0;
-            config.normalizar_compatibilidade();
-            config.marcar_sujo();
-        }
-        AcaoGrafica::IblMais => {
-            config.ibl_intensidade += 40.0;
-            config.normalizar_compatibilidade();
-            config.marcar_sujo();
-        }
-        AcaoGrafica::RugPisoMenos => {
-            config.rugosidade_piso -= 0.04;
-            config.normalizar_compatibilidade();
-            config.marcar_sujo();
-        }
-        AcaoGrafica::RugPisoMais => {
-            config.rugosidade_piso += 0.04;
-            config.normalizar_compatibilidade();
-            config.marcar_sujo();
-        }
+        AcaoGrafica::IblMenos => passo_na_faixa(&mut config.ibl_forca, FAIXA_FORCA, -1.0),
+        AcaoGrafica::IblMais => passo_na_faixa(&mut config.ibl_forca, FAIXA_FORCA, 1.0),
+        AcaoGrafica::RugPisoMenos => passo_na_faixa(&mut config.rugosidade_piso, FAIXA_RUGOSIDADE, -1.0),
+        AcaoGrafica::RugPisoMais => passo_na_faixa(&mut config.rugosidade_piso, FAIXA_RUGOSIDADE, 1.0),
         AcaoGrafica::ToggleSsr => {
             config.ssr = !config.ssr;
             config.ssr_antes_msaa = None;
@@ -1434,16 +1363,8 @@ pub(super) fn interagir_painel_graficos(
             config.bloom = !config.bloom;
             config.marcar_sujo();
         }
-        AcaoGrafica::BloomMenos => {
-            config.bloom_intensidade -= 0.03;
-            config.normalizar_compatibilidade();
-            config.marcar_sujo();
-        }
-        AcaoGrafica::BloomMais => {
-            config.bloom_intensidade += 0.03;
-            config.normalizar_compatibilidade();
-            config.marcar_sujo();
-        }
+        AcaoGrafica::BloomMenos => passo_na_faixa(&mut config.bloom_forca, FAIXA_FORCA, -1.0),
+        AcaoGrafica::BloomMais => passo_na_faixa(&mut config.bloom_forca, FAIXA_FORCA, 1.0),
         AcaoGrafica::ToggleDof => {
             config.dof = !config.dof;
             config.marcar_sujo();
@@ -1464,26 +1385,23 @@ pub(super) fn interagir_painel_graficos(
             config.deband_dither = !config.deband_dither;
             config.marcar_sujo();
         }
-        AcaoGrafica::ExposicaoMenos => {
-            config.exposicao -= 0.2;
-            config.normalizar_compatibilidade();
-            config.marcar_sujo();
-        }
-        AcaoGrafica::ExposicaoMais => {
-            config.exposicao += 0.2;
-            config.normalizar_compatibilidade();
-            config.marcar_sujo();
-        }
-        AcaoGrafica::SaturacaoMenos => {
-            config.saturacao -= 0.1;
-            config.normalizar_compatibilidade();
-            config.marcar_sujo();
-        }
-        AcaoGrafica::SaturacaoMais => {
-            config.saturacao += 0.1;
-            config.normalizar_compatibilidade();
-            config.marcar_sujo();
-        }
+        AcaoGrafica::ExposicaoMenos => passo_na_faixa(&mut config.exposicao, FAIXA_EXPOSICAO, -1.0),
+        AcaoGrafica::ExposicaoMais => passo_na_faixa(&mut config.exposicao, FAIXA_EXPOSICAO, 1.0),
+        AcaoGrafica::SaturacaoMenos => passo_na_faixa(&mut config.saturacao, FAIXA_SATURACAO, -1.0),
+        AcaoGrafica::SaturacaoMais => passo_na_faixa(&mut config.saturacao, FAIXA_SATURACAO, 1.0),
+        AcaoGrafica::ContrasteMenos => passo_na_faixa(&mut config.contraste, FAIXA_CONTRASTE, -1.0),
+        AcaoGrafica::ContrasteMais => passo_na_faixa(&mut config.contraste, FAIXA_CONTRASTE, 1.0),
+        AcaoGrafica::AreaMenos => passo_na_faixa(&mut config.area_forca, FAIXA_FORCA, -1.0),
+        AcaoGrafica::AreaMais => passo_na_faixa(&mut config.area_forca, FAIXA_FORCA, 1.0),
+        AcaoGrafica::HolofotesMenos => passo_na_faixa(&mut config.holofotes_forca, FAIXA_FORCA, -1.0),
+        AcaoGrafica::HolofotesMais => passo_na_faixa(&mut config.holofotes_forca, FAIXA_FORCA, 1.0),
+        AcaoGrafica::NeonMenos => passo_na_faixa(&mut config.neon_forca, FAIXA_FORCA, -1.0),
+        AcaoGrafica::NeonMais => passo_na_faixa(&mut config.neon_forca, FAIXA_FORCA, 1.0),
+    }
+    // Mexer em qualquer coisa depois do preset deixa o painel em Personalizado (contrato v3).
+    if !matches!(acao, AcaoGrafica::Preset(_) | AcaoGrafica::IndicadorPreset) {
+        config.personalizado = true;
+        config.marcar_sujo();
     }
 }
 
@@ -1502,7 +1420,12 @@ pub(super) fn atualizar_textos_painel_graficos(
 
     for (v, mut txt) in &mut q_valores {
         **txt = match v.0 {
-            AcaoGrafica::AlternarCenario => config.cenario.rotulo().to_string(),
+            AcaoGrafica::ToggleEstudio => on_off(config.estudio).to_string(),
+            AcaoGrafica::IndicadorPreset => config.rotulo_preset(),
+            AcaoGrafica::AreaMenos => format!("{:.1}×", config.area_forca),
+            AcaoGrafica::HolofotesMenos => format!("{:.1}×", config.holofotes_forca),
+            AcaoGrafica::NeonMenos => format!("{:.1}×", config.neon_forca),
+            AcaoGrafica::ContrasteMenos => format!("{:.2}", config.contraste),
             AcaoGrafica::ToggleVsync => if config.vsync { "ON (VSync)" } else { "OFF (Livre)" }.to_string(),
             AcaoGrafica::AlternarTema => config.tema.rotulo().to_string(),
             AcaoGrafica::ToggleRectLights => on_off(config.rect_lights).to_string(),
@@ -1516,7 +1439,7 @@ pub(super) fn atualizar_textos_painel_graficos(
             AcaoGrafica::CiclarCorLedPrimaria => config.cor_led_primaria.rotulo().to_string(),
             AcaoGrafica::CiclarCorLedSecundaria => config.cor_led_secundaria.rotulo().to_string(),
             AcaoGrafica::ToggleIbl => on_off(config.ibl).to_string(),
-            AcaoGrafica::IblMenos => format!("{:.0}", config.ibl_intensidade),
+            AcaoGrafica::IblMenos => format!("{:.1}×", config.ibl_forca),
             AcaoGrafica::RugPisoMenos => format!("{:.2}", config.rugosidade_piso),
             AcaoGrafica::ToggleSsr => on_off(config.ssr).to_string(),
             AcaoGrafica::ToggleSsao => on_off(config.ssao).to_string(),
@@ -1524,7 +1447,7 @@ pub(super) fn atualizar_textos_painel_graficos(
             AcaoGrafica::ToggleCas => on_off(config.cas).to_string(),
             AcaoGrafica::CiclarTonemapping => config.tonemapping.rotulo().to_string(),
             AcaoGrafica::ToggleBloom => on_off(config.bloom).to_string(),
-            AcaoGrafica::BloomMenos => format!("{:.2}", config.bloom_intensidade),
+            AcaoGrafica::BloomMenos => format!("{:.1}×", config.bloom_forca),
             AcaoGrafica::ToggleDof => on_off(config.dof).to_string(),
             AcaoGrafica::ToggleMotionBlur => on_off(config.motion_blur).to_string(),
             AcaoGrafica::ToggleVignette => on_off(config.vignette).to_string(),
@@ -1538,10 +1461,8 @@ pub(super) fn atualizar_textos_painel_graficos(
 
     for (p, mut bg) in &mut q_pilulas {
         bg.0 = match p.0 {
-            AcaoGrafica::AlternarCenario => match config.cenario {
-                ModoCenario::EstudioTv => BOTAO_ON,
-                ModoCenario::SoChaoAntes => Color::srgb(0.14, 0.56, 0.50),
-            },
+            AcaoGrafica::ToggleEstudio => if config.estudio { BOTAO_ON } else { BOTAO_OFF },
+            AcaoGrafica::IndicadorPreset => if config.personalizado { BOTAO_OFF } else { BOTAO_ON },
             AcaoGrafica::ToggleVsync => if config.vsync { BOTAO_ON } else { BOTAO_CLARO },
             AcaoGrafica::AlternarTema => match config.tema {
                 TemaEstudio::Escuro => BOTAO_ON,
@@ -1692,7 +1613,9 @@ pub(super) fn aplicar_config_grafica(
     }
     config.sujo = false;
 
-    let so_chao = config.cenario == ModoCenario::SoChaoAntes;
+    // Sem estúdio fica o chão de antes do estúdio, com a luz direcional; os efeitos seguem cada um a sua
+    // configuração (contrato v3: o preset decide, o estúdio não apaga nada além dele mesmo).
+    let so_chao = !config.estudio;
     let escuro = config.tema == TemaEstudio::Escuro;
     let c1 = config.cor_led_primaria.linear_rgb();
     let c2 = config.cor_led_secundaria.linear_rgb();
@@ -1703,7 +1626,7 @@ pub(super) fn aplicar_config_grafica(
     // No Bevy 0.20, `PreparedMaterial` grava `OpaqueRendererMethod` apenas quando o asset é criado/modificado:
     // ao alternar Deferred <-> Forward em runtime, tocamos todos os `StandardMaterial` para forçar
     // re-extração imediata no mesmo frame antes de remover/inserir `DeferredPrepass` nas câmeras.
-    let usar_deferred = !so_chao && config.precisa_deferred();
+    let usar_deferred = config.precisa_deferred();
     if *ultimo_deferred != Some(usar_deferred) {
         *ultimo_deferred = Some(usar_deferred);
         *metodo_opaco = if usar_deferred {
@@ -1745,209 +1668,182 @@ pub(super) fn aplicar_config_grafica(
     if let Ok((cam_ent, orbita)) = q_cam_principal.single() {
         let mut ec = commands.entity(cam_ent);
 
-        if so_chao {
-            // Cena mínima pré-estúdio (`5420f2a`): remove `Hdr` e toda a pilha de pós-processamento
-            // para evitar render target Rgba16Float e passagens extras de GPU.
-            ec.remove::<(
-                Hdr,
-                DepthPrepass,
-                DeferredPrepass,
-                MotionVectorPrepass,
-                NormalPrepass,
-                Fxaa,
-                Smaa,
-                TemporalAntiAliasing,
-                TemporalJitter,
-                MipBias,
-            )>();
-            ec.remove::<(
-                ContrastAdaptiveSharpening,
-                ScreenSpaceReflections,
-                ScreenSpaceAmbientOcclusion,
-                ContactShadows,
-                VolumetricFog,
-                Bloom,
-                DepthOfField,
-                MotionBlur,
-                Vignette,
-                ChromaticAberration,
-                ColorGrading,
-            )>();
-            ec.insert((Msaa::Off, Tonemapping::None, DebandDither::Disabled));
+        // A mesma pilha com ou sem estúdio: cada efeito segue a sua configuração.
+        ec.insert(Hdr);
+
+        // Prepasses exigidos pelos recursos selecionados
+        if config.ssr || config.ssao || config.contact_shadows || config.aa == ModoAA::Taa || config.motion_blur {
+            ec.insert(DepthPrepass);
         } else {
-            ec.insert(Hdr);
+            ec.remove::<DepthPrepass>();
+        }
+        if config.precisa_deferred() {
+            ec.insert(DeferredPrepass);
+        } else {
+            ec.remove::<DeferredPrepass>();
+        }
+        if config.aa == ModoAA::Taa || config.motion_blur {
+            ec.insert(MotionVectorPrepass);
+        } else {
+            ec.remove::<MotionVectorPrepass>();
+        }
+        if !config.ssao {
+            ec.remove::<NormalPrepass>();
+        }
 
-            // Prepasses exigidos pelos recursos selecionados
-            if config.ssr || config.ssao || config.contact_shadows || config.aa == ModoAA::Taa || config.motion_blur {
-                ec.insert(DepthPrepass);
-            } else {
-                ec.remove::<DepthPrepass>();
+        // Anti-Aliasing (respeitando Msaa::Off quando SSR/SSAO/TAA estão ativos)
+        let msaa = if config.precisa_msaa_off() {
+            Msaa::Off
+        } else {
+            Msaa::Sample4
+        };
+        ec.insert(msaa);
+        ec.remove::<(Fxaa, Smaa, TemporalAntiAliasing, TemporalJitter, MipBias)>();
+        match config.aa {
+            ModoAA::Off | ModoAA::Msaa4 => {}
+            ModoAA::Fxaa => {
+                ec.insert(Fxaa::default());
             }
-            if config.precisa_deferred() {
-                ec.insert(DeferredPrepass);
-            } else {
-                ec.remove::<DeferredPrepass>();
+            ModoAA::Smaa => {
+                ec.insert(Smaa { preset: SmaaPreset::High });
             }
-            if config.aa == ModoAA::Taa || config.motion_blur {
-                ec.insert(MotionVectorPrepass);
-            } else {
-                ec.remove::<MotionVectorPrepass>();
+            ModoAA::Taa => {
+                ec.insert(TemporalAntiAliasing::default());
             }
-            if !config.ssao {
-                ec.remove::<NormalPrepass>();
-            }
+        }
+        ec.insert(ContrastAdaptiveSharpening {
+            enabled: config.cas,
+            sharpening_strength: 0.45,
+            denoise: true,
+        });
 
-            // Anti-Aliasing (respeitando Msaa::Off quando SSR/SSAO/TAA estão ativos)
-            let msaa = if config.precisa_msaa_off() {
-                Msaa::Off
-            } else {
-                Msaa::Sample4
-            };
-            ec.insert(msaa);
-            ec.remove::<(Fxaa, Smaa, TemporalAntiAliasing, TemporalJitter, MipBias)>();
-            match config.aa {
-                ModoAA::Off | ModoAA::Msaa4 => {}
-                ModoAA::Fxaa => {
-                    ec.insert(Fxaa::default());
-                }
-                ModoAA::Smaa => {
-                    ec.insert(Smaa { preset: SmaaPreset::High });
-                }
-                ModoAA::Taa => {
-                    ec.insert(TemporalAntiAliasing::default());
-                }
-            }
-            ec.insert(ContrastAdaptiveSharpening {
-                enabled: config.cas,
-                sharpening_strength: 0.45,
-                denoise: true,
+        // SSR, SSAO, ContactShadows e VolumetricFog (calibrados para alta fidelidade e 60–110+ FPS).
+        // Recursos estocásticos (jitter volumétrico e SSAO Low) dependem de TAA para suavização temporal;
+        // sem TAA, desligamos jitter volumétrico e elevamos SSAO para Medium, evitando granulação/pixelado.
+        let taa_ativo = config.aa == ModoAA::Taa;
+        if config.ssr {
+            ec.insert(ScreenSpaceReflections {
+                min_perceptual_roughness: 0.0..0.05,
+                max_perceptual_roughness: if taa_ativo { 0.42..0.56 } else { 0.24..0.34 },
+                thickness: 0.22,
+                linear_steps: 20,
+                linear_march_exponent: 1.0,
+                bisection_steps: 3,
+                use_secant: true,
+                edge_fadeout: 0.08..0.22,
             });
-
-            // SSR, SSAO, ContactShadows e VolumetricFog (calibrados para alta fidelidade e 60–110+ FPS).
-            // Recursos estocásticos (jitter volumétrico e SSAO Low) dependem de TAA para suavização temporal;
-            // sem TAA, desligamos jitter volumétrico e elevamos SSAO para Medium, evitando granulação/pixelado.
-            let taa_ativo = config.aa == ModoAA::Taa;
-            if config.ssr {
-                ec.insert(ScreenSpaceReflections {
-                    min_perceptual_roughness: 0.0..0.05,
-                    max_perceptual_roughness: if taa_ativo { 0.42..0.56 } else { 0.24..0.34 },
-                    thickness: 0.22,
-                    linear_steps: 20,
-                    linear_march_exponent: 1.0,
-                    bisection_steps: 3,
-                    use_secant: true,
-                    edge_fadeout: 0.08..0.22,
-                });
-            } else {
-                ec.remove::<ScreenSpaceReflections>();
-            }
-            if config.ssao {
-                ec.insert(ScreenSpaceAmbientOcclusion {
-                    quality_level: if taa_ativo {
-                        ScreenSpaceAmbientOcclusionQualityLevel::Low
-                    } else {
-                        ScreenSpaceAmbientOcclusionQualityLevel::Medium
-                    },
-                    constant_object_thickness: 0.16,
-                    ..default()
-                });
-            } else {
-                ec.remove::<ScreenSpaceAmbientOcclusion>();
-            }
-            if config.contact_shadows {
-                ec.insert(ContactShadows {
-                    linear_steps: 8,
-                    thickness: 0.04,
-                    length: 0.20,
-                });
-            } else {
-                ec.remove::<ContactShadows>();
-            }
-            if config.volumetric_fog {
-                ec.insert(VolumetricFog {
-                    ambient_color: Color::BLACK,
-                    ambient_intensity: 0.0,
-                    jitter: if taa_ativo { 0.5 } else { 0.0 },
-                    step_count: if taa_ativo { 28 } else { 32 },
-                });
-            } else {
-                ec.remove::<VolumetricFog>();
-            }
-
-            // Filtro de sombra, Tonemapping, DebandDither, ColorGrading
-            ec.insert(config.filtro_sombra.para_bevy());
-            ec.insert(config.tonemapping.para_bevy());
-            let sem_tonemap = config.tonemapping == ModoTonemapping::None;
-            ec.insert(if config.deband_dither && !sem_tonemap {
-                DebandDither::Enabled
-            } else {
-                DebandDither::Disabled
+        } else {
+            ec.remove::<ScreenSpaceReflections>();
+        }
+        if config.ssao {
+            ec.insert(ScreenSpaceAmbientOcclusion {
+                quality_level: if taa_ativo {
+                    ScreenSpaceAmbientOcclusionQualityLevel::Low
+                } else {
+                    ScreenSpaceAmbientOcclusionQualityLevel::Medium
+                },
+                constant_object_thickness: 0.16,
+                ..default()
             });
+        } else {
+            ec.remove::<ScreenSpaceAmbientOcclusion>();
+        }
+        if config.contact_shadows {
+            ec.insert(ContactShadows {
+                linear_steps: 8,
+                thickness: 0.04,
+                length: 0.20,
+            });
+        } else {
+            ec.remove::<ContactShadows>();
+        }
+        if config.volumetric_fog {
+            ec.insert(VolumetricFog {
+                ambient_color: Color::BLACK,
+                ambient_intensity: 0.0,
+                jitter: if taa_ativo { 0.5 } else { 0.0 },
+                step_count: if taa_ativo { 28 } else { 32 },
+            });
+        } else {
+            ec.remove::<VolumetricFog>();
+        }
 
-            let mut grading = ColorGrading::default();
-            if !sem_tonemap {
-                grading.global.exposure = config.exposicao;
-                grading.global.post_saturation = config.saturacao;
-                if escuro {
-                    grading.shadows.gamma = 1.04;
-                    grading.highlights.gain = 1.04;
-                }
-            }
-            ec.insert(grading);
+        // Filtro de sombra, Tonemapping, DebandDither, ColorGrading
+        ec.insert(config.filtro_sombra.para_bevy());
+        ec.insert(config.tonemapping.para_bevy());
+        let sem_tonemap = config.tonemapping == ModoTonemapping::None;
+        ec.insert(if config.deband_dither && !sem_tonemap {
+            DebandDither::Enabled
+        } else {
+            DebandDither::Disabled
+        });
 
-            // Bloom, DOF, MotionBlur, Vignette, ChromaticAberration
-            if config.bloom {
-                ec.insert(Bloom {
-                    intensity: config.bloom_intensidade,
-                    low_frequency_boost: 0.50,
-                    prefilter: BloomPrefilter {
-                        threshold: if escuro { 1.10 } else { 1.35 },
-                        threshold_softness: 0.40,
-                    },
-                    ..default()
-                });
-            } else {
-                ec.remove::<Bloom>();
+        let mut grading = ColorGrading::default();
+        if !sem_tonemap {
+            grading.global.exposure = config.exposicao;
+            grading.global.post_saturation = config.saturacao;
+            for faixa in [&mut grading.shadows, &mut grading.midtones, &mut grading.highlights] {
+                faixa.contrast = config.contraste;
             }
-            if config.dof {
-                ec.insert(DepthOfField {
-                    mode: DepthOfFieldMode::Bokeh,
-                    focal_distance: orbita.distancia.clamp(0.45, 5.0),
-                    aperture_f_stops: 2.8,
-                    sensor_height: 0.024,
-                    max_circle_of_confusion_diameter: 18.0,
-                    max_depth: 12.0,
-                });
-            } else {
-                ec.remove::<DepthOfField>();
+            if escuro {
+                grading.shadows.gamma = 1.04;
+                grading.highlights.gain = 1.04;
             }
-            if config.motion_blur {
-                ec.insert(MotionBlur {
-                    shutter_angle: 0.45,
-                    samples: 3,
-                });
-            } else {
-                ec.remove::<MotionBlur>();
-            }
-            if config.vignette {
-                ec.insert(Vignette {
-                    intensity: if escuro { 0.34 } else { 0.16 },
-                    radius: 0.85,
-                    smoothness: 0.45,
-                    ..default()
-                });
-            } else {
-                ec.remove::<Vignette>();
-            }
-            if config.chromatic_aberration {
-                ec.insert(ChromaticAberration {
-                    intensity: 0.012,
-                    max_samples: 8,
-                    ..default()
-                });
-            } else {
-                ec.remove::<ChromaticAberration>();
-            }
+        }
+        ec.insert(grading);
+
+        // Bloom, DOF, MotionBlur, Vignette, ChromaticAberration
+        if config.bloom {
+            ec.insert(Bloom {
+                intensity: config.bloom_intensidade(),
+                low_frequency_boost: 0.50,
+                prefilter: BloomPrefilter {
+                    threshold: if escuro { 1.10 } else { 1.35 },
+                    threshold_softness: 0.40,
+                },
+                ..default()
+            });
+        } else {
+            ec.remove::<Bloom>();
+        }
+        if config.dof {
+            ec.insert(DepthOfField {
+                mode: DepthOfFieldMode::Bokeh,
+                focal_distance: orbita.distancia.clamp(0.45, 5.0),
+                aperture_f_stops: 2.8,
+                sensor_height: 0.024,
+                max_circle_of_confusion_diameter: 18.0,
+                max_depth: 12.0,
+            });
+        } else {
+            ec.remove::<DepthOfField>();
+        }
+        if config.motion_blur {
+            ec.insert(MotionBlur {
+                shutter_angle: 0.45,
+                samples: 3,
+            });
+        } else {
+            ec.remove::<MotionBlur>();
+        }
+        if config.vignette {
+            ec.insert(Vignette {
+                intensity: if escuro { 0.34 } else { 0.16 },
+                radius: 0.85,
+                smoothness: 0.45,
+                ..default()
+            });
+        } else {
+            ec.remove::<Vignette>();
+        }
+        if config.chromatic_aberration {
+            ec.insert(ChromaticAberration {
+                intensity: 0.012,
+                max_samples: 8,
+                ..default()
+            });
+        } else {
+            ec.remove::<ChromaticAberration>();
         }
     }
 
@@ -2001,6 +1897,7 @@ pub(super) fn aplicar_config_grafica(
             }
             _ => {}
         }
+        spot.intensity *= config.holofotes_forca;
     }
 
     for (papel, mut rect, mut vis) in &mut q_rects {
@@ -2025,6 +1922,7 @@ pub(super) fn aplicar_config_grafica(
             }
             _ => {}
         }
+        rect.intensity *= config.area_forca;
     }
 
     for (papel, mut pt) in &mut q_points {
@@ -2048,7 +1946,7 @@ pub(super) fn aplicar_config_grafica(
                     (false, _) => 0.0,
                     (true, true) => 2_500.0,
                     (true, false) => 1_200.0,
-                };
+                } * config.neon_forca;
             }
             _ => {}
         }
@@ -2070,17 +1968,14 @@ pub(super) fn aplicar_config_grafica(
     // 6. Atualiza materiais do estúdio, LEDs neon e visibilidade dos acessórios de câmera/TV em 1 frame
     for (papel, mat_h, mut vis) in &mut q_malhas_tema {
         if matches!(papel, PapelMaterialCena::NeonGloboPrimario | PapelMaterialCena::NeonGloboSecundario) {
-            *vis = if config.neon_globo && !so_chao {
+            *vis = if config.neon_globo {
                 Visibility::Inherited
             } else {
                 Visibility::Hidden
             };
         } else if *papel == PapelMaterialCena::AcessorioTvCam {
-            *vis = if so_chao {
-                Visibility::Hidden
-            } else {
-                Visibility::Inherited
-            };
+            // Malhas da mesa do globo: ficam com ou sem estúdio; a imagem das TVs e a câmera são efeitos.
+            *vis = Visibility::Inherited;
             continue;
         }
         let Some(mut mat) = materiais.get_mut(&mat_h.0) else {
@@ -2165,19 +2060,19 @@ pub(super) fn aplicar_config_grafica(
             }
             PapelMaterialCena::SoftboxLuz => {
                 let forca = if config.rect_lights {
-                    if escuro { 3.6 } else { 3.0 }
+                    (if escuro { 3.6 } else { 3.0 }) * config.area_forca
                 } else {
                     0.3
                 };
                 mat.emissive = LinearRgba::rgb(forca, forca, forca * 1.03);
             }
             PapelMaterialCena::NeonGloboPrimario => {
-                let forca = if escuro { 7.2 } else { 3.6 };
+                let forca = if escuro { 7.2 } else { 3.6 } * config.neon_forca;
                 mat.base_color = cor_neon_1;
                 mat.emissive = LinearRgba::rgb(c1[0] * forca, c1[1] * forca, c1[2] * forca);
             }
             PapelMaterialCena::NeonGloboSecundario => {
-                let forca = if escuro { 6.0 } else { 3.2 };
+                let forca = if escuro { 6.0 } else { 3.2 } * config.neon_forca;
                 mat.base_color = cor_neon_2;
                 mat.emissive = LinearRgba::rgb(c2[0] * forca, c2[1] * forca, c2[2] * forca);
             }
@@ -2204,9 +2099,9 @@ pub(super) fn aplicar_modo_cenario(
     mut q_luzes_antes: Query<(&LuzDirecionalAntes, &mut DirectionalLight, &mut Visibility), (Without<RaizEstudioTv>, Without<PisoSimplesAntes>, Without<PapelLuz>, Without<VolumeNeblinaEstudio>)>,
     mut q_luzes_estudio: Query<(&PapelLuz, &mut Visibility), (Without<RaizEstudioTv>, Without<PisoSimplesAntes>, Without<LuzDirecionalAntes>, Without<VolumeNeblinaEstudio>)>,
     mut q_fog_vis: Query<&mut Visibility, (With<VolumeNeblinaEstudio>, Without<RaizEstudioTv>, Without<PisoSimplesAntes>, Without<LuzDirecionalAntes>, Without<PapelLuz>)>,
-    mut ultimo_estado: Local<Option<(ModoCenario, bool, bool, bool)>>,
+    mut ultimo_estado: Local<Option<(bool, bool, bool, bool)>>,
 ) {
-    let estado_atual = (config.cenario, config.sombras, config.rect_lights, config.vsync);
+    let estado_atual = (config.estudio, config.sombras, config.rect_lights, config.vsync);
     if *ultimo_estado == Some(estado_atual) {
         return;
     }
@@ -2223,7 +2118,7 @@ pub(super) fn aplicar_modo_cenario(
         }
     }
 
-    let so_chao = config.cenario == ModoCenario::SoChaoAntes;
+    let so_chao = !config.estudio;
     for mut vis in &mut q_estudio {
         *vis = if so_chao { Visibility::Hidden } else { Visibility::Inherited };
     }
@@ -2260,8 +2155,8 @@ pub(super) fn sincronizar_ibl_cameras(
     q_cams: Query<Entity, With<Camera3d>>,
     mut ultimo: Local<Option<(bool, u32)>>,
 ) {
-    let ativo = config.ibl && config.cenario == ModoCenario::EstudioTv;
-    let chave = (ativo, config.ibl_intensidade.to_bits());
+    let ativo = config.ibl;
+    let chave = (ativo, config.ibl_intensidade().to_bits());
     if *ultimo == Some(chave) {
         return;
     }
@@ -2271,7 +2166,7 @@ pub(super) fn sincronizar_ibl_cameras(
         if ativo && let Some(ref ibl_res) = mapa {
             commands.entity(ent).insert(GeneratedEnvironmentMapLight {
                 environment_map: ibl_res.0.clone(),
-                intensity: config.ibl_intensidade,
+                intensity: config.ibl_intensidade(),
                 ..default()
             });
         } else {
@@ -2345,19 +2240,19 @@ pub(super) fn executar_stress_graficos(
             config.marcar_sujo();
         }
         7 => {
-            eprintln!("[STRESS 7] Preset Show Maximo");
-            config.aplicar_preset(PresetGrafico::ShowMaximo);
+            eprintln!("[STRESS 7] Preset Alta");
+            config.aplicar_preset(PresetGrafico::Alta);
         }
         8 => {
-            eprintln!("[STRESS 8] Preset Equilibrado");
-            config.aplicar_preset(PresetGrafico::Equilibrado);
+            eprintln!("[STRESS 8] Preset Media");
+            config.aplicar_preset(PresetGrafico::Media);
         }
         9 => {
-            eprintln!("[STRESS 9] Preset Base");
-            config.aplicar_preset(PresetGrafico::Base);
+            eprintln!("[STRESS 9] Preset Minima (sem estudio)");
+            config.aplicar_preset(PresetGrafico::Minima);
         }
         10 => {
-            eprintln!("[STRESS 10] Reativando TAA direto do Base");
+            eprintln!("[STRESS 10] Reativando TAA direto da Minima, sem estudio");
             config.selecionar_aa(ModoAA::Taa);
         }
         11 => {
@@ -2380,9 +2275,9 @@ pub(super) fn executar_stress_graficos(
             config.marcar_sujo();
         }
         13 => {
-            eprintln!("[STRESS 13] Voltando Tema Escuro + Show Maximo");
+            eprintln!("[STRESS 13] Voltando Tema Escuro + Alta (estudio de volta)");
             config.alternar_tema();
-            config.aplicar_preset(PresetGrafico::ShowMaximo);
+            config.aplicar_preset(PresetGrafico::Alta);
         }
         _ => {
             eprintln!("[STRESS OK] Todas as 14 transicoes graficas (com CAM 2 ativa) passaram sem crash!");
@@ -2424,7 +2319,7 @@ mod tests {
     #[test]
     fn compatibilidade_msaa_e_recursos_deferred() {
         let mut cfg = ConfigGrafica::default();
-        cfg.aplicar_preset(PresetGrafico::ShowMaximo);
+        cfg.aplicar_preset(PresetGrafico::Alta);
         assert!(cfg.ssr && cfg.ssao && cfg.aa == ModoAA::Taa);
         assert!(cfg.precisa_deferred());
         assert!(cfg.precisa_msaa_off());
@@ -2455,14 +2350,21 @@ mod tests {
         assert_eq!(cfg.tema, TemaEstudio::Escuro);
         assert!(cfg.rugosidade_piso <= 0.10);
 
-        cfg.aplicar_preset(PresetGrafico::Base);
-        assert!(!cfg.ssr && !cfg.ssao && !cfg.bloom && !cfg.volumetric_fog && !cfg.rect_lights && !cfg.cameras_tv);
-        assert_eq!(cfg.aa, ModoAA::Off);
-        assert_eq!(cfg.tonemapping, ModoTonemapping::None);
+        // IBL e bloom seguem a base do tema pelo multiplicador, sem mexer no multiplicador.
+        cfg.ibl_forca = 1.5;
+        cfg.alternar_tema();
+        assert_eq!(cfg.ibl_intensidade(), 400.0 * 1.5);
+        assert_eq!(cfg.bloom_intensidade(), 0.08);
+        cfg.alternar_tema();
+        assert_eq!(cfg.ibl_intensidade(), 160.0 * 1.5);
 
-        cfg.aplicar_preset(PresetGrafico::ShowMaximo);
-        assert!(cfg.ssr && cfg.ssao && cfg.bloom && cfg.volumetric_fog && cfg.rect_lights && cfg.neon_globo);
-        assert_eq!(cfg.tonemapping, ModoTonemapping::AcesFitted);
+        // O preset volta ao tema escuro e às forças em 1×.
+        cfg.alternar_tema();
+        cfg.aplicar_preset(PresetGrafico::Minima);
+        assert_eq!(cfg.tema, TemaEstudio::Escuro);
+        assert_eq!(cfg.ibl_forca, 1.0);
+        assert!(!cfg.estudio && !cfg.neon_globo && !cfg.ibl && !cfg.cameras_tv && !cfg.camera_mesa);
+        assert_eq!((cfg.aa, cfg.tonemapping), (ModoAA::Fxaa, ModoTonemapping::AcesFitted));
     }
 
     #[test]
@@ -2490,7 +2392,7 @@ mod tests {
     #[test]
     fn ciclo_aa_restaura_ssr_e_ssao_ao_voltar_para_taa() {
         let mut cfg = ConfigGrafica::default();
-        cfg.aplicar_preset(PresetGrafico::ShowMaximo);
+        cfg.aplicar_preset(PresetGrafico::Alta);
         assert_eq!(cfg.aa, ModoAA::Taa);
         assert!(cfg.ssr && cfg.ssao);
 
@@ -2516,35 +2418,202 @@ mod tests {
     }
 
     #[test]
-    fn alternar_cenario_so_chao_e_restaurar_estudio() {
+    fn estudio_desligado_nao_mexe_nos_outros_efeitos() {
         let mut cfg = ConfigGrafica::default();
-        assert_eq!(cfg.cenario, ModoCenario::EstudioTv);
-        assert!(cfg.cameras_tv && cfg.volumetric_fog && cfg.ssao && cfg.aa == ModoAA::Smaa);
+        let antes = (cfg.ssao, cfg.aa, cfg.tonemapping, cfg.neon_globo, cfg.ibl, cfg.bloom, cfg.cameras_tv);
+        cfg.estudio = false;
+        cfg.normalizar_compatibilidade();
+        assert_eq!(antes, (cfg.ssao, cfg.aa, cfg.tonemapping, cfg.neon_globo, cfg.ibl, cfg.bloom, cfg.cameras_tv));
+    }
 
-        // Entrar em Só Chão (Antes) desativa todos os recursos pesados do estúdio/câmeras
-        cfg.alternar_cenario();
-        assert_eq!(cfg.cenario, ModoCenario::SoChaoAntes);
-        assert!(
-            !cfg.cameras_tv
-                && !cfg.rect_lights
-                && !cfg.volumetric_fog
-                && !cfg.sombras
-                && !cfg.contact_shadows
-                && !cfg.neon_globo
-                && !cfg.ibl
-                && !cfg.ssr
-                && !cfg.ssao
-                && !cfg.bloom
-                && !cfg.cas
-        );
-        assert_eq!(cfg.aa, ModoAA::Off);
-        assert_eq!(cfg.tonemapping, ModoTonemapping::None);
+    #[test]
+    fn passos_presos_a_faixa_e_ao_passo() {
+        let mut v = 2.95;
+        passo_na_faixa(&mut v, FAIXA_FORCA, 1.0);
+        assert_eq!(v, 3.0);
+        passo_na_faixa(&mut v, FAIXA_FORCA, 1.0);
+        assert_eq!(v, 3.0);
+        let mut c = 1.0;
+        for _ in 0..3 {
+            passo_na_faixa(&mut c, FAIXA_CONTRASTE, 1.0);
+        }
+        assert!((c - 1.06).abs() < 1e-6, "{c}");
+        let mut zero = 0.05;
+        passo_na_faixa(&mut zero, FAIXA_FORCA, -1.0);
+        assert_eq!(zero, 0.0);
+    }
 
-        // Voltar para Estúdio TV restaura exatamente a configuração anterior
-        cfg.alternar_cenario();
-        assert_eq!(cfg.cenario, ModoCenario::EstudioTv);
-        assert!(cfg.cameras_tv && cfg.volumetric_fog && cfg.ssao && cfg.cas && cfg.bloom);
-        assert_eq!(cfg.aa, ModoAA::Smaa);
-        assert_eq!(cfg.tonemapping, ModoTonemapping::AcesFitted);
+    #[test]
+    fn mexer_depois_do_preset_deixa_personalizado() {
+        let mut cfg = ConfigGrafica::default();
+        assert_eq!(cfg.rotulo_preset(), "PERSONALIZADO");
+        cfg.aplicar_preset(PresetGrafico::Media);
+        assert_eq!(cfg.rotulo_preset(), "MÉDIA");
+        cfg.alternar_tema();
+        assert_eq!(cfg.rotulo_preset(), "PERSONALIZ. (MÉDIA)");
+        assert_eq!(PresetGrafico::do_id("ALTA"), Some(PresetGrafico::Alta));
+        assert_eq!(PresetGrafico::do_id("base"), None);
+    }
+
+    // --- Contrato do painel do benchmark (benchmark/contrato/painel.json, v3) ---------------------
+
+    use serde_json::{Value, json};
+
+    fn contrato() -> Value {
+        serde_json::from_str(include_str!("../../benchmark/contrato/painel.json")).expect("painel.json")
+    }
+
+    /// O valor de uma configuração do contrato no Bevy, com os ids do contrato. `None`: o app não tem.
+    fn valor_do_bevy(cfg: &ConfigGrafica, id: &str) -> Option<Value> {
+        let liga = |b: bool| Some(json!(b));
+        let num = |x: f32| Some(json!(x));
+        let cor = |c: CorLed| match c {
+            CorLed::Ciano => "ciano",
+            CorLed::Ouro => "ouro",
+            CorLed::Magenta => "magenta",
+            CorLed::Esmeralda => "esmeralda",
+            CorLed::AzulRoyal => "azul_royal",
+            CorLed::Vermelho => "vermelho",
+            CorLed::Branco => "branco",
+        };
+        Some(match id {
+            "estudio" => return liga(cfg.estudio),
+            "vsync" => return liga(cfg.vsync),
+            "tema" => json!(if cfg.tema == TemaEstudio::Escuro { "escuro" } else { "claro" }),
+            "tvs_mesa" => return liga(cfg.cameras_tv),
+            "camera_mesa" => return liga(cfg.camera_mesa),
+            "luz_area" => return liga(cfg.rect_lights),
+            "area_forca" => return num(cfg.area_forca),
+            "holofotes_forca" => return num(cfg.holofotes_forca),
+            "feixes_volumetricos" => return liga(cfg.volumetric_fog),
+            "sombras" => return liga(cfg.sombras),
+            "filtro_sombras" => json!(match cfg.filtro_sombra {
+                ModoFiltroSombra::Gaussian => "gaussian",
+                ModoFiltroSombra::Temporal => "temporal",
+                ModoFiltroSombra::Hardware2x2 => "hard_2x2",
+            }),
+            "sombras_contato" => return liga(cfg.contact_shadows),
+            "neon" => return liga(cfg.neon_globo),
+            "neon_forca" => return num(cfg.neon_forca),
+            "cor_led_principal" => json!(cor(cfg.cor_led_primaria)),
+            "cor_led_secundaria" => json!(cor(cfg.cor_led_secundaria)),
+            "ibl" => return liga(cfg.ibl),
+            "ibl_forca" => return num(cfg.ibl_forca),
+            "rugosidade_piso" => return num(cfg.rugosidade_piso),
+            "ssr" => return liga(cfg.ssr),
+            "ssao" => return liga(cfg.ssao),
+            "aa" => json!(match cfg.aa {
+                ModoAA::Off => "off",
+                ModoAA::Msaa4 => "msaa",
+                ModoAA::Fxaa => "fxaa",
+                ModoAA::Smaa => "smaa",
+                ModoAA::Taa => "taa",
+            }),
+            "nitidez_cas" => return liga(cfg.cas),
+            "tonemapping" => json!(match cfg.tonemapping {
+                ModoTonemapping::None => "nenhum",
+                ModoTonemapping::AcesFitted => "aces",
+                ModoTonemapping::AgX => "agx",
+                ModoTonemapping::TonyMcMapface => "tony_mcmapface",
+                ModoTonemapping::BlenderFilmic => "blender_filmic",
+            }),
+            "bloom" => return liga(cfg.bloom),
+            "bloom_forca" => return num(cfg.bloom_forca),
+            "dof" => return liga(cfg.dof),
+            "motion_blur" => return liga(cfg.motion_blur),
+            "vinheta" => return liga(cfg.vignette),
+            "aberracao" => return liga(cfg.chromatic_aberration),
+            "deband" => return liga(cfg.deband_dither),
+            "exposicao" => return num(cfg.exposicao),
+            "saturacao" => return num(cfg.saturacao),
+            "contraste" => return num(cfg.contraste),
+            _ => return None,
+        })
+    }
+
+    /// O que o preset pede ao Bevy, com "padrao" e "melhor" resolvidos pelo contrato.
+    fn esperado(painel: &Value, c: &Value, valor: &Value, tema: &str) -> Value {
+        let id = c["id"].as_str().unwrap();
+        match valor.as_str() {
+            Some("melhor") => painel["aa_melhor"]["bevy"].clone(),
+            Some("padrao") if c["tipo"] == "escolha" => {
+                let opcoes = c["opcoes_por_engine"]["bevy"].as_object().expect("opções do Bevy");
+                json!(opcoes.keys().next().unwrap())
+            }
+            Some("padrao") => {
+                let ajuste = &painel["calibracao"]["bevy"][tema]["ajuste"][id];
+                if !ajuste.is_null() {
+                    ajuste.clone()
+                } else if !c["padrao_por_tema"].is_null() {
+                    c["padrao_por_tema"][tema].clone()
+                } else {
+                    c["padrao"].clone()
+                }
+            }
+            _ => valor.clone(),
+        }
+    }
+
+    fn iguais(a: &Value, b: &Value) -> bool {
+        match (a.as_f64(), b.as_f64()) {
+            (Some(x), Some(y)) => (x - y).abs() < 1e-4,
+            _ => a == b,
+        }
+    }
+
+    #[test]
+    fn presets_do_bevy_iguais_ao_contrato() {
+        let painel = contrato();
+        assert_eq!(painel["versao"], 3);
+        let mut conferidas = 0;
+        for (id_preset, preset) in painel["presets"].as_object().unwrap() {
+            let mut cfg = ConfigGrafica::default();
+            cfg.aplicar_preset(PresetGrafico::do_id(id_preset).expect("preset do contrato no Bevy"));
+            let tema = if cfg.tema == TemaEstudio::Escuro { "escuro" } else { "claro" };
+            for c in painel["configuracoes"].as_array().unwrap() {
+                if c["tem"]["bevy"] != json!(true) {
+                    continue;
+                }
+                let id = c["id"].as_str().unwrap();
+                let pedido = &preset["valores"][id];
+                let tem = valor_do_bevy(&cfg, id).unwrap_or_else(|| panic!("o contrato diz que o Bevy tem {id}"));
+                let quer = esperado(&painel, c, pedido, tema);
+                assert!(iguais(&tem, &quer), "{id_preset}: {id} = {tem}, o contrato pede {quer}");
+                conferidas += 1;
+            }
+        }
+        assert!(conferidas > 90, "só {conferidas} conferidas");
+    }
+
+    #[test]
+    fn faixas_do_bevy_iguais_ao_contrato() {
+        let painel = contrato();
+        for c in painel["configuracoes"].as_array().unwrap() {
+            if c["tipo"] != "valor" || c["tem"]["bevy"] != json!(true) {
+                continue;
+            }
+            let id = c["id"].as_str().unwrap();
+            let faixa = match id {
+                "rugosidade_piso" => FAIXA_RUGOSIDADE,
+                "exposicao" => FAIXA_EXPOSICAO,
+                "saturacao" => FAIXA_SATURACAO,
+                "contraste" => FAIXA_CONTRASTE,
+                _ if id.ends_with("_forca") => FAIXA_FORCA,
+                _ => panic!("{id}: faixa sem constante no Bevy"),
+            };
+            let f = &c["faixa"];
+            let contrato = (f["min"].as_f64().unwrap(), f["max"].as_f64().unwrap(), f["passo"].as_f64().unwrap());
+            let bevy = (faixa.0 as f64, faixa.1 as f64, faixa.2 as f64);
+            assert!(
+                (contrato.0 - bevy.0).abs() < 1e-6 && (contrato.1 - bevy.1).abs() < 1e-6 && (contrato.2 - bevy.2).abs() < 1e-6,
+                "{id}: contrato {contrato:?}, Bevy {bevy:?}"
+            );
+        }
+        // As bases do Bevy são as do contrato.
+        for (tema, t) in [("escuro", TemaEstudio::Escuro), ("claro", TemaEstudio::Claro)] {
+            let base = &painel["calibracao"]["bevy"][tema]["base"];
+            assert_eq!(base["ibl_forca"].as_f64().unwrap() as f32, ConfigGrafica::base_ibl(t));
+            assert!((base["bloom_forca"].as_f64().unwrap() as f32 - ConfigGrafica::base_bloom(t)).abs() < 1e-6);
+        }
     }
 }

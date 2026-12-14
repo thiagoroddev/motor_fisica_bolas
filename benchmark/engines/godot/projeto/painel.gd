@@ -7,7 +7,13 @@
 # (DPI / 160, o dp do Android): o botão tem o mesmo tamanho físico no celular e no desktop.
 extends CanvasLayer
 
-const TECLAS := {"Espaço": KEY_SPACE, "R": KEY_R, "G": KEY_G, "F": KEY_F, "1": KEY_1, "2": KEY_2, "3": KEY_3, "C": KEY_C}
+const TECLAS := {
+	"Espaço": KEY_SPACE, "R": KEY_R, "G": KEY_G, "F": KEY_F, "1": KEY_1, "2": KEY_2, "3": KEY_3,
+	"F1": KEY_F1, "F2": KEY_F2, "F3": KEY_F3, "F4": KEY_F4, "T": KEY_T, "Q": KEY_Q, "E": KEY_E,
+}
+## Ações do contrato (v3: teclas do app Bevy, iguais em toda engine) que este projeto já faz. Tema e
+## globos chegam na TASK-SPIKE-017 e na TASK-SPIKE-021; até lá não aparecem.
+const ACOES_IMPLEMENTADAS := ["medir", "reiniciar", "painel", "desempenho", "preset_minima", "preset_media", "preset_alta", "camera"]
 const ALTURA_BOTAO := 44
 
 var p: Node3D
@@ -65,9 +71,10 @@ func montar(principal: Node3D, painel_json: Dictionary) -> void:
 	var barra := HFlowContainer.new()
 	barra.alignment = FlowContainer.ALIGNMENT_CENTER
 	coluna.add_child(barra)
-	for a in json["acoes"]:
+	for a in _acoes():
 		var b := Button.new()
-		b.text = "%s (%s)" % [a["rotulo"], a["tecla"]]
+		var teclas: Array = a["teclas"]
+		b.text = "%s (%s)" % [a["rotulo"], teclas[0] if teclas.size() == 1 else "%s–%s" % [teclas[0], teclas[-1]]]
 		b.custom_minimum_size = Vector2(0, ALTURA_BOTAO)
 		b.focus_mode = Control.FOCUS_NONE
 		b.pressed.connect(_acao.bind(a["id"]))
@@ -78,14 +85,25 @@ func montar(principal: Node3D, painel_json: Dictionary) -> void:
 	gaveta.visible = p.plataforma == "desktop"
 
 
+func _acoes() -> Array:
+	return json["acoes"].filter(func(a): return a["id"] in ACOES_IMPLEMENTADAS)
+
+
+## Uma ação por tecla quando a ação tem várias (camera: F1 a F4 -> camera_1 a camera_4); o botão na tela
+## usa a ação com o id do contrato (a câmera passa para a próxima).
 func _registrar_acoes() -> void:
-	for a in json["acoes"]:
+	for a in _acoes():
 		var id: String = a["id"]
+		var teclas: Array = a["teclas"]
 		if not InputMap.has_action(id):
 			InputMap.add_action(id)
-		var ev := InputEventKey.new()
-		ev.physical_keycode = TECLAS[a["tecla"]]
-		InputMap.action_add_event(id, ev)
+		for i in teclas.size():
+			var acao := id if teclas.size() == 1 else "%s_%d" % [id, i + 1]
+			if not InputMap.has_action(acao):
+				InputMap.add_action(acao)
+			var ev := InputEventKey.new()
+			ev.physical_keycode = TECLAS[teclas[i]]
+			InputMap.action_add_event(acao, ev)
 
 
 func _acao(id: String) -> void:

@@ -1,0 +1,304 @@
+{
+  "id": "TASK-SPIKE-020",
+  "revisao_incremental_requerida": false,
+  "tipo": "SPIKE",
+  "titulo": "E11 Bevy A1 · régua no painel [G]: Contraste e as forças de holofotes, luz de área e neon; os presets Mínima, Média e Alta do contrato v2 com o Personalizado; o contrato com Média em FXAA, Alta com o melhor AA de cada engine, teclas do Bevy e valor comum com ajuste fino por engine",
+  "fatia_de": "TASK-SPIKE-010",
+  "estado": "concluida",
+  "cerimonia": "Strict",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "M"
+  },
+  "depende_de": [
+    "TASK-SPIKE-019"
+  ],
+  "ordem_motivo": "Aplica no Bevy o contrato v2 da TASK-SPIKE-019; é a primeira fatia do terceiro replanejamento (14/12/2026).",
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "13/12/26 22:51",
+  "iniciada_em": "14/12/26 03:55",
+  "commit_base": "b50e9bd8c4dc58addaec4ab99a50bcb795fff7a1",
+  "concluida_em": "14/12/26 06:12",
+  "plano": {
+    "muda": [
+      "benchmark/contrato/painel.json - contrato v3: liga Estudio no lugar do cenario, forcas como multiplicador comum, presets que fixam todas as configuracoes, Media em FXAA, Alta com aa \"melhor\" e aa_melhor por engine, acoes com as teclas do Bevy e tem por engine",
+      "benchmark/esquema/registro.schema.json - campo opcional configuracao.versao_contrato (ausente = 2)",
+      "benchmark/registro.mjs - o indice das rodadas leva o versao_contrato",
+      "benchmark/registro.test.mjs - testes do v3: presets cobrem todas as configuracoes, aa_melhor resolve, teclas validas, forcas comuns",
+      "benchmark/engines/godot/projeto/painel.gd - acao com varias teclas e filtro por tem.godot",
+      "benchmark/engines/godot/projeto/principal.gd - F1 a F3 nas cameras, AA \"melhor\" pelo contrato, estudio pela chave nova",
+      "benchmark/engines/godot/projeto/efeitos.gd - chave estudio no lugar de cenario",
+      "benchmark/engines/godot/projeto/medida.gd - grava versao_contrato",
+      "benchmark/servidor/web/nativo.html - teclas e \"melhor de cada engine\" na tabela de presets",
+      "src/sorteio/graficos_ui.rs - liga Estudio no lugar do Cenario/So Chao, Contraste, forcas de holofotes, area e neon, IBL e bloom como multiplicador, presets Minima/Media/Alta e Personalizado, teste contra o contrato",
+      "src/sorteio/mod.rs - --so-chao e --stress-graficos com os presets e a chave nova",
+      "docs-mentor/padroes-de-stack/godot.md - padrao de stack curto da Godot (faltava desde a TASK-SPIKE-012)"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "O painel [G] do Bevy tem a liga Estudio, Contraste (0,5 a 1,5, passo 0,02, padrao 1) e Holofotes, Area, Neon, IBL e Bloom Forca como multiplicador de 0 a 3x (passo 0,1, padrao 1); cada um muda a cena",
+        "teste": "cargo test --workspace (testes de ConfigGrafica) e validacao manual"
+      },
+      {
+        "texto": "Os presets Minima, Media e Alta do Bevy deixam a ConfigGrafica igual ao contrato em toda configuracao que o Bevy tem",
+        "teste": "cargo test --workspace > presets_do_bevy_iguais_ao_contrato"
+      },
+      {
+        "texto": "Minima: sem estudio e suas luzes, sem neon do globo, sem IBL, sem TVs e sem camera da mesa, FXAA e ACES; Media: estudio, IBL, neon, TVs, SSAO, FXAA, deband; Alta: Media mais camera da mesa, sombras, SSR e o melhor AA",
+        "teste": "node --test benchmark/ e cargo test --workspace"
+      },
+      {
+        "texto": "O contrato v3 passa nos testes e as rodadas ja gravadas continuam validas",
+        "teste": "node --test benchmark/"
+      },
+      {
+        "texto": "Na Godot, F1 a F3 trocam de camera, C nao troca mais, e a Alta aplica o TAA pelo \"melhor\"",
+        "teste": "validacao manual no desktop"
+      },
+      {
+        "texto": "Gates de tipos, lint e testes verdes",
+        "teste": "mentor task gates TASK-SPIKE-020"
+      }
+    ],
+    "pedido_original": "Iniciar a TASK-SPIKE-020 (secao 14 do rascunho do E11) e atualizar o contrato v2, o schema que padroniza os benchmarks: \"o contrato e o que vai garantir a comparacao mais justa e padronizada\". No Portao 1: nao ter mais Sem Chao, o contrato determina; a Minima tira o estudio e suas luzes, as luzes do globo, a imagem da TV e a camera (efeitos, nao malhas do globo); tema claro/escuro fica; atalhos iguais em todas as engines no desktop e na web.",
+    "solucao_sugerida": "Regua do painel [G] do Bevy como base comum; presets so com o conjunto comum; contrato com Media em FXAA, Alta com o melhor AA de cada engine, teclas do Bevy e valor comum com ajuste fino por engine.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Presets de qualidade fixos por engine (como Low/Medium/High de cada engine), sem regua comum",
+        "pegaria_o_caso": "Nao: cada engine liga coisas diferentes e a comparacao deixa de ser da mesma carga",
+        "custo": "baixo, mas invalida a comparacao"
+      },
+      {
+        "pratica": "Contrato declarativo versionado com teste de conformidade por engine (como os perfis de conformidade de APIs graficas e os presets fixos de benchmarks como 3DMark)",
+        "pegaria_o_caso": "Sim: e a direcao adotada; a versao do contrato vai em cada rodada e o teste prende cada engine ao contrato",
+        "custo": "um teste por engine e o campo de versao no registro"
+      }
+    ],
+    "saida_do_laboratorio": {
+      "tipo": "importavel",
+      "artefato": "benchmark/contrato/painel.json v3, lido pelo Bevy (teste) e pela Godot",
+      "teste_de_contrato": "benchmark/registro.test.mjs > todo preset fixa todas as configurações do contrato v3"
+    },
+    "problema_canonico": "benchmarking comparativo de engines com carga controlada (presets fixos e versionados)",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar depois das decisoes do Portao 1",
+      "o_que_preocupa": "Separar o estudio dos efeitos mexe no HDR e no IBL da camera; F1 a F4 no navegador abrem ajuda/busca se a engine nao impedir o padrao (fica para a 016 e a 018)",
+      "o_que_existe_pronto_80_porcento": "Nenhuma conhecida para o contrato entre engines; o Bevy ja tem ColorGrading com contraste"
+    },
+    "reguas_de_medicao": {
+      "piso": "contrato v2: presets que nao fixam tudo e Media em MSAA, que o Bevy troca por TAA",
+      "teto": "toda configuracao de todo preset fixada e conferida por teste em cada engine",
+      "padrao": "presets fixos e versionados dos benchmarks de mercado"
+    },
+    "impacto": "Painel [G] e render do modo sorteio do Bevy (src/sorteio/graficos_ui.rs, mod.rs); contrato e registro do benchmark; projeto Godot do E11 (teclas, AA, estudio, versao)",
+    "riscos": [
+      "Separar o estudio dos efeitos pode deixar a camera sem HDR com bloom/tonemapping pedidos; coberto pelo --stress-graficos e pelos testes de ConfigGrafica",
+      "Trocar IBL e Bloom para multiplicador muda a leitura do painel do Bevy (160 vira 1,00x)",
+      "O Bevy tem 4 cameras e a Godot 3: as estatisticas por camera do roteiro diferem (anotado para a 022)",
+      "F1 a F4 na web podem acionar atalhos do navegador se a engine nao impedir o padrao (016 e 018)"
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram a regua no painel, os presets e o contrato atualizado; proponho tambem o campo versao_contrato no registro e um teste em Rust que confere o Bevy contra o painel.json. E do tamanho do pedido porque sem eles a comparacao justa nao e verificavel: rodadas de regras diferentes se misturariam e o Bevy poderia divergir do contrato em silencio.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": "O visual dos presets e das forcas so o mantenedor confere",
+      "roteiro": "Bevy: abrir o sorteio, aplicar Minima, Media e Alta no painel [G], mexer em Contraste e nas forcas, ligar e desligar o Estudio; Godot desktop: F1 a F3, Alta com TAA",
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": {
+      "o_que_esta_fatia_entrega": "A regua comum no Bevy e o contrato v3 que todas as engines leem; destrava a 022 (modo de benchmark) e a 023 (calibracao)",
+      "a_direcao_se_mantem": true,
+      "porque": "Aplica a secao 14 do rascunho; as decisoes do Portao 1 refinam a Minima (estudio como liga) sem mudar a direcao"
+    },
+    "decisoes_aplicaveis": [
+      "ADR-008 (nucleo independente e determinismo): a fisica nao muda; os presets so mexem no render",
+      "ADR-009 (organizacao da documentacao): padrao de stack em docs-mentor/padroes-de-stack/",
+      "ADR-007 (build do Cargo na pasta do projeto): gates pelo comando declarado"
+    ],
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "M",
+        "complexidade": "Moderada",
+        "dimensao_dominante": "acoplamento",
+        "perfil": "geral",
+        "effort": "medio"
+      },
+      "execucao": {
+        "tamanho": "M",
+        "complexidade": "Moderada",
+        "dimensao_dominante": "acoplamento",
+        "perfil": "geral",
+        "effort": "medio",
+        "justificativa": "um contrato lido por cinco engines e pelo Bevy; o risco principal e o HDR ao separar o estudio"
+      }
+    }
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check --workspace && cargo check -p nucleo_bolas --target wasm32-unknown-unknown",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 16.78s\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.25s",
+      "executado_em": "14/12/26 05:59",
+      "commit_execucao": "b50e9bd8c4dc58addaec4ab99a50bcb795fff7a1",
+      "arvore_hash": "0105a83f2abc738d19b279bc9c234696ea327713",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-020-tipos-1797238741663.log",
+      "chave_cache": "14be9ad1eb45f6501a26aaceb38f85129d6857ba5c1ee86d8e731329c34bbe1b",
+      "digest_insumos": "0105a83f2abc738d19b279bc9c234696ea327713",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy --workspace -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 2.37s",
+      "executado_em": "14/12/26 05:59",
+      "commit_execucao": "b50e9bd8c4dc58addaec4ab99a50bcb795fff7a1",
+      "arvore_hash": "0105a83f2abc738d19b279bc9c234696ea327713",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-020-lint-1797238745516.log",
+      "chave_cache": "bc05d026b96c1a09f1f11809d6e7cafb4556824525ef0dbe421745f3a5e5b1c5",
+      "digest_insumos": "0105a83f2abc738d19b279bc9c234696ea327713",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test --workspace",
+      "codigo_saida": 0,
+      "saida": "running 117 tests\ntest body_contact::tests::alcance_soma_o_que_bola_e_corpo_andam_no_passo ... ok\ntest ambiente::tests::modo_isa_preserva_padrao_exato_do_motor ... ok\n... [303 linhas omitidas] ...\n     Running unittests src/lib.rs (target/debug/deps/nucleo_bolas-8de034932783a422)\n     Running unittests src/lib.rs (target/debug/deps/nucleo_nativo-9653563dc5af7d5a)\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-1eb611a2da93fa47)",
+      "executado_em": "14/12/26 06:01",
+      "commit_execucao": "b50e9bd8c4dc58addaec4ab99a50bcb795fff7a1",
+      "arvore_hash": "0105a83f2abc738d19b279bc9c234696ea327713",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-020-testes-1797238864232.log",
+      "chave_cache": "0fd2f7ecb2523f211ee5b363cb49268cfb2bd19f8d5dc89f95b1982b1fe62756",
+      "digest_insumos": "0105a83f2abc738d19b279bc9c234696ea327713",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build --workspace",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 1m 06s",
+      "executado_em": "14/12/26 06:02",
+      "commit_execucao": "b50e9bd8c4dc58addaec4ab99a50bcb795fff7a1",
+      "arvore_hash": "0105a83f2abc738d19b279bc9c234696ea327713",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-020-build-1797238932793.log",
+      "chave_cache": "126b7838c0db860ff7cfa8184df7884173d1542c0959c59bfb6c12d62093ce4d",
+      "digest_insumos": "0105a83f2abc738d19b279bc9c234696ea327713",
+      "vermelho_dispensado": null
+    },
+    "determinismo": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "node ferramentas/determinismo/comparar_alvos.mjs",
+      "codigo_saida": 0,
+      "saida": "determinismo: digests no nativo...\ndeterminismo: compilando para wasm32-unknown-unknown...\ndeterminismo: 10 sorteios no wasm32, 6 por vez (cerca de 30 s cada)...\n... [11 linhas omitidas] ...\n9     Manaus      10       89991b8b6dcff6c6  89991b8b6dcff6c6  89991b8b6dcff6c6  ok\n\ndeterminismo: 10 casos iguais na referência, no nativo e no wasm32 [103 s]",
+      "executado_em": "14/12/26 06:04",
+      "commit_execucao": "b50e9bd8c4dc58addaec4ab99a50bcb795fff7a1",
+      "arvore_hash": "0105a83f2abc738d19b279bc9c234696ea327713",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-020-determinismo-1797239047281.log",
+      "chave_cache": "c4d5c9cffbc363cf4cf2a09e8b8f3b0d16846fcba90ca8412d62a22d1a5259f0",
+      "digest_insumos": "0105a83f2abc738d19b279bc9c234696ea327713",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor rodou o sorteio do Bevy (cargo run --release -- --sorteio) e os presets do painel [G]. Primeira rodada: pediu exposição 0,5 e luz de área na Alta (aplicados) e achou o tubo das bolas cinza (anotado na TASK-REF-008). Segunda rodada, com os ajustes: autorizou o fechamento em 14/12/2026.",
+      "executado_em": "14/12/26 06:12",
+      "commit_execucao": "b50e9bd8c4dc58addaec4ab99a50bcb795fff7a1",
+      "arvore_hash": "0105a83f2abc738d19b279bc9c234696ea327713",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [
+    {
+      "nivel": "recomendacao",
+      "arquivo": "src/sorteio/mod.rs",
+      "linha": null,
+      "problema": "O --stress-graficos já falhava na main, na etapa 4: as etapas de AA supõem começar no antigo Show Máx (TAA com SSR), e o padrão do app tinha passado a SMAA sem SSR. Nada o rodava, então a quebra passou despercebida.",
+      "sugestao": "Corrigido nesta tarefa: a bateria parte da Alta. Ela pede janela e GPU, então não cabe nos gates; vale rodá-la à mão quando mexer no render do sorteio.",
+      "destino": "tarefa",
+      "ref": "TASK-SPIKE-020"
+    },
+    {
+      "nivel": "recomendacao",
+      "arquivo": "docs-mentor/contexto.json",
+      "linha": null,
+      "problema": "O teste do contrato do benchmark (node --test benchmark/) não está em nenhum gate declarado, e a Godot não está em contexto.json → ferramentas.",
+      "sugestao": "Decisão do mantenedor: incluir o node --test benchmark/ no gate de testes e declarar a Godot como ferramenta, apontando para docs-mentor/padroes-de-stack/godot.md.",
+      "destino": "divida_tecnica",
+      "ref": "Decisão do mantenedor pendente: incluir node --test benchmark/ no gate de testes e declarar a Godot em contexto.json → ferramentas (padrão em docs-mentor/padroes-de-stack/godot.md)."
+    },
+    {
+      "nivel": "recomendacao",
+      "arquivo": "benchmark/contrato/painel.json",
+      "linha": null,
+      "problema": "O Bevy tem 4 câmeras (F1 a F4) e a cena da Godot tem 3; F4 (Palco) não faz nada na Godot. As estatísticas por câmera do roteiro de 70 s vão diferir.",
+      "sugestao": "Câmera Palco na Godot na TASK-SPIKE-017; o roteiro de câmeras se fecha na TASK-SPIKE-022.",
+      "destino": "tarefa",
+      "ref": "TASK-SPIKE-022"
+    }
+  ],
+  "validacao": "aprovado",
+  "validado_em": "14/12/26 06:12",
+  "validacao_motivo": "Mantenedor rodou o sorteio do Bevy (cargo run --release -- --sorteio) e os presets do painel [G]. Primeira rodada: pediu exposição 0,5 e luz de área na Alta (aplicados) e achou o tubo das bolas cinza (anotado na TASK-REF-008). Segunda rodada, com os ajustes: autorizou o fechamento em 14/12/2026.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-14--06h12--TASK-SPIKE-020--estudo-humano.md",
+  "produto_tocado_motivo": "Fatia do E11 que alinha o app Bevy (src/sorteio/graficos_ui.rs, mod.rs) ao contrato do benchmark: o painel [G] é a régua comum das engines [arquivos: benchmark/contrato/painel.json, benchmark/engines/godot/projeto/efeitos.gd, benchmark/engines/godot/projeto/medida.gd, benchmark/engines/godot/projeto/painel.gd, benchmark/engines/godot/projeto/principal.gd, benchmark/esquema/registro.schema.json, benchmark/registro.mjs, benchmark/registro.test.mjs, benchmark/servidor/web/nativo.html, src/sorteio/graficos_ui.rs, src/sorteio/mod.rs]",
+  "memoria_operacional": {
+    "resultado": "Contrato do painel v3 (presets que fixam tudo, Média em FXAA, Alta com o melhor AA, forças como multiplicador comum, liga Estúdio, teclas do Bevy, versão em cada rodada) e o painel [G] do Bevy alinhado a ele, com teste que confere os presets contra o painel.json.",
+    "aprendizados": [
+      "O Só Chão do Bevy apagava HDR, IBL e neon no render, não só nas flags; separar cenário de efeitos exigiu tirar o ramo próprio da câmera.",
+      "O --stress-graficos estava quebrado na main desde a troca do padrão do app para SMAA sem SSR; precisa de janela e GPU, então nenhum gate o roda.",
+      "Teste em Rust com include_str! do contrato prende o Bevy ao benchmark/contrato/painel.json."
+    ],
+    "limites_conhecidos": [
+      "A Godot ainda não tem tema, forças, câmera Palco nem globos por tecla (017 e 021).",
+      "Bevy sem escala de resolução no painel (escala a_confirmar no contrato).",
+      "F1 a F4 na web dependem de a engine impedir os atalhos do navegador (016 e 018)."
+    ]
+  }
+}

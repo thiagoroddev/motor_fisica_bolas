@@ -142,7 +142,7 @@ Todos os portoes foram respondidos ou dispensados com motivo.
 - `revisao_de_task.habilidades.ball-lifecycle-engineer.arquivos`: 3 item(s)
 - `laboratorio.caminhos`: 3 item(s)
 - `laboratorio.saidas`: 3 item(s)
-- `laboratorio.artefatos_importaveis`: 1 item(s)
+- `laboratorio.artefatos_importaveis`: 2 item(s)
 - `versionamento.ramo_principal`: main
 - `versionamento.estrategia_de_ramos`: direto-no-main
 - `versionamento.revisao_antes_do_merge`: false

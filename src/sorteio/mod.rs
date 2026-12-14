@@ -1346,13 +1346,14 @@ pub fn run() {
     {
         config_grafica.alternar_tema();
     }
-    if let Some(i) = args.iter().position(|a| a == "--preset")
-        && let Some(valor) = args.get(i + 1)
-    {
-        if valor.eq_ignore_ascii_case("base") {
-            config_grafica.aplicar_preset(graficos_ui::PresetGrafico::Base);
-        } else if valor.eq_ignore_ascii_case("equilibrado") {
-            config_grafica.aplicar_preset(graficos_ui::PresetGrafico::Equilibrado);
+    // Presets do contrato do benchmark: `--preset minima|media|alta` ou `--preset=...`.
+    let preset_pedido = args.iter().enumerate().find_map(|(i, a)| {
+        a.strip_prefix("--preset=").or_else(|| (a == "--preset").then(|| args.get(i + 1).map(String::as_str)).flatten())
+    });
+    if let Some(valor) = preset_pedido {
+        match graficos_ui::PresetGrafico::do_id(valor) {
+            Some(p) => config_grafica.aplicar_preset(p),
+            None => eprintln!("--preset {valor}: use minima, media ou alta"),
         }
     }
     if let Some(i) = args.iter().position(|a| a == "--led")
@@ -1373,8 +1374,9 @@ pub fn run() {
         config_grafica.volumetric_fog = false;
         config_grafica.marcar_sujo();
     }
-    if args.iter().any(|a| a == "--so-chao") {
-        config_grafica.definir_cenario(graficos_ui::ModoCenario::SoChaoAntes);
+    if args.iter().any(|a| a == "--so-chao" || a == "--sem-estudio") {
+        config_grafica.estudio = false;
+        config_grafica.marcar_sujo();
     }
     if sem_vsync {
         config_grafica.vsync = false;
@@ -1422,6 +1424,10 @@ pub fn run() {
         app.insert_resource(foco);
     }
     if stress_graficos {
+        // A bateria parte da Alta (TAA com SSR e SSAO): é o estado que as etapas de AA supõem. O padrão do
+        // app (SMAA sem SSR) a quebrava na etapa 4 desde antes da TASK-SPIKE-020.
+        let mut config = app.world_mut().resource_mut::<graficos_ui::ConfigGrafica>();
+        config.aplicar_preset(graficos_ui::PresetGrafico::Alta);
         app.insert_resource(graficos_ui::StressTransicoesGraficas {
             etapa: 0,
             quadros_na_etapa: 0,
@@ -1723,7 +1729,7 @@ fn montar_cena(
         Msaa::Off,
         GeneratedEnvironmentMapLight {
             environment_map: cubemap_ibl.clone(),
-            intensity: config_grafica.ibl_intensidade,
+            intensity: config_grafica.ibl_intensidade(),
             ..default()
         },
         OrbitaGlobo {

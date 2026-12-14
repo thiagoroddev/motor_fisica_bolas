@@ -104,6 +104,7 @@ function resumo(caminho) {
   return {
     arquivo, legado: false, engine: r.identificacao.engine, plataforma: r.identificacao.plataforma,
     renderizador: r.identificacao.renderizador, aparelho: r.aparelho.modelo, inicio: r.identificacao.inicio,
+    versao_contrato: r.configuracao.versao_contrato ?? 2,
     preset: r.configuracao.preset, personalizado: r.configuracao.personalizado, globos: r.configuracao.carga.globos,
     fps_medio: q.fps_medio, fps_1pct_baixo: q.fps_1pct_baixo, pior_quadro_ms: q.pior_quadro_ms,
     digest_ok: r.fisica.globos.every((g) => g.digest !== null && g.digest === g.digest_esperado),

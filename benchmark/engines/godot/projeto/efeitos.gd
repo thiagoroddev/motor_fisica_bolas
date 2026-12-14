@@ -8,7 +8,7 @@ extends RefCounted
 
 ## O que este arquivo aplica hoje. O resto do contrato que a Godot tem chega na TASK-SPIKE-017.
 const IMPLEMENTADAS := [
-	"cenario", "vsync", "luz_area", "feixes_volumetricos", "sombras", "sombras_contato", "neon", "ibl",
+	"estudio", "vsync", "luz_area", "feixes_volumetricos", "sombras", "sombras_contato", "neon", "ibl",
 	"ssr", "ssao", "aa", "tonemapping", "bloom", "dof", "deband", "escala", "sdfgi", "ssil", "escalonador",
 ]
 const SO_FORWARD := "o renderizador Mobile não tem"
@@ -45,7 +45,7 @@ static func aplicar(p: Node3D, e: Dictionary) -> Dictionary:
 	var forward: bool = p.renderizador == "forward_plus"
 
 	# Tema: o estúdio e as luzes de show vêm juntos com o cenário (no app Bevy os holofotes são do estúdio).
-	var com_estudio: bool = ef.get("cenario", "estudio_tv") == "estudio_tv"
+	var com_estudio: bool = ef.get("estudio", true)
 	p.estudio.visible = com_estudio
 	if not ind.has("vsync"):
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if ef.get("vsync", true) else DisplayServer.VSYNC_DISABLED)

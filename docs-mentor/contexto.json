@@ -609,10 +609,10 @@
   },
   "contagens": {
     "_gerado_por_script": true,
-    "tarefas_concluidas": 99,
-    "tarefas_abertas": 24,
+    "tarefas_concluidas": 100,
+    "tarefas_abertas": 23,
     "tarefas_no_ciclo": 0,
-    "tarefas_na_reserva": 24,
+    "tarefas_na_reserva": 23,
     "validacoes_pendentes": 0,
     "requisitos_total": 8,
     "requisitos_implementados": 5,
@@ -620,7 +620,7 @@
     "divida_tecnica_aberta": 0,
     "riscos_aceitos_ativos": 0,
     "riscos_aceitos_vencidos": 0,
-    "tarefas_desde_revisao_geral": 22,
+    "tarefas_desde_revisao_geral": 23,
     "adrs": 10,
     "ferramentas_sem_padrao": 0,
     "campos_nulos_do_contexto": 46,
@@ -655,8 +655,12 @@
     "chaves_forma": "{ nome, onde, padrao: 'desligada', dono, remover_em: 'DD/MM/AA' ou null, teste: 'arquivo > nome do teste com a chave desligada' }",
     "artefatos_importaveis": [
       {
-        "artefato": "benchmark/contrato/painel.json (contrato v2 do painel) e benchmark/esquema/registro.schema.json, lidos por todas as engines do benchmark",
+        "artefato": "benchmark/contrato/painel.json (contrato v3 do painel desde a TASK-SPIKE-020) e benchmark/esquema/registro.schema.json, lidos por todas as engines do benchmark",
         "teste_de_contrato": "benchmark/registro.test.mjs > validar (rodadas existentes e rodada de 10 globos)"
+      },
+      {
+        "artefato": "benchmark/contrato/painel.json v3: presets que fixam todas as configurações, lidos pelo Bevy (painel [G]) e pela Godot",
+        "teste_de_contrato": "benchmark/registro.test.mjs > todo preset fixa todas as configurações do contrato v3"
       }
     ],
     "artefatos_importaveis_forma": "{ artefato, teste_de_contrato: 'arquivo > nome do teste que prende o que o produto recebe por padrao' }"

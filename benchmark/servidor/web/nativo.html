@@ -41,14 +41,14 @@
 </head>
 <body>
   <h1>E11 · engines nativas</h1>
-  <p class="sub">Godot, Unity e Unreal com a mesma cena, a mesma física e os mesmos presets. Na engine: <b>Espaço</b> mede,
-    <b>R</b> reinicia, <b>G</b> gráficos, <b>F</b> desempenho, <b>1 2 3</b> presets, <b>C</b> câmera (no celular, botões na tela).</p>
+  <p class="sub">Godot, Unity e Unreal com a mesma cena, a mesma física e os mesmos presets. Na engine, as mesmas teclas em todas, no desktop e na web:
+    <span id="teclas">carregando…</span> (no celular, botões na tela).</p>
 
   <div class="grade" id="engines"><p class="fraco">carregando…</p></div>
 
   <section class="cartao">
     <h2>Presets</h2>
-    <p class="fraco">Do <code style="display:inline;padding:1px 4px">benchmark/contrato/painel.json</code> (v2): só o que as cinco engines têm.
+    <p class="fraco">Do <code style="display:inline;padding:1px 4px">benchmark/contrato/painel.json</code> (v<span id="versao"></span>): cada preset fixa todas as configurações e só liga o que as cinco engines têm.
       "padrão" é o valor calibrado de cada engine. Mexer numa configuração depois do preset deixa o painel em
       <b>Personalizado</b>; o registro guarda as configurações efetivas.</p>
     <table id="presets"></table>
@@ -65,6 +65,10 @@
       ['engines.json', 'painel.json', 'disponivel.json', 'medidas.json'].map((u) => fetch(u).then((r) => r.json())),
     );
     const presets = Object.entries(painel.presets);
+    document.getElementById('teclas').replaceChildren(...painel.acoes.flatMap((a, i) => {
+      const teclas = a.teclas.length > 1 ? `${a.teclas[0]} a ${a.teclas.at(-1)}` : a.teclas[0];
+      return [...(i ? [', '] : []), Object.assign(document.createElement('b'), { textContent: teclas }), ` ${a.rotulo.toLowerCase()}`];
+    }));
     const el = (tag, attrs = {}, ...filhos) => {
       const e = Object.assign(document.createElement(tag), attrs);
       e.append(...filhos);
@@ -108,6 +112,7 @@
       grade.append(cartao);
     }
 
+    document.getElementById('versao').textContent = painel.versao;
     const tabela = document.getElementById('presets');
     tabela.append(el('tr', {}, el('th', {}, 'Preset'), el('th', {}, 'Liga'), el('th', {}, 'Escolhas e valores')));
     const config = Object.fromEntries(painel.configuracoes.map((c) => [c.id, c]));
@@ -115,7 +120,7 @@
       const v = Object.entries(p.valores);
       const ligadas = v.filter(([k, x]) => config[k].tipo === 'liga' && x === true).map(([k]) => config[k].rotulo);
       const outras = v.filter(([k]) => config[k].tipo !== 'liga')
-        .map(([k, x]) => `${config[k].rotulo}: ${x === 'padrao' ? 'padrão' : (config[k].opcoes?.[x] ?? x)}`);
+        .map(([k, x]) => `${config[k].rotulo}: ${x === 'padrao' ? 'padrão' : x === 'melhor' ? 'o melhor de cada engine' : (config[k].opcoes?.[x] ?? x)}`);
       tabela.append(el('tr', {},
         el('td', {}, el('b', {}, p.rotulo), el('div', { className: 'fraco' }, p.descricao)),
         el('td', {}, ligadas.join(', ')),

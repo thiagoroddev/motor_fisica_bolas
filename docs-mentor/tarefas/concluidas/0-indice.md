@@ -8,6 +8,7 @@ As 100 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
+| 14/12/26 06:12 | [`TASK-SPIKE-020`](./2026-12-14--06h12--TASK-SPIKE-020--estudo-humano.md) | SPIKE | E11 Bevy A1 · régua no painel [G]: Contraste e as forças de holofotes, luz de área e neon; os presets Mínima, Média e Alta do contrato v2 com o Personalizado; o contrato com Média em FXAA, Alta com o melhor AA de cada engine, teclas do Bevy e valor comum com ajuste fino por engine | 13/16 de TASK-SPIKE-010 | concluida | aprovado |
 | 14/12/26 01:17 | [`TASK-SPIKE-019`](./2026-12-14--01h17--TASK-SPIKE-019--estudo-humano.md) | SPIKE | E11 contrato v2: nomes do Bevy em todas as engines, presets no conjunto comum, exclusivas por engine, painel de Desempenho comum, esquema com até 10 globos e o código movido para benchmark/engines/ | 12/16 de TASK-SPIKE-010 | concluida | nao_requer |
 | 13/12/26 23:49 | [`TASK-SPIKE-012`](./2026-12-13--23h49--TASK-SPIKE-012--estudo-humano.md) | SPIKE | E11 F2a · Godot 4.8 em GDScript no desktop e no Android: cena, painel com presets, Espaço/R, física por GDExtension e microteste | 5/16 de TASK-SPIKE-010 | concluida | aprovado |
 | 13/12/26 20:55 | [`TASK-RF-058`](./2026-12-13--20h55--TASK-RF-058--estudo-humano.md) | RF | Tampo da mesa do globo em cinza quase preto, para a calha de acrílico aparecer nas câmeras ampla e frontal | - | concluida | aprovado |
@@ -107,4 +108,3 @@ As 100 mais recentes, da mais nova para a mais antiga.
 | 21/10/26 18:16 | [`TASK-DOC-005`](./2026-10-21--18h16--TASK-DOC-005--estudo-humano.md) | DOC | Pesquisar em etapas o controle focado do futebol de campo | - | concluida | nao_requer |
 | 21/10/26 17:37 | [`TASK-DOC-004`](./2026-10-21--17h37--TASK-DOC-004--estudo-humano.md) | DOC | Criar habilidade para pesquisa técnica iterativa do jogo | - | concluida | dispensado |
 | 21/10/26 14:22 | [`TASK-DOC-003`](./2026-10-21--14h22--TASK-DOC-003--estudo-humano.md) | DOC | Pesquisar as interações físicas de tênis de mesa, tênis de campo, beisebol e basquete | - | concluida | dispensado |
-| 21/10/26 13:35 | `TASK-DOC-002` | DOC | Pesquisar o modo de tênis: jogador, raquete, encordoamento e rede | - | absorvida por TASK-DOC-003 | nao_requer |

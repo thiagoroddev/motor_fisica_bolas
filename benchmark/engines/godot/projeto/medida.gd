@@ -347,6 +347,7 @@ func _terminar(p: Node3D) -> void:
 			"termico": termico,
 		},
 		"configuracao": {
+			"versao_contrato": int(p.painel_json["versao"]),
 			"preset": p.preset_origem,
 			"personalizado": p.personalizado,
 			"efeitos_pedidos": p.estado,
