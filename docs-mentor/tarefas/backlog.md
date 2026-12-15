@@ -18,4 +18,4 @@
 | # | ID | Titulo | Fatia | Valor | Urgencia | Esforco H/IA | Bloqueada por | Origem |
 |--:|---|---|---|---|---|---|---|---|
 | 1 | `TASK-RF-062` | Câmeras por globo no --sorteio: F1 a F7 vão para o globo k, 0 para a visão geral, X/Shift+X trocam a câmera só do grupo em uso; contrato v4 com o roteiro por nome de câmera | - | importante | normal | M/M | - | titulo-autossuficiente |
-| 2 | `TASK-SPIKE-022` | E11 Bevy A2 · modo de benchmark do app (--benchmark-engines): Medir e R, roteiro de câmeras de 70 s, registro no esquema enviado ao servir.mjs (sem servidor, arquivo local) e o globo k rodando o sorteio de referência k com o digest conferido 🔍 | 15/16 de TASK-SPIKE-010 | importante | normal | M/G | - | titulo-autossuficiente |
+| 2 | `TASK-SPIKE-022` | E11 Bevy A2 · modo de benchmark do app (--benchmark-engines): Medir e R, roteiro de câmeras de 70 s, registro no esquema enviado ao servir.mjs (sem servidor, arquivo local) e o globo k rodando o sorteio de referência k com o digest conferido 🔍 ⏸️ [PAUSADA] | 15/16 de TASK-SPIKE-010 | importante | normal | M/G | - | titulo-autossuficiente |

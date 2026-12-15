@@ -4,7 +4,7 @@
   "tipo": "SPIKE",
   "titulo": "E11 Bevy A2 · modo de benchmark do app (--benchmark-engines): Medir e R, roteiro de câmeras de 70 s, registro no esquema enviado ao servir.mjs (sem servidor, arquivo local) e o globo k rodando o sorteio de referência k com o digest conferido",
   "fatia_de": "TASK-SPIKE-010",
-  "estado": "em-execucao",
+  "estado": "pausada",
   "cerimonia": "Strict",
   "perfil": null,
   "valor": "importante",
@@ -291,5 +291,18 @@
   "riscos_aceitos": [],
   "absorvida_por": null,
   "cancelamento_motivo": null,
-  "narrativa": null
+  "narrativa": null,
+  "pausas": [
+    {
+      "pausada_em": "15/12/26 00:04",
+      "retomada_em": null,
+      "motivo": "o mantenedor pediu as câmeras por globo (TASK-RF-062) antes de medir; pendências na narrativa",
+      "bloqueada_por": [],
+      "commit_pausa": "11ca9ada3d8fe669cc804127a02715f118839e35",
+      "commit_retomada": null
+    }
+  ],
+  "pausada_em": "15/12/26 00:04",
+  "pausa_motivo": "o mantenedor pediu as câmeras por globo (TASK-RF-062) antes de medir; pendências na narrativa",
+  "bloqueada_por": []
 }
