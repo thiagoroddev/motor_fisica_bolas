@@ -2584,7 +2584,7 @@ mod tests {
     #[test]
     fn presets_do_bevy_iguais_ao_contrato() {
         let painel = contrato();
-        assert_eq!(painel["versao"], 3);
+        assert_eq!(painel["versao"], 4);
         let mut conferidas = 0;
         for (id_preset, preset) in painel["presets"].as_object().unwrap() {
             let mut cfg = ConfigGrafica::default();

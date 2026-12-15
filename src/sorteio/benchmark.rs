@@ -27,15 +27,23 @@ use bevy::{
 use serde_json::{Map, Value, json};
 
 use super::graficos_ui::{self, ConfigGrafica, PresetGrafico};
-use super::{EstadoSorteio, FIXED_HZ, MODELO_ESTUDIO, MODELO_GLOBO, OrbitaGlobo, aplicar_vista, audio_sorteio, placar_tv};
+use super::{EstadoSorteio, FIXED_HZ, MODELO_ESTUDIO, MODELO_GLOBO, OrbitaGlobo, Vista, aplicar_vista, audio_sorteio, placar_tv};
 use crate::physics::ambiente::{AmbienteLocal, ModoFisicaAmbiental};
 use crate::physics::referencia;
 
 const TAREFA: &str = "TASK-SPIKE-022";
 /// Versão do Bevy em `Cargo.toml` (um teste confere).
 const VERSAO_BEVY: &str = "0.20.0";
-/// As quatro câmeras fixas do roteiro, na ordem de F1 a F4 (`aplicar_vista`).
-pub(super) const VISTAS: [&str; 4] = ["vista_3_4", "catraca", "frontal", "palco"];
+/// As câmeras do roteiro, pelo nome do contrato (`medida.cameras` no `painel.json`), na ordem em que
+/// entram: as duas gerais fixas, a catraca e a frontal do globo 1, e a móvel.
+pub(super) const ROTEIRO: [(&str, Vista); 5] = [
+    ("geral_3_4", Vista::Geral(0)),
+    ("globo1_catraca", Vista::Globo(0, 1)),
+    ("globo1_frontal", Vista::Globo(0, 0)),
+    ("geral_frente", Vista::Geral(1)),
+    ("geral_movel", Vista::Geral(2)),
+];
+const VISTAS: [&str; 5] = [ROTEIRO[0].0, ROTEIRO[1].0, ROTEIRO[2].0, ROTEIRO[3].0, ROTEIRO[4].0];
 /// Depois do roteiro, quanto o registro espera os sorteios terminarem para conferir o digest.
 const ESPERA_DA_FISICA_S: f64 = 60.0;
 /// Subpassos por tick do passo fixo (os do `globo_stresa.json`; um teste confere).
@@ -123,7 +131,7 @@ pub(super) struct Benchmark {
     /// O primeiro intervalo da rodada começa antes do Medir: fica de fora, como na Godot.
     primeiro_quadro_da_rodada: bool,
     quadros_ms: Vec<f64>,
-    por_camera: [Vec<f64>; 4],
+    por_camera: [Vec<f64>; 5],
     passos_por_quadro: Vec<f64>,
     custo_ticks_ms: Vec<f64>,
     cpu_render_ms: Vec<f64>,
@@ -319,7 +327,7 @@ fn roteiro_de_cameras(
     if bench.camera != Some(vista)
         && let Ok(mut orbita) = orbitas.single_mut()
     {
-        aplicar_vista(&mut orbita, vista, &estado);
+        aplicar_vista(&mut orbita, ROTEIRO[vista].1, &estado);
         bench.camera = Some(vista);
     }
 }
@@ -682,7 +690,7 @@ fn montar_registro(e: &Entradas) -> Value {
             "render_e": "RenderDiagnosticsPlugin: soma de todos os passos (render/<passo>/elapsed_cpu|elapsed_gpu) de cada quadro desenhado, com os passos repetidos por câmera; trabalho fora dos passos medidos não entra, e o próprio diagnóstico custa um pouco de GPU",
             "efeitos_e": "efeitos_pedidos e efeitos_efetivos são o mesmo mapa: o painel do Bevy já guarda o valor aplicado (normalizar_compatibilidade)",
             "pacote_e": "só o executável; os modelos e texturas vêm da pasta assets/",
-            "camera_e": "o Bevy tem 4 câmeras fixas no roteiro e a Godot 3: as estatísticas por câmera não se comparam uma a uma",
+            "camera_e": "roteiro do contrato v4 por nome de câmera (medida.cameras): geral_3_4, globo1_catraca, globo1_frontal, geral_frente e geral_movel; engine sem alguma delas não se compara naquela câmera",
             "mudou_durante_a_rodada": e.mudou_durante_a_rodada,
             "casos_de_referencia": "o globo k roda o caso k de crates/nucleo_bolas/src/referencia.rs",
         },
@@ -978,14 +986,14 @@ fn atualizar_cartao(
     let carga = format!("{n} globo(s), casos de referência 1 a {n} · {}", graficos.rotulo_preset());
     let corpo = match bench.fase {
         Fase::Pronta | Fase::Feita => format!(
-            "{carga}\nEspaço mede {:.0} s · R reinicia · N oculta o cartão · 1/2/3 Mínima/Média/Alta · F1–F4 câmera · T tema · Q/E globos{}",
+            "{carga}\nEspaço mede {:.0} s · R reinicia · N oculta o cartão · 1/2/3 Mínima/Média/Alta · F1–F7 globo · 0 geral · X câmera · T tema · Q/E globos{}",
             bench.roteiro_s,
             if bench.texto.is_empty() { String::new() } else { format!("\n{}", bench.texto) }
         ),
         Fase::Medindo => {
             let t = time_real.elapsed_secs_f64() - bench.inicio_s;
             let camera = bench.camera.unwrap_or(0);
-            format!("{carga}\nMedindo {t:.1} / {:.0} s · câmera F{} ({})", bench.roteiro_s, camera + 1, VISTAS[camera])
+            format!("{carga}\nMedindo {t:.1} / {:.0} s · câmera {}", bench.roteiro_s, VISTAS[camera])
         }
         Fase::EsperandoFisica | Fase::Gravando => {
             let prontos = estado.globos.iter().filter(|g| g.digest_no_fim.is_some()).count();
@@ -1065,11 +1073,22 @@ mod tests {
 
     #[test]
     fn roteiro_troca_de_camera_a_cada_10_s() {
-        let cameras: Vec<usize> = [0.0, 9.99, 10.0, 25.0, 39.9, 40.0, 69.9].iter().map(|&t| camera_no_roteiro(t, 10.0, 4)).collect();
-        assert_eq!(cameras, [0, 0, 1, 2, 3, 0, 2]);
+        let cameras: Vec<usize> = [0.0, 9.99, 10.0, 25.0, 39.9, 40.0, 69.9].iter().map(|&t| camera_no_roteiro(t, 10.0, 5)).collect();
+        assert_eq!(cameras, [0, 0, 1, 2, 3, 4, 1]);
         let contrato: Value = serde_json::from_str(graficos_ui::CONTRATO_PAINEL).unwrap();
         assert_eq!(contrato["medida"]["roteiro_s"], 70);
         assert_eq!(contrato["medida"]["troca_de_camera_s"], 10);
+        let do_contrato: Vec<&str> = contrato["medida"]["cameras"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
+        assert_eq!(do_contrato, VISTAS, "o roteiro do Bevy e o do contrato têm as mesmas câmeras, na mesma ordem");
+    }
+
+    /// X e Shift+X trocam a câmera só dentro do grupo: a do globo 3 continua no globo 3.
+    #[test]
+    fn x_troca_so_dentro_do_grupo() {
+        assert_eq!(Vista::Globo(2, 2).vizinha(1), Vista::Globo(2, 0));
+        assert_eq!(Vista::Globo(2, 0).vizinha(-1), Vista::Globo(2, 2));
+        assert_eq!(Vista::Geral(2).vizinha(1), Vista::Geral(0));
+        assert_eq!(Vista::Geral(0).vizinha(-1), Vista::Geral(2));
     }
 
     #[test]
@@ -1127,7 +1146,7 @@ mod tests {
     #[test]
     fn registro_com_ausentes_e_digests() {
         let r = montar_registro(&entradas_de_teste());
-        assert_eq!(r["configuracao"]["versao_contrato"], 3);
+        assert_eq!(r["configuracao"]["versao_contrato"], 4);
         assert_eq!(r["configuracao"]["carga"]["globos"], 3);
         assert_eq!(r["ponte"]["tipo"], "nenhuma");
         assert_eq!(r["fisica"]["globos"][0]["digest"], format!("{:016x}", referencia::CASOS[0].digest));

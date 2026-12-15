@@ -46,7 +46,7 @@ do estúdio (clima e qualidade do ar reais, Open-Meteo, com reserva offline) ent
 A tecla **`K`** abre no jogo o painel com todos os atalhos. A fonte é `src/sorteio/atalhos.rs`, e um
 teste garante que toda tecla tratada no código aparece ali uma vez só; por isso a lista não é
 copiada aqui. Os mais usados: `Espaço` inicia, `R` reinicia, `P` pausa, `C` câmera lenta, `Q`/`E`
-põem e tiram globos, `F1` a `F4` trocam a câmera, `L` escolhe o local.
+põem e tiram globos, `F1` a `F7` vão para as câmeras do globo 1 a 7, `0` para a visão geral, `X`/`Shift+X` trocam a câmera só do grupo em uso, `L` escolhe o local.
 
 Algumas flags de conferência sem operador (lista parcial; todas são lidas em `run()` de `src/sorteio/mod.rs`): `--captura <arquivo.png>
 [segundos]` salva uma tela e fecha, `--foco <1|2|3> [distância]` escolhe o enquadramento,

@@ -56,10 +56,9 @@ pub(super) const CATALOGO_ATALHOS: &[CategoriaAtalhos] = &[
     CategoriaAtalhos {
         nome: "CÂMERA",
         atalhos: &[
-            atalho("F1", "Vista 3/4", &[KeyCode::F1]),
-            atalho("F2", "Catraca", &[KeyCode::F2]),
-            atalho("F3", "Frontal", &[KeyCode::F3]),
-            atalho("F4", "Palco", &[KeyCode::F4]),
+            atalho("F1 a F7", "Câmeras do globo 1 a 7", &[KeyCode::F1, KeyCode::F2, KeyCode::F3, KeyCode::F4, KeyCode::F5, KeyCode::F6, KeyCode::F7]),
+            atalho("0", "Visão geral (todos os globos)", &[KeyCode::Digit0]),
+            atalho("X / Shift+X", "Próxima / anterior câmera do grupo", &[KeyCode::KeyX]),
             atalho("V", "Prévia da CAM 2", &[KeyCode::KeyV]),
             atalho("A / D", "Orbitar (ou botão direito)", &[KeyCode::KeyA, KeyCode::KeyD]),
             atalho(

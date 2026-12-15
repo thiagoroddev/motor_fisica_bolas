@@ -57,7 +57,7 @@ test('rodada com versao_contrato e sem ela (v2) passam; versão 1 não existe', 
 });
 
 test('todo preset fixa todas as configurações do contrato v3', () => {
-  assert.equal(painel.versao, 3);
+  assert.equal(painel.versao, 4);
   const ids = painel.configuracoes.map((c) => c.id);
   for (const [id, preset] of Object.entries(painel.presets)) {
     assert.deepEqual(Object.keys(preset.valores).sort(), [...ids].sort(), `${id}: não fixa tudo`);
@@ -167,7 +167,9 @@ test('gravar pela linha de comando (o Bevy grava sem servidor): caminho, índice
 
     const ok = cli(entrada);
     assert.equal(ok.status, 0, ok.stderr);
-    const relativo = `bevy/desktop/2026-12-14T12-00-00Z--${rodada.configuracao.preset}.json`;
+    const { preset, personalizado, carga } = rodada.configuracao;
+    const sufixo = `${personalizado ? '-personalizado' : ''}${carga.globos > 1 ? `-g${carga.globos}` : ''}`;
+    const relativo = `bevy/desktop/2026-12-14T12-00-00Z--${preset}${sufixo}.json`;
     assert.equal(ok.stdout.trim(), `benchmark/resultados/${relativo}`);
     assert.deepEqual(ler(join(pasta, 'resultados', relativo)), rodada);
     const indice = ler(join(pasta, 'resultados', 'indice.json'));

@@ -1324,6 +1324,47 @@ pub(super) struct OrbitaGlobo {
     /// Fase da câmera do arranjo (anel ou arco), enquanto ela segue o caminho; `None` na linha ou
     /// quando o operador assume a câmera.
     caminho: Option<f32>,
+    /// Câmera em uso: `X`/`Shift+X` trocam só dentro do grupo dela (geral ou um globo).
+    pub(super) vista: Vista,
+    /// Tempo (s) da câmera móvel da visão geral, enquanto ela anda; `None` nas outras.
+    movel: Option<f32>,
+}
+
+/// Uma câmera do sistema de câmeras: da visão geral (`0`) ou do globo k (`F1` a `F7`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Vista {
+    /// 0: 3/4 com todos; 1: frente da linha (ou o caminho do anel e do arco); 2: móvel.
+    Geral(usize),
+    /// Globo k (0 a 6), câmera 0: frontal; 1: catraca; 2: 3/4.
+    Globo(usize, usize),
+}
+
+pub(super) const CAMERAS_GERAIS: usize = 3;
+pub(super) const CAMERAS_DO_GLOBO: usize = 3;
+
+impl Vista {
+    /// A câmera seguinte (`passo` 1) ou anterior (-1) do mesmo grupo.
+    pub(super) fn vizinha(self, passo: i32) -> Self {
+        let gira = |i: usize, n: usize| (i as i32 + passo).rem_euclid(n as i32) as usize;
+        match self {
+            Vista::Geral(i) => Vista::Geral(gira(i, CAMERAS_GERAIS)),
+            Vista::Globo(k, c) => Vista::Globo(k, gira(c, CAMERAS_DO_GLOBO)),
+        }
+    }
+}
+
+/// Período (s) da câmera móvel: vai de uma ponta da fileira à outra e volta.
+const PERIODO_CAMERA_MOVEL_S: f32 = 20.0;
+
+/// A câmera móvel no instante `t`: passa em frente aos globos, indo e voltando, como alguém
+/// filmando a fileira.
+fn vista_movel(t: f32, n: usize) -> multi_globo::VistaOrbita {
+    let meia_linha = ((n as f32 - 1.0) * 0.5 * multi_globo::ESPACAMENTO_GLOBOS_M).max(0.6);
+    let fase = t / PERIODO_CAMERA_MOVEL_S * std::f32::consts::TAU;
+    let x = -meia_linha * fase.cos();
+    // Olha um pouco para onde vai, como quem anda com a câmera.
+    let yaw = -0.25 * fase.sin();
+    (Vec3::new(x, 1.0, 0.0), yaw, 0.08, 1.9)
 }
 
 /// Flag CLI `--sem-audio` para iniciar o sorteio em mudo.
@@ -1845,6 +1886,8 @@ fn montar_cena(
             distancia,
             alvo,
             caminho: estado.arranjo.usa_caminho(estado.globos.len()).then_some(estado.arranjo.camera_fase_inicial_rad),
+            vista: if estado.globos.len() > 1 { Vista::Geral(1) } else { Vista::Globo(0, 2) },
+            movel: None,
         },
         Transform::default(),
     ));
@@ -2153,15 +2196,10 @@ fn sincronizar_cena_multi_globo(
     // 2. Reenquadra câmera e FOV automaticamente quando a quantidade de globos muda
     if estado.reframe_pendente {
         estado.reframe_pendente = false;
-        let (alvo, yaw, pitch, distancia) = multi_globo::enquadramento_camera_para_globos(n);
         let fov = multi_globo::fov_vertical_para_globos(n, &estado.arranjo).to_radians();
         if let Ok((mut orbita, mut proj)) = q_cam.single_mut() {
-            orbita.alvo = alvo;
-            orbita.yaw = yaw;
-            orbita.pitch = pitch;
-            orbita.distancia = distancia;
-            // No anel e no arco (`--arranjo`), a câmera segue o caminho do arranjo (`orbitar_camera`).
-            orbita.caminho = estado.arranjo.usa_caminho(n).then_some(estado.arranjo.camera_fase_inicial_rad);
+            // A visão geral 3/4 enquadra todos os globos (no anel e no arco, o caminho do arranjo).
+            aplicar_vista(&mut orbita, Vista::Geral(0), &estado);
             if let Projection::Perspective(ref mut p) = *proj {
                 p.fov = fov;
             }
@@ -2515,21 +2553,37 @@ fn desenhar_bolas(
     }
 }
 
-/// As quatro câmeras fixas (F1 a F4): Vista 3/4, Catraca, Frontal e Palco. O roteiro do benchmark usa
-/// as mesmas (`benchmark::VISTAS`).
-fn aplicar_vista(orbita: &mut OrbitaGlobo, vista: usize, estado: &EstadoSorteio) {
+/// Põe a câmera na `vista`. As do globo k são as de um globo só levadas para a pose dele; a móvel
+/// anda sozinha em `orbitar_camera`. O roteiro do benchmark usa as mesmas (`benchmark::ROTEIRO`).
+fn aplicar_vista(orbita: &mut OrbitaGlobo, vista: Vista, estado: &EstadoSorteio) {
+    let n = estado.globos.len().max(1);
+    let caminho = estado.arranjo.usa_caminho(n);
+    orbita.vista = vista;
+    orbita.caminho = None;
+    orbita.movel = None;
     let (alvo, yaw, pitch, distancia) = match vista {
-        0 => multi_globo::enquadramento_3_4_para_globos(estado.globos.len(), &estado.arranjo),
-        1 => (Vec3::new(0.0, 0.80, 0.14), 1.40, 0.06, 0.72),
-        2 => (Vec3::new(0.0, 1.05, 0.05), 0.0, 0.04, 2.10),
-        _ if estado.arranjo.usa_caminho(estado.globos.len()) => {
+        Vista::Geral(0 | 1) if caminho => {
             orbita.caminho = Some(estado.arranjo.camera_fase_inicial_rad);
             return;
         }
-        _ if estado.globos.len() > 1 => multi_globo::enquadramento_camera_para_globos(estado.globos.len()),
-        _ => (Vec3::new(0.0, 1.12, -0.30), -0.26, 0.10, 3.85),
+        Vista::Geral(0) => multi_globo::enquadramento_3_4_para_globos(n, &estado.arranjo),
+        Vista::Geral(1) if n > 1 => multi_globo::enquadramento_camera_para_globos(n),
+        Vista::Geral(1) => (Vec3::new(0.0, 1.12, -0.30), -0.26, 0.10, 3.85),
+        Vista::Geral(_) => {
+            orbita.movel = Some(0.0);
+            vista_movel(0.0, n)
+        }
+        Vista::Globo(k, c) => {
+            let (alvo, yaw, pitch, distancia) = match c {
+                0 => (Vec3::new(0.0, 1.05, 0.05), 0.0, 0.04, 2.10),
+                1 => (Vec3::new(0.0, 0.80, 0.14), 1.40, 0.06, 0.72),
+                _ => (Vec3::new(0.0, 0.98, 0.05), -0.35, 0.10, 2.15),
+            };
+            let pose = multi_globo::poses_dos_globos(n, &estado.arranjo)[k.min(n - 1)];
+            let giro = pose.rotation.to_euler(EulerRot::YXZ).0;
+            (pose.transform_point(alvo), yaw + giro, pitch, distancia)
+        }
     };
-    orbita.caminho = None;
     orbita.alvo = alvo;
     orbita.yaw = yaw;
     orbita.pitch = pitch;
@@ -2557,10 +2611,22 @@ fn orbitar_camera(
 
     // Durante a rodada do benchmark, a câmera é a do roteiro: nada do operador a move.
     let travada = benchmark.is_some_and(|b| b.medindo());
-    // Presets de foco de câmera (`F1..F4` exclusivos — `[F]` alterna o cartão de FPS)
-    for (vista, tecla) in [KeyCode::F1, KeyCode::F2, KeyCode::F3, KeyCode::F4].into_iter().enumerate() {
-        if !travada && keys.just_pressed(tecla) {
-            aplicar_vista(&mut orbita, vista, &estado);
+    // Sistema de câmeras: F1 a F7 vão para o globo k, 0 para a visão geral, X/Shift+X trocam a câmera
+    // só dentro do grupo em uso.
+    if !travada {
+        let teclas_dos_globos = [KeyCode::F1, KeyCode::F2, KeyCode::F3, KeyCode::F4, KeyCode::F5, KeyCode::F6, KeyCode::F7];
+        for (k, tecla) in teclas_dos_globos.into_iter().enumerate() {
+            if keys.just_pressed(tecla) && k < estado.globos.len() {
+                aplicar_vista(&mut orbita, Vista::Globo(k, 0), &estado);
+            }
+        }
+        if keys.just_pressed(KeyCode::Digit0) {
+            aplicar_vista(&mut orbita, Vista::Geral(0), &estado);
+        }
+        if keys.just_pressed(KeyCode::KeyX) {
+            let passo = if keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]) { -1 } else { 1 };
+            let vizinha = orbita.vista.vizinha(passo);
+            aplicar_vista(&mut orbita, vizinha, &estado);
         }
     }
 
@@ -2571,6 +2637,12 @@ fn orbitar_camera(
             || (roda.delta.y != 0.0 && !graficos.mouse_sobre_painel && !painel_local.mouse_sobre));
     if mexeu {
         orbita.caminho = None;
+        orbita.movel = None;
+    }
+    if let Some(t) = orbita.movel {
+        let t = t + dt;
+        orbita.movel = Some(t);
+        (orbita.alvo, orbita.yaw, orbita.pitch, orbita.distancia) = vista_movel(t, estado.globos.len().max(1));
     }
     if let Some(fase) = orbita.caminho {
         let fase = fase + estado.arranjo.camera_vel_rad_s * dt;

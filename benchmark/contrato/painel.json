@@ -1,6 +1,6 @@
 {
   "_leia": "Contrato do painel do benchmark de engines, versão 3 (TASK-SPIKE-020; v2 na TASK-SPIKE-019). Nomes e tipos do painel [G] do app Bevy (src/sorteio/graficos_ui.rs). Cada engine mostra só as configurações que tem (tem.<engine> = true); 'a_confirmar' se resolve na fatia da engine e, até lá, não aparece. Todo preset fixa todas as configurações, para a mesma rodada ter a mesma carga em toda engine: liga só o que as cinco têm, e o que nem todas têm vai desligado. 'padrao' no preset é o padrão do item (padrao ou padrao_por_tema) mais o ajuste fino da engine, se houver (calibracao.<engine>.<tema>.ajuste). As forças são multiplicadores comuns (1 = a base da engine, em calibracao.<engine>.<tema>.base). Qualquer mudança depois do preset deixa o painel em Personalizado. Cada rodada grava a versão do contrato (configuracao.versao_contrato). Esquema das rodadas: benchmark/esquema/registro.schema.json.",
-  "versao": 3,
+  "versao": 4,
   "engines": [
     "bevy",
     "godot",
@@ -1054,10 +1054,15 @@
         "F1",
         "F2",
         "F3",
-        "F4"
+        "F4",
+        "F5",
+        "F6",
+        "F7",
+        "0",
+        "X"
       ],
       "botao_na_tela": true,
-      "faz": "fora da rodada, vai para a câmera 1 a 4: Vista 3/4, Catraca, Frontal, Palco"
+      "faz": "fora da rodada: F1 a F7 vão para as câmeras do globo 1 a 7 (frontal, catraca, 3/4), 0 para a visão geral (3/4 com todos, frente da linha, móvel), X e Shift+X trocam a câmera só dentro do grupo em uso"
     },
     {
       "id": "tema",
@@ -1094,6 +1099,8 @@
   "medida": {
     "roteiro_s": 70,
     "troca_de_camera_s": 10,
+    "cameras": ["geral_3_4", "globo1_catraca", "globo1_frontal", "geral_frente", "geral_movel"],
+    "cameras_e": "o roteiro cita as câmeras pelo nome (v4), não pela tecla; geral_movel passa em frente aos globos, indo e voltando, a cada 20 s (TASK-RF-062)",
     "semente": 1,
     "semente_por_globo": "com mais de um globo, o globo k roda o caso de referência k de crates/nucleo_bolas/src/referencia.rs (semente k) e confere o digest dele (TASK-SPIKE-022)",
     "rpm": "padrão (nn_iniciar com rpm 0)",

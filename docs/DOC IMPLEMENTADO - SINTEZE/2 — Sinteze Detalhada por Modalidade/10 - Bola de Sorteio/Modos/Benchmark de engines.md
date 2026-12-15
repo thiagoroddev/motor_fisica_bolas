@@ -20,7 +20,8 @@ engines medem:
 - o globo k roda o sorteio de referência k (`crates/nucleo_bolas/src/referencia.rs`), de 1 a 7
   globos. Não há cidade sorteada, consulta de clima nem registro de sorteios;
 - **Medir** solta todos os globos juntos e segue o roteiro do contrato
-  (`benchmark/contrato/painel.json`, `medida`): 70 s, uma câmera fixa a cada 10 s (F1, F2, F3, F4, F1, F2, F3).
+  (`benchmark/contrato/painel.json`, `medida`): 70 s, uma câmera a cada 10 s, pelos nomes de `medida.cameras`: geral 3/4, catraca e frontal do
+  globo 1, frente da linha e a câmera móvel, que passa em frente aos globos indo e voltando.
   Durante o roteiro, a câmera é só a do roteiro;
 - no fim, o registro espera os sorteios terminarem (até 60 s) e confere o digest de cada globo
   com o esperado do caso.
@@ -40,7 +41,9 @@ Só o botão Medir grava.
 | `Espaço` (ou botão Medir) | começa a rodada |
 | `R` (ou botão Reiniciar) | descarta a rodada e volta ao início |
 | `1` / `2` / `3` | presets Mínima, Média e Alta (fora da medida) |
-| `F1` a `F4` | Vista 3/4, Catraca, Frontal e Palco (fora da medida) |
+| `F1` a `F7` | câmeras do globo 1 a 7: frontal, catraca e 3/4 (fora da medida) |
+| `0` | visão geral: 3/4 com todos, frente da linha e câmera móvel (fora da medida) |
+| `X` / `Shift+X` | próxima / anterior câmera, só do grupo em uso (fora da medida) |
 | `T` | tema escuro e claro (fora da medida) |
 | `Q` / `E` | um globo a mais ou a menos (fora da rodada) |
 | `N` | mostra e esconde o cartão do benchmark |
@@ -59,5 +62,5 @@ de rodada a rodada.
   por câmera, como a da TV).
 - **Vão null, com o motivo em `ausentes`:** draw calls, triângulos, memória de vídeo, DPI e a ponte
   (`tipo` "nenhuma").
-- **Câmeras:** o Bevy tem 4 câmeras no roteiro e a Godot 3, então as estatísticas por câmera não se
-  comparam uma a uma.
+- **Câmeras:** o roteiro do contrato v4 cita as câmeras pelo nome. Uma engine sem alguma delas não
+  se compara naquela câmera.
