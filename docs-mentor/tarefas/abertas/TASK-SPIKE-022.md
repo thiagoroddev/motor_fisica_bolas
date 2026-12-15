@@ -69,7 +69,7 @@ A tarefa está pausada, aberta. Faltam estes ajustes, e depois a medida:
 1. **Feito: tecla para o cartão (`N`).** O cartão do benchmark precisa de uma tecla para mostrar e esconder,
    como os outros painéis. Hoje ele só some com a interface inteira. Pôr a tecla no
    `src/sorteio/atalhos.rs` e na ficha do modo.
-2. **Enquadramento da câmera principal.** Com 7 globos, a vista principal (F1 e o início do
+2. **Feito (falta conferir na tela): enquadramento da câmera principal.** O F1 agora procura o giro e a distância em que as mesas de 2 a 7 globos cabem (`enquadramento_3_4_para_globos`, com teste). Com 7 globos, a vista principal (F1 e o início do
    roteiro) não mostra todos. O enquadramento certo é o do print do mantenedor: os 7 globos em
    diagonal, do primeiro em primeiro plano à esquerda até o último ao fundo à direita, com os tubos
    à vista.

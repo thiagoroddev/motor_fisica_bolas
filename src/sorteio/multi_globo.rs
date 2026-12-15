@@ -381,6 +381,43 @@ pub(super) fn enquadramento_camera_para_globos(quantidade: usize) -> (Vec3, f32,
     }
 }
 
+/// Vista 3/4 (F1) que mostra todos os globos da linha: a câmera à frente e à esquerda do primeiro
+/// globo, olhando a fileira em diagonal (o primeiro perto, à esquerda; o último ao fundo, à direita).
+/// Procura o giro e a menor distância em que todas as mesas cabem na parte útil da tela
+/// (`mesas_no_quadro`) com a câmera dentro da parede. Com 1 globo, a vista 3/4 de sempre.
+pub(super) fn enquadramento_3_4_para_globos(quantidade: usize, arranjo: &Arranjo) -> VistaOrbita {
+    let n = quantidade.clamp(1, MAX_GLOBOS);
+    if n == 1 || arranjo.usa_caminho(n) {
+        return (Vec3::new(0.0, 0.98, 0.05), -0.35, 0.10, 2.15);
+    }
+    let poses = poses_dos_globos(n, arranjo);
+    let fov = fov_vertical_para_globos(n, arranjo);
+    let alvo = Vec3::new(0.0, 1.0, 0.0);
+    let pitch = 0.14;
+    let mut melhor: Option<VistaOrbita> = None;
+    for passo_yaw in 0..=16 {
+        let yaw = -0.35 - passo_yaw as f32 * 0.05;
+        for passo_d in 0..=140 {
+            let vista = (alvo, yaw, pitch, 1.5 + passo_d as f32 * 0.05);
+            let camera = posicao_da_orbita(vista);
+            if camera.x.hypot(camera.z) > PAREDE_M {
+                break;
+            }
+            if mesas_no_quadro(&poses, vista, fov) {
+                if melhor.is_none_or(|m| vista.3 < m.3) {
+                    melhor = Some(vista);
+                }
+                break;
+            }
+        }
+    }
+    // Sem solução dentro da parede, a vista de frente da linha, que sempre cabe.
+    melhor.unwrap_or_else(|| enquadramento_camera_para_globos(n))
+}
+
+/// Raio da parede do estúdio (m): a câmera não passa dela.
+const PAREDE_M: f32 = 5.65;
+
 /// FOV vertical (graus): na linha, 45° para 1–4 globos e mais aberto (51°–58°) para 5–7, deixando
 /// os globos livres à esquerda da coluna de placares; no anel e no arco, o FOV do caminho da câmera.
 pub(super) fn fov_vertical_para_globos(quantidade: usize, arranjo: &Arranjo) -> f32 {
@@ -1266,6 +1303,13 @@ mod tests {
                 mesas_no_quadro(&poses_dos_globos(n, &linha), vista, fov_vertical_para_globos(n, &linha)),
                 "{n} globos: alguma mesa sai da parte útil da tela"
             );
+        }
+        // A vista 3/4 (F1) também mostra todos, de 2 a 7, em diagonal (não cai na vista de frente).
+        for n in 2..=MAX_GLOBOS {
+            let vista = enquadramento_3_4_para_globos(n, &linha);
+            assert!(vista.1 < -0.3, "{n} globos: a vista 3/4 caiu na de frente ({vista:?})");
+            assert!(posicao_da_orbita(vista).xz().length() <= 5.65);
+            assert!(mesas_no_quadro(&poses_dos_globos(n, &linha), vista, fov_vertical_para_globos(n, &linha)), "{n} globos: 3/4 corta mesa");
         }
         // Discrimina: o enquadramento de 6 não mostra os 7.
         assert!(!mesas_no_quadro(&poses_dos_globos(7, &linha), enquadramento_camera_para_globos(6), 58.0));

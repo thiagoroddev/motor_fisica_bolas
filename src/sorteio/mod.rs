@@ -2519,7 +2519,7 @@ fn desenhar_bolas(
 /// as mesmas (`benchmark::VISTAS`).
 fn aplicar_vista(orbita: &mut OrbitaGlobo, vista: usize, estado: &EstadoSorteio) {
     let (alvo, yaw, pitch, distancia) = match vista {
-        0 => (Vec3::new(0.0, 0.98, 0.05), -0.35, 0.10, 2.15),
+        0 => multi_globo::enquadramento_3_4_para_globos(estado.globos.len(), &estado.arranjo),
         1 => (Vec3::new(0.0, 0.80, 0.14), 1.40, 0.06, 0.72),
         2 => (Vec3::new(0.0, 1.05, 0.05), 0.0, 0.04, 2.10),
         _ if estado.arranjo.usa_caminho(estado.globos.len()) => {
