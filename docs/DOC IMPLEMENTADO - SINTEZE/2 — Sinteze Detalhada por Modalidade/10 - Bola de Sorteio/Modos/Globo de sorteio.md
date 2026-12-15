@@ -37,7 +37,9 @@ do estúdio (clima e qualidade do ar reais, Open-Meteo, com reserva offline) ent
   `.blend` de `ENTRADA_PADRAO` em `ferramentas/blender/preparar_globo_th.py` (ou de `--entrada`). Os
   `.blend` ficam fora do git, em `HD-Ubuntu/Documentos-ubuntu/` (o atual é o `…-2.8.1-atual.blend`);
   a seção "Modelo 3D do globo" do `README.md` explica o que vem do `.blend` e o que o script gera.
-- Palco: `assets/sorteio/estudio_tv.glb`. Parâmetros físicos: `assets/sorteio/globo_stresa.json`.
+- Palco: `assets/sorteio/estudio_tv.glb`, gerado por `ferramentas/blender/gerar_estudio_tv.py`. O chão é
+  um nível só, rente às mesas, com o palco e as fitas de LED embutidos no piso, sem degraus.
+  Parâmetros físicos: `assets/sorteio/globo_stresa.json`.
 
 ## Controles
 

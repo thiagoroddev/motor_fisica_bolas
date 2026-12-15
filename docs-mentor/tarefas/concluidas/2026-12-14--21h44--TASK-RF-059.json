@@ -1,0 +1,294 @@
+{
+  "id": "TASK-RF-059",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Chão do estúdio num nível só (Y = 0, sem os degraus e sem relevo), com os LEDs do palco no mesmo contorno, embutidos rente ao chão, pelo gerador ferramentas/blender/gerar_estudio_tv.py; o estúdio mantém o tamanho",
+  "fatia_de": "TASK-SPIKE-010",
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": "P/M",
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": "Ambiente do benchmark de engines (E11), decidido pelo mantenedor em 14/12/2026; não é regra do sorteio",
+  "criada_em": "14/12/26 02:43",
+  "iniciada_em": "14/12/26 21:27",
+  "commit_base": "d3483ee482f113c24887a2bc8425475616267b92",
+  "concluida_em": "14/12/26 21:44",
+  "plano": {
+    "muda": [
+      "ferramentas/blender/gerar_estudio_tv.py - Y_PISO = 0 (piso rente às mesas); os 2 degraus viram áreas planas no nível do chão (mesmos nomes podio_superior e podio_base); os 6 laços em tubo viram fitas planas no mesmo contorno (fita_estadio); arcos com a base em -0,20 (topo onde está); parede, rodapé, colunas e uplights acompanham o piso",
+      "assets/sorteio/estudio_tv.glb - regerado pelo script",
+      "src/sorteio/multi_globo.rs - palco_do_estudio_comporta_7_mesas confere também o palco plano e o piso em Y = 0",
+      "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Modos/Globo de sorteio.md - palco plano com LEDs embutidos"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Palco com altura de no máximo 5 mm, piso com o topo em Y = 0, e as 7 mesas cabem na largura",
+        "teste": "src/sorteio/multi_globo.rs > palco_do_estudio_comporta_7_mesas"
+      },
+      {
+        "texto": "As mesas aparecem apoiadas no chão, sem degrau, e as fitas de LED acendem no mesmo contorno",
+        "teste": "validação manual (captura)"
+      },
+      {
+        "texto": "Gates verdes",
+        "teste": "node mentor.mjs task gates TASK-RF-059"
+      }
+    ],
+    "pedido_original": "'chão sem degraus, mantendo as luzes do chão onde já estão como um palco com leds no chão pq isso existe de fato (sem relevos)'; 'apenas aumente pra 7 em linha reta, e o chão nivelado' (14/12/2026).",
+    "solucao_sugerida": "Chão num nível só, LEDs no mesmo contorno embutidos.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Palco com LED embutido no piso (fita de LED em perfil rente ao chão)",
+        "pegaria_o_caso": "Sim: é o que se usa em palco de TV real",
+        "custo": "Só o gerador"
+      },
+      {
+        "pratica": "Manter o palco elevado e só rebaixar os degraus (palco de um degrau baixo, com LED na quina)",
+        "pegaria_o_caso": "Não: o mantenedor pediu sem degraus e sem relevo",
+        "custo": "O mesmo do gerador, mas contraria o pedido"
+      }
+    ],
+    "problema_canonico": "Piso único com faixas de luz embutidas (inlay), sem geometria em degrau",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar.",
+      "o_que_preocupa": "Fitas coplanares piscando contra o piso (z-fighting): ficam 1 a 2 mm acima.",
+      "o_que_existe_pronto_80_porcento": "contorno_estadio e laco_estadio no gerador"
+    },
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "bmesh no Blender, como o gerador já faz"
+      ],
+      "motivo_descarte": "Não há o que descartar.",
+      "o_que_resta_construir": "Uma função de fita plana"
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "O próprio gerador",
+      "custo_estimado": "0",
+      "dependencias_ou_infra": "Blender já instalado",
+      "tempo_substituido": "0"
+    },
+    "impacto": "Só o cenário (estudio_tv.glb) do modo --sorteio. Física, mesas e câmera não mudam; os nomes das malhas do palco ficam, então os papéis de material do painel [G] (graficos_ui.rs) seguem valendo.",
+    "riscos": [
+      "Fitas piscando contra o piso (resolvido com 1 a 2 mm)",
+      "Sala 20 cm mais baixa por dentro (forro em 4,10 m), que não deve aparecer",
+      "Reflexo das fitas no piso diferente do dos tubos: confere-se à vista"
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram o chão sem degraus; mudo só o gerador e uma checagem no teste que já existe. A única peça nova é a função de fita plana (fita_estadio), do tamanho do pedido.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "misto",
+      "porque_nao_automatizado": "A aparência do palco e das fitas é visual; a planura e a largura são automatizadas.",
+      "roteiro": "Narrativa, seção 'Roteiro Sugerido de Validacao Manual'",
+      "artefato": ".mentor-saidas/rf-059/palco-plano-7-globos.png",
+      "casos": null
+    },
+    "composicao": {
+      "o_que_esta_fatia_entrega": "O chão nivelado do estúdio de hoje.",
+      "a_direcao_se_mantem": true,
+      "porque": "O estúdio maior e os limites da câmera pelo tamanho do estúdio foram para a TASK-RF-061."
+    },
+    "decisoes_aplicaveis": [
+      {
+        "adr": "ADR-009",
+        "como": "Ficha do modo atualizada"
+      },
+      {
+        "adr": "ADR-011",
+        "como": "Não é afetada: o cenário não depende da pose dos globos"
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        "contorno_estadio e laco_estadio (gerador)",
+        "papéis de material por nome em graficos_ui.rs (classificar_nome_malha)",
+        "teste palco_do_estudio_comporta_7_mesas"
+      ],
+      "novos": [
+        "fita_estadio no gerador (fita plana no contorno do estádio)"
+      ]
+    },
+    "habilidades": {
+      "execucao": [],
+      "motivo_sem_habilidade": "Nenhuma skill cobre o gerador do Blender; a mudança segue o padrão do próprio script."
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "P",
+        "complexidade": "baixa"
+      },
+      "execucao": {
+        "tamanho": "P",
+        "complexidade": "moderada",
+        "dimensao_dominante": "validação discriminatória (aparência só à vista)",
+        "perfil": "modelo geral",
+        "effort": "médio"
+      }
+    }
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check --workspace && cargo check -p nucleo_bolas --target wasm32-unknown-unknown",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/wonderful-driscoll-6d16d9)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 2.69s\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.17s",
+      "executado_em": "14/12/26 21:31",
+      "commit_execucao": "d3483ee482f113c24887a2bc8425475616267b92",
+      "arvore_hash": "d98e9ee273cac47cb7ba32799e24d21739cf4916",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-059-tipos-1797294681404.log",
+      "chave_cache": "b77acbdc8a05a13baecee31cb3b443e56c1b8b3e1f933b48273d36e7b171ab60",
+      "digest_insumos": "d98e9ee273cac47cb7ba32799e24d21739cf4916",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy --workspace -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking nucleo_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/wonderful-driscoll-6d16d9/crates/nucleo_bolas)\n    Checking determinismo v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/wonderful-driscoll-6d16d9/crates/determinismo)\n    Checking nucleo_nativo v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/wonderful-driscoll-6d16d9/benchmark/nucleo_nativo)\n    Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/wonderful-driscoll-6d16d9)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 5.59s",
+      "executado_em": "14/12/26 21:31",
+      "commit_execucao": "d3483ee482f113c24887a2bc8425475616267b92",
+      "arvore_hash": "d98e9ee273cac47cb7ba32799e24d21739cf4916",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-059-lint-1797294688411.log",
+      "chave_cache": "b25b486163829b6bba2475650ee89e8f94637855985960b3343b2029d5d73c38",
+      "digest_insumos": "d98e9ee273cac47cb7ba32799e24d21739cf4916",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test --workspace",
+      "codigo_saida": 0,
+      "saida": "running 117 tests\ntest ambiente::tests::fatores_cor_e_atrito_respeitam_limites_seguros ... ok\ntest ambiente::tests::modo_isa_preserva_padrao_exato_do_motor ... ok\n... [307 linhas omitidas] ...\n     Running unittests src/lib.rs (target/debug/deps/nucleo_bolas-501102145f75cb2f)\n     Running unittests src/lib.rs (target/debug/deps/nucleo_nativo-832296eb743280ec)\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-3c646b36448133b0)",
+      "executado_em": "14/12/26 21:32",
+      "commit_execucao": "d3483ee482f113c24887a2bc8425475616267b92",
+      "arvore_hash": "d98e9ee273cac47cb7ba32799e24d21739cf4916",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-059-testes-1797294748213.log",
+      "chave_cache": "d99f7b299ca385dd2a037668a1c0f86f77e43cc6372c4a35cb9985bc300e6ba4",
+      "digest_insumos": "d98e9ee273cac47cb7ba32799e24d21739cf4916",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build --workspace",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/wonderful-driscoll-6d16d9)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 39.20s",
+      "executado_em": "14/12/26 21:33",
+      "commit_execucao": "d3483ee482f113c24887a2bc8425475616267b92",
+      "arvore_hash": "d98e9ee273cac47cb7ba32799e24d21739cf4916",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-059-build-1797294788846.log",
+      "chave_cache": "4a90ff3fe2f8beb1dc882623485cf00d4957b6e7ba899da967b63e2f5374a57c",
+      "digest_insumos": "d98e9ee273cac47cb7ba32799e24d21739cf4916",
+      "vermelho_dispensado": null
+    },
+    "determinismo": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "node ferramentas/determinismo/comparar_alvos.mjs",
+      "codigo_saida": 0,
+      "saida": "determinismo: digests no nativo...\ndeterminismo: compilando para wasm32-unknown-unknown...\ndeterminismo: 10 sorteios no wasm32, 6 por vez (cerca de 30 s cada)...\n... [11 linhas omitidas] ...\n9     Manaus      10       89991b8b6dcff6c6  89991b8b6dcff6c6  89991b8b6dcff6c6  ok\n\ndeterminismo: 10 casos iguais na referência, no nativo e no wasm32 [95 s]",
+      "executado_em": "14/12/26 21:34",
+      "commit_execucao": "d3483ee482f113c24887a2bc8425475616267b92",
+      "arvore_hash": "d98e9ee273cac47cb7ba32799e24d21739cf4916",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-059-determinismo-1797294885585.log",
+      "chave_cache": "36f28020943568874a3d443c2aa7c0d008e0b2ed3274a5eb83a4dd26de696ac3",
+      "digest_insumos": "d98e9ee273cac47cb7ba32799e24d21739cf4916",
+      "vermelho_dispensado": null
+    }
+  },
+  "achados": [
+    {
+      "nivel": "recomendacao",
+      "arquivo": "ferramentas/blender/gerar_estudio_tv.py",
+      "linha": null,
+      "problema": "O primeiro plano (raio livre de 6,0 m, sala de 9,0 m, teto de 5,0 m) dimensionava o estúdio para um anel de 10 globos que ainda não tinha sido testado. O mantenedor pediu que as 10 mesas sejam medidas primeiro, no app, e lembrou que o caminho da câmera pode ser um arco, e não só um círculo por fora do anel. Medida do globo_stresa_th.glb com a hierarquia de nós: cada mesa com globo ocupa 0,82 m × 1,10 m no chão (TV e câmera da mesa dentro) e 2,07 m de altura. Estimativa: anel de 10 com raio de 2,0 a 2,2 m (borda externa ~2,7 m, câmera com 360° livres); arco de 180° com o espaçamento de hoje (1,02 m) com raio de ~2,9 m (câmera livre só na frente). O código de hoje: arcos do estúdio a partir de 2,75 m do centro, palco em 2 degraus com o chão em Y = -0,20 m, limites fixos da câmera em orbitar_camera (src/sorteio/mod.rs).",
+      "sugestao": "A TASK-RF-060 vem primeiro e testa as 10 mesas com o estúdio desligado; entrega à 059 o arranjo (anel ou arco), o raio, a área ocupada, o caminho da câmera (forma, raio e altura) e onde ficam os placares. A 059 então desenha o estúdio em volta dessas medidas: chão num nível só em Y = 0, decoração fora da área livre, medidas gravadas no .glb (nó estudio_medidas, extras do glTF) e os limites da câmera lidos delas. O HDR do estúdio não depende das medidas da sala e não precisa ser regerado.",
+      "destino": "tarefa",
+      "ref": "seção 14.3 e 14.4 do rascunho 2026-12-13--teste-de-engines-nativas.md · TASK-RF-060"
+    },
+    {
+      "nivel": "recomendacao",
+      "arquivo": "ferramentas/blender/gerar_estudio_tv.py",
+      "linha": null,
+      "problema": "Replanejamento de 14/12/2026: o limite do modo de simulação ficou em 7 globos em linha reta, que já cabem no palco de hoje (feito para 7 mesas). O mantenedor adiou o estúdio maior: 'apenas aumente pra 7 em linha reta, e o chão nivelado'.",
+      "sugestao": "Só o chão nivelado: palco sem degraus e sem relevo, LEDs no mesmo contorno embutidos rente ao chão ('como um palco com leds no chão, porque isso existe de fato'). Tamanho do estúdio, HDR e luzes ficam. Estúdio maior e limites da câmera tirados do tamanho do estúdio passam para a TASK-RF-061.",
+      "destino": "tarefa",
+      "ref": "TASK-RF-060 · TASK-RF-061"
+    }
+  ],
+  "validacao": "nao_requer",
+  "validado_em": null,
+  "validacao_motivo": "Perfil enxuto: validação manual aconselhada, sem bloqueio para esta mudança.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-14--21h44--TASK-RF-059--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "14/12/26 21:44",
+    "commit_base": "d3483ee482f113c24887a2bc8425475616267b92",
+    "digest_do_codigo": "24527c36e21e5402d260f44c4181a3d276a8f82dafc29209896e9823c53bc28f",
+    "duracao_ms": 51,
+    "linhas_adicionadas": 86,
+    "arquivos": [
+      "ferramentas/blender/gerar_estudio_tv.py",
+      "src/sorteio/multi_globo.rs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:port-oop-to-bevy-ecs",
+      "padrao:rust",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "git diff d3483ee de ferramentas/blender/gerar_estudio_tv.py e src/sorteio/multi_globo.rs, com o roteiro do modo leve (reuso, coesão, bordas). O lint de linhas não é declarado no contexto; nenhuma skill cobre o gerador do Blender, conferido pelo padrão do próprio script e pelo .glb regerado.",
+    "achados": [
+      {
+        "nivel": "observacao",
+        "arquivo": "src/sorteio/multi_globo.rs",
+        "linha": 1381,
+        "problema": "A caixa do nó no teste soma só a translação; se o gerador passar a exportar nós com giro ou escala, a conta do palco plano fica errada sem falhar de forma clara.",
+        "sugestao": "Aceito: o gerador aplica giro e escala na malha (os nós do estúdio só têm translação), e o comentário no teste registra a premissa.",
+        "destino": "descartar",
+        "motivo": "A premissa vale para o gerador de hoje e está escrita no teste."
+      }
+    ]
+  }
+}

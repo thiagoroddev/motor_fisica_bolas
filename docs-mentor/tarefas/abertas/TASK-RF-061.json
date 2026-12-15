@@ -40,8 +40,8 @@
       "linha": null,
       "problema": "Decisão do mantenedor em 14/12/2026: o tamanho do estúdio não pode limitar as opções do modo de simulação de sorteio. Um jogo de benchmark não pode parar em 10 globos só porque não cabem no estúdio; o limite vai ser maior, no produto final. Por enquanto o modo vai até 7 globos dentro do estúdio (linha, arco ou anel; TASK-RF-060 e TASK-RF-059), porque o resultado de vários globos ao mesmo tempo não cabe na tela.",
       "sugestao": "O estúdio não cresce inteiro: só o chão aumenta, os pilares vão para trás e o telão aumenta para acompanhar o chão, conforme a quantidade de globos (aumenta e diminui). Até isso existir, acima de 7 globos o modo roda sem estúdio, em anel ou arco à escolha do usuário (o arco comporta mais globos porque ocupa os cantos). Medidas de partida na TASK-RF-060: mesa de 0,82 × 1,10 m e 2,07 m de altura; anel de 10 com 2,29 m de raio e câmera a 6,7 m; arco de 10 com câmera a ~12 m.",
-      "destino": "TASK-RF-061",
-      "ref": "TASK-RF-060 (narrativa), TASK-RF-059"
+      "destino": "tarefa",
+      "ref": "TASK-RF-060 (narrativa), TASK-RF-059 · TASK-RF-061"
     },
     {
       "nivel": "recomendacao",
@@ -49,8 +49,8 @@
       "linha": null,
       "problema": "O anel e o arco já existem no código (TASK-RF-060, onda 1), fora da interface: --arranjo anel|arco, com --arranjo-raio, --camera-raio, --camera-altura, --camera-vel e --camera-fase para teste. A pose de cada globo só no desenho é a ADR-011. Também ficam para esta tarefa: o estúdio maior (chão maior, pilares para trás, telão maior) e os limites da câmera livre tirados do tamanho do estúdio, que estavam na TASK-RF-059.",
       "sugestao": "Reusar geometria_do_arranjo, os testes de encaixe e de quadro e o medidas_dos_arranjos (cargo test medidas_dos_arranjos -- --ignored --nocapture). Medidas da onda 1 com 10 globos: anel de 2,29 m de raio com a câmera a 6,7 m; arco de 150° com a câmera a ~12 m. Os arcos cenográficos do estúdio começam a 2,75 m do centro e cruzam o caminho da câmera do anel.",
-      "destino": "TASK-RF-061",
-      "ref": "TASK-RF-060, ADR-011"
+      "destino": "tarefa",
+      "ref": "TASK-RF-060, ADR-011 · TASK-RF-061"
     }
   ],
   "validacao": "nao_requer",

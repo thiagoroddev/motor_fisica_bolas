@@ -5,15 +5,16 @@ Uso, sem janela:
         [--saida assets/sorteio/estudio_tv.glb]
 
 Convenção de coordenadas:
-- No jogo (glTF Y-up): Y = altura (topo do pódio central em Y = 0,000 m, exatamente sob a base do
+- No jogo (glTF Y-up): Y = altura (chão do estúdio num nível só em Y = 0,000 m, exatamente sob a base do
   pedestal de `globo_stresa_th.glb`, que ocupa X ∈ [-0,39, 0,39] e Z ∈ [-0,70, 0,33]), +Z = frente
   (câmera), -Z = fundo do palco atrás do globo.
 - No Blender (Z-up antes do export_yup=True): (x_bl, y_bl, z_bl) = (x_jogo, -z_jogo, y_jogo).
 
 Arquitetura do palco de entretenimento de TV (sala compacta ~12,2 m de diâmetro, 100% fechada 360°):
-- Palco em 2 degraus com pontas redondas, de tamanho fixo para 7 mesas lado a lado, com frisos de LED
-  embutidos (quente + ciano TV).
-- Piso claro-médio polido acetinado com frisos metálicos concêntricos e radiais.
+- Palco plano no nível do chão (TASK-RF-059), com pontas redondas e tamanho fixo para 7 mesas lado a
+  lado: duas áreas de resina (miolo e faixa) e fitas de LED e de metal embutidas rente ao piso
+  (quente + ciano TV), como num palco de TV com LED no chão. Sem degraus e sem relevo.
+- Piso claro-médio polido acetinado com frisos metálicos concêntricos (embutidos) e radiais.
 - Grande fundo curvo de show de TV (painel luminoso com textura procedural suave embutida no GLB,
   3 arcos esculturais luminosos, 8 colunas champanhe com tubos lineares de LED e painéis ripados).
 - Forro curvo de estúdio com sanca iluminada, treliça circular (box truss) de alumínio, 10 holofotes
@@ -33,9 +34,16 @@ SAIDA_PADRAO = os.path.join(RAIZ, "assets", "sorteio", "estudio_tv.glb")
 
 # Centro do pedestal do globo no referencial do jogo: X = 0, Z ≈ -0.184, base em Y = 0.000.
 CENTRO_PALCO_Z_JOGO = -0.185
-Y_PODIO_TOPO = 0.0
-Y_DEGRAU_MEIO = -0.09
-Y_PISO = -0.20
+# Chão num nível só, rente à base das mesas (TASK-RF-059; antes, 20 cm abaixo, com o palco em degraus).
+Y_PISO = 0.0
+# Os arcos cenográficos mantêm a base de antes (abaixo do chão), para o topo não subir até o forro.
+Y_BASE_ARCOS = -0.20
+# Camadas embutidas no chão, poucos milímetros acima dele só para não piscarem umas contra as outras.
+# Os frisos do piso ficam por baixo do palco (que os cobre); as fitas do palco, por cima de tudo.
+Y_FRISOS_PISO = Y_PISO + 0.001
+Y_PALCO_FAIXA = Y_PISO + 0.002
+Y_PALCO_MIOLO = Y_PISO + 0.003
+Y_FITAS = Y_PISO + 0.004
 RAIO_SALA = 6.10
 ALTURA_TETO = 4.10
 
@@ -245,57 +253,26 @@ RAIO_DEGRAU_BASE = 1.92
 MEIO_RETO_PALCO = (MESAS_NO_PALCO - 1) * 0.5 * ESPACAMENTO_MESAS_M + MEIA_LARGURA_MESA_M + FOLGA_DO_PALCO_M - RAIO_DEGRAU_TOPO
 
 
-def contorno_estadio(meio_reto: float, raio: float, passos_arco: int = 36) -> list[tuple[float, float, float, float]]:
-    """Contorno no plano XZ do jogo, centrado no palco: [(x, z, normal_x, normal_z)], anti-horário visto de cima."""
+def contorno_estadio(
+    meio_reto: float, raio: float, passos_arco: int = 36, centro_z: float = CENTRO_PALCO_Z_JOGO
+) -> list[tuple[float, float, float, float]]:
+    """Contorno no plano XZ do jogo, centrado no palco: [(x, z, normal_x, normal_z)], anti-horário visto de cima.
+    Com `meio_reto = 0` é um círculo."""
     pontos = []
     for lado, a0 in ((1.0, -90.0), (-1.0, 90.0)):
         for i in range(passos_arco + 1):
             a = math.radians(a0 + 180.0 * i / passos_arco)
             nx, nz = math.cos(a), -math.sin(a)
-            pontos.append((lado * meio_reto + raio * nx, CENTRO_PALCO_Z_JOGO + raio * nz, nx, nz))
+            pontos.append((lado * meio_reto + raio * nx, centro_z + raio * nz, nx, nz))
     return pontos
 
 
-def degrau_estadio(nome: str, y_topo: float, altura: float, meio_reto: float, raio: float, mat) -> bpy.types.Object:
-    """Degrau do palco: prisma vertical com contorno de estádio."""
-    contorno = contorno_estadio(meio_reto, raio)
-    bm = bmesh.new()
-    baixo = [bm.verts.new(jogo_para_bl(x, y_topo - altura, z)) for x, z, _, _ in contorno]
-    cima = [bm.verts.new(jogo_para_bl(x, y_topo, z)) for x, z, _, _ in contorno]
-    n = len(contorno)
-    for i in range(n):
-        j = (i + 1) % n
-        bm.faces.new((baixo[i], baixo[j], cima[j], cima[i]))
-    bm.faces.new(cima)
-    bm.faces.new(list(reversed(baixo)))
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    malha = bpy.data.meshes.new(nome)
-    bm.to_mesh(malha)
-    bm.free()
-    o = bpy.data.objects.new(nome, malha)
-    bpy.context.collection.objects.link(o)
-    atribuir_mat(o, mat)
-    suavizar(o, dividir_arestas_graus=35.0)
-    return o
-
-
-def laco_estadio(nome: str, y: float, meio_reto: float, raio: float, raio_tubo: float, mat, seg_menor: int = 12) -> bpy.types.Object:
-    """Friso ou fita de LED em tubo redondo seguindo o contorno do estádio."""
-    contorno = contorno_estadio(meio_reto, raio)
-    bm = bmesh.new()
-    aneis = []
-    for x, z, nx, nz in contorno:
-        anel = []
-        for k in range(seg_menor):
-            b = 2.0 * math.pi * k / seg_menor
-            fora, cima = raio_tubo * math.cos(b), raio_tubo * math.sin(b)
-            anel.append(bm.verts.new(jogo_para_bl(x + nx * fora, y + cima, z + nz * fora)))
-        aneis.append(anel)
-    for i in range(len(aneis)):
-        a, c = aneis[i], aneis[(i + 1) % len(aneis)]
-        for k in range(seg_menor):
-            bm.faces.new((a[k], a[(k + 1) % seg_menor], c[(k + 1) % seg_menor], c[k]))
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+def _objeto_plano(nome: str, bm: bmesh.types.BMesh, mat) -> bpy.types.Object:
+    """Fecha uma malha plana no chão com as normais para cima (+Z do Blender, +Y do jogo)."""
+    for face in bm.faces:
+        face.normal_update()
+        if face.normal.z < 0.0:
+            face.normal_flip()
     malha = bpy.data.meshes.new(nome)
     bm.to_mesh(malha)
     bm.free()
@@ -304,6 +281,29 @@ def laco_estadio(nome: str, y: float, meio_reto: float, raio: float, raio_tubo: 
     atribuir_mat(o, mat)
     suavizar(o, dividir_arestas_graus=None)
     return o
+
+
+def area_estadio(nome: str, y: float, meio_reto: float, raio: float, mat) -> bpy.types.Object:
+    """Área plana do palco no nível do chão (sem altura), com contorno de estádio."""
+    bm = bmesh.new()
+    bm.faces.new([bm.verts.new(jogo_para_bl(x, y, z)) for x, z, _, _ in contorno_estadio(meio_reto, raio)])
+    return _objeto_plano(nome, bm, mat)
+
+
+def fita_estadio(
+    nome: str, y: float, meio_reto: float, raio: float, largura: float, mat, centro_z: float = CENTRO_PALCO_Z_JOGO
+) -> bpy.types.Object:
+    """Fita plana embutida no chão (LED ou metal), centrada no contorno do estádio, de `largura` m."""
+    contorno = contorno_estadio(meio_reto, raio, passos_arco=48, centro_z=centro_z)
+    bm = bmesh.new()
+    meia = 0.5 * largura
+    dentro = [bm.verts.new(jogo_para_bl(x - nx * meia, y, z - nz * meia)) for x, z, nx, nz in contorno]
+    fora = [bm.verts.new(jogo_para_bl(x + nx * meia, y, z + nz * meia)) for x, z, nx, nz in contorno]
+    n = len(contorno)
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new((dentro[i], dentro[j], fora[j], fora[i]))
+    return _objeto_plano(nome, bm, mat)
 
 
 def criar_arco_vertical(
@@ -440,24 +440,24 @@ def montar_estudio() -> None:
     m_spot_lente = criar_material("holofote_lente", (1.0, 0.96, 0.88), roughness=0.1, emissive=(1.0, 0.95, 0.84), emission_strength=5.2)
     m_painel_tv = criar_material_painel_tv()
 
-    # 1. PALCO EM 2 DEGRAUS PARA 7 MESAS (topo exato em Y = 0.000 m sob o pedestal dos globos!)
-    # Degrau superior: altura 9 cm, topo em Y = 0.000
+    # 1. PALCO PLANO PARA 7 MESAS, NO NÍVEL DO CHÃO (TASK-RF-059): as áreas e as fitas ocupam o mesmo
+    # contorno dos antigos degraus, embutidas rente ao piso (sem relevo). Os nomes ficam: o jogo aplica
+    # os materiais do palco por eles (`classificar_nome_malha` em src/sorteio/graficos_ui.rs).
     m = MEIO_RETO_PALCO
-    degrau_estadio("podio_superior", 0.0, 0.09, m, RAIO_DEGRAU_TOPO, m_podio_topo)
-    laco_estadio("podio_friso_metal", -0.005, m, RAIO_DEGRAU_TOPO - 0.002, 0.011, m_champanhe)
-    laco_estadio("podio_led_topo", -0.002, m, RAIO_DEGRAU_TOPO - 0.10, 0.009, m_led_quente)
-    laco_estadio("podio_led_quente", -0.072, m, RAIO_DEGRAU_TOPO + 0.008, 0.016, m_led_quente)
+    area_estadio("podio_superior", Y_PALCO_MIOLO, m, RAIO_DEGRAU_TOPO, m_podio_topo)
+    fita_estadio("podio_led_topo", Y_FITAS, m, RAIO_DEGRAU_TOPO - 0.10, 0.018, m_led_quente)
+    fita_estadio("podio_friso_metal", Y_FITAS, m, RAIO_DEGRAU_TOPO - 0.002, 0.022, m_champanhe)
+    fita_estadio("podio_led_quente", Y_FITAS, m, RAIO_DEGRAU_TOPO + 0.028, 0.032, m_led_quente)
 
-    # Degrau intermediário: Y = -0.20 .. -0.09 (altura 11 cm)
-    degrau_estadio("podio_base", -0.09, 0.11, m, RAIO_DEGRAU_BASE, m_podio_degrau)
-    laco_estadio("podio_base_metal", -0.093, m, RAIO_DEGRAU_BASE - 0.002, 0.012, m_champanhe)
-    laco_estadio("podio_base_led_topo", -0.091, m, RAIO_DEGRAU_BASE - 0.09, 0.010, m_led_ciano)
-    laco_estadio("podio_base_led_ciano", -0.184, m, RAIO_DEGRAU_BASE + 0.010, 0.017, m_led_ciano)
+    area_estadio("podio_base", Y_PALCO_FAIXA, m, RAIO_DEGRAU_BASE, m_podio_degrau)
+    fita_estadio("podio_base_led_topo", Y_FITAS, m, RAIO_DEGRAU_BASE - 0.09, 0.020, m_led_ciano)
+    fita_estadio("podio_base_metal", Y_FITAS, m, RAIO_DEGRAU_BASE - 0.002, 0.024, m_champanhe)
+    fita_estadio("podio_base_led_ciano", Y_FITAS, m, RAIO_DEGRAU_BASE + 0.030, 0.034, m_led_ciano)
 
     # 2. PISO COMPACTO POLIDO DA SALA (~12,2 m de diâmetro) + FRISOS ARQUITETURAIS
     cilindro("piso_estudio", (0.0, Y_PISO - 0.05, 0.0), RAIO_SALA + 0.15, 0.10, m_piso, vertices=96)
     for r_anel in (3.10, 4.55, 5.85):
-        anel_torus(f"piso_anel_{r_anel:.2f}", (0.0, Y_PISO + 0.003, 0.0), r_anel, 0.008, m_champanhe, seg_maior=96, seg_menor=10)
+        fita_estadio(f"piso_anel_{r_anel:.2f}", Y_FRISOS_PISO, 0.0, r_anel, 0.016, m_champanhe, centro_z=0.0)
     # 8 raios metálicos sutis ligando o pódio às colunas da sala
     for i in range(8):
         ang = math.radians(i * 45.0 + 22.5)
@@ -465,7 +465,7 @@ def montar_estudio() -> None:
         comp = 3.80
         caixa(
             f"piso_raio_{i}",
-            (r_mid * math.sin(ang), Y_PISO + 0.002, -r_mid * math.cos(ang)),
+            (r_mid * math.sin(ang), Y_FRISOS_PISO - 0.0025, -r_mid * math.cos(ang)),
             (0.022, 0.004, comp),
             m_truss,
             rot_bl=(0.0, 0.0, -ang),
@@ -527,12 +527,12 @@ def montar_estudio() -> None:
 
     # 3 Arcos cenográficos concêntricos emoldurando o palco de TV (todos 100% à frente do telão R=5.08 m!)
     # Verificação de corda: hypot(rx, z) <= 4.92 < 5.05 m em todos os três arcos (zero penetração).
-    criar_arco_vertical("arco_tv_1", -2.75, Y_PISO, 2.40, 3.00, 0.13, 0.12, m_arco_branco)
-    criar_arco_vertical("arco_tv_1_led", -2.68, Y_PISO, 2.32, 2.92, 0.030, 0.030, m_led_quente)
-    criar_arco_vertical("arco_tv_2", -3.22, Y_PISO, 2.95, 3.42, 0.15, 0.13, m_arco_branco)
-    criar_arco_vertical("arco_tv_2_led", -3.15, Y_PISO, 2.86, 3.33, 0.032, 0.032, m_led_ciano)
-    criar_arco_vertical("arco_tv_3", -3.55, Y_PISO, 3.42, 3.78, 0.16, 0.14, m_arco_branco)
-    criar_arco_vertical("arco_tv_3_led", -3.48, Y_PISO, 3.33, 3.69, 0.032, 0.032, m_led_quente)
+    criar_arco_vertical("arco_tv_1", -2.75, Y_BASE_ARCOS, 2.40, 3.00, 0.13, 0.12, m_arco_branco)
+    criar_arco_vertical("arco_tv_1_led", -2.68, Y_BASE_ARCOS, 2.32, 2.92, 0.030, 0.030, m_led_quente)
+    criar_arco_vertical("arco_tv_2", -3.22, Y_BASE_ARCOS, 2.95, 3.42, 0.15, 0.13, m_arco_branco)
+    criar_arco_vertical("arco_tv_2_led", -3.15, Y_BASE_ARCOS, 2.86, 3.33, 0.032, 0.032, m_led_ciano)
+    criar_arco_vertical("arco_tv_3", -3.55, Y_BASE_ARCOS, 3.42, 3.78, 0.16, 0.14, m_arco_branco)
+    criar_arco_vertical("arco_tv_3_led", -3.48, Y_BASE_ARCOS, 3.33, 3.69, 0.032, 0.032, m_led_quente)
 
     # 6 Barras de LED de piso (uplights de palco) inclinadas para o telão e arcos
     for i, ang_deg in enumerate([-48, -28, -10, 10, 28, 48]):

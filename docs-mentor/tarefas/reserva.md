@@ -16,10 +16,9 @@
 | `TASK-RF-028` | Calibração do contato da bola de sorteio com outras bolas e com o globo | 5/8 de TASK-RF-023 | RF | importante | M/M | RF-7 |
 | `TASK-RF-030` | Demonstrações do sorteio: efeito borboleta, repetição por semente e bola alterada | 7/8 de TASK-RF-023 | RF | importante | M/M | RF-7 |
 | `TASK-RF-057` | E6 · Painel de efeitos com FPS ao vivo no produto web (Babylon.js), a partir do ?painel do E2 | - | RF | importante | M/M | ADR-010 |
-| `TASK-RF-059` | Chão do estúdio num nível só (Y = 0, sem os degraus e sem relevo), com os LEDs do palco no mesmo contorno, embutidos rente ao chão, pelo gerador ferramentas/blender/gerar_estudio_tv.py; o estúdio mantém o tamanho | 2/16 de TASK-SPIKE-010 | RF | importante | M/M | titulo-autossuficiente |
 | `TASK-RF-061` | Futuro: estúdio dinâmico no modo de simulação de sorteio, com chão, telão e pilares acompanhando a quantidade de globos (aumenta e diminui), para passar de 7 globos e de 10 (benchmark e produto final); até ele existir, acima de 7 globos roda sem estúdio, em anel ou arco à escolha do usuário | - | RF | importante | G/G | titulo-autossuficiente |
 | `TASK-SPIKE-003` | E2 · Teste da plataforma web: física no navegador e escolha entre Bevy web, Babylon.js e Three.js | - | SPIKE | importante | G/G | titulo-autossuficiente |
-| `TASK-SPIKE-010` | E11 · Teste de engines nativas: Godot, Unity e Unreal no desktop, no Android e na web, com painel de efeitos e microteste de linguagem | epico, 10 fatias | SPIKE | importante | G/XG | titulo-autossuficiente |
+| `TASK-SPIKE-010` | E11 · Teste de engines nativas: Godot, Unity e Unreal no desktop, no Android e na web, com painel de efeitos e microteste de linguagem | epico, 9 fatias | SPIKE | importante | G/XG | titulo-autossuficiente |
 | `TASK-SPIKE-013` | E11 F3 · Unity 6.7 URP: cena, painel com presets, Espaço/R, física por P/Invoke e a carga do produto no desktop, no Android e na web | 6/16 de TASK-SPIKE-010 | SPIKE | importante | G/XG | titulo-autossuficiente |
 | `TASK-SPIKE-014` | E11 F4 · Unreal 5: cena, painel com presets, Espaço/R, física em C++ e a carga do produto no desktop e no Android | 7/16 de TASK-SPIKE-010 | SPIKE | importante | G/XG | titulo-autossuficiente |
 | `TASK-SPIKE-015` | E11 F5 · Comparação e decisão da plataforma nativa (ADR-011) | 8/16 de TASK-SPIKE-010 | SPIKE | importante | M/M | titulo-autossuficiente |

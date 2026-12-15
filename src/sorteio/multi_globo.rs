@@ -1368,8 +1368,9 @@ mod tests {
         }
     }
 
-    /// Palco de tamanho fixo (TASK-RF-054): o degrau de cima de `estudio_tv.glb` apoia 7 mesas lado a
-    /// lado, sem o jogo esticar o pódio conforme a quantidade de globos.
+    /// Palco de tamanho fixo (TASK-RF-054), plano e no nível do chão (TASK-RF-059): a área de cima de
+    /// `estudio_tv.glb` apoia 7 mesas lado a lado, sem degrau (no máximo 5 mm de altura), e o piso da
+    /// sala tem o topo em Y = 0, rente à base das mesas.
     #[test]
     fn palco_do_estudio_comporta_7_mesas() {
         const MESAS: usize = 7;
@@ -1377,13 +1378,23 @@ mod tests {
         let glb = std::fs::read("assets/sorteio/estudio_tv.glb").expect("estudio_tv.glb");
         let tamanho_json = u32::from_le_bytes(glb[12..16].try_into().unwrap()) as usize;
         let gltf: serde_json::Value = serde_json::from_slice(&glb[20..20 + tamanho_json]).unwrap();
-        let no = gltf["nodes"].as_array().unwrap().iter().find(|n| n["name"] == "podio_superior").expect("podio_superior");
-        let malha = &gltf["meshes"][no["mesh"].as_u64().unwrap() as usize];
-        let posicoes = &gltf["accessors"][malha["primitives"][0]["attributes"]["POSITION"].as_u64().unwrap() as usize];
-        let origem_x = no["translation"][0].as_f64().unwrap_or(0.0) as f32;
-        let (x_min, x_max) = (posicoes["min"][0].as_f64().unwrap() as f32 + origem_x, posicoes["max"][0].as_f64().unwrap() as f32 + origem_x);
+        // Caixa da malha do nó no mundo (os nós do estúdio só têm translação).
+        let caixa = |nome: &str| -> (Vec3, Vec3) {
+            let no = gltf["nodes"].as_array().unwrap().iter().find(|n| n["name"] == nome).unwrap_or_else(|| panic!("{nome}"));
+            let malha = &gltf["meshes"][no["mesh"].as_u64().unwrap() as usize];
+            let posicoes = &gltf["accessors"][malha["primitives"][0]["attributes"]["POSITION"].as_u64().unwrap() as usize];
+            let v = |chave: &str, i: usize| posicoes[chave][i].as_f64().unwrap() as f32 + no["translation"][i].as_f64().unwrap_or(0.0) as f32;
+            (Vec3::new(v("min", 0), v("min", 1), v("min", 2)), Vec3::new(v("max", 0), v("max", 1), v("max", 2)))
+        };
+        let (min, max) = caixa("podio_superior");
         let borda_das_mesas = (MESAS as f32 - 1.0) * 0.5 * ESPACAMENTO_GLOBOS_M + MEIA_LARGURA_MESA_M;
-        assert!(x_max >= borda_das_mesas + 0.2 && -x_min >= borda_das_mesas + 0.2, "palco de {x_min:.2} a {x_max:.2} m não apoia {MESAS} mesas (borda {borda_das_mesas:.2} m)");
+        assert!(max.x >= borda_das_mesas + 0.2 && -min.x >= borda_das_mesas + 0.2, "palco de {:.2} a {:.2} m não apoia {MESAS} mesas (borda {borda_das_mesas:.2} m)", min.x, max.x);
+        for nome in ["podio_superior", "podio_base", "podio_led_quente", "podio_base_led_ciano"] {
+            let (min, max) = caixa(nome);
+            assert!(min.y >= 0.0 && max.y <= 0.005, "{nome} de Y {:.3} a {:.3} m: o palco precisa ser plano, rente ao chão", min.y, max.y);
+        }
+        let (_, piso) = caixa("piso_estudio");
+        assert!(piso.y.abs() < 1e-3, "topo do piso em Y = {:.3} m, e não rente à base das mesas", piso.y);
     }
 
     #[test]
