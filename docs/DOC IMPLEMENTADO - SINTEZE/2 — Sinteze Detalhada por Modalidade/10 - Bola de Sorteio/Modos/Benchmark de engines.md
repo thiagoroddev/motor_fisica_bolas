@@ -1,0 +1,62 @@
+# Modo benchmark de engines (`--benchmark-engines`)
+
+> **Bola de origem:** bola de sorteio (`CANONICAL_LOTTERY_DRAW`) · **Código:** `src/sorteio/benchmark.rs`,
+> com o app do [Globo de sorteio](<Globo de sorteio.md>) · **Épico:** E11, TASK-SPIKE-010 (fatia TASK-SPIKE-022)
+
+## Como rodar
+
+```bash
+cargo run --release -- --benchmark-engines
+cargo run --release -- --benchmark-engines --globos 7 --preset minima
+```
+
+Sem `--preset`, o modo abre na Alta (o `preset_inicial.desktop` do contrato). O som começa desligado.
+
+## O que é
+
+O app do sorteio com a carga fixa do benchmark de engines do E11, a mesma que a Godot e as outras
+engines medem:
+
+- o globo k roda o sorteio de referência k (`crates/nucleo_bolas/src/referencia.rs`), de 1 a 7
+  globos. Não há cidade sorteada, consulta de clima nem registro de sorteios;
+- **Medir** solta todos os globos juntos e segue o roteiro do contrato
+  (`benchmark/contrato/painel.json`, `medida`): 70 s, uma câmera fixa a cada 10 s (F1, F2, F3, F4, F1, F2, F3).
+  Durante o roteiro, a câmera é só a do roteiro;
+- no fim, o registro espera os sorteios terminarem (até 60 s) e confere o digest de cada globo
+  com o esperado do caso.
+
+**A rodada no esquema comum** (`benchmark/esquema/registro.schema.json`):
+- é escrita em `benchmark/servidor/saida/bevy/`, fora do git;
+- é gravada pelo `node benchmark/registro.mjs gravar`, o mesmo validador do servidor das medidas, em
+  `benchmark/resultados/bevy/desktop/`, com o `indice.json` atualizado. Não precisa de servidor;
+- sem o Node, o arquivo fica na pasta de saída, e o cartão mostra o comando.
+
+Só o botão Medir grava.
+
+## Controles
+
+| Tecla | Ação |
+| :--- | :--- |
+| `Espaço` (ou botão Medir) | começa a rodada |
+| `R` (ou botão Reiniciar) | descarta a rodada e volta ao início |
+| `1` / `2` / `3` | presets Mínima, Média e Alta (fora da medida) |
+| `F1` a `F4` | Vista 3/4, Catraca, Frontal e Palco (fora da medida) |
+| `T` | tema escuro e claro (fora da medida) |
+| `Q` / `E` | um globo a mais ou a menos (fora da rodada) |
+| `G`, `F`, `H`, `M` | gráficos, desempenho, interface e música, como no app |
+
+`4` a `7`, `P` (pausa), `C` (câmera lenta) e `L` (local) ficam desligadas: a carga tem de ser a mesma
+de rodada a rodada.
+
+## O que o registro tem e o que não tem
+
+- **Quadros:** a série de 70 s, a estatística total e a de cada câmera, com as mesmas contas do
+  `medida.gd` da Godot.
+- **Física:** ticks do passo fixo (240 Hz, 4 subpassos), custo, `r` e passos por quadro.
+- **Esperas:** vão 0, porque a física do Bevy é síncrona.
+- **Render:** CPU e GPU por quadro, pelo `RenderDiagnosticsPlugin`, somando todos os passos de cada quadro (inclusive os repetidos
+  por câmera, como a da TV).
+- **Vão null, com o motivo em `ausentes`:** draw calls, triângulos, memória de vídeo, DPI e a ponte
+  (`tipo` "nenhuma").
+- **Câmeras:** o Bevy tem 4 câmeras no roteiro e a Godot 3, então as estatísticas por câmera não se
+  comparam uma a uma.

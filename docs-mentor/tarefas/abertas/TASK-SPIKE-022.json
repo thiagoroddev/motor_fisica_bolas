@@ -4,7 +4,7 @@
   "tipo": "SPIKE",
   "titulo": "E11 Bevy A2 · modo de benchmark do app (--benchmark-engines): Medir e R, roteiro de câmeras de 70 s, registro no esquema enviado ao servir.mjs (sem servidor, arquivo local) e o globo k rodando o sorteio de referência k com o digest conferido",
   "fatia_de": "TASK-SPIKE-010",
-  "estado": "aberta",
+  "estado": "em-execucao",
   "cerimonia": "Strict",
   "perfil": null,
   "valor": "importante",
@@ -17,26 +17,272 @@
     "TASK-SPIKE-020"
   ],
   "ordem_motivo": "O modo de benchmark aplica os presets e os ajustes que a TASK-SPIKE-020 põe no painel do Bevy.",
-  "fila": "reserva",
+  "fila": "ciclo",
   "ordem": null,
   "origem": "titulo-autossuficiente",
   "requisitos": [],
   "sem_requisito_motivo": null,
   "criada_em": "14/12/26 02:42",
-  "iniciada_em": null,
-  "commit_base": null,
+  "iniciada_em": "14/12/26 22:36",
+  "commit_base": "4de10f92813742646dfb3ddfaae614363cc6d97b",
   "concluida_em": null,
   "plano": {
-    "muda": [],
-    "criterios_aceite": [],
-    "impacto": null,
-    "riscos": [],
+    "muda": [
+      "src/main.rs - --benchmark-engines abre o sorteio no modo de benchmark; linha no --help",
+      "src/sorteio/benchmark.rs - novo: rodada (Pronto, Medindo, Esperando a física, Feito), série de quadros, estatística total e por câmera, física, render pelo RenderDiagnosticsPlugin, aparelho, registro no esquema, gravação pelo registro.mjs e cartão com Medir e Reiniciar",
+      "src/sorteio/mod.rs - globo k = caso de referência k no benchmark, sem cidade aleatória, clima nem gravador; digest no subpasso do fim do sorteio; teclas do modo; câmeras F1 a F4 numa função que o roteiro usa; sistemas novos",
+      "src/sorteio/graficos_ui.rs - valor_do_bevy sai do teste para ConfigGrafica::valores_do_contrato()",
+      "benchmark/registro.mjs - subcomando gravar <arquivo>: valida, grava em resultados/<engine>/<plataforma>/ e regenera o índice",
+      "benchmark/registro.test.mjs - teste do gravar numa pasta temporária",
+      "benchmark/contrato/painel.json - nota em medida: o globo k roda o caso de referência k (versão continua 3)",
+      "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Modos/Benchmark de engines.md - ficha do modo com as teclas",
+      "README.md, 0_Indice.md e docs-mentor/referencias.md - o modo novo"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "O caminho do app (Espaço no tick 0, ticks de 4 subpassos, digest no subpasso do fim) dá o digest de CASOS[k] para k de 1 a 7",
+        "teste": "cargo test globos_do_benchmark_dao_o_digest_da_referencia"
+      },
+      {
+        "texto": "Estatística de quadros igual à do medida.gd numa série conhecida",
+        "teste": "cargo test estatisticas_de_uma_serie_conhecida"
+      },
+      {
+        "texto": "Roteiro de 70 s troca a câmera a cada 10 s, ciclando pelas 4",
+        "teste": "cargo test roteiro_troca_de_camera_a_cada_10_s"
+      },
+      {
+        "texto": "Registro sintético do Bevy cumpre o esquema (node benchmark/registro.mjs validar)",
+        "teste": "cargo test registro_do_bevy_cumpre_o_esquema"
+      },
+      {
+        "texto": "gravar põe a rodada em resultados/bevy/desktop/ e atualiza o índice; recusa fora do esquema",
+        "teste": "node --test benchmark/"
+      },
+      {
+        "texto": "Gates verdes",
+        "teste": "node mentor.mjs task gates TASK-SPIKE-022"
+      },
+      {
+        "texto": "App normal: Espaço e 1 a 7 seguem iniciando globos; testes de atalhos e presets passam",
+        "teste": "cargo test --workspace"
+      }
+    ],
+    "pedido_original": "Fazer a TASK-SPIKE-022 (E11 Bevy A2): o modo --benchmark-engines do app Bevy. Medir e R, roteiro de câmeras de 70 s, até 7 globos com o globo k no caso de referência k e o digest conferido, registro no esquema gravado direto em arquivo local no mesmo formato e caminho do servir.mjs/registro.mjs, índice atualizado; draw calls, triângulos e memória de vídeo null com motivo; ponte nenhuma; GPU pelo diagnóstico de render do Bevy.",
+    "solucao_sugerida": "Gravar direto em arquivo local, sem servidor, no formato e caminho do servir.mjs e do registro.mjs",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Uma fonte única de validação e índice: o app escreve a rodada e chama a CLI do registro.mjs (a mesma do servidor)",
+        "pegaria_o_caso": "Sim: mesmo validador, mesmo caminho, mesmo índice, sem servidor",
+        "custo": "Precisa do Node na máquina, que o projeto já exige; sem Node a rodada fica guardada com o comando impresso"
+      },
+      {
+        "pratica": "Reimplementar caminho e índice em Rust, validando com o crate jsonschema",
+        "pegaria_o_caso": "Sim, mas com dois índices e dois validadores a manter iguais",
+        "custo": "Dependência nova e duplicação do gerarIndice"
+      }
+    ],
+    "saida_do_laboratorio": {
+      "tipo": "importavel",
+      "artefato": "rodadas do Bevy em benchmark/resultados/bevy/desktop/ no esquema comum",
+      "teste_de_contrato": "src/sorteio/benchmark.rs > registro_do_bevy_cumpre_o_esquema"
+    },
+    "problema_canonico": "benchmark de frame time com carga determinística (timedemo) e verificação por digest",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar",
+      "o_que_preocupa": "A GPU somada pelos passos de nível 1 do RenderDiagnosticsPlugin pode subestimar o total, e o plugin custa um pouco de GPU; com 7 globos na Alta a física pode passar dos 70 s",
+      "o_que_existe_pronto_80_porcento": "O RenderDiagnosticsPlugin e o FrameTimeDiagnosticsPlugin do Bevy (só a parte do render); o resto é o contrato do projeto"
+    },
+    "reguas_de_medicao": {
+      "piso": "o painel de desempenho [F] do Bevy, sem registro nem carga fixa",
+      "teto": "rodada repetível, com a mesma carga das outras engines, digest conferido e validada pelo mesmo esquema",
+      "padrao": "timedemo de jogos: roteiro fixo de câmera, série de quadros e 1% low"
+    },
+    "impacto": "modo sorteio do app (só no modo novo), registro.mjs (subcomando novo); esquema e Godot sem mudança",
+    "riscos": [
+      "GPU subestimada pela soma dos passos de nível 1; plugin de diagnóstico custa um pouco de GPU (escrito em extra)",
+      "com 7 globos na Alta a física pode atrasar e o sorteio terminar depois dos 70 s: o registro espera até 60 s",
+      "o teste dos 7 sorteios em debug custa dezenas de segundos na suíte"
+    ],
     "dependencias_novas": [],
-    "proporcionalidade": null
+    "proporcionalidade": "Pediram o modo de benchmark; proponho um módulo novo, um subcomando de ~20 linhas no registro.mjs e a ficha. É do tamanho do pedido porque o registro tem ~60 campos e reusa a validação e o índice que já existem em vez de duplicá-los.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": "A medida em tempo real, a GPU e o visual do roteiro só o mantenedor confere rodando o app",
+      "roteiro": "cargo run --release -- --benchmark-engines; Espaço mede 70 s; conferir o arquivo em benchmark/resultados/bevy/desktop/ e o índice; R descarta; 1/2/3, F1-F4, T, Q/E fora da rodada",
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": {
+      "o_que_esta_fatia_entrega": "O modo de benchmark do Bevy com o registro comum; destrava a medida do mantenedor e a TASK-SPIKE-023 (calibração por imagem)",
+      "a_direcao_se_mantem": true,
+      "porque": "Aplica a seção 14 do rascunho do E11 (14.3, fatia 2; 14.4: câmeras fixas e globo k = caso k)"
+    },
+    "decisoes_aplicaveis": [
+      "ADR-008 (núcleo independente e determinismo): digest e casos de referência do núcleo, sem tocar nele",
+      "ADR-011 (pose do globo só no desenho): a física de cada globo roda nas coordenadas do globo; o digest não depende da pose",
+      "ADR-009 (organização da documentação): ficha do modo em Modos/ da bola de sorteio",
+      "ADR-007 (build do Cargo na pasta do projeto): gates pelo comando declarado"
+    ],
+    "reuso": {
+      "existentes": [
+        "nucleo_bolas::referencia::{CASOS, digest}",
+        "MetricasPerf e relógio real do sorteio",
+        "ConfigGrafica::aplicar_preset e rotulo_preset",
+        "benchmark/registro.mjs (validar, caminhoDaRodada, gravar, gerarIndice)",
+        "benchmark/engines/godot/projeto/medida.gd como referência dos campos",
+        "bevy RenderDiagnosticsPlugin"
+      ],
+      "novos": [
+        "src/sorteio/benchmark.rs: o modo é grande demais para o mod.rs (3,5 mil linhas)",
+        "subcomando gravar do registro.mjs: o app grava sem servidor pela mesma função do servidor",
+        "ficha Benchmark de engines.md: modo com flag própria (skill ball-lifecycle-engineer)"
+      ]
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "planejamento individual da fatia",
+          "origem": ".mentor/skills"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "physics-test-validator",
+          "motivo": "digest dos casos de referência e estatística",
+          "origem": "docs-mentor/skills"
+        },
+        {
+          "nome": "port-oop-to-bevy-ecs",
+          "motivo": "recursos e sistemas do modo",
+          "origem": "docs-mentor/skills"
+        },
+        {
+          "nome": "ball-lifecycle-engineer",
+          "motivo": "ficha do modo com flag própria",
+          "origem": "docs-mentor/skills"
+        },
+        {
+          "nome": "observabilidade-logs",
+          "motivo": "registro da rodada",
+          "origem": ".mentor/skills"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "M",
+        "complexidade": "Moderada",
+        "dimensao_dominante": "acoplamento",
+        "perfil": "geral",
+        "effort": "medio"
+      },
+      "execucao": {
+        "tamanho": "G",
+        "complexidade": "Alta",
+        "dimensao_dominante": "acoplamento",
+        "perfil": "avancado",
+        "effort": "alto",
+        "justificativa": "app, esquema e registro.mjs ao mesmo tempo, mais o tempo real da medida, que os testes não pegam"
+      }
+    }
   },
-  "gates": {},
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check --workspace && cargo check -p nucleo_bolas --target wasm32-unknown-unknown",
+      "codigo_saida": 0,
+      "saida": "Checking determinismo v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/musing-brattain-fbb675/crates/determinismo)\n    Checking nucleo_nativo v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/musing-brattain-fbb675/benchmark/nucleo_nativo)\n    Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/musing-brattain-fbb675)\n... [19 linhas omitidas] ...\n   Compiling serde_derive v1.0.229\n    Checking nucleo_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/musing-brattain-fbb675/crates/nucleo_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 8.97s",
+      "executado_em": "14/12/26 23:10",
+      "commit_execucao": "4de10f92813742646dfb3ddfaae614363cc6d97b",
+      "arvore_hash": "bebf5005a3bbbdef74ba174ca170af1e5496d883",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-022-tipos-1797300628940.log",
+      "chave_cache": "6625437ef529a9426735d7687467451a3554183a689fa4447602aa846a17d406",
+      "digest_insumos": "bebf5005a3bbbdef74ba174ca170af1e5496d883",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy --workspace -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.24s",
+      "executado_em": "14/12/26 23:10",
+      "commit_execucao": "4de10f92813742646dfb3ddfaae614363cc6d97b",
+      "arvore_hash": "bebf5005a3bbbdef74ba174ca170af1e5496d883",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-022-lint-1797300630584.log",
+      "chave_cache": "b8386fcb667e7011ecc90b1429f96d737d697386eb66f3187acb1a170281fb98",
+      "digest_insumos": "bebf5005a3bbbdef74ba174ca170af1e5496d883",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test --workspace",
+      "codigo_saida": 0,
+      "saida": "running 117 tests\ntest ambiente::tests::fatores_cor_e_atrito_respeitam_limites_seguros ... ok\ntest ambiente::tests::modo_isa_preserva_padrao_exato_do_motor ... ok\n... [316 linhas omitidas] ...\n     Running unittests src/lib.rs (target/debug/deps/nucleo_bolas-501102145f75cb2f)\n     Running unittests src/lib.rs (target/debug/deps/nucleo_nativo-832296eb743280ec)\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-3c646b36448133b0)",
+      "executado_em": "14/12/26 23:12",
+      "commit_execucao": "4de10f92813742646dfb3ddfaae614363cc6d97b",
+      "arvore_hash": "bebf5005a3bbbdef74ba174ca170af1e5496d883",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-022-testes-1797300723071.log",
+      "chave_cache": "d5fe78ce28cbc63d3f9dd217e7d28ca20d6cf9bcc74d70c0c48364b5b4767cbb",
+      "digest_insumos": "bebf5005a3bbbdef74ba174ca170af1e5496d883",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build --workspace",
+      "codigo_saida": 0,
+      "saida": "Compiling determinismo v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/musing-brattain-fbb675/crates/determinismo)\n   Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/musing-brattain-fbb675)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 1m 28s",
+      "executado_em": "14/12/26 23:13",
+      "commit_execucao": "4de10f92813742646dfb3ddfaae614363cc6d97b",
+      "arvore_hash": "bebf5005a3bbbdef74ba174ca170af1e5496d883",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-022-build-1797300813061.log",
+      "chave_cache": "53b7ccc38b9cc75ff8237cee852c34912ef2bee49af5081c1733e6c20a9692da",
+      "digest_insumos": "bebf5005a3bbbdef74ba174ca170af1e5496d883",
+      "vermelho_dispensado": null
+    },
+    "determinismo": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "node ferramentas/determinismo/comparar_alvos.mjs",
+      "codigo_saida": 0,
+      "saida": "determinismo: digests no nativo...\ndeterminismo: compilando para wasm32-unknown-unknown...\ndeterminismo: 10 sorteios no wasm32, 6 por vez (cerca de 30 s cada)...\n... [11 linhas omitidas] ...\n9     Manaus      10       89991b8b6dcff6c6  89991b8b6dcff6c6  89991b8b6dcff6c6  ok\n\ndeterminismo: 10 casos iguais na referência, no nativo e no wasm32 [105 s]",
+      "executado_em": "14/12/26 23:15",
+      "commit_execucao": "4de10f92813742646dfb3ddfaae614363cc6d97b",
+      "arvore_hash": "bebf5005a3bbbdef74ba174ca170af1e5496d883",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-022-determinismo-1797300919842.log",
+      "chave_cache": "8fabf8382ae600ff67d74405a6a739fd032e74a7614402ae8851b419e3591e72",
+      "digest_insumos": "bebf5005a3bbbdef74ba174ca170af1e5496d883",
+      "vermelho_dispensado": null
+    }
+  },
   "achados": [],
-  "validacao": "nao_requer",
+  "validacao": "pendente",
   "validado_em": null,
   "validacao_motivo": null,
   "tarefas_geradas": [],

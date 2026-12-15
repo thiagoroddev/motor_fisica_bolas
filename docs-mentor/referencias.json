@@ -100,5 +100,13 @@
     "titulo": "Contrato do painel do benchmark de engines",
     "pergunta": "Que configurações gráficas cada engine tem no painel, com que nomes, e o que os presets Mínima, Média e Alta ligam?",
     "registrado_em": "14/12/26"
+  },
+  {
+    "id": "MAPA-MODO-BENCHMARK-ENGINES",
+    "onde": "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Modos/Benchmark de engines.md",
+    "sistema": null,
+    "titulo": "Modo benchmark de engines",
+    "pergunta": "Como medir o Bevy no benchmark de engines (--benchmark-engines), com quais teclas, e onde a rodada é gravada?",
+    "registrado_em": "14/12/26"
   }
 ]

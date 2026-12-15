@@ -16,6 +16,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 mod atalhos;
 mod audio_sorteio;
+mod benchmark;
 mod entropia;
 mod graficos_ui;
 mod localidade;
@@ -330,6 +331,9 @@ pub(super) struct InstanciaGlobo {
     /// globo (ADR-011).
     pub pose: Transform,
     pub concluido_registrado: bool,
+    /// Digest do estado (`referencia::digest`) no subpasso em que o sorteio terminou, como o
+    /// `referencia::rodar` o tira; os subpassos seguintes do mesmo tick não entram (TASK-SPIKE-022).
+    pub digest_no_fim: Option<u64>,
     /// Identifica esta montagem no registro do sorteio: cada globo montado recebe um número novo.
     montagem: u64,
     /// O que entrou na montagem; vai para o registro na largada.
@@ -371,6 +375,7 @@ impl InstanciaGlobo {
             angulos_anteriores,
             pose,
             concluido_registrado: false,
+            digest_no_fim: None,
             montagem,
             entradas,
             ticks: 0,
@@ -382,6 +387,9 @@ impl InstanciaGlobo {
     fn avancar_subpassos(&mut self, dt: f64, subpassos: u32) {
         for _ in 0..subpassos {
             self.globo.passo(dt);
+            if self.digest_no_fim.is_none() && self.globo.ciclo.as_ref().is_some_and(|c| c.concluido()) {
+                self.digest_no_fim = Some(crate::physics::referencia::digest(&self.globo));
+            }
         }
         self.ticks += 1;
     }
@@ -481,6 +489,11 @@ struct EstadoSorteio {
     gravador: registro::Gravador,
     /// Linhas para o terminal, escritas fora do passo fixo.
     avisos: Vec<String>,
+    /// Modo `--benchmark-engines` (TASK-SPIKE-022): o globo k roda o caso de referência k, sem cidade
+    /// sorteada, sem clima e sem o registro de sorteios.
+    pub(super) benchmark: bool,
+    /// Custo de cada tick do passo fixo (ms), só no benchmark; o modo o esvazia a cada quadro.
+    pub(super) custo_ticks_ms: Vec<f32>,
 }
 
 impl EstadoSorteio {
@@ -493,6 +506,16 @@ impl EstadoSorteio {
     ) -> Self {
         let mut estado = Self::sem_globos(semente_fixa_cli, localidade_atual, ambiente_atual, modo_fisica);
         estado.montar_globos(qtd_inicial.clamp(1, multi_globo::MAX_GLOBOS));
+        estado
+    }
+
+    /// Modo `--benchmark-engines`: o globo k é montado com o caso de referência k, sem clima nem registro.
+    fn para_benchmark(qtd: usize, localidade_atual: localidade::Localidade) -> Self {
+        let mut estado =
+            Self::sem_globos(None, localidade_atual, AmbienteLocal::default(), ModoFisicaAmbiental::PadraoIsa);
+        estado.benchmark = true;
+        estado.mostrar_perf = true;
+        estado.montar_globos(qtd.clamp(1, multi_globo::MAX_GLOBOS));
         estado
     }
 
@@ -549,6 +572,8 @@ impl EstadoSorteio {
             reproducao: None,
             gravador: registro::Gravador::default(),
             avisos: Vec::new(),
+            benchmark: false,
+            custo_ticks_ms: Vec::new(),
         }
     }
 
@@ -579,8 +604,21 @@ impl EstadoSorteio {
     /// Monta o globo `idx` com as entradas em uso: semente nova (ou a gravada, no modo
     /// Reproduzir), clima, modo de física e regra da largada.
     fn montar_instancia(&mut self, idx: usize, pose: Transform) -> InstanciaGlobo {
-        let semente = self.alocar_semente(idx as u32);
         self.montagens += 1;
+        if self.benchmark {
+            // O caso de referência k (`referencia::CASOS`): mesma semente, ambiente e modo do núcleo, e
+            // a largada congelada, para o Espaço dar o mesmo sorteio da largada automática do `rodar`.
+            let caso = &crate::physics::referencia::CASOS[idx];
+            let entradas = EntradasDaMontagem {
+                semente: caso.semente,
+                semente_auditoria: format!("referencia:{}", idx + 1),
+                ambiente: caso.ambiente.unwrap_or_default(),
+                modo_fisica: caso.modo,
+                congelar_carga: true,
+            };
+            return InstanciaGlobo::nova(entradas, pose, self.montagens);
+        }
+        let semente = self.alocar_semente(idx as u32);
         let entradas = EntradasDaMontagem {
             semente,
             semente_auditoria: self.ultimo_hash_curto.clone(),
@@ -800,6 +838,9 @@ impl EstadoSorteio {
         }
         let cpu_ms = inicio.elapsed().as_secs_f32() * 1e3;
         self.perf.registrar_passo_fixo(cpu_ms);
+        if self.benchmark {
+            self.custo_ticks_ms.push(cpu_ms);
+        }
         self.registrar_largadas_e_fins(&em_carga, dt, subpassos);
     }
 
@@ -809,7 +850,7 @@ impl EstadoSorteio {
         use crate::physics::sorteio::EstadoSorteio as Fase;
         for (idx, &estava_em_carga) in em_carga.iter().enumerate() {
             let inst = &self.globos[idx];
-            if estava_em_carga && inst.globo.estado() != Some(Fase::Loading) && self.reproducao.is_none() {
+            if estava_em_carga && inst.globo.estado() != Some(Fase::Loading) && self.grava_sorteios() {
                 let comuns = registro::EntradasComuns {
                     passo: registro::Passo { subpasso_s: registro::F64Exato(dt), subpassos_por_tick: subpassos },
                     congelar_carga_ate_o_inicio: inst.entradas.congelar_carga,
@@ -830,6 +871,9 @@ impl EstadoSorteio {
         }
         for (idx, montagem, numeros) in concluidos {
             self.auditoria.registrar_jogo_concluido(numeros.clone());
+            if self.benchmark {
+                continue;
+            }
             match &mut self.reproducao {
                 Some(r) => {
                     let conferencia = registro::conferir(r.registro.globos[idx].resultado.as_deref(), &numeros);
@@ -839,9 +883,24 @@ impl EstadoSorteio {
                 None => self.gravador.terminou(montagem, numeros),
             }
         }
-        if self.reproducao.is_none() {
+        if self.grava_sorteios() {
             let vivas: Vec<u64> = self.globos.iter().map(|g| g.montagem).collect();
             self.gravador.podar(&vivas);
+        }
+    }
+
+    /// O registro de sorteios (`telemetry/sorteios/`) só grava fora da reprodução e do benchmark.
+    fn grava_sorteios(&self) -> bool {
+        self.reproducao.is_none() && !self.benchmark
+    }
+
+    /// Solta todos os globos agora, sem esperar o clima: a largada do benchmark, no tick seguinte.
+    pub(super) fn soltar_todos_agora(&mut self) {
+        self.inicio_pendente.clear();
+        for inst in &mut self.globos {
+            if let Some(ciclo) = inst.globo.ciclo.as_mut() {
+                ciclo.iniciar();
+            }
         }
     }
 
@@ -1322,7 +1381,10 @@ fn capturar_e_sair(
 
 /// Abre a janela do modo. Não retorna enquanto a janela estiver aberta.
 pub fn run() {
+    benchmark::marcar_inicio_do_processo();
     let args: Vec<String> = std::env::args().collect();
+    // `--benchmark-engines` (TASK-SPIKE-022): o mesmo app, com a carga fixa do benchmark de engines.
+    let modo_benchmark = args.iter().any(|a| a == "--benchmark-engines");
     let captura = args.iter().position(|a| a == "--captura").and_then(|i| {
         let caminho = args.get(i + 1)?.clone();
         let segundos = args.get(i + 2).and_then(|s| s.parse::<f32>().ok()).unwrap_or(2.5);
@@ -1341,7 +1403,8 @@ pub fn run() {
     let iniciar_auto = args.iter().any(|a| a == "--iniciar");
     let mostrar_colisores = args.iter().any(|a| a == "--colisores");
     let sem_hud = args.iter().any(|a| a == "--sem-hud" || a == "--sem-ui");
-    let sem_audio = args.iter().any(|a| a == "--sem-audio");
+    // Som desligado no benchmark, como na Godot (`carga.som` = false); a tecla M ainda o liga.
+    let sem_audio = modo_benchmark || args.iter().any(|a| a == "--sem-audio");
     let sem_painel = args.iter().any(|a| a == "--sem-painel");
     let sem_vsync = args.iter().any(|a| a == "--sem-vsync");
     let mostrar_info = args.iter().any(|a| a == "--info");
@@ -1377,6 +1440,10 @@ pub fn run() {
             Some(p) => config_grafica.aplicar_preset(p),
             None => eprintln!("--preset {valor}: use minima, media ou alta"),
         }
+    }
+    // O benchmark sempre parte de um preset: o do `--preset`, ou o do desktop no contrato (`preset_inicial`).
+    if modo_benchmark && config_grafica.preset_origem.is_none() {
+        config_grafica.aplicar_preset(graficos_ui::PresetGrafico::Alta);
     }
     if let Some(i) = args.iter().position(|a| a == "--led")
         && let Some(valor) = args.get(i + 1)
@@ -1421,7 +1488,15 @@ pub fn run() {
         .iter()
         .position(|a| a == "--semente")
         .and_then(|i| args.get(i + 1)?.parse::<u64>().ok());
+    if modo_benchmark && (reproduzir.is_some() || semente_fixa_cli.is_some() || iniciar_auto) {
+        eprintln!("--benchmark-engines: --reproduzir, --semente e --iniciar não valem aqui; o globo k roda o sorteio de referência k");
+    }
     let (localidade_inicial, mut estado_inicial) = match reproduzir {
+        _ if modo_benchmark => {
+            let localidade = benchmark::localidade_de_referencia();
+            let estado = EstadoSorteio::para_benchmark(qtd_globos, localidade.localidade.clone());
+            (localidade, estado)
+        }
         Some(arquivo) => abrir_reproducao(arquivo, semente_fixa_cli.is_some() || args.iter().any(|a| a == "--globos")),
         None => {
             let localidade = localidade::EstadoLocalidadeSorteio::iniciar_com_cidade_br_aleatoria();
@@ -1440,7 +1515,7 @@ pub fn run() {
     estado_inicial.mostrar_colisores = mostrar_colisores;
     estado_inicial.ocultar_toda_ui = sem_hud;
     estado_inicial.mostrar_info = mostrar_info;
-    if iniciar_auto {
+    if iniciar_auto && !modo_benchmark {
         largada_automatica(&mut estado_inicial, &localidade_inicial);
     }
     let mut app = App::new();
@@ -1559,8 +1634,11 @@ pub fn run() {
                     .after(placar_tv::atualizar_barra_placar_tv)
                     .after(multi_globo::atualizar_barra_e_cards_multi_globo),
             ),
-        )
-        .run();
+        );
+    if modo_benchmark {
+        benchmark::instalar(&mut app);
+    }
+    app.run();
 }
 
 /// Lê o registro do `--reproduzir` e monta localidade e sorteio com ele. Registro ilegível ou de
@@ -2123,18 +2201,8 @@ fn alternar_camera_lenta(estado: &mut EstadoSorteio, tempo_virtual: &mut Time<Vi
     tempo_virtual.set_relative_speed_f64(estado.escala_tempo);
 }
 
-#[allow(clippy::too_many_arguments)]
-fn teclas(
-    keys: Res<ButtonInput<KeyCode>>,
-    mut estado: ResMut<EstadoSorteio>,
-    mut localidade_estado: ResMut<localidade::EstadoLocalidadeSorteio>,
-    mut placar: ResMut<placar_tv::EstadoPlacarTv>,
-    mut audio: ResMut<audio_sorteio::EstadoAudioSorteio>,
-    mut graficos: ResMut<graficos_ui::ConfigGrafica>,
-    mut tempo_virtual: ResMut<Time<Virtual>>,
-    mut painel_local: ResMut<painel_local::PainelLocal>,
-    mut painel_atalhos: ResMut<atalhos::PainelAtalhos>,
-) {
+/// Teclas que iniciam, pausam e reiniciam o sorteio: só no app normal.
+fn teclas_do_sorteio(keys: &ButtonInput<KeyCode>, estado: &mut EstadoSorteio, tempo_virtual: &mut Time<Virtual>) {
     if keys.just_pressed(KeyCode::Space) {
         estado.iniciar_todos_globos();
     }
@@ -2165,7 +2233,30 @@ fn teclas(
         estado.pausado = !estado.pausado;
     }
     if keys.just_pressed(KeyCode::KeyC) {
-        alternar_camera_lenta(&mut estado, &mut tempo_virtual);
+        alternar_camera_lenta(estado, tempo_virtual);
+    }
+    if keys.just_pressed(KeyCode::KeyR) {
+        estado.reiniciar_todos_globos();
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn teclas(
+    keys: Res<ButtonInput<KeyCode>>,
+    mut estado: ResMut<EstadoSorteio>,
+    mut localidade_estado: ResMut<localidade::EstadoLocalidadeSorteio>,
+    mut placar: ResMut<placar_tv::EstadoPlacarTv>,
+    mut audio: ResMut<audio_sorteio::EstadoAudioSorteio>,
+    mut graficos: ResMut<graficos_ui::ConfigGrafica>,
+    mut tempo_virtual: ResMut<Time<Virtual>>,
+    mut painel_local: ResMut<painel_local::PainelLocal>,
+    mut painel_atalhos: ResMut<atalhos::PainelAtalhos>,
+    benchmark: Option<Res<benchmark::Benchmark>>,
+) {
+    // No benchmark, Espaço, R, 1 a 3 e Q/E são as ações do contrato (`benchmark::teclas_benchmark`);
+    // 4 a 7, P, C e L ficam desligadas para a carga ser a mesma de rodada a rodada.
+    if !estado.benchmark {
+        teclas_do_sorteio(&keys, &mut estado, &mut tempo_virtual);
     }
     if keys.just_pressed(KeyCode::KeyB) {
         placar.visivel = !placar.visivel;
@@ -2176,7 +2267,8 @@ fn teclas(
     if keys.just_pressed(KeyCode::KeyG) {
         graficos.painel_visivel = !graficos.painel_visivel;
     }
-    if keys.just_pressed(KeyCode::KeyT) {
+    // O tema muda a carga: durante a medida do benchmark, não.
+    if keys.just_pressed(KeyCode::KeyT) && !benchmark.is_some_and(|b| b.medindo()) {
         graficos.alternar_tema();
     }
     if keys.just_pressed(KeyCode::KeyM) {
@@ -2202,11 +2294,8 @@ fn teclas(
     if keys.just_pressed(KeyCode::F8) {
         estado.mostrar_colisores = !estado.mostrar_colisores;
     }
-    if keys.just_pressed(KeyCode::KeyR) {
-        estado.reiniciar_todos_globos();
-    }
-    // No modo Reproduzir, a cidade é a do registro: o painel de local não abre.
-    if keys.just_pressed(KeyCode::KeyL) && estado.reproducao.is_none() {
+    // No modo Reproduzir e no benchmark, a cidade é fixa: o painel de local não abre.
+    if keys.just_pressed(KeyCode::KeyL) && estado.reproducao.is_none() && !estado.benchmark {
         if keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]) {
             if estado.sorteio_em_andamento() {
                 let atual = localidade_estado.localidade.cidade.clone();
@@ -2426,6 +2515,27 @@ fn desenhar_bolas(
     }
 }
 
+/// As quatro câmeras fixas (F1 a F4): Vista 3/4, Catraca, Frontal e Palco. O roteiro do benchmark usa
+/// as mesmas (`benchmark::VISTAS`).
+fn aplicar_vista(orbita: &mut OrbitaGlobo, vista: usize, estado: &EstadoSorteio) {
+    let (alvo, yaw, pitch, distancia) = match vista {
+        0 => (Vec3::new(0.0, 0.98, 0.05), -0.35, 0.10, 2.15),
+        1 => (Vec3::new(0.0, 0.80, 0.14), 1.40, 0.06, 0.72),
+        2 => (Vec3::new(0.0, 1.05, 0.05), 0.0, 0.04, 2.10),
+        _ if estado.arranjo.usa_caminho(estado.globos.len()) => {
+            orbita.caminho = Some(estado.arranjo.camera_fase_inicial_rad);
+            return;
+        }
+        _ if estado.globos.len() > 1 => multi_globo::enquadramento_camera_para_globos(estado.globos.len()),
+        _ => (Vec3::new(0.0, 1.12, -0.30), -0.26, 0.10, 3.85),
+    };
+    orbita.caminho = None;
+    orbita.alvo = alvo;
+    orbita.yaw = yaw;
+    orbita.pitch = pitch;
+    orbita.distancia = distancia;
+}
+
 #[allow(clippy::too_many_arguments)]
 fn orbitar_camera(
     // Relógio real: a câmera não desacelera junto com a câmera lenta da física.
@@ -2438,53 +2548,27 @@ fn orbitar_camera(
     graficos: Res<graficos_ui::ConfigGrafica>,
     mut cameras: Query<(&mut OrbitaGlobo, &mut Transform)>,
     painel_local: Res<painel_local::PainelLocal>,
+    benchmark: Option<Res<benchmark::Benchmark>>,
 ) {
     let Ok((mut orbita, mut transform)) = cameras.single_mut() else {
         return;
     };
     let dt = time.delta_secs();
 
+    // Durante a rodada do benchmark, a câmera é a do roteiro: nada do operador a move.
+    let travada = benchmark.is_some_and(|b| b.medindo());
     // Presets de foco de câmera (`F1..F4` exclusivos — `[F]` alterna o cartão de FPS)
-    if keys.any_just_pressed([KeyCode::F1, KeyCode::F2, KeyCode::F3]) {
-        orbita.caminho = None;
-    }
-    if keys.just_pressed(KeyCode::F1) {
-        orbita.alvo = Vec3::new(0.0, 0.98, 0.05);
-        orbita.yaw = -0.35;
-        orbita.pitch = 0.10;
-        orbita.distancia = 2.15;
-    }
-    if keys.just_pressed(KeyCode::F2) {
-        orbita.alvo = Vec3::new(0.0, 0.80, 0.14);
-        orbita.yaw = 1.40;
-        orbita.pitch = 0.06;
-        orbita.distancia = 0.72;
-    }
-    if keys.just_pressed(KeyCode::F3) {
-        orbita.alvo = Vec3::new(0.0, 1.05, 0.05);
-        orbita.yaw = 0.0;
-        orbita.pitch = 0.04;
-        orbita.distancia = 2.10;
-    }
-    let n_globos = estado.globos.len();
-    if keys.just_pressed(KeyCode::F4) && estado.arranjo.usa_caminho(n_globos) {
-        orbita.caminho = Some(estado.arranjo.camera_fase_inicial_rad);
-    } else if keys.just_pressed(KeyCode::F4) {
-        let (alvo, yaw, pitch, dist) = if estado.globos.len() > 1 {
-            multi_globo::enquadramento_camera_para_globos(estado.globos.len())
-        } else {
-            (Vec3::new(0.0, 1.12, -0.30), -0.26, 0.10, 3.85)
-        };
-        orbita.alvo = alvo;
-        orbita.yaw = yaw;
-        orbita.pitch = pitch;
-        orbita.distancia = dist;
+    for (vista, tecla) in [KeyCode::F1, KeyCode::F2, KeyCode::F3, KeyCode::F4].into_iter().enumerate() {
+        if !travada && keys.just_pressed(tecla) {
+            aplicar_vista(&mut orbita, vista, &estado);
+        }
     }
 
     // Mexer na câmera tira a câmera do caminho do arranjo.
-    let mexeu = (mouse.any_pressed([MouseButton::Right, MouseButton::Middle]) && movimento.delta != Vec2::ZERO)
-        || keys.any_pressed([KeyCode::KeyA, KeyCode::KeyD, KeyCode::ArrowLeft, KeyCode::ArrowRight, KeyCode::ArrowUp, KeyCode::ArrowDown])
-        || (roda.delta.y != 0.0 && !graficos.mouse_sobre_painel && !painel_local.mouse_sobre);
+    let mexeu = !travada
+        && ((mouse.any_pressed([MouseButton::Right, MouseButton::Middle]) && movimento.delta != Vec2::ZERO)
+            || keys.any_pressed([KeyCode::KeyA, KeyCode::KeyD, KeyCode::ArrowLeft, KeyCode::ArrowRight, KeyCode::ArrowUp, KeyCode::ArrowDown])
+            || (roda.delta.y != 0.0 && !graficos.mouse_sobre_painel && !painel_local.mouse_sobre));
     if mexeu {
         orbita.caminho = None;
     }
@@ -2499,42 +2583,44 @@ fn orbitar_camera(
         orbita.distancia = distancia;
     }
 
-    // Órbita com botão direito do mouse ou teclas A/D
-    if mouse.pressed(MouseButton::Right) {
-        orbita.yaw -= movimento.delta.x * 0.005;
-        orbita.pitch = (orbita.pitch + movimento.delta.y * 0.004).clamp(-0.6, 1.3);
-    }
-    if keys.pressed(KeyCode::KeyA) {
-        orbita.yaw -= 1.2 * dt;
-    }
-    if keys.pressed(KeyCode::KeyD) {
-        orbita.yaw += 1.2 * dt;
-    }
+    if !travada {
+        // Órbita com botão direito do mouse ou teclas A/D
+        if mouse.pressed(MouseButton::Right) {
+            orbita.yaw -= movimento.delta.x * 0.005;
+            orbita.pitch = (orbita.pitch + movimento.delta.y * 0.004).clamp(-0.6, 1.3);
+        }
+        if keys.pressed(KeyCode::KeyA) {
+            orbita.yaw -= 1.2 * dt;
+        }
+        if keys.pressed(KeyCode::KeyD) {
+            orbita.yaw += 1.2 * dt;
+        }
 
-    // Pan / deslocamento suave do centro de visão:
-    // Botão do meio do mouse (arrastar para deslocar)
-    if mouse.pressed(MouseButton::Middle) {
-        let fator_pan = 0.0015 * orbita.distancia;
-        orbita.alvo.x -= movimento.delta.x * fator_pan;
-        orbita.alvo.y += movimento.delta.y * fator_pan;
-    }
-    // Setas do teclado
-    let vel_pan = 0.8 * dt * (orbita.distancia / 2.0).max(0.4);
-    if keys.pressed(KeyCode::ArrowLeft) {
-        orbita.alvo.x -= vel_pan;
-    }
-    if keys.pressed(KeyCode::ArrowRight) {
-        orbita.alvo.x += vel_pan;
-    }
-    if keys.pressed(KeyCode::ArrowUp) {
-        orbita.alvo.y += vel_pan;
-    }
-    if keys.pressed(KeyCode::ArrowDown) {
-        orbita.alvo.y -= vel_pan;
-    }
+        // Pan / deslocamento suave do centro de visão:
+        // Botão do meio do mouse (arrastar para deslocar)
+        if mouse.pressed(MouseButton::Middle) {
+            let fator_pan = 0.0015 * orbita.distancia;
+            orbita.alvo.x -= movimento.delta.x * fator_pan;
+            orbita.alvo.y += movimento.delta.y * fator_pan;
+        }
+        // Setas do teclado
+        let vel_pan = 0.8 * dt * (orbita.distancia / 2.0).max(0.4);
+        if keys.pressed(KeyCode::ArrowLeft) {
+            orbita.alvo.x -= vel_pan;
+        }
+        if keys.pressed(KeyCode::ArrowRight) {
+            orbita.alvo.x += vel_pan;
+        }
+        if keys.pressed(KeyCode::ArrowUp) {
+            orbita.alvo.y += vel_pan;
+        }
+        if keys.pressed(KeyCode::ArrowDown) {
+            orbita.alvo.y -= vel_pan;
+        }
 
-    if roda.delta.y != 0.0 && !graficos.mouse_sobre_painel && !painel_local.mouse_sobre {
-        orbita.distancia = (orbita.distancia * (1.0 - 0.1 * roda.delta.y)).clamp(0.40, 5.65);
+        if roda.delta.y != 0.0 && !graficos.mouse_sobre_painel && !painel_local.mouse_sobre {
+            orbita.distancia = (orbita.distancia * (1.0 - 0.1 * roda.delta.y)).clamp(0.40, 5.65);
+        }
     }
     let direcao = Vec3::new(
         orbita.yaw.sin() * orbita.pitch.cos(),
@@ -2799,7 +2885,7 @@ fn atualizar_localidade_e_pilula_topo(
             clicou = true;
         }
     }
-    if clicou && estado.reproducao.is_none() {
+    if clicou && estado.reproducao.is_none() && !estado.benchmark {
         painel_local.abrir();
         painel_atalhos.visivel = false;
     }

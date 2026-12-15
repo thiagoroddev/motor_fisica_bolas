@@ -1095,9 +1095,10 @@
     "roteiro_s": 70,
     "troca_de_camera_s": 10,
     "semente": 1,
+    "semente_por_globo": "com mais de um globo, o globo k roda o caso de referência k de crates/nucleo_bolas/src/referencia.rs (semente k) e confere o digest dele (TASK-SPIKE-022)",
     "rpm": "padrão (nn_iniciar com rpm 0)",
     "janela_fps_s": 1,
-    "envio": "POST /medida no benchmark/servidor/servir.mjs; sem rede, grava em arquivo local"
+    "envio": "POST /medida no benchmark/servidor/servir.mjs; sem rede, grava em arquivo local (o Bevy grava direto pelo node benchmark/registro.mjs gravar)"
   },
   "globos": {
     "min": 1,

@@ -888,7 +888,8 @@ pub(super) fn interagir_ui_multi_globo(
     mut q_botoes: Query<(&Hovered, &AcaoMultiGlobo, &mut BackgroundColor), Without<BotaoDisparoGlobo>>,
     q_disparos: Query<(&Hovered, &AcaoMultiGlobo), With<BotaoDisparoGlobo>>,
 ) {
-    if estado.ocultar_toda_ui {
+    // No benchmark, iniciar e somar globos são as ações do cartão do benchmark (TASK-SPIKE-022).
+    if estado.ocultar_toda_ui || estado.benchmark {
         return;
     }
     let clicou = mouse.just_pressed(MouseButton::Left);

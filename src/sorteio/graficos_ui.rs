@@ -40,6 +40,7 @@ use bevy::{
     ui::ScrollPosition,
     window::{PresentMode, PrimaryWindow},
 };
+use serde_json::{Value, json};
 
 /// Tema visual do estúdio (alternável em tempo real sem recarregar a cena).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -2286,6 +2287,95 @@ pub(super) fn executar_stress_graficos(
     }
 }
 
+/// Contrato do painel do benchmark (`benchmark/contrato/painel.json`), embutido no binário: o modo
+/// `--benchmark-engines` grava a versão e os valores com os ids dele, e os testes conferem os presets.
+pub(super) const CONTRATO_PAINEL: &str = include_str!("../../benchmark/contrato/painel.json");
+
+impl ConfigGrafica {
+    /// O valor de uma configuração do contrato no Bevy, com os ids do contrato. `None`: o app não tem.
+    pub fn valor_do_contrato(&self, id: &str) -> Option<Value> {
+        let liga = |b: bool| Some(json!(b));
+        let num = |x: f32| Some(json!(x));
+        let cor = |c: CorLed| match c {
+            CorLed::Ciano => "ciano",
+            CorLed::Ouro => "ouro",
+            CorLed::Magenta => "magenta",
+            CorLed::Esmeralda => "esmeralda",
+            CorLed::AzulRoyal => "azul_royal",
+            CorLed::Vermelho => "vermelho",
+            CorLed::Branco => "branco",
+        };
+        Some(match id {
+            "estudio" => return liga(self.estudio),
+            "vsync" => return liga(self.vsync),
+            "tema" => json!(if self.tema == TemaEstudio::Escuro { "escuro" } else { "claro" }),
+            "tvs_mesa" => return liga(self.cameras_tv),
+            "camera_mesa" => return liga(self.camera_mesa),
+            "luz_area" => return liga(self.rect_lights),
+            "area_forca" => return num(self.area_forca),
+            "holofotes_forca" => return num(self.holofotes_forca),
+            "feixes_volumetricos" => return liga(self.volumetric_fog),
+            "sombras" => return liga(self.sombras),
+            "filtro_sombras" => json!(match self.filtro_sombra {
+                ModoFiltroSombra::Gaussian => "gaussian",
+                ModoFiltroSombra::Temporal => "temporal",
+                ModoFiltroSombra::Hardware2x2 => "hard_2x2",
+            }),
+            "sombras_contato" => return liga(self.contact_shadows),
+            "neon" => return liga(self.neon_globo),
+            "neon_forca" => return num(self.neon_forca),
+            "cor_led_principal" => json!(cor(self.cor_led_primaria)),
+            "cor_led_secundaria" => json!(cor(self.cor_led_secundaria)),
+            "ibl" => return liga(self.ibl),
+            "ibl_forca" => return num(self.ibl_forca),
+            "rugosidade_piso" => return num(self.rugosidade_piso),
+            "ssr" => return liga(self.ssr),
+            "ssao" => return liga(self.ssao),
+            "aa" => json!(match self.aa {
+                ModoAA::Off => "off",
+                ModoAA::Msaa4 => "msaa",
+                ModoAA::Fxaa => "fxaa",
+                ModoAA::Smaa => "smaa",
+                ModoAA::Taa => "taa",
+            }),
+            "nitidez_cas" => return liga(self.cas),
+            "tonemapping" => json!(match self.tonemapping {
+                ModoTonemapping::None => "nenhum",
+                ModoTonemapping::AcesFitted => "aces",
+                ModoTonemapping::AgX => "agx",
+                ModoTonemapping::TonyMcMapface => "tony_mcmapface",
+                ModoTonemapping::BlenderFilmic => "blender_filmic",
+            }),
+            "bloom" => return liga(self.bloom),
+            "bloom_forca" => return num(self.bloom_forca),
+            "dof" => return liga(self.dof),
+            "motion_blur" => return liga(self.motion_blur),
+            "vinheta" => return liga(self.vignette),
+            "aberracao" => return liga(self.chromatic_aberration),
+            "deband" => return liga(self.deband_dither),
+            "exposicao" => return num(self.exposicao),
+            "saturacao" => return num(self.saturacao),
+            "contraste" => return num(self.contraste),
+            _ => return None,
+        })
+    }
+
+
+    /// Todas as configurações que o contrato diz que o Bevy tem (`tem.bevy`), com o valor atual (id → valor).
+    pub fn valores_do_contrato(&self, contrato: &Value) -> serde_json::Map<String, Value> {
+        contrato["configuracoes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|c| c["tem"]["bevy"] == json!(true))
+            .filter_map(|c| {
+                let id = c["id"].as_str()?;
+                Some((id.to_string(), self.valor_do_contrato(id)?))
+            })
+            .collect()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2457,78 +2547,8 @@ mod tests {
 
     // --- Contrato do painel do benchmark (benchmark/contrato/painel.json, v3) ---------------------
 
-    use serde_json::{Value, json};
-
     fn contrato() -> Value {
-        serde_json::from_str(include_str!("../../benchmark/contrato/painel.json")).expect("painel.json")
-    }
-
-    /// O valor de uma configuração do contrato no Bevy, com os ids do contrato. `None`: o app não tem.
-    fn valor_do_bevy(cfg: &ConfigGrafica, id: &str) -> Option<Value> {
-        let liga = |b: bool| Some(json!(b));
-        let num = |x: f32| Some(json!(x));
-        let cor = |c: CorLed| match c {
-            CorLed::Ciano => "ciano",
-            CorLed::Ouro => "ouro",
-            CorLed::Magenta => "magenta",
-            CorLed::Esmeralda => "esmeralda",
-            CorLed::AzulRoyal => "azul_royal",
-            CorLed::Vermelho => "vermelho",
-            CorLed::Branco => "branco",
-        };
-        Some(match id {
-            "estudio" => return liga(cfg.estudio),
-            "vsync" => return liga(cfg.vsync),
-            "tema" => json!(if cfg.tema == TemaEstudio::Escuro { "escuro" } else { "claro" }),
-            "tvs_mesa" => return liga(cfg.cameras_tv),
-            "camera_mesa" => return liga(cfg.camera_mesa),
-            "luz_area" => return liga(cfg.rect_lights),
-            "area_forca" => return num(cfg.area_forca),
-            "holofotes_forca" => return num(cfg.holofotes_forca),
-            "feixes_volumetricos" => return liga(cfg.volumetric_fog),
-            "sombras" => return liga(cfg.sombras),
-            "filtro_sombras" => json!(match cfg.filtro_sombra {
-                ModoFiltroSombra::Gaussian => "gaussian",
-                ModoFiltroSombra::Temporal => "temporal",
-                ModoFiltroSombra::Hardware2x2 => "hard_2x2",
-            }),
-            "sombras_contato" => return liga(cfg.contact_shadows),
-            "neon" => return liga(cfg.neon_globo),
-            "neon_forca" => return num(cfg.neon_forca),
-            "cor_led_principal" => json!(cor(cfg.cor_led_primaria)),
-            "cor_led_secundaria" => json!(cor(cfg.cor_led_secundaria)),
-            "ibl" => return liga(cfg.ibl),
-            "ibl_forca" => return num(cfg.ibl_forca),
-            "rugosidade_piso" => return num(cfg.rugosidade_piso),
-            "ssr" => return liga(cfg.ssr),
-            "ssao" => return liga(cfg.ssao),
-            "aa" => json!(match cfg.aa {
-                ModoAA::Off => "off",
-                ModoAA::Msaa4 => "msaa",
-                ModoAA::Fxaa => "fxaa",
-                ModoAA::Smaa => "smaa",
-                ModoAA::Taa => "taa",
-            }),
-            "nitidez_cas" => return liga(cfg.cas),
-            "tonemapping" => json!(match cfg.tonemapping {
-                ModoTonemapping::None => "nenhum",
-                ModoTonemapping::AcesFitted => "aces",
-                ModoTonemapping::AgX => "agx",
-                ModoTonemapping::TonyMcMapface => "tony_mcmapface",
-                ModoTonemapping::BlenderFilmic => "blender_filmic",
-            }),
-            "bloom" => return liga(cfg.bloom),
-            "bloom_forca" => return num(cfg.bloom_forca),
-            "dof" => return liga(cfg.dof),
-            "motion_blur" => return liga(cfg.motion_blur),
-            "vinheta" => return liga(cfg.vignette),
-            "aberracao" => return liga(cfg.chromatic_aberration),
-            "deband" => return liga(cfg.deband_dither),
-            "exposicao" => return num(cfg.exposicao),
-            "saturacao" => return num(cfg.saturacao),
-            "contraste" => return num(cfg.contraste),
-            _ => return None,
-        })
+        serde_json::from_str(CONTRATO_PAINEL).expect("painel.json")
     }
 
     /// O que o preset pede ao Bevy, com "padrao" e "melhor" resolvidos pelo contrato.
@@ -2576,7 +2596,7 @@ mod tests {
                 }
                 let id = c["id"].as_str().unwrap();
                 let pedido = &preset["valores"][id];
-                let tem = valor_do_bevy(&cfg, id).unwrap_or_else(|| panic!("o contrato diz que o Bevy tem {id}"));
+                let tem = cfg.valor_do_contrato(id).unwrap_or_else(|| panic!("o contrato diz que o Bevy tem {id}"));
                 let quer = esperado(&painel, c, pedido, tema);
                 assert!(iguais(&tem, &quer), "{id_preset}: {id} = {tem}, o contrato pede {quer}");
                 conferidas += 1;

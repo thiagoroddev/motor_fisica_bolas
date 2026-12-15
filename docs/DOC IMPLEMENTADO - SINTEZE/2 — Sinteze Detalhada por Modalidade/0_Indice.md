@@ -31,4 +31,4 @@ pasta. Os comandos de todos os modos estão na tabela "Modos e comandos" do `REA
 | :--- | :--- |
 | Todas as bolas | [Sala de bolas](<Modos/Sala de bolas.md>) |
 | 1 - Futebol de campo | [Cobrança de falta com chuteira](<1- Bola de Futebol de Campo/Modos/Cobranca de falta com chuteira.md>) · [Desafio da falta](<1- Bola de Futebol de Campo/Modos/Desafio da falta.md>) · [Bancada do carrinho RC](<1- Bola de Futebol de Campo/Modos/Bancada do carrinho RC.md>) · [Laboratório biomecânico](<1- Bola de Futebol de Campo/Modos/Laboratorio biomecanico.md>) |
-| 10 - Bola de sorteio | [Globo de sorteio](<10 - Bola de Sorteio/Modos/Globo de sorteio.md>) |
+| 10 - Bola de sorteio | [Globo de sorteio](<10 - Bola de Sorteio/Modos/Globo de sorteio.md>) · [Benchmark de engines](<10 - Bola de Sorteio/Modos/Benchmark de engines.md>) |

@@ -54,6 +54,7 @@ modo tem uma ficha com como rodar, teclas, código e regras (ADR-009).
 | Bancada do carrinho RC | `cargo run -- --carrinho` | futebol de campo | [Carrinho RC](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/1- Bola de Futebol de Campo/Modos/Bancada do carrinho RC.md>) |
 | Laboratório biomecânico | `cargo run -- --biomecanica` | futebol de campo | [Laboratório biomecânico](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/1- Bola de Futebol de Campo/Modos/Laboratorio biomecanico.md>) |
 | Globo de sorteio | `cargo run --release -- --sorteio` | bola de sorteio | [Globo de sorteio](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Modos/Globo de sorteio.md>) |
+| Benchmark de engines (E11) | `cargo run --release -- --benchmark-engines` | bola de sorteio | [Benchmark de engines](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Modos/Benchmark de engines.md>) |
 
 Comandos sem janela:
 

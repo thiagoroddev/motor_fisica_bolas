@@ -22,3 +22,4 @@
 | Como a documentacao esta organizada em pastas e onde mora cada tipo de documento? | [`README.md`](<../README.md>) | `MAPA-ESTRUTURA-DOCS` |
 | O que as medidas de engines e linguagens já mostraram (desempenho de cada linguagem, determinismo entre processadores)? | [`benchmark/OBSERVACOES.md`](<../benchmark/OBSERVACOES.md>) | `MAPA-BENCHMARK-OBSERVACOES` |
 | Que configurações gráficas cada engine tem no painel, com que nomes, e o que os presets Mínima, Média e Alta ligam? | [`benchmark/contrato/painel.json`](<../benchmark/contrato/painel.json>) | `MAPA-BENCHMARK-PAINEL` |
+| Como medir o Bevy no benchmark de engines (--benchmark-engines), com quais teclas, e onde a rodada é gravada? | [`docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Modos/Benchmark de engines.md`](<../docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Modos/Benchmark de engines.md>) | `MAPA-MODO-BENCHMARK-ENGINES` |

@@ -5,7 +5,9 @@
 // numéricos) e as regras do contrato do painel v3 (presets que fixam tudo e só ligam o que as cinco têm).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { RESULTADOS, validar } from './registro.mjs';
@@ -147,4 +149,37 @@ test('ações: teclas iguais em todas as engines, sem repetir', () => {
     }
   }
   assert.ok(!vistas.has('C'), 'C é a câmera lenta do Bevy');
+});
+
+test('gravar pela linha de comando (o Bevy grava sem servidor): caminho, índice e recusa', () => {
+  const pasta = mkdtempSync(join(tmpdir(), 'bench-gravar-'));
+  try {
+    const rodada = ler(rodadasGravadas(RESULTADOS)[0]);
+    rodada.identificacao.engine = 'bevy';
+    rodada.identificacao.plataforma = 'desktop';
+    rodada.identificacao.inicio = '2026-12-14T12:00:00Z';
+    rodada.aparelho.termico = null;
+    for (const c of Object.keys(rodada.ausentes)) if (c.startsWith('aparelho.termico')) delete rodada.ausentes[c];
+    const entrada = join(pasta, 'rodada.json');
+    writeFileSync(entrada, JSON.stringify(rodada));
+    const env = { ...process.env, BENCHMARK_RESULTADOS: join(pasta, 'resultados') };
+    const cli = (arquivo) => spawnSync(process.execPath, [join(AQUI, 'registro.mjs'), 'gravar', arquivo], { env, encoding: 'utf8' });
+
+    const ok = cli(entrada);
+    assert.equal(ok.status, 0, ok.stderr);
+    const relativo = `bevy/desktop/2026-12-14T12-00-00Z--${rodada.configuracao.preset}.json`;
+    assert.equal(ok.stdout.trim(), `benchmark/resultados/${relativo}`);
+    assert.deepEqual(ler(join(pasta, 'resultados', relativo)), rodada);
+    const indice = ler(join(pasta, 'resultados', 'indice.json'));
+    assert.deepEqual(indice.rodadas.map((r) => r.arquivo), [relativo]);
+
+    assert.equal(cli(entrada).status, 1, 'regravou a mesma rodada');
+    rodada.identificacao.engine = 'outra';
+    writeFileSync(entrada, JSON.stringify(rodada));
+    const recusada = cli(entrada);
+    assert.equal(recusada.status, 1);
+    assert.match(recusada.stderr, /fora do esquema/);
+  } finally {
+    rmSync(pasta, { recursive: true, force: true });
+  }
 });

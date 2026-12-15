@@ -4,6 +4,8 @@
 // comando:
 //
 //   node registro.mjs validar <arquivo.json>...   valida rodadas já gravadas
+//   node registro.mjs gravar <arquivo.json>       valida, grava em resultados/ e regenera o índice; é o
+//                                                 POST /medida do servidor sem servidor (o Bevy, TASK-SPIKE-022)
 //   node registro.mjs indice                      regenera resultados/indice.json
 //
 // Uma rodada só entra aqui quando o mantenedor aperta Medir: nada é gravado automaticamente.
@@ -129,6 +131,21 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [comando, ...arquivos] = process.argv.slice(2);
   if (comando === 'indice') {
     console.log(`indice.json: ${gerarIndice()} rodada(s)`);
+  } else if (comando === 'gravar' && arquivos.length === 1) {
+    // Saída: o caminho gravado (relativo a benchmark/), ou os erros com código 1.
+    try {
+      const medida = JSON.parse(readFileSync(arquivos[0], 'utf8'));
+      const erros = validar(medida);
+      if (erros.length) {
+        console.error(`fora do esquema:\n  ${erros.join('\n  ')}`);
+        process.exitCode = 1;
+      } else {
+        console.log(`benchmark/resultados/${gravar(medida)}`);
+      }
+    } catch (erro) {
+      console.error(`não gravada: ${erro.message}`);
+      process.exitCode = 1;
+    }
   } else if (comando === 'validar' && arquivos.length > 0) {
     let falhas = 0;
     for (const a of arquivos) {
@@ -138,7 +155,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     }
     process.exitCode = falhas ? 1 : 0;
   } else {
-    console.error('Uso: node registro.mjs validar <arquivo.json>... | node registro.mjs indice');
+    console.error('Uso: node registro.mjs validar <arquivo.json>... | node registro.mjs gravar <arquivo.json> | node registro.mjs indice');
     process.exitCode = 2;
   }
 }
