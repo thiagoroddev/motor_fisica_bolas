@@ -29,7 +29,8 @@ Os benchmarks gravam `telemetry/benchmark_globo.json`, `telemetry/benchmark_cont
 
 Globo inspirado na Stresa da Ryo-Catteau, num palco de TV. Uma roda de quatro pás e o cubo com três
 hastes giram em sentidos opostos; as 60 bolas começam nos tubos e o operador inicia o ciclo de
-carga, mistura, captura na catraca e canaleta. Dá para pôr de 1 a 6 globos lado a lado, e o local
+carga, mistura, captura na catraca e canaleta. Dá para pôr de 1 a 7 globos lado a lado (o limite do modo: mais que isso, os resultados não
+cabem na tela), e o local
 do estúdio (clima e qualidade do ar reais, Open-Meteo, com reserva offline) entra na entropia.
 
 - Modelo do globo: `assets/sorteio/globo_stresa_th.glb`, gerado pelo script do Blender a partir do
@@ -49,7 +50,9 @@ Algumas flags de conferência sem operador (lista parcial; todas são lidas em `
 [segundos]` salva uma tela e fecha, `--foco <1|2|3> [distância]` escolhe o enquadramento,
 `--iniciar` dispara o sorteio sozinho, esperando o clima como o `Espaço` (até 5 s, depois o
 clima salvo da cidade), `--colisores` liga os wireframes dos colisores,
-`--globos <n>` fixa a quantidade de globos, e `--semente <n>` fixa a sequência de sementes, só para
+`--globos <n>` fixa a quantidade de globos (1 a 7), `--arranjo anel|arco` põe os globos em anel ou
+em arco, com a câmera contornando (opção de teste, guardada para o estúdio dinâmico da TASK-RF-061;
+a pose de cada globo só muda o desenho, ADR-011), e `--semente <n>` fixa a sequência de sementes, só para
 depuração: não repete o sorteio, porque cidade e clima continuam variando.
 
 Cada sorteio grava um registro em `telemetry/sorteios/` (e o último em `ultimo.json`), com todas

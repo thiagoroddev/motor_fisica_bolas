@@ -37,9 +37,9 @@ pub(super) const CATALOGO_ATALHOS: &[CategoriaAtalhos] = &[
         atalhos: &[
             atalho("Espaço", "Iniciar todos os globos", &[KeyCode::Space]),
             atalho(
-                "1..6",
-                "Iniciar só o globo 1 a 6",
-                &[KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::Digit4, KeyCode::Digit5, KeyCode::Digit6],
+                "1..7",
+                "Iniciar só o globo 1 a 7",
+                &[KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::Digit4, KeyCode::Digit5, KeyCode::Digit6, KeyCode::Digit7],
             ),
             atalho("R", "Reiniciar", &[KeyCode::KeyR]),
             atalho("P", "Pausar / continuar", &[KeyCode::KeyP]),
@@ -49,7 +49,7 @@ pub(super) const CATALOGO_ATALHOS: &[CategoriaAtalhos] = &[
     CategoriaAtalhos {
         nome: "GLOBOS",
         atalhos: &[
-            atalho("Q", "Mais um globo (até 6)", &[KeyCode::KeyQ]),
+            atalho("Q", "Mais um globo (até 7)", &[KeyCode::KeyQ]),
             atalho("E", "Menos um globo", &[KeyCode::KeyE]),
         ],
     },

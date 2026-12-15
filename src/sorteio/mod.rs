@@ -326,7 +326,9 @@ pub(super) struct InstanciaGlobo {
     pub globo: Globe,
     pub anterior: Vec<(Vec3, Quat)>,
     pub angulos_anteriores: (f64, f64),
-    pub deslocamento_x: f32,
+    /// Posição e giro do globo no estúdio. Só o desenho usa: a física roda nas coordenadas do
+    /// globo (ADR-011).
+    pub pose: Transform,
     pub concluido_registrado: bool,
     /// Identifica esta montagem no registro do sorteio: cada globo montado recebe um número novo.
     montagem: u64,
@@ -349,7 +351,7 @@ struct EntradasDaMontagem {
 }
 
 impl InstanciaGlobo {
-    fn nova(entradas: EntradasDaMontagem, deslocamento_x: f32, montagem: u64) -> Self {
+    fn nova(entradas: EntradasDaMontagem, pose: Transform, montagem: u64) -> Self {
         let mut config = carregar_config();
         config.bolas.semente = entradas.semente;
         config.ciclo.congelar_carga_ate_o_inicio = entradas.congelar_carga;
@@ -367,7 +369,7 @@ impl InstanciaGlobo {
             globo,
             anterior,
             angulos_anteriores,
-            deslocamento_x,
+            pose,
             concluido_registrado: false,
             montagem,
             entradas,
@@ -421,7 +423,7 @@ fn agora_unix_ms() -> u64 {
 }
 
 /// Assets 3D compartilhados entre todos os globos (1 malha de esfera + 60 materiais + 1 cena glTF),
-/// permitindo multiplicar até 6 globos em < 1 ms sem duplicar texturas na VRAM.
+/// permitindo multiplicar até 7 globos em < 1 ms sem duplicar texturas na VRAM.
 #[derive(Resource)]
 struct RecursosVisuaisGlobo {
     cena_globo: Handle<WorldAsset>,
@@ -454,6 +456,10 @@ struct EstadoSorteio {
     mostrar_colisores: bool,
     /// Sinaliza que o número de globos mudou e a câmera deve reenquadrar automaticamente.
     reframe_pendente: bool,
+    /// Arranjo dos globos (linha; anel ou arco por `--arranjo`) e o caminho da câmera (TASK-RF-060).
+    pub(super) arranjo: multi_globo::Arranjo,
+    /// Poses e câmera do arranjo para a quantidade atual de globos.
+    pub(super) geometria: multi_globo::GeometriaArranjo,
     /// Auditoria cumulativa de aleatoriedade entre globos e sorteios concluídos.
     pub(super) auditoria: multi_globo::AuditoriaAleatoriedade,
     /// Telemetria estável em janela de 0,5 s + histórico dos últimos 5 s.
@@ -530,6 +536,8 @@ impl EstadoSorteio {
             mostrar_perf: true,
             mostrar_colisores: false,
             reframe_pendente: false,
+            arranjo: multi_globo::Arranjo::default(),
+            geometria: multi_globo::geometria_do_arranjo(&multi_globo::Arranjo::default(), 1),
             auditoria: multi_globo::AuditoriaAleatoriedade::default(),
             perf: MetricasPerf { texto_sujo: true, ..Default::default() },
             clima_pronto: true,
@@ -545,16 +553,32 @@ impl EstadoSorteio {
     }
 
     fn montar_globos(&mut self, n: usize) {
-        for (idx, x) in multi_globo::posicoes_x_globos(n).into_iter().enumerate() {
-            let inst = self.montar_instancia(idx, x);
+        self.geometria = multi_globo::geometria_do_arranjo(&self.arranjo, n);
+        for (idx, pose) in self.geometria.poses.clone().into_iter().enumerate() {
+            let inst = self.montar_instancia(idx, pose);
             self.globos.push(inst);
         }
         self.reframe_pendente = n > 1;
     }
 
+    /// Troca o arranjo dos globos (`--arranjo`) e reposiciona os globos montados.
+    fn definir_arranjo(&mut self, arranjo: multi_globo::Arranjo) {
+        self.arranjo = arranjo;
+        self.reposicionar_globos();
+    }
+
+    /// Recalcula a geometria do arranjo para a quantidade atual e leva cada globo à sua pose.
+    fn reposicionar_globos(&mut self) {
+        self.geometria = multi_globo::geometria_do_arranjo(&self.arranjo, self.globos.len());
+        for (inst, pose) in self.globos.iter_mut().zip(&self.geometria.poses) {
+            inst.pose = *pose;
+        }
+        self.reframe_pendente = true;
+    }
+
     /// Monta o globo `idx` com as entradas em uso: semente nova (ou a gravada, no modo
     /// Reproduzir), clima, modo de física e regra da largada.
-    fn montar_instancia(&mut self, idx: usize, deslocamento_x: f32) -> InstanciaGlobo {
+    fn montar_instancia(&mut self, idx: usize, pose: Transform) -> InstanciaGlobo {
         let semente = self.alocar_semente(idx as u32);
         self.montagens += 1;
         let entradas = EntradasDaMontagem {
@@ -564,7 +588,7 @@ impl EstadoSorteio {
             modo_fisica: self.modo_fisica,
             congelar_carga: self.congelar_carga,
         };
-        InstanciaGlobo::nova(entradas, deslocamento_x, self.montagens)
+        InstanciaGlobo::nova(entradas, pose, self.montagens)
     }
 
     pub(super) fn globo_principal(&self) -> &Globe {
@@ -609,8 +633,8 @@ impl EstadoSorteio {
             if self.globos[idx].globo.estado() == Some(Fase::Loading) {
                 // Quem já apertou Espaço continua com o sorteio pedido, agora com o clima novo.
                 let iniciado = self.globos[idx].globo.ciclo.as_ref().is_some_and(|c| c.iniciado());
-                let x = self.globos[idx].deslocamento_x;
-                self.globos[idx] = self.montar_instancia(idx, x);
+                let pose = self.globos[idx].pose;
+                self.globos[idx] = self.montar_instancia(idx, pose);
                 if iniciado && let Some(ciclo) = self.globos[idx].globo.ciclo.as_mut() {
                     ciclo.iniciar();
                 }
@@ -630,15 +654,11 @@ impl EstadoSorteio {
             return;
         }
         while self.globos.len() < alvo {
-            let inst = self.montar_instancia(self.globos.len(), 0.0);
+            let inst = self.montar_instancia(self.globos.len(), Transform::IDENTITY);
             self.globos.push(inst);
         }
         self.globos.truncate(alvo);
-        let xs = multi_globo::posicoes_x_globos(alvo);
-        for (inst, x) in self.globos.iter_mut().zip(xs) {
-            inst.deslocamento_x = x;
-        }
-        self.reframe_pendente = true;
+        self.reposicionar_globos();
         self.perf.texto_sujo = true;
     }
 
@@ -703,10 +723,9 @@ impl EstadoSorteio {
 
     pub(super) fn reiniciar_todos_globos(&mut self) {
         self.inicio_pendente.clear();
-        let n = self.globos.len();
-        let xs = multi_globo::posicoes_x_globos(n);
-        for (idx, x) in xs.into_iter().enumerate() {
-            self.globos[idx] = self.montar_instancia(idx, x);
+        for idx in 0..self.globos.len() {
+            let pose = self.globos[idx].pose;
+            self.globos[idx] = self.montar_instancia(idx, pose);
         }
         if let Some(r) = &mut self.reproducao {
             r.conferencias.fill(None);
@@ -721,8 +740,8 @@ impl EstadoSorteio {
         }
         let terminado = self.globos[idx].globo.estado() == Some(Fase::Finished);
         if terminado {
-            let x = self.globos[idx].deslocamento_x;
-            self.globos[idx] = self.montar_instancia(idx, x);
+            let pose = self.globos[idx].pose;
+            self.globos[idx] = self.montar_instancia(idx, pose);
             if let Some(r) = &mut self.reproducao {
                 r.conferencias[idx] = None;
             }
@@ -1243,6 +1262,9 @@ pub(super) struct OrbitaGlobo {
     pitch: f32,
     pub(super) distancia: f32,
     alvo: Vec3,
+    /// Fase da câmera do arranjo (anel ou arco), enquanto ela segue o caminho; `None` na linha ou
+    /// quando o operador assume a câmera.
+    caminho: Option<f32>,
 }
 
 /// Flag CLI `--sem-audio` para iniciar o sorteio em mudo.
@@ -1382,6 +1404,13 @@ pub fn run() {
         config_grafica.vsync = false;
         config_grafica.marcar_sujo();
     }
+    let arranjo = match multi_globo::Arranjo::da_linha_de_comando(&args) {
+        Ok(a) => a,
+        Err(erro) => {
+            eprintln!("{erro}");
+            multi_globo::Arranjo::default()
+        }
+    };
     let qtd_globos = args
         .iter()
         .position(|a| a == "--globos")
@@ -1407,6 +1436,7 @@ pub fn run() {
             (localidade, estado)
         }
     };
+    estado_inicial.definir_arranjo(arranjo);
     estado_inicial.mostrar_colisores = mostrar_colisores;
     estado_inicial.ocultar_toda_ui = sem_hud;
     estado_inicial.mostrar_info = mostrar_info;
@@ -1582,10 +1612,9 @@ fn spawn_entidades_globo(
 ) {
     commands.spawn((
         WorldAssetRoot(recursos.cena_globo.clone()),
-        Transform::from_xyz(inst.deslocamento_x, 0.0, 0.0),
+        inst.pose,
         multi_globo::RaizGlobo3d { indice: idx },
     ));
-    let desloc = Vec3::X * inst.deslocamento_x;
     for (k, (pos, rot)) in inst.anterior.iter().enumerate() {
         let Some(mat) = recursos.materiais_bolas.get(k) else {
             continue;
@@ -1593,7 +1622,7 @@ fn spawn_entidades_globo(
         commands.spawn((
             Mesh3d(recursos.malha_bola.clone()),
             MeshMaterial3d(mat.clone()),
-            Transform::from_translation(*pos + desloc).with_rotation(*rot),
+            Transform::from_translation(inst.pose.transform_point(*pos)).with_rotation(inst.pose.rotation * *rot),
             BolaVisual { globo: idx, indice: k },
         ));
     }
@@ -1706,7 +1735,7 @@ fn montar_cena(
             None => (Vec3::new(0.0, 0.98, 0.05), -0.35, 0.10, 2.15),
         }
     };
-    let fov_inicial = multi_globo::fov_vertical_para_globos(estado.globos.len()).to_radians();
+    let fov_inicial = multi_globo::fov_vertical_para_globos(estado.globos.len(), &estado.arranjo).to_radians();
     commands.spawn((
         Camera3d::default(),
         Projection::Perspective(PerspectiveProjection {
@@ -1737,6 +1766,7 @@ fn montar_cena(
             pitch,
             distancia,
             alvo,
+            caminho: estado.arranjo.usa_caminho(estado.globos.len()).then_some(estado.arranjo.camera_fase_inicial_rad),
         },
         Transform::default(),
     ));
@@ -1999,7 +2029,7 @@ fn montar_cena(
 }
 
 /// Sincroniza entidades 3D (`RaizGlobo3d` + 60 `BolaVisual`), largura do pódio e enquadramento da câmera
-/// sempre que o usuário adiciona ou remove globos (`1..=6`).
+/// sempre que o usuário adiciona ou remove globos (`1..=7`).
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn sincronizar_cena_multi_globo(
     mut commands: Commands,
@@ -2020,7 +2050,7 @@ fn sincronizar_cena_multi_globo(
     for (ent, raiz, mut tf) in &mut q_raizes {
         if raiz.indice < n {
             presentes[raiz.indice] = true;
-            tf.translation.x = estado.globos[raiz.indice].deslocamento_x;
+            *tf = estado.globos[raiz.indice].pose;
         } else {
             commands.entity(ent).despawn();
         }
@@ -2046,12 +2076,14 @@ fn sincronizar_cena_multi_globo(
     if estado.reframe_pendente {
         estado.reframe_pendente = false;
         let (alvo, yaw, pitch, distancia) = multi_globo::enquadramento_camera_para_globos(n);
-        let fov = multi_globo::fov_vertical_para_globos(n).to_radians();
+        let fov = multi_globo::fov_vertical_para_globos(n, &estado.arranjo).to_radians();
         if let Ok((mut orbita, mut proj)) = q_cam.single_mut() {
             orbita.alvo = alvo;
             orbita.yaw = yaw;
             orbita.pitch = pitch;
             orbita.distancia = distancia;
+            // No anel e no arco (`--arranjo`), a câmera segue o caminho do arranjo (`orbitar_camera`).
+            orbita.caminho = estado.arranjo.usa_caminho(n).then_some(estado.arranjo.camera_fase_inicial_rad);
             if let Projection::Perspective(ref mut p) = *proj {
                 p.fov = fov;
             }
@@ -2059,7 +2091,7 @@ fn sincronizar_cena_multi_globo(
     }
 }
 
-/// Passo fixo de 240 Hz em 4 subpassos (paralelizado via `ComputeTaskPool` para 2..6 globos).
+/// Passo fixo de 240 Hz em 4 subpassos (paralelizado via `ComputeTaskPool` para 2..7 globos).
 /// Um tick do `FixedUpdate` (240 por segundo de relógio virtual); o tamanho do passo da física vem
 /// da configuração do globo, não do relógio.
 fn passo_fixo(mut estado: ResMut<EstadoSorteio>) {
@@ -2112,7 +2144,7 @@ fn teclas(
     if keys.just_pressed(KeyCode::KeyE) {
         estado.alterar_quantidade_globos(-1);
     }
-    // Teclas `1..6`: disparam/reiniciam cada globo de forma independente
+    // Teclas `1..7`: disparam/reiniciam cada globo de forma independente
     for (idx, tecla) in [
         KeyCode::Digit1,
         KeyCode::Digit2,
@@ -2120,6 +2152,7 @@ fn teclas(
         KeyCode::Digit4,
         KeyCode::Digit5,
         KeyCode::Digit6,
+        KeyCode::Digit7,
     ]
     .into_iter()
     .enumerate()
@@ -2388,8 +2421,8 @@ fn desenhar_bolas(
         let (Some(b), Some((pos0, rot0))) = (inst.globo.scene.balls.get(bola.indice), inst.anterior.get(bola.indice)) else {
             continue;
         };
-        transform.translation = pos0.lerp(vec3(b.kin.pos), alfa) + Vec3::X * inst.deslocamento_x;
-        transform.rotation = rot0.slerp(quat(b.kin.rot), alfa);
+        transform.translation = inst.pose.transform_point(pos0.lerp(vec3(b.kin.pos), alfa));
+        transform.rotation = inst.pose.rotation * rot0.slerp(quat(b.kin.rot), alfa);
     }
 }
 
@@ -2412,6 +2445,9 @@ fn orbitar_camera(
     let dt = time.delta_secs();
 
     // Presets de foco de câmera (`F1..F4` exclusivos — `[F]` alterna o cartão de FPS)
+    if keys.any_just_pressed([KeyCode::F1, KeyCode::F2, KeyCode::F3]) {
+        orbita.caminho = None;
+    }
     if keys.just_pressed(KeyCode::F1) {
         orbita.alvo = Vec3::new(0.0, 0.98, 0.05);
         orbita.yaw = -0.35;
@@ -2430,7 +2466,10 @@ fn orbitar_camera(
         orbita.pitch = 0.04;
         orbita.distancia = 2.10;
     }
-    if keys.just_pressed(KeyCode::F4) {
+    let n_globos = estado.globos.len();
+    if keys.just_pressed(KeyCode::F4) && estado.arranjo.usa_caminho(n_globos) {
+        orbita.caminho = Some(estado.arranjo.camera_fase_inicial_rad);
+    } else if keys.just_pressed(KeyCode::F4) {
         let (alvo, yaw, pitch, dist) = if estado.globos.len() > 1 {
             multi_globo::enquadramento_camera_para_globos(estado.globos.len())
         } else {
@@ -2440,6 +2479,24 @@ fn orbitar_camera(
         orbita.yaw = yaw;
         orbita.pitch = pitch;
         orbita.distancia = dist;
+    }
+
+    // Mexer na câmera tira a câmera do caminho do arranjo.
+    let mexeu = (mouse.any_pressed([MouseButton::Right, MouseButton::Middle]) && movimento.delta != Vec2::ZERO)
+        || keys.any_pressed([KeyCode::KeyA, KeyCode::KeyD, KeyCode::ArrowLeft, KeyCode::ArrowRight, KeyCode::ArrowUp, KeyCode::ArrowDown])
+        || (roda.delta.y != 0.0 && !graficos.mouse_sobre_painel && !painel_local.mouse_sobre);
+    if mexeu {
+        orbita.caminho = None;
+    }
+    if let Some(fase) = orbita.caminho {
+        let fase = fase + estado.arranjo.camera_vel_rad_s * dt;
+        orbita.caminho = Some(fase);
+        let geo = &estado.geometria;
+        let (alvo, yaw, pitch, distancia) = multi_globo::vista_no_caminho(&estado.arranjo, geo.centro, geo.camera_raio, fase);
+        orbita.alvo = alvo;
+        orbita.yaw = yaw;
+        orbita.pitch = pitch;
+        orbita.distancia = distancia;
     }
 
     // Órbita com botão direito do mouse ou teclas A/D
@@ -2484,10 +2541,11 @@ fn orbitar_camera(
         orbita.pitch.sin(),
         orbita.yaw.cos() * orbita.pitch.cos(),
     );
-    // Mantém a câmera dentro do estúdio compacto (raio útil 5,65 m dentro da parede de 6,10 m).
+    // Mantém a câmera dentro do estúdio compacto (raio útil 5,65 m dentro da parede de 6,10 m); sem
+    // o estúdio não há parede. A TASK-RF-061 (estúdio dinâmico) tira esses limites do tamanho do estúdio.
     let mut pos = orbita.alvo + direcao * orbita.distancia;
     let raio_xz = pos.x.hypot(pos.z);
-    if raio_xz > 5.65 {
+    if graficos.estudio && raio_xz > 5.65 {
         let escala = 5.65 / raio_xz;
         pos.x *= escala;
         pos.z *= escala;
@@ -2847,7 +2905,6 @@ fn desenhar_colisores(estado: Res<EstadoSorteio>, mut gizmos: Gizmos) {
         (0, 4), (1, 5), (2, 6), (3, 7),
     ];
     for inst in &estado.globos {
-        let desloc = Vec3::X * inst.deslocamento_x;
         for (idx_rotor, rotor) in inst.globo.scene.fronteiras.rotores.iter().enumerate() {
             let cor = match idx_rotor {
                 0 => Color::srgb(0.0, 0.85, 1.0),   // roda_de_pas traseiras (ciano)
@@ -2859,8 +2916,8 @@ fn desenhar_colisores(estado: Res<EstadoSorteio>, mut gizmos: Gizmos) {
             };
             let rot_r = rotor.rotacao(0.0);
             for forma in &rotor.formas {
-                let centro = vec3(rotor.origem + rot_r.mul_vec3(forma.center)) + desloc;
-                let rot = quat(rot_r.mul_quat(forma.rotation));
+                let centro = inst.pose.transform_point(vec3(rotor.origem + rot_r.mul_vec3(forma.center)));
+                let rot = inst.pose.rotation * quat(rot_r.mul_quat(forma.rotation));
                 let meias = vec3(forma.half_extents) + Vec3::splat(forma.rounding as f32);
                 let mut cantos = [Vec3::ZERO; 8];
                 for (i, canto) in cantos.iter_mut().enumerate() {

@@ -1,4 +1,4 @@
-//! Controle multi-globo (1 a 6 máquinas em linha reta), placar lateral direito com bolas 2D
+//! Controle multi-globo (1 a 7 máquinas em linha reta; anel e arco por `--arranjo`), placar lateral direito com bolas 2D
 //! coloridas, quadrado animado de destaque pré-caixa e auditoria estatística de aleatoriedade
 //! (`TASK-RF-039` / `TASK-RF-040`).
 //!
@@ -6,7 +6,7 @@
 //! - Cada globo possui `GloboId(usize)` independente, semente própria e deslocamento horizontal `X`.
 //! - **Em 1 globo:** barra inferior compacta colada logo acima do placar clássico (`Quantidade de
 //!   Globos  Aumentar [Q] : Diminuir [E]`), com controles extras ocultos via `Display::None`.
-//! - **Em 2..6 globos:** barra única de controle e auditoria no rodapé + pilha vertical de cards
+//! - **Em 2..7 globos:** barra única de controle e auditoria no rodapé + pilha vertical de cards
 //!   coloridos na lateral direita (abaixo do card `[F]` de FPS), cada um com:
 //!   1. **Quadrado animado de destaque** à esquerda (antes das 6 bolinhas): expande suavemente
 //!      quando uma bola sai do globo (catraca/calha) e retrai suavemente quando ela cai na caixa.
@@ -19,23 +19,354 @@ use bevy::{picking::hover::Hovered, prelude::*};
 
 use crate::physics::sorteio::EstadoSorteio as FaseSorteio;
 
-/// Quantidade máxima de globos simultâneos em linha reta (6 × 60 = 360 bolas a 240 Hz).
-pub(super) const MAX_GLOBOS: usize = 6;
+/// Quantidade máxima de globos do modo de simulação: 7, com a interface de cada um (mais que isso, os
+/// resultados não cabem na tela). Em linha reta por padrão; anel e arco só pela opção `--arranjo`,
+/// guardados para o estúdio dinâmico (TASK-RF-060, TASK-RF-061).
+pub(super) const MAX_GLOBOS: usize = 7;
+/// A partir de quantos globos o anel e o arco valem (com 1 ou 2, é sempre a linha).
+pub(super) const MIN_GLOBOS_ARRANJO: usize = 3;
 /// Quantidade de dezenas por sorteio exibidas nos cards laterais.
 const TOTAL_SLOTS: usize = 6;
-/// Espaçamento centro-a-centro (m) entre globos lado a lado (cada mesa tem 0,80 m de largura).
+/// Espaçamento centro-a-centro (m) entre globos lado a lado (cada mesa tem 0,82 m de largura).
 pub(super) const ESPACAMENTO_GLOBOS_M: f32 = 1.02;
 
-/// Calcula as posições horizontais `X` (m) simétricas centradas na origem para `1..=6` globos.
-pub(super) fn posicoes_x_globos(quantidade: usize) -> Vec<f32> {
-    let n = quantidade.clamp(1, MAX_GLOBOS);
-    let metade = (n as f32 - 1.0) * 0.5;
-    (0..n).map(|i| (i as f32 - metade) * ESPACAMENTO_GLOBOS_M).collect()
+/// Caixa de uma mesa com globo nas coordenadas do globo (+Z é a frente, onde ficam a TV e a câmera
+/// da mesa), medida no `globo_stresa_th.glb` com a hierarquia de nós (TASK-RF-060).
+pub(super) const MESA_MIN: Vec3 = Vec3::new(-0.41, 0.0, -0.70);
+pub(super) const MESA_MAX: Vec3 = Vec3::new(0.41, 2.07, 0.40);
+/// Vão mínimo entre duas mesas vizinhas: o mesmo da linha de hoje (1,02 m entre centros − 0,82 m).
+pub(super) const FOLGA_ENTRE_MESAS_M: f32 = 0.20;
+/// Abertura máxima do arco com `MAX_GLOBOS`: mais que isso, as pontas ficam de lado para a câmera.
+const ABERTURA_MAXIMA_ARCO_RAD: f32 = 150.0 * std::f32::consts::PI / 180.0;
+/// Quanto a câmera do arco vai para cada lado, a partir da frente.
+const AMPLITUDE_CAMERA_ARCO_RAD: f32 = 20.0 * std::f32::consts::PI / 180.0;
+/// Altura do ponto para onde a câmera do arranjo olha (meio dos globos).
+const ALTURA_ALVO_ARRANJO_M: f32 = 0.95;
+/// FOV vertical (graus) no anel e no arco.
+const FOV_ARRANJO_GRAUS: f32 = 50.0;
+/// Proporção da janela do sorteio (1480 × 920).
+pub(super) const ASPECTO_JANELA: f32 = 1480.0 / 920.0;
+/// Parte da tela (NDC) onde os globos podem aparecer: à direita fica a coluna de placares (~300 px),
+/// em cima a barra pública e embaixo a barra de controle.
+pub(super) const JANELA_UTIL_NDC: (Vec2, Vec2) = (Vec2::new(-0.97, -0.78), Vec2::new(0.58, 0.85));
+/// Pontos do caminho da câmera conferidos (um a cada 5°).
+pub(super) const AMOSTRAS_DO_CAMINHO: usize = 72;
+
+/// Forma do arranjo dos globos.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum FormaArranjo {
+    /// A linha reta de sempre, 1,02 m entre centros (padrão).
+    Linha,
+    /// Globos num círculo virados para fora; a câmera dá a volta por fora.
+    Anel,
+    /// Globos num arco virados para o centro (anfiteatro); a câmera vai e volta num arco na frente.
+    Arco,
 }
 
-/// Enquadramento `(alvo, yaw, pitch, distancia)` que mantém todos os `1..=6` globos visíveis
-/// em linha reta no estúdio (`RAIO_SALA = 6,10 m`), reservando folga à direita para a pilha
-/// vertical de placares coloridos quando há 2..6 globos.
+/// Arranjo dos globos e o caminho da câmera (`--arranjo` e afins).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Arranjo {
+    pub forma: FormaArranjo,
+    /// Raio do anel ou do arco (m); `None` é o menor que deixa a folga entre as mesas.
+    pub raio_m: Option<f32>,
+    /// Distância horizontal da câmera ao alvo (m); `None` é a menor com todos os globos no quadro.
+    pub camera_raio_m: Option<f32>,
+    /// Altura da câmera (m).
+    pub camera_altura_m: f32,
+    /// Velocidade da câmera (rad/s): no anel, da volta; no arco, da fase do vai e vem.
+    pub camera_vel_rad_s: f32,
+    /// Onde a câmera começa no caminho (rad), para as capturas.
+    pub camera_fase_inicial_rad: f32,
+}
+
+impl Default for Arranjo {
+    fn default() -> Self {
+        Self::da_forma(FormaArranjo::Linha)
+    }
+}
+
+impl Arranjo {
+    /// Arranjo pedido na linha de comando, para o teste da TASK-RF-060: `--arranjo anel|arco`, e
+    /// `--arranjo-raio`, `--camera-raio`, `--camera-altura` (m), `--camera-vel` (rad/s) e
+    /// `--camera-fase` (graus). Sem `--arranjo`, a linha.
+    pub(super) fn da_linha_de_comando(args: &[String]) -> Result<Self, String> {
+        let valor = |nome: &str| args.iter().position(|a| a == nome).and_then(|i| args.get(i + 1));
+        let numero = |nome: &str| -> Result<Option<f32>, String> {
+            valor(nome)
+                .map(|v| v.parse::<f32>().map_err(|_| format!("{nome} {v}: número inválido")))
+                .transpose()
+        };
+        let forma = match valor("--arranjo").map(String::as_str) {
+            None | Some("linha") => FormaArranjo::Linha,
+            Some("anel") => FormaArranjo::Anel,
+            Some("arco") => FormaArranjo::Arco,
+            Some(outro) => return Err(format!("--arranjo {outro}: use linha, anel ou arco")),
+        };
+        let mut arranjo = Self::da_forma(forma);
+        arranjo.raio_m = numero("--arranjo-raio")?;
+        arranjo.camera_raio_m = numero("--camera-raio")?;
+        if let Some(h) = numero("--camera-altura")? {
+            arranjo.camera_altura_m = h;
+        }
+        if let Some(v) = numero("--camera-vel")? {
+            arranjo.camera_vel_rad_s = v;
+        }
+        if let Some(graus) = numero("--camera-fase")? {
+            arranjo.camera_fase_inicial_rad = graus.to_radians();
+        }
+        Ok(arranjo)
+    }
+
+    /// Com `n` globos, eles ficam em anel ou arco e a câmera segue o caminho.
+    pub(super) fn usa_caminho(&self, n: usize) -> bool {
+        self.forma != FormaArranjo::Linha && n >= MIN_GLOBOS_ARRANJO
+    }
+
+    pub(super) fn da_forma(forma: FormaArranjo) -> Self {
+        let camera_altura_m = match forma {
+            FormaArranjo::Linha | FormaArranjo::Anel => 2.6,
+            FormaArranjo::Arco => 2.0,
+        };
+        // Uma volta (ou um vai e vem) por minuto.
+        Self {
+            forma,
+            raio_m: None,
+            camera_raio_m: None,
+            camera_altura_m,
+            camera_vel_rad_s: std::f32::consts::TAU / 60.0,
+            camera_fase_inicial_rad: 0.0,
+        }
+    }
+}
+
+/// Geometria do arranjo com `n` globos, calculada uma vez a cada mudança (as buscas custam).
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct GeometriaArranjo {
+    pub poses: Vec<Transform>,
+    /// Raio do anel ou do arco (m); 0 na linha.
+    pub raio: f32,
+    /// Para onde a câmera do arranjo olha (antes do desvio para a esquerda da tela).
+    pub centro: Vec3,
+    /// Distância horizontal da câmera ao centro (m).
+    pub camera_raio: f32,
+}
+
+/// Poses, raio, centro e distância da câmera do arranjo com `quantidade` globos.
+pub(super) fn geometria_do_arranjo(arranjo: &Arranjo, quantidade: usize) -> GeometriaArranjo {
+    let poses = poses_dos_globos(quantidade, arranjo);
+    let n = poses.len();
+    let raio = if arranjo.usa_caminho(n) { raio_do_arranjo(arranjo, n) } else { 0.0 };
+    let z_medio = poses.iter().map(|p| p.translation.z).sum::<f32>() / n as f32;
+    let centro = Vec3::new(0.0, ALTURA_ALVO_ARRANJO_M, z_medio);
+    let camera_raio = arranjo
+        .camera_raio_m
+        .unwrap_or_else(|| distancia_minima_da_camera(arranjo, &poses, centro).unwrap_or(15.0));
+    GeometriaArranjo { poses, raio, centro, camera_raio }
+}
+
+fn raio_do_arranjo(arranjo: &Arranjo, n: usize) -> f32 {
+    arranjo.raio_m.unwrap_or_else(|| match arranjo.forma {
+        FormaArranjo::Linha => 0.0,
+        FormaArranjo::Anel => raio_minimo_anel(n),
+        FormaArranjo::Arco => raio_do_arco(),
+    })
+}
+
+/// Menor `x` em `[lo, hi]` com `vale(x)`, supondo `vale` falso abaixo e verdadeiro acima.
+fn bissecao(mut lo: f32, mut hi: f32, vale: impl Fn(f32) -> bool) -> f32 {
+    for _ in 0..40 {
+        let meio = 0.5 * (lo + hi);
+        if vale(meio) {
+            hi = meio;
+        } else {
+            lo = meio;
+        }
+    }
+    hi
+}
+
+/// Pose (posição e giro) de cada globo. Só o desenho usa a pose: a física roda nas coordenadas do
+/// globo (ADR-011). A linha reta de sempre, ou o anel ou o arco pedidos por `--arranjo`.
+pub(super) fn poses_dos_globos(quantidade: usize, arranjo: &Arranjo) -> Vec<Transform> {
+    let n = quantidade.clamp(1, MAX_GLOBOS);
+    if !arranjo.usa_caminho(n) {
+        let metade = (n as f32 - 1.0) * 0.5;
+        return (0..n).map(|i| Transform::from_xyz((i as f32 - metade) * ESPACAMENTO_GLOBOS_M, 0.0, 0.0)).collect();
+    }
+    let raio = raio_do_arranjo(arranjo, n);
+    match arranjo.forma {
+        FormaArranjo::Arco => poses_em_arco(n, raio, passo_minimo_arco(raio)),
+        FormaArranjo::Linha | FormaArranjo::Anel => poses_em_anel(n, raio),
+    }
+}
+
+/// Globo `i` no ângulo `TAU·i/n` a partir da frente (+Z), virado para fora; o globo 2 fica à
+/// direita do 1 para quem olha da frente.
+fn poses_em_anel(n: usize, raio: f32) -> Vec<Transform> {
+    (0..n)
+        .map(|i| {
+            let ang = std::f32::consts::TAU * i as f32 / n as f32;
+            Transform::from_xyz(raio * ang.sin(), 0.0, raio * ang.cos()).with_rotation(Quat::from_rotation_y(ang))
+        })
+        .collect()
+}
+
+/// Globos num arco de centro na origem, atrás dela (-Z), virados para o centro, da esquerda para a
+/// direita de quem olha da frente.
+fn poses_em_arco(n: usize, raio: f32, passo: f32) -> Vec<Transform> {
+    let metade = (n as f32 - 1.0) * 0.5;
+    (0..n)
+        .map(|i| {
+            let ang = (i as f32 - metade) * passo;
+            Transform::from_xyz(raio * ang.sin(), 0.0, -raio * ang.cos()).with_rotation(Quat::from_rotation_y(-ang))
+        })
+        .collect()
+}
+
+/// Cantos da mesa no chão (plano XZ do mundo), na pose dada.
+fn contorno_da_mesa(pose: &Transform) -> [Vec2; 4] {
+    [(MESA_MIN.x, MESA_MIN.z), (MESA_MAX.x, MESA_MIN.z), (MESA_MAX.x, MESA_MAX.z), (MESA_MIN.x, MESA_MAX.z)].map(|(x, z)| {
+        let p = pose.transform_point(Vec3::new(x, 0.0, z));
+        Vec2::new(p.x, p.z)
+    })
+}
+
+fn distancia_ponto_segmento(p: Vec2, a: Vec2, b: Vec2) -> f32 {
+    let ab = b - a;
+    let t = ((p - a).dot(ab) / ab.length_squared()).clamp(0.0, 1.0);
+    p.distance(a + ab * t)
+}
+
+/// Os dois retângulos se cruzam (teste dos eixos separadores).
+fn retangulos_se_cruzam(a: &[Vec2; 4], b: &[Vec2; 4]) -> bool {
+    for poligono in [a, b] {
+        for i in 0..4 {
+            let aresta = poligono[(i + 1) % 4] - poligono[i];
+            let eixo = Vec2::new(-aresta.y, aresta.x);
+            let (min_a, max_a) = a.iter().map(|p| p.dot(eixo)).fold((f32::MAX, f32::MIN), |(lo, hi), v| (lo.min(v), hi.max(v)));
+            let (min_b, max_b) = b.iter().map(|p| p.dot(eixo)).fold((f32::MAX, f32::MIN), |(lo, hi), v| (lo.min(v), hi.max(v)));
+            if max_a < min_b || max_b < min_a {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+/// Vão entre duas mesas no chão (m); 0 quando se cruzam.
+pub(super) fn distancia_entre_mesas(a: &Transform, b: &Transform) -> f32 {
+    let (pa, pb) = (contorno_da_mesa(a), contorno_da_mesa(b));
+    if retangulos_se_cruzam(&pa, &pb) {
+        return 0.0;
+    }
+    let mut menor = f32::MAX;
+    for (p, q) in [(&pa, &pb), (&pb, &pa)] {
+        for v in p {
+            for i in 0..4 {
+                menor = menor.min(distancia_ponto_segmento(*v, q[i], q[(i + 1) % 4]));
+            }
+        }
+    }
+    menor
+}
+
+/// Menor vão entre quaisquer duas mesas das poses.
+pub(super) fn menor_vao_entre_mesas(poses: &[Transform]) -> f32 {
+    let mut menor = f32::MAX;
+    for i in 0..poses.len() {
+        for j in (i + 1)..poses.len() {
+            menor = menor.min(distancia_entre_mesas(&poses[i], &poses[j]));
+        }
+    }
+    menor
+}
+
+/// Menor raio do anel de `n` globos com a folga entre as mesas.
+pub(super) fn raio_minimo_anel(n: usize) -> f32 {
+    bissecao(0.3, 15.0, |r| menor_vao_entre_mesas(&poses_em_anel(n, r)) >= FOLGA_ENTRE_MESAS_M)
+}
+
+/// Menor passo angular entre dois globos vizinhos do arco de raio `raio` com a folga entre as mesas.
+pub(super) fn passo_minimo_arco(raio: f32) -> f32 {
+    bissecao(0.0, std::f32::consts::FRAC_PI_2, |passo| {
+        menor_vao_entre_mesas(&poses_em_arco(2, raio, passo)) >= FOLGA_ENTRE_MESAS_M
+    })
+}
+
+/// Raio do arco: o menor em que `MAX_GLOBOS` cabem na abertura máxima. O mesmo raio vale para
+/// qualquer quantidade (com menos globos o arco só fecha menos).
+pub(super) fn raio_do_arco() -> f32 {
+    bissecao(0.5, 30.0, |r| (MAX_GLOBOS as f32 - 1.0) * passo_minimo_arco(r) <= ABERTURA_MAXIMA_ARCO_RAD)
+}
+
+/// Câmera em órbita: `(alvo, yaw, pitch, distancia)`, como em `OrbitaGlobo`.
+pub(super) type VistaOrbita = (Vec3, f32, f32, f32);
+
+/// Onde a câmera do arranjo está na `fase` do caminho, a `camera_raio` do `centro` na horizontal.
+/// O alvo anda para a direita da câmera para os globos ficarem à esquerda da coluna de placares.
+pub(super) fn vista_no_caminho(arranjo: &Arranjo, centro: Vec3, camera_raio: f32, fase: f32) -> VistaOrbita {
+    let yaw = match arranjo.forma {
+        FormaArranjo::Linha | FormaArranjo::Anel => fase,
+        FormaArranjo::Arco => AMPLITUDE_CAMERA_ARCO_RAD * fase.sin(),
+    };
+    let subida = arranjo.camera_altura_m - centro.y;
+    let pitch = subida.atan2(camera_raio);
+    let distancia = camera_raio.hypot(subida);
+    // Centro dos globos no meio da janela útil, em NDC.
+    let x_ndc = 0.5 * (JANELA_UTIL_NDC.0.x + JANELA_UTIL_NDC.1.x);
+    let meia_largura = (FOV_ARRANJO_GRAUS.to_radians() * 0.5).tan() * ASPECTO_JANELA;
+    let direita = Vec3::new(yaw.cos(), 0.0, -yaw.sin());
+    let alvo = centro - direita * (x_ndc * meia_largura * distancia);
+    (alvo, yaw, pitch, distancia)
+}
+
+/// Posição da câmera de uma órbita (a mesma conta de `orbitar_camera`, sem as paredes).
+pub(super) fn posicao_da_orbita((alvo, yaw, pitch, distancia): VistaOrbita) -> Vec3 {
+    alvo + Vec3::new(yaw.sin() * pitch.cos(), pitch.sin(), yaw.cos() * pitch.cos()) * distancia
+}
+
+/// Todas as mesas inteiras dentro da janela útil, vistas da órbita com o FOV vertical dado.
+pub(super) fn mesas_no_quadro(poses: &[Transform], vista: VistaOrbita, fov_vertical_graus: f32) -> bool {
+    let camera = Transform::from_translation(posicao_da_orbita(vista)).looking_at(vista.0, Vec3::Y);
+    let vista_do_mundo = camera.to_matrix().inverse();
+    let meia_altura = (fov_vertical_graus.to_radians() * 0.5).tan();
+    let meia_largura = meia_altura * ASPECTO_JANELA;
+    let (min, max) = JANELA_UTIL_NDC;
+    poses.iter().all(|pose| {
+        (0..8).all(|c| {
+            let local = Vec3::new(
+                if c & 1 == 0 { MESA_MIN.x } else { MESA_MAX.x },
+                if c & 2 == 0 { MESA_MIN.y } else { MESA_MAX.y },
+                if c & 4 == 0 { MESA_MIN.z } else { MESA_MAX.z },
+            );
+            // A câmera olha para -Z: a profundidade é -z.
+            let v = vista_do_mundo.transform_point3(pose.transform_point(local));
+            if -v.z <= 0.05 {
+                return false;
+            }
+            let ndc = Vec2::new(v.x / (-v.z * meia_largura), v.y / (-v.z * meia_altura));
+            ndc.x >= min.x && ndc.x <= max.x && ndc.y >= min.y && ndc.y <= max.y
+        })
+    })
+}
+
+/// Todas as mesas no quadro nos `AMOSTRAS_DO_CAMINHO` pontos do caminho da câmera.
+pub(super) fn caminho_mantem_todos_no_quadro(arranjo: &Arranjo, poses: &[Transform], centro: Vec3, camera_raio: f32) -> bool {
+    (0..AMOSTRAS_DO_CAMINHO).all(|k| {
+        let fase = std::f32::consts::TAU * k as f32 / AMOSTRAS_DO_CAMINHO as f32;
+        mesas_no_quadro(poses, vista_no_caminho(arranjo, centro, camera_raio, fase), FOV_ARRANJO_GRAUS)
+    })
+}
+
+/// Menor distância horizontal da câmera (de 5 em 5 cm, de 2 a 15 m) com todos os globos no quadro
+/// em todo o caminho; `None` se nenhuma serve.
+pub(super) fn distancia_minima_da_camera(arranjo: &Arranjo, poses: &[Transform], centro: Vec3) -> Option<f32> {
+    (40..300).map(|k| k as f32 * 0.05).find(|&d| caminho_mantem_todos_no_quadro(arranjo, poses, centro, d))
+}
+
+/// Enquadramento `(alvo, yaw, pitch, distancia)` que mantém todos os `1..=7` globos visíveis
+/// em linha reta, reservando folga à direita para a pilha vertical de placares coloridos quando
+/// há 2..7 globos. No anel e no arco, quem enquadra é o caminho da câmera (`vista_no_caminho`).
 pub(super) fn enquadramento_camera_para_globos(quantidade: usize) -> (Vec3, f32, f32, f32) {
     match quantidade.clamp(1, MAX_GLOBOS) {
         1 => (Vec3::new(0.0, 0.98, 0.05), -0.35, 0.10, 2.15),
@@ -43,14 +374,21 @@ pub(super) fn enquadramento_camera_para_globos(quantidade: usize) -> (Vec3, f32,
         3 => (Vec3::new(0.36, 1.02, 0.0), 0.0, 0.07, 3.90),
         4 => (Vec3::new(0.46, 1.02, 0.0), 0.0, 0.06, 4.70),
         5 => (Vec3::new(0.56, 1.02, 0.0), 0.0, 0.06, 5.25),
-        _ => (Vec3::new(0.68, 1.02, 0.0), 0.0, 0.06, 5.56),
+        6 => (Vec3::new(0.68, 1.02, 0.0), 0.0, 0.06, 5.56),
+        // Achado pela mesma conta do teste `enquadramento_da_linha_mostra_todos_os_globos`, com a
+        // câmera dentro da parede de hoje (5,65 m).
+        _ => (Vec3::new(0.90, 1.02, 0.0), 0.0, 0.04, 5.50),
     }
 }
 
-/// FOV vertical (graus) suave: 45° para 1–4 globos e ligeiramente mais aberto (50°–58°) para 5–6 globos
-/// garantindo que todos os 6 globos fiquem livres à esquerda da coluna lateral direita de placares.
-pub(super) fn fov_vertical_para_globos(quantidade: usize) -> f32 {
-    match quantidade.clamp(1, MAX_GLOBOS) {
+/// FOV vertical (graus): na linha, 45° para 1–4 globos e mais aberto (51°–58°) para 5–7, deixando
+/// os globos livres à esquerda da coluna de placares; no anel e no arco, o FOV do caminho da câmera.
+pub(super) fn fov_vertical_para_globos(quantidade: usize, arranjo: &Arranjo) -> f32 {
+    let n = quantidade.clamp(1, MAX_GLOBOS);
+    if arranjo.usa_caminho(n) {
+        return FOV_ARRANJO_GRAUS;
+    }
+    match n {
         1..=4 => 45.0,
         5 => 51.0,
         _ => 58.0,
@@ -164,11 +502,11 @@ pub(super) enum AcaoMultiGlobo {
 #[derive(Component)]
 pub(super) struct RaizDeckMultiGlobo;
 
-/// Coluna lateral direita com os placares coloridos empilhados (`G1..G6`) quando há 2..6 globos.
+/// Coluna lateral direita com os placares coloridos empilhados (`G1..G7`) quando há 2..7 globos.
 #[derive(Component)]
 pub(super) struct FaixaCardsMultiGlobo;
 
-/// Itens da barra inferior exibidos apenas quando há 2..6 globos (`Display::None` em 1 globo).
+/// Itens da barra inferior exibidos apenas quando há 2..7 globos (`Display::None` em 1 globo).
 #[derive(Component)]
 pub(super) struct SomenteMultiGloboUi;
 
@@ -236,14 +574,14 @@ const TXT_CLARO: Color = Color::srgb(0.95, 0.97, 1.0);
 const TXT_SUAVE: Color = Color::srgb(0.75, 0.82, 0.92);
 const TXT_OURO: Color = Color::srgb(0.94, 0.79, 0.45);
 
-/// Monta a barra inferior de controle multi-globo e a coluna lateral direita com até 6 placares
+/// Monta a barra inferior de controle multi-globo e a coluna lateral direita com até 7 placares
 /// coloridos empilhados (cada um com quadrado de destaque animado à esquerda das 6 esferas 2D).
 pub(super) fn montar_ui_multi_globo(
     commands: &mut Commands,
     fonte: Handle<Font>,
     slots_vazios: [Handle<Image>; TOTAL_SLOTS],
 ) {
-    // 1. Barra inferior centralizada (compacta em 1 globo; expande em linha única em 2..6 globos)
+    // 1. Barra inferior centralizada (compacta em 1 globo; expande em linha única em 2..7 globos)
     commands
         .spawn((
             Node {
@@ -330,7 +668,7 @@ pub(super) fn montar_ui_multi_globo(
             });
         });
 
-    // 2. Coluna lateral direita com até 6 placares coloridos empilhados (`Display::None` em 1 globo)
+    // 2. Coluna lateral direita com até 7 placares coloridos empilhados (`Display::None` em 1 globo)
     commands
         .spawn((
             Node {
@@ -365,7 +703,7 @@ pub(super) fn montar_ui_multi_globo(
                         CardGloboUi { indice: idx },
                     ))
                     .with_children(|card| {
-                        // Cabeçalho compacto: botão individual G1..G6 + status/semente
+                        // Cabeçalho compacto: botão individual G1..G7 + status/semente
                         card.spawn(Node {
                             width: Val::Percent(100.0),
                             justify_content: JustifyContent::SpaceBetween,
@@ -783,7 +1121,7 @@ pub(super) fn atualizar_barra_e_cards_multi_globo(
 }
 
 /// Atualiza o quadrado animado de destaque (primeiro à esquerda) e as 6 esferas 2D HD coloridas
-/// (pós-caixa coletora com pop-in suave) dos cards laterais `G1..G6`.
+/// (pós-caixa coletora com pop-in suave) dos cards laterais `G1..G7`.
 #[allow(clippy::type_complexity)]
 pub(super) fn atualizar_bolas_e_destaques_multi_globo(
     estado: Res<super::EstadoSorteio>,
@@ -893,17 +1231,141 @@ pub(super) fn atualizar_bolas_e_destaques_multi_globo(
 mod tests {
     use super::*;
 
+    /// Até 7 globos na linha reta de sempre (padrão): 1,02 m entre centros, sem giro. Com 1 ou 2
+    /// globos, anel e arco também ficam na linha.
     #[test]
-    fn posicoes_simetricas_para_1_a_6_globos_em_linha_reta() {
-        assert_eq!(posicoes_x_globos(1), vec![0.0]);
-        let p6 = posicoes_x_globos(6);
-        assert_eq!(p6.len(), 6);
-        assert!((p6[0] + p6[5]).abs() < 1e-5);
-        assert!((p6[1] - p6[0] - ESPACAMENTO_GLOBOS_M).abs() < 1e-5);
-        // Largura total dos 6 globos cabe dentro da sala (raio 6,10 m) com folga confortável.
-        assert!(p6[5] + 0.40 < 3.20);
-        // Em 2..6 globos o alvo desloca levemente à direita para deixar espaço à coluna de placares.
-        assert!(enquadramento_camera_para_globos(6).0.x > 0.5);
+    fn linha_ate_7_globos() {
+        let linha = Arranjo::default();
+        assert_eq!(linha.forma, FormaArranjo::Linha);
+        assert_eq!(poses_dos_globos(1, &linha), vec![Transform::IDENTITY]);
+        let p7 = poses_dos_globos(7, &linha);
+        assert_eq!(p7.len(), 7);
+        for (i, pose) in p7.iter().enumerate() {
+            assert!((pose.translation - Vec3::new((i as f32 - 3.0) * ESPACAMENTO_GLOBOS_M, 0.0, 0.0)).length() < 1e-5);
+            assert_eq!(pose.rotation, Quat::IDENTITY);
+        }
+        assert!((menor_vao_entre_mesas(&p7) - FOLGA_ENTRE_MESAS_M).abs() < 1e-4);
+        assert_eq!(poses_dos_globos(MAX_GLOBOS + 3, &linha).len(), MAX_GLOBOS);
+        for forma in [FormaArranjo::Anel, FormaArranjo::Arco] {
+            assert_eq!(poses_dos_globos(2, &Arranjo::da_forma(forma)), poses_dos_globos(2, &linha));
+        }
+    }
+
+    /// O enquadramento da linha (F4) põe as mesas inteiras de 3 a 7 globos na parte útil da tela
+    /// (fora da coluna de placares e das barras), com a câmera dentro da parede de hoje (5,65 m).
+    /// Com 1 e 2 globos o enquadramento é mais fechado de propósito, no globo.
+    #[test]
+    fn enquadramento_da_linha_mostra_todos_os_globos() {
+        let linha = Arranjo::default();
+        for n in 3..=MAX_GLOBOS {
+            let vista = enquadramento_camera_para_globos(n);
+            let camera = posicao_da_orbita(vista);
+            assert!(camera.x.hypot(camera.z) <= 5.65, "{n} globos: câmera a {camera:?}, fora da parede");
+            assert!(
+                mesas_no_quadro(&poses_dos_globos(n, &linha), vista, fov_vertical_para_globos(n, &linha)),
+                "{n} globos: alguma mesa sai da parte útil da tela"
+            );
+        }
+        // Discrimina: o enquadramento de 6 não mostra os 7.
+        assert!(!mesas_no_quadro(&poses_dos_globos(7, &linha), enquadramento_camera_para_globos(6), 58.0));
+    }
+
+    /// A pose leva o ponto da física (coordenadas do globo) ao mundo com posição e giro: a frente
+    /// (+Z) de um globo do anel aponta para fora, e a do arco aponta para o centro.
+    #[test]
+    fn pose_leva_ponto_local_ao_mundo() {
+        let anel = poses_dos_globos(MAX_GLOBOS, &Arranjo::da_forma(FormaArranjo::Anel));
+        let arco = poses_dos_globos(MAX_GLOBOS, &Arranjo::da_forma(FormaArranjo::Arco));
+        for pose in &anel {
+            let frente = pose.transform_point(Vec3::Z) - pose.translation;
+            let para_fora = Vec3::new(pose.translation.x, 0.0, pose.translation.z).normalize();
+            assert!(frente.dot(para_fora) > 0.999, "anel: frente {frente:?} x fora {para_fora:?}");
+        }
+        for pose in &arco {
+            let frente = pose.transform_point(Vec3::Z) - pose.translation;
+            let para_o_centro = -Vec3::new(pose.translation.x, 0.0, pose.translation.z).normalize();
+            assert!(frente.dot(para_o_centro) > 0.999, "arco: frente {frente:?} x centro {para_o_centro:?}");
+        }
+        // A altura e as distâncias não mudam com a pose: a bola a 1 m da origem do globo continua a 1 m.
+        let p = anel[3].transform_point(Vec3::new(0.3, 1.1, -0.2));
+        assert!((p.y - 1.1).abs() < 1e-5);
+        assert!((p.distance(anel[3].translation) - Vec3::new(0.3, 1.1, -0.2).length()).abs() < 1e-5);
+    }
+
+    /// No anel e no arco (`--arranjo`), as mesas de 3 a 7 globos não se encostam, e o raio do anel é
+    /// o menor que deixa a folga (com 2 cm a menos, alguma mesa fica perto demais).
+    #[test]
+    fn mesas_do_arranjo_nao_se_encostam() {
+        for n in MIN_GLOBOS_ARRANJO..=MAX_GLOBOS {
+            let anel = Arranjo::da_forma(FormaArranjo::Anel);
+            let poses = poses_dos_globos(n, &anel);
+            assert_eq!(poses.len(), n);
+            assert!(menor_vao_entre_mesas(&poses) >= FOLGA_ENTRE_MESAS_M - 1e-3, "anel de {n}");
+            let apertado = Arranjo { raio_m: Some(raio_minimo_anel(n) - 0.02), ..anel };
+            assert!(menor_vao_entre_mesas(&poses_dos_globos(n, &apertado)) < FOLGA_ENTRE_MESAS_M, "anel de {n} apertado");
+
+            let poses = poses_dos_globos(n, &Arranjo::da_forma(FormaArranjo::Arco));
+            assert!(menor_vao_entre_mesas(&poses) >= FOLGA_ENTRE_MESAS_M - 1e-3, "arco de {n}");
+        }
+        // O arco com o máximo de globos cabe na abertura máxima.
+        assert!((MAX_GLOBOS as f32 - 1.0) * passo_minimo_arco(raio_do_arco()) <= ABERTURA_MAXIMA_ARCO_RAD + 1e-4);
+    }
+
+    /// No anel e no arco, de 3 a 7 globos inteiros no quadro, fora da coluna de placares, nos 72
+    /// pontos do caminho da câmera; e a conta discrimina: com a câmera 1 m mais perto, alguém sai.
+    #[test]
+    fn todos_os_globos_no_quadro_no_caminho_da_camera() {
+        for forma in [FormaArranjo::Anel, FormaArranjo::Arco] {
+            let arranjo = Arranjo::da_forma(forma);
+            for n in MIN_GLOBOS_ARRANJO..=MAX_GLOBOS {
+                let geo = geometria_do_arranjo(&arranjo, n);
+                assert!(geo.camera_raio < 15.0, "{forma:?} {n}: nenhuma distância de câmera serve");
+                assert!(
+                    caminho_mantem_todos_no_quadro(&arranjo, &geo.poses, geo.centro, geo.camera_raio),
+                    "{forma:?} {n}: algum globo sai do quadro"
+                );
+                assert!(
+                    !caminho_mantem_todos_no_quadro(&arranjo, &geo.poses, geo.centro, geo.camera_raio - 1.0),
+                    "{forma:?} {n}: o teste não discrimina"
+                );
+            }
+        }
+    }
+
+    /// Medidas de cada arranjo para a decisão do mantenedor e para o estúdio (TASK-RF-059):
+    /// `cargo test medidas_dos_arranjos -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn medidas_dos_arranjos() {
+        println!("| arranjo | globos | raio (m) | borda externa (m) | câmera: raio (m) | câmera: altura (m) | raio livre p/ a câmera (m) |");
+        println!("|---|---|---|---|---|---|---|");
+        let arcos_abertos = [5.0, 6.5].map(|r| (Arranjo { raio_m: Some(r), ..Arranjo::da_forma(FormaArranjo::Arco) }, MAX_GLOBOS));
+        let padroes = [FormaArranjo::Anel, FormaArranjo::Arco]
+            .into_iter()
+            .flat_map(|forma| (MIN_GLOBOS_ARRANJO..=MAX_GLOBOS).map(move |n| (Arranjo::da_forma(forma), n)));
+        for (arranjo, n) in padroes.chain(arcos_abertos) {
+            let forma = arranjo.forma;
+            {
+                let geo = geometria_do_arranjo(&arranjo, n);
+                let borda = geo
+                    .poses
+                    .iter()
+                    .flat_map(contorno_da_mesa)
+                    .map(|p| p.length())
+                    .fold(0.0_f32, f32::max);
+                let raio_livre = (0..AMOSTRAS_DO_CAMINHO)
+                    .map(|k| {
+                        let fase = std::f32::consts::TAU * k as f32 / AMOSTRAS_DO_CAMINHO as f32;
+                        let p = posicao_da_orbita(vista_no_caminho(&arranjo, geo.centro, geo.camera_raio, fase));
+                        p.x.hypot(p.z)
+                    })
+                    .fold(0.0_f32, f32::max);
+                println!(
+                    "| {forma:?} | {n} | {:.2} | {borda:.2} | {:.2} | {:.2} | {raio_livre:.2} |",
+                    geo.raio, geo.camera_raio, arranjo.camera_altura_m
+                );
+            }
+        }
     }
 
     /// Palco de tamanho fixo (TASK-RF-054): o degrau de cima de `estudio_tv.glb` apoia 7 mesas lado a

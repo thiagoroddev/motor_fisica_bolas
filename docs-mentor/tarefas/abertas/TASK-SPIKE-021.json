@@ -2,7 +2,7 @@
   "id": "TASK-SPIKE-021",
   "revisao_incremental_requerida": false,
   "tipo": "SPIKE",
-  "titulo": "E11 F2c parte B · Godot com a carga do produto: globos de 1 a 10 com a ABI de vários globos, TVs e CAM 2 ao vivo, placar animado, música e efeitos",
+  "titulo": "E11 F2c parte B · Godot com a carga do produto: globos de 1 a 7 em linha (limite do modo de simulação, TASK-RF-060) com a ABI de vários globos, TVs e CAM 2 ao vivo, placar animado, música e efeitos",
   "fatia_de": "TASK-SPIKE-010",
   "estado": "aberta",
   "cerimonia": "Strict",
@@ -17,7 +17,7 @@
     "TASK-SPIKE-017",
     "TASK-RF-060"
   ],
-  "ordem_motivo": "A carga da Godot copia os 1 a 10 globos em anel desenhados no Bevy (RF-060), sobre a paridade da parte A (017).",
+  "ordem_motivo": "A carga da Godot copia os 1 a 7 globos em linha desenhados no Bevy (RF-060), sobre a paridade da parte A (017).",
   "fila": "reserva",
   "ordem": null,
   "origem": "titulo-autossuficiente",

@@ -631,17 +631,22 @@ segue em conversas separadas, uma fatia por conversa; esta seção é o ponto de
 | 1 | TASK-SPIKE-020 · Bevy A1 | régua no painel [G] (Contraste, forças de holofotes, área e neon), presets Mínima, Média e Alta do contrato com o Personalizado; contrato: Média em FXAA, Alta com o melhor AA de cada engine, teclas do Bevy, valor comum com ajuste fino por engine; a Godot só o necessário para ler as teclas novas | 019 (feita) | M/M |
 | 2 | TASK-SPIKE-022 · Bevy A2 | modo `--benchmark-engines`: Medir e R, roteiro de câmeras de 70 s, registro no esquema enviado ao `servir.mjs` (sem servidor, arquivo local), globo k = caso de referência k com digest conferido | 020 | M/G |
 | 3 | TASK-REF-008 · globo enxuto | sem parafusos e porcas do addon no gerador, um `.blend` só, `globo_stresa_th.glb` regerado, triângulos e FPS antes e depois, os `.glb` e scripts antigos aposentados com confirmação | — | P/M |
-| 4 | TASK-RF-059 · estúdio | estúdio maior com o chão num nível só pelo `gerar_estudio_tv.py`; limites da câmera livre pelo tamanho do estúdio | — | M/M |
-| 5 | TASK-RF-060 · 1 a 10 globos | até 6 em linha; de 7 a 10 em anel com a câmera girando por fora e todos no quadro; placares em duas colunas; limite 10 no app, no registro e nos placares | REF-008, RF-059 | M/G |
+| 4 | TASK-RF-060 · 1 a 7 globos | até 7 em linha reta (limite do modo de simulação, decisão de 14/12); pose de cada globo só no desenho (ADR-011); anel e arco medidos e guardados como opção de teste `--arranjo` para a RF-061 | REF-008 | M/G |
+| 5 | TASK-RF-059 · chão nivelado | chão num nível só, sem degraus e sem relevo, com os LEDs do palco embutidos no mesmo contorno; o estúdio mantém o tamanho | — | P/M |
 | 6 | TASK-SPIKE-023 · calibração por imagem | mesma câmera, instante e preset capturados no Bevy e na engine; `benchmark/calibracao/` compara o brilho por região e sugere o valor | 022 | P/M |
 | 7 | TASK-SPIKE-017 · Godot A | Godot igual ao Bevy no desktop: painel completo com valores, presets, cenário, tema, câmeras, interface e desempenho, calibração pela 023; globo e estúdio novos; investigação do Android | 023, REF-008, RF-059 | G/G |
-| 8 | TASK-SPIKE-021 · Godot B | a carga: 1 a 10 globos em anel (ABI de vários globos), TVs e CAM 2, placar, música e efeitos | 017, RF-060 | G/G |
+| 8 | TASK-SPIKE-021 · Godot B | a carga: 1 a 7 globos em linha (ABI de vários globos), TVs e CAM 2, placar, música e efeitos | 017, RF-060 | G/G |
 | 9 | TASK-SPIKE-016 · Godot web | a Godot na web; com ela, a Godot fica nas três plataformas e vira a referência | 021 | — |
 | 10 | 018, 013, 014, 015 | Babylon, Unity e Unreal copiam da Godot; F5 compara e decide | — | — |
 
-- **Fatias sem dependência:** as fatias 3 e 4 não dependem das outras. Podem andar em paralelo à 1
-  e à 2, em conversas separadas, porque mexem em arquivos diferentes (geradores do Blender e
-  assets).
+- **Fatias sem dependência:** a fatia 3 não depende das outras e pode andar em paralelo à 1 e à 2.
+  A 4 (060) só depende da 3 (feita), e a 5 (059) de nenhuma.
+- **Limite de 7 globos e foco (decisão do mantenedor em 14/12/2026, depois das capturas da 060):**
+  o foco passa a ser só o modo de simulação de sorteio inspirado em reais. Até 7 globos em linha reta,
+  com a interface de cada globo (mais que isso, os resultados não cabem na tela), dentro do estúdio
+  de hoje. O estúdio nunca limita as opções: acima de 7, o modo roda sem estúdio, em anel ou arco à
+  escolha do usuário, até existir o estúdio dinâmico (TASK-RF-061, futuro: chão, telão e pilares
+  acompanham a quantidade de globos; limite acima de 10 para o benchmark e o produto final).
 - **Ordem com o mantenedor:** o mantenedor mede o Bevy depois da 2 e da 5, e o Bevy com a Godot no
   desktop depois da 8.
 
@@ -653,18 +658,18 @@ segue em conversas separadas, uma fatia por conversa; esta seção é o ponto de
     com o Show Máx de hoje como ponto de partida do Personalizado.
   - **Faixas das forças:** as dos holofotes, da luz de área e do neon como multiplicador de 0 a 3
     sobre o valor da cena, padrão 1.
-- **022:** o roteiro de medida com 7 ou mais globos é a câmera do anel, com uma volta por rodada de
-  70 s, ou as câmeras fixas a cada 10 s? A resposta depende da 060 e se fecha com ela.
+- **022:** com o limite de 7 em linha (060), o roteiro de medida usa as câmeras fixas; o globo k roda
+  o caso de referência k, com k de 1 a 7.
 - **REF-008:**
   - conferir no `.blend` se algum parafuso é peça de encaixe que a física ou os testes usam;
   - o `pino_trava` é colisor e fica;
   - aposentar os `.glb` antigos é ato destrutivo e pede confirmação.
-- **RF-059:**
-  - **Tamanho do estúdio:** raio e altura novos, com folga para 10 globos em anel e para a câmera
-    girar por fora.
-  - **IBL do estúdio:** o HDR do estúdio (`gerar_estudio_ibl.py`) pode ter de ser regerado junto.
-- **RF-060:** de quantos globos o anel começa (7, pela linha de hoje até 6), o raio do anel, a
-  altura e a velocidade da câmera, e o enquadramento com os placares.
+- **RF-059:** só o chão nivelado (Y = 0), sem degraus e sem relevo, com os LEDs do palco no mesmo
+  contorno, embutidos rente ao chão; HDR e luzes ficam. Estúdio maior e limites da câmera pelo
+  tamanho do estúdio vão para a RF-061.
+- **RF-060:** decidida em 14/12/2026: 7 em linha. Medidas da onda 1 (10 mesas, sem estúdio): mesa de
+  0,82 × 1,10 m e 2,07 m de altura; anel de 10 com 2,29 m de raio e câmera a 6,7 m; arco de 150° com
+  a câmera a ~12 m. Ficam como dado de partida da RF-061.
 - **017:** a interface mobile first (maior no celular, mesma proporção da tela no PC e no celular)
   e o celular deitado, registrados nos achados da 017.
 

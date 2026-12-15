@@ -2,7 +2,7 @@
   "id": "TASK-RF-059",
   "revisao_incremental_requerida": false,
   "tipo": "RF",
-  "titulo": "Estúdio maior com o chão num nível só (sem os degraus), pelo gerador ferramentas/blender/gerar_estudio_tv.py, e os limites da câmera livre do app tirados do tamanho do estúdio em vez de números fixos",
+  "titulo": "Chão do estúdio num nível só (Y = 0, sem os degraus e sem relevo), com os LEDs do palco no mesmo contorno, embutidos rente ao chão, pelo gerador ferramentas/blender/gerar_estudio_tv.py; o estúdio mantém o tamanho",
   "fatia_de": "TASK-SPIKE-010",
   "estado": "aberta",
   "cerimonia": "Standard",
@@ -33,7 +33,26 @@
     "proporcionalidade": null
   },
   "gates": {},
-  "achados": [],
+  "achados": [
+    {
+      "nivel": "recomendacao",
+      "arquivo": "ferramentas/blender/gerar_estudio_tv.py",
+      "linha": null,
+      "problema": "O primeiro plano (raio livre de 6,0 m, sala de 9,0 m, teto de 5,0 m) dimensionava o estúdio para um anel de 10 globos que ainda não tinha sido testado. O mantenedor pediu que as 10 mesas sejam medidas primeiro, no app, e lembrou que o caminho da câmera pode ser um arco, e não só um círculo por fora do anel. Medida do globo_stresa_th.glb com a hierarquia de nós: cada mesa com globo ocupa 0,82 m × 1,10 m no chão (TV e câmera da mesa dentro) e 2,07 m de altura. Estimativa: anel de 10 com raio de 2,0 a 2,2 m (borda externa ~2,7 m, câmera com 360° livres); arco de 180° com o espaçamento de hoje (1,02 m) com raio de ~2,9 m (câmera livre só na frente). O código de hoje: arcos do estúdio a partir de 2,75 m do centro, palco em 2 degraus com o chão em Y = -0,20 m, limites fixos da câmera em orbitar_camera (src/sorteio/mod.rs).",
+      "sugestao": "A TASK-RF-060 vem primeiro e testa as 10 mesas com o estúdio desligado; entrega à 059 o arranjo (anel ou arco), o raio, a área ocupada, o caminho da câmera (forma, raio e altura) e onde ficam os placares. A 059 então desenha o estúdio em volta dessas medidas: chão num nível só em Y = 0, decoração fora da área livre, medidas gravadas no .glb (nó estudio_medidas, extras do glTF) e os limites da câmera lidos delas. O HDR do estúdio não depende das medidas da sala e não precisa ser regerado.",
+      "destino": "TASK-RF-060",
+      "ref": "seção 14.3 e 14.4 do rascunho 2026-12-13--teste-de-engines-nativas.md"
+    },
+    {
+      "nivel": "recomendacao",
+      "arquivo": "ferramentas/blender/gerar_estudio_tv.py",
+      "linha": null,
+      "problema": "Replanejamento de 14/12/2026: o limite do modo de simulação ficou em 7 globos em linha reta, que já cabem no palco de hoje (feito para 7 mesas). O mantenedor adiou o estúdio maior: 'apenas aumente pra 7 em linha reta, e o chão nivelado'.",
+      "sugestao": "Só o chão nivelado: palco sem degraus e sem relevo, LEDs no mesmo contorno embutidos rente ao chão ('como um palco com leds no chão, porque isso existe de fato'). Tamanho do estúdio, HDR e luzes ficam. Estúdio maior e limites da câmera tirados do tamanho do estúdio passam para a TASK-RF-061.",
+      "destino": "TASK-RF-061",
+      "ref": "TASK-RF-060"
+    }
+  ],
   "validacao": "nao_requer",
   "validado_em": null,
   "validacao_motivo": null,

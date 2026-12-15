@@ -1,0 +1,328 @@
+{
+  "id": "TASK-RF-060",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Bevy com 1 a 7 globos em linha reta no modo de simulação de sorteio (limite no app, no registro e nos placares, tecla 7), com a pose (posição e giro) de cada globo só no desenho (ADR-011); anel e arco medidos e guardados como opção de teste --arranjo para a TASK-RF-061",
+  "fatia_de": "TASK-SPIKE-010",
+  "estado": "concluida",
+  "cerimonia": "Strict",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "G"
+  },
+  "depende_de": [
+    "TASK-REF-008"
+  ],
+  "ordem_motivo": "Os globos se medem com o globo enxuto (TASK-REF-008). A linha de 7 cabe no estúdio de hoje.",
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": "Carga do benchmark de engines (E11): teste de quantos globos cada engine aguenta, decidido pelo mantenedor em 13 e 14/12/2026",
+  "criada_em": "14/12/26 02:43",
+  "iniciada_em": "14/12/26 08:08",
+  "commit_base": "59b36b528831fbc65fc122993f78c5124b986c67",
+  "concluida_em": "14/12/26 21:08",
+  "plano": {
+    "muda": [
+      "src/sorteio/mod.rs - InstanciaGlobo com pose (Transform) no lugar de deslocamento_x, aplicada só no desenho; opção --arranjo linha|anel|arco (e ajustes da câmera de teste); câmera do arranjo no anel e no arco; tecla 7",
+      "src/sorteio/multi_globo.rs - MAX_GLOBOS = 7 em linha; anel e arco (de 3 a 7, só por --arranjo) com raio mínimo pela folga entre mesas; caminho da câmera; enquadramento e FOV da linha de 7; testes de encaixe e de quadro",
+      "src/sorteio/placar_tv.rs - câmera da mesa (PiP) com a pose do globo",
+      "src/sorteio/atalhos.rs - 'Iniciar só o globo 1 a 7' e 'Mais um globo (até 7)'",
+      "docs-mentor/decisoes/2026-12-14--ADR-011--pose-do-globo-so-no-desenho.md - novo",
+      "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Modos/Globo de sorteio.md - 1 a 7 globos e a opção --arranjo",
+      ".agents/skills/consistencia-do-projeto/SKILL.md e .claude/skills/consistencia-do-projeto/SKILL.md - cópias regeradas por `node mentor.mjs gerar` com a ADR-011",
+      ".agents/skills/.mentor-skills.json e .claude/skills/.mentor-skills.json - manifesto das cópias, regerado junto"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Até 7 globos em linha reta, nas posições de sempre (1,02 m entre centros), sem giro",
+        "teste": "src/sorteio/multi_globo.rs > linha_ate_7_globos"
+      },
+      {
+        "texto": "O enquadramento da linha (F4) põe todos os globos de 1 a 7 inteiros na parte útil da tela, com a câmera dentro da parede de hoje",
+        "teste": "src/sorteio/multi_globo.rs > enquadramento_da_linha_mostra_todos_os_globos"
+      },
+      {
+        "texto": "A pose leva o ponto da física ao mundo com posição e giro; a física e o digest não mudam",
+        "teste": "src/sorteio/multi_globo.rs > pose_leva_ponto_local_ao_mundo; gate determinismo"
+      },
+      {
+        "texto": "Anel e arco (opção de teste) de 3 a 7: mesas sem se encostar e todos no quadro no caminho da câmera",
+        "teste": "src/sorteio/multi_globo.rs > mesas_do_arranjo_nao_se_encostam; todos_os_globos_no_quadro_no_caminho_da_camera"
+      },
+      {
+        "texto": "O app aceita 7 globos no --globos, no Q, na tecla 7 e no registro do sorteio",
+        "teste": "src/sorteio/registro.rs (limite vem de MAX_GLOBOS); validação no app"
+      },
+      {
+        "texto": "Gates verdes",
+        "teste": "node mentor.mjs task gates TASK-RF-060"
+      }
+    ],
+    "pedido_original": "Até 10 globos transparentes; acima de um número de globos, em anel, com a câmera girando por fora e todos no campo de visão (14/12). Em 14/12, no Portão 1 da RF-059: 'essa tarefa precisa medir quanto espaço ocupa 10 mesas de globo primeiro, para saber o caminho da câmera; eu sugeri um círculo e contornar por fora, mas poderia ser um arco. Tem que fazer os testes antes com as 10 mesas/globo.'",
+    "solucao_sugerida": "Anel com a câmera girando por fora em círculo; o mantenedor admite um arco.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Arranjo em anel com câmera orbital (turntable/orbit camera)",
+        "pegaria_o_caso": "Sim: todos os globos visíveis numa volta, e são transparentes; exige 360° livres em volta",
+        "custo": "Estúdio com área livre em toda a volta"
+      },
+      {
+        "pratica": "Arranjo em arco (anfiteatro) com câmera em arco/dolly na frente",
+        "pegaria_o_caso": "Sim: todos de frente para a câmera; o fundo pode ficar perto",
+        "custo": "A câmera não dá a volta; os globos das pontas ficam de lado"
+      },
+      {
+        "pratica": "Linha de 10 com câmera recuada",
+        "pegaria_o_caso": "Mal: 9,2 m de largura deixa os globos pequenos no quadro",
+        "custo": "Descartada no planejamento do E11 (seção 14.1, decisão 9)"
+      }
+    ],
+    "problema_canonico": "Layout em anel/arco e enquadramento por frustum (teste de visibilidade de caixas na pirâmide de visão da câmera)",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar: medir antes de desenhar o estúdio foi a correção do mantenedor e é a ordem certa.",
+      "o_que_preocupa": "FPS com 10 globos (600 bolas a 240 Hz) e até 10 câmeras de mesa abertas; conflito em mod.rs se a TASK-SPIKE-022 começar em paralelo.",
+      "o_que_existe_pronto_80_porcento": "Nenhuma conhecida: o Bevy dá Transform e projeção; o arranjo e o caminho são do produto."
+    },
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "Transform hierárquico do motor (posição + giro por instância)",
+        "Teste de visibilidade por projeção (Mat4 perspective + NDC)"
+      ],
+      "motivo_descarte": "Não se descartam: são o que se usa. Não há biblioteca de arranjo de cena a adotar.",
+      "o_que_resta_construir": "As poses por arranjo, o caminho da câmera e os testes que medem."
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "Nada além do próprio Bevy",
+      "custo_estimado": "0",
+      "dependencias_ou_infra": "nenhuma",
+      "tempo_substituido": "0"
+    },
+    "impacto": "Camada visual do modo --sorteio: mod.rs (instâncias, desenho, câmera, teclas), multi_globo.rs, placar_tv.rs, registro.rs, atalhos.rs. A física (crates/nucleo_bolas, src/physics) não muda: roda nas coordenadas do globo. A Godot (021) e a RF-059 consomem as medidas e a regra da ADR-011.",
+    "riscos": [
+      "FPS com 10 globos e até 10 PiPs abertos; o mantenedor mede pelo botão Medir",
+      "Conflito em src/sorteio/mod.rs se a TASK-SPIKE-022 começar em paralelo",
+      "Algum ponto do desenho esquecido com a soma em X sobra torto no anel: os testes da pose e as capturas pegam"
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram 7 globos em linha com o mínimo de trabalho; a pose e os arranjos já estavam feitos e testados na onda 1 e ficam (o mantenedor pediu para manter o código), fora da interface. O que se acrescenta é o limite 7, o enquadramento da linha de 7 e a tecla 7.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "misto",
+      "porque_nao_automatizado": "Ver a linha de 7 e os cards na tela é visual; encaixe, quadro e enquadramento são automatizados.",
+      "roteiro": "Narrativa, seção 'Roteiro Sugerido de Validacao Manual'",
+      "artefato": ".mentor-saidas/rf-060-arranjos/linha-7-com-estudio.png",
+      "casos": null
+    },
+    "composicao": {
+      "o_que_esta_fatia_entrega": "De 1 a 10 globos no Bevy, com o arranjo escolhido por teste, e as medidas que dimensionam o estúdio (RF-059) e que a Godot copia (021).",
+      "a_direcao_se_mantem": true,
+      "porque": "A direção do E11 (Bevy primeiro, Godot copia) se mantém; só a ordem 059/060 trocou, por decisão do mantenedor."
+    },
+    "decisoes_aplicaveis": [
+      {
+        "adr": "ADR-008",
+        "como": "A física e o digest ficam intactos: a pose é só do desenho"
+      },
+      {
+        "adr": "ADR-009",
+        "como": "Ficha do modo e README atualizados na onda 2"
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        "--sem-estudio, --globos e --captura do app",
+        "enquadramento_camera_para_globos e fov_vertical_para_globos (multi_globo.rs)",
+        "marcar_pecas_moveis / mover_pecas (já somam o deslocamento)"
+      ],
+      "novos": [
+        "ADR-011 em docs-mentor/decisoes/ (regra durável para as engines)"
+      ]
+    },
+    "habilidades": {
+      "execucao": [
+        {
+          "nome": "port-oop-to-bevy-ecs",
+          "motivo": "componentes e consultas da pose",
+          "origem": "docs-mentor/skills"
+        },
+        {
+          "nome": "physics-test-validator",
+          "motivo": "conferir que o digest de referência não muda",
+          "origem": "docs-mentor/skills"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "M",
+        "complexidade": "moderada"
+      },
+      "execucao": {
+        "tamanho": "G",
+        "complexidade": "alta",
+        "dimensao_dominante": "acoplamento (física local, desenho, câmeras, placares) e validação discriminatória (todos no quadro)",
+        "perfil": "modelo de maior capacidade",
+        "effort": "alto"
+      }
+    },
+    "replanejamento": "14/12/2026, depois das capturas da onda 1: o mantenedor fixou o limite em 7 globos para a simulação completa com a UI de cada globo (o resultado de mais globos não cabe na tela), em linha reta, dentro do estúdio de hoje (a linha de 7 já cabe no palco). Anel e arco ficam no código, fora da interface, só por --arranjo, para a TASK-RF-061 (estúdio dinâmico, futuro; acima de 7 sem estúdio). Saem do plano: duas colunas de placares, tecla e botão de arranjo, medidas para a 059. Pedido do mantenedor: 'mantenha o código, eu quero simplificar pra ter o mínimo decente sem trabalho'."
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check --workspace && cargo check -p nucleo_bolas --target wasm32-unknown-unknown",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/wonderful-driscoll-6d16d9)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 11.81s\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.20s",
+      "executado_em": "14/12/26 21:02",
+      "commit_execucao": "59b36b528831fbc65fc122993f78c5124b986c67",
+      "arvore_hash": "705f95352cdea096806c0d9ec59fafb22161f4b7",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-060-tipos-1797292930492.log",
+      "chave_cache": "a5081bfeda4272f8ae17236655ba447cbb5edf7c09240334f8059dcb54f865c8",
+      "digest_insumos": "705f95352cdea096806c0d9ec59fafb22161f4b7",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy --workspace -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/wonderful-driscoll-6d16d9)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 2.19s",
+      "executado_em": "14/12/26 21:02",
+      "commit_execucao": "59b36b528831fbc65fc122993f78c5124b986c67",
+      "arvore_hash": "705f95352cdea096806c0d9ec59fafb22161f4b7",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-060-lint-1797292934078.log",
+      "chave_cache": "98f41107e5e5864701af6c0fdfbae2215b4f38d4e0ca2caa7f623c2e03517e47",
+      "digest_insumos": "705f95352cdea096806c0d9ec59fafb22161f4b7",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test --workspace",
+      "codigo_saida": 0,
+      "saida": "running 117 tests\ntest ambiente::tests::fatores_cor_e_atrito_respeitam_limites_seguros ... ok\ntest body_contact::tests::alcance_soma_o_que_bola_e_corpo_andam_no_passo ... ok\n... [307 linhas omitidas] ...\n     Running unittests src/lib.rs (target/debug/deps/nucleo_bolas-501102145f75cb2f)\n     Running unittests src/lib.rs (target/debug/deps/nucleo_nativo-832296eb743280ec)\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-3c646b36448133b0)",
+      "executado_em": "14/12/26 21:03",
+      "commit_execucao": "59b36b528831fbc65fc122993f78c5124b986c67",
+      "arvore_hash": "705f95352cdea096806c0d9ec59fafb22161f4b7",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-060-testes-1797292992228.log",
+      "chave_cache": "0f6f5f30f8d8de5b6e823ac6fc7ca784cd38f7f24a7bc2735bee7e49c6b6a4c9",
+      "digest_insumos": "705f95352cdea096806c0d9ec59fafb22161f4b7",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build --workspace",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/wonderful-driscoll-6d16d9)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 55.05s",
+      "executado_em": "14/12/26 21:04",
+      "commit_execucao": "59b36b528831fbc65fc122993f78c5124b986c67",
+      "arvore_hash": "705f95352cdea096806c0d9ec59fafb22161f4b7",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-060-build-1797293048789.log",
+      "chave_cache": "5a5624e262dcab194c42ab3b69012d8558984f45e1e03cd16fe2118c419b2d6b",
+      "digest_insumos": "705f95352cdea096806c0d9ec59fafb22161f4b7",
+      "vermelho_dispensado": null
+    },
+    "determinismo": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "node ferramentas/determinismo/comparar_alvos.mjs",
+      "codigo_saida": 0,
+      "saida": "determinismo: digests no nativo...\ndeterminismo: compilando para wasm32-unknown-unknown...\ndeterminismo: 10 sorteios no wasm32, 6 por vez (cerca de 30 s cada)...\n... [11 linhas omitidas] ...\n9     Manaus      10       89991b8b6dcff6c6  89991b8b6dcff6c6  89991b8b6dcff6c6  ok\n\ndeterminismo: 10 casos iguais na referência, no nativo e no wasm32 [95 s]",
+      "executado_em": "14/12/26 21:05",
+      "commit_execucao": "59b36b528831fbc65fc122993f78c5124b986c67",
+      "arvore_hash": "705f95352cdea096806c0d9ec59fafb22161f4b7",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-060-determinismo-1797293144980.log",
+      "chave_cache": "9eea61a7de758e1ab1ce27b7f9dafd054ef30a8d00c01df81bd9510b1e7c572e",
+      "digest_insumos": "705f95352cdea096806c0d9ec59fafb22161f4b7",
+      "vermelho_dispensado": null
+    }
+  },
+  "achados": [],
+  "validacao": "nao_requer",
+  "validado_em": null,
+  "validacao_motivo": "Perfil enxuto: validação manual aconselhada, sem bloqueio para esta mudança.",
+  "tarefas_geradas": [],
+  "adrs": [
+    "ADR-011"
+  ],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-14--21h08--TASK-RF-060--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "14/12/26 21:08",
+    "commit_base": "59b36b528831fbc65fc122993f78c5124b986c67",
+    "digest_do_codigo": "2293f777e1fde25ab07ec06b84fe0504e97c439044c45282cf6c0d44a7ce8f41",
+    "duracao_ms": 51,
+    "linhas_adicionadas": 602,
+    "arquivos": [
+      "src/sorteio/atalhos.rs",
+      "src/sorteio/mod.rs",
+      "src/sorteio/multi_globo.rs",
+      "src/sorteio/placar_tv.rs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:port-oop-to-bevy-ecs",
+      "habilidade:physics-test-validator",
+      "padrao:rust",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "git diff 59b36b5 de src/sorteio/atalhos.rs, mod.rs, multi_globo.rs e placar_tv.rs, com o roteiro do modo leve (reuso, ECS, acoplamento, bordas). O lint de linhas não é declarado no contexto: nada foi conferido por regra além do clippy do gate.",
+    "achados": [
+      {
+        "nivel": "recomendacao",
+        "arquivo": "src/sorteio/mod.rs",
+        "linha": 2545,
+        "problema": "O comentário do limite da parede dizia que a TASK-RF-059 tiraria os limites do tamanho do estúdio; com o replanejamento, isso foi para a TASK-RF-061.",
+        "sugestao": "Apontar para a TASK-RF-061.",
+        "destino": "corrigir",
+        "motivo": null
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "src/sorteio/mod.rs",
+        "linha": 2549,
+        "problema": "Com o estúdio ligado e --arranjo anel ou arco, o caminho da câmera (5,85 m no anel de 7, ~9 m no arco) é puxado para 5,65 m pela trava da parede, e algum globo pode sair do quadro.",
+        "sugestao": "Aceito: anel e arco são opção de teste, pensada para rodar sem estúdio (o teste de quadro usa a geometria sem a trava). O estúdio dinâmico resolve.",
+        "destino": "tarefa",
+        "ref": "TASK-RF-061",
+        "motivo": null
+      }
+    ]
+  }
+}

@@ -317,7 +317,7 @@ fn modo_da_tv(tvs_ligadas: bool, camera_ligada: bool, ao_vivo_pedido: bool, ulti
     }
 }
 
-/// Recursos e cache de sprites 2D + texturas/materiais RenderTarget das 1..6 TVs frontais e `CAM 2`.
+/// Recursos e cache de sprites 2D + texturas/materiais RenderTarget das 1..7 TVs frontais e `CAM 2`.
 #[derive(Resource)]
 pub(super) struct EstadoPlacarTv {
     pub visivel: bool,
@@ -789,7 +789,7 @@ pub(super) fn textura_tv_bola_sorteada(numero: usize, cor: [f32; 3]) -> Image {
     )
 }
 
-/// Monta o placar televisivo (barra inferior fixa + monitor `CAM 2` PiP + 1..6 câmeras/TVs das mesas)
+/// Monta o placar televisivo (barra inferior fixa + monitor `CAM 2` PiP + 1..7 câmeras/TVs das mesas)
 /// e devolve os handles dos 6 slots vazios numerados para reuso imediato no placar lateral multi-globo.
 pub(super) fn montar_placar_tv(
     commands: &mut Commands,
@@ -1293,7 +1293,7 @@ pub(super) fn bolas_confirmadas_na_caixa(globo: &Globe) -> Vec<usize> {
         .collect()
 }
 
-/// Atualiza a barra inferior de transmissão, animações 2D (quadrado de destaque + 6 slots) e o estado das 1..6 câmeras.
+/// Atualiza a barra inferior de transmissão, animações 2D (quadrado de destaque + 6 slots) e o estado das 1..7 câmeras.
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub(super) fn atualizar_barra_placar_tv(
     time_real: Res<Time<Real>>,
@@ -1514,7 +1514,7 @@ pub(super) fn atualizar_barra_placar_tv(
     }
 }
 
-/// Vincula a malha `tv_mesa_tela` de cada globo ao seu material `RenderTarget` dedicado (`G1..G6`).
+/// Vincula a malha `tv_mesa_tela` de cada globo ao seu material `RenderTarget` dedicado (`G1..G7`).
 #[allow(clippy::type_complexity)]
 pub(super) fn marcar_telas_tv_mesa(
     mut commands: Commands,
@@ -1544,7 +1544,7 @@ pub(super) fn marcar_telas_tv_mesa(
     }
 }
 
-/// Atualiza o monitor HUD `CAM 2` (1 globo), as 1..6 câmeras sob demanda (`0 ms` ociosas),
+/// Atualiza o monitor HUD `CAM 2` (1 globo), as 1..7 câmeras sob demanda (`0 ms` ociosas),
 /// os materiais das TVs frontais (`AoVivo` / `"BOLA SORTEADA"` / `"AGUARDANDO"` / `Desligada`)
 /// e a rotação física das mini câmeras PTZ.
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
@@ -1615,9 +1615,8 @@ pub(super) fn atualizar_monitor_pip_tv(
             cam.is_active = ativa_agora;
         }
         if ativa_agora {
-            let desloc = Vec3::X * inst.deslocamento_x;
-            let pivo_mundo = PIVO_CAMERA_MESA + desloc;
-            let alvo_mundo = ALVO_CATRACA_PIP + desloc;
+            let pivo_mundo = inst.pose.transform_point(PIVO_CAMERA_MESA);
+            let alvo_mundo = inst.pose.transform_point(ALVO_CATRACA_PIP);
             let dir = (alvo_mundo - pivo_mundo).normalize_or(Vec3::NEG_X);
             let pos_lente = pivo_mundo + dir * AVANCO_LENTE_PIP_M;
             *tf = Transform::from_translation(pos_lente).looking_at(alvo_mundo, Vec3::Y);
