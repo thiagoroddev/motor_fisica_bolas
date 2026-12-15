@@ -3,6 +3,23 @@
  "versao_esquema": 1,
  "rodadas": [
   {
+   "arquivo": "bevy/desktop/2026-12-15T03-04-31Z--alta-g7.json",
+   "legado": false,
+   "engine": "bevy",
+   "plataforma": "desktop",
+   "renderizador": "deferred (Vulkan)",
+   "aparelho": "BIOSTAR Group B560MX-E PRO",
+   "inicio": "2026-12-15T03:04:31Z",
+   "versao_contrato": 4,
+   "preset": "alta",
+   "personalizado": false,
+   "globos": 7,
+   "fps_medio": 49.1,
+   "fps_1pct_baixo": 21.8,
+   "pior_quadro_ms": 54.31,
+   "digest_ok": true
+  },
+  {
    "arquivo": "bevy/desktop/2026-12-15T02-26-03Z--minima-g7.json",
    "legado": false,
    "engine": "bevy",
