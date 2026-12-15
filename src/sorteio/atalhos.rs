@@ -78,6 +78,7 @@ pub(super) const CATALOGO_ATALHOS: &[CategoriaAtalhos] = &[
             atalho("I", "Info técnica", &[KeyCode::KeyI]),
             atalho("F / F9", "Desempenho (FPS)", &[KeyCode::KeyF, KeyCode::F9]),
             atalho("B", "Placar", &[KeyCode::KeyB]),
+            atalho("N", "Cartão do benchmark (--benchmark-engines)", &[KeyCode::KeyN]),
             atalho("T", "Tema claro / escuro", &[KeyCode::KeyT]),
             atalho("H / F10", "Ocultar toda a interface", &[KeyCode::KeyH, KeyCode::F10]),
             atalho("Esc", "Fechar painel aberto", &[KeyCode::Escape]),
@@ -272,7 +273,7 @@ mod tests {
     use super::*;
 
     /// Arquivos onde o modo trata teclas.
-    const FONTES_COM_TECLAS: [&str; 2] = [include_str!("mod.rs"), include_str!("painel_local.rs")];
+    const FONTES_COM_TECLAS: [&str; 3] = [include_str!("mod.rs"), include_str!("painel_local.rs"), include_str!("benchmark.rs")];
 
     fn todos_os_atalhos() -> impl Iterator<Item = &'static Atalho> {
         CATALOGO_ATALHOS.iter().flat_map(|c| c.atalhos.iter())

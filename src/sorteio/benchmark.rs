@@ -135,6 +135,8 @@ pub(super) struct Benchmark {
     marcas: [Option<f64>; 4],
     modelos: Vec<Handle<Gltf>>,
     quadros_desenhados: u64,
+    /// O cartão na tela (tecla N).
+    cartao_visivel: bool,
     texto: String,
     resposta_do_registro: Option<Mutex<mpsc::Receiver<String>>>,
 }
@@ -168,6 +170,7 @@ impl Benchmark {
             marcas,
             modelos: Vec::new(),
             quadros_desenhados: 0,
+            cartao_visivel: true,
             texto: String::new(),
             resposta_do_registro: None,
         }
@@ -242,6 +245,9 @@ fn teclas_benchmark(
     mut tempo_virtual: ResMut<Time<Virtual>>,
 ) {
     let agora = time_real.elapsed_secs_f64();
+    if keys.just_pressed(KeyCode::KeyN) {
+        bench.cartao_visivel = !bench.cartao_visivel;
+    }
     if keys.just_pressed(KeyCode::Space) {
         executar(Acao::Medir, &mut bench, &mut estado, &graficos, &mut tempo_virtual, agora);
     }
@@ -894,11 +900,13 @@ struct CartaoBenchmark;
 #[derive(Component)]
 struct TextoCartaoBenchmark;
 
-fn fonte(tamanho: f32) -> TextFont {
-    TextFont { font_size: tamanho.into(), ..default() }
+fn fonte(fonte: &Handle<Font>, tamanho: f32) -> TextFont {
+    TextFont { font: fonte.clone().into(), font_size: tamanho.into(), ..default() }
 }
 
-fn montar_cartao(mut commands: Commands) {
+fn montar_cartao(mut commands: Commands, asset_server: Res<AssetServer>) {
+    // A fonte da interface: a padrão do Bevy não tem acentos.
+    let noto: Handle<Font> = asset_server.load("fonts/NotoSans-Regular.ttf");
     // No topo, centralizado: embaixo ficam o placar e a barra dos globos, à esquerda o painel [G].
     commands
         .spawn((
@@ -928,8 +936,8 @@ fn montar_cartao(mut commands: Commands) {
                 BorderColor::all(graficos_ui::PAINEL_BORDA),
             ))
             .with_children(|c| {
-                c.spawn((Text::new("BENCHMARK DE ENGINES"), fonte(13.0), TextColor(graficos_ui::SECAO_COR)));
-                c.spawn((Text::new(""), fonte(12.0), TextColor(graficos_ui::TEXTO_PRINCIPAL), TextoCartaoBenchmark));
+                c.spawn((Text::new("BENCHMARK DE ENGINES"), fonte(&noto, 13.0), TextColor(graficos_ui::SECAO_COR)));
+                c.spawn((Text::new(""), fonte(&noto, 12.0), TextColor(graficos_ui::TEXTO_PRINCIPAL), TextoCartaoBenchmark));
                 c.spawn(Node { column_gap: Val::Px(8.0), ..default() }).with_children(|linha| {
                     for (rotulo, acao) in [("Medir [Espaço]", Acao::Medir), ("Reiniciar [R]", Acao::Reiniciar)] {
                         linha
@@ -944,7 +952,7 @@ fn montar_cartao(mut commands: Commands) {
                                 BotaoDoCartao(acao),
                             ))
                             .with_children(|b| {
-                                b.spawn((Text::new(rotulo), fonte(12.0), TextColor(graficos_ui::TEXTO_PRINCIPAL)));
+                                b.spawn((Text::new(rotulo), fonte(&noto, 12.0), TextColor(graficos_ui::TEXTO_PRINCIPAL)));
                             });
                     }
                 });
@@ -961,7 +969,7 @@ fn atualizar_cartao(
     mut texto: Query<&mut Text, With<TextoCartaoBenchmark>>,
 ) {
     if let Ok(mut vis) = cartao.single_mut() {
-        let quer = if estado.ocultar_toda_ui { Visibility::Hidden } else { Visibility::Inherited };
+        let quer = if estado.ocultar_toda_ui || !bench.cartao_visivel { Visibility::Hidden } else { Visibility::Inherited };
         if *vis != quer {
             *vis = quer;
         }
@@ -970,7 +978,7 @@ fn atualizar_cartao(
     let carga = format!("{n} globo(s), casos de referência 1 a {n} · {}", graficos.rotulo_preset());
     let corpo = match bench.fase {
         Fase::Pronta | Fase::Feita => format!(
-            "{carga}\nEspaço mede {:.0} s · R reinicia · 1/2/3 Mínima/Média/Alta · F1–F4 câmera · T tema · Q/E globos{}",
+            "{carga}\nEspaço mede {:.0} s · R reinicia · N oculta o cartão · 1/2/3 Mínima/Média/Alta · F1–F4 câmera · T tema · Q/E globos{}",
             bench.roteiro_s,
             if bench.texto.is_empty() { String::new() } else { format!("\n{}", bench.texto) }
         ),

@@ -66,7 +66,7 @@
 
 A tarefa está pausada, aberta. Faltam estes ajustes, e depois a medida:
 
-1. **Tecla para o cartão.** O cartão do benchmark precisa de uma tecla para mostrar e esconder,
+1. **Feito: tecla para o cartão (`N`).** O cartão do benchmark precisa de uma tecla para mostrar e esconder,
    como os outros painéis. Hoje ele só some com a interface inteira. Pôr a tecla no
    `src/sorteio/atalhos.rs` e na ficha do modo.
 2. **Enquadramento da câmera principal.** Com 7 globos, a vista principal (F1 e o início do
@@ -77,7 +77,7 @@ A tarefa está pausada, aberta. Faltam estes ajustes, e depois a medida:
    alguém filmando a fileira. Entra no roteiro do `benchmark.rs` (`aplicar_vista` e `VISTAS`).
    A mudança no roteiro precisa ir para o `painel.json`, seção `medida`, para as outras engines
    repetirem.
-4. **Fonte do cartão.** O cartão usa a fonte padrão do Bevy, que não tem acentos ("refer?ncia",
+4. **Feito: fonte do cartão (NotoSans).** O cartão usa a fonte padrão do Bevy, que não tem acentos ("refer?ncia",
    "M?NIMA"). Usar a fonte do resto da interface (`assets/fonts/NotoSans-Regular.ttf`).
 
 ## A resposta

@@ -43,6 +43,7 @@ Só o botão Medir grava.
 | `F1` a `F4` | Vista 3/4, Catraca, Frontal e Palco (fora da medida) |
 | `T` | tema escuro e claro (fora da medida) |
 | `Q` / `E` | um globo a mais ou a menos (fora da rodada) |
+| `N` | mostra e esconde o cartão do benchmark |
 | `G`, `F`, `H`, `M` | gráficos, desempenho, interface e música, como no app |
 
 `4` a `7`, `P` (pausa), `C` (câmera lenta) e `L` (local) ficam desligadas: a carga tem de ser a mesma
