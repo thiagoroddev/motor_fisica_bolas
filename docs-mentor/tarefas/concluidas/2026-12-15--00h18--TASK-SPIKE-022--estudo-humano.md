@@ -64,16 +64,16 @@
 
 ## Pendências do mantenedor (pausa em 14/12/2026, primeira olhada no modo)
 
-A tarefa está pausada, aberta. Faltam estes ajustes, e depois a medida:
+Situação no fechamento (15/12/2026): os quatro itens foram resolvidos, os dois últimos dentro da TASK-RF-062.
 
 1. **Feito: tecla para o cartão (`N`).** O cartão do benchmark precisa de uma tecla para mostrar e esconder,
    como os outros painéis. Hoje ele só some com a interface inteira. Pôr a tecla no
    `src/sorteio/atalhos.rs` e na ficha do modo.
-2. **Feito (falta conferir na tela): enquadramento da câmera principal.** O F1 agora procura o giro e a distância em que as mesas de 2 a 7 globos cabem (`enquadramento_3_4_para_globos`, com teste). Com 7 globos, a vista principal (F1 e o início do
+2. **Feito: enquadramento da câmera principal.** O mantenedor mediu depois da mudança (rodada de 03:04Z). O F1 agora procura o giro e a distância em que as mesas de 2 a 7 globos cabem (`enquadramento_3_4_para_globos`, com teste). Com 7 globos, a vista principal (F1 e o início do
    roteiro) não mostra todos. O enquadramento certo é o do print do mantenedor: os 7 globos em
    diagonal, do primeiro em primeiro plano à esquerda até o último ao fundo à direita, com os tubos
    à vista.
-3. **Câmera móvel no roteiro.** Uma câmera que passa em frente aos globos, indo e voltando, como
+3. **Feito na TASK-RF-062: câmera móvel no roteiro.** É a `geral_movel`, que está em `medida.cameras` no `painel.json` v4. Uma câmera que passa em frente aos globos, indo e voltando, como
    alguém filmando a fileira. Entra no roteiro do `benchmark.rs` (`aplicar_vista` e `VISTAS`).
    A mudança no roteiro precisa ir para o `painel.json`, seção `medida`, para as outras engines
    repetirem.
@@ -124,7 +124,17 @@ subcomando `gravar` e a nota `semente_por_globo` no contrato.
   `registro.mjs` real.
 - O app abre por `cargo run --release -- --benchmark-engines --globos 3` e roda 40 s sem erro. Sem o
   Medir, nada é gravado.
-- **Medida do mantenedor: pendente.** Quem mede é o mantenedor, pelo roteiro abaixo.
+- **Medida do mantenedor feita** em 14 e 15/12/2026, 7 globos, em `benchmark/resultados/bevy/desktop/`.
+  Os digests dos 7 globos conferem nas 4 rodadas.
+
+| Rodada | Contrato | FPS médio | 1% baixo | GPU (ms) | r |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Alta, 02:22Z | 3 | 50,5 | 23,5 | 18,2 | 0,72 |
+| Média, 02:24Z | 3 | 72,3 | 25,5 | 12,2 | 0,70 |
+| Mínima, 02:26Z | 3 | 107,9 | 29,8 | 5,2 | 0,65 |
+| Alta, 03:04Z | 4 | 49,1 | 21,8 | 15,4 | 0,73 |
+
+  As rodadas do contrato 3 e do 4 têm roteiros diferentes, então a comparação entre elas não é exata.
 
 **Armadilhas.**
 - **Digest no fim.** Ele tem de ser tirado no subpasso exato em que o sorteio termina, porque o
@@ -174,7 +184,7 @@ subcomando `gravar` e a nota `semente_por_globo` no contrato.
     "Draw calls, triângulos e memória de vídeo vão null: o Bevy 0.20 não os informa em tempo de execução.",
     "O Bevy tem 4 câmeras no roteiro e a Godot 3; as estatísticas por câmera não se comparam uma a uma.",
     "O painel K no modo benchmark ainda lista as teclas do app normal.",
-    "Medida real do mantenedor pendente."
+    "As 3 primeiras rodadas são do roteiro do contrato 3; só a Alta de 03:04Z usa o do contrato 4."
   ]
 }
 ```

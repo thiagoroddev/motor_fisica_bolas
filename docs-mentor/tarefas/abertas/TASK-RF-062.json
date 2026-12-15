@@ -4,7 +4,7 @@
   "tipo": "RF",
   "titulo": "Câmeras por globo no --sorteio: F1 a F7 vão para o globo k, 0 para a visão geral, X/Shift+X trocam a câmera só do grupo em uso; contrato v4 com o roteiro por nome de câmera",
   "fatia_de": null,
-  "estado": "aberta",
+  "estado": "em-execucao",
   "cerimonia": "Standard",
   "perfil": null,
   "valor": "importante",
@@ -21,20 +21,80 @@
   "requisitos": [],
   "sem_requisito_motivo": "pedido direto do mantenedor em 14/12/2026; o catálogo não tem requisito de câmeras do multi-globo",
   "criada_em": "14/12/26 23:52",
-  "iniciada_em": null,
-  "commit_base": null,
+  "iniciada_em": "15/12/26 00:18",
+  "commit_base": "b0b3bb306d5358b426f620d9e10261022b82f2f3",
   "concluida_em": null,
   "plano": {
-    "muda": [],
-    "criterios_aceite": [],
-    "impacto": null,
-    "riscos": [],
+    "muda": [
+      "src/sorteio/mod.rs - enum Vista (Geral/Globo) e vizinha(); aplicar_vista por vista com a pose do globo; F1 a F7, 0 e X/Shift+X em orbitar_camera; câmera móvel (vista_movel, 20 s ida e volta); reenquadramento em Q/E na visão geral 3/4",
+      "src/sorteio/benchmark.rs - ROTEIRO por nome de câmera (5 câmeras); teste do roteiro contra medida.cameras e teste do X dentro do grupo",
+      "src/sorteio/atalhos.rs - F1 a F7, 0 e X/Shift+X no catálogo, no lugar de F1 a F4",
+      "src/sorteio/graficos_ui.rs - teste dos presets lê o contrato v4",
+      "benchmark/contrato/painel.json - versão 4; ação camera com F1 a F7, 0 e X; medida.cameras com o roteiro por nome",
+      "benchmark/registro.test.mjs - versão 4; nome esperado da rodada com o sufixo -gN",
+      "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Modos/Benchmark de engines.md e Globo de sorteio.md - teclas novas"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "F1 a F7 vão para o globo k (só os que existem); X e Shift+X trocam só entre as câmeras daquele globo (frontal, catraca, 3/4)",
+        "teste": "src/sorteio/benchmark.rs > x_troca_so_dentro_do_grupo"
+      },
+      {
+        "texto": "0 vai para a visão geral, e X troca só entre 3/4 com todos, frente da linha e a câmera móvel",
+        "teste": "src/sorteio/benchmark.rs > x_troca_so_dentro_do_grupo"
+      },
+      {
+        "texto": "A visão geral 3/4 enquadra todos os globos, de 2 a 7, dentro da parede",
+        "teste": "src/sorteio/multi_globo.rs > enquadramento_da_linha_mostra_todos_os_globos"
+      },
+      {
+        "texto": "O roteiro do benchmark usa as câmeras do contrato v4 pelo nome, na mesma ordem",
+        "teste": "src/sorteio/benchmark.rs > roteiro_troca_de_camera_a_cada_10_s"
+      },
+      {
+        "texto": "Toda tecla tratada aparece uma vez só no catálogo de atalhos",
+        "teste": "src/sorteio/atalhos.rs > catalogo_cobre_todas_as_teclas_tratadas"
+      }
+    ],
+    "pedido_original": "precisa de um sistema de camera pra mais de um globo, com as teclas que selecionam um globo individual e vai pras cameras dele, tipo F1 vai pra frontal do globo 1, ai a tecla que muda de camera linearmente muda pra proxima apenas do globo 1, da catraca, e qualquer outra que tiver. F2 vai pro globo 2, a tecla que muda de camera muda só entre a do globo 2. Ai uma tecla pra camera geral que enquadra todas, que se apertar a que muda, muda só a da visão geral pra que se move por exemplo ou qualque outra",
+    "solucao_sugerida": "F1, F2... selecionam o globo; uma tecla troca a câmera dentro do grupo; outra tecla vai para a visão geral",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Câmeras nomeadas por grupo com tecla de ciclo (padrão de transmissão e de jogos de corrida: câmera por carro, ciclo de ângulos)",
+        "pegaria_o_caso": "sim, é a proposta",
+        "por_que_nao": "adotada"
+      },
+      {
+        "pratica": "Cinemachine/virtual cameras com prioridade (Unity)",
+        "pegaria_o_caso": "sim",
+        "por_que_nao": "não existe no Bevy; um enum de vistas com a pose do globo resolve sem dependência"
+      }
+    ],
+    "problema_canonico": "seleção de câmera por grupo (camera switching / virtual cameras)",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar ao desenho. As teclas foram ajustadas no plano porque F8, F9 e F10 já estão ocupadas: 0 para a visão geral e X/Shift+X para o ciclo.",
+      "o_que_preocupa": "O contrato v4 muda as teclas de câmera e o roteiro: a Godot fica no 3 até a TASK-SPIKE-017/021, e as rodadas do contrato 3 e do 4 não se comparam câmera a câmera."
+    },
+    "impacto": "src/sorteio (câmera, atalhos, benchmark) e benchmark/contrato; Godot precisa seguir o contrato v4",
+    "riscos": [
+      "A pose do globo no anel e no arco gira as câmeras do globo; conferido só por conta, não na tela",
+      "As rodadas do contrato 3 não se comparam câmera a câmera com as do 4"
+    ],
     "dependencias_novas": [],
-    "proporcionalidade": null
+    "proporcionalidade": "Pediram câmeras por globo com ciclo e uma visão geral; proponho um enum de vistas e três teclas, sem dependência nova. É do tamanho do pedido porque reusa as vistas e os enquadramentos que já existiam e só os leva para a pose de cada globo.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": null,
+      "roteiro": "cargo run --release -- --benchmark-engines --globos 7; F3 e X algumas vezes (fica no globo 3); 0 e X duas vezes (câmera móvel)",
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null
   },
   "gates": {},
   "achados": [],
-  "validacao": "nao_requer",
+  "validacao": "pendente",
   "validado_em": null,
   "validacao_motivo": null,
   "tarefas_geradas": [],

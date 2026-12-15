@@ -4,7 +4,7 @@
   "tipo": "SPIKE",
   "titulo": "E11 Bevy A2 · modo de benchmark do app (--benchmark-engines): Medir e R, roteiro de câmeras de 70 s, registro no esquema enviado ao servir.mjs (sem servidor, arquivo local) e o globo k rodando o sorteio de referência k com o digest conferido",
   "fatia_de": "TASK-SPIKE-010",
-  "estado": "pausada",
+  "estado": "concluida",
   "cerimonia": "Strict",
   "perfil": null,
   "valor": "importante",
@@ -25,7 +25,7 @@
   "criada_em": "14/12/26 02:42",
   "iniciada_em": "14/12/26 22:36",
   "commit_base": "4de10f92813742646dfb3ddfaae614363cc6d97b",
-  "concluida_em": null,
+  "concluida_em": "15/12/26 00:18",
   "plano": {
     "muda": [
       "src/main.rs - --benchmark-engines abre o sorteio no modo de benchmark; linha no --help",
@@ -36,7 +36,10 @@
       "benchmark/registro.test.mjs - teste do gravar numa pasta temporária",
       "benchmark/contrato/painel.json - nota em medida: o globo k roda o caso de referência k (versão continua 3)",
       "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Modos/Benchmark de engines.md - ficha do modo com as teclas",
-      "README.md, 0_Indice.md e docs-mentor/referencias.md - o modo novo"
+      "README.md, 0_Indice.md e docs-mentor/referencias.md - o modo novo",
+      "src/sorteio/atalhos.rs - tecla N do cartão do benchmark no catálogo; o teste de catálogo passa a ler também o benchmark.rs",
+      "benchmark/resultados/indice.json e benchmark/resultados/bevy/desktop/*.json - as 4 rodadas medidas pelo mantenedor (14 e 15/12/2026)",
+      "src/sorteio/multi_globo.rs - a barra dos globos não responde no benchmark; enquadramento_3_4_para_globos (F1 com todos os globos, com teste)"
     ],
     "criterios_aceite": [
       {
@@ -187,6 +190,21 @@
         "effort": "alto",
         "justificativa": "app, esquema e registro.mjs ao mesmo tempo, mais o tempo real da medida, que os testes não pegam"
       }
+    },
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "RenderDiagnosticsPlugin do Bevy 0.20 (tempo de CPU e GPU por passo de render)",
+        "FrameTimeDiagnosticsPlugin do Bevy",
+        "Tracy, profiler externo"
+      ],
+      "motivo_descarte": "O FrameTime e o Tracy não gravam no esquema comum do E11 nem conferem o digest do sorteio. O RenderDiagnosticsPlugin foi usado como fonte da CPU e da GPU de render.",
+      "o_que_resta_construir": "O modo que roda a carga fixa (casos de referência, roteiro do contrato) e grava a rodada no esquema comum. É o que esta tarefa entregou."
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "RenderDiagnosticsPlugin do Bevy, o validador e o índice do benchmark/registro.mjs, e as contas de estatística do medida.gd da Godot",
+      "custo_estimado": "Zero em dinheiro ou licença.",
+      "dependencias_ou_infra": "Nenhuma dependência nova. O Node já é usado pelo benchmark.",
+      "tempo_substituido": "Reusar o registro.mjs evitou um segundo validador e um servidor no Bevy; reusar o plugin evitou medir a GPU à mão com consultas de timestamp."
     }
   },
   "gates": {
@@ -195,17 +213,17 @@
       "vermelho_em": null,
       "comando": "cargo check --workspace && cargo check -p nucleo_bolas --target wasm32-unknown-unknown",
       "codigo_saida": 0,
-      "saida": "Checking determinismo v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/musing-brattain-fbb675/crates/determinismo)\n    Checking nucleo_nativo v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/musing-brattain-fbb675/benchmark/nucleo_nativo)\n    Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/musing-brattain-fbb675)\n... [19 linhas omitidas] ...\n   Compiling serde_derive v1.0.229\n    Checking nucleo_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/musing-brattain-fbb675/crates/nucleo_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 8.97s",
-      "executado_em": "14/12/26 23:10",
-      "commit_execucao": "4de10f92813742646dfb3ddfaae614363cc6d97b",
-      "arvore_hash": "bebf5005a3bbbdef74ba174ca170af1e5496d883",
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/musing-brattain-fbb675)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 5.05s\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.24s",
+      "executado_em": "15/12/26 00:13",
+      "commit_execucao": "b0b3bb306d5358b426f620d9e10261022b82f2f3",
+      "arvore_hash": "381a7aa2cfb8c28ffac5678e7009cd6661b67850",
       "arvore_sem_documentos": true,
       "evidencia_url": null,
       "motivo": null,
       "ressalva": null,
-      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-022-tipos-1797300628940.log",
-      "chave_cache": "6625437ef529a9426735d7687467451a3554183a689fa4447602aa846a17d406",
-      "digest_insumos": "bebf5005a3bbbdef74ba174ca170af1e5496d883",
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-022-tipos-1797304403522.log",
+      "chave_cache": "1a4e354aa931348b8b823fb31cefded620ab22feb40d9d806434bbd1ff34aeb9",
+      "digest_insumos": "381a7aa2cfb8c28ffac5678e7009cd6661b67850",
       "vermelho_dispensado": null
     },
     "lint": {
@@ -213,17 +231,17 @@
       "vermelho_em": null,
       "comando": "cargo clippy --workspace -- -D warnings",
       "codigo_saida": 0,
-      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.24s",
-      "executado_em": "14/12/26 23:10",
-      "commit_execucao": "4de10f92813742646dfb3ddfaae614363cc6d97b",
-      "arvore_hash": "bebf5005a3bbbdef74ba174ca170af1e5496d883",
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/musing-brattain-fbb675)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 1.77s",
+      "executado_em": "15/12/26 00:13",
+      "commit_execucao": "b0b3bb306d5358b426f620d9e10261022b82f2f3",
+      "arvore_hash": "381a7aa2cfb8c28ffac5678e7009cd6661b67850",
       "arvore_sem_documentos": true,
       "evidencia_url": null,
       "motivo": null,
       "ressalva": null,
-      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-022-lint-1797300630584.log",
-      "chave_cache": "b8386fcb667e7011ecc90b1429f96d737d697386eb66f3187acb1a170281fb98",
-      "digest_insumos": "bebf5005a3bbbdef74ba174ca170af1e5496d883",
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-022-lint-1797304406758.log",
+      "chave_cache": "6aaa74d7d10ceac4c338ae67835343e8ae7b29466d1076b5e4d6301a3478b248",
+      "digest_insumos": "381a7aa2cfb8c28ffac5678e7009cd6661b67850",
       "vermelho_dispensado": null
     },
     "testes": {
@@ -231,17 +249,17 @@
       "vermelho_em": null,
       "comando": "cargo test --workspace",
       "codigo_saida": 0,
-      "saida": "running 117 tests\ntest ambiente::tests::fatores_cor_e_atrito_respeitam_limites_seguros ... ok\ntest ambiente::tests::modo_isa_preserva_padrao_exato_do_motor ... ok\n... [316 linhas omitidas] ...\n     Running unittests src/lib.rs (target/debug/deps/nucleo_bolas-501102145f75cb2f)\n     Running unittests src/lib.rs (target/debug/deps/nucleo_nativo-832296eb743280ec)\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-3c646b36448133b0)",
-      "executado_em": "14/12/26 23:12",
-      "commit_execucao": "4de10f92813742646dfb3ddfaae614363cc6d97b",
-      "arvore_hash": "bebf5005a3bbbdef74ba174ca170af1e5496d883",
+      "saida": "running 117 tests\ntest ambiente::tests::fatores_cor_e_atrito_respeitam_limites_seguros ... ok\ntest ambiente::tests::gravidade_e_ar_umido_conferem_com_referencias_geodesicas ... ok\n... [315 linhas omitidas] ...\n     Running unittests src/lib.rs (target/debug/deps/nucleo_bolas-501102145f75cb2f)\n     Running unittests src/lib.rs (target/debug/deps/nucleo_nativo-832296eb743280ec)\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-3c646b36448133b0)",
+      "executado_em": "15/12/26 00:14",
+      "commit_execucao": "b0b3bb306d5358b426f620d9e10261022b82f2f3",
+      "arvore_hash": "381a7aa2cfb8c28ffac5678e7009cd6661b67850",
       "arvore_sem_documentos": true,
       "evidencia_url": null,
       "motivo": null,
       "ressalva": null,
-      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-022-testes-1797300723071.log",
-      "chave_cache": "d5fe78ce28cbc63d3f9dd217e7d28ca20d6cf9bcc74d70c0c48364b5b4767cbb",
-      "digest_insumos": "bebf5005a3bbbdef74ba174ca170af1e5496d883",
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-022-testes-1797304496704.log",
+      "chave_cache": "62630c9741d9f1d4e85340c2f3be6fa7a1e6c2d0ae8646ef3f5ba03210cd2432",
+      "digest_insumos": "381a7aa2cfb8c28ffac5678e7009cd6661b67850",
       "vermelho_dispensado": null
     },
     "build": {
@@ -249,17 +267,17 @@
       "vermelho_em": null,
       "comando": "cargo build --workspace",
       "codigo_saida": 0,
-      "saida": "Compiling determinismo v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/musing-brattain-fbb675/crates/determinismo)\n   Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/musing-brattain-fbb675)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 1m 28s",
-      "executado_em": "14/12/26 23:13",
-      "commit_execucao": "4de10f92813742646dfb3ddfaae614363cc6d97b",
-      "arvore_hash": "bebf5005a3bbbdef74ba174ca170af1e5496d883",
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/musing-brattain-fbb675)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 1m 02s",
+      "executado_em": "15/12/26 00:16",
+      "commit_execucao": "b0b3bb306d5358b426f620d9e10261022b82f2f3",
+      "arvore_hash": "381a7aa2cfb8c28ffac5678e7009cd6661b67850",
       "arvore_sem_documentos": true,
       "evidencia_url": null,
       "motivo": null,
       "ressalva": null,
-      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-022-build-1797300813061.log",
-      "chave_cache": "53b7ccc38b9cc75ff8237cee852c34912ef2bee49af5081c1733e6c20a9692da",
-      "digest_insumos": "bebf5005a3bbbdef74ba174ca170af1e5496d883",
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-022-build-1797304560718.log",
+      "chave_cache": "f2ac90dce2787ac9d750673356b218c65a908ba49cc75f0fd83d7d9460a9ff76",
+      "digest_insumos": "381a7aa2cfb8c28ffac5678e7009cd6661b67850",
       "vermelho_dispensado": null
     },
     "determinismo": {
@@ -267,42 +285,72 @@
       "vermelho_em": null,
       "comando": "node ferramentas/determinismo/comparar_alvos.mjs",
       "codigo_saida": 0,
-      "saida": "determinismo: digests no nativo...\ndeterminismo: compilando para wasm32-unknown-unknown...\ndeterminismo: 10 sorteios no wasm32, 6 por vez (cerca de 30 s cada)...\n... [11 linhas omitidas] ...\n9     Manaus      10       89991b8b6dcff6c6  89991b8b6dcff6c6  89991b8b6dcff6c6  ok\n\ndeterminismo: 10 casos iguais na referência, no nativo e no wasm32 [105 s]",
-      "executado_em": "14/12/26 23:15",
-      "commit_execucao": "4de10f92813742646dfb3ddfaae614363cc6d97b",
-      "arvore_hash": "bebf5005a3bbbdef74ba174ca170af1e5496d883",
+      "saida": "determinismo: digests no nativo...\ndeterminismo: compilando para wasm32-unknown-unknown...\ndeterminismo: 10 sorteios no wasm32, 6 por vez (cerca de 30 s cada)...\n... [11 linhas omitidas] ...\n9     Manaus      10       89991b8b6dcff6c6  89991b8b6dcff6c6  89991b8b6dcff6c6  ok\n\ndeterminismo: 10 casos iguais na referência, no nativo e no wasm32 [104 s]",
+      "executado_em": "15/12/26 00:17",
+      "commit_execucao": "b0b3bb306d5358b426f620d9e10261022b82f2f3",
+      "arvore_hash": "381a7aa2cfb8c28ffac5678e7009cd6661b67850",
       "arvore_sem_documentos": true,
       "evidencia_url": null,
       "motivo": null,
       "ressalva": null,
-      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-022-determinismo-1797300919842.log",
-      "chave_cache": "8fabf8382ae600ff67d74405a6a739fd032e74a7614402ae8851b419e3591e72",
-      "digest_insumos": "bebf5005a3bbbdef74ba174ca170af1e5496d883",
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-022-determinismo-1797304666528.log",
+      "chave_cache": "deb1fc765d893fa573e0801a2a766107e2ff0cd4baaf4c2820c20e6493b1df87",
+      "digest_insumos": "381a7aa2cfb8c28ffac5678e7009cd6661b67850",
       "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "O mantenedor rodou cargo run --release -- --benchmark-engines --globos 7 e mediu pelo botão Medir: Alta, Média e Mínima no contrato 3 e Alta no contrato 4 (14 e 15/12/2026). As 4 rodadas foram gravadas em benchmark/resultados/bevy/desktop/ pelo registro.mjs, com o índice atualizado e o digest ok nos 7 globos.",
+      "executado_em": "15/12/26 00:17",
+      "commit_execucao": "b0b3bb306d5358b426f620d9e10261022b82f2f3",
+      "arvore_hash": "381a7aa2cfb8c28ffac5678e7009cd6661b67850",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
     }
   },
   "achados": [],
-  "validacao": "pendente",
-  "validado_em": null,
-  "validacao_motivo": null,
+  "validacao": "aprovado",
+  "validado_em": "15/12/26 00:17",
+  "validacao_motivo": "O mantenedor rodou cargo run --release -- --benchmark-engines --globos 7 e mediu pelo botão Medir: Alta, Média e Mínima no contrato 3 e Alta no contrato 4 (14 e 15/12/2026). As 4 rodadas foram gravadas em benchmark/resultados/bevy/desktop/ pelo registro.mjs, com o índice atualizado e o digest ok nos 7 globos.",
   "tarefas_geradas": [],
   "adrs": [],
   "divida_tecnica": [],
   "riscos_aceitos": [],
   "absorvida_por": null,
   "cancelamento_motivo": null,
-  "narrativa": null,
+  "narrativa": "2026-12-15--00h18--TASK-SPIKE-022--estudo-humano.md",
   "pausas": [
     {
       "pausada_em": "15/12/26 00:04",
-      "retomada_em": null,
+      "retomada_em": "15/12/26 00:13",
       "motivo": "o mantenedor pediu as câmeras por globo (TASK-RF-062) antes de medir; pendências na narrativa",
       "bloqueada_por": [],
       "commit_pausa": "11ca9ada3d8fe669cc804127a02715f118839e35",
-      "commit_retomada": null
+      "commit_retomada": "b0b3bb306d5358b426f620d9e10261022b82f2f3"
     }
   ],
   "pausada_em": "15/12/26 00:04",
   "pausa_motivo": "o mantenedor pediu as câmeras por globo (TASK-RF-062) antes de medir; pendências na narrativa",
-  "bloqueada_por": []
+  "bloqueada_por": [],
+  "produto_tocado_motivo": "o modo --benchmark-engines é a régua do Bevy no E11 e vive no app do sorteio; o contrato, o registro.mjs e as rodadas medidas são do benchmark/, fora do laboratório por desenho (ADR-009) [arquivos: README.md, benchmark/contrato/painel.json, benchmark/registro.mjs, benchmark/registro.test.mjs, benchmark/resultados/bevy/desktop/2026-12-15T02-22-42Z--alta-g7.json, benchmark/resultados/bevy/desktop/2026-12-15T02-24-31Z--media-g7.json, benchmark/resultados/bevy/desktop/2026-12-15T02-26-03Z--minima-g7.json, benchmark/resultados/indice.json, src/main.rs, src/sorteio/atalhos.rs, src/sorteio/benchmark.rs, src/sorteio/graficos_ui.rs, src/sorteio/mod.rs, src/sorteio/multi_globo.rs]",
+  "memoria_operacional": {
+    "resultado": "Modo --benchmark-engines no Bevy: globo k no caso de referência k com digest conferido, roteiro de 70 s com câmeras fixas, estatísticas da Godot e registro no esquema comum gravado pelo registro.mjs gravar, sem servidor.",
+    "aprendizados": [
+      "O digest só bate com o da referência se for tirado no subpasso em que o sorteio termina, não no fim do tick.",
+      "A carga congelada até o início faz o Espaço dar o mesmo sorteio da largada automática.",
+      "O RenderDiagnosticsPlugin do Bevy 0.20 grava uma medida por câmera no mesmo lote; somar o histórico do lote, não a última medida.",
+      "Arquivo novo fora do git não tem rede: um script que grava no caminho errado apaga o trabalho."
+    ],
+    "limites_conhecidos": [
+      "Draw calls, triângulos e memória de vídeo vão null: o Bevy 0.20 não os informa em tempo de execução.",
+      "O Bevy tem 4 câmeras no roteiro e a Godot 3; as estatísticas por câmera não se comparam uma a uma.",
+      "O painel K no modo benchmark ainda lista as teclas do app normal.",
+      "As 3 primeiras rodadas são do roteiro do contrato 3; só a Alta de 03:04Z usa o do contrato 4."
+    ]
+  }
 }
