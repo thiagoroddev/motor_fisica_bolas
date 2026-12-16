@@ -942,15 +942,24 @@
     "godot": {
       "escuro": {
         "base": {
-          "ibl_forca": null,
-          "bloom_forca": null,
-          "holofotes_forca": null,
-          "area_forca": null,
-          "neon_forca": null
+          "ibl_forca": 0.34,
+          "bloom_forca": 0.14,
+          "holofotes_forca": "cena",
+          "area_forca": "cena",
+          "neon_forca": "cena"
         },
         "ajuste": {}
       },
-      "claro": null
+      "claro": {
+        "base": {
+          "ibl_forca": 1.65,
+          "bloom_forca": 0.08,
+          "holofotes_forca": "cena",
+          "area_forca": "cena",
+          "neon_forca": "cena"
+        },
+        "ajuste": {}
+      }
     }
   },
   "preset_inicial": {

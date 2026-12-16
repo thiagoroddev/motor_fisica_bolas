@@ -30,14 +30,18 @@ const copiar = (de, para) => {
   copyFileSync(de, para);
 };
 
-// 1. Assets do E2 (a versão universal dos .glb: a compacta usa meshopt, que o importador da Godot não lê).
+// 1. Assets do produto (globo_stresa_th.glb enxuto da TASK-REF-008, estudio_tv.glb maior da TASK-RF-059)
+//    e metadados da cena/bola do E2 (cena.json, bola.json, glifos_sdf.png).
 if (!existsSync(join(cenaE2, 'cena.json'))) {
   console.error(`falta a cena do E2 em ${cenaE2}: rode o preparar.mjs do E2 (cena/) antes`);
   process.exit(2);
 }
-for (const f of ['cena.json', 'estudio_tv_ibl.hdr', 'universal/globo.glb', 'universal/estudio.glb', 'bola/bola.json', 'bola/glifos_sdf.png']) {
-  copiar(join(cenaE2, f), join(projeto, 'cena', f.replace('universal/', '')));
+for (const f of ['cena.json', 'bola/bola.json', 'bola/glifos_sdf.png']) {
+  copiar(join(cenaE2, f), join(projeto, 'cena', f));
 }
+copiar(join(raiz, 'assets/sorteio/globo_stresa_th.glb'), join(projeto, 'cena/globo.glb'));
+copiar(join(raiz, 'assets/sorteio/estudio_tv.glb'), join(projeto, 'cena/estudio.glb'));
+copiar(join(raiz, 'assets/sorteio/estudio_tv_ibl.hdr'), join(projeto, 'cena/estudio_tv_ibl.hdr'));
 copiar(join(bench, 'contrato/painel.json'), join(projeto, 'painel.json'));
 // A configuração do globo que o nucleo_nativo embute: o registro lê dela o passo (hz e subpassos).
 copiar(join(raiz, 'assets/sorteio/globo_stresa.json'), join(projeto, 'cena/globo_stresa.json'));

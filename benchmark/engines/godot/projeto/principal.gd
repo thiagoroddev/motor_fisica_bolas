@@ -39,15 +39,33 @@ var ganho_emissivo := GANHO_EMISSIVO
 var plataforma: String
 var renderizador: String
 
+const CAMERAS_V4 := ["geral_3_4", "globo1_catraca", "globo1_frontal", "geral_frente", "geral_movel"]
+const GRUPO_GERAL := ["geral_3_4", "geral_frente", "geral_movel"]
+const GRUPO_GLOBO1 := ["globo1_frontal", "globo1_catraca", "geral_3_4"]
+
 var ambiente: Environment
 var atributos: CameraAttributesPractical
 var camera: Camera3D
 var camera_atual := 0
+var grupo_geral := true
+var indice_no_grupo := 0
+var cam_alvo := Vector3(0.0, 0.98, 0.05)
+var cam_yaw := -0.35
+var cam_pitch := 0.10
+var cam_distancia := 2.15
+var cam_movel_t := -1.0
 var estudio: Node3D
 var globo: Node3D
+var piso_simples: MeshInstance3D
 var luzes := {}  # nome -> Light3D
+var luzes_base := {}  # nome -> lumens base
+var luzes_antes: Array[DirectionalLight3D] = []
 var luzes_sombra: Array[Light3D] = []
 var materiais_neon := {}  # StandardMaterial3D -> energia
+var materiais_por_papel := {}  # papel -> Array[BaseMaterial3D]
+var nos_neon_globo: Array[Node3D] = []
+var ibl_base := 1.0
+var bloom_base := 0.08
 var neblina: FogVolume
 var bolas: Array[MeshInstance3D] = []
 var pecas := {}
@@ -137,6 +155,8 @@ func _ready() -> void:
 			var kv := par.split(":")
 			if kv.size() == 2:
 				mudar_chave(kv[0], kv[1] if not kv[1] in ["0", "1", "true", "false"] else kv[1] in ["1", "true"])
+	if args.has("sem-painel"):
+		painel.ocultar_tudo()
 	if args.has("medir"):
 		medida.sair_ao_fim = true
 		medir()
@@ -179,7 +199,8 @@ func _montar_ambiente() -> void:
 	var ceu := Sky.new()
 	var panorama := PanoramaSkyMaterial.new()
 	panorama.panorama = load("res://cena/estudio_tv_ibl.hdr")
-	panorama.energy_multiplier = cena["ambiente"]["intensidade"] * fator
+	ibl_base = cena["ambiente"]["intensidade"] * fator
+	panorama.energy_multiplier = ibl_base
 	ceu.sky_material = panorama
 	ambiente.sky = ceu
 	ambiente.tonemap_mode = Environment.TONE_MAPPER_ACES
@@ -187,7 +208,8 @@ func _montar_ambiente() -> void:
 	var b: Dictionary = cena["pos"]["essencial"]["bloom"]
 	ambiente.glow_hdr_threshold = b["limiar"]
 	ambiente.glow_intensity = 1.0
-	ambiente.glow_bloom = b["intensidade"]
+	bloom_base = b["intensidade"]
+	ambiente.glow_bloom = bloom_base
 	ambiente.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	ambiente.ssao_radius = 0.25
 	ambiente.ssao_intensity = 1.0
@@ -215,6 +237,8 @@ func _montar_modelos() -> void:
 		for no in raiz.find_children("*", "MeshInstance3D", true, false):
 			var malha := no as MeshInstance3D
 			var papel := Cena.papel_da_malha(cena, malha.name, malha.get_parent().name)
+			if papel.begins_with("neon_globo"):
+				nos_neon_globo.append(malha)
 			for s in malha.mesh.get_surface_count():
 				var m := malha.get_active_material(s) as BaseMaterial3D
 				if m == null:
@@ -225,11 +249,25 @@ func _montar_modelos() -> void:
 						copias[chave] = _aplicar_material(m.duplicate(), materiais[papel])
 						if papel.begins_with("neon_globo"):
 							materiais_neon[copias[chave]] = copias[chave].emission_energy_multiplier
+						if not materiais_por_papel.has(papel):
+							materiais_por_papel[papel] = []
+						materiais_por_papel[papel].append(copias[chave])
 					m = copias[chave]
 					malha.set_surface_override_material(s, m)
 				# O acrílico transparente não projeta sombra (acrilico_sem_sombra no app).
 				if m.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
 					malha.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Piso simples (Mínima / Só Chão, espelho do PisoSimplesAntes do Bevy).
+	var plano := PlaneMesh.new()
+	plano.size = Vector2(24.0, 24.0)
+	var mat_piso := StandardMaterial3D.new()
+	mat_piso.albedo_color = Color(0.18, 0.20, 0.24)
+	mat_piso.roughness = 0.85
+	plano.material = mat_piso
+	piso_simples = MeshInstance3D.new()
+	piso_simples.mesh = plano
+	piso_simples.visible = false
+	add_child(piso_simples)
 	for nome in Cena.NOS_ANIMADOS:
 		var no := globo.find_child(nome, true, false) as Node3D
 		if no == null:
@@ -294,6 +332,7 @@ func _montar_luzes() -> void:
 		luz.name = l["nome"]
 		# A Godot não concentra os lúmens no cone do spot (como o Bevy): os lúmens do cena.json servem.
 		luz.light_intensity_lumens = l["intensidade"]["lumens"]
+		luzes_base[l["nome"]] = l["intensidade"]["lumens"]
 		luz.light_color = _cor_linear(l["cor"]["linear"])
 		luz.light_size = l.get("raio_fonte_m", 0.0)
 		add_child(luz)
@@ -307,6 +346,17 @@ func _montar_luzes() -> void:
 		if l.get("sombra", false):
 			luzes_sombra.append(luz)
 		luzes[l["nome"]] = luz
+	# Luzes direcionais do modo Só Chão (Mínima), espelho do LuzDirecionalAntes do Bevy.
+	for cfg in [[true, Vector3(4.0, 9.0, 5.0), 9000.0], [false, Vector3(-5.0, 6.0, -4.0), 4000.0]]:
+		var d := DirectionalLight3D.new()
+		d.light_energy = cfg[2] / 1000.0
+		d.light_intensity_lux = cfg[2]
+		d.position = cfg[1]
+		d.shadow_enabled = false
+		d.visible = false
+		add_child(d)
+		d.look_at(Vector3.ZERO, Vector3.UP)
+		luzes_antes.append(d)
 
 
 func _montar_neblina() -> void:
@@ -331,19 +381,57 @@ func _montar_camera() -> void:
 	definir_camera(0)
 
 
-func definir_camera(i: int) -> void:
-	var c: Dictionary = cena["cameras"][i]
-	camera.fov = c["fov_vertical_graus"]
-	camera.position = Cena._v(c["posicao"])
-	camera.look_at(Cena._v(c["alvo"]), Vector3.UP)
-	camera_atual = i
+func _aplicar_orbita(alvo: Vector3, yaw: float, pitch: float, dist: float) -> void:
+	cam_alvo = alvo
+	cam_yaw = yaw
+	cam_pitch = pitch
+	cam_distancia = dist
+	_sincronizar_transform_camera()
+
+
+func _sincronizar_transform_camera() -> void:
+	var dir := Vector3(sin(cam_yaw) * cos(cam_pitch), sin(cam_pitch), cos(cam_yaw) * cos(cam_pitch))
+	camera.position = cam_alvo + dir * cam_distancia
+	camera.look_at(cam_alvo, Vector3.UP)
 	Efeitos.focar_dof(self)
 
 
-func proxima_camera() -> void:
+func nome_camera_atual() -> String:
+	return CAMERAS_V4[camera_atual]
+
+
+func definir_camera(i: int) -> void:
+	camera_atual = posmod(i, CAMERAS_V4.size())
+	var nome: String = CAMERAS_V4[camera_atual]
+	camera.fov = 40.0
+	cam_movel_t = -1.0
+	match nome:
+		"geral_3_4":
+			_aplicar_orbita(Vector3(0.0, 0.98, 0.05), -0.35, 0.10, 2.15)
+		"globo1_catraca":
+			_aplicar_orbita(Vector3(0.0, 0.80, 0.14), 1.40, 0.06, 0.72)
+		"globo1_frontal":
+			_aplicar_orbita(Vector3(0.0, 1.05, 0.05), 0.0, 0.04, 2.10)
+		"geral_frente":
+			_aplicar_orbita(Vector3(0.0, 1.12, -0.30), -0.26, 0.10, 3.85)
+		"geral_movel":
+			cam_movel_t = 0.0
+			_atualizar_camera_movel(0.0)
+
+
+func _atualizar_camera_movel(t: float) -> void:
+	var fase := t / 20.0 * TAU
+	var x := -0.6 * cos(fase)
+	var yaw := -0.25 * sin(fase)
+	_aplicar_orbita(Vector3(x, 1.0, 0.0), yaw, 0.08, 1.9)
+
+
+func proxima_camera(delta: int = 1) -> void:
 	if medida.rodando:
 		return
-	definir_camera((camera_atual + 1) % cena["cameras"].size())
+	var grupo := GRUPO_GERAL if grupo_geral else GRUPO_GLOBO1
+	indice_no_grupo = posmod(indice_no_grupo + delta, grupo.size())
+	definir_camera(CAMERAS_V4.find(grupo[indice_no_grupo]))
 
 
 func _montar_bolas() -> void:
@@ -474,15 +562,26 @@ func opcoes_da_godot(c: Dictionary) -> Dictionary:
 
 func aplicar_preset(id: String) -> void:
 	var valores: Dictionary = painel_json["presets"][id]["valores"]
+	var tema: String = str(valores.get("tema", estado.get("tema", "escuro")))
+	if tema == "padrao":
+		tema = "escuro"
+	var cal_tema = painel_json.get("calibracao", {}).get("godot", {}).get(tema, {})
+	var ajuste: Dictionary = cal_tema.get("ajuste", {}) if cal_tema is Dictionary else {}
 	for c in configuracoes_visiveis():
 		var cid: String = c["id"]
 		if valores.has(cid) and str(valores[cid]) == "melhor":
 			estado[cid] = melhor_aa()
-		elif valores.has(cid) and str(valores[cid]) != "padrao":
+		elif valores.has(cid) and str(valores[cid]) == "padrao":
+			var pad = ajuste.get(cid, c.get("padrao_por_tema", {}).get(tema, c.get("padrao")))
+			estado[cid] = pad if pad != null else (1.0 if c["tipo"] == "valor" else false)
+		elif valores.has(cid):
 			estado[cid] = valores[cid]
 		elif not estado.has(cid):
-			# Fora do preset: desligado, ou a primeira opção que a Godot tem.
-			estado[cid] = false if c["tipo"] == "liga" else opcoes_da_godot(c).keys()[0]
+			if c["tipo"] == "valor":
+				var pad = c.get("padrao_por_tema", {}).get(tema, c.get("padrao", 1.0))
+				estado[cid] = pad if pad != null else 1.0
+			else:
+				estado[cid] = false if c["tipo"] == "liga" else opcoes_da_godot(c).keys()[0]
 	preset_origem = id
 	personalizado = false
 	Efeitos.aplicar(self, estado)
@@ -531,7 +630,7 @@ func tempo_do_sorteio() -> float:
 	return (Time.get_ticks_usec() - inicio_us) / 1e6 if tocando else 0.0
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if captura != "" and (tempo_do_sorteio() >= captura_em or (fisica == null and Time.get_ticks_msec() > 3000)):
 		var vp: Viewport = oraculo_vp if oraculo_vp else get_viewport()
 		vp.get_texture().get_image().save_png(captura)
@@ -557,15 +656,48 @@ func _process(_delta: float) -> void:
 	medida.ffi((Time.get_ticks_usec() - antes) / 1.0)
 	_aplicar_quadro(quadro_atual)
 	if medida.rodando:
-		var cam: int = int(t / painel_json["medida"]["troca_de_camera_s"]) % cena["cameras"].size()
+		var cam: int = int(t / painel_json["medida"]["troca_de_camera_s"]) % CAMERAS_V4.size()
 		if cam != camera_atual:
 			definir_camera(cam)
+		if nome_camera_atual() == "geral_movel":
+			_atualizar_camera_movel(t)
 		medida.quadro(self, t)
+	else:
+		if cam_movel_t >= 0.0:
+			cam_movel_t += delta
+			_atualizar_camera_movel(cam_movel_t)
+		_processar_camera_livre(delta)
 	quadros_desenhados += 1
 	if primeiro_quadro_s < 0 and quadros_desenhados == 2:
 		primeiro_quadro_s = Time.get_ticks_msec() / 1000.0
 		marcas_ms["primeiro_quadro"] = Time.get_ticks_msec()
-	painel.quadro(t)
+	painel.quadro(t, delta)
+
+
+func _processar_camera_livre(dt: float) -> void:
+	var mexeu := false
+	if Input.is_key_pressed(KEY_A):
+		cam_yaw -= 1.2 * dt
+		mexeu = true
+	if Input.is_key_pressed(KEY_D):
+		cam_yaw += 1.2 * dt
+		mexeu = true
+	var vel_pan := 0.8 * dt * maxf(0.4, cam_distancia / 2.0)
+	if Input.is_key_pressed(KEY_LEFT):
+		cam_alvo.x -= vel_pan
+		mexeu = true
+	if Input.is_key_pressed(KEY_RIGHT):
+		cam_alvo.x += vel_pan
+		mexeu = true
+	if Input.is_key_pressed(KEY_UP):
+		cam_alvo.y += vel_pan
+		mexeu = true
+	if Input.is_key_pressed(KEY_DOWN):
+		cam_alvo.y -= vel_pan
+		mexeu = true
+	if mexeu:
+		cam_movel_t = -1.0
+		_sincronizar_transform_camera()
 
 
 func _aplicar_quadro(q: PackedFloat64Array) -> void:
@@ -586,6 +718,34 @@ func _aplicar_quadro(q: PackedFloat64Array) -> void:
 func _unhandled_input(evento: InputEvent) -> void:
 	if painel == null:
 		return
+	if not medida.rodando:
+		if evento is InputEventMouseMotion:
+			var mm := evento as InputEventMouseMotion
+			if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+				cam_movel_t = -1.0
+				cam_yaw -= mm.relative.x * 0.005
+				cam_pitch = clampf(cam_pitch + mm.relative.y * 0.004, -0.6, 1.3)
+				_sincronizar_transform_camera()
+				return
+			elif Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE):
+				cam_movel_t = -1.0
+				var fator_pan := 0.0015 * cam_distancia
+				cam_alvo.x -= mm.relative.x * fator_pan
+				cam_alvo.y += mm.relative.y * fator_pan
+				_sincronizar_transform_camera()
+				return
+		elif evento is InputEventMouseButton and evento.pressed and not painel.mouse_sobre_gaveta():
+			var mb := evento as InputEventMouseButton
+			if mb.button_index == MOUSE_BUTTON_WHEEL_UP:
+				cam_movel_t = -1.0
+				cam_distancia = clampf(cam_distancia * 0.9, 0.40, 5.65)
+				_sincronizar_transform_camera()
+				return
+			elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+				cam_movel_t = -1.0
+				cam_distancia = clampf(cam_distancia * 1.1, 0.40, 5.65)
+				_sincronizar_transform_camera()
+				return
 	if evento.is_action_pressed("medir"):
 		medir()
 	elif evento.is_action_pressed("reiniciar"):
@@ -600,15 +760,23 @@ func _unhandled_input(evento: InputEvent) -> void:
 		aplicar_preset("media")
 	elif evento.is_action_pressed("preset_alta"):
 		aplicar_preset("alta")
+	elif evento is InputEventKey and evento.pressed and not evento.echo and evento.physical_keycode == KEY_T:
+		mudar_chave("tema", "claro" if str(estado.get("tema", "escuro")) == "escuro" else "escuro")
 	elif evento.is_action_pressed("camera"):
-		proxima_camera()
-	else:
-		# F1 a F4: a câmera 1 a 4 do contrato; a cena da Godot tem 3 (a Palco chega na TASK-SPIKE-017).
-		for i in cena["cameras"].size():
-			if InputMap.has_action("camera_%d" % (i + 1)) and evento.is_action_pressed("camera_%d" % (i + 1)):
-				if not medida.rodando:
-					definir_camera(i)
-				return
+		proxima_camera(-1 if Input.is_key_pressed(KEY_SHIFT) else 1)
+	elif evento.is_action_pressed("camera_8") and not medida.rodando:
+		# Tecla 0: visão geral (grupo geral)
+		grupo_geral = true
+		indice_no_grupo = 0
+		definir_camera(CAMERAS_V4.find(GRUPO_GERAL[0]))
+	elif evento.is_action_pressed("camera_9") and not medida.rodando:
+		# Tecla X / Shift+X: próxima / anterior câmera do grupo atual
+		proxima_camera(-1 if Input.is_key_pressed(KEY_SHIFT) else 1)
+	elif evento.is_action_pressed("camera_1") and not medida.rodando:
+		# Tecla F1: câmeras do globo 1
+		grupo_geral = false
+		indice_no_grupo = 0
+		definir_camera(CAMERAS_V4.find(GRUPO_GLOBO1[0]))
 
 
 func _notification(o: int) -> void:

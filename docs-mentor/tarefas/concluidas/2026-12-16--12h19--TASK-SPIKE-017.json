@@ -1,0 +1,251 @@
+{
+  "id": "TASK-SPIKE-017",
+  "revisao_incremental_requerida": false,
+  "tipo": "SPIKE",
+  "titulo": "E11 F2c parte A · Godot igual ao app Bevy no visual e nos controles: painel completo com os nomes do Bevy e ajustes de valor, cenário, tema claro e escuro, câmeras F1 a F4 e livre, barra e painéis animados, painel de Desempenho e calibração dos valores padrão",
+  "fatia_de": "TASK-SPIKE-010",
+  "estado": "concluida",
+  "cerimonia": "Strict",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "G",
+    "ia": "G"
+  },
+  "depende_de": [
+    "TASK-SPIKE-023",
+    "TASK-REF-008",
+    "TASK-RF-059"
+  ],
+  "ordem_motivo": "A Godot copia o Bevy já com a régua e o modo de benchmark (020, 022), calibra pela imagem (023) e usa o globo enxuto (REF-008) e o estúdio maior (RF-059).",
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "13/12/26 19:56",
+  "iniciada_em": "16/12/26 11:15",
+  "commit_base": "2ef9a6659707de96e4cdf77a6b563d7430a4a92a",
+  "concluida_em": "16/12/26 12:19",
+  "plano": {
+    "muda": [
+      "benchmark/engines/godot/preparar.mjs - copia o painel.json v4 e gera/atualiza a cena a partir dos assets do produto (globo_stresa_th.glb e estudio_tv.glb), sem depender de .mentor-saidas/spikes/e2-plataforma-web",
+      "benchmark/engines/godot/projeto/painel.gd - painel completo com os nomes do Bevy, ajustes de valor (+/-), tema claro/escuro, gaveta animada e escala mobile-first (stretch canvas_items)",
+      "benchmark/engines/godot/projeto/efeitos.gd - aplica todas as configuracoes do contrato v4, calibracao.<engine>.<tema> (base e ajuste), presets minima/media/alta (Contraste, FXAA em minima/media, melhor AA em alta)",
+      "benchmark/engines/godot/projeto/principal.gd - cameras do contrato v4 (F1, 0, X/Shift+X e orbita livre), modo So Chao e catalogo de materiais por papel",
+      "benchmark/engines/godot/projeto/medida.gd - roteiro de 70s por nome de camera (geral_3_4, globo1_catraca, globo1_frontal, geral_frente, geral_movel) e gravacao com versao_contrato: 4",
+      "benchmark/engines/godot/projeto/project.godot - stretch canvas_items e orientacao landscape no benchmark Android",
+      "benchmark/contrato/painel.json - preenche calibracao.godot (escuro e claro) validada com benchmark/calibracao/comparar.mjs contra o Bevy"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Godot roda com o contrato v4 (versao_contrato: 4), mesmos presets (minima/media/alta), mesmas cameras do roteiro (geral_3_4, globo1_catraca, globo1_frontal, geral_frente, geral_movel) e registra no benchmark/servidor/ passando pelo esquema registro.schema.json",
+        "teste": "node --test benchmark/registro.test.mjs"
+      },
+      {
+        "texto": "Aparencia da Godot calibrada contra o Bevy usando benchmark/calibracao/comparar.mjs (calibracao.godot preenchida em painel.json)",
+        "teste": "nao se aplica: validacao visual e fotometrica com comparar.mjs"
+      }
+    ],
+    "pedido_original": "E11 F2c parte A · Godot igual ao app Bevy no visual e nos controles: painel completo com os nomes do Bevy e ajustes de valor, cenario, tema claro e escuro, cameras F1 a F4 e livre, barra e paineis animados, painel de Desempenho e calibracao dos valores padrao",
+    "solucao_sugerida": null,
+    "alternativas_profissionais": [],
+    "saida_do_laboratorio": {
+      "tipo": "relatorio",
+      "artefato": "benchmark/engines/godot/projeto/",
+      "teste_de_contrato": "benchmark/registro.test.mjs > contrato v4"
+    },
+    "problema_canonico": "cross-engine rendering parity and standardized benchmark harness",
+    "discordancia": {
+      "o_que_faria_diferente": "Adotar diretamente o contrato v4 (F1..F7, 0, X/Shift+X e roteiro por nome de camera) em vez das antigas teclas F1..F4 da v3, para a Godot ja nascer padronizada com o Bevy.",
+      "o_que_preocupa": "Diferencas de shader/IBL/tone mapping entre Godot e Bevy podem exigir ajustes finos em calibracao.godot; alem disso, no Android precisamos testar Compatibility vs Mobile com orientacao travada em landscape.",
+      "o_que_existe_pronto_80_porcento": "O projeto Godot em benchmark/engines/godot/projeto/ ja tem a base da v3 (painel.gd, efeitos.gd, medida.gd, principal.gd, fisica.gdextension) e o comparador de brilho ja esta pronto em benchmark/calibracao/comparar.mjs."
+    },
+    "reguas_de_medicao": {
+      "piso": "Godot na v3 sem calibracao fotometrica e com cena antiga do E2",
+      "teto": "Paridade visual (<= 5% diff de luminancia no comparar.mjs) e registro valido no contrato v4 em desktop e Android",
+      "padrao": "Contrato v4 (painel.json) e registro.schema.json identicos ao Bevy"
+    },
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "Godot 4.8 Forward+/Mobile/Compatibility com painel dinamico dirigido por JSON de contrato",
+        "Calibracao fotometrica automatizada por imagem (comparar.mjs) contra renderizacao de referencia (Bevy)"
+      ],
+      "motivo_descarte": "Manter codigo duplicado por preset ou valores hardcoded na Godot quebraria a comparabilidade entre engines.",
+      "o_que_resta_construir": "Atualizar o projeto Godot para o contrato v4, usar os assets novos do produto, calibrar luzes/efeitos contra o Bevy e validar na tela."
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "Godot Engine 4.8 (MIT) + GDExtension fisica_godot + contrato v4 + comparador.mjs",
+      "custo_estimado": "0 (open source / MIT)",
+      "dependencias_ou_infra": "Godot 4.8 CLI instalada e Rust/Cargo para fisica_godot",
+      "tempo_substituido": "Reuso completo da arquitetura do contrato v4 e da fisica em Rust"
+    },
+    "impacto": "Atualiza benchmark/engines/godot/ (preparar.mjs e projeto/) e calibracao.godot em benchmark/contrato/painel.json, sem alterar o app Bevy.",
+    "riscos": [
+      "Diferencas de tone mapping/IBL entre Bevy e Godot podem exigir calibracao separada para tema claro e escuro.",
+      "Exportacao/execucao na Godot local depende da versao instalada no PATH (godot)."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Atualiza apenas os arquivos da engine Godot em benchmark/engines/godot/ e a secao calibracao.godot de painel.json para igualar visual, controles e contrato v4 ao Bevy.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "manual",
+      "porque_nao_automatizado": "Conferencia visual da cena, painel, temas e cameras na janela da Godot + comparacao fotometrica contra o Bevy",
+      "roteiro": "node benchmark/engines/godot/preparar.mjs --exportar && benchmark/engines/godot/exportado/linux/e11-godot.x86_64 --preset=media",
+      "artefato": "benchmark/engines/godot/projeto/principal.gd",
+      "casos": null
+    },
+    "composicao": {
+      "o_que_esta_fatia_entrega": "Godot padronizada no contrato v4 igual ao Bevy (visual, controles, painel, calibracao), pronta para a carga multi-globo da TASK-SPIKE-021 e comparacao final da TASK-SPIKE-015.",
+      "a_direcao_se_mantem": true,
+      "porque": "A Godot alinhada ao contrato v4 e calibrada contra o Bevy e a referencia para as engines seguintes do E11."
+    }
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check --workspace && cargo check -p nucleo_bolas --target wasm32-unknown-unknown",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 12.83s\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.19s",
+      "executado_em": "16/12/26 12:08",
+      "commit_execucao": "2ef9a6659707de96e4cdf77a6b563d7430a4a92a",
+      "arvore_hash": "784f0b3efcc82ceda855b502c935420e66f20fd5",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-017-tipos-1797433714596.log",
+      "chave_cache": "42d51048211bda5880d971078e5dfb79cabc500233b563c573475b32874bd89d",
+      "digest_insumos": "784f0b3efcc82ceda855b502c935420e66f20fd5",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy --workspace -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 1.78s",
+      "executado_em": "16/12/26 12:08",
+      "commit_execucao": "2ef9a6659707de96e4cdf77a6b563d7430a4a92a",
+      "arvore_hash": "784f0b3efcc82ceda855b502c935420e66f20fd5",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-017-lint-1797433717824.log",
+      "chave_cache": "243a88b2fc48a55dc417882f351336d77120cadc1b3a649d32b164657fab842c",
+      "digest_insumos": "784f0b3efcc82ceda855b502c935420e66f20fd5",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test --workspace",
+      "codigo_saida": 0,
+      "saida": "running 117 tests\ntest ambiente::tests::fatores_cor_e_atrito_respeitam_limites_seguros ... ok\ntest ambiente::tests::gravidade_e_ar_umido_conferem_com_referencias_geodesicas ... ok\n... [316 linhas omitidas] ...\n     Running unittests src/lib.rs (target/debug/deps/nucleo_bolas-8de034932783a422)\n     Running unittests src/lib.rs (target/debug/deps/nucleo_nativo-9653563dc5af7d5a)\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-1eb611a2da93fa47)",
+      "executado_em": "16/12/26 12:11",
+      "commit_execucao": "2ef9a6659707de96e4cdf77a6b563d7430a4a92a",
+      "arvore_hash": "784f0b3efcc82ceda855b502c935420e66f20fd5",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-017-testes-1797433863343.log",
+      "chave_cache": "a8e00161cc85b637043cab94030d57a14edbb70d3f23ad05d81cfc9adfc3c0db",
+      "digest_insumos": "784f0b3efcc82ceda855b502c935420e66f20fd5",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build --workspace",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 34.09s",
+      "executado_em": "16/12/26 12:11",
+      "commit_execucao": "2ef9a6659707de96e4cdf77a6b563d7430a4a92a",
+      "arvore_hash": "784f0b3efcc82ceda855b502c935420e66f20fd5",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-017-build-1797433899527.log",
+      "chave_cache": "c7811c474b5bd9f5cad70ea6adf5c4a040eb78fb60a6c768219339ad7ef70664",
+      "digest_insumos": "784f0b3efcc82ceda855b502c935420e66f20fd5",
+      "vermelho_dispensado": null
+    },
+    "determinismo": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "node ferramentas/determinismo/comparar_alvos.mjs",
+      "codigo_saida": 0,
+      "saida": "determinismo: digests no nativo...\ndeterminismo: compilando para wasm32-unknown-unknown...\ndeterminismo: 10 sorteios no wasm32, 6 por vez (cerca de 30 s cada)...\n... [11 linhas omitidas] ...\n9     Manaus      10       89991b8b6dcff6c6  89991b8b6dcff6c6  89991b8b6dcff6c6  ok\n\ndeterminismo: 10 casos iguais na referência, no nativo e no wasm32 [101 s]",
+      "executado_em": "16/12/26 12:13",
+      "commit_execucao": "2ef9a6659707de96e4cdf77a6b563d7430a4a92a",
+      "arvore_hash": "784f0b3efcc82ceda855b502c935420e66f20fd5",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-017-determinismo-1797434001519.log",
+      "chave_cache": "62c581c7d76424312b73ca388a1750a60cb986f029475903d028db97be219fed",
+      "digest_insumos": "784f0b3efcc82ceda855b502c935420e66f20fd5",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Godot exportada e validada na tela pelo mantenedor; calibracao com comparar.mjs (-0.28% escuro, -5.52% claro), registro.test.mjs 9/9 e 5/5 gates.",
+      "executado_em": "16/12/26 12:19",
+      "commit_execucao": "2ef9a6659707de96e4cdf77a6b563d7430a4a92a",
+      "arvore_hash": "784f0b3efcc82ceda855b502c935420e66f20fd5",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [
+    {
+      "nivel": "recomendacao",
+      "arquivo": "benchmark/resultados/godot/android/2026-12-14T02-35-46Z--minima.json",
+      "linha": null,
+      "problema": "Godot no M35 na Mínima: 23,1 FPS, contra 52 a 59 do Babylon e do Three na web no mesmo aparelho (cena sem estúdio). O gargalo é a GPU (31,6 ms por quadro contra 1,3 ms de CPU de desenho); a física e o GDScript não pesam. A Godot desenha 1080 × 2340 (2,5 MP) e a web desenhava 1078 × 1819 (2,0 MP): 29% a mais de pixels, que não explica 2,5 vezes.",
+      "sugestao": "Investigar a fundo, uma variável por vez, com o mantenedor (pedido dele em 14/12/2026): (1) escala de resolução 0,5 para ver se é limite de preenchimento; (2) o renderizador Compatibility (OpenGL ES 3, a mesma família do WebGL2) contra o Mobile (Vulkan) no Mali-G68; (3) APK de release contra o de depuração; (4) IBL, acrílico transparente do globo e shader das bolas ligados um de cada vez; (5) contadores da GPU Mali (Arm Performance Studio ou Android GPU Inspector) por adb.",
+      "destino": "tarefa",
+      "ref": "TASK-SPIKE-017"
+    },
+    {
+      "nivel": "recomendacao",
+      "arquivo": "benchmark/resultados/godot/android/2026-12-14T03-29-47Z--minima.json",
+      "linha": null,
+      "problema": "O mantenedor achou a causa principal (14/12/2026): o celular estava em pé. Deitado, no mesmo M35, na Mínima e com o mesmo número de pixels (2340 × 1080), a GPU cai de 31,6 ms para 18,2 a 19,8 ms por quadro e a média sobe de 23,1 para 40 e 43 FPS (rodadas 03-27-41Z e 03-29-47Z). Hipótese: a câmera mantém o ângulo vertical, então em pé o globo (acrílico transparente e bolas) ocupa muito mais da tela, e esses pixels são os caros. A média travada em 40 nas três câmeras é o VSync: com a tela a 120 Hz, um quadro de 19 ms passa dos 16,7 ms e espera a terceira atualização (120 / 3 = 40). O 60 do contador na tela aparece só nos trechos mais leves. Com o APK da TASK-SPIKE-019 (04-11-18Z e 04-12-39Z): a Mínima deu 43 FPS com a tela em 120 Hz; a Média deu 20 FPS cravados com a GPU em 46,7 ms e a tela em 60 Hz (60 / 3). O Android troca o modo da tela sozinho.",
+      "sugestao": "Na investigação desta tarefa: (1) medir sempre com o aparelho deitado e travar a orientação em paisagem no benchmark (display/window/handheld/orientation); (2) confirmar a hipótese da cobertura do globo, ligando e desligando o acrílico e o shader das bolas; (3) baixar a GPU para menos de 16,7 ms ou medir com a taxa da tela em 60 Hz, para o VSync não arredondar para 40. Direção do mantenedor para a interface (mobile first): no celular ela é maior, para enxergar, e guarda a mesma proporção da tela no PC e no celular. Na Godot, isso é o stretch canvas_items com uma resolução base, e não a escala por DPI de hoje (painel.gd).",
+      "destino": "tarefa",
+      "ref": "TASK-SPIKE-017"
+    },
+    {
+      "nivel": "recomendacao",
+      "arquivo": "docs-mentor/rascunhos/planejamentos/2026-12-13--teste-de-engines-nativas.md",
+      "linha": null,
+      "problema": "Terceiro replanejamento do E11 (14/12/2026, seção 14 do rascunho). Esta fatia começa depois da régua e do modo de benchmark do Bevy (020, 022), da calibração por imagem (023), do globo enxuto (REF-008) e do estúdio maior (RF-059). A cena da Godot ainda vem de .mentor-saidas/spikes/e2-plataforma-web/codigo/web/cena, fora do git, e não tem o globo enxuto nem o estúdio novo.",
+      "sugestao": "Gerar a cena da Godot a partir dos assets do produto (globo_stresa_th.glb e estudio_tv.glb regerados), com o gerador versionado em benchmark/. Aplicar as regras da seção 14.1: ajustes de valor em tudo o que a Godot tiver; Contraste nos presets; Mínima e Média com o conjunto comum e FXAA; Alta com o melhor AA da Godot; LOD automático da Godot vale (mérito da engine); um valor só quando a aparência fica igual ao Bevy, ajuste fino só onde diverge. Ao fim da 021 e da 016, a Godot vira a referência das engines seguintes.",
+      "destino": "tarefa",
+      "ref": "TASK-SPIKE-017"
+    }
+  ],
+  "validacao": "aprovado",
+  "validado_em": "16/12/26 12:19",
+  "validacao_motivo": "Godot exportada e validada na tela pelo mantenedor; calibracao com comparar.mjs (-0.28% escuro, -5.52% claro), registro.test.mjs 9/9 e 5/5 gates.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-16--12h19--TASK-SPIKE-017--estudo-humano.md",
+  "produto_tocado_motivo": "benchmark/engines/godot/ e benchmark/contrato/painel.json sao o alvo proprio da TASK-SPIKE-017 (Godot padronizada no contrato v4) [arquivos: benchmark/contrato/painel.json, benchmark/engines/godot/preparar.mjs, benchmark/engines/godot/projeto/efeitos.gd, benchmark/engines/godot/projeto/medida.gd, benchmark/engines/godot/projeto/painel.gd, benchmark/engines/godot/projeto/principal.gd, benchmark/engines/godot/projeto/project.godot]"
+}

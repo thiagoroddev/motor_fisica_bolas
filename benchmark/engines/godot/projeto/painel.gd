@@ -9,7 +9,8 @@ extends CanvasLayer
 
 const TECLAS := {
 	"Espaço": KEY_SPACE, "R": KEY_R, "G": KEY_G, "F": KEY_F, "1": KEY_1, "2": KEY_2, "3": KEY_3,
-	"F1": KEY_F1, "F2": KEY_F2, "F3": KEY_F3, "F4": KEY_F4, "T": KEY_T, "Q": KEY_Q, "E": KEY_E,
+	"F1": KEY_F1, "F2": KEY_F2, "F3": KEY_F3, "F4": KEY_F4, "F5": KEY_F5, "F6": KEY_F6, "F7": KEY_F7,
+	"0": KEY_0, "X": KEY_X, "T": KEY_T, "Q": KEY_Q, "E": KEY_E,
 }
 ## Ações do contrato (v3: teclas do app Bevy, iguais em toda engine) que este projeto já faz. Tema e
 ## globos chegam na TASK-SPIKE-017 e na TASK-SPIKE-021; até lá não aparecem.
@@ -20,14 +21,16 @@ var p: Node3D
 var json: Dictionary
 var raiz: Control
 var topo: Label
+var desempenho_card: PanelContainer
 var estado_txt: Label
 var gaveta: PanelContainer
-var controles := {}  # id -> CheckButton | OptionButton
+var barra_card: PanelContainer
+var controles := {}  # id -> CheckButton | OptionButton | Label
 var botoes_preset := {}
 var campo_servidor: LineEdit
-var _fps_janela := PackedFloat64Array()
+var _frames_1s: Array[Dictionary] = []  # {t_ms, dt_ms}
+var _frames_5s: Array[Dictionary] = []  # {t_ms, dt_ms}
 var _ultimo_us := 0
-var _fps := 0.0
 var _ultimo_texto_ms := 0
 
 
@@ -37,8 +40,6 @@ func montar(principal: Node3D, painel_json: Dictionary) -> void:
 	_registrar_acoes()
 	if p.escala_ui > 0:
 		get_window().content_scale_factor = p.escala_ui
-	elif p.plataforma == "android":
-		get_window().content_scale_factor = clampf(DisplayServer.screen_get_dpi() / 160.0, 1.0, 4.0)
 	raiz = Control.new()
 	raiz.set_anchors_preset(Control.PRESET_FULL_RECT)
 	raiz.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -53,11 +54,21 @@ func montar(principal: Node3D, painel_json: Dictionary) -> void:
 	var coluna := VBoxContainer.new()
 	coluna.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	margem.add_child(coluna)
+	var topo_row := HBoxContainer.new()
+	topo_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	coluna.add_child(topo_row)
+	desempenho_card = PanelContainer.new()
+	var est_perf := StyleBoxFlat.new()
+	est_perf.bg_color = Color(0.05, 0.06, 0.09, 0.84)
+	est_perf.border_color = Color(0.22, 0.30, 0.44, 0.7)
+	est_perf.set_border_width_all(1)
+	est_perf.set_content_margin_all(8)
+	est_perf.set_corner_radius_all(8)
+	desempenho_card.add_theme_stylebox_override("panel", est_perf)
 	topo = Label.new()
-	topo.add_theme_constant_override("outline_size", 4)
-	topo.add_theme_color_override("font_outline_color", Color.BLACK)
-	topo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	coluna.add_child(topo)
+	topo.autowrap_mode = TextServer.AUTOWRAP_OFF
+	desempenho_card.add_child(topo)
+	topo_row.add_child(desempenho_card)
 	var meio := HBoxContainer.new()
 	meio.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	meio.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -68,9 +79,18 @@ func montar(principal: Node3D, painel_json: Dictionary) -> void:
 	meio.add_child(vazio)
 	gaveta = _montar_gaveta()
 	meio.add_child(gaveta)
+	barra_card = PanelContainer.new()
+	var est_barra := StyleBoxFlat.new()
+	est_barra.bg_color = Color(0.05, 0.06, 0.09, 0.82)
+	est_barra.border_color = Color(0.22, 0.30, 0.44, 0.65)
+	est_barra.set_border_width_all(1)
+	est_barra.set_content_margin_all(6)
+	est_barra.set_corner_radius_all(8)
+	barra_card.add_theme_stylebox_override("panel", est_barra)
 	var barra := HFlowContainer.new()
 	barra.alignment = FlowContainer.ALIGNMENT_CENTER
-	coluna.add_child(barra)
+	barra_card.add_child(barra)
+	coluna.add_child(barra_card)
 	for a in _acoes():
 		var b := Button.new()
 		var teclas: Array = a["teclas"]
@@ -126,7 +146,7 @@ func _aplicar_area_segura(margem: MarginContainer) -> void:
 
 func _montar_gaveta() -> PanelContainer:
 	var g := PanelContainer.new()
-	g.custom_minimum_size = Vector2(minf(320, get_viewport().get_visible_rect().size.x - 24), 0)
+	g.custom_minimum_size = Vector2(minf(360, get_viewport().get_visible_rect().size.x - 24), 0)
 	var estilo := StyleBoxFlat.new()
 	estilo.bg_color = Color(0.05, 0.06, 0.09, 0.88)
 	estilo.set_content_margin_all(10)
@@ -164,7 +184,7 @@ func _montar_gaveta() -> PanelContainer:
 				# Sem esticar até o item mais longo: em tela de celular a linha passaria da borda.
 				o.fit_to_longest_item = false
 				o.clip_text = true
-				o.custom_minimum_size = Vector2(130, ALTURA_BOTAO)
+				o.custom_minimum_size = Vector2(168, ALTURA_BOTAO)
 				o.focus_mode = Control.FOCUS_NONE
 				var opcoes: Dictionary = p.opcoes_da_godot(c)
 				var i := 0
@@ -176,6 +196,35 @@ func _montar_gaveta() -> PanelContainer:
 				linha.add_child(o)
 				lista.add_child(linha)
 				controles[id] = o
+			elif c["tipo"] == "valor":
+				var faixa: Dictionary = c["faixa"]
+				var v_min := float(faixa["min"])
+				var v_max := float(faixa["max"])
+				var passo := float(faixa["passo"])
+				var linha := HBoxContainer.new()
+				var r := Label.new()
+				r.text = c["rotulo"]
+				r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				linha.add_child(r)
+				var b_menos := Button.new()
+				b_menos.text = "−"
+				b_menos.custom_minimum_size = Vector2(36, ALTURA_BOTAO)
+				b_menos.focus_mode = Control.FOCUS_NONE
+				var lbl_val := Label.new()
+				lbl_val.custom_minimum_size = Vector2(48, 0)
+				lbl_val.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				var b_mais := Button.new()
+				b_mais.text = "+"
+				b_mais.custom_minimum_size = Vector2(36, ALTURA_BOTAO)
+				b_mais.focus_mode = Control.FOCUS_NONE
+				b_menos.pressed.connect(func() -> void: p.mudar_chave(id, clampf(snappedf(float(p.estado[id]) - passo, passo), v_min, v_max)))
+				b_mais.pressed.connect(func() -> void: p.mudar_chave(id, clampf(snappedf(float(p.estado[id]) + passo, passo), v_min, v_max)))
+				linha.add_child(b_menos)
+				linha.add_child(lbl_val)
+				linha.add_child(b_mais)
+				lista.add_child(linha)
+				controles[id] = lbl_val
 			else:
 				var b := CheckButton.new()
 				b.text = c["rotulo"]
@@ -207,13 +256,35 @@ func servidor() -> String:
 	return campo_servidor.text.strip_edges().trim_suffix("/")
 
 
+func _animar_visibilidade(no: Control, mostrar: bool) -> void:
+	var tw := create_tween()
+	if mostrar:
+		no.modulate.a = 0.0
+		no.visible = true
+		tw.tween_property(no, "modulate:a", 1.0, 0.14)
+	else:
+		tw.tween_property(no, "modulate:a", 0.0, 0.12)
+		tw.finished.connect(func() -> void: no.visible = false)
+
+
 func alternar() -> void:
-	gaveta.visible = not gaveta.visible
+	_animar_visibilidade(gaveta, not gaveta.visible)
 
 
-## O painel de desempenho (tecla F). Por ora é a linha do topo; os campos do contrato chegam na TASK-SPIKE-017.
 func alternar_desempenho() -> void:
-	topo.visible = not topo.visible
+	_animar_visibilidade(desempenho_card, not desempenho_card.visible)
+
+
+func ocultar_tudo() -> void:
+	gaveta.visible = false
+	desempenho_card.visible = false
+	barra_card.visible = false
+
+
+func mouse_sobre_gaveta() -> bool:
+	if not gaveta or not gaveta.visible:
+		return false
+	return gaveta.get_global_rect().has_point(get_viewport().get_mouse_position())
 
 
 ## Põe os controles no estado do principal, sem disparar os sinais.
@@ -222,6 +293,8 @@ func atualizar() -> void:
 		var c = controles[id]
 		if c is CheckButton:
 			c.set_pressed_no_signal(p.estado[id])
+		elif c is Label:
+			c.text = "%.2f" % float(p.estado[id])
 		else:
 			for i in c.item_count:
 				if c.get_item_metadata(i) == p.estado[id]:
@@ -230,26 +303,58 @@ func atualizar() -> void:
 		botoes_preset[id].modulate = Color(0.5, 1, 0.6) if id == p.preset_origem and not p.personalizado else Color.WHITE
 
 
-func quadro(t: float) -> void:
+func quadro(t: float, _delta: float = 0.0) -> void:
 	var agora := Time.get_ticks_usec()
+	var agora_ms := agora / 1000
 	if _ultimo_us > 0:
-		_fps_janela.append((agora - _ultimo_us) / 1e6)
+		var dt_ms := (agora - _ultimo_us) / 1000.0
+		_frames_1s.append({"t_ms": agora_ms, "dt_ms": dt_ms})
+		_frames_5s.append({"t_ms": agora_ms, "dt_ms": dt_ms})
+		while not _frames_1s.is_empty() and agora_ms - _frames_1s[0]["t_ms"] > 1000:
+			_frames_1s.remove_at(0)
+		while not _frames_5s.is_empty() and agora_ms - _frames_5s[0]["t_ms"] > 5000:
+			_frames_5s.remove_at(0)
 	_ultimo_us = agora
-	var soma := 0.0
-	for x in _fps_janela:
-		soma += x
-	if soma >= 1.0:
-		_fps = _fps_janela.size() / soma
-		_fps_janela.clear()
-	if agora / 1000 - _ultimo_texto_ms < 250:
+	if agora_ms - _ultimo_texto_ms < 250:
 		return
-	_ultimo_texto_ms = agora / 1000
+	_ultimo_texto_ms = agora_ms
 	var m: Dictionary = p.fisica.metricas()
 	var preset: String = "Personalizado (de %s)" % json["presets"][p.preset_origem]["rotulo"] if p.personalizado else json["presets"][p.preset_origem]["rotulo"]
-	topo.text = "Godot %s · %s · %s · %.0f FPS" % [Engine.get_version_info()["string"], p.renderizador, preset, _fps]
+
+	# Métricas do painel de Desempenho [F] segundo o contrato v4 (janela 1s e 5s).
+	var soma_1s := 0.0
+	var dts_1s := PackedFloat64Array()
+	for f in _frames_1s:
+		soma_1s += f["dt_ms"]
+		dts_1s.append(f["dt_ms"])
+	var fps_med := (_frames_1s.size() / (soma_1s / 1000.0)) if soma_1s > 0.0 else 0.0
+	var frame_ms := (soma_1s / _frames_1s.size()) if not _frames_1s.is_empty() else 0.0
+	var fps_1pct := fps_med
+	if not dts_1s.is_empty():
+		dts_1s.sort()
+		var n1 := maxi(1, int(ceil(dts_1s.size() * 0.01)))
+		var soma_pior := 0.0
+		for i in n1:
+			soma_pior += dts_1s[dts_1s.size() - 1 - i]
+		fps_1pct = 1000.0 / maxf(0.01, soma_pior / n1)
+	var pior_5s := 0.0
+	var soma_5s := 0.0
+	for f in _frames_5s:
+		soma_5s += f["dt_ms"]
+		pior_5s = maxf(pior_5s, f["dt_ms"])
+	var fps_min_5s := (1000.0 / pior_5s) if pior_5s > 0.0 else 0.0
+	var passo_ms: float = 1000.0 / float(p.passo_hz)
+	var fisica_ms: float = passo_ms * float(m["r"])
+	topo.text = "\n".join([
+		"DESEMPENHO · Godot %s (%s) · %s" % [Engine.get_version_info()["string"], p.renderizador, preset],
+		"FPS: %.1f | 1%% low: %.1f | mín 5s: %.1f" % [fps_med, fps_1pct, fps_min_5s],
+		"Frame: %.2f ms (pior 5s: %.2f ms)" % [frame_ms, pior_5s],
+		"Física: %.2f / %.2f ms (%.0f Hz × %d sub)" % [fisica_ms, passo_ms, p.passo_hz, p.subpassos],
+	])
+	var cam_nome: String = p.nome_camera_atual()
 	var linhas := [
 		"física: %.1f s calculados%s · r %.3f · tela em %.1f s" % [m["calculado_s"], " (fim)" if m["fim"] else "", m["r"], t],
-		"câmera: %s%s" % [p.cena["cameras"][p.camera_atual]["nome"], " · medindo %d%%" % int(p.medida.progresso * 100) if p.medida.rodando else ""],
+		"câmera: %s%s" % [cam_nome, " · medindo %d%%" % int(p.medida.progresso * 100) if p.medida.rodando else ""],
 	]
 	if m["fim"]:
 		var d: String = p.fisica.digest_final()

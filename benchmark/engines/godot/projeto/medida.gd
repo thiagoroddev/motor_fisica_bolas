@@ -16,7 +16,7 @@ const LIMIAR_33 := 1000.0 / 30.0
 
 var preparada := false
 var rodando := false
-var tarefa := "TASK-SPIKE-019"
+var tarefa := "TASK-SPIKE-017"
 ## --medir (diagnóstico): fecha o app quando o envio da rodada termina.
 var sair_ao_fim := false
 var roteiro_s := 70.0
@@ -73,7 +73,7 @@ func quadro(p: Node3D, t: float) -> void:
 	if _ultimo_us > 0:
 		var ms := (agora - _ultimo_us) / 1000.0
 		_intervalos.append(ms)
-		var nome: String = p.cena["cameras"][p.camera_atual]["nome"]
+		var nome: String = p.nome_camera_atual()
 		if not _por_camera.has(nome):
 			_por_camera[nome] = PackedFloat64Array()
 		_por_camera[nome].append(ms)
