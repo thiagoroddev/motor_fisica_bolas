@@ -9,4 +9,4 @@
 
 | # | ID | Titulo | Fatia | Valor | Urgencia | Esforco H/IA | Bloqueada por | Origem |
 |--:|---|---|---|---|---|---|---|---|
-| 1 | `TASK-RF-062` | Câmeras por globo no --sorteio: F1 a F7 vão para o globo k, 0 para a visão geral, X/Shift+X trocam a câmera só do grupo em uso; contrato v4 com o roteiro por nome de câmera 🔍 | - | importante | normal | M/M | - | titulo-autossuficiente |
+| 1 | `TASK-RF-062` | Câmeras por globo no --sorteio: F1 a F7 vão para o globo k, 0 para a visão geral, X/Shift+X trocam a câmera só do grupo em uso; contrato v4 com o roteiro por nome de câmera 🔍 ⏸️ [PAUSADA] | - | importante | normal | M/M | - | titulo-autossuficiente |

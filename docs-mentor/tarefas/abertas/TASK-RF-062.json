@@ -4,7 +4,7 @@
   "tipo": "RF",
   "titulo": "Câmeras por globo no --sorteio: F1 a F7 vão para o globo k, 0 para a visão geral, X/Shift+X trocam a câmera só do grupo em uso; contrato v4 com o roteiro por nome de câmera",
   "fatia_de": null,
-  "estado": "em-execucao",
+  "estado": "pausada",
   "cerimonia": "Standard",
   "perfil": null,
   "valor": "importante",
@@ -103,5 +103,18 @@
   "riscos_aceitos": [],
   "absorvida_por": null,
   "cancelamento_motivo": null,
-  "narrativa": null
+  "narrativa": null,
+  "pausas": [
+    {
+      "pausada_em": "16/12/26 08:41",
+      "retomada_em": null,
+      "motivo": "worktree removida para liberar espaço; a tarefa segue na pasta principal, no mesmo ramo",
+      "bloqueada_por": [],
+      "commit_pausa": "411b4d4a240ad072855466dba6559baa31fd06c4",
+      "commit_retomada": null
+    }
+  ],
+  "pausada_em": "16/12/26 08:41",
+  "pausa_motivo": "worktree removida para liberar espaço; a tarefa segue na pasta principal, no mesmo ramo",
+  "bloqueada_por": []
 }
