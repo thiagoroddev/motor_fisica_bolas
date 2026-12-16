@@ -8,6 +8,7 @@ As 100 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
+| 16/12/26 11:15 | [`TASK-SPIKE-023`](./2026-12-16--11h15--TASK-SPIKE-023--estudo-humano.md) | SPIKE | E11 calibração por imagem: a mesma câmera, o mesmo instante do sorteio e o mesmo preset capturados no Bevy e na engine; script em benchmark/calibracao/ que compara o brilho por região e sugere o valor; um valor só quando a aparência fica igual, ajuste fino por engine só onde diverge | 16/16 de TASK-SPIKE-010 | concluida | aprovado |
 | 16/12/26 10:17 | [`TASK-RF-062`](./2026-12-16--10h17--TASK-RF-062--estudo-humano.md) | RF | Câmeras por globo no --sorteio: F1 a F7 vão para o globo k, 0 para a visão geral, X/Shift+X trocam a câmera só do grupo em uso; contrato v4 com o roteiro por nome de câmera | - | concluida | aprovado |
 | 15/12/26 00:18 | [`TASK-SPIKE-022`](./2026-12-15--00h18--TASK-SPIKE-022--estudo-humano.md) | SPIKE | E11 Bevy A2 · modo de benchmark do app (--benchmark-engines): Medir e R, roteiro de câmeras de 70 s, registro no esquema enviado ao servir.mjs (sem servidor, arquivo local) e o globo k rodando o sorteio de referência k com o digest conferido | 15/16 de TASK-SPIKE-010 | concluida | aprovado |
 | 14/12/26 21:44 | [`TASK-RF-059`](./2026-12-14--21h44--TASK-RF-059--estudo-humano.md) | RF | Chão do estúdio num nível só (Y = 0, sem os degraus e sem relevo), com os LEDs do palco no mesmo contorno, embutidos rente ao chão, pelo gerador ferramentas/blender/gerar_estudio_tv.py; o estúdio mantém o tamanho | 2/16 de TASK-SPIKE-010 | concluida | nao_requer |
@@ -107,4 +108,3 @@ As 100 mais recentes, da mais nova para a mais antiga.
 | 25/10/26 18:13 | [`TASK-BG-001`](./2026-10-25--18h13--TASK-BG-001--estudo-humano.md) | BG | Câmera lenta e atalhos de símbolo não respondem no teclado ABNT2 e no numérico | - | concluida | aprovado |
 | 25/10/26 17:09 | [`TASK-CHORE-004`](./2026-10-25--17h09--TASK-CHORE-004--estudo-humano.md) | CHORE | Adicionar telemetria de desempenho ao protótipo normal para comparação com os spikes | - | concluida | aprovado |
 | 25/10/26 16:49 | [`TASK-SPIKE-001`](./2026-10-25--16h49--TASK-SPIKE-001--estudo-humano.md) | SPIKE | Validar acoplamento físico de corpo articulado e contato do pé com a bola | 2/2 de TASK-CHORE-001 | concluida | aprovado |
-| 25/10/26 16:21 | [`TASK-CHORE-005`](./2026-10-25--16h21--TASK-CHORE-005--estudo-humano.md) | CHORE | Otimizar dependências no perfil dev para o debug rodar sem lag | - | concluida | aprovado |

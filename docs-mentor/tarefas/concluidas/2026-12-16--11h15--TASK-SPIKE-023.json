@@ -1,0 +1,215 @@
+{
+  "id": "TASK-SPIKE-023",
+  "revisao_incremental_requerida": false,
+  "tipo": "SPIKE",
+  "titulo": "E11 calibração por imagem: a mesma câmera, o mesmo instante do sorteio e o mesmo preset capturados no Bevy e na engine; script em benchmark/calibracao/ que compara o brilho por região e sugere o valor; um valor só quando a aparência fica igual, ajuste fino por engine só onde diverge",
+  "fatia_de": "TASK-SPIKE-010",
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "M"
+  },
+  "depende_de": [
+    "TASK-SPIKE-022"
+  ],
+  "ordem_motivo": "A calibração compara capturas do modo de benchmark do Bevy (preset, câmera e instante fixos), que a TASK-SPIKE-022 cria.",
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "14/12/26 02:43",
+  "iniciada_em": "16/12/26 10:38",
+  "commit_base": "711fea6282b3e9cf246673cc82b046b7a4dcd719",
+  "concluida_em": "16/12/26 11:15",
+  "plano": {
+    "muda": [
+      "benchmark/calibracao/comparar.mjs - decodificador PNG em Node puro (zlib nativo) e comparacao por grade de regioes entre captura do Bevy (referencia) e captura da engine",
+      "benchmark/calibracao/comparar.test.mjs - testes unitarios com PNGs sinteticos validando calculo de luminancia, contraste, p99 e sugestao de multiplicador",
+      "benchmark/calibracao/README.md - roteiro de captura (mesma camera, instante e preset) no Bevy e na engine e interpretacao para calibracao.<engine>.<tema> em painel.json"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "comparar.mjs le duas imagens PNG (Bevy e engine) e reporta luminancia media, contraste e p99 por regiao e global",
+        "teste": "benchmark/calibracao/comparar.test.mjs > compara_regioes_e_detecta_diferenca_de_brilho"
+      },
+      {
+        "texto": "Quando a diferenca esta dentro da tolerancia, mantem o padrao sem ajuste; quando diverge, sugere o fator multiplicativo para calibracao.<engine>.<tema>",
+        "teste": "benchmark/calibracao/comparar.test.mjs > sugere_fator_ou_mantem_padrao_conforme_tolerancia"
+      }
+    ],
+    "pedido_original": "E11 calibracao por imagem: a mesma camera, o mesmo instante do sorteio e o mesmo preset capturados no Bevy e na engine; script em benchmark/calibracao/ que compara o brilho por regiao e sugere o valor; um valor so quando a aparencia fica igual, ajuste fino por engine so onde diverge",
+    "solucao_sugerida": "script em benchmark/calibracao/ que compara o brilho por regiao e sugere o valor",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Script em Node.js puro (zlib nativo para PNG) comparando luminancia BT.709 por grade de regioes",
+        "pegaria_o_caso": "sim, resolve o caso concreto com zero dependencias novas",
+        "custo": "baixo: roda no Node >= 18 ja exigido pelo projeto",
+        "por_que_nao": "adotada"
+      },
+      {
+        "pratica": "Ferramenta externa de diff perceptual (pixelmatch / odiff / ImageMagick)",
+        "pegaria_o_caso": "parcialmente: mede distancia por pixel, mas nao sugere fator multiplicativo de brilho/bloom por regiao",
+        "custo": "medio: adiciona dependencia externa e ainda exige pos-processamento para o contrato",
+        "por_que_nao": "descartada"
+      }
+    ],
+    "saida_do_laboratorio": {
+      "tipo": "relatorio",
+      "artefato": "benchmark/calibracao/comparar.mjs",
+      "teste_de_contrato": null
+    },
+    "problema_canonico": "image luminance and exposure calibration across renderers (per-region photometric matching)",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar: manter o comparador em Node puro sem dependencias externas evita inflar o projeto.",
+      "o_que_preocupa": "Pequenas diferencas de FOV ou anti-aliasing entre engines deslocam bordas em 1-2 px; usar medias por grade de regioes mitiga esse efeito.",
+      "o_que_existe_pronto_80_porcento": "O contrato benchmark/contrato/painel.json ja define calibracao.<engine>.<tema>.base e ajuste, e o --benchmark-engines do Bevy ja fixa semente e cameras."
+    },
+    "reguas_de_medicao": {
+      "piso": "Comparacao visual manual a olho nu sem metrica",
+      "teto": "Diferenca de luminancia media <= 5% por regiao entre Bevy e engine apos aplicar o fator sugerido",
+      "padrao": "Comparacao fotometrica por grade (luminancia linear BT.709, contraste e p99)"
+    },
+    "impacto": "Adiciona ferramenta isolada em benchmark/calibracao/ sem alterar o codigo Rust nem o contrato v4.",
+    "riscos": [
+      "Diferencas de tone mapping entre engines podem exigir ajuste fino em mais de um parametro alem do fator linear de luminancia."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram um script em benchmark/calibracao/ que compare brilho por regiao e sugira o valor; proponho um modulo Node puro com testes e README, do tamanho exato do pedido e sem dependencias novas.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": null,
+      "roteiro": "node --test benchmark/calibracao/comparar.test.mjs",
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": {
+      "o_que_esta_fatia_entrega": "Ferramenta de calibracao por imagem entre Bevy (referencia) e qualquer engine, desbloqueando TASK-SPIKE-017 (Godot) e as seguintes do E11.",
+      "a_direcao_se_mantem": true,
+      "porque": "A calibracao fotometrica por imagem garante que todas as engines comparem a mesma carga visual usando o Bevy como referencia, mantendo a direcao do E11."
+    }
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check --workspace && cargo check -p nucleo_bolas --target wasm32-unknown-unknown",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 2.23s\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.13s",
+      "executado_em": "16/12/26 11:08",
+      "commit_execucao": "711fea6282b3e9cf246673cc82b046b7a4dcd719",
+      "arvore_hash": "61984f6347e1beacffc00abc3c21c31123375b42",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-023-tipos-1797430123898.log",
+      "chave_cache": "4cbae3720c9a8a41b8d06845380f1b6f0755d6cf428d294d82de7baf4f59e286",
+      "digest_insumos": "61984f6347e1beacffc00abc3c21c31123375b42",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy --workspace -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.35s",
+      "executado_em": "16/12/26 11:08",
+      "commit_execucao": "711fea6282b3e9cf246673cc82b046b7a4dcd719",
+      "arvore_hash": "61984f6347e1beacffc00abc3c21c31123375b42",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-023-lint-1797430125749.log",
+      "chave_cache": "1cdbcaddb0a09f71b290d05868d77f98a5d46deee1225e991804b0cb30174b07",
+      "digest_insumos": "61984f6347e1beacffc00abc3c21c31123375b42",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test --workspace",
+      "codigo_saida": 0,
+      "saida": "running 117 tests\ntest ambiente::tests::fatores_cor_e_atrito_respeitam_limites_seguros ... ok\ntest ambiente::tests::gravidade_e_ar_umido_conferem_com_referencias_geodesicas ... ok\n... [315 linhas omitidas] ...\n     Running unittests src/lib.rs (target/debug/deps/nucleo_bolas-8de034932783a422)\n     Running unittests src/lib.rs (target/debug/deps/nucleo_nativo-9653563dc5af7d5a)\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-1eb611a2da93fa47)",
+      "executado_em": "16/12/26 11:10",
+      "commit_execucao": "711fea6282b3e9cf246673cc82b046b7a4dcd719",
+      "arvore_hash": "61984f6347e1beacffc00abc3c21c31123375b42",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-023-testes-1797430213749.log",
+      "chave_cache": "8e9d7a101e39c9739ef22c7b20713ca56ca6a892833d99ef947c5acdea456e16",
+      "digest_insumos": "61984f6347e1beacffc00abc3c21c31123375b42",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build --workspace",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.24s",
+      "executado_em": "16/12/26 11:10",
+      "commit_execucao": "711fea6282b3e9cf246673cc82b046b7a4dcd719",
+      "arvore_hash": "61984f6347e1beacffc00abc3c21c31123375b42",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-023-build-1797430215317.log",
+      "chave_cache": "fa22a98c0a2d1a69b47ce796671919b00795ccb7a3c30aaf529e311e13184070",
+      "digest_insumos": "61984f6347e1beacffc00abc3c21c31123375b42",
+      "vermelho_dispensado": null
+    },
+    "determinismo": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "node ferramentas/determinismo/comparar_alvos.mjs",
+      "codigo_saida": 0,
+      "saida": "determinismo: digests no nativo...\ndeterminismo: compilando para wasm32-unknown-unknown...\ndeterminismo: 10 sorteios no wasm32, 6 por vez (cerca de 30 s cada)...\n... [11 linhas omitidas] ...\n9     Manaus      10       89991b8b6dcff6c6  89991b8b6dcff6c6  89991b8b6dcff6c6  ok\n\ndeterminismo: 10 casos iguais na referência, no nativo e no wasm32 [94 s]",
+      "executado_em": "16/12/26 11:11",
+      "commit_execucao": "711fea6282b3e9cf246673cc82b046b7a4dcd719",
+      "arvore_hash": "61984f6347e1beacffc00abc3c21c31123375b42",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-023-determinismo-1797430310897.log",
+      "chave_cache": "3a925723a817138f5d8996aae176df404ea79241801205bae0b4149f20a624eb",
+      "digest_insumos": "61984f6347e1beacffc00abc3c21c31123375b42",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "node --test benchmark/calibracao/comparar.test.mjs (3/3 aprovados) e 5/5 gates do mentor aprovados.",
+      "executado_em": "16/12/26 11:14",
+      "commit_execucao": "711fea6282b3e9cf246673cc82b046b7a4dcd719",
+      "arvore_hash": "61984f6347e1beacffc00abc3c21c31123375b42",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "16/12/26 11:14",
+  "validacao_motivo": "node --test benchmark/calibracao/comparar.test.mjs (3/3 aprovados) e 5/5 gates do mentor aprovados.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-16--11h15--TASK-SPIKE-023--estudo-humano.md",
+  "produto_tocado_motivo": "benchmark/calibracao/ e o destino pedido pelo proprio titulo da TASK-SPIKE-023 [arquivos: benchmark/calibracao/README.md, benchmark/calibracao/comparar.mjs, benchmark/calibracao/comparar.test.mjs]"
+}
