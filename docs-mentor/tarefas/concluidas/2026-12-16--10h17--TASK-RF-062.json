@@ -4,7 +4,7 @@
   "tipo": "RF",
   "titulo": "Câmeras por globo no --sorteio: F1 a F7 vão para o globo k, 0 para a visão geral, X/Shift+X trocam a câmera só do grupo em uso; contrato v4 com o roteiro por nome de câmera",
   "fatia_de": null,
-  "estado": "em-execucao",
+  "estado": "concluida",
   "cerimonia": "Standard",
   "perfil": null,
   "valor": "importante",
@@ -23,7 +23,7 @@
   "criada_em": "14/12/26 23:52",
   "iniciada_em": "15/12/26 00:18",
   "commit_base": "b0b3bb306d5358b426f620d9e10261022b82f2f3",
-  "concluida_em": null,
+  "concluida_em": "16/12/26 10:17",
   "plano": {
     "muda": [
       "src/sorteio/mod.rs - enum Vista (Geral/Globo) e vizinha(); aplicar_vista por vista com a pose do globo; F1 a F7, 0 e X/Shift+X em orbitar_camera; câmera móvel (vista_movel, 20 s ida e volta); reenquadramento em Q/E na visão geral 3/4",
@@ -32,7 +32,8 @@
       "src/sorteio/graficos_ui.rs - teste dos presets lê o contrato v4",
       "benchmark/contrato/painel.json - versão 4; ação camera com F1 a F7, 0 e X; medida.cameras com o roteiro por nome",
       "benchmark/registro.test.mjs - versão 4; nome esperado da rodada com o sufixo -gN",
-      "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Modos/Benchmark de engines.md e Globo de sorteio.md - teclas novas"
+      "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Modos/Benchmark de engines.md e Globo de sorteio.md - teclas novas",
+      "README.md - tabela completa de compilações, flags de modos, benchmark e engines (Godot, Babylon, Three)"
     ],
     "criterios_aceite": [
       {
@@ -62,18 +63,21 @@
       {
         "pratica": "Câmeras nomeadas por grupo com tecla de ciclo (padrão de transmissão e de jogos de corrida: câmera por carro, ciclo de ângulos)",
         "pegaria_o_caso": "sim, é a proposta",
+        "custo": "baixo: um enum de vistas e mapeamento da pose por globo, sem dependência externa",
         "por_que_nao": "adotada"
       },
       {
         "pratica": "Cinemachine/virtual cameras com prioridade (Unity)",
         "pegaria_o_caso": "sim",
+        "custo": "alto: exigiria portar ou adotar crate de câmera virtual de terceiros no Bevy 0.20",
         "por_que_nao": "não existe no Bevy; um enum de vistas com a pose do globo resolve sem dependência"
       }
     ],
     "problema_canonico": "seleção de câmera por grupo (camera switching / virtual cameras)",
     "discordancia": {
       "o_que_faria_diferente": "Nada a objetar ao desenho. As teclas foram ajustadas no plano porque F8, F9 e F10 já estão ocupadas: 0 para a visão geral e X/Shift+X para o ciclo.",
-      "o_que_preocupa": "O contrato v4 muda as teclas de câmera e o roteiro: a Godot fica no 3 até a TASK-SPIKE-017/021, e as rodadas do contrato 3 e do 4 não se comparam câmera a câmera."
+      "o_que_preocupa": "O contrato v4 muda as teclas de câmera e o roteiro: a Godot fica no 3 até a TASK-SPIKE-017/021, e as rodadas do contrato 3 e do 4 não se comparam câmera a câmera.",
+      "o_que_existe_pronto_80_porcento": "As vistas e o enquadramento já existiam em src/sorteio/mod.rs e multi_globo.rs; não há crate pronta no Bevy que substitua a órbita e a pose por globo."
     },
     "impacto": "src/sorteio (câmera, atalhos, benchmark) e benchmark/contrato; Godot precisa seguir o contrato v4",
     "riscos": [
@@ -182,19 +186,33 @@
       "chave_cache": "c0214a8fd7802ac3cf5a648d6857c661a342487693ab4ab3727267355cfe9236",
       "digest_insumos": "da73fc9b2c84022b2f23fead1118d3d1dfcbe153",
       "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Conferencia visual na tela aprovada pelo mantenedor: cameras por globo (F1..F7, 0, X/Shift+X) em linha, anel e arco ok.",
+      "executado_em": "16/12/26 10:17",
+      "commit_execucao": "ca0977fa5716e544679b9479e01d5505eca522c0",
+      "arvore_hash": "e843e82fb63fb867854456c0507ab21de7e2dcc9",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
     }
   },
   "achados": [],
-  "validacao": "pendente",
-  "validado_em": null,
-  "validacao_motivo": null,
+  "validacao": "aprovado",
+  "validado_em": "16/12/26 10:17",
+  "validacao_motivo": "Conferencia visual na tela aprovada pelo mantenedor: cameras por globo (F1..F7, 0, X/Shift+X) em linha, anel e arco ok.",
   "tarefas_geradas": [],
   "adrs": [],
   "divida_tecnica": [],
   "riscos_aceitos": [],
   "absorvida_por": null,
   "cancelamento_motivo": null,
-  "narrativa": null,
+  "narrativa": "2026-12-16--10h17--TASK-RF-062--estudo-humano.md",
   "pausas": [
     {
       "pausada_em": "16/12/26 08:41",
