@@ -53,8 +53,8 @@ modo tem uma ficha com como rodar, teclas, código e regras (ADR-009).
 | Desafio da falta | `cargo run -- --desafio` | futebol de campo | [Desafio da falta](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/1- Bola de Futebol de Campo/Modos/Desafio da falta.md>) |
 | Bancada do carrinho RC | `cargo run -- --carrinho` | futebol de campo | [Carrinho RC](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/1- Bola de Futebol de Campo/Modos/Bancada do carrinho RC.md>) |
 | Laboratório biomecânico | `cargo run -- --biomecanica` | futebol de campo | [Laboratório biomecânico](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/1- Bola de Futebol de Campo/Modos/Laboratorio biomecanico.md>) |
-| Globo de sorteio | `cargo run --release -- --sorteio` | bola de sorteio | [Globo de sorteio](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Modos/Globo de sorteio.md>) |
-| Benchmark de engines (E11) | `cargo run --release -- --benchmark-engines` | bola de sorteio | [Benchmark de engines](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Modos/Benchmark de engines.md>) |
+| Globo de sorteio | `cargo run --release -- --sorteio [--globos 1..7] [--arranjo linha\|anel\|arco]` | bola de sorteio | [Globo de sorteio](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Modos/Globo de sorteio.md>) |
+| Benchmark de engines (E11) | `cargo run --release -- --benchmark-engines [--globos 1..7] [--preset minima\|media\|alta]` | bola de sorteio | [Benchmark de engines](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Modos/Benchmark de engines.md>) |
 
 Comandos sem janela:
 
@@ -68,13 +68,33 @@ Comandos sem janela:
 
 ## Testes e build
 
-```bash
-rustup target add wasm32-unknown-unknown   # uma vez: os gates compilam o núcleo também para a web
-cargo test --workspace     # suíte de validação física (normas FIFA, FIBA, ITTF, USGA, ITF, FIVB)
-cargo check --workspace    # tipos
-```
+Cada tipo de compilação gera artefatos em um perfil/pasta diferente dentro de `target/`:
 
-Os comandos completos de cada gate ficam em `docs-mentor/contexto.json` (`gates`); o gate `determinismo` também pede Node 18 ou mais novo. O alvo wasm32 do núcleo está explicado em `docs-mentor/padroes-de-stack/rust.md`.
+| Tipo de compilação | Comando | Onde grava / Quando usar |
+| :--- | :--- | :--- |
+| **Normal (debug)** | `cargo build` ou `cargo run` | `target/debug/` — compilação mais rápida para desenvolvimento e testes no dia a dia |
+| **Otimizada (release)** | `cargo build --release` ou `cargo run --release -- ...` | `target/release/` — recomendada para `--sorteio` e benchmarks (física em tempo real) |
+| **Workspace completo** | `cargo build --workspace` | `target/debug/` — compila `sala_bolas`, `nucleo_bolas`, `determinismo` e `nucleo_nativo` |
+| **Tipos (check)** | `cargo check --workspace` | `target/debug/` — verifica tipos sem gerar binário final |
+| **Lint (clippy)** | `cargo clippy --workspace -- -D warnings` | `target/debug/` — análise estática exigida pelos gates |
+| **Testes** | `cargo test --workspace` | `target/debug/` — suíte de validação física (normas FIFA, FIBA, ITTF, USGA, ITF, FIVB) e atalhos |
+| **Núcleo WebAssembly** | `cargo check -p nucleo_bolas --target wasm32-unknown-unknown` | `target/wasm32-unknown-unknown/` — exige `rustup target add wasm32-unknown-unknown` (uma vez); usado nos gates |
+| **Conferência do núcleo nativo** | `cargo run --release -p nucleo_nativo --example conferir` | `target/release/` — valida o `nucleo_nativo` contra a referência |
+| **Extensão Godot (`fisica_godot`)** | `node benchmark/engines/godot/preparar.mjs` | `target/lab-nativo/` — fora do workspace (`benchmark/engines/godot/extensao/`); só precisa rodar se alterar `fisica_godot` |
+| **Determinismo (Node 18+)** | `node ferramentas/determinismo/comparar_alvos.mjs` | Compara alvos de determinismo entre crates (gate `determinismo`) |
+
+Os comandos completos de cada gate ficam em `docs-mentor/contexto.json` (`gates`). O alvo wasm32 do núcleo está explicado em `docs-mentor/padroes-de-stack/rust.md`.
+
+### Engines do benchmark e plataforma web (Godot, Babylon, Three)
+
+Ficam fora do workspace principal e gravam seus builds em pastas separadas dentro de `target/`:
+
+| Alvo | Compilar / Preparar | Rodar |
+| :--- | :--- | :--- |
+| **Núcleo nativo (E11)** | `node benchmark/construir.mjs` (ou `--android`) → `target/lab-nativo/` | `cargo run --release -p nucleo_nativo --example conferir` |
+| **Godot (E11)** | `node benchmark/engines/godot/preparar.mjs --exportar` (ou `--android`) → `target/lab-nativo/` | `benchmark/engines/godot/exportado/linux/e11-godot.x86_64 --preset=media` (`minima` \| `media` \| `alta`) ou `godot --path benchmark/engines/godot/projeto` |
+| **Servidor do benchmark (E11)** | — | `node benchmark/servidor/servir.mjs` (porta `8093`, recebe medidas e serve `nativo.html`) |
+| **Babylon e Three (Web / E2)** | `node .mentor-saidas/spikes/e2-plataforma-web/codigo/construir.mjs` → `target/lab-e2/` (`fisica_web.wasm`) | `node .mentor-saidas/spikes/e2-plataforma-web/codigo/servir.mjs` (porta `8091`, abrir no navegador) |
 
 O build vai para o `target/` da raiz (ADR-007). O `.cargo/config.toml` grava no binário o caminho do
 `libmujoco` de `vendor/` (usado pelo `--biomecanica`); ao mover o repositório, atualize esse caminho.
