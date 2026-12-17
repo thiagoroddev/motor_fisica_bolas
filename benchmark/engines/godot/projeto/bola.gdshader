@@ -36,13 +36,16 @@ uniform float rugosidade = 0.74;
 uniform float reflectancia = 0.5;
 // sem_luz: o oráculo (cor sem luz, para comparar com a folha).
 uniform bool sem_luz = false;
+uniform bool usar_multimesh = false;
 instance uniform vec3 cor_srgb = vec3(1.0);
 instance uniform int numero = 0;
 
 varying vec3 pos_local;
+varying vec4 dados_inst;
 
 void vertex() {
 	pos_local = VERTEX;
+	dados_inst = usar_multimesh ? INSTANCE_CUSTOM : vec4(cor_srgb, float(numero));
 }
 
 uint quantidade_de_digitos(uint n) {
@@ -126,7 +129,7 @@ vec3 srgb_para_linear(vec3 c) {
 
 void fragment() {
 	// A cor sai antes de qualquer desvio: o fwidth fica em fluxo uniforme.
-	vec3 linear = srgb_para_linear(cor_da_bola_srgb(pos_local, uint(numero), cor_srgb));
+	vec3 linear = srgb_para_linear(cor_da_bola_srgb(pos_local, uint(round(dados_inst.w)), dados_inst.rgb));
 	if (sem_luz) {
 		ALBEDO = vec3(0.0);
 		EMISSION = linear;

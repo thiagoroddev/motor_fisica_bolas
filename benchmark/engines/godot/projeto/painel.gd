@@ -80,11 +80,16 @@ var _anim_globos: Array[Dictionary] = []
 var placar_visivel := true
 var controles := {}  # id -> Button(toggle) | OptionButton | Label
 var botoes_preset := {}
+var botoes_preset_mobile := {}
 var campo_servidor: LineEdit
 var _frames_1s: Array[Dictionary] = []
 var _frames_5s: Array[Dictionary] = []
+var _idx_1s := 0
+var _idx_5s := 0
 var _ultimo_us := 0
 var _ultimo_texto_ms := 0
+var _pausado_ant := -1
+var _lenta_ant := -1
 
 
 func _estilo(bg: Color, borda: Color, raio: int = 10, margem_h: int = 10, margem_v: int = 8) -> StyleBoxFlat:
@@ -115,6 +120,9 @@ func montar(principal: Node3D, painel_json: Dictionary) -> void:
 	_registrar_acoes()
 	if p.escala_ui > 0:
 		get_window().content_scale_factor = p.escala_ui
+	# Nota: project.godot já usa stretch/mode="canvas_items" + aspect="expand" (altura base 720),
+	# que no Android (ex. 2340x1080) já escala 1,5x para 1560x720 lógicos. Não multiplicar DPI
+	# em cima do canvas_items, senão a UI dobra de tamanho e corta nas bordas.
 	raiz = Control.new()
 	raiz.set_anchors_preset(Control.PRESET_FULL_RECT)
 	raiz.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -204,8 +212,11 @@ func montar(principal: Node3D, painel_json: Dictionary) -> void:
 	rodape.add_child(placar_wrap)
 
 	barra_mobile_card = _montar_barra_mobile()
-	barra_mobile_card.visible = p.plataforma != "desktop"
-	rodape.add_child(barra_mobile_card)
+	barra_mobile_card.visible = p.ui_mobile
+	var mob_wrap := CenterContainer.new()
+	mob_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mob_wrap.add_child(barra_mobile_card)
+	rodape.add_child(mob_wrap)
 
 	# 4. Camada flutuante ancorada no topo (logo abaixo da barra superior): [N] Benchmark e [K] Atalhos
 	var overlay_topo := MarginContainer.new()
@@ -235,7 +246,7 @@ func montar(principal: Node3D, painel_json: Dictionary) -> void:
 	atalhos_wrap.add_child(atalhos_card)
 	topo_float_col.add_child(atalhos_wrap)
 
-	gaveta.visible = p.plataforma == "desktop"
+	gaveta.visible = p.plataforma == "desktop" and not p.ui_mobile
 	atualizar_globos()
 	atualizar_audio()
 	atualizar_cam2()
@@ -323,22 +334,23 @@ func _montar_barra_superior() -> PanelContainer:
 
 func _montar_benchmark_card() -> PanelContainer:
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(560, 0)
-	card.add_theme_stylebox_override("panel", _estilo(FUNDO_PAINEL, BORDA_PAINEL, 8, 12, 10))
+	var larg_card := 460 if p.ui_mobile else 560
+	card.custom_minimum_size = Vector2(larg_card, 0)
+	card.add_theme_stylebox_override("panel", _estilo(FUNDO_PAINEL, BORDA_PAINEL, 8, 12, 8 if p.ui_mobile else 10))
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 6)
+	v.add_theme_constant_override("separation", 5 if p.ui_mobile else 6)
 	card.add_child(v)
 
 	var tit := Label.new()
 	tit.text = "BENCHMARK DE ENGINES"
-	tit.add_theme_font_size_override("font_size", 13)
+	tit.add_theme_font_size_override("font_size", 12 if p.ui_mobile else 13)
 	tit.add_theme_color_override("font_color", COR_SECAO)
 	v.add_child(tit)
 
 	bench_texto_lbl = Label.new()
 	bench_texto_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	bench_texto_lbl.custom_minimum_size = Vector2(536, 0)
-	bench_texto_lbl.add_theme_font_size_override("font_size", 12)
+	bench_texto_lbl.custom_minimum_size = Vector2(larg_card - 24, 0)
+	bench_texto_lbl.add_theme_font_size_override("font_size", 11 if p.ui_mobile else 12)
 	bench_texto_lbl.add_theme_color_override("font_color", Color(0.94, 0.96, 1.0))
 	v.add_child(bench_texto_lbl)
 
@@ -357,6 +369,13 @@ func _montar_benchmark_card() -> PanelContainer:
 	_aplicar_cor_botao(b_rein, BOTAO_MINI, Color(0, 0, 0, 0), 6, 12, 5)
 	b_rein.pressed.connect(func() -> void: p.reiniciar())
 	row.add_child(b_rein)
+
+	var b_ocult := Button.new()
+	b_ocult.text = "Ocultar [N]"
+	b_ocult.focus_mode = Control.FOCUS_NONE
+	_aplicar_cor_botao(b_ocult, BOTAO_MINI, Color(0, 0, 0, 0), 6, 10, 5)
+	b_ocult.pressed.connect(func() -> void: alternar_benchmark())
+	row.add_child(b_ocult)
 	v.add_child(row)
 	return card
 
@@ -619,18 +638,67 @@ func _montar_deck_controle() -> PanelContainer:
 
 func _montar_barra_mobile() -> PanelContainer:
 	var card := PanelContainer.new()
-	card.add_theme_stylebox_override("panel", _estilo(FUNDO_BARRA, Color(COR_CHAMPANHE.r, COR_CHAMPANHE.g, COR_CHAMPANHE.b, 0.35), 10, 8, 5))
-	var barra := HFlowContainer.new()
-	barra.alignment = FlowContainer.ALIGNMENT_CENTER
+	card.add_theme_stylebox_override("panel", _estilo(FUNDO_BARRA, Color(COR_CHAMPANHE.r, COR_CHAMPANHE.g, COR_CHAMPANHE.b, 0.35), 10, 8, 4))
+	var barra := HBoxContainer.new()
+	barra.alignment = BoxContainer.ALIGNMENT_CENTER
+	barra.add_theme_constant_override("separation", 6)
 	card.add_child(barra)
-	for a in _acoes():
-		var b := Button.new()
-		var teclas: Array = a["teclas"]
-		b.text = "%s (%s)" % [a["rotulo"], teclas[0] if teclas.size() == 1 else "%s–%s" % [teclas[0], teclas[-1]]]
-		b.custom_minimum_size = Vector2(0, ALTURA_BOTAO)
-		b.focus_mode = Control.FOCUS_NONE
-		b.pressed.connect(_acao.bind(a["id"]))
-		barra.add_child(b)
+
+	var b_med := Button.new()
+	b_med.text = "Medir 70s"
+	b_med.focus_mode = Control.FOCUS_NONE
+	b_med.add_theme_font_size_override("font_size", 11)
+	_aplicar_cor_botao(b_med, BOTAO_AZUL, Color(0.55, 0.80, 0.98, 0.45), 5, 10, 3)
+	b_med.pressed.connect(func() -> void: p.medir())
+	barra.add_child(b_med)
+
+	var b_rei := Button.new()
+	b_rei.text = "Reiniciar"
+	b_rei.focus_mode = Control.FOCUS_NONE
+	b_rei.add_theme_font_size_override("font_size", 11)
+	_aplicar_cor_botao(b_rei, BOTAO_OFF, Color(0.55, 0.70, 0.90, 0.25), 5, 8, 3)
+	b_rei.pressed.connect(func() -> void: p.reiniciar())
+	barra.add_child(b_rei)
+
+	for pair in [["minima", "Mínima"], ["media", "Média"], ["alta", "Alta"]]:
+		var bp := Button.new()
+		bp.text = pair[1]
+		bp.focus_mode = Control.FOCUS_NONE
+		bp.add_theme_font_size_override("font_size", 11)
+		_aplicar_cor_botao(bp, BOTAO_OFF, Color(0.55, 0.70, 0.90, 0.25), 5, 9, 3)
+		bp.pressed.connect(func() -> void:
+			if not p.medida.rodando:
+				p.aplicar_preset(pair[0])
+		)
+		barra.add_child(bp)
+		botoes_preset_mobile[pair[0]] = bp
+
+	var b_fps := Button.new()
+	b_fps.text = "FPS"
+	b_fps.focus_mode = Control.FOCUS_NONE
+	b_fps.add_theme_font_size_override("font_size", 11)
+	_aplicar_cor_botao(b_fps, BOTAO_OFF, Color(0.55, 0.70, 0.90, 0.25), 5, 8, 3)
+	b_fps.pressed.connect(func() -> void: alternar_desempenho())
+	barra.add_child(b_fps)
+
+	var b_card := Button.new()
+	b_card.text = "Cartão"
+	b_card.focus_mode = Control.FOCUS_NONE
+	b_card.add_theme_font_size_override("font_size", 11)
+	_aplicar_cor_botao(b_card, BOTAO_OFF, Color(0.55, 0.70, 0.90, 0.25), 5, 8, 3)
+	b_card.pressed.connect(func() -> void: alternar_benchmark())
+	barra.add_child(b_card)
+
+	var b_tema := Button.new()
+	b_tema.text = "Tema"
+	b_tema.focus_mode = Control.FOCUS_NONE
+	b_tema.add_theme_font_size_override("font_size", 11)
+	_aplicar_cor_botao(b_tema, BOTAO_OFF, Color(0.55, 0.70, 0.90, 0.25), 5, 8, 3)
+	b_tema.pressed.connect(func() -> void:
+		if not p.medida.rodando:
+			p.mudar_chave("tema", "claro" if str(p.estado.get("tema", "escuro")) == "escuro" else "escuro")
+	)
+	barra.add_child(b_tema)
 	return card
 
 
@@ -649,18 +717,18 @@ func _montar_placar_1_globo() -> PanelContainer:
 	outer.add_child(faixa)
 
 	var marg := MarginContainer.new()
-	marg.add_theme_constant_override("margin_left", 16)
-	marg.add_theme_constant_override("margin_right", 16)
-	marg.add_theme_constant_override("margin_top", 8)
-	marg.add_theme_constant_override("margin_bottom", 8)
+	marg.add_theme_constant_override("margin_left", 12 if p.ui_mobile else 16)
+	marg.add_theme_constant_override("margin_right", 12 if p.ui_mobile else 16)
+	marg.add_theme_constant_override("margin_top", 5 if p.ui_mobile else 8)
+	marg.add_theme_constant_override("margin_bottom", 5 if p.ui_mobile else 8)
 	outer.add_child(marg)
 
 	var linha := HBoxContainer.new()
-	linha.add_theme_constant_override("separation", 14)
+	linha.add_theme_constant_override("separation", 10 if p.ui_mobile else 14)
 	marg.add_child(linha)
 
 	var info := VBoxContainer.new()
-	info.custom_minimum_size = Vector2(175, 0)
+	info.custom_minimum_size = Vector2(145 if p.ui_mobile else 175, 0)
 	linha.add_child(info)
 	var cab := HBoxContainer.new()
 	cab.add_theme_constant_override("separation", 6)
@@ -706,8 +774,9 @@ func _montar_placar_1_globo() -> PanelContainer:
 	var slots_box := HBoxContainer.new()
 	slots_box.add_theme_constant_override("separation", 8)
 	linha.add_child(slots_box)
+	var tam_slot := 40 if p.ui_mobile else 50
 	for i in 6:
-		var sl := _criar_esfera_slot(i + 1, 50)
+		var sl := _criar_esfera_slot(i + 1, tam_slot)
 		slots_box.add_child(sl["root"])
 		placar_1g_slots.append(sl)
 
@@ -1148,6 +1217,9 @@ func atualizar() -> void:
 	for id in botoes_preset:
 		var ativo: bool = (str(id) == p.preset_origem and not p.personalizado)
 		_aplicar_cor_botao(botoes_preset[id], BOTAO_ON if ativo else BOTAO_OFF, Color(0, 0, 0, 0), 5, 6, 3)
+	for id in botoes_preset_mobile:
+		var ativo_m: bool = (str(id) == p.preset_origem and not p.personalizado)
+		_aplicar_cor_botao(botoes_preset_mobile[id], BOTAO_ON if ativo_m else BOTAO_OFF, Color(0.55, 0.70, 0.90, 0.25), 5, 9, 3)
 	atualizar_cam2()
 	atualizar_benchmark()
 
@@ -1212,23 +1284,30 @@ func _atualizar_animacoes_placares(dt: float) -> void:
 		var f_dest := 1.0 - pow(1.0 - clampf(float(anim0["progresso_destaque"]), 0.0, 1.0), 3.0)
 		if placar_1g_destaque:
 			if f_dest <= 0.005 or int(anim0["numero_destaque"]) <= 0:
-				placar_1g_destaque.visible = false
-				placar_1g_destaque.custom_minimum_size = Vector2(0, 64)
+				if placar_1g_destaque.visible:
+					placar_1g_destaque.visible = false
+					placar_1g_destaque.custom_minimum_size = Vector2(0, 64)
 			else:
-				placar_1g_destaque.visible = true
-				placar_1g_destaque.custom_minimum_size = Vector2(64.0 * f_dest, 64.0)
-				placar_1g_destaque.modulate.a = f_dest
+				if not placar_1g_destaque.visible:
+					placar_1g_destaque.visible = true
+				var nova_larg := snappedf(64.0 * f_dest, 0.5)
+				if absf(placar_1g_destaque.custom_minimum_size.x - nova_larg) > 0.1:
+					placar_1g_destaque.custom_minimum_size = Vector2(nova_larg, 64.0)
+				if absf(placar_1g_destaque.modulate.a - f_dest) > 0.005:
+					placar_1g_destaque.modulate.a = f_dest
 				_atualizar_esfera_slot(placar_1g_destaque_slot, 1, int(anim0["numero_destaque"]))
 				var r_dest: PanelContainer = placar_1g_destaque_slot["root"]
-				r_dest.pivot_offset = r_dest.size * 0.5
-				r_dest.scale = Vector2(f_dest, f_dest)
+				if absf(r_dest.scale.x - f_dest) > 0.003:
+					r_dest.pivot_offset = r_dest.size * 0.5
+					r_dest.scale = Vector2(f_dest, f_dest)
 		for i in 6:
 			var atual_i := int(anim0["numeros_slots"][i])
 			_atualizar_esfera_slot(placar_1g_slots[i], i + 1, atual_i)
 			var esc := _escala_pop_slot(float(anim0["progresso_slots"][i]), atual_i > 0)
 			var root_i: PanelContainer = placar_1g_slots[i]["root"]
-			root_i.pivot_offset = root_i.size * 0.5
-			root_i.scale = Vector2(esc, esc)
+			if absf(root_i.scale.x - esc) > 0.003:
+				root_i.pivot_offset = root_i.size * 0.5
+				root_i.scale = Vector2(esc, esc)
 	else:
 		for k in p.n_globos:
 			var anim_k: Dictionary = _anim_globos[k]
@@ -1237,27 +1316,34 @@ func _atualizar_animacoes_placares(dt: float) -> void:
 			var dest_box: PanelContainer = card_d["destaque_box"]
 			var dest_sep: Panel = card_d["destaque_sep"]
 			if f_k <= 0.005 or int(anim_k["numero_destaque"]) <= 0:
-				dest_box.visible = false
-				dest_sep.visible = false
-				dest_box.custom_minimum_size = Vector2(0, 34)
+				if dest_box.visible:
+					dest_box.visible = false
+					dest_sep.visible = false
+					dest_box.custom_minimum_size = Vector2(0, 34)
 			else:
-				dest_box.visible = true
-				dest_sep.visible = true
-				dest_box.custom_minimum_size = Vector2(34.0 * f_k, 34.0)
-				dest_box.modulate.a = f_k
-				dest_sep.modulate.a = f_k
+				if not dest_box.visible:
+					dest_box.visible = true
+					dest_sep.visible = true
+				var nova_lk := snappedf(34.0 * f_k, 0.5)
+				if absf(dest_box.custom_minimum_size.x - nova_lk) > 0.1:
+					dest_box.custom_minimum_size = Vector2(nova_lk, 34.0)
+				if absf(dest_box.modulate.a - f_k) > 0.005:
+					dest_box.modulate.a = f_k
+					dest_sep.modulate.a = f_k
 				_atualizar_esfera_slot(card_d["destaque_slot"], 1, int(anim_k["numero_destaque"]))
 				var rk_dest: PanelContainer = card_d["destaque_slot"]["root"]
-				rk_dest.pivot_offset = rk_dest.size * 0.5
-				rk_dest.scale = Vector2(f_k, f_k)
+				if absf(rk_dest.scale.x - f_k) > 0.003:
+					rk_dest.pivot_offset = rk_dest.size * 0.5
+					rk_dest.scale = Vector2(f_k, f_k)
 			var slots_k: Array = card_d["slots"]
 			for i in 6:
 				var atual_ki := int(anim_k["numeros_slots"][i])
 				_atualizar_esfera_slot(slots_k[i], i + 1, atual_ki)
 				var esc_k := _escala_pop_slot(float(anim_k["progresso_slots"][i]), atual_ki > 0)
 				var root_ki: PanelContainer = slots_k[i]["root"]
-				root_ki.pivot_offset = root_ki.size * 0.5
-				root_ki.scale = Vector2(esc_k, esc_k)
+				if absf(root_ki.scale.x - esc_k) > 0.003:
+					root_ki.pivot_offset = root_ki.size * 0.5
+					root_ki.scale = Vector2(esc_k, esc_k)
 
 
 func quadro(t: float, delta: float = 0.0) -> void:
@@ -1268,10 +1354,16 @@ func quadro(t: float, delta: float = 0.0) -> void:
 		var dt_ms := (agora - _ultimo_us) / 1000.0
 		_frames_1s.append({"t_ms": agora_ms, "dt_ms": dt_ms})
 		_frames_5s.append({"t_ms": agora_ms, "dt_ms": dt_ms})
-		while not _frames_1s.is_empty() and agora_ms - _frames_1s[0]["t_ms"] > 1000:
-			_frames_1s.remove_at(0)
-		while not _frames_5s.is_empty() and agora_ms - _frames_5s[0]["t_ms"] > 5000:
-			_frames_5s.remove_at(0)
+		while _idx_1s < _frames_1s.size() and agora_ms - _frames_1s[_idx_1s]["t_ms"] > 1000:
+			_idx_1s += 1
+		if _idx_1s > 256 and _idx_1s * 2 >= _frames_1s.size():
+			_frames_1s = _frames_1s.slice(_idx_1s)
+			_idx_1s = 0
+		while _idx_5s < _frames_5s.size() and agora_ms - _frames_5s[_idx_5s]["t_ms"] > 5000:
+			_idx_5s += 1
+		if _idx_5s > 512 and _idx_5s * 2 >= _frames_5s.size():
+			_frames_5s = _frames_5s.slice(_idx_5s)
+			_idx_5s = 0
 	_ultimo_us = agora
 	if agora_ms - _ultimo_texto_ms < 200:
 		return
@@ -1283,12 +1375,15 @@ func quadro(t: float, delta: float = 0.0) -> void:
 	var preset: String = "Personalizado (de %s)" % json["presets"][p.preset_origem]["rotulo"] if p.personalizado else json["presets"][p.preset_origem]["rotulo"]
 
 	var soma_1s := 0.0
+	var n_1s := _frames_1s.size() - _idx_1s
 	var dts_1s := PackedFloat64Array()
-	for f in _frames_1s:
-		soma_1s += f["dt_ms"]
-		dts_1s.append(f["dt_ms"])
-	var fps_med := (_frames_1s.size() / (soma_1s / 1000.0)) if soma_1s > 0.0 else 0.0
-	var frame_ms := (soma_1s / _frames_1s.size()) if not _frames_1s.is_empty() else 0.0
+	dts_1s.resize(maxi(0, n_1s))
+	for i in range(_idx_1s, _frames_1s.size()):
+		var dt_i: float = _frames_1s[i]["dt_ms"]
+		soma_1s += dt_i
+		dts_1s[i - _idx_1s] = dt_i
+	var fps_med := (n_1s / (soma_1s / 1000.0)) if soma_1s > 0.0 else 0.0
+	var frame_ms := (soma_1s / n_1s) if n_1s > 0 else 0.0
 	var fps_1pct := fps_med
 	if not dts_1s.is_empty():
 		dts_1s.sort()
@@ -1298,8 +1393,8 @@ func quadro(t: float, delta: float = 0.0) -> void:
 			soma_pior += dts_1s[dts_1s.size() - 1 - i]
 		fps_1pct = 1000.0 / maxf(0.01, soma_pior / n1)
 	var pior_5s := 0.0
-	for f in _frames_5s:
-		pior_5s = maxf(pior_5s, f["dt_ms"])
+	for i in range(_idx_5s, _frames_5s.size()):
+		pior_5s = maxf(pior_5s, _frames_5s[i]["dt_ms"])
 	var fps_min_5s := (1000.0 / pior_5s) if pior_5s > 0.0 else 0.0
 	var passo_ms: float = 1000.0 / float(p.passo_hz)
 	var fisica_ms: float = passo_ms * max_r
@@ -1311,9 +1406,13 @@ func quadro(t: float, delta: float = 0.0) -> void:
 		"Física: %.2f / %.2f ms (%.0f Hz × %d sub)" % [fisica_ms, passo_ms, p.passo_hz, p.subpassos],
 	])
 
-	if btn_pausar:
+	var pausado_int := 1 if p.pausado else 0
+	if btn_pausar and _pausado_ant != pausado_int:
+		_pausado_ant = pausado_int
 		_aplicar_cor_botao(btn_pausar, BOTAO_ON if p.pausado else BOTAO_OFF, Color(0.55, 0.70, 0.90, 0.25), 5, 8, 3)
-	if btn_lenta:
+	var lenta_int := 1 if p.escala_tempo < 0.5 else 0
+	if btn_lenta and _lenta_ant != lenta_int:
+		_lenta_ant = lenta_int
 		_aplicar_cor_botao(btn_lenta, BOTAO_ON if p.escala_tempo < 0.5 else BOTAO_OFF, Color(0.55, 0.70, 0.90, 0.25), 5, 8, 3)
 
 	if p.medida.rodando or p.medida.preparada:

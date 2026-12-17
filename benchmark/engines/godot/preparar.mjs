@@ -175,11 +175,18 @@ if (exportar) {
   const exportados = [['Linux', join(aqui, 'exportado/linux/e11-godot.x86_64')]];
   if (comAndroid) exportados.push(['Android', join(bench, 'servidor/web/apk/e11-godot.apk')]);
   if (comWeb) exportados.push(['Web', join(bench, 'servidor/web/godot/index.html')]);
-  // O APK de teste sai em modo depuração, assinado com a chave local godot/chave/debug.keystore
-  // (não versionada; criada aqui com o keytool do JDK das configurações da Godot ou do JAVA_HOME).
+  // O APK sai em modo RELEASE (--export-release, sem overhead do template debug da Godot),
+  // assinado localmente com godot/chave/debug.keystore (não versionada; aceita instalação via ADB/sideload).
   const chave = join(aqui, 'chave/debug.keystore');
-  const envAndroid = { ...process.env, GODOT_ANDROID_KEYSTORE_DEBUG_PATH: chave,
-    GODOT_ANDROID_KEYSTORE_DEBUG_USER: 'androiddebugkey', GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: 'android' };
+  const envAndroid = {
+    ...process.env,
+    GODOT_ANDROID_KEYSTORE_DEBUG_PATH: chave,
+    GODOT_ANDROID_KEYSTORE_DEBUG_USER: 'androiddebugkey',
+    GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: 'android',
+    GODOT_ANDROID_KEYSTORE_RELEASE_PATH: chave,
+    GODOT_ANDROID_KEYSTORE_RELEASE_USER: 'androiddebugkey',
+    GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: 'android',
+  };
   if (comAndroid && !existsSync(chave)) {
     const config = join(homedir(), '.config/godot/editor_settings-4.8.tres');
     const java = (existsSync(config) && /java_sdk_path = "([^"]+)"/.exec(readFileSync(config, 'utf8'))?.[1]) || process.env.JAVA_HOME;
@@ -190,8 +197,7 @@ if (exportar) {
   }
   for (const [preset, saida] of exportados) {
     mkdirSync(dirname(saida), { recursive: true });
-    const modo = preset === 'Android' ? '--export-debug' : '--export-release';
-    execFileSync('godot', ['--headless', '--path', projeto, modo, preset, saida], { stdio: 'inherit', env: envAndroid });
+    execFileSync('godot', ['--headless', '--path', projeto, '--export-release', preset, saida], { stdio: 'inherit', env: envAndroid });
     console.log(`${preset}: ${saida} (${(statSync(saida).size / 1048576).toFixed(1)} MiB)`);
   }
 }

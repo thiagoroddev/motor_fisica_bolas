@@ -66,8 +66,10 @@ var cam_movel_t := -1.0
 var estudio: Node3D
 var globo_cena_res: PackedScene
 var esfera_mesh: SphereMesh
+var bolas_mm: MultiMesh
+var bolas_mm_node: MultiMeshInstance3D
 var n_globos := 1
-var globos_cena: Array[Dictionary] = []  # {raiz, globo, pecas, originais, bolas, tv_telas, neon_nos, mats_neon, quadro, sorteado_ant, estado_ant}
+var globos_cena: Array[Dictionary] = []  # {raiz, globo, pecas, originais, tv_telas, neon_nos, quadro, quadro_aplicado_t, sorteado_ant, estado_ant}
 var piso_simples: MeshInstance3D
 var luzes := {}  # nome -> Light3D
 var luzes_base := {}  # nome -> lumens base
@@ -75,11 +77,11 @@ var luzes_antes: Array[DirectionalLight3D] = []
 var luzes_sombra: Array[Light3D] = []
 var materiais_neon := {}  # StandardMaterial3D -> energia
 var materiais_por_papel := {}  # papel -> Array[BaseMaterial3D]
+var materiais_globo_compartilhados := {}  # chave -> BaseMaterial3D (reuso entre 1..7 globos)
 var nos_neon_globo: Array[Node3D] = []
 var ibl_base := 1.0
 var bloom_base := 0.08
 var neblina: FogVolume
-var bolas: Array[MeshInstance3D] = []  # globos_cena[0].bolas compat
 var pecas := {}
 var originais := {}
 
@@ -142,6 +144,7 @@ var subpassos := 4
 var marcas_ms := {"engine_pronta": null, "modelos_carregados": null, "fisica_pronta": null, "primeiro_quadro": null}
 var captura := ""
 var escala_ui := 0.0  # --escala-ui=<f>: diagnóstico da escala do celular no desktop
+var ui_mobile := false
 var oraculo_vp: SubViewport
 var captura_em := 3.0
 var quadros_desenhados := 0
@@ -177,6 +180,7 @@ func _ready() -> void:
 		get_window().mode = Window.MODE_WINDOWED
 		get_window().size = Vector2i(int(t[0]), int(t[1]))
 	escala_ui = float(args.get("escala-ui", 0.0))
+	ui_mobile = plataforma == "android" or args.has("mobile-ui")
 	captura = args.get("captura", "")
 	captura_em = float(args.get("em", 3.0))
 	if args.has("oraculo"):
@@ -437,15 +441,43 @@ func _preparar_esfera_mesh() -> void:
 	var material := ShaderMaterial.new()
 	material.shader = load("res://bola.gdshader")
 	material.set_shader_parameter("glifos", load("res://cena/bola/glifos_sdf.png"))
+	material.set_shader_parameter("usar_multimesh", true)
 	var mb: Dictionary = bola.get("material", {}).get("bevy", {})
 	material.set_shader_parameter("rugosidade", mb.get("perceptual_roughness", 0.74))
 	material.set_shader_parameter("reflectancia", mb.get("reflectance", 0.5))
 	esfera_mesh.material = material
 
+	# 1 único MultiMeshInstance3D para todas as 60..420 bolas (1 draw call no passe principal + 1 na sombra).
+	bolas_mm = MultiMesh.new()
+	bolas_mm.transform_format = MultiMesh.TRANSFORM_3D
+	bolas_mm.use_custom_data = true
+	bolas_mm.mesh = esfera_mesh
+	var max_total := MAX_GLOBOS * Cena.BOLAS
+	bolas_mm.instance_count = max_total
+	bolas_mm.visible_instance_count = 0
+	var paleta: Dictionary = bola["cores_da_bola"]["paleta_por_final"]
+	var fora := Transform3D(Basis.IDENTITY, Vector3(0.0, -10.0, 0.0))
+	for g_idx in MAX_GLOBOS:
+		for k in Cena.BOLAS:
+			var idx := g_idx * Cena.BOLAS + k
+			var n := k + 1
+			var cor: Array = paleta[str(n % 10)]
+			bolas_mm.set_instance_custom_data(idx, Color(float(cor[0]), float(cor[1]), float(cor[2]), float(n)))
+			bolas_mm.set_instance_transform(idx, fora)
+	bolas_mm_node = MultiMeshInstance3D.new()
+	bolas_mm_node.name = "bolas_multimesh"
+	bolas_mm_node.multimesh = bolas_mm
+	bolas_mm_node.custom_aabb = AABB(Vector3(-5.5, -1.0, -2.0), Vector3(11.0, 5.0, 4.0))
+	add_child(bolas_mm_node)
+
 
 func _montar_cam2_viewport() -> void:
 	cam2_vp = SubViewport.new()
-	cam2_vp.size = Vector2i(480, 300)
+	cam2_vp.size = Vector2i(320, 200)
+	cam2_vp.msaa_3d = Viewport.MSAA_DISABLED
+	cam2_vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+	cam2_vp.use_taa = false
+	cam2_vp.positional_shadow_atlas_size = 0
 	cam2_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(cam2_vp)
 	cam2 = Camera3D.new()
@@ -575,16 +607,14 @@ func _montar_modelos() -> void:
 	add_child(piso_simples)
 
 
-func _criar_instancia_globo() -> Dictionary:
+func _criar_instancia_globo(slot: int) -> Dictionary:
 	var raiz := Node3D.new()
 	add_child(raiz)
 	var g := globo_cena_res.instantiate() as Node3D
 	raiz.add_child(g)
 	var materiais: Dictionary = cena["tema"]["materiais"]
-	var copias := {}
 	var tv_telas: Array[MeshInstance3D] = []
 	var neon_nos: Array[Node3D] = []
-	var mats_neon: Dictionary = {}
 	for no in g.find_children("*", "MeshInstance3D", true, false):
 		var malha := no as MeshInstance3D
 		if malha.name == "tv_mesa_tela":
@@ -598,16 +628,17 @@ func _criar_instancia_globo() -> Dictionary:
 			if m == null:
 				continue
 			if papel != "":
+				# Compartilha materiais de tema entre todos os 1..7 globos (preserva batching na GPU).
 				var chave := "%d·%s" % [m.get_instance_id(), papel]
-				if not copias.has(chave):
-					copias[chave] = _aplicar_material(m.duplicate(), materiais[papel])
+				if not materiais_globo_compartilhados.has(chave):
+					var mat_novo := _aplicar_material(m.duplicate(), materiais[papel])
+					materiais_globo_compartilhados[chave] = mat_novo
 					if papel.begins_with("neon_globo"):
-						materiais_neon[copias[chave]] = copias[chave].emission_energy_multiplier
-						mats_neon[copias[chave]] = copias[chave].emission_energy_multiplier
+						materiais_neon[mat_novo] = mat_novo.emission_energy_multiplier
 					if not materiais_por_papel.has(papel):
 						materiais_por_papel[papel] = []
-					materiais_por_papel[papel].append(copias[chave])
-				m = copias[chave]
+					materiais_por_papel[papel].append(mat_novo)
+				m = materiais_globo_compartilhados[chave]
 				malha.set_surface_override_material(s, m)
 			if m.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
 				malha.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -619,34 +650,22 @@ func _criar_instancia_globo() -> Dictionary:
 			continue
 		g_pecas[nome] = no
 		g_originais[nome] = {"posicao": no.position, "rotacao": no.quaternion, "escala": no.scale}
-	var g_bolas: Array[MeshInstance3D] = []
-	var paleta: Dictionary = bola["cores_da_bola"]["paleta_por_final"]
-	for k in Cena.BOLAS:
-		var b := MeshInstance3D.new()
-		b.mesh = esfera_mesh
-		var n := k + 1
-		var cor: Array = paleta[str(n % 10)]
-		b.set_instance_shader_parameter("cor_srgb", Vector3(cor[0], cor[1], cor[2]))
-		b.set_instance_shader_parameter("numero", n)
-		b.position = Vector3(0, -10, 0)
-		raiz.add_child(b)
-		g_bolas.append(b)
 	var tv2d := _criar_tv_2d()
 	raiz.add_child(tv2d["vp"])
 	return {
+		"slot": slot,
 		"raiz": raiz,
 		"globo": g,
 		"pecas": g_pecas,
 		"originais": g_originais,
-		"bolas": g_bolas,
 		"tv_telas": tv_telas,
 		"tv_2d": tv2d,
 		"tv_2d_numero": -1,
 		"capturando": false,
 		"cauda_s": 0.0,
 		"neon_nos": neon_nos,
-		"mats_neon": mats_neon,
 		"quadro": PackedFloat64Array(),
+		"quadro_aplicado_t": -1.0,
 		"sorteado_ant": 0,
 		"estado_ant": -1,
 	}
@@ -654,6 +673,7 @@ func _criar_instancia_globo() -> Dictionary:
 
 func _criar_tv_2d() -> Dictionary:
 	var vp := SubViewport.new()
+	vp.disable_3d = true
 	vp.size = Vector2i(480, 300)
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	var bg := ColorRect.new()
@@ -762,7 +782,7 @@ func _sincronizar_quantidade_globos(novo_n: int, forcar_iniciar: bool = false) -
 	var antigo_n := globos_cena.size()
 	while globos_cena.size() < novo_n:
 		var slot := globos_cena.size()
-		var inst := _criar_instancia_globo()
+		var inst := _criar_instancia_globo(slot)
 		var sem_str: String = cena_semente_str(slot)
 		inst["semente_str"] = sem_str
 		inst["semente"] = int(sem_str)
@@ -773,16 +793,16 @@ func _sincronizar_quantidade_globos(novo_n: int, forcar_iniciar: bool = false) -
 		var inst: Dictionary = globos_cena.pop_back()
 		for no in inst["neon_nos"]:
 			nos_neon_globo.erase(no)
-		for m in inst["mats_neon"]:
-			materiais_neon.erase(m)
 		(inst["raiz"] as Node3D).queue_free()
 		fisica.encerrar_slot(slot)
 	n_globos = novo_n
+	if bolas_mm != null:
+		bolas_mm.visible_instance_count = n_globos * Cena.BOLAS
 	var metade := (n_globos - 1) * 0.5
 	for k in n_globos:
 		(globos_cena[k]["raiz"] as Node3D).position = Vector3((k - metade) * ESPACAMENTO_GLOBOS_M, 0.0, 0.0)
+		globos_cena[k]["quadro_aplicado_t"] = -1.0
 	if not globos_cena.is_empty():
-		bolas = globos_cena[0]["bolas"]
 		pecas = globos_cena[0]["pecas"]
 		originais = globos_cena[0]["originais"]
 	globo_focado = mini(globo_focado, n_globos - 1)
@@ -873,7 +893,7 @@ func _montar_luzes() -> void:
 			luz.look_at(alvo, cima)
 		# Neblina: no app só as luzes de show espalham nela (os feixes); na Godot toda luz espalha por padrão.
 		luz.light_volumetric_fog_energy = 1.0 if l["papel"] == "show" else 0.0
-		if l.get("sombra", false):
+		if l.get("sombra", false) and (l["papel"] != "show" or renderizador == "forward_plus"):
 			luzes_sombra.append(luz)
 		luzes[l["nome"]] = luz
 	# Luzes direcionais do modo Só Chão (Mínima), espelho do LuzDirecionalAntes do Bevy.
@@ -1141,7 +1161,7 @@ func aplicar_preset(id: String) -> void:
 			estado[cid] = melhor_aa()
 		elif valores.has(cid) and str(valores[cid]) == "padrao":
 			var pad = ajuste.get(cid, c.get("padrao_por_tema", {}).get(tema, c.get("padrao")))
-			estado[cid] = pad if pad != null else (1.0 if c["tipo"] == "valor" else false)
+			estado[cid] = pad if pad != null else (1.0 if c["tipo"] == "valor" else (opcoes_da_godot(c).keys()[0] if c["tipo"] == "escolha" else false))
 		elif valores.has(cid):
 			estado[cid] = valores[cid]
 		elif not estado.has(cid):
@@ -1209,6 +1229,7 @@ func reiniciar() -> void:
 		var inst: Dictionary = globos_cena[k]
 		inst["sorteado_ant"] = 0
 		inst["estado_ant"] = -1
+		inst["quadro_aplicado_t"] = -1.0
 		_atualizar_tv_2d_globo(inst, 0)
 	if painel:
 		painel.atualizar_cam2()
@@ -1242,6 +1263,13 @@ func tempo_do_sorteio() -> float:
 	return tempo_sim_s if tocando else 0.0
 
 
+func _todos_slots_prontos() -> bool:
+	for k in n_globos:
+		if float(fisica.metricas_slot(k)["calculado_s"]) < BLOCO_INICIAL_S:
+			return false
+	return n_globos > 0
+
+
 func _process(delta: float) -> void:
 	if captura != "" and quadros_desenhados >= 3 and (tempo_do_sorteio() >= captura_em or (fisica == null and Time.get_ticks_msec() > 3000)):
 		var vp: Viewport = oraculo_vp if oraculo_vp else get_viewport()
@@ -1254,9 +1282,9 @@ func _process(delta: float) -> void:
 		return
 	if fisica == null:
 		return
-	if marcas_ms["fisica_pronta"] == null and fisica.metricas_slot(0)["calculado_s"] >= BLOCO_INICIAL_S:
+	if marcas_ms["fisica_pronta"] == null and _todos_slots_prontos():
 		marcas_ms["fisica_pronta"] = _agora_carga_ms()
-	if esperando_bloco and fisica.metricas_slot(0)["calculado_s"] >= BLOCO_INICIAL_S:
+	if esperando_bloco and _todos_slots_prontos():
 		esperando_bloco = false
 		tocando = true
 		tempo_sim_s = 0.0
@@ -1274,11 +1302,14 @@ func _process(delta: float) -> void:
 	var t := tempo_do_sorteio()
 	var antes := Time.get_ticks_usec()
 	for k in n_globos:
+		var inst: Dictionary = globos_cena[k]
 		var qk: PackedFloat64Array = fisica.quadro_em_slot(k, t)
-		globos_cena[k]["quadro"] = qk
+		inst["quadro"] = qk
 		if k == 0:
 			quadro_atual = qk
-		_aplicar_quadro_globo(globos_cena[k], qk)
+		if qk.size() > 0 and (tocando or float(inst["quadro_aplicado_t"]) != float(qk[0])):
+			_aplicar_quadro_globo(inst, qk)
+			inst["quadro_aplicado_t"] = float(qk[0])
 	medida.ffi((Time.get_ticks_usec() - antes) / 1.0)
 	_atualizar_eventos_sorteio_e_cam2(delta)
 	if medida.rodando:
@@ -1336,11 +1367,12 @@ func _aplicar_quadro_globo(inst: Dictionary, q: PackedFloat64Array) -> void:
 		no.position = poses[nome]["posicao"]
 		no.quaternion = poses[nome]["rotacao"]
 		no.scale = poses[nome]["escala"]
-	var g_bolas: Array = inst["bolas"]
-	for k in g_bolas.size():
+	var base_idx: int = int(inst["slot"]) * Cena.BOLAS
+	var off_x: float = (inst["raiz"] as Node3D).position.x
+	for k in Cena.BOLAS:
 		var i := Cena.QUADRO_BOLAS + k * 7
-		(g_bolas[k] as MeshInstance3D).position = Vector3(q[i], q[i + 1], q[i + 2])
-		(g_bolas[k] as MeshInstance3D).quaternion = Quaternion(q[i + 3], q[i + 4], q[i + 5], q[i + 6]).normalized()
+		var quat := Quaternion(q[i + 3], q[i + 4], q[i + 5], q[i + 6]).normalized()
+		bolas_mm.set_instance_transform(base_idx + k, Transform3D(Basis(quat), Vector3(q[i] + off_x, q[i + 1], q[i + 2])))
 
 
 func _atualizar_eventos_sorteio_e_cam2(dt: float) -> void:
@@ -1399,7 +1431,11 @@ func _atualizar_eventos_sorteio_e_cam2(dt: float) -> void:
 		atualizar_tvs_e_cam2()
 
 	if cam2_vp != null:
-		cam2_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if cam2_ativa else SubViewport.UPDATE_DISABLED
+		if cam2_ativa:
+			# Atualiza CAM 2 a 1/2 dos quadros (igual ao Babylon) para não derrubar FPS no mobile.
+			cam2_vp.render_target_update_mode = SubViewport.UPDATE_ONCE if (quadros_desenhados % 2 == 0 or mudou_estado_cam2) else SubViewport.UPDATE_DISABLED
+		else:
+			cam2_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		if cam2_ativa and cam2 != null:
 			var g_alvo := globo_capturando if globo_capturando >= 0 else globo_focado
 			var off := posicao_globo(g_alvo)

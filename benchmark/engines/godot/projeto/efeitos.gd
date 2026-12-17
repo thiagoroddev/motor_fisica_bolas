@@ -116,10 +116,11 @@ static func aplicar(p: Node3D, e: Dictionary) -> Dictionary:
 	for no in p.nos_neon_globo:
 		no.visible = com_neon
 	for l in p.luzes_sombra:
-		l.shadow_enabled = com_estudio and ef.get("sombras", false)
-		l.shadow_contact_shadows_allow = ef.get("sombras_contato", false)
+		var ativa_sombra: bool = com_estudio and ef.get("sombras", false) and l.visible
+		l.shadow_enabled = ativa_sombra
+		l.shadow_contact_shadows_allow = ativa_sombra and ef.get("sombras_contato", false)
 
-	var filtro: String = str(ef.get("filtro_sombras", "medio"))
+	var filtro: String = str(ef.get("filtro_sombras", "hard"))
 	var q_sombra: RenderingServer.ShadowQuality = {
 		"hard": RenderingServer.SHADOW_QUALITY_HARD,
 		"muito_baixo": RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW,
@@ -127,7 +128,7 @@ static func aplicar(p: Node3D, e: Dictionary) -> Dictionary:
 		"medio": RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM,
 		"alto": RenderingServer.SHADOW_QUALITY_SOFT_HIGH,
 		"ultra": RenderingServer.SHADOW_QUALITY_SOFT_ULTRA,
-	}.get(filtro, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM)
+	}.get(filtro, RenderingServer.SHADOW_QUALITY_HARD)
 	RenderingServer.positional_soft_shadow_filter_set_quality(q_sombra)
 	RenderingServer.directional_soft_shadow_filter_set_quality(q_sombra)
 
