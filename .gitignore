@@ -41,6 +41,10 @@ benchmark/engines/godot/exportado/
 benchmark/engines/godot/chave/
 benchmark/servidor/web/apk/
 benchmark/servidor/web/godot/
+benchmark/servidor/web/babylon/
+benchmark/engines/babylon/node_modules/
+benchmark/engines/babylon/metafile.json
+benchmark/engines/babylon/src/_e2/
 benchmark/servidor/saida/
 benchmark/atalhos/*.desktop
 benchmark/microteste/csharp/bin/

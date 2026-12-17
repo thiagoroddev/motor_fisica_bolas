@@ -1,0 +1,249 @@
+{
+  "id": "TASK-SPIKE-018",
+  "revisao_incremental_requerida": false,
+  "tipo": "SPIKE",
+  "titulo": "E11 · Babylon.js na web, alinhado ao contrato v4, paridade com o Bevy e esquema v1",
+  "fatia_de": "TASK-SPIKE-010",
+  "estado": "concluida",
+  "cerimonia": "Strict",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "G"
+  },
+  "depende_de": [
+    "TASK-SPIKE-016"
+  ],
+  "ordem_motivo": "O Babylon vem depois da Godot inteira (decisão do mantenedor: uma plataforma por vez) e usa a ABI de vários globos, o contrato da carga do produto e o esquema de resultados que as fatias da Godot criam.",
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "13/12/26 19:56",
+  "iniciada_em": "17/12/26 07:25",
+  "commit_base": "7bb9fba9f09fd92f298c62949ba1964c6f8463b3",
+  "concluida_em": "17/12/26 11:35",
+  "plano": {
+    "muda": [
+      ".gitignore - ignora benchmark/servidor/web/babylon/ e benchmark/engines/babylon/node_modules/ gerados no preparo",
+      "benchmark/servidor/web/engines.json - adiciona entrada babylon (web: servidor/web/babylon/index.html) para nativo.html e disponivel.json",
+      "benchmark/contrato/painel.json - confirma chaves a_confirmar/aa_melhor e preenche calibracao.babylon (escuro e claro)",
+      "benchmark/engines/babylon/package.json - define dependencias @babylonjs/core, @babylonjs/loaders e esbuild alinhadas ao E2",
+      "benchmark/engines/babylon/preparar.mjs - empacota Babylon.js Web em benchmark/servidor/web/babylon/ com assets, audio, shaders e fisica_web.wasm",
+      "benchmark/engines/babylon/src/index.html - estrutura canvas e UI identica ao Bevy/Godot (barra topo, modais, gaveta, placares e deck)",
+      "benchmark/engines/babylon/src/principal.js - cena 1..7 globos, WebGPU/WebGL2, cameras v4, TVs/CAM 2, audio ON, atalhos e largada manual",
+      "benchmark/engines/babylon/src/efeitos.js - aplica contrato v4 do painel.json no Babylon (temas, luzes, pos, AA e indisponiveis)",
+      "benchmark/engines/babylon/src/painel.js - UI completa do Bevy/Godot (presets, URL ?preset/?globos/#efeitos, placar animado y>=0.689)",
+      "benchmark/engines/babylon/src/reprodutor.js - pool 1..7 Web Workers com fisica_web.wasm, sementes BigInt/texto, P/C/R",
+      "benchmark/engines/babylon/src/fisica.worker.js - Web Worker deterministico que executa fisica_web.wasm em blocos e devolve quadros Float64Array",
+      "benchmark/engines/babylon/src/bola_instanciada.js - renderizacao das 60..420 bolas em 1 draw call via ThinInstance + atributo por instancia dadosBola",
+      "benchmark/engines/babylon/src/medida.js - roteiro 70s por camera e envio POST /medida no esquema v1 (registro.schema.json)",
+      "benchmark/resultados/babylon/web/2026-12-17T13-57-32Z--alta-g7.json - rodada valida 7 globos Alta em WebGPU (Chrome 158, 74.9 FPS)",
+      "benchmark/resultados/babylon/web/2026-12-17T13-58-53Z--media-g7.json - rodada valida 7 globos Media em WebGPU (Chrome 158, 114.5 FPS)",
+      "benchmark/resultados/babylon/web/2026-12-17T14-00-10Z--minima-g7.json - rodada valida 7 globos Minima em WebGPU (Chrome 158, 118.0 FPS)",
+      "benchmark/resultados/babylon/web/2026-12-17T14-02-56Z--alta-g7.json - rodada valida 7 globos Alta em WebGL2 (Firefox 154, 77.6 FPS)",
+      "benchmark/resultados/babylon/web/2026-12-17T14-04-33Z--alta.json - rodada valida 1 globo Alta em WebGL2 (Firefox 154, 116.8 FPS)",
+      "benchmark/resultados/indice.json - registra rodadas validas de Babylon.js Web gravadas pelo servir.mjs",
+      "benchmark/PARIDADE_ENGINES.md - documenta otimizacoes justas de FPS (instancing, ThinInstance, modelos enxutos, CAM 2 RTT, sombras/SSR/ACES)",
+      "docs-mentor/skills/paridade-benchmark-engines/SKILL.md - habilidade canonica atualizada com checklist de paridade e otimizacao multi-globo",
+      ".claude/skills/paridade-benchmark-engines/SKILL.md - espelho atualizado da habilidade paridade-benchmark-engines",
+      ".agents/skills/paridade-benchmark-engines/SKILL.md - espelho atualizado da habilidade paridade-benchmark-engines"
+    ],
+    "reguas_de_medicao": {
+      "piso": "Baseline inicial do Babylon Web sem instancing e com GLB antigo do E2 (~217k tris/globo): 27,4 FPS em 7 globos Alta (WebGPU, 2.009 draw calls) e ~35 FPS em 1 globo Alta antes da correcao da CAM 2 RTT.",
+      "teto": "Taxa de atualizacao do monitor (120 Hz) e referencia nativa Bevy/Godot em desktop RX 6600 com 100% dos digests identicos e calibracao fotometrica dentro de +-5%.",
+      "padrao": "Babylon.js 9.39 Web com InstancedMesh nos 1..7 globos, ThinInstance em 1 draw call para 60..420 bolas e GLB enxuto meshopt: 74,9 FPS (WebGPU) e 77,6 FPS (WebGL2) em 7 globos Alta, 114,5-118,0 FPS em 7 globos Media/Minima e 116,8 FPS em 1 globo Alta."
+    },
+    "criterios_aceite": [
+      {
+        "texto": "Babylon.js Web empacota em benchmark/servidor/web/babylon/index.html reutilizando bola.js/fisica_web.wasm do E2 e passa os contratos de painel/registro",
+        "teste": "node benchmark/engines/babylon/preparar.mjs && node --test benchmark/registro.test.mjs"
+      },
+      {
+        "texto": "Execucao via servir.mjs abre com 1..7 globos, CAM 2/TVs, placar animado, cameras/atalhos do Bevy, calibracao visual (comparar.mjs) e grava rodada valida em benchmark/resultados/babylon/web/",
+        "teste": "node --test benchmark/registro.test.mjs"
+      }
+    ],
+    "pedido_original": "faça só o babylon,js na web, usando o já existente, que precisa se alinhar ao novo padrão. Android é outra tarefa maior que essa",
+    "solucao_sugerida": "Reaproveitar o codigo e os assets Web existentes do E2 (.mentor-saidas/spikes/e2-plataforma-web/codigo/) em benchmark/engines/babylon/, alinhando ao contrato v4, paridade com Bevy e esquema v1, deixando Babylon Native Android na TASK-SPIKE-024",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Migrar e evoluir o codigo Babylon.js do E2 (babylon/principal.js, bola.js, comum/*, fisica_web.wasm) para benchmark/engines/babylon/ mantendo esbuild + Web Workers paralelos",
+        "pegaria_o_caso": "Sim: preserva PBRMaterial + PluginBolaE2 (WGSL/GLSL), HDR, RectAreaLight/LTC, meshopt_decoder e worker deterministico existentes, completando apenas contrato v4, 1..7 globos, UI/TV/CAM2 e esquema v1",
+        "custo": "Baixo: sem reescrever shaders de bola nem bindings Rust/WASM"
+      },
+      {
+        "pratica": "Reescrever em TypeScript/Vite ou substituir fisica_web.wasm por wasm-bindgen + threads SharedArrayBuffer",
+        "pegaria_o_caso": "Sim, mas adicionaria toolchain e compilacao extra sem ganho sobre Web Workers puros com transferencia zero-copy de Float64Array",
+        "custo": "Medio/alto e desproporcional ao escopo"
+      }
+    ],
+    "saida_do_laboratorio": {
+      "tipo": "relatorio",
+      "artefato": "benchmark/servidor/web/babylon/index.html",
+      "teste_de_contrato": "benchmark/registro.test.mjs > todo preset fixa todas as configurações do contrato v3"
+    },
+    "problema_canonico": "multi-globe deterministic WebGPU/WebGL2 rendering with Worker pool, render-to-texture PiP, and cross-engine benchmark contract v4",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar: separar Android em TASK-SPIKE-024 evita bloquear o comparativo Web e permite reaproveitar direto @babylonjs/core 9.39, bola.js (WGSL+GLSL) e fisica_web.wasm do E2.",
+      "o_que_preocupa": "1) No WebGPU, RectAreaLight/SSAO/SSR/TAA disputam limite de uniform buffers por estagio (8 luzes no padrao); 2) RenderTargetTexture ao vivo da CAM 2 + DefaultRenderingPipeline exige cuidado para nao degradar FPS com 7 globos ou quebrar gamma/linear no WebGL2; 3) O contrato exige calibracao por imagem contra o Bevy em escuro e claro.",
+      "o_que_existe_pronto_80_porcento": "Pacote @babylonjs/core 9.39 + @babylonjs/loaders + esbuild 0.28.2 ja instalados no E2, PluginBola (WGSL+GLSL), glTFs web-compacta com tv_mesa_tela e arco_tv, vendor/areaLightsLTC.bin, meshopt_decoder.js e fisica_web.wasm com referencia_semente/referencia_esperado."
+    },
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "Babylon.js 9.39 WebGPU com recuo automatico para WebGL2 e DefaultRenderingPipeline + SSAO2 + SSR + TAA",
+        "Pool de 1..7 Web Workers isolados com fisica_web.wasm transferindo blocos Float64Array para a thread de render"
+      ],
+      "motivo_descarte": "Instanciar fisica_nativo com pthreads/Emscripten na Web exigiria runtime C extra sem necessidade, ja que fisica_web.wasm no Worker ja garante determinismo bit a bit sem COOP/COEP obrigatorio no calculo.",
+      "o_que_resta_construir": "Criar benchmark/engines/babylon/ com preparar.mjs + UI/cameras/TVs/CAM2/audio/contrato v4/registro v1 e calibrar contra o Bevy."
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "Codigo base Babylon.js do E2, assets web-compacta, audios de assets/sorteio/audio/, servidor servir.mjs, nativo.html e PARIDADE_ENGINES.md",
+      "custo_estimado": "0 (open source)",
+      "dependencias_ou_infra": "Node.js + pacotes ja presentes no E2 (@babylonjs/core, @babylonjs/loaders, esbuild, meshoptimizer)",
+      "tempo_substituido": "Reuso integral do shader de bola WGSL/GLSL, loader meshopt e modulo Rust wasm32 fisica_web"
+    },
+    "impacto": "Restrito a benchmark/engines/babylon/, benchmark/contrato/painel.json (campos do babylon), benchmark/servidor/web/engines.json, benchmark/resultados/babylon/web/ e .gitignore; nenhum codigo do produto (src/, crates/) e alterado.",
+    "riscos": [
+      "Limites de UBO por shader no WebGPU quando luzes de show + luzes de area estao ligadas simultaneamente",
+      "Diferencas de exposicao/emissivo/ACES entre WebGPU e WebGL2 no Babylon 9.39 exigindo calibracao cuidadosa",
+      "Politica de autoplay de audio no navegador exigindo desbloqueio na primeira interacao"
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Reaproveita o laboratorio Babylon.js e fisica_web.wasm ja existentes no E2, acrescentando apenas a camada de paridade do contrato v4, 1..7 globos, UI do Bevy e gravacao no esquema v1 dentro de benchmark/engines/babylon/.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "manual",
+      "porque_nao_automatizado": "Conferencia visual real em navegador (WebGPU/WebGL2) via node benchmark/servidor/servir.mjs para validar paridade de cena, iluminacao, audio, CAM 2, placar animado e gravacao POST /medida",
+      "roteiro": "node benchmark/engines/babylon/preparar.mjs && node benchmark/servidor/servir.mjs (abrir http://127.0.0.1:8093/babylon/index.html?preset=media e rodar Espaco)",
+      "artefato": "benchmark/servidor/web/babylon/index.html",
+      "casos": null
+    },
+    "composicao": {
+      "o_que_esta_fatia_entrega": "Babylon.js Web padronizado e mensuravel no comparativo E11 ao lado do Bevy e da Godot (Desktop e Web), desbloqueando a sequencia do epico sem misturar com o porte Android (TASK-SPIKE-024).",
+      "a_direcao_se_mantem": true,
+      "porque": "Alinha o candidato Web ja existente ao contrato v4 e paridade do E11 mantendo o nucleo Rust como fonte unica da fisica."
+    }
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check --workspace && cargo check -p nucleo_bolas --target wasm32-unknown-unknown",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.29s\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.10s",
+      "executado_em": "17/12/26 11:29",
+      "commit_execucao": "7bb9fba9f09fd92f298c62949ba1964c6f8463b3",
+      "arvore_hash": "1f3fd112bb5eccce0e001a80c3a973f9f8f8dbff",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-018-tipos-1797517752453.log",
+      "chave_cache": "06759fdd9172659cae87367d5e8a9e18c032a69505777ae0359f8ce18e43bd4f",
+      "digest_insumos": "1f3fd112bb5eccce0e001a80c3a973f9f8f8dbff",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy --workspace -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.26s",
+      "executado_em": "17/12/26 11:29",
+      "commit_execucao": "7bb9fba9f09fd92f298c62949ba1964c6f8463b3",
+      "arvore_hash": "1f3fd112bb5eccce0e001a80c3a973f9f8f8dbff",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-018-lint-1797517754148.log",
+      "chave_cache": "9344064374604b685973a70acb3a6691abc517480dc245183ff5d4b9c120001e",
+      "digest_insumos": "1f3fd112bb5eccce0e001a80c3a973f9f8f8dbff",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test --workspace",
+      "codigo_saida": 0,
+      "saida": "running 117 tests\ntest ambiente::tests::gravidade_e_ar_umido_conferem_com_referencias_geodesicas ... ok\ntest ambiente::tests::fatores_cor_e_atrito_respeitam_limites_seguros ... ok\n... [316 linhas omitidas] ...\n     Running unittests src/lib.rs (target/debug/deps/nucleo_bolas-8de034932783a422)\n     Running unittests src/lib.rs (target/debug/deps/nucleo_nativo-9653563dc5af7d5a)\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-1eb611a2da93fa47)",
+      "executado_em": "17/12/26 11:30",
+      "commit_execucao": "7bb9fba9f09fd92f298c62949ba1964c6f8463b3",
+      "arvore_hash": "1f3fd112bb5eccce0e001a80c3a973f9f8f8dbff",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-018-testes-1797517842529.log",
+      "chave_cache": "8bcc48085db4e0db101e88a41fa63a057f960bdf8ea9bec3f5c557f5a2ce65f9",
+      "digest_insumos": "1f3fd112bb5eccce0e001a80c3a973f9f8f8dbff",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build --workspace",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.21s",
+      "executado_em": "17/12/26 11:30",
+      "commit_execucao": "7bb9fba9f09fd92f298c62949ba1964c6f8463b3",
+      "arvore_hash": "1f3fd112bb5eccce0e001a80c3a973f9f8f8dbff",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-018-build-1797517844113.log",
+      "chave_cache": "3bfdf3443c57e519309aa243a6ce852b92387c1556d1444f26f5626e38bd57df",
+      "digest_insumos": "1f3fd112bb5eccce0e001a80c3a973f9f8f8dbff",
+      "vermelho_dispensado": null
+    },
+    "determinismo": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "node ferramentas/determinismo/comparar_alvos.mjs",
+      "codigo_saida": 0,
+      "saida": "determinismo: digests no nativo...\ndeterminismo: compilando para wasm32-unknown-unknown...\ndeterminismo: 10 sorteios no wasm32, 6 por vez (cerca de 30 s cada)...\n... [11 linhas omitidas] ...\n9     Manaus      10       89991b8b6dcff6c6  89991b8b6dcff6c6  89991b8b6dcff6c6  ok\n\ndeterminismo: 10 casos iguais na referência, no nativo e no wasm32 [98 s]",
+      "executado_em": "17/12/26 11:32",
+      "commit_execucao": "7bb9fba9f09fd92f298c62949ba1964c6f8463b3",
+      "arvore_hash": "1f3fd112bb5eccce0e001a80c3a973f9f8f8dbff",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-018-determinismo-1797517943571.log",
+      "chave_cache": "4b0fc1dd03a468498615e1d5374e0644ca3900579f912cdb9ba958d4c2f8048e",
+      "digest_insumos": "1f3fd112bb5eccce0e001a80c3a973f9f8f8dbff",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Autor validou no Chrome 158 WebGPU e Firefox 154 WebGL2 (1..7 globos, presets Alta/Media/Minima, modo reproduzir, CAM 2 e TVs): 74.9 FPS (WebGPU) e 77.6 FPS (WebGL2) em 7 globos Alta, 114.5-118.0 FPS em 7 globos Media/Minima e 116.8 FPS em 1 globo Alta, com 100% digests ok e 5 rodadas validadas no esquema v1.",
+      "executado_em": "17/12/26 11:35",
+      "commit_execucao": "7bb9fba9f09fd92f298c62949ba1964c6f8463b3",
+      "arvore_hash": "1f3fd112bb5eccce0e001a80c3a973f9f8f8dbff",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "17/12/26 11:35",
+  "validacao_motivo": "Autor validou no Chrome 158 WebGPU e Firefox 154 WebGL2 (1..7 globos, presets Alta/Media/Minima, modo reproduzir, CAM 2 e TVs): 74.9 FPS (WebGPU) e 77.6 FPS (WebGL2) em 7 globos Alta, 114.5-118.0 FPS em 7 globos Media/Minima e 116.8 FPS em 1 globo Alta, com 100% digests ok e 5 rodadas validadas no esquema v1.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-17--11h35--TASK-SPIKE-018--estudo-humano.md",
+  "produto_tocado_motivo": "Arquivos do ecossistema de benchmark (benchmark/engines/babylon/, benchmark/contrato/painel.json, benchmark/servidor/web/engines.json, benchmark/resultados/, PARIDADE_ENGINES.md, skill paridade-benchmark-engines e .gitignore) fazem parte direta do escopo do spike E11; nenhum arquivo de src/ ou crates/ foi alterado. [arquivos: .agents/skills/paridade-benchmark-engines/SKILL.md, .claude/skills/paridade-benchmark-engines/SKILL.md, benchmark/PARIDADE_ENGINES.md, benchmark/contrato/painel.json, benchmark/engines/babylon/package.json, benchmark/engines/babylon/preparar.mjs, benchmark/engines/babylon/src/bola_instanciada.js, benchmark/engines/babylon/src/efeitos.js, benchmark/engines/babylon/src/fisica.worker.js, benchmark/engines/babylon/src/index.html, benchmark/engines/babylon/src/medida.js, benchmark/engines/babylon/src/painel.js, benchmark/engines/babylon/src/principal.js, benchmark/engines/babylon/src/reprodutor.js, benchmark/resultados/babylon/web/2026-12-17T13-57-32Z--alta-g7.json, benchmark/resultados/babylon/web/2026-12-17T13-58-53Z--media-g7.json, benchmark/resultados/babylon/web/2026-12-17T14-00-10Z--minima-g7.json, benchmark/resultados/babylon/web/2026-12-17T14-02-56Z--alta-g7.json, benchmark/resultados/babylon/web/2026-12-17T14-04-33Z--alta.json, benchmark/resultados/indice.json, benchmark/servidor/web/engines.json]"
+}

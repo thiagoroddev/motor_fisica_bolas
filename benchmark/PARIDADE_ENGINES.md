@@ -1,8 +1,8 @@
 # Guia de Paridade Multi-Engine do Benchmark (`E11`)
 
-Checklist operacional consolidado a partir do Bevy (referência em `src/sorteio/`) e dos ajustes exigidos na Godot (`TASK-SPIKE-021`) para que **Godot Web, Unity, Unreal, Babylon e Three.js** já nasçam alinhados em carga, câmeras, UI, atalhos, áudio e registro — sem retrabalho manual item a item.
+Checklist operacional consolidado a partir do Bevy (referência em `src/sorteio/`), da Godot (`TASK-SPIKE-021`/`016`) e da Babylon.js (`TASK-SPIKE-018`) para que **Godot Web, Unity, Unreal, Babylon e Three.js** já nasçam alinhados em carga, câmeras, UI, atalhos, áudio, registro e **desempenho limpo sem gargalos artificiais** — sem retrabalho manual item a item.
 
-> Habilidade correspondente para agentes: [`.claude/skills/paridade-benchmark-engines/SKILL.md`](../.claude/skills/paridade-benchmark-engines/SKILL.md)
+> Habilidade correspondente para agentes: [`.claude/skills/paridade-benchmark-engines/SKILL.md`](../.claude/skills/paridade-benchmark-engines/SKILL.md) (fonte canônica do projeto em [`docs-mentor/skills/paridade-benchmark-engines/SKILL.md`](../docs-mentor/skills/paridade-benchmark-engines/SKILL.md))
 
 ---
 
@@ -91,8 +91,41 @@ Checklist operacional consolidado a partir do Bevy (referência em `src/sorteio/
 
 ---
 
-## 7. Portão obrigatório antes de entregar ao usuário
+## 7. Otimização justa de renderização e armadilhas de FPS (`1..7` globos)
+
+Regra de ouro: **nunca trapacear no modo parado nem desligar efeitos do contrato v4** — toda otimização abaixo deve atuar igualmente durante a medição real de 70 s.
+
+1. **Usar sempre os modelos enxutos atuais de `assets/sorteio/`:**
+   - Fonte canônica pós-`TASK-REF-008`: `assets/sorteio/globo_stresa_th.glb` (~101k triângulos/globo) e `assets/sorteio/estudio_tv.glb` (~22k triângulos após `dedup`).
+   - **Armadilha:** nunca copiar `web-compacta/{globo,estudio}.glb` antigos do laboratório E2 (~217k triângulos/globo por causa de parafusos antigos). Em engines web, gerar `meshopt` diretamente de `assets/sorteio/` no script `preparar.mjs`.
+2. **Hardware instancing obrigatório nos `1..7` globos:**
+   - Clonar cada globo inteiro multiplica draw calls por 7 (~860+ draw calls/passe só nos globos).
+   - Instanciar todas as peças compartilhadas (`InstancedMesh` no Babylon/Three, `MeshInstance3D` compartilhado/GPU instancing no Unity/Unreal) e clonar **apenas `tv_mesa_tela`** (1 malha/globo) para permitir material independente (TV 2D vs feed ao vivo `CAM 2`).
+3. **Bolas (`60..420`) em 1 único draw call (ou batch instanciado):**
+   - Nunca criar `420` meshes/materiais individuais (em `Alta` isso vira `840+` draw calls somando passe principal e mapa de sombra).
+   - Usar `ThinInstance` / `InstancedMesh` / `MultiMesh` / `GPU Instancing` com **1 malha de esfera** (tesselação equivalente ao Bevy `Sphere::uv(40, 24)` ≈ 1.760–1.950 triângulos), **1 material PBR** e atributo por instância `vec4(r, g, b, numero)` alimentando o shader SDF de bola (`bola.wgsl` / GLSL).
+4. **RenderTarget da `CAM 2` desligado fora da captura/`[V]`:**
+   - Quando `!cam2Ativa` (ou `tvs_mesa == false && !mostrarPip`), **remover/desativar completamente** o `RenderTargetTexture`/`SubViewport` da lista de render targets ativos (não confiar em constantes inexistentes ou `refreshRate` parcial que continuem re-renderizando a cena).
+   - Restringir `renderList` / camada da `CAM 2` ao globo alvo + bolas e atualizar a `1/2` dos quadros (`30–60 Hz`) em baixa resolução (`320×200`) sem pós-processamento.
+5. **Sombras, luzes, matrizes estáticas e picking:**
+   - **Não criar `ShadowGenerator`/shadow map** para luzes permanentemente apagadas (ex.: `show_esq` e `show_dir` em engines sem neblina volumétrica). Quando `sombras == false`, suspender o refresh do shadow map (`refreshRate = 0`).
+   - Limitar `maxSimultaneousLights` ao número real de luzes ativas (no máximo **6**: ambiente + `key` + `rim` + 3 áreas), evitando compilar UBOs/shaders maiores para luzes desativadas.
+   - Congelar matrizes de mundo (`freezeWorldMatrix` / flag `Static`) nas malhas estáticas do estúdio e nas peças não animadas dos globos (atualizando apenas ao mudar `nGlobos`), e desabilitar picking/raycast automático em `pointermove` quando não usado.
+6. **UI/DOM sem thrashing por quadro:**
+   - Em UI web (HTML/DOM), fazer cache do último `transform`, `hidden` e texto aplicados em cada slot dos placares (`7 × 6 = 42` esferas): nunca reescrever `style.transform = 'scale(1.000)'` todo quadro quando o slot não estiver animando.
+7. **Largada multi-globo sem esperas artificiais na física:**
+   - Ao preparar `Medir` com `N > 1` globos em Web Workers / threads, aguardar **todos os `N` slots** atingirem `BLOCO_INICIAL_S` (`0,25 s`) — não apenas o slot `0` — para evitar `fisica.esperas > 0` no 1º segundo.
+8. **Qualidade visual PBR / pós-processamento (armadilhas de calibração):**
+   - **SSR em metais (`aco`, `arco`):** fornecer `environmentTexture` (HDRI) ao pipeline SSR, usar `reflectivityThreshold`, `selfCollisionNumSkip` e `strength` moderada para não substituir o IBL por reflexo preto em metais de alta metalicidade (`0,98`).
+   - **RectAreaLight especular:** verificar se o shader da engine satura ou gera canais negativos quando `intensity × specular > 1` (como no `computeAreaSpecularLighting` do Babylon 9.39).
+   - **LEDs sob ACES:** ajustar `emissiveIntensity` e `albedoColor` para que todas as 7 cores de `CORES_LED` continuem distinguíveis sob tone mapping ACES (evitando estouro para branco puro).
+   - **Contador de `draw_calls`:** garantir reset por quadro (ex.: `engine._drawCalls.fetchNewFrame()` antes de `scene.render()` no Babylon) para não gravar soma acumulada da sessão inteira no JSON.
+
+---
+
+## 8. Portão obrigatório antes de entregar ao usuário
 
 1. Checagem de sintaxe/compilação da engine sem erros.
-2. Captura headless/automatizada de screenshots cobrindo: vista padrão, `[I]`, `[K]`, `7 globos`, `globo_frontal`, `geral_movel`, e `--reproduzir`, inspecionando visualmente as imagens para garantir zero sobreposição, zero truncamento e enquadramento fiel.
-3. `node --test benchmark/registro.test.mjs` (`9/9` ok) e `node mentor.mjs task gates <ID>` (`100%` aprovados) **após a última edição**.
+2. Conferir métricas de render em `Alta` com **1 globo e 7 globos** (draw calls, triângulos, FPS estável antes/durante/depois da `CAM 2`, zero erros de console/rede).
+3. Captura headless/automatizada de screenshots cobrindo: vista padrão, `[I]`, `[K]`, `7 globos`, `globo_frontal`, `geral_movel`, e `--reproduzir`, inspecionando visualmente as imagens para garantir zero sobreposição, zero truncamento e enquadramento fiel.
+4. `node --test benchmark/registro.test.mjs` (`9/9` ok), `node benchmark/calibracao/comparar.mjs` (`±5%` em `escuro` e `claro`) e `node mentor.mjs task gates <ID>` (`100%` aprovados) **após a última edição**.

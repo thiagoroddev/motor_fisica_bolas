@@ -181,7 +181,7 @@
         "godot": true,
         "unity": false,
         "unreal": true,
-        "babylon": "a_confirmar"
+        "babylon": false
       },
       "nota": "Unity URP não tem neblina volumétrica embutida; na Godot só no Forward+."
     },
@@ -223,6 +223,13 @@
           "medio": "Médio",
           "alto": "Alto",
           "ultra": "Ultra"
+        },
+        "babylon": {
+          "pcf_medio": "PCF Médio",
+          "pcf_baixo": "PCF Baixo",
+          "pcf_alto": "PCF Alto",
+          "poisson": "Poisson",
+          "duro": "Duro"
         }
       },
       "nota": "Mesmo nome, opções de cada engine. Nos presets vai 'padrao': a opção padrão da engine (a primeira da lista)."
@@ -237,7 +244,7 @@
         "godot": true,
         "unity": "a_confirmar",
         "unreal": true,
-        "babylon": "a_confirmar"
+        "babylon": false
       }
     },
     {
@@ -442,7 +449,7 @@
         "godot": false,
         "unity": "a_confirmar",
         "unreal": "a_confirmar",
-        "babylon": "a_confirmar"
+        "babylon": true
       },
       "nota": "Godot: só há nitidez junto do FSR (fsr_sharpness)."
     },
@@ -473,7 +480,7 @@
           "godot": true,
           "unity": false,
           "unreal": "a_confirmar",
-          "babylon": "a_confirmar"
+          "babylon": false
         },
         "tony_mcmapface": {
           "bevy": true,
@@ -494,14 +501,14 @@
           "godot": true,
           "unity": "a_confirmar",
           "unreal": "a_confirmar",
-          "babylon": "a_confirmar"
+          "babylon": false
         },
         "filmic": {
           "bevy": false,
           "godot": true,
           "unity": "a_confirmar",
           "unreal": "a_confirmar",
-          "babylon": "a_confirmar"
+          "babylon": true
         }
       }
     },
@@ -901,7 +908,10 @@
     },
     "unity": "a_confirmar",
     "unreal": "a_confirmar",
-    "babylon": "a_confirmar"
+    "babylon": {
+      "webgpu": "taa",
+      "webgl2": "msaa"
+    }
   },
   "presets_regras": [
     "Todo preset fixa todas as configurações do contrato: nada fica como estava antes do preset.",
@@ -956,6 +966,28 @@
           "bloom_forca": 0.08,
           "holofotes_forca": "cena",
           "area_forca": "cena",
+          "neon_forca": "cena"
+        },
+        "ajuste": {}
+      }
+    },
+    "babylon": {
+      "escuro": {
+        "base": {
+          "ibl_forca": 0.21,
+          "bloom_forca": 0.14,
+          "holofotes_forca": "cena",
+          "area_forca": 0.25,
+          "neon_forca": "cena"
+        },
+        "ajuste": {}
+      },
+      "claro": {
+        "base": {
+          "ibl_forca": 0.9,
+          "bloom_forca": 0.08,
+          "holofotes_forca": "cena",
+          "area_forca": 0.22,
           "neon_forca": "cena"
         },
         "ajuste": {}
@@ -1108,7 +1140,13 @@
   "medida": {
     "roteiro_s": 70,
     "troca_de_camera_s": 10,
-    "cameras": ["geral_3_4", "globo1_catraca", "globo1_frontal", "geral_frente", "geral_movel"],
+    "cameras": [
+      "geral_3_4",
+      "globo1_catraca",
+      "globo1_frontal",
+      "geral_frente",
+      "geral_movel"
+    ],
     "cameras_e": "o roteiro cita as câmeras pelo nome (v4), não pela tecla; geral_movel passa em frente aos globos, indo e voltando, a cada 20 s (TASK-RF-062)",
     "semente": 1,
     "semente_por_globo": "com mais de um globo, o globo k roda o caso de referência k de crates/nucleo_bolas/src/referencia.rs (semente k) e confere o digest dele (TASK-SPIKE-022)",

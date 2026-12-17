@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>E11 · Babylon.js</title>
+  <style>
+    :root {
+      --bg-panel: rgba(14, 18, 25, 0.90);
+      --bg-card: rgba(9, 18, 40, 0.92);
+      --bg-bar: rgba(10, 15, 28, 0.88);
+      --border: rgba(72, 92, 122, 0.55);
+      --gold: #ebd07a;
+      --sec: #f2a33d;
+      --cyan: #6bd6ff;
+      --on: #eb751f;
+      --off: #293345;
+      --blue: #2985db;
+      --mini: #2e3b4f;
+    }
+    * { box-sizing: border-box; user-select: none; }
+    html, body {
+      margin: 0; height: 100%; overflow: hidden; background: #04060b; color: #f4f7fc;
+      font: 12px/1.35 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    }
+    #palco { position: fixed; inset: 0; }
+    #tela { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
+    #ui {
+      position: fixed; inset: 0; pointer-events: none;
+      display: flex; flex-direction: column; gap: 6px; padding: 10px 14px;
+    }
+    #ui.oculto { display: none !important; }
+    .painel {
+      pointer-events: auto; background: var(--bg-panel); border: 1px solid var(--border);
+      border-radius: 10px; backdrop-filter: blur(6px);
+    }
+    .card {
+      pointer-events: auto; background: var(--bg-card); border: 1px solid rgba(235, 199, 122, 0.40);
+      border-radius: 10px; backdrop-filter: blur(6px);
+    }
+    button, select, input {
+      font: inherit; color: #fafcff; border-radius: 6px; outline: none;
+    }
+    button {
+      cursor: pointer; background: var(--mini); border: 1px solid rgba(242, 209, 143, 0.28);
+      padding: 4px 10px; font-weight: 500; transition: filter 0.1s;
+    }
+    button:hover { filter: brightness(1.12); }
+    button:disabled { opacity: 0.45; cursor: default; }
+    button.ativo { background: var(--on); border-color: rgba(255, 224, 165, 0.45); }
+    button.azul { background: var(--blue); }
+    button.verde { background: #248f4d; border-color: rgba(107, 235, 143, 0.5); }
+    button.off { background: var(--off); border-color: rgba(140, 178, 230, 0.25); }
+
+    /* Barra superior pública centralizada */
+    #topo-wrap { display: flex; justify-content: center; }
+    #barra-topo {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+      padding: 6px 10px; background: var(--bg-bar); border: 1px solid rgba(66, 92, 138, 0.65);
+      border-radius: 10px; pointer-events: auto;
+    }
+    .titulo-topo { color: var(--gold); font-weight: 700; margin-right: 4px; letter-spacing: 0.02em; }
+    .sep { width: 1px; height: 18px; background: rgba(140, 175, 220, 0.25); margin: 0 2px; }
+    .pilula-local {
+      background: rgba(28, 62, 118, 0.55); border: 1px solid rgba(90, 165, 240, 0.45);
+      color: #d6ebff; border-radius: 6px; padding: 3px 8px; font-size: 11px;
+    }
+    .selo-origem {
+      background: rgba(88, 42, 136, 0.55); border: 1px solid rgba(175, 120, 245, 0.45);
+      color: #eedbff; border-radius: 6px; padding: 3px 8px; font-size: 11px;
+    }
+
+    /* Área central */
+    #meio {
+      flex: 1; min-height: 0; display: flex; align-items: stretch; gap: 8px; position: relative;
+    }
+    #gaveta {
+      width: 286px; max-height: 100%; overflow-y: auto; padding: 10px 12px;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    #gaveta[hidden] { display: none; }
+    .gaveta-cab { display: flex; justify-content: space-between; align-items: center; }
+    .sec-tit { color: var(--sec); font-size: 11px; font-weight: 700; margin-top: 6px; letter-spacing: 0.03em; }
+    .presets-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .cfg-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 26px; }
+    .cfg-row.indisp { opacity: 0.45; }
+    .cfg-lbl { font-size: 11px; color: #e2e8f2; flex: 1; }
+    .cfg-toggle { min-width: 92px; height: 24px; font-size: 11px; padding: 0 8px; }
+    .cfg-select {
+      width: 126px; height: 26px; font-size: 11px; background: var(--blue);
+      border: 1px solid rgba(255, 255, 255, 0.16); padding: 0 6px;
+    }
+    .cfg-val { display: flex; align-items: center; gap: 4px; }
+    .cfg-val button { width: 28px; height: 24px; padding: 0; }
+    .cfg-val span { width: 44px; text-align: center; font-size: 11px; font-variant-numeric: tabular-nums; }
+    #campo-servidor {
+      width: 100%; height: 28px; padding: 0 8px; font-size: 11px;
+      background: rgba(8, 12, 20, 0.85); border: 1px solid var(--border); user-select: text;
+    }
+    #estado-autoteste { font-size: 10px; color: #c2d1e5; white-space: pre-wrap; margin-top: 2px; }
+
+    #miolo { flex: 1; position: relative; pointer-events: none; min-width: 0; }
+    #bench-card {
+      position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+      padding: 10px 14px; min-width: 440px; max-width: 660px; pointer-events: auto;
+    }
+    #bench-card[hidden] { display: none; }
+    #bench-texto { margin: 4px 0 8px; white-space: pre-wrap; font-size: 11px; color: #dbe6f5; }
+    #info-card {
+      position: absolute; top: 0; left: 0; max-height: 100%; overflow-y: auto;
+      padding: 10px 12px; min-width: 270px; max-width: 340px; pointer-events: auto;
+    }
+    #info-card[hidden] { display: none; }
+    #info-texto { margin: 0; white-space: pre-wrap; font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; color: #dce7f5; }
+
+    #atalhos-card {
+      position: fixed; top: 58px; left: 50%; transform: translateX(-50%);
+      z-index: 30; padding: 12px 16px; max-width: 680px; pointer-events: auto;
+    }
+    #atalhos-card[hidden] { display: none; }
+    .atalhos-grade { display: grid; grid-template-columns: repeat(3, minmax(185px, 1fr)); gap: 12px; margin-top: 8px; }
+    .atalho-item { display: flex; align-items: center; gap: 6px; margin: 3px 0; font-size: 10.5px; color: #c4d1e5; }
+    .tecla-badge {
+      min-width: 62px; text-align: center; background: var(--mini); padding: 2px 5px;
+      border-radius: 4px; color: #fff; font-size: 10px; font-weight: 600;
+    }
+
+    /* Coluna direita (alinhada igual ao Bevy/Godot) */
+    #col-dir {
+      width: 336px; flex-shrink: 0; display: flex; flex-direction: column; gap: 6px;
+      overflow-y: auto; overflow-x: hidden; pointer-events: none;
+    }
+    #desempenho-card { padding: 8px 12px; }
+    #desempenho-card[hidden] { display: none; }
+    #desempenho-texto { margin: 0; white-space: pre-wrap; font-size: 11px; line-height: 1.4; }
+    #cam2-card { padding: 0; background: transparent; backdrop-filter: none; overflow: hidden; }
+    #cam2-card[hidden] { display: none; }
+    #cam2-titulo { background: var(--bg-card); padding: 5px 8px; border-bottom: 1px solid rgba(235, 199, 122, 0.30); }
+    #cam2-canvas { display: block; width: 100%; aspect-ratio: 16 / 10; background: transparent; }
+
+    #coluna-multi { display: flex; flex-direction: column; gap: 5px; }
+    #coluna-multi[hidden] { display: none; }
+    .card-multi { padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; }
+    .card-multi[hidden] { display: none; }
+    .multi-cab { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .multi-cab button { font-size: 10.5px; padding: 2px 8px; }
+    .multi-status { font-size: 10.5px; color: #d1def0; text-align: right; }
+    .multi-bolas { display: flex; align-items: center; justify-content: flex-end; gap: 5px; }
+    .destaque-box {
+      padding: 2px 5px; border-radius: 8px; background: rgba(16, 28, 54, 0.85);
+      border: 1.5px solid rgba(235, 199, 122, 0.85); display: flex; align-items: center; justify-content: center;
+      transition: transform 0.22s ease;
+    }
+    .destaque-box[hidden] { display: none; }
+    .multi-sep { width: 1px; height: 26px; background: rgba(235, 199, 122, 0.35); }
+    .multi-sep[hidden] { display: none; }
+
+    /* Esfera 2D do placar */
+    .esfera {
+      border-radius: 50%; border: 2px solid rgba(148, 189, 235, 0.6);
+      background: rgba(20, 36, 66, 0.55); display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; transition: transform 0.34s cubic-bezier(0.22, 1.4, 0.36, 1);
+    }
+    .esfera-disco {
+      width: 62%; height: 62%; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+      font-weight: 800; color: rgba(200, 214, 240, 0.65);
+    }
+
+    /* Rodapé */
+    #rodape { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    #deck {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 5px 10px;
+      background: var(--bg-bar); border: 1px solid rgba(66, 92, 138, 0.65); border-radius: 10px; pointer-events: auto;
+    }
+    #placar-1g {
+      display: flex; align-items: center; gap: 12px; padding: 8px 14px;
+    }
+    #placar-1g[hidden] { display: none; }
+    .p1g-esq { min-width: 175px; }
+    .p1g-tit-row { display: flex; align-items: center; gap: 6px; font-weight: 700; color: var(--gold); }
+    .ponto-vivo { width: 8px; height: 8px; border-radius: 50%; background: #fab247; }
+    .p1g-sub { font-size: 11px; color: #c7d5e8; margin-top: 2px; }
+    .p1g-slots { display: flex; align-items: center; gap: 8px; }
+    #faixa-atalhos {
+      padding: 4px 12px; font-size: 11px; color: #cad8eb;
+      background: var(--bg-bar); border: 1px solid rgba(66, 92, 138, 0.55); border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div id="palco"><canvas id="tela"></canvas></div>
+
+  <div id="ui">
+    <div id="topo-wrap">
+      <div id="barra-topo">
+        <span class="titulo-topo">SORTEIO · STRESA</span>
+        <button id="btn-atalhos">Atalhos [K]</button>
+        <button id="btn-graficos">Gráficos [G]</button>
+        <button id="btn-info">Info [I]</button>
+        <button id="btn-musica" class="ativo">Música [M]: ON</button>
+        <span class="sep"></span>
+        <span id="local-pilula" class="pilula-local">Local [L]: Sorteio de referência (ISA), -- · 20°C · 50% · 1013 hPa</span>
+        <span id="selo-origem" class="selo-origem">Reproduzindo offline (padrão)</span>
+      </div>
+    </div>
+
+    <div id="meio">
+      <aside id="gaveta" class="painel" hidden>
+        <div class="gaveta-cab">
+          <b id="gaveta-titulo" style="color:var(--gold)">GRÁFICOS · BABYLON.JS</b>
+          <span style="color:#9eb3cc;font-size:11px">[G]</span>
+        </div>
+        <div class="presets-row">
+          <button data-preset="minima">Mínima</button>
+          <button data-preset="media">Média</button>
+          <button data-preset="alta">Alta</button>
+        </div>
+        <div id="gaveta-lista"></div>
+        <div class="sec-tit">SERVIDOR E AUTOTESTE</div>
+        <input id="campo-servidor" type="text" spellcheck="false" />
+        <button id="btn-autoteste">Autoteste da física (10 sorteios)</button>
+        <div id="estado-autoteste"></div>
+      </aside>
+
+      <div id="miolo">
+        <div id="bench-card" class="painel">
+          <div style="font-weight:700;color:var(--gold);font-size:11px">BENCHMARK DE ENGINES</div>
+          <div id="bench-texto">carregando…</div>
+          <div style="display:flex;gap:8px">
+            <button id="btn-medir">Medir [Espaço]</button>
+            <button id="btn-reiniciar">Reiniciar [R]</button>
+          </div>
+        </div>
+        <div id="info-card" class="painel" hidden>
+          <pre id="info-texto"></pre>
+        </div>
+      </div>
+
+      <div id="col-dir">
+        <div id="desempenho-card" class="painel">
+          <pre id="desempenho-texto">DESEMPENHO [F] …</pre>
+        </div>
+        <div id="cam2-card" class="card" hidden>
+          <div id="cam2-titulo" style="color:var(--gold);font-size:11px;font-weight:600">CAM 2 · G1 CLOSE-UP [V]</div>
+          <canvas id="cam2-canvas" width="320" height="200"></canvas>
+        </div>
+        <div id="coluna-multi" hidden></div>
+      </div>
+    </div>
+
+    <div id="rodape">
+      <div id="deck">
+        <span style="color:var(--gold)">Quantidade de Globos</span>
+        <button id="btn-globo-mais" class="off">Aumentar [Q]</button>
+        <button id="btn-globo-menos" class="off">Diminuir [E]</button>
+        <span id="lbl-qtd-globos" style="padding:0 4px">1 / 7</span>
+        <button id="btn-iniciar" class="verde">Iniciar</button>
+        <button id="btn-pausar" class="off">Pausar [P]</button>
+        <button id="btn-lenta" class="off">Lenta [C]</button>
+        <button id="btn-placar" class="off">Placar [B]</button>
+        <button id="btn-cam2" class="off">CAM 2 [V]</button>
+        <button id="btn-camera" class="off">Câmera [X/F1–F7]</button>
+      </div>
+      <div id="placar-1g" class="card">
+        <div class="p1g-esq">
+          <div class="p1g-tit-row"><span id="p1g-ponto" class="ponto-vivo"></span><span id="p1g-titulo">AGUARDANDO</span></div>
+          <div id="p1g-sub" class="p1g-sub">0 / 6 · Semente 1</div>
+        </div>
+        <div id="p1g-destaque" class="destaque-box" hidden></div>
+        <div id="p1g-slots" class="p1g-slots"></div>
+      </div>
+      <div id="faixa-atalhos">Medir (Espaço) · Reiniciar (R) · Gráficos (G) · Desempenho (F) · Mínima (1) · Média (2) · Alta (3) · Câmera (F1–X)</div>
+    </div>
+  </div>
+
+  <div id="atalhos-card" class="painel" hidden>
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <b style="color:var(--gold)">ATALHOS DO SORTEIO</b>
+      <button id="btn-fechar-atalhos">Fechar [Esc]</button>
+    </div>
+    <div id="atalhos-grade" class="atalhos-grade"></div>
+  </div>
+
+  <script src="vendor/meshopt_decoder.js"></script>
+  <script type="module" src="pacote/principal.js"></script>
+</body>
+</html>

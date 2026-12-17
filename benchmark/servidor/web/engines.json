@@ -27,6 +27,15 @@
       "desktop": "engines/unreal/exportado/linux/e11-unreal.sh",
       "android": "servidor/web/apk/e11-unreal.apk",
       "web": null
+    },
+    {
+      "id": "babylon",
+      "nome": "Babylon.js 9.39",
+      "linguagem": "JavaScript",
+      "fatia": "TASK-SPIKE-018",
+      "desktop": null,
+      "android": null,
+      "web": "servidor/web/babylon/index.html"
     }
   ]
 }

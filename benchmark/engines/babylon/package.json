@@ -1,0 +1,14 @@
+{
+  "name": "e11-babylon-web",
+  "private": true,
+  "description": "Benchmark de engines (E11 · TASK-SPIKE-018): Babylon.js 9.39 Web alinhado ao contrato v4 e paridade com o Bevy.",
+  "type": "module",
+  "scripts": {
+    "preparar": "node preparar.mjs"
+  },
+  "dependencies": {
+    "@babylonjs/core": "9.39.0",
+    "@babylonjs/loaders": "9.39.0",
+    "esbuild": "0.28.2"
+  }
+}
