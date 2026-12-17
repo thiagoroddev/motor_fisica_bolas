@@ -1444,8 +1444,8 @@ pub fn run() {
     let iniciar_auto = args.iter().any(|a| a == "--iniciar");
     let mostrar_colisores = args.iter().any(|a| a == "--colisores");
     let sem_hud = args.iter().any(|a| a == "--sem-hud" || a == "--sem-ui");
-    // Som desligado no benchmark, como na Godot (`carga.som` = false); a tecla M ainda o liga.
-    let sem_audio = modo_benchmark || args.iter().any(|a| a == "--sem-audio");
+    // Som ativo em todos os modos (incluindo --benchmark-engines); --sem-audio ainda desliga na partida.
+    let sem_audio = args.iter().any(|a| a == "--sem-audio");
     let sem_painel = args.iter().any(|a| a == "--sem-painel");
     let sem_vsync = args.iter().any(|a| a == "--sem-vsync");
     let mostrar_info = args.iter().any(|a| a == "--info");

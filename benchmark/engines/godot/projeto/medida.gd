@@ -16,7 +16,7 @@ const LIMIAR_33 := 1000.0 / 30.0
 
 var preparada := false
 var rodando := false
-var tarefa := "TASK-SPIKE-017"
+var tarefa := "TASK-SPIKE-021"
 ## --medir (diagnóstico): fecha o app quando o envio da rodada termina.
 var sair_ao_fim := false
 var roteiro_s := 70.0
@@ -265,7 +265,16 @@ func _terminar(p: Node3D) -> void:
 	var cameras := {}
 	for nome in _por_camera:
 		cameras[nome] = _estatisticas(_por_camera[nome])
-	var m: Dictionary = p.fisica.metricas()
+	var m: Dictionary = p.fisica.metricas_slot(0)
+	var custo_parede_s := 0.0
+	var custo_cpu_total_s := 0.0
+	var esperas_total := 0
+	for k in p.n_globos:
+		var mk: Dictionary = p.fisica.metricas_slot(k)
+		var ck := float(mk["custo_s"])
+		custo_parede_s = maxf(custo_parede_s, ck)
+		custo_cpu_total_s += ck
+		esperas_total += int(mk["esperas"])
 	var janela := DisplayServer.window_get_size()
 	var escala := float(p.estado.get("escala", "1"))
 	var passos := int(round(m["calculado_s"] * p.passo_hz))
@@ -276,7 +285,7 @@ func _terminar(p: Node3D) -> void:
 	}
 	var ms_passo = null
 	if passos > 0:
-		ms_passo = {"medio": snappedf(m["custo_s"] * 1000.0 / passos, 0.0001), "pico": null}
+		ms_passo = {"medio": snappedf(custo_parede_s * 1000.0 / passos, 0.0001), "pico": null}
 	else:
 		ausentes["fisica.ms_por_passo"] = "nenhum passo calculado"
 	var temp_fim = _temperatura_c()
@@ -312,9 +321,24 @@ func _terminar(p: Node3D) -> void:
 	for k in marcas:
 		if marcas[k] == null:
 			ausentes["carregamento.marcas_ms." + k] = "a marca não foi registrada nesta sessão"
-	var digest: String = p.fisica.digest_final()
-	if digest == "":
-		ausentes["fisica.globos.0.digest"] = "a física ainda não tinha terminado o sorteio ao fim do roteiro"
+	var globos_reg := []
+	var todos_digests_ok := true
+	for k in p.n_globos:
+		var d_k: String = p.fisica.digest_final_slot(k)
+		var esp_k: String = p.fisica.digest_esperado(k)
+		var sem_k: int = p.cena_semente() if k == 0 else p.fisica.semente_referencia(k)
+		if d_k == "":
+			ausentes["fisica.globos.%d.digest" % k] = "a física ainda não tinha terminado o sorteio ao fim do roteiro"
+		elif d_k != esp_k:
+			todos_digests_ok = false
+		globos_reg.append({
+			"semente": sem_k,
+			"rpm": null,
+			"digest": d_k if d_k != "" else null,
+			"digest_esperado": esp_k,
+			"numeros": p.sorteados_globo(k),
+		})
+	var digest: String = str(globos_reg[0]["digest"]) if globos_reg[0]["digest"] != null else ""
 	var serie := []
 	for x in _intervalos:
 		serie.append(snappedf(x, 0.01))
@@ -355,7 +379,7 @@ func _terminar(p: Node3D) -> void:
 			"indisponiveis": p.indisponiveis(),
 			"escala_resolucao": escala,
 			"vsync": DisplayServer.window_get_vsync_mode() != DisplayServer.VSYNC_DISABLED,
-			"carga": {"globos": 1, "tvs": false, "placar": false, "som": false},
+			"carga": {"globos": p.n_globos, "tvs": p.tem_tv_ativa(), "placar": p.painel.placar_visivel, "som": p.tem_audio_ativo()},
 		},
 		"carregamento": {"marcas_ms": marcas, "pacote_bytes": pacote},
 		"quadros": {
@@ -367,21 +391,15 @@ func _terminar(p: Node3D) -> void:
 		"fisica": {
 			"passo_hz": p.passo_hz,
 			"subpassos": p.subpassos,
-			"globos": [{
-				"semente": p.cena_semente(),
-				"rpm": null,
-				"digest": digest if digest != "" else null,
-				"digest_esperado": p.fisica.digest_esperado(0),
-				"numeros": _numeros(p),
-			}],
+			"globos": globos_reg,
 			"passos": passos,
 			"subpassos_total": passos * p.subpassos,
 			"ms_por_passo": ms_passo,
 			"passos_por_quadro": _media_pico(_passos_quadro, 0.01),
 			"calculado_s": snappedf(m["calculado_s"], 0.001),
-			"custo_s": snappedf(m["custo_s"], 0.001),
-			"r": snappedf(m["r"], 0.0001),
-			"esperas": int(m["esperas"]),
+			"custo_s": snappedf(custo_parede_s, 0.001),
+			"r": snappedf(custo_parede_s / maxf(0.001, m["calculado_s"]), 0.0001),
+			"esperas": esperas_total,
 		},
 		"ponte": {
 			"tipo": "ffi",
@@ -403,36 +421,73 @@ func _terminar(p: Node3D) -> void:
 		"ausentes": ausentes,
 		"extra": {
 			"pico_estatico_godot_mb": snappedf(OS.get_static_memory_peak_usage() / 1048576.0, 0.1),
+			"custo_cpu_soma_s": snappedf(custo_cpu_total_s, 0.001),
 			"cpu_ms_e": "viewport_get_measured_render_time_cpu: só a CPU do desenho, sem scripts nem física",
 			"triangulos_e": "RENDER_TOTAL_PRIMITIVES_IN_FRAME",
 		},
 	}
 	var t: Dictionary = r["quadros"]["total"]
 	resultado = "%s · %s FPS (1%% baixo %s, pior %s ms) · r %.3f · digest %s" % [
-		"personalizado" if p.personalizado else p.preset_origem, t["fps_medio"], t["fps_1pct_baixo"],
-		t["pior_quadro_ms"], m["r"], "ok" if digest == r["fisica"]["globos"][0]["digest_esperado"] else "DIFERENTE"]
+		("personalizado" if p.personalizado else p.preset_origem).to_upper(), t["fps_medio"], t["fps_1pct_baixo"],
+		t["pior_quadro_ms"], r["fisica"]["r"], "ok" if (digest != "" and todos_digests_ok) else "DIFERENTE"]
 	_enviar(p, r)
+
+
+static func _achar_registro_mjs() -> String:
+	for base in [ProjectSettings.globalize_path("res://"), OS.get_executable_path().get_base_dir()]:
+		var dir: String = base
+		for _i in 6:
+			var cand := dir.path_join("benchmark/registro.mjs")
+			if FileAccess.file_exists(cand):
+				return cand
+			var pai := dir.get_base_dir()
+			if pai == dir or pai == "":
+				break
+			dir = pai
+	return ""
+
+
+static func _gravar_pelo_registro(arquivo_local: String) -> String:
+	if OS.has_feature("android") or OS.has_feature("web"):
+		return ""
+	var reg := _achar_registro_mjs()
+	if reg == "":
+		return ""
+	var saida := []
+	var code := OS.execute("node", [reg, "gravar", arquivo_local], saida, true)
+	if code == 0 and saida.size() > 0:
+		var txt := String(saida[0]).strip_edges()
+		if txt != "":
+			return txt
+	return ""
 
 
 func _enviar(p: Node3D, r: Dictionary) -> void:
 	var texto := JSON.stringify(r)
 	var nome := "%s--godot-%s-%s%s.json" % [inicio_iso.replace(":", "-"), p.plataforma, p.preset_origem, "-personalizado" if p.personalizado else ""]
 	DirAccess.make_dir_recursive_absolute("user://medidas")
+	var caminho_local := ProjectSettings.globalize_path("user://medidas/" + nome)
 	var f := FileAccess.open("user://medidas/" + nome, FileAccess.WRITE)
 	if f:
 		f.store_string(texto)
 		f.close()
 	var http := HTTPRequest.new()
-	http.timeout = 10.0
+	http.timeout = 2.0
 	p.add_child(http)
 	http.request_completed.connect(func(res: int, codigo: int, _h, corpo: PackedByteArray) -> void:
 		if res == HTTPRequest.RESULT_SUCCESS and codigo == 200:
 			resultado += "\ngravada em " + corpo.get_string_from_utf8()
-		elif res == HTTPRequest.RESULT_SUCCESS:
-			resultado += "\nrecusada pelo servidor (%d): %s\nficou em %s" % [codigo, corpo.get_string_from_utf8().left(300), ProjectSettings.globalize_path("user://medidas/" + nome)]
 		else:
-			resultado += "\nsem servidor (%d): ficou em %s" % [res, ProjectSettings.globalize_path("user://medidas/" + nome)]
+			var gravado := _gravar_pelo_registro(caminho_local)
+			if gravado != "":
+				resultado += "\ngravada em " + gravado
+			elif res == HTTPRequest.RESULT_SUCCESS:
+				resultado += "\nrecusada pelo servidor (%d): %s\nficou em %s" % [codigo, corpo.get_string_from_utf8().left(300), caminho_local]
+			else:
+				resultado += "\nsem servidor (%d): ficou em %s" % [res, caminho_local]
 		http.queue_free()
+		if p.painel:
+			p.painel.atualizar_benchmark()
 		if sair_ao_fim:
 			print(resultado)
 			p.fisica.encerrar()

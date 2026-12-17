@@ -8,6 +8,7 @@ As 100 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
+| 16/12/26 21:38 | [`TASK-SPIKE-021`](./2026-12-16--21h38--TASK-SPIKE-021--estudo-humano.md) | SPIKE | E11 F2c parte B · Godot com a carga do produto: globos de 1 a 7 em linha (limite do modo de simulação, TASK-RF-060) com a ABI de vários globos, TVs e CAM 2 ao vivo, placar animado, música e efeitos | 14/16 de TASK-SPIKE-010 | concluida | aprovado |
 | 16/12/26 12:19 | [`TASK-SPIKE-017`](./2026-12-16--12h19--TASK-SPIKE-017--estudo-humano.md) | SPIKE | E11 F2c parte A · Godot igual ao app Bevy no visual e nos controles: painel completo com os nomes do Bevy e ajustes de valor, cenário, tema claro e escuro, câmeras F1 a F4 e livre, barra e painéis animados, painel de Desempenho e calibração dos valores padrão | 10/16 de TASK-SPIKE-010 | concluida | aprovado |
 | 16/12/26 11:15 | [`TASK-SPIKE-023`](./2026-12-16--11h15--TASK-SPIKE-023--estudo-humano.md) | SPIKE | E11 calibração por imagem: a mesma câmera, o mesmo instante do sorteio e o mesmo preset capturados no Bevy e na engine; script em benchmark/calibracao/ que compara o brilho por região e sugere o valor; um valor só quando a aparência fica igual, ajuste fino por engine só onde diverge | 16/16 de TASK-SPIKE-010 | concluida | aprovado |
 | 16/12/26 10:17 | [`TASK-RF-062`](./2026-12-16--10h17--TASK-RF-062--estudo-humano.md) | RF | Câmeras por globo no --sorteio: F1 a F7 vão para o globo k, 0 para a visão geral, X/Shift+X trocam a câmera só do grupo em uso; contrato v4 com o roteiro por nome de câmera | - | concluida | aprovado |
@@ -107,4 +108,3 @@ As 100 mais recentes, da mais nova para a mais antiga.
 | 25/10/26 21:59 | [`TASK-BG-002`](./2026-10-25--21h59--TASK-BG-002--estudo-humano.md) | BG | Bola em contato com o chão atravessa as paredes no solver | - | concluida | aprovado |
 | 25/10/26 20:42 | [`TASK-RF-002`](./2026-10-25--20h42--TASK-RF-002--estudo-humano.md) | RF | Arena de quadra com gols, carrinho RC dirigível e câmera em 3ª pessoa | 1/3 de TASK-RF-001 | concluida | aprovado |
 | 25/10/26 18:13 | [`TASK-BG-001`](./2026-10-25--18h13--TASK-BG-001--estudo-humano.md) | BG | Câmera lenta e atalhos de símbolo não respondem no teclado ABNT2 e no numérico | - | concluida | aprovado |
-| 25/10/26 17:09 | [`TASK-CHORE-004`](./2026-10-25--17h09--TASK-CHORE-004--estudo-humano.md) | CHORE | Adicionar telemetria de desempenho ao protótipo normal para comparação com os spikes | - | concluida | aprovado |

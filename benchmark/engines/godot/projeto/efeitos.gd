@@ -4,10 +4,10 @@
 extends RefCounted
 
 const IMPLEMENTADAS := [
-	"estudio", "vsync", "tema", "luz_area", "area_forca", "holofotes_forca", "feixes_volumetricos",
-	"sombras", "filtro_sombras", "sombras_contato", "neon", "neon_forca", "cor_led_principal",
-	"cor_led_secundaria", "ibl", "ibl_forca", "rugosidade_piso", "ssr", "ssao", "aa",
-	"tonemapping", "bloom", "bloom_forca", "dof", "deband", "exposicao", "saturacao", "contraste",
+	"estudio", "vsync", "tema", "tvs_mesa", "camera_mesa", "luz_area", "area_forca", "holofotes_forca",
+	"feixes_volumetricos", "sombras", "filtro_sombras", "sombras_contato", "neon", "neon_forca",
+	"cor_led_principal", "cor_led_secundaria", "ibl", "ibl_forca", "rugosidade_piso", "ssr", "ssao",
+	"aa", "tonemapping", "bloom", "bloom_forca", "dof", "deband", "exposicao", "saturacao", "contraste",
 	"escala", "sdfgi", "ssil", "escalonador", "brilho",
 ]
 const CORES_LED := {
@@ -194,6 +194,7 @@ static func aplicar(p: Node3D, e: Dictionary) -> Dictionary:
 			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 			vp.scaling_3d_scale = escala
 	p.set_meta("efeitos_efetivos", ef)
+	p.atualizar_tvs_e_cam2()
 	return ef
 
 

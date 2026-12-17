@@ -72,7 +72,8 @@ impl Sessao {
     }
 }
 
-static SESSAO: Mutex<Option<Sessao>> = Mutex::new(None);
+pub const MAX_SLOTS: usize = 7;
+static SESSOES: Mutex<[Option<Sessao>; MAX_SLOTS]> = Mutex::new([const { None }; MAX_SLOTS]);
 
 fn travar<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
@@ -251,42 +252,79 @@ impl Metricas {
     }
 }
 
-pub fn iniciar(semente: u64, rpm: f64) -> usize {
-    let mut s = travar(&SESSAO);
-    if let Some(antiga) = s.as_mut() {
-        antiga.encerrar();
+pub fn iniciar_slot(slot: usize, semente: u64, rpm: f64) -> usize {
+    if slot >= MAX_SLOTS {
+        return 0;
     }
     let nova = iniciar_sessao(semente, rpm);
     let bolas = nova.bolas;
-    *s = Some(nova);
+    let mut sessoes = travar(&SESSOES);
+    if let Some(antiga) = sessoes[slot].as_mut() {
+        antiga.encerrar();
+    }
+    sessoes[slot] = Some(nova);
     bolas
 }
 
+pub fn iniciar(semente: u64, rpm: f64) -> usize {
+    iniciar_slot(0, semente, rpm)
+}
+
 /// Volta ao início com a mesma semente e o mesmo rpm. Devolve `false` sem sessão.
-pub fn reiniciar() -> bool {
-    let (semente, rpm) = match travar(&SESSAO).as_ref() {
+pub fn reiniciar_slot(slot: usize) -> bool {
+    if slot >= MAX_SLOTS {
+        return false;
+    }
+    let (semente, rpm) = match travar(&SESSOES)[slot].as_ref() {
         Some(s) => (s.semente, s.rpm),
         None => return false,
     };
-    iniciar(semente, rpm);
+    iniciar_slot(slot, semente, rpm);
     true
 }
 
-pub fn encerrar() {
-    if let Some(mut s) = travar(&SESSAO).take() {
+pub fn reiniciar() -> bool {
+    reiniciar_slot(0)
+}
+
+pub fn encerrar_slot(slot: usize) {
+    if slot >= MAX_SLOTS {
+        return;
+    }
+    if let Some(mut s) = travar(&SESSOES)[slot].take() {
         s.encerrar();
     }
 }
 
+pub fn encerrar_todos() {
+    let mut sessoes = travar(&SESSOES);
+    for slot in &mut *sessoes {
+        if let Some(mut s) = slot.take() {
+            s.encerrar();
+        }
+    }
+}
+
+pub fn encerrar() {
+    encerrar_slot(0);
+}
+
 /// O quadro no instante `t` (s simulado), interpolado. Além do calculado, devolve o último e conta
 /// uma espera. Copia para `destino` e devolve quantos `f64` escreveu (0 sem sessão).
-pub fn quadro_em(t: f64, destino: &mut [f64]) -> usize {
-    let mut guarda = travar(&SESSAO);
-    let Some(s) = guarda.as_mut() else { return 0 };
+pub fn quadro_em_slot(slot: usize, t: f64, destino: &mut [f64]) -> usize {
+    if slot >= MAX_SLOTS {
+        return 0;
+    }
+    let mut guarda = travar(&SESSOES);
+    let Some(s) = guarda[slot].as_mut() else { return 0 };
     escrever_quadro_em(s, t);
     let n = destino.len().min(s.len);
     destino[..n].copy_from_slice(&s.saida[..n]);
     n
+}
+
+pub fn quadro_em(t: f64, destino: &mut [f64]) -> usize {
+    quadro_em_slot(0, t, destino)
 }
 
 fn escrever_quadro_em(s: &mut Sessao, t: f64) {
@@ -306,9 +344,12 @@ fn escrever_quadro_em(s: &mut Sessao, t: f64) {
     }
 }
 
-pub fn metricas() -> Metricas {
-    let guarda = travar(&SESSAO);
-    let Some(s) = guarda.as_ref() else { return Metricas::default() };
+pub fn metricas_slot(slot: usize) -> Metricas {
+    if slot >= MAX_SLOTS {
+        return Metricas::default();
+    }
+    let guarda = travar(&SESSOES);
+    let Some(s) = guarda[slot].as_ref() else { return Metricas::default() };
     let g = travar(&s.gravacao);
     let calculado_s = g.quadros[(g.n - 1) * s.len];
     Metricas {
@@ -323,10 +364,21 @@ pub fn metricas() -> Metricas {
     }
 }
 
+pub fn metricas() -> Metricas {
+    metricas_slot(0)
+}
+
 /// Digest do fim do sorteio (`referencia::digest`), ou 0 enquanto a thread calcula.
+pub fn digest_final_slot(slot: usize) -> u64 {
+    if slot >= MAX_SLOTS {
+        return 0;
+    }
+    let guarda = travar(&SESSOES);
+    guarda[slot].as_ref().map_or(0, |s| travar(&s.gravacao).digest_final)
+}
+
 pub fn digest_final() -> u64 {
-    let guarda = travar(&SESSAO);
-    guarda.as_ref().map_or(0, |s| travar(&s.gravacao).digest_final)
+    digest_final_slot(0)
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -355,15 +407,15 @@ pub extern "C" fn nn_encerrar() {
 /// Quantos `f64` tem o quadro (0 sem sessão).
 #[unsafe(no_mangle)]
 pub extern "C" fn nn_quadro_len() -> u32 {
-    travar(&SESSAO).as_ref().map_or(0, |s| s.len as u32)
+    travar(&SESSOES)[0].as_ref().map_or(0, |s| s.len as u32)
 }
 
 /// O quadro interpolado no instante `t_s`. O ponteiro é da biblioteca e vale até a próxima chamada;
 /// nulo sem sessão.
 #[unsafe(no_mangle)]
 pub extern "C" fn nn_quadro_em(t_s: f64) -> *const f64 {
-    let mut guarda = travar(&SESSAO);
-    let Some(s) = guarda.as_mut() else { return std::ptr::null() };
+    let mut guarda = travar(&SESSOES);
+    let Some(s) = guarda[0].as_mut() else { return std::ptr::null() };
     escrever_quadro_em(s, t_s);
     s.saida.as_ptr()
 }
@@ -371,8 +423,8 @@ pub extern "C" fn nn_quadro_em(t_s: f64) -> *const f64 {
 /// 0 sem sessão, 1 calculando, 2 o sorteio inteiro já calculado.
 #[unsafe(no_mangle)]
 pub extern "C" fn nn_estado() -> u32 {
-    let guarda = travar(&SESSAO);
-    match guarda.as_ref() {
+    let guarda = travar(&SESSOES);
+    match guarda[0].as_ref() {
         None => 0,
         Some(s) if travar(&s.gravacao).fim => 2,
         Some(_) => 1,
@@ -434,5 +486,21 @@ mod testes {
     fn diferenca_angular_pega_o_caminho_curto() {
         assert!((diferenca_angular(0.1, TAU - 0.1) + 0.2).abs() < 1e-12);
         assert!((diferenca_angular(3.0, 3.5) - 0.5).abs() < 1e-12);
+    }
+
+    #[test]
+    fn slots_independentes_calculam_sementes_distintas() {
+        let len0 = iniciar_slot(0, 1, 0.0);
+        let len1 = iniciar_slot(1, 2, 0.0);
+        assert!(len0 > 0 && len1 > 0);
+        let m0 = metricas_slot(0);
+        let m1 = metricas_slot(1);
+        assert_eq!(m0.bolas as usize, len0);
+        assert_eq!(m1.bolas as usize, len1);
+        let mut q0 = vec![0.0; m0.quadro_len as usize];
+        let mut q1 = vec![0.0; m1.quadro_len as usize];
+        assert!(quadro_em_slot(0, 0.0, &mut q0) > 0);
+        assert!(quadro_em_slot(1, 0.0, &mut q1) > 0);
+        encerrar_todos();
     }
 }

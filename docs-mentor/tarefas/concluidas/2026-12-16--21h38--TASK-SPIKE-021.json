@@ -1,0 +1,289 @@
+{
+  "id": "TASK-SPIKE-021",
+  "revisao_incremental_requerida": false,
+  "tipo": "SPIKE",
+  "titulo": "E11 F2c parte B · Godot com a carga do produto: globos de 1 a 7 em linha (limite do modo de simulação, TASK-RF-060) com a ABI de vários globos, TVs e CAM 2 ao vivo, placar animado, música e efeitos",
+  "fatia_de": "TASK-SPIKE-010",
+  "estado": "concluida",
+  "cerimonia": "Strict",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "G",
+    "ia": "G"
+  },
+  "depende_de": [
+    "TASK-SPIKE-017",
+    "TASK-RF-060"
+  ],
+  "ordem_motivo": "A carga da Godot copia os 1 a 7 globos em linha desenhados no Bevy (RF-060), sobre a paridade da parte A (017).",
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "13/12/26 22:51",
+  "iniciada_em": "16/12/26 12:19",
+  "commit_base": "6a0d920179454a2883c3cd1eca76661b38709e4b",
+  "concluida_em": "16/12/26 21:38",
+  "plano": {
+    "muda": [
+      "benchmark/nucleo_nativo/src/lib.rs - suporte a multiplos globos por slot (0..7) preservando a ABI de 1 globo e cada globo k rodando o caso de referencia k",
+      "benchmark/engines/godot/extensao/src/lib.rs - expoe os metodos multi-slot (iniciar_slot, iniciar_slot_str, reiniciar_slot, quadro_em_slot, metricas_slot, digest_final_slot, encerrar_slot)",
+      "benchmark/engines/godot/preparar.mjs - copia os arquivos de audio de assets/sorteio/audio/ para o projeto Godot",
+      "benchmark/engines/godot/projeto/principal.gd - 1 a 7 globos em linha (Q/E e --globos=N) com espacamento 1.02 m e enquadramento fechado igual ao Bevy, F1..F7/0/X/Shift+X, TVs da mesa e CAM 2 ao vivo, pausa/lenta/reproducao, musica e SFX",
+      "benchmark/engines/godot/projeto/painel.gd - barra superior do Bevy, cartoes [N]/[K]/[I]/[F]/[V] e placares animados com quadrado de destaque",
+      "benchmark/engines/godot/projeto/efeitos.gd - aplica tvs_mesa e camera_mesa nas TVs e previa CAM 2",
+      "benchmark/engines/godot/projeto/medida.gd - registra todos os N globos em fisica.globos (custo paralelo de parede) e grava via registro.mjs no desktop sem servidor",
+      "src/sorteio/mod.rs - mantem audio ligado por padrao em todos os modos (inclusive --benchmark-engines)",
+      "benchmark/PARIDADE_ENGINES.md - guia de paridade multi-engine consolidado para Godot Web, Unity, Unreal, Babylon e Three.js",
+      ".claude/skills/paridade-benchmark-engines/SKILL.md - habilidade de paridade do benchmark E11",
+      "benchmark/resultados/indice.json - indice atualizado das rodadas",
+      "benchmark/resultados/bevy/desktop/2026-12-16T22-27-30Z--alta.json - rodada Bevy alta 1 globo",
+      "benchmark/resultados/bevy/desktop/2026-12-16T22-28-55Z--alta-g7.json - rodada Bevy alta 7 globos",
+      "benchmark/resultados/bevy/desktop/2026-12-16T23-20-17Z--alta.json - rodada Bevy alta 1 globo",
+      "benchmark/resultados/bevy/desktop/2026-12-16T23-22-01Z--alta-g7.json - rodada Bevy alta 7 globos",
+      "benchmark/resultados/bevy/desktop/2026-12-16T23-25-40Z--minima-g7.json - rodada Bevy minima 7 globos",
+      "benchmark/resultados/bevy/desktop/2026-12-16T23-29-12Z--media-g7.json - rodada Bevy media 7 globos",
+      "benchmark/resultados/godot/desktop/2026-12-16T23-13-55Z--alta.json - rodada Godot alta 1 globo",
+      "benchmark/resultados/godot/desktop/2026-12-16T23-15-43Z--alta-g7.json - rodada Godot alta 7 globos",
+      "benchmark/resultados/godot/desktop/2026-12-16T23-17-17Z--minima-g7.json - rodada Godot minima 7 globos",
+      "benchmark/resultados/godot/desktop/2026-12-16T23-18-35Z--media-g7.json - rodada Godot media 7 globos",
+      "benchmark/resultados/godot/desktop/2026-12-16T23-55-44Z--alta-g7.json - rodada Godot alta 7 globos com metrica paralela"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Godot roda de 1 a 7 globos em linha (Q/E e --globos=N) com a mesma fisica deterministica (caso de referencia k por globo k) e cameras F1..F7, 0 e X/Shift+X enquadrando todos os globos",
+        "teste": "cargo test -p nucleo_nativo",
+        "evidencia": {
+          "comando": "cargo test -p nucleo_nativo",
+          "codigo_saida": 0,
+          "saida": "running 2 tests\ntest testes::diferenca_angular_pega_o_caminho_curto ... ok\ntest testes::slots_independentes_calculam_sementes_distintas ... ok\n\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s\n\n   Compiling nucleo_nativo v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/benchmark/nucleo_nativo)\n    Finished `test` profile [optimized + debuginfo] target(s) in 1.90s\n     Running unittests src/lib.rs (target/debug/deps/nucleo_nativo-355023ae627f23c0)",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-021-criterio-0-1797467764651.log",
+          "executado_em": "16/12/26 21:36"
+        }
+      },
+      {
+        "texto": "Placar lateral direito exibe as bolas sorteadas de cada globo (tecla B), TVs da mesa e CAM 2 (tecla V) exibem a camera ao vivo, audio toca nos marcos do sorteio (M) e o registro passa no esquema v1 com contrato v4",
+        "teste": "node --test benchmark/registro.test.mjs",
+        "evidencia": {
+          "comando": "node --test benchmark/registro.test.mjs",
+          "codigo_saida": 0,
+          "saida": "✔ validar (rodadas existentes e rodada de 10 globos) (46.858947ms)\n✔ rodada com versao_contrato e sem ela (v2) passam; versão 1 não existe (3.216374ms)\n✔ todo preset fixa todas as configurações do contrato v3 (0.381115ms)\n... [11 linhas omitidas] ...\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 605.516614",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-021-criterio-1-1797467765564.log",
+          "executado_em": "16/12/26 21:36"
+        }
+      }
+    ],
+    "pedido_original": "E11 F2c parte B · Godot com a carga do produto: globos de 1 a 7 em linha (limite do modo de simulacao, TASK-RF-060) com a ABI de varios globos, TVs e CAM 2 ao vivo, placar animado, musica e efeitos",
+    "solucao_sugerida": null,
+    "alternativas_profissionais": [],
+    "saida_do_laboratorio": {
+      "tipo": "relatorio",
+      "artefato": "benchmark/engines/godot/projeto/principal.gd",
+      "teste_de_contrato": "benchmark/registro.test.mjs > contrato v4"
+    },
+    "problema_canonico": "multi-instance deterministic physics and live render-target UI parity",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar: usar slots indexados (0..7) no nucleo_nativo mantem a ABI C simples e reutilizavel por Godot, Unity e Unreal.",
+      "o_que_preocupa": "Com 7 globos e TVs ao vivo (SubViewport), o custo de GPU e o numero de draw calls aumentam; vale medir e conferir que TVs/CAM 2 desligam de verdade quando tvs_mesa/camera_mesa estao OFF.",
+      "o_que_existe_pronto_80_porcento": "O nucleo_bolas::referencia ja possui os casos 1..10 e o Bevy ja define as formulas exatas de espacamento (1.02 m), enquadramento e placar em src/sorteio/multi_globo.rs e placar_tv.rs."
+    },
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "Slots de sessao paralela no nucleo_nativo (1 thread por globo, quadro interpolado sem trava no laco de desenho)",
+        "SubViewport + ViewportTexture da Godot para TVs da mesa e previa CAM 2"
+      ],
+      "motivo_descarte": "Instanciar multiplos processos ou calcular fisica na thread principal quebraria o determinismo e a comparabilidade de FPS do benchmark.",
+      "o_que_resta_construir": "Implementar os slots em nucleo_nativo/fisica_godot, instanciar 1..7 globos na Godot, placar lateral, TVs/CAM 2 e audio."
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "nucleo_bolas, crates/nucleo_bolas/src/referencia.rs, Godot 4.8 SubViewport e assets de audio em assets/sorteio/audio/",
+      "custo_estimado": "0 (open source / recursos ja no repositorio)",
+      "dependencias_ou_infra": "Rust/Cargo + Godot 4.8",
+      "tempo_substituido": "Reuso completo da fisica e assets de audio/modelos do Bevy"
+    },
+    "impacto": "Estende benchmark/nucleo_nativo e benchmark/engines/godot/ sem alterar o app Bevy nem quebrar a ABI de 1 globo.",
+    "riscos": [
+      "Em 7 globos, 7 SubViewports separados pesariam muito; compartilhar ou atualizar a visao da CAM 2 por globo em foco / alternancia evita custo excessivo.",
+      "Importacao de .ogg na Godot precisa do caminho copiado por preparar.mjs."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Adiciona apenas a camada multi-slot no nucleo_nativo/extensao e os elementos de carga do produto na Godot (1..7 globos, placar, TVs/CAM 2 e audio), mantendo compatibilidade total com 1 globo.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "manual",
+      "porque_nao_automatizado": "Conferencia visual na janela da Godot com 1..7 globos (Q/E), placar lateral [B], TVs e CAM 2 [V], cameras F1..F7/0/X e audio [M]",
+      "roteiro": "node benchmark/engines/godot/preparar.mjs --exportar && benchmark/engines/godot/exportado/linux/e11-godot.x86_64 --preset=media --globos=7",
+      "artefato": "benchmark/engines/godot/projeto/principal.gd",
+      "casos": null
+    },
+    "composicao": {
+      "o_que_esta_fatia_entrega": "Godot com a carga completa do produto (1 a 7 globos, placar, TVs/CAM 2 e som), igualando a carga do Bevy para comparacao justa de FPS e liberando a Godot web (TASK-SPIKE-016) e as demais engines.",
+      "a_direcao_se_mantem": true,
+      "porque": "Completa a paridade de carga entre Godot e Bevy definida na secao 14.3 do planejamento do E11."
+    }
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check --workspace && cargo check -p nucleo_bolas --target wasm32-unknown-unknown",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.38s\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.09s",
+      "executado_em": "16/12/26 21:32",
+      "commit_execucao": "6a0d920179454a2883c3cd1eca76661b38709e4b",
+      "arvore_hash": "38675e785c988cbf4d1677569a68f8db03763eea",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-021-tipos-1797467533426.log",
+      "chave_cache": "3ca3edd06580dcd53bcb175dafe21f71f12de3fb0218f744ddf8bace6a639866",
+      "digest_insumos": "38675e785c988cbf4d1677569a68f8db03763eea",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy --workspace -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.23s",
+      "executado_em": "16/12/26 21:32",
+      "commit_execucao": "6a0d920179454a2883c3cd1eca76661b38709e4b",
+      "arvore_hash": "38675e785c988cbf4d1677569a68f8db03763eea",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-021-lint-1797467534991.log",
+      "chave_cache": "26551c3355e215b97bf95844df9e1d9014c5c216adfbd00e935e9a6e49f6ed93",
+      "digest_insumos": "38675e785c988cbf4d1677569a68f8db03763eea",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test --workspace",
+      "codigo_saida": 0,
+      "saida": "running 117 tests\ntest ambiente::tests::fatores_cor_e_atrito_respeitam_limites_seguros ... ok\ntest ambiente::tests::modo_isa_preserva_padrao_exato_do_motor ... ok\n... [316 linhas omitidas] ...\n     Running unittests src/lib.rs (target/debug/deps/nucleo_bolas-8de034932783a422)\n     Running unittests src/lib.rs (target/debug/deps/nucleo_nativo-9653563dc5af7d5a)\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-1eb611a2da93fa47)",
+      "executado_em": "16/12/26 21:33",
+      "commit_execucao": "6a0d920179454a2883c3cd1eca76661b38709e4b",
+      "arvore_hash": "38675e785c988cbf4d1677569a68f8db03763eea",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-021-testes-1797467621095.log",
+      "chave_cache": "8844dcba3784d572dca8989c52ff96d1617d52ef80bf08aa0385ee85d86b7b71",
+      "digest_insumos": "38675e785c988cbf4d1677569a68f8db03763eea",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build --workspace",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.20s",
+      "executado_em": "16/12/26 21:33",
+      "commit_execucao": "6a0d920179454a2883c3cd1eca76661b38709e4b",
+      "arvore_hash": "38675e785c988cbf4d1677569a68f8db03763eea",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-021-build-1797467622606.log",
+      "chave_cache": "ada9a5acc9d4d3fb5e5ab189ede29a43489a2afa11a7f4f376d892cd03d19d7e",
+      "digest_insumos": "38675e785c988cbf4d1677569a68f8db03763eea",
+      "vermelho_dispensado": null
+    },
+    "determinismo": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "node ferramentas/determinismo/comparar_alvos.mjs",
+      "codigo_saida": 0,
+      "saida": "determinismo: digests no nativo...\ndeterminismo: compilando para wasm32-unknown-unknown...\ndeterminismo: 10 sorteios no wasm32, 6 por vez (cerca de 30 s cada)...\n... [11 linhas omitidas] ...\n9     Manaus      10       89991b8b6dcff6c6  89991b8b6dcff6c6  89991b8b6dcff6c6  ok\n\ndeterminismo: 10 casos iguais na referência, no nativo e no wasm32 [94 s]",
+      "executado_em": "16/12/26 21:35",
+      "commit_execucao": "6a0d920179454a2883c3cd1eca76661b38709e4b",
+      "arvore_hash": "38675e785c988cbf4d1677569a68f8db03763eea",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-021-determinismo-1797467717521.log",
+      "chave_cache": "acfb732955712ca19bdd1db24198b76cc20bec3e45ccbb85882baab930a47333",
+      "digest_insumos": "38675e785c988cbf4d1677569a68f8db03763eea",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Validado visualmente na janela exportada da Godot (e11-godot.x86_64) em 1 e 7 globos: cam frontal/movel fechada da mesa ate o globo, quadrado de destaque animado nos placares, CAM 2 e TVs, atalhos/UI do Bevy, audio ativo e 5 rodadas validas em benchmark/resultados/godot/desktop/.",
+      "executado_em": "16/12/26 21:36",
+      "commit_execucao": "6a0d920179454a2883c3cd1eca76661b38709e4b",
+      "arvore_hash": "38675e785c988cbf4d1677569a68f8db03763eea",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "16/12/26 21:36",
+  "validacao_motivo": "Validado visualmente na janela exportada da Godot (e11-godot.x86_64) em 1 e 7 globos: cam frontal/movel fechada da mesa ate o globo, quadrado de destaque animado nos placares, CAM 2 e TVs, atalhos/UI do Bevy, audio ativo e 5 rodadas validas em benchmark/resultados/godot/desktop/.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-16--21h38--TASK-SPIKE-021--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "16/12/26 21:38",
+    "commit_base": "6a0d920179454a2883c3cd1eca76661b38709e4b",
+    "digest_do_codigo": "4c55ac78c3aefce1143f43f5c220f7a941ea553a8d96a8b9fb3e2e178db108c1",
+    "duracao_ms": 118,
+    "linhas_adicionadas": 135202,
+    "arquivos": [
+      "benchmark/engines/godot/extensao/src/lib.rs",
+      "benchmark/engines/godot/preparar.mjs",
+      "benchmark/engines/godot/projeto/efeitos.gd",
+      "benchmark/engines/godot/projeto/medida.gd",
+      "benchmark/engines/godot/projeto/painel.gd",
+      "benchmark/engines/godot/projeto/principal.gd",
+      "benchmark/nucleo_nativo/src/lib.rs",
+      "benchmark/resultados/bevy/desktop/2026-12-16T22-27-30Z--alta.json",
+      "benchmark/resultados/bevy/desktop/2026-12-16T22-28-55Z--alta-g7.json",
+      "benchmark/resultados/bevy/desktop/2026-12-16T23-20-17Z--alta.json",
+      "benchmark/resultados/bevy/desktop/2026-12-16T23-22-01Z--alta-g7.json",
+      "benchmark/resultados/bevy/desktop/2026-12-16T23-25-40Z--minima-g7.json",
+      "benchmark/resultados/bevy/desktop/2026-12-16T23-29-12Z--media-g7.json",
+      "benchmark/resultados/godot/desktop/2026-12-16T23-13-55Z--alta.json",
+      "benchmark/resultados/godot/desktop/2026-12-16T23-15-43Z--alta-g7.json",
+      "benchmark/resultados/godot/desktop/2026-12-16T23-17-17Z--minima-g7.json",
+      "benchmark/resultados/godot/desktop/2026-12-16T23-18-35Z--media-g7.json",
+      "benchmark/resultados/godot/desktop/2026-12-16T23-55-44Z--alta-g7.json",
+      "benchmark/resultados/indice.json",
+      "src/sorteio/mod.rs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:port-oop-to-bevy-ecs",
+      "padrao:rust",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "benchmark/nucleo_nativo/src/lib.rs, benchmark/engines/godot/extensao/src/lib.rs, benchmark/engines/godot/preparar.mjs, benchmark/engines/godot/projeto/{principal,painel,efeitos,medida}.gd, src/sorteio/mod.rs",
+    "achados": []
+  },
+  "produto_tocado_motivo": "src/sorteio/mod.rs: audio ligado por padrao em todos os modos inclusive --benchmark-engines; .claude/skills/paridade-benchmark-engines/SKILL.md: habilidade de paridade multi-engine [arquivos: .claude/skills/paridade-benchmark-engines/SKILL.md, benchmark/PARIDADE_ENGINES.md, benchmark/engines/godot/extensao/src/lib.rs, benchmark/engines/godot/preparar.mjs, benchmark/engines/godot/projeto/efeitos.gd, benchmark/engines/godot/projeto/medida.gd, benchmark/engines/godot/projeto/painel.gd, benchmark/engines/godot/projeto/principal.gd, benchmark/nucleo_nativo/src/lib.rs, benchmark/resultados/bevy/desktop/2026-12-16T22-27-30Z--alta.json, benchmark/resultados/bevy/desktop/2026-12-16T22-28-55Z--alta-g7.json, benchmark/resultados/bevy/desktop/2026-12-16T23-20-17Z--alta.json, benchmark/resultados/bevy/desktop/2026-12-16T23-22-01Z--alta-g7.json, benchmark/resultados/bevy/desktop/2026-12-16T23-25-40Z--minima-g7.json, benchmark/resultados/bevy/desktop/2026-12-16T23-29-12Z--media-g7.json, benchmark/resultados/godot/desktop/2026-12-16T23-13-55Z--alta.json, benchmark/resultados/godot/desktop/2026-12-16T23-15-43Z--alta-g7.json, benchmark/resultados/godot/desktop/2026-12-16T23-17-17Z--minima-g7.json, benchmark/resultados/godot/desktop/2026-12-16T23-18-35Z--media-g7.json, benchmark/resultados/godot/desktop/2026-12-16T23-55-44Z--alta-g7.json, benchmark/resultados/indice.json, src/sorteio/mod.rs]"
+}

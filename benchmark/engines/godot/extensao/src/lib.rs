@@ -51,8 +51,26 @@ impl Fisica {
     /// Começa o sorteio da `semente`; `rpm` <= 0 é o padrão do globo. Devolve a quantidade de bolas.
     #[func]
     fn iniciar(&mut self, semente: i64, rpm: f64) -> i64 {
-        let bolas = nucleo_nativo::iniciar(semente as u64, rpm);
-        self.quadro = vec![0.0; nucleo_nativo::metricas().quadro_len as usize];
+        self.iniciar_slot(0, semente, rpm)
+    }
+
+    #[func]
+    fn iniciar_slot(&mut self, slot: i64, semente: i64, rpm: f64) -> i64 {
+        self.iniciar_slot_u64(slot, semente as u64, rpm)
+    }
+
+    #[func]
+    fn iniciar_slot_str(&mut self, slot: i64, semente_str: GString, rpm: f64) -> i64 {
+        let semente = semente_str.to_string().trim().parse::<u64>().unwrap_or(1);
+        self.iniciar_slot_u64(slot, semente, rpm)
+    }
+
+    fn iniciar_slot_u64(&mut self, slot: i64, semente: u64, rpm: f64) -> i64 {
+        let bolas = nucleo_nativo::iniciar_slot(slot.max(0) as usize, semente, rpm);
+        let qlen = nucleo_nativo::metricas_slot(slot.max(0) as usize).quadro_len as usize;
+        if self.quadro.len() < qlen {
+            self.quadro = vec![0.0; qlen];
+        }
         bolas as i64
     }
 
@@ -63,21 +81,41 @@ impl Fisica {
     }
 
     #[func]
+    fn reiniciar_slot(&mut self, slot: i64) -> bool {
+        nucleo_nativo::reiniciar_slot(slot.max(0) as usize)
+    }
+
+    #[func]
     fn encerrar(&mut self) {
-        nucleo_nativo::encerrar();
+        nucleo_nativo::encerrar_todos();
+    }
+
+    #[func]
+    fn encerrar_slot(&mut self, slot: i64) {
+        nucleo_nativo::encerrar_slot(slot.max(0) as usize);
     }
 
     /// O quadro de estado v1 interpolado no instante `t` (s simulado).
     #[func]
     fn quadro_em(&mut self, t: f64) -> PackedFloat64Array {
-        let n = nucleo_nativo::quadro_em(t, &mut self.quadro);
+        self.quadro_em_slot(0, t)
+    }
+
+    #[func]
+    fn quadro_em_slot(&mut self, slot: i64, t: f64) -> PackedFloat64Array {
+        let n = nucleo_nativo::quadro_em_slot(slot.max(0) as usize, t, &mut self.quadro);
         PackedFloat64Array::from(&self.quadro[..n])
     }
 
     /// calculado_s, custo_s, r, quadros, esperas, fim, bolas, quadro_len.
     #[func]
     fn metricas(&self) -> VarDictionary {
-        let m = nucleo_nativo::metricas();
+        self.metricas_slot(0)
+    }
+
+    #[func]
+    fn metricas_slot(&self, slot: i64) -> VarDictionary {
+        let m = nucleo_nativo::metricas_slot(slot.max(0) as usize);
         let mut d = VarDictionary::new();
         d.set("calculado_s", m.calculado_s);
         d.set("custo_s", m.custo_s);
@@ -93,10 +131,20 @@ impl Fisica {
     /// Digest do fim do sorteio em hexadecimal ("" enquanto a thread calcula).
     #[func]
     fn digest_final(&self) -> GString {
-        match nucleo_nativo::digest_final() {
+        self.digest_final_slot(0)
+    }
+
+    #[func]
+    fn digest_final_slot(&self, slot: i64) -> GString {
+        match nucleo_nativo::digest_final_slot(slot.max(0) as usize) {
             0 => GString::new(),
             d => hex(d),
         }
+    }
+
+    #[func]
+    fn semente_referencia(&self, i: i64) -> i64 {
+        nucleo_nativo::nn_referencia_semente(i.max(0) as u32) as i64
     }
 
     /// Digest esperado do caso `i` da referência (o caso 0 é a semente 1 com o rpm padrão).

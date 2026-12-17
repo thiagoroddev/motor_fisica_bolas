@@ -1,0 +1,98 @@
+# Guia de Paridade Multi-Engine do Benchmark (`E11`)
+
+Checklist operacional consolidado a partir do Bevy (referência em `src/sorteio/`) e dos ajustes exigidos na Godot (`TASK-SPIKE-021`) para que **Godot Web, Unity, Unreal, Babylon e Three.js** já nasçam alinhados em carga, câmeras, UI, atalhos, áudio e registro — sem retrabalho manual item a item.
+
+> Habilidade correspondente para agentes: [`.claude/skills/paridade-benchmark-engines/SKILL.md`](../.claude/skills/paridade-benchmark-engines/SKILL.md)
+
+---
+
+## 1. Largada, relógio e determinismo multi-globo
+
+1. **Largada manual por padrão:** ao abrir o app, todos os globos permanecem congelados em `t = 0` aguardando o usuário (nunca iniciar o sorteio sozinho no bootstrap). Só iniciar automaticamente com `--iniciar`, `--medir` ou `--captura`.
+2. **Relógio controlável:** manter tempo simulado acumulativo (`tempo_sim_s`) em vez de diferença direta de relógio de parede fora da medição, para suportar:
+   - `P`: pausar / retomar simulação (desabilitado durante `Medir`).
+   - `C`: câmera lenta `0,25×` / `1,0×` (desabilitado durante `Medir`).
+   - Durante `Medir [Espaço]`: travar em `1,0×`, não pausado, e bloquear `P`, `C`, `Q/E`, `T` e `1/2/3`.
+3. **Instância `1..7` em paralelo via `nucleo_nativo`:**
+   - Globo `0` usa semente `1` (ou `--semente=N`); globos `k = 1..6` usam `nn_referencia_semente(k)`.
+   - Ao reduzir com `E`, encerrar explicitamente o slot (`encerrar_slot(k)`) e liberar seus nós 3D e materiais.
+4. **Precisão `u64` de sementes (`--reproduzir`):**
+   - Em linguagens sem inteiro sem sinal de 64 bits (GDScript `int` é `i64`; JavaScript `Number` perde bits acima de `2^53`), trafegar a semente como **texto decimal** (igual `u64_em_texto` em `src/sorteio/registro.rs` e `iniciar_slot_str` em `fisica_godot`).
+5. **Fronteira entre `--reproduzir` e `Medir`:**
+   - Em `--reproduzir`, `Espaço` inicia apenas a reprodução (não grava rodada de benchmark).
+   - Se `Medir` for acionado explicitamente, restaurar antes as sementes de referência (`1..N`) para não gravar `digest_ok: false` em `benchmark/resultados/`.
+
+---
+
+## 2. Carga visual e sonora do produto (`configuracao.carga`)
+
+| Item | Regra canônica do Bevy | Armadilhas comuns |
+|---|---|---|
+| **Globos (`Q`/`E`)** | `1..7` em linha (`espacamento = 1,02 m`, centrado na origem) | Esquecer de reaplicar tema/efeitos e re-enquadrar câmera após adicionar/remover globo |
+| **TVs da mesa** | Mostram feed 3D ao vivo da `CAM 2` durante captura (`est in [4, 5, 6]` + cauda `0,65 s`) ou preview `[V]`; fora disso mostram tela 2D estática (`AGUARDANDO` / `BOLA SORTEADA XX`) com `0 ms` de render 3D | Iniciar com feed 3D sempre ligado (derruba FPS) ou deixar TV preta/travada na `CAM 2` o tempo todo |
+| **`CAM 2` (PiP lateral)** | Render target único compartilhado (`fov = 32°`, `near = 0,015`, lente avançada `0,050 m` a partir do pivô `PIVO_CAMERA_MESA`, suavizando entre catraca e ponta da calha). O card lateral **`CAM 2` na UI só aparece quando `n_globos == 1`** e `camera_mesa == true` | Apontar do centro do suporte de plástico (a malha tapa a visão) ou abrir o monitor PiP lateral com 2..7 globos |
+| **`tvs_mesa` / `camera_mesa`** | `tvs_mesa = false` apaga as TVs; `camera_mesa = false` desliga `CAM 2` e força modo 2D estático | Ignorar o estado do tema (`Estúdio OFF` / `Mínima` apaga a mesa) |
+| **Áudio (`[M]`, `-/+`)** | `trilha_sorteio.ogg` em loop + `sfx_inicio.ogg`, `sfx_captura.ogg`, `sfx_conclusao.ogg` **ativos por padrão em todos os modos** (inclusive `--benchmark-engines` / `--medir`), desligando apenas com `--sem-audio` ou `[M]` | Iniciar mutado no modo benchmark (gera comparação injusta se outra engine estiver com `carga.som = true`) |
+
+---
+
+## 3. Câmeras e enquadramento (`contrato v4`)
+
+1. **Roteiro fixo de 70 s (troca a cada 10 s):** ordem exata de `benchmark/contrato/painel.json`:
+   `["geral_3_4", "globo1_catraca", "globo1_frontal", "geral_frente", "geral_movel"]`.
+2. **Grupos de câmera (`X` / `Shift+X` só gira dentro do grupo em uso):**
+   - **Geral (`0`):** `geral_3_4`, `geral_frente`, `geral_movel`.
+   - **Por globo (`F1..F7`):** `globo_frontal`, `globo_catraca`, `globo_3_4` relativas à posição do globo focado.
+3. **Enquadramento fechado obrigatório em `globo_frontal` e `geral_movel`:**
+   - `fov = 45°`, `alvo.y = 0,84 m`, `pitch = 0,04`, `distância = 2,40 m`.
+   - Objetivo visual: enquadrar **da base da mesa (TV frontal inteira visível) até a borda superior do globo acrílico**, sem desperdício de chão e sem mostrar os tubos superiores.
+   - Na `geral_movel`, manter `fov = 45°` mesmo com `7` globos (panorâmica próxima ao longo da fileira).
+4. **Câmera livre:** `A`/`D`, setas, botão direito (órbita), botão do meio (pan), roda do mouse (zoom) bloqueados quando o cursor está sobre o painel `[G]` e travados durante `Medir`.
+
+---
+
+## 4. Interface alinhada ao Bevy (sem reinventar leiaute)
+
+1. **Barra superior pública centralizada:**
+   - `SORTEIO · STRESA` + botões clicáveis acesos em laranja quando abertos: `Atalhos [K]`, `Gráficos [G]`, `Info [I]`, `Música [M]: ON/OFF`.
+   - Pílula azul `Local [L]` (`Sorteio de referência (ISA), -- · 20°C · 50% · 1013 hPa`, ou cidade/clima do `--reproduzir`) + selo roxo de modo/semente.
+2. **Cartão flutuante `BENCHMARK DE ENGINES [N]`:** centralizado logo abaixo da barra superior com `Medir [Espaço]`, `Reiniciar [R]`, progresso ao vivo e caminho da última gravação. **Ocultar automaticamente enquanto `[K]` ou `[I]` estiverem abertos** para evitar sobreposição em 1280×720.
+3. **Modais `[K]` e `[I]`:**
+   - `ATALHOS [K]`: grade em 3 colunas fechável com `Esc` e botão `Fechar [Esc]`.
+   - `INFO TÉCNICA [I]`: posicionado imediatamente à direita de `[G]` (ou à esquerda quando `[G]` fechado), dentro de área rolável com altura limitada acima da barra inferior.
+4. **Gaveta `GRÁFICOS [G]`:**
+   - Botões rápidos de preset (`Mínima` / `Média` / `Alta`) no topo do painel + toggles `ON` (laranja) / `OFF` (ardósia).
+   - **Atenção em UI tipada por herança** (ex.: `OptionButton` herda de `Button` na Godot): atualizar `OptionButton` **antes** de `Button` genérico no loop de estado para não sobrescrever o texto das opções com `"ON"`/`"OFF"`.
+5. **Placares animados (1 globo e `G1..G7`):**
+   - **Regra física do destaque vs lista final:** bola sorteada com `pos.y >= 0,689 m` ainda está na catraca/calha — exibir **somente no quadrado arredondado dourado** (`Exibindo XX · qtd/6`); ao cair na caixa coletora (`pos.y < 0,689 m`), retrair o quadrado (`0,26 s`) e animar a entrada no próximo círculo (`0,34 s`, ease-out-back). Rodar a animação em todo quadro (fora do throttle de `200 ms` de texto).
+   - **Alinhamento da coluna direita:** usar largura uniforme (`SIZE_FILL` / largura mínima igual na coluna) em `DESEMPENHO`, `CAM 2` e `G1..G7`, com os 6 círculos alinhados à direita e sementes `u64` longas abreviadas no cabeçalho do card (`s125083…`), exibindo a semente inteira em `Info [I]`.
+6. **Ocultar interface (`H` / `F10`):** ocultar/restaurar toda a UI preservando o estado dos painéis.
+
+---
+
+## 5. Tabela completa de atalhos
+
+| Grupo | Teclas obrigatórias |
+|---|---|
+| **Sorteio** | `Espaço` (Medir / iniciar no `--reproduzir`), `1`/`2`/`3` (Mínima/Média/Alta no benchmark), `R` (Reiniciar), `P` (Pausar), `C` (Câmera lenta `0,25×`) |
+| **Globos** | `Q` (Mais globo até 7), `E` (Menos globo) |
+| **Câmera** | `F1..F7` (Focar globo), `0` (Visão geral), `X` / `Shift+X` (Próxima/anterior no grupo), `V` (Prévia `CAM 2`), `A`/`D`, `Setas`, `Roda` |
+| **Painéis** | `K` (Atalhos), `G` (Gráficos), `I` (Info técnica), `F`/`F9` (Desempenho), `B` (Placar), `N` (Cartão benchmark), `T` (Tema), `H`/`F10` (Ocultar UI), `Esc` (Fechar modal) |
+| **Áudio** | `M` (Música ON/OFF), `-` / `+` (Volume) |
+
+---
+
+## 6. Gráficos v4, calibração e registro de medidas
+
+1. **Contrato v4 (`benchmark/contrato/painel.json`):** implementar e registrar `efeitos_pedidos`, `efeitos_efetivos` e `indisponiveis` para todas as chaves suportadas pela engine, inclusive tema `claro`/`escuro` e modo `Só Chão` (`estudio = false`).
+2. **Calibração por imagem (`TASK-SPIKE-023`):** validar com `node benchmark/calibracao/comparar.mjs` em `escuro` e `claro` (tolerância `±5%`) e gravar apenas ajustes necessários em `calibracao.<engine>.<tema>`.
+3. **Métrica multi-globo (`fisica.custo_s` e `fisica.r`):** quando cada globo roda em thread própria, reportar `custo_s = max_k(custo_s_slot)` (tempo de parede paralelo, para que `r < 1` signifique física em tempo real como no Bevy) e salvar a soma de CPU das threads em `extra.custo_cpu_soma_s`.
+4. **Gravação automática no desktop:** se `POST /medida` no `servir.mjs` não responder, acionar `node benchmark/registro.mjs gravar <arquivo>` para validar no esquema e gravar em `benchmark/resultados/<engine>/<plataforma>/` + `indice.json`.
+
+---
+
+## 7. Portão obrigatório antes de entregar ao usuário
+
+1. Checagem de sintaxe/compilação da engine sem erros.
+2. Captura headless/automatizada de screenshots cobrindo: vista padrão, `[I]`, `[K]`, `7 globos`, `globo_frontal`, `geral_movel`, e `--reproduzir`, inspecionando visualmente as imagens para garantir zero sobreposição, zero truncamento e enquadramento fiel.
+3. `node --test benchmark/registro.test.mjs` (`9/9` ok) e `node mentor.mjs task gates <ID>` (`100%` aprovados) **após a última edição**.

@@ -42,6 +42,9 @@ for (const f of ['cena.json', 'bola/bola.json', 'bola/glifos_sdf.png']) {
 copiar(join(raiz, 'assets/sorteio/globo_stresa_th.glb'), join(projeto, 'cena/globo.glb'));
 copiar(join(raiz, 'assets/sorteio/estudio_tv.glb'), join(projeto, 'cena/estudio.glb'));
 copiar(join(raiz, 'assets/sorteio/estudio_tv_ibl.hdr'), join(projeto, 'cena/estudio_tv_ibl.hdr'));
+for (const audio of ['trilha_sorteio.ogg', 'sfx_inicio.ogg', 'sfx_captura.ogg', 'sfx_conclusao.ogg']) {
+  copiar(join(raiz, 'assets/sorteio/audio', audio), join(projeto, 'cena/audio', audio));
+}
 copiar(join(bench, 'contrato/painel.json'), join(projeto, 'painel.json'));
 // A configuração do globo que o nucleo_nativo embute: o registro lê dela o passo (hz e subpassos).
 copiar(join(raiz, 'assets/sorteio/globo_stresa.json'), join(projeto, 'cena/globo_stresa.json'));
