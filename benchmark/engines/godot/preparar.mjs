@@ -3,11 +3,12 @@
 // node preparar.mjs                 copia os assets do E2 e o painel.json para o projeto, compila a
 //                                   extensão para Linux e importa o projeto
 // node preparar.mjs --android       também a extensão para Android (alvo do rustup e NDK)
-// node preparar.mjs --exportar      exporta Linux (e Android, com --android) nos caminhos do engines.json
+// node preparar.mjs --web           também a extensão para Web (wasm32-unknown-emscripten + pthreads)
+// node preparar.mjs --exportar      exporta Linux (e Android / Web, conforme as flags) nos caminhos do engines.json
 //
 // Os assets, as bibliotecas e as exportações não são versionados: este script os refaz.
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, networkInterfaces } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,9 +21,11 @@ const projeto = join(aqui, 'projeto');
 // A cena (glb, cena.json, bola) ainda vem do laboratório do E2, que a gera a partir dos assets do produto.
 const cenaE2 = join(raiz, '.mentor-saidas/spikes/e2-plataforma-web/codigo/web/cena');
 const ANDROID = 'aarch64-linux-android';
+const WEB = 'wasm32-unknown-emscripten';
 const API = 26;
 const args = process.argv.slice(2);
 const comAndroid = args.includes('--android');
+const comWeb = args.includes('--web');
 const exportar = args.includes('--exportar');
 
 const copiar = (de, para) => {
@@ -58,8 +61,11 @@ writeFileSync(join(projeto, 'servidor.txt'), `http://${ip}:8093\n`);
 console.log(`assets copiados; servidor das medidas: http://${ip}:8093`);
 
 // 2. A extensão.
-const cargo = (extra, env = {}) => execFileSync('cargo', ['build', '--release', '--manifest-path', join(aqui, 'extensao/Cargo.toml'), '--target-dir', alvo, ...extra],
-  { stdio: 'inherit', env: { ...process.env, ...env } });
+const extensaoCargo = join(aqui, 'extensao/Cargo.toml');
+const cargo = (extra, env = {}, sub = ['build', '--release']) => execFileSync(
+  'cargo', [...sub, '--manifest-path', extensaoCargo, '--target-dir', alvo, ...extra],
+  { stdio: 'inherit', env: { ...process.env, ...env } },
+);
 cargo([]);
 copiar(join(alvo, 'release/libfisica_godot.so'), join(projeto, 'bin/linux/libfisica_godot.so'));
 
@@ -82,6 +88,85 @@ if (comAndroid) {
   console.log(`android: extensão com o NDK ${ndk}`);
 }
 
+if (comWeb) {
+  const emBase = process.env.EMSDK_HOME ?? (() => {
+    for (const base of [join(homedir(), 'Programas/Unity/Hub/Editor'), join(homedir(), 'Unity/Hub/Editor')]) {
+      if (!existsSync(base)) continue;
+      for (const ver of readdirSync(base).sort().reverse()) {
+        const cand = join(base, ver, 'Editor/Data/PlaybackEngines/WebGLSupport/BuildTools/Emscripten');
+        if (existsSync(join(cand, 'emscripten/emcc'))) return cand;
+      }
+    }
+    return null;
+  })();
+  const envWeb = { ...process.env };
+  if (emBase && !process.env.EM_CONFIG) {
+    const cfg = join(alvo, 'emscripten.cfg');
+    const emCache = join(alvo, 'emcache');
+    mkdirSync(emCache, { recursive: true });
+    writeFileSync(cfg, [
+      `EMSCRIPTEN_ROOT = '${emBase}/emscripten'`,
+      `LLVM_ROOT = '${emBase}/llvm'`,
+      `BINARYEN_ROOT = '${emBase}/binaryen'`,
+      `NODE_JS = '${emBase}/node/node'`,
+      `PYTHON = '/usr/bin/python3'`,
+      `FROZEN_CACHE = False`,
+      `EM_CACHE = '${emCache}'`,
+      '',
+    ].join('\n'));
+    envWeb.EM_CONFIG = cfg;
+    envWeb.EM_CACHE = emCache;
+    envWeb.PATH = `${emBase}/emscripten:${emBase}/llvm:${emBase}/node:${envWeb.PATH ?? ''}`;
+  }
+  const toolchains = execFileSync('rustup', ['toolchain', 'list'], { encoding: 'utf8' });
+  if (!toolchains.includes('nightly')) {
+    console.error('web: falta toolchain nightly com rust-src: rustup toolchain install nightly --profile minimal --component rust-src --target wasm32-unknown-emscripten');
+    process.exit(2);
+  }
+  const cargoHome = process.env.CARGO_HOME ?? join(homedir(), '.cargo');
+  const regSrc = join(cargoHome, 'registry/src');
+  const acharGodotCore = () => {
+    if (!existsSync(regSrc)) return null;
+    for (const idx of readdirSync(regSrc)) {
+      const cand = join(regSrc, idx, 'godot-core-0.5.6');
+      if (existsSync(join(cand, 'Cargo.toml'))) return cand;
+    }
+    return null;
+  };
+  let gcSrc = acharGodotCore();
+  if (!gcSrc) {
+    execFileSync('cargo', ['fetch', '--manifest-path', extensaoCargo], { stdio: 'inherit', env: envWeb });
+    gcSrc = acharGodotCore();
+  }
+  if (!gcSrc) throw new Error('web: godot-core-0.5.6 não encontrado no cache do Cargo');
+  const patchDir = join(alvo, 'patch-godot-core');
+  const rvPatch = join(patchDir, 'src/builtin/variant/rust_variant.rs');
+  if (!existsSync(rvPatch) || !readFileSync(rvPatch, 'utf8').includes('feature = "variant-ffi-marshal"')) {
+    rmSync(patchDir, { recursive: true, force: true });
+    cpSync(gcSrc, patchDir, { recursive: true });
+    let rv = readFileSync(rvPatch, 'utf8');
+    rv = rv.replace('const _: () = {', '#[cfg(not(feature = "variant-ffi-marshal"))]\nconst _: () = {');
+    rv = rv.replace(
+      '#[repr(C, align(8))]\npub struct RustVariant {',
+      '#[cfg_attr(not(feature = "variant-ffi-marshal"), repr(C, align(8)))]\n#[cfg_attr(feature = "variant-ffi-marshal", repr(C))]\npub struct RustVariant {',
+    );
+    writeFileSync(rvPatch, rv);
+  }
+  const lockWeb = join(alvo, 'Cargo.lock.web');
+  if (!existsSync(lockWeb)) copyFileSync(join(aqui, 'extensao/Cargo.lock'), lockWeb);
+  const rustflags = '-C target-feature=+atomics,+bulk-memory,+mutable-globals -C link-args=-pthread -C link-args=-sSIDE_MODULE=2';
+  envWeb.RUSTFLAGS = process.env.RUSTFLAGS ? `${process.env.RUSTFLAGS} ${rustflags}` : rustflags;
+  cargo([
+    '-Z', 'unstable-options',
+    '-Z', `lockfile-path=${lockWeb}`,
+    '-Zbuild-std=std,panic_abort',
+    '--target', WEB,
+    '--config', `patch.crates-io.godot-core.path="${patchDir}"`,
+  ], envWeb, ['+nightly', 'build', '--release']);
+  copiar(join(alvo, WEB, 'release/fisica_godot.wasm'), join(projeto, 'bin/web/libfisica_godot.wasm'));
+  console.log(`web: extensão wasm32 (${emBase ? `Emscripten ${emBase}` : 'emcc do ambiente'})`);
+}
+
 // 3. Importa (gera .godot/ e os recursos importados).
 execFileSync('godot', ['--headless', '--path', projeto, '--import'], { stdio: 'inherit' });
 
@@ -89,6 +174,7 @@ execFileSync('godot', ['--headless', '--path', projeto, '--import'], { stdio: 'i
 if (exportar) {
   const exportados = [['Linux', join(aqui, 'exportado/linux/e11-godot.x86_64')]];
   if (comAndroid) exportados.push(['Android', join(bench, 'servidor/web/apk/e11-godot.apk')]);
+  if (comWeb) exportados.push(['Web', join(bench, 'servidor/web/godot/index.html')]);
   // O APK de teste sai em modo depuração, assinado com a chave local godot/chave/debug.keystore
   // (não versionada; criada aqui com o keytool do JDK das configurações da Godot ou do JAVA_HOME).
   const chave = join(aqui, 'chave/debug.keystore');

@@ -1,0 +1,274 @@
+{
+  "id": "TASK-SPIKE-016",
+  "revisao_incremental_requerida": false,
+  "tipo": "SPIKE",
+  "titulo": "E11 F2b · Godot 4.8 na web: exportação Compatibility com a GDExtension em wasm32-unknown-emscripten, painel e medida",
+  "fatia_de": "TASK-SPIKE-010",
+  "estado": "concluida",
+  "cerimonia": "Strict",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "G"
+  },
+  "depende_de": [
+    "TASK-SPIKE-021"
+  ],
+  "ordem_motivo": "A F2b exporta para a web o projeto Godot já igualado ao Bevy e com a carga (partes A e B da F2c, segundo replanejamento de 13/12/2026).",
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "13/12/26 18:00",
+  "iniciada_em": "16/12/26 23:52",
+  "commit_base": "c3174f0c26461eb525751c39051fde73560497f9",
+  "concluida_em": "17/12/26 06:35",
+  "plano": {
+    "muda": [
+      "benchmark/engines/godot/extensao/Cargo.toml - configura features wasm/threads do gdext para compilar fisica_godot em wasm32-unknown-emscripten",
+      "benchmark/engines/godot/projeto/fisica.gdextension - adiciona biblioteca web.wasm32 (threads / emscripten) alem de linux.x86_64 e android.arm64",
+      "benchmark/engines/godot/projeto/project.godot - configura rendering_method.web=\"gl_compatibility\" preservando forward_plus no desktop e mobile no Android",
+      "benchmark/engines/godot/projeto/export_presets.cfg - adiciona preset Web exportando para benchmark/servidor/web/godot/index.html com dlink e threads",
+      "benchmark/engines/godot/preparar.mjs - adiciona flag --web para compilar a extensao wasm32-unknown-emscripten e exportar o preset Web",
+      "benchmark/engines/godot/projeto/principal.gd - le ?preset=, ?globos=, #efeitos= da URL na web, ajusta desbloqueio de audio no navegador e paridade das cameras/atalhos",
+      "benchmark/engines/godot/projeto/efeitos.gd - trata indisponibilidades especificas de gl_compatibility alem de mobile",
+      "benchmark/engines/godot/projeto/painel.gd - usa window.location.origin como servidor padrao na web para POST /medida funcionar sem CORS",
+      "benchmark/engines/godot/projeto/medida.gd - registra navegador, js_heap_mb, pacote_bytes e ausentes especificos da web no esquema v1",
+      "benchmark/resultados/godot/web/2026-12-17T09-22-49Z--alta.json - rodada valida de 1 globo em Alta no Chrome (WebGL2)",
+      "benchmark/resultados/godot/web/2026-12-17T09-24-31Z--alta-g7.json - rodada valida de 7 globos em Alta no Chrome (WebGL2)",
+      "benchmark/resultados/indice.json - registra rodadas validas de Godot Web (gl_compatibility) gravadas pelo servir.mjs"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "GDExtension fisica_godot compila para wasm32-unknown-emscripten e preparar.mjs --web --exportar gera benchmark/servidor/web/godot/index.html em Compatibility (gl_compatibility)",
+        "teste": "node benchmark/engines/godot/preparar.mjs --web --exportar",
+        "evidencia": {
+          "comando": "node benchmark/engines/godot/preparar.mjs --web --exportar",
+          "codigo_saida": 0,
+          "saida": "assets copiados; servidor das medidas: http://192.168.1.101:8093\nweb: extensão wasm32 (Emscripten /home/thiagorod/Programas/Unity/Hub/Editor/6000.6.10f1/Editor/Data/PlaybackEngines/WebGLSupport/BuildTools/Emscripten)\nInitialize godot-rust (API v4.7.stable.official, runtime v4.8.stable.official, safeguards balanced)\n... [172 linhas omitidas] ...\ncannot connect to daemon at tcp:5037: Connection refused\ncannot connect to daemon at tcp:5037: Connection refused\ncannot connect to daemon at tcp:5037: Connection refused",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-016-criterio-0-1797500000314.log",
+          "executado_em": "17/12/26 06:33"
+        }
+      },
+      {
+        "texto": "Godot Web executa no navegador via servir.mjs (COOP/COEP) com 1..7 globos, CAM 2/TVs, placar animado, atalhos/UI do Bevy e grava rodada valida no esquema v1 / contrato v4",
+        "teste": "node --test benchmark/registro.test.mjs",
+        "evidencia": {
+          "comando": "node --test benchmark/registro.test.mjs",
+          "codigo_saida": 0,
+          "saida": "✔ validar (rodadas existentes e rodada de 10 globos) (52.496014ms)\n✔ rodada com versao_contrato e sem ela (v2) passam; versão 1 não existe (3.060745ms)\n✔ todo preset fixa todas as configurações do contrato v3 (0.362021ms)\n... [11 linhas omitidas] ...\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 628.895977",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-016-criterio-1-1797500001254.log",
+          "executado_em": "17/12/26 06:33"
+        }
+      }
+    ],
+    "pedido_original": "abra e planeje a TASK-SPIKE-016",
+    "solucao_sugerida": null,
+    "alternativas_profissionais": [],
+    "saida_do_laboratorio": {
+      "tipo": "relatorio",
+      "artefato": "benchmark/servidor/web/godot/index.html",
+      "teste_de_contrato": "benchmark/registro.test.mjs > contrato v4"
+    },
+    "problema_canonico": "browser WebGL2 + WebAssembly GDExtension dynamic linking with SharedArrayBuffer threads",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar: usar o template web_dlink_release da Godot 4.8 com SharedArrayBuffer via COOP/COEP preserva o nucleo_nativo Rust multi-thread exatamente como no desktop.",
+      "o_que_preocupa": "O ambiente ainda nao tem wasm32-unknown-emscripten instalado no rustup nem emsdk configurado globalmente (ha apenas Emscripten 4.0.20 dentro da Unity sem .emscripten), e gdext pode exigir versao exata de Emscripten/Nightly compativel com o side module do template Godot 4.8.",
+      "o_que_existe_pronto_80_porcento": "Os templates web_dlink_release/nothreads da Godot 4.8 ja estao em ~/.local/share/godot/export_templates/4.8.stable/, godot 0.5.6 ja expoe experimental-wasm/experimental-threads e servir.mjs ja envia COOP/COEP e serve /painel.json e POST /medida."
+    },
+    "reguas_de_medicao": {
+      "piso": "Godot Web abre no navegador sem erro de instanciacao da .wasm nem trava na física",
+      "teto": "Rodada de 70 s em WebGL2 (gl_compatibility) gravada em benchmark/resultados/godot/web/ com digest_ok = true e paridade completa de carga/UI",
+      "padrao": "Build WebGL2/WASM multi-thread servida com COOP/COEP (SharedArrayBuffer) e fallback claro em indisponiveis para recursos exclusivos do Forward+"
+    },
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "Godot 4.8 Web dlink com threads (SharedArrayBuffer + Emscripten pthreads) carregando libfisica_godot.wasm como side module",
+        "Fallback single-thread (web_dlink_nothreads_release + experimental-wasm-nothreads) caso pthreads + side module tenham incompatibilidade de ABI entre Emscripten e template 4.8"
+      ],
+      "motivo_descarte": "Reescrever a fisica em GDScript violaria o determinismo bit a bit e seria >100x mais lento (benchmark/OBSERVACOES.md).",
+      "o_que_resta_construir": "Configurar toolchain Emscripten + alvo Rust, compilar a GDExtension em wasm, adicionar preset Web e adaptar URL/audio/indisponiveis de gl_compatibility no GDScript."
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "Templates web da Godot 4.8, servidor COOP/COEP em servir.mjs, nativo.html, painel.gd e nucleo_nativo",
+      "custo_estimado": "0 (open source)",
+      "dependencias_ou_infra": "rustup target wasm32-unknown-emscripten + Emscripten SDK compatível (emcc/clang/wasm-ld)",
+      "tempo_substituido": "Reuso integral da cena, shaders, audio e UI criados na TASK-SPIKE-017/021"
+    },
+    "impacto": "Restrito a benchmark/engines/godot/ e benchmark/resultados/godot/web/, sem alterar Bevy ou nucleo_nativo (exceto cfg wasm se necessario).",
+    "riscos": [
+      "Versao do Emscripten ou Rust necessario para linkar side module (.wasm) com o template web_dlink_release da Godot 4.8.",
+      "Bloqueio de autoplay de audio nos navegadores modernos ate o primeiro gesto do usuario no canvas.",
+      "Diferencas visuais ou de recursos em gl_compatibility (WebGL2) exigindo mapeamento preciso em efeitos.gd -> indisponiveis()."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Adiciona apenas o alvo Web ao pipeline preparar.mjs + export_presets.cfg + leitura de URL/renderizador WebGL2 no projeto Godot existente da TASK-SPIKE-021.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "manual",
+      "porque_nao_automatizado": "Execucao real em navegador com WebGL2 e SharedArrayBuffer (COOP/COEP) via node benchmark/servidor/servir.mjs para conferir áudio após gesto, CAM 2, placar animado, FPS e gravacao POST /medida",
+      "roteiro": "node benchmark/engines/godot/preparar.mjs --web --exportar && node benchmark/servidor/servir.mjs (abrir http://127.0.0.1:8093/godot/index.html?preset=media e rodar Espaço)",
+      "artefato": "benchmark/servidor/web/godot/index.html",
+      "casos": null
+    },
+    "composicao": {
+      "o_que_esta_fatia_entrega": "Godot 4.8 rodando no navegador com a mesma carga e fisica Rust deterministica para completar a coluna Web do comparativo E11 e liberar a entrada de Babylon.js (TASK-SPIKE-018).",
+      "a_direcao_se_mantem": true,
+      "porque": "Mantem o nucleo_nativo Rust como fonte unica de verdade da fisica tambem na web."
+    }
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check --workspace && cargo check -p nucleo_bolas --target wasm32-unknown-unknown",
+      "codigo_saida": 0,
+      "saida": "Checking nucleo_nativo v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/benchmark/nucleo_nativo)\n    Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 12.40s\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.22s",
+      "executado_em": "17/12/26 01:55",
+      "commit_execucao": "c3174f0c26461eb525751c39051fde73560497f9",
+      "arvore_hash": "2dfdafdb15ff60792a4af750867d2c738168c546",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-016-tipos-1797483349410.log",
+      "chave_cache": "55d0299bde5f006122ac0845644affb758cad829d49def60e7c7cdaa8c1507a4",
+      "digest_insumos": "2dfdafdb15ff60792a4af750867d2c738168c546",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy --workspace -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking nucleo_nativo v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/benchmark/nucleo_nativo)\n    Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 1.73s",
+      "executado_em": "17/12/26 01:55",
+      "commit_execucao": "c3174f0c26461eb525751c39051fde73560497f9",
+      "arvore_hash": "2dfdafdb15ff60792a4af750867d2c738168c546",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-016-lint-1797483352550.log",
+      "chave_cache": "50b0f2665c1b75998e0cdd09b08485fd70fc0c635ffef4b8083898d60bd44af1",
+      "digest_insumos": "2dfdafdb15ff60792a4af750867d2c738168c546",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test --workspace",
+      "codigo_saida": 0,
+      "saida": "running 117 tests\ntest ambiente::tests::fatores_cor_e_atrito_respeitam_limites_seguros ... ok\ntest ambiente::tests::gravidade_e_ar_umido_conferem_com_referencias_geodesicas ... ok\n... [318 linhas omitidas] ...\n     Running unittests src/lib.rs (target/debug/deps/nucleo_bolas-8de034932783a422)\n     Running unittests src/lib.rs (target/debug/deps/nucleo_nativo-9653563dc5af7d5a)\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-1eb611a2da93fa47)",
+      "executado_em": "17/12/26 01:58",
+      "commit_execucao": "c3174f0c26461eb525751c39051fde73560497f9",
+      "arvore_hash": "2dfdafdb15ff60792a4af750867d2c738168c546",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-016-testes-1797483486620.log",
+      "chave_cache": "209c21609ea8855f4148d5fa44ba864f5c71e5ae89928ebbc9166ffda82e985e",
+      "digest_insumos": "2dfdafdb15ff60792a4af750867d2c738168c546",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build --workspace",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 15.64s",
+      "executado_em": "17/12/26 01:58",
+      "commit_execucao": "c3174f0c26461eb525751c39051fde73560497f9",
+      "arvore_hash": "2dfdafdb15ff60792a4af750867d2c738168c546",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-016-build-1797483504713.log",
+      "chave_cache": "cccf969d2c97f44990ba28ce0acc0a20771615fe0d591b06b9ef67a9bbeffe3e",
+      "digest_insumos": "2dfdafdb15ff60792a4af750867d2c738168c546",
+      "vermelho_dispensado": null
+    },
+    "determinismo": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "node ferramentas/determinismo/comparar_alvos.mjs",
+      "codigo_saida": 0,
+      "saida": "determinismo: digests no nativo...\ndeterminismo: compilando para wasm32-unknown-unknown...\ndeterminismo: 10 sorteios no wasm32, 6 por vez (cerca de 30 s cada)...\n... [11 linhas omitidas] ...\n9     Manaus      10       89991b8b6dcff6c6  89991b8b6dcff6c6  89991b8b6dcff6c6  ok\n\ndeterminismo: 10 casos iguais na referência, no nativo e no wasm32 [100 s]",
+      "executado_em": "17/12/26 02:00",
+      "commit_execucao": "c3174f0c26461eb525751c39051fde73560497f9",
+      "arvore_hash": "2dfdafdb15ff60792a4af750867d2c738168c546",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-016-determinismo-1797483605589.log",
+      "chave_cache": "b92ad32521fb0326bd7d2df0bc17cb0dd1f730d4156b82a684e7599623b2d872",
+      "digest_insumos": "2dfdafdb15ff60792a4af750867d2c738168c546",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Rodadas reais no Chrome 158 via servir.mjs (Alta 1 globo 119.6 FPS e Alta 7 globos 78.2 FPS, variação por câmera de 53.7 a 101.1 FPS, digests ok, sem erros de console)",
+      "executado_em": "17/12/26 06:34",
+      "commit_execucao": "c3174f0c26461eb525751c39051fde73560497f9",
+      "arvore_hash": "a4a824faf99c842f898a5e0c946a80ae81da9058",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "17/12/26 06:34",
+  "validacao_motivo": "Rodadas reais no Chrome 158 via servir.mjs (Alta 1 globo 119.6 FPS e Alta 7 globos 78.2 FPS, variação por câmera de 53.7 a 101.1 FPS, digests ok, sem erros de console)",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-17--06h35--TASK-SPIKE-016--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "17/12/26 06:35",
+    "commit_base": "c3174f0c26461eb525751c39051fde73560497f9",
+    "digest_do_codigo": "d978298040dc4eb8ffac625e8c28e559245d29fde5f24c6f85c232407aa75638",
+    "duracao_ms": 83,
+    "linhas_adicionadas": 14771,
+    "arquivos": [
+      "benchmark/engines/godot/extensao/Cargo.toml",
+      "benchmark/engines/godot/preparar.mjs",
+      "benchmark/engines/godot/projeto/efeitos.gd",
+      "benchmark/engines/godot/projeto/export_presets.cfg",
+      "benchmark/engines/godot/projeto/fisica.gdextension",
+      "benchmark/engines/godot/projeto/medida.gd",
+      "benchmark/engines/godot/projeto/painel.gd",
+      "benchmark/engines/godot/projeto/principal.gd",
+      "benchmark/engines/godot/projeto/project.godot",
+      "benchmark/resultados/godot/web/2026-12-17T09-22-49Z--alta.json",
+      "benchmark/resultados/godot/web/2026-12-17T09-24-31Z--alta-g7.json",
+      "benchmark/resultados/indice.json"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "padrao:rust"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Alteracoes em benchmark/engines/godot/ (.toml, .gdextension, project.godot, export_presets.cfg, preparar.mjs, efeitos.gd, principal.gd, painel.gd, medida.gd) e resultados Web em benchmark/resultados/godot/web/",
+    "achados": []
+  },
+  "produto_tocado_motivo": "O laboratorio E11 foi movido de .mentor-saidas/spikes/ para benchmark/ na TASK-SPIKE-019; todas as alteracoes desta SPIKE estao restritas a benchmark/engines/godot/, benchmark/resultados/ e .gitignore, sem alterar src/ ou crates/. [arquivos: benchmark/engines/godot/extensao/Cargo.toml, benchmark/engines/godot/preparar.mjs, benchmark/engines/godot/projeto/efeitos.gd, benchmark/engines/godot/projeto/export_presets.cfg, benchmark/engines/godot/projeto/fisica.gdextension, benchmark/engines/godot/projeto/medida.gd, benchmark/engines/godot/projeto/painel.gd, benchmark/engines/godot/projeto/principal.gd, benchmark/engines/godot/projeto/project.godot, benchmark/resultados/godot/web/2026-12-17T09-22-49Z--alta.json, benchmark/resultados/godot/web/2026-12-17T09-24-31Z--alta-g7.json, benchmark/resultados/indice.json]"
+}

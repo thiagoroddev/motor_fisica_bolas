@@ -40,6 +40,7 @@ benchmark/engines/godot/projeto/servidor.txt
 benchmark/engines/godot/exportado/
 benchmark/engines/godot/chave/
 benchmark/servidor/web/apk/
+benchmark/servidor/web/godot/
 benchmark/servidor/saida/
 benchmark/atalhos/*.desktop
 benchmark/microteste/csharp/bin/

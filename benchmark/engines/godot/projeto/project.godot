@@ -19,6 +19,7 @@ window/handheld/orientation=6
 [rendering]
 renderer/rendering_method="forward_plus"
 renderer/rendering_method.mobile="mobile"
+renderer/rendering_method.web="gl_compatibility"
 lights_and_shadows/use_physical_light_units=true
 lights_and_shadows/contact_shadow/enabled=true
 textures/vram_compression/import_etc2_astc=true

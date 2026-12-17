@@ -8,3 +8,4 @@ reloadable = false
 [libraries]
 linux.x86_64 = "res://bin/linux/libfisica_godot.so"
 android.arm64 = "res://bin/android/libfisica_godot.so"
+web.wasm32.threads = "res://bin/web/libfisica_godot.wasm"

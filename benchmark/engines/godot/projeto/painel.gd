@@ -964,7 +964,10 @@ func _montar_gaveta() -> PanelContainer:
 	t2.add_theme_color_override("font_color", COR_SECAO)
 	lista.add_child(t2)
 	campo_servidor = LineEdit.new()
-	campo_servidor.text = FileAccess.get_file_as_string("res://servidor.txt").strip_edges() if FileAccess.file_exists("res://servidor.txt") else "http://127.0.0.1:8093"
+	if OS.has_feature("web") and Engine.has_singleton("JavaScriptBridge"):
+		campo_servidor.text = str(JavaScriptBridge.eval("window.location.origin"))
+	else:
+		campo_servidor.text = FileAccess.get_file_as_string("res://servidor.txt").strip_edges() if FileAccess.file_exists("res://servidor.txt") else "http://127.0.0.1:8093"
 	campo_servidor.custom_minimum_size = Vector2(0, 28)
 	campo_servidor.add_theme_font_size_override("font_size", 11)
 	lista.add_child(campo_servidor)
@@ -1133,7 +1136,7 @@ func atualizar() -> void:
 		var c = controles[id]
 		if c is OptionButton:
 			for i in c.item_count:
-				if c.get_item_metadata(i) == p.estado[id]:
+				if str(c.get_item_metadata(i)) == str(p.estado[id]):
 					c.select(i)
 		elif c is Button:
 			var ligado := bool(p.estado[id])

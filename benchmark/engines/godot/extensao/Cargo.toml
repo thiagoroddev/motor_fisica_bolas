@@ -17,6 +17,11 @@ crate-type = ["cdylib"]
 godot = { version = "0.5.6", features = ["api-4-7"] }
 nucleo_nativo = { path = "../../../nucleo_nativo" }
 
+[target.'cfg(target_family = "wasm")'.dependencies]
+# Web (Emscripten side module com threads): __variant-ffi-marshal evita o fast-path de 64 bits
+# (RustVariant align 8 vs OpaqueVariant align 4 em wasm32); lazy-function-tables enxuga o .wasm.
+godot = { version = "0.5.6", features = ["api-4-7", "experimental-wasm", "lazy-function-tables", "__variant-ffi-marshal"] }
+
 [profile.release]
 opt-level = 3
 lto = true

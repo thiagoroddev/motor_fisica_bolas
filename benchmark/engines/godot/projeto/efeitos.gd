@@ -33,9 +33,18 @@ const TONEMAPPERS := {
 static func indisponiveis(renderizador: String) -> Dictionary:
 	var d := {}
 	if renderizador != "forward_plus":
-		for c in ["feixes_volumetricos", "ssao", "ssr", "sdfgi", "ssil"]:
-			d[c] = SO_FORWARD
-		d["aa:taa"] = SO_FORWARD + " (TAA)"
+		var msg := "o renderizador Compatibility (WebGL2) não tem" if renderizador == "gl_compatibility" else SO_FORWARD
+		for c in ["feixes_volumetricos", "ssr", "sdfgi", "ssil"]:
+			d[c] = msg
+		d["aa:taa"] = msg + " (TAA)"
+		if renderizador == "gl_compatibility":
+			d["dof"] = msg + " (profundidade de campo)"
+			d["aa:fxaa"] = msg + " (FXAA)"
+			d["aa:smaa"] = msg + " (SMAA)"
+			d["escalonador:qualidade"] = msg + " (FSR)"
+			d["escalonador:desempenho"] = msg + " (FSR)"
+		else:
+			d["ssao"] = SO_FORWARD
 	if OS.has_feature("android") or OS.has_feature("web"):
 		d["vsync"] = "a taxa segue a tela; o VSync só se escolhe no desktop"
 	return d
@@ -146,7 +155,8 @@ static func aplicar(p: Node3D, e: Dictionary) -> Dictionary:
 			amb.ambient_light_energy = (14.0 if escuro else 42.0) * p.fator * ibl_forca
 		amb.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	amb.volumetric_fog_enabled = com_fog
-	p.neblina.visible = com_fog
+	if p.neblina != null:
+		p.neblina.visible = com_fog
 	_atualizar_materiais_tema(p, ef, escuro, c1, c2, neon_forca, area_forca)
 
 	# Reflexos e oclusão; exclusivos da Godot.
@@ -178,18 +188,24 @@ static func aplicar(p: Node3D, e: Dictionary) -> Dictionary:
 	# Antisserrilhado.
 	var aa: String = ef.get("aa", "fxaa")
 	if ind.has("aa:" + aa):
-		aa = "msaa"
+		aa = "nenhum" if aa in ["fxaa", "smaa"] else p.melhor_aa()
+		if ind.has("aa:" + aa):
+			aa = "nenhum"
 	ef["aa"] = aa
 	vp.msaa_3d = Viewport.MSAA_4X if aa == "msaa" else Viewport.MSAA_DISABLED
 	vp.screen_space_aa = {"fxaa": Viewport.SCREEN_SPACE_AA_FXAA, "smaa": Viewport.SCREEN_SPACE_AA_SMAA}.get(aa, Viewport.SCREEN_SPACE_AA_DISABLED)
 	vp.use_taa = aa == "taa" and forward
 
-	# Tela: o escalonador da Godot é o FSR2 (Forward+) ou o FSR 1 (Mobile); a escala multiplica.
+	# Tela: o escalonador da Godot é o FSR2 (Forward+) ou o FSR 1 (Mobile); Compatibility só tem bilinear.
 	var escala := float(ef.get("escala", "1"))
-	match ef.get("escalonador", "nativo"):
+	var esc_modo := str(ef.get("escalonador", "nativo"))
+	if ind.has("escalonador:" + esc_modo):
+		esc_modo = "nativo"
+	ef["escalonador"] = esc_modo
+	match esc_modo:
 		"qualidade", "desempenho":
 			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2 if forward else Viewport.SCALING_3D_MODE_FSR
-			vp.scaling_3d_scale = escala * (0.67 if ef["escalonador"] == "qualidade" else 0.5)
+			vp.scaling_3d_scale = escala * (0.67 if esc_modo == "qualidade" else 0.5)
 		_:
 			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 			vp.scaling_3d_scale = escala

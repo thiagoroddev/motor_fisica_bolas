@@ -16,7 +16,7 @@ const LIMIAR_33 := 1000.0 / 30.0
 
 var preparada := false
 var rodando := false
-var tarefa := "TASK-SPIKE-021"
+var tarefa := "TASK-SPIKE-016"
 ## --medir (diagnóstico): fecha o app quando o envio da rodada termina.
 var sair_ao_fim := false
 var roteiro_s := 70.0
@@ -222,6 +222,9 @@ static func _temperatura_c():
 ## Taxa da tela em Hz. No Android a da Godot 4.8 (screen_get_refresh_rate) deu 20 num aparelho de 120 Hz
 ## (TASK-SPIKE-012): ali vale a do modo de tela em uso (Display.getMode().getRefreshRate()), pelo Java.
 static func _atualizacao_hz():
+	if OS.has_feature("web"):
+		var r := DisplayServer.screen_get_refresh_rate()
+		return snappedf(r, 0.01) if r > 0.0 else null
 	if not OS.has_feature("android"):
 		return snappedf(DisplayServer.screen_get_refresh_rate(), 0.01)
 	if not Engine.has_singleton("AndroidRuntime"):
@@ -240,6 +243,12 @@ static func _atualizacao_hz():
 
 
 static func _pacote_bytes():
+	if OS.has_feature("web"):
+		if Engine.has_singleton("JavaScriptBridge"):
+			var tot = JavaScriptBridge.eval("((performance.getEntriesByType('navigation')[0]?.transferSize || 0) + performance.getEntriesByType('resource').reduce((a, r) => a + (r.encodedBodySize || r.transferSize || 0), 0))")
+			if (tot is int or tot is float) and float(tot) > 0.0:
+				return int(tot)
+		return null
 	# Executável exportado: o binário e o .pck ao lado. Pelo editor não há pacote.
 	if not OS.has_feature("template") or OS.has_feature("android"):
 		return null
@@ -279,10 +288,20 @@ func _terminar(p: Node3D) -> void:
 	var escala := float(p.estado.get("escala", "1"))
 	var passos := int(round(m["calculado_s"] * p.passo_hz))
 	var android := OS.has_feature("android")
+	var web := OS.has_feature("web")
 	var ausentes := {
 		"fisica.ms_por_passo.pico": "a física roda numa thread própria, em blocos de 15 quadros, e o nucleo_nativo só soma o custo: sai a média sem pico",
-		"memoria.js_heap_mb": "só existe na web",
 	}
+	var js_heap_mb = null
+	if web:
+		if Engine.has_singleton("JavaScriptBridge"):
+			var hb = JavaScriptBridge.eval("(window.performance && performance.memory) ? (performance.memory.usedJSHeapSize / 1048576) : null")
+			if hb is float or hb is int:
+				js_heap_mb = snappedf(float(hb), 0.1)
+		if js_heap_mb == null:
+			ausentes["memoria.js_heap_mb"] = "o navegador não expõe performance.memory.usedJSHeapSize"
+	else:
+		ausentes["memoria.js_heap_mb"] = "só existe na web"
 	var ms_passo = null
 	if passos > 0:
 		ms_passo = {"medio": snappedf(custo_parede_s * 1000.0 / passos, 0.0001), "pico": null}
@@ -299,10 +318,16 @@ func _terminar(p: Node3D) -> void:
 			ausentes["aparelho.termico.temperatura_fim_c"] = "o sistema não deixou ler /sys/class/thermal (nem pelo Java)"
 	var pacote = _pacote_bytes()
 	if pacote == null:
-		ausentes["carregamento.pacote_bytes"] = "a Godot não informa o caminho do APK" if android else "rodando pelo editor, sem pacote exportado"
-	var pico_processo = _vm_hwm_mb()
+		if web:
+			ausentes["carregamento.pacote_bytes"] = "o navegador não informou transferSize/encodedBodySize dos recursos"
+		else:
+			ausentes["carregamento.pacote_bytes"] = "a Godot não informa o caminho do APK" if android else "rodando pelo editor, sem pacote exportado"
+	var pico_processo = null if web else _vm_hwm_mb()
 	if pico_processo == null:
-		ausentes["memoria.pico_processo_mb"] = "o sistema não deixou ler o VmHWM de /proc/self/status" + (" (nem pelo Java)" if android else "")
+		if web:
+			ausentes["memoria.pico_processo_mb"] = "o navegador não expõe /proc/self/status (VmHWM)"
+		else:
+			ausentes["memoria.pico_processo_mb"] = "o sistema não deixou ler o VmHWM de /proc/self/status" + (" (nem pelo Java)" if android else "")
 	var gpu = _media_pico(_gpu_ms, 0.01)
 	var gpu_tem := false
 	for x in _gpu_ms:
@@ -311,11 +336,18 @@ func _terminar(p: Node3D) -> void:
 		gpu = null
 		ausentes["render.gpu_ms"] = "o renderizador não mediu o tempo de GPU (viewport_get_measured_render_time_gpu = 0)"
 	var ram := _ram_bytes()
+	if ram <= 0 and web and Engine.has_singleton("JavaScriptBridge"):
+		var dm = JavaScriptBridge.eval("navigator.deviceMemory || -1")
+		if (dm is float or dm is int) and float(dm) > 0.0:
+			ram = float(dm) * 1073741824.0
 	if ram <= 0:
-		ausentes["aparelho.ram_gb"] = "nem a Godot (get_memory_info) nem o /proc/meminfo%s informaram a RAM" % (" lido pelo Java" if android else "")
+		if web:
+			ausentes["aparelho.ram_gb"] = "o navegador não expõe navigator.deviceMemory nem memória física"
+		else:
+			ausentes["aparelho.ram_gb"] = "nem a Godot (get_memory_info) nem o /proc/meminfo%s informaram a RAM" % (" lido pelo Java" if android else "")
 	var hz = _atualizacao_hz()
 	if hz == null:
-		ausentes["aparelho.atualizacao_hz"] = "o Java não informou o modo da tela (Display.getMode)"
+		ausentes["aparelho.atualizacao_hz"] = "o navegador não expõe a taxa de atualização da tela" if web else "o Java não informou o modo da tela (Display.getMode)"
 	var tela := DisplayServer.screen_get_size()
 	var marcas: Dictionary = p.marcas_ms.duplicate()
 	for k in marcas:
@@ -343,6 +375,11 @@ func _terminar(p: Node3D) -> void:
 	for x in _intervalos:
 		serie.append(snappedf(x, 0.01))
 
+	var navegador = str(JavaScriptBridge.eval("navigator.userAgent")) if (web and Engine.has_singleton("JavaScriptBridge")) else null
+	if web and (navegador == null or str(navegador) == ""):
+		navegador = null
+		ausentes["identificacao.navegador"] = "JavaScriptBridge indisponível para ler navigator.userAgent"
+	var nucleos := maxi(1, OS.get_processor_count())
 	var r := {
 		"versao_esquema": 1,
 		"identificacao": {
@@ -351,7 +388,7 @@ func _terminar(p: Node3D) -> void:
 			"linguagem": "GDScript",
 			"renderizador": p.renderizador,
 			"plataforma": p.plataforma,
-			"navegador": null,
+			"navegador": navegador,
 			"tarefa": tarefa,
 			"inicio": inicio_iso,
 		},
@@ -359,7 +396,7 @@ func _terminar(p: Node3D) -> void:
 			"modelo": OS.get_model_name(),
 			"so": OS.get_name() + " " + OS.get_version(),
 			"cpu": OS.get_processor_name(),
-			"nucleos": OS.get_processor_count(),
+			"nucleos": nucleos,
 			"ram_gb": snappedf(ram / 1073741824.0, 0.1) if ram > 0 else null,
 			"gpu": RenderingServer.get_video_adapter_name(),
 			"driver": RenderingServer.get_video_adapter_api_version(),
@@ -367,7 +404,7 @@ func _terminar(p: Node3D) -> void:
 			"densidade_dpi": DisplayServer.screen_get_dpi(),
 			"atualizacao_hz": hz,
 			"orientacao": "retrato" if janela.y > janela.x else "paisagem",
-			"resolucao_desenho": [int(janela.x * escala), int(janela.y * escala)],
+			"resolucao_desenho": [maxi(1, int(janela.x * escala)), maxi(1, int(janela.y * escala))],
 			"termico": termico,
 		},
 		"configuracao": {
@@ -416,7 +453,7 @@ func _terminar(p: Node3D) -> void:
 		"memoria": {
 			"pico_processo_mb": pico_processo,
 			"video_mb": snappedf(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, 0.1),
-			"js_heap_mb": null,
+			"js_heap_mb": js_heap_mb,
 		},
 		"ausentes": ausentes,
 		"extra": {

@@ -147,8 +147,14 @@ var captura_em := 3.0
 var quadros_desenhados := 0
 
 
+func _agora_carga_ms() -> int:
+	if OS.has_feature("web") and Engine.has_singleton("JavaScriptBridge"):
+		return int(JavaScriptBridge.eval("Math.round(performance.now())"))
+	return Time.get_ticks_msec()
+
+
 func _ready() -> void:
-	marcas_ms["engine_pronta"] = Time.get_ticks_msec()
+	marcas_ms["engine_pronta"] = _agora_carga_ms()
 	plataforma = "android" if OS.has_feature("android") else ("web" if OS.has_feature("web") else "desktop")
 	renderizador = RenderingServer.get_current_rendering_method()
 	cena = _ler_json("res://cena/cena.json")
@@ -189,12 +195,13 @@ func _ready() -> void:
 		atributos.exposure_sensitivity *= float(args["exposicao"])
 	if args.has("branco"):
 		ambiente.tonemap_white = float(args["branco"])
-	ganho_emissivo = float(args.get("emissivo", GANHO_EMISSIVO))
+	var emissivo_padrao := 0.0002 if renderizador == "gl_compatibility" else GANHO_EMISSIVO
+	ganho_emissivo = float(args.get("emissivo", emissivo_padrao))
 	_preparar_esfera_mesh()
 	_montar_cam2_viewport()
 	_montar_audio()
 	_montar_modelos()
-	marcas_ms["modelos_carregados"] = Time.get_ticks_msec()
+	marcas_ms["modelos_carregados"] = _agora_carga_ms()
 	_montar_luzes()
 	_montar_neblina()
 	_montar_camera()
@@ -357,6 +364,16 @@ func _argumentos() -> Dictionary:
 			continue
 		var kv := s.substr(2).split("=", true, 1)
 		a[kv[0]] = kv[1] if kv.size() > 1 else true
+	if OS.has_feature("web") and Engine.has_singleton("JavaScriptBridge"):
+		var q: String = str(JavaScriptBridge.eval("window.location.search")).trim_prefix("?")
+		var h: String = str(JavaScriptBridge.eval("window.location.hash")).trim_prefix("#")
+		for bloco: String in [q, h]:
+			for par: String in bloco.split("&", false):
+				var kv: PackedStringArray = par.split("=", true, 1)
+				var k: String = kv[0].uri_decode()
+				if k == "":
+					continue
+				a[k] = kv[1].uri_decode() if kv.size() > 1 else true
 	return a
 
 
@@ -504,10 +521,21 @@ func alternar_camera_lenta() -> void:
 	escala_tempo = 0.25 if escala_tempo > 0.5 else 1.0
 
 
+func _garantir_musica_web() -> void:
+	if OS.has_feature("web") and musica_ativa and audio_musica != null and audio_musica.stream != null and not audio_musica.playing:
+		audio_musica.play()
+
+
 func _tocar_sfx(pl: AudioStreamPlayer) -> void:
 	if not musica_ativa or pl == null or pl.stream == null:
 		return
+	_garantir_musica_web()
 	pl.play()
+
+
+func _input(evento: InputEvent) -> void:
+	if OS.has_feature("web") and ((evento is InputEventMouseButton and evento.pressed) or (evento is InputEventKey and evento.pressed) or (evento is InputEventScreenTouch and evento.pressed)):
+		_garantir_musica_web()
 
 
 func _montar_modelos() -> void:
@@ -862,6 +890,8 @@ func _montar_luzes() -> void:
 
 
 func _montar_neblina() -> void:
+	if renderizador != "forward_plus":
+		return
 	var n: Dictionary = cena["neblina"]
 	neblina = FogVolume.new()
 	neblina.shape = RenderingServer.FOG_VOLUME_SHAPE_BOX
@@ -1158,6 +1188,7 @@ func _comecar_a_tocar() -> void:
 
 
 func iniciar_sorteio() -> void:
+	_garantir_musica_web()
 	if tocando or esperando_bloco:
 		return
 	_comecar_a_tocar()
@@ -1186,6 +1217,7 @@ func reiniciar() -> void:
 
 
 func medir() -> void:
+	_garantir_musica_web()
 	if reproducao_info.get("ativo", false) or semente_cli > 0:
 		# A medida do benchmark exige os casos de referência 1..N (para bater o digest esperado).
 		reproducao_info["ativo"] = false
@@ -1223,7 +1255,7 @@ func _process(delta: float) -> void:
 	if fisica == null:
 		return
 	if marcas_ms["fisica_pronta"] == null and fisica.metricas_slot(0)["calculado_s"] >= BLOCO_INICIAL_S:
-		marcas_ms["fisica_pronta"] = Time.get_ticks_msec()
+		marcas_ms["fisica_pronta"] = _agora_carga_ms()
 	if esperando_bloco and fisica.metricas_slot(0)["calculado_s"] >= BLOCO_INICIAL_S:
 		esperando_bloco = false
 		tocando = true
@@ -1264,7 +1296,7 @@ func _process(delta: float) -> void:
 	quadros_desenhados += 1
 	if primeiro_quadro_s < 0 and quadros_desenhados == 2:
 		primeiro_quadro_s = Time.get_ticks_msec() / 1000.0
-		marcas_ms["primeiro_quadro"] = Time.get_ticks_msec()
+		marcas_ms["primeiro_quadro"] = _agora_carga_ms()
 	painel.quadro(t, delta)
 
 
