@@ -85,16 +85,92 @@ Cada tipo de compilação gera artefatos em um perfil/pasta diferente dentro de 
 
 Os comandos completos de cada gate ficam em `docs-mentor/contexto.json` (`gates`). O alvo wasm32 do núcleo está explicado em `docs-mentor/padroes-de-stack/rust.md`.
 
-### Engines do benchmark e plataforma web (Godot, Babylon, Three)
+### Engines do benchmark e plataforma web (Bevy, Godot, Babylon, Three)
 
 Ficam fora do workspace principal e gravam seus builds em pastas separadas dentro de `target/`:
 
 | Alvo | Compilar / Preparar | Rodar |
 | :--- | :--- | :--- |
 | **Núcleo nativo (E11)** | `node benchmark/construir.mjs` (ou `--android`) → `target/lab-nativo/` | `cargo run --release -p nucleo_nativo --example conferir` |
-| **Godot (E11)** | `node benchmark/engines/godot/preparar.mjs --exportar` (ou `--android`) → `target/lab-nativo/` | `benchmark/engines/godot/exportado/linux/e11-godot.x86_64 --preset=media` (`minima` \| `media` \| `alta`) ou `godot --path benchmark/engines/godot/projeto` |
-| **Servidor do benchmark (E11)** | — | `node benchmark/servidor/servir.mjs` (porta `8093`, recebe medidas e serve `nativo.html`) |
-| **Babylon e Three (Web / E2)** | `node .mentor-saidas/spikes/e2-plataforma-web/codigo/construir.mjs` → `target/lab-e2/` (`fisica_web.wasm`) | `node .mentor-saidas/spikes/e2-plataforma-web/codigo/servir.mjs` (porta `8091`, abrir no navegador) |
+| **Servidor do benchmark (E11)** | — | `node benchmark/servidor/servir.mjs` (porta `8093`, recebe `POST /medida` e serve `/godot/`, `/babylon/` e `/nativo.html`) |
+| **Godot Desktop / Android (E11)** | `node benchmark/engines/godot/preparar.mjs --exportar` (ou `--android`) → `target/lab-nativo/` | `godot --path benchmark/engines/godot/projeto -- --preset=alta --globos=1 --vsync=0` |
+| **Godot Web (E11)** | `node benchmark/engines/godot/preparar.mjs --web` → `benchmark/servidor/web/godot/` | `http://127.0.0.1:8093/godot/index.html?preset=alta&globos=1` |
+| **Babylon.js Web (E11)** | `node benchmark/engines/babylon/preparar.mjs` → `benchmark/servidor/web/babylon/` | `http://127.0.0.1:8093/babylon/index.html?preset=alta&globos=1` (WebGPU; adicione `&webgl2` para WebGL2) |
+| **Three.js (Web / E2 legado)** | `node .mentor-saidas/spikes/e2-plataforma-web/codigo/construir.mjs` → `target/lab-e2/` | `node .mentor-saidas/spikes/e2-plataforma-web/codigo/servir.mjs` (porta `8091`) |
+
+### Roteiro em ordem para medir todas as engines sem trava de FPS
+
+Todas as engines abaixo compartilham os mesmos atalhos na janela: **`1` / `2` / `3`** (`Mínima` / `Média` / `Alta`), **`Q` / `E`** (`1` a `7` globos), **`M`** (música ON/OFF — manter igual entre todas para comparação justa) e **`Espaço`** (grava a medição padronizada de `70 s` em `benchmark/resultados/`).
+
+#### Passo 0 · Subir o servidor de medidas (manter aberto em um terminal)
+
+```bash
+node benchmark/servidor/servir.mjs
+```
+
+#### Passo 1 · Bevy 0.20 Desktop (Vulkan, sem trava de FPS)
+
+```bash
+cargo run --release -- --benchmark-engines --sem-vsync --preset alta --globos 1
+```
+
+*(Na própria janela, você pode medir `1` globo em `Alta`/`Média`/`Mínima` com `3`/`2`/`1` + `Espaço`, depois apertar `Q` seis vezes até `7/7` e repetir `3`/`2`/`1` + `Espaço` — ou abrir direto com `--globos 7`.)*
+
+#### Passo 2 · Godot 4.8 Desktop (`forward_plus` Vulkan, sem trava de FPS)
+
+```bash
+godot --path benchmark/engines/godot/projeto -- --preset=alta --globos=1 --vsync=0
+```
+
+*(Se preferir o binário exportado: `benchmark/engines/godot/exportado/linux/e11-godot.x86_64 --preset=alta --globos=1 --vsync=0`. Use `1`/`2`/`3`, `Q`/`E` e `Espaço` como no Bevy.)*
+
+#### Passo 3 · Abrir no Chrome sem trava de FPS (VSync OFF no navegador)
+
+> **Importante:** o `--user-data-dir=/tmp/chrome-bench` é obrigatório para criar uma instância isolada — sem ele, se já houver outro Chrome aberto, as flags de desbloqueio de FPS são ignoradas. **Rode uma engine web por vez** (fechando a aba 3D anterior) para não disputar GPU entre abas.
+
+**3a · Godot 4.8 Web (`gl_compatibility` / WebGL2):**
+
+```bash
+google-chrome --disable-frame-rate-limit --disable-gpu-vsync --user-data-dir=/tmp/chrome-bench \
+  "http://127.0.0.1:8093/godot/index.html?preset=alta&globos=1"
+```
+
+**3b · Babylon.js 9.39 Web — WebGPU (padrão no Chrome, sem `&webgl2`):**
+
+*(No Linux, um `--user-data-dir` limpo não herda as `chrome://flags` do perfil pessoal; feche a janela anterior do `/tmp/chrome-bench` antes de rodar com `--enable-unsafe-webgpu --enable-features=Vulkan`.)*
+
+```bash
+google-chrome \
+  --enable-unsafe-webgpu \
+  --enable-features=Vulkan \
+  --disable-frame-rate-limit \
+  --disable-gpu-vsync \
+  --user-data-dir=/tmp/chrome-bench \
+  "http://127.0.0.1:8093/babylon/index.html?preset=alta&globos=1"
+```
+
+**3c · Babylon.js 9.39 Web — WebGL2 (forçado com `&webgl2`):**
+
+```bash
+google-chrome --disable-frame-rate-limit --disable-gpu-vsync --user-data-dir=/tmp/chrome-bench \
+  "http://127.0.0.1:8093/babylon/index.html?preset=alta&globos=1&webgl2"
+```
+
+*(Links diretos se o Chrome de benchmark já estiver aberto:)*
+- **Godot Web:** `http://127.0.0.1:8093/godot/index.html?preset=alta&globos=1`
+- **Babylon WebGPU:** `http://127.0.0.1:8093/babylon/index.html?preset=alta&globos=1`
+- **Babylon WebGL2:** `http://127.0.0.1:8093/babylon/index.html?preset=alta&globos=1&webgl2`
+- **Babylon Reproduzir:** `http://127.0.0.1:8093/babylon/index.html?reproduzir`
+
+*(Em cada URL, use `3`/`2`/`1` para `Alta`/`Média`/`Mínima`, `Q`/`E` para `1` a `7` globos e `Espaço` para gravar a rodada de `70 s`.)*
+
+#### Passo 4 · Conferir resultados e painel comparativo
+
+```bash
+node benchmark/registro.mjs indice
+```
+
+O comparativo consolidado fica acessível em `http://127.0.0.1:8093/nativo.html` e gravado em `benchmark/resultados/indice.json`.
 
 O build vai para o `target/` da raiz (ADR-007). O `.cargo/config.toml` grava no binário o caminho do
 `libmujoco` de `vendor/` (usado pelo `--biomecanica`); ao mover o repositório, atualize esse caminho.

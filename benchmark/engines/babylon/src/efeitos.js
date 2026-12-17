@@ -360,19 +360,26 @@ export function aplicarEfeitos(ctx, pedido, apenasLuzes = false) {
     }
   }
 
-  // Luz ambiente mínima quando Estúdio OFF ou IBL OFF (evita metal totalmente preto sem HDRI).
+  // Luz ambiente (espelho do AmbientLight do Bevy): usa scene.ambientColor + mat.ambientColor
+  // em vez de HemisphericLight ativa, evitando interferência com clearCoat e poupando 1 luz no shader.
+  ctx.luzAmbiente.setEnabled(false);
+  ctx.luzAmbiente.intensity = 0;
   if (ef.ibl) {
     ctx.cena.environmentTexture = ctx.hdrTexture;
     const iblMult = typeof calBase.ibl_forca === 'number'
       ? calBase.ibl_forca
       : ctx.iblBase * (escuro ? 1.0 : 2.5);
     ctx.cena.environmentIntensity = iblMult * iblForca;
-    ctx.luzAmbiente.intensity = 14 * fator * (escuro ? 0.0 : 0.45);
+    const ambInt = 14 * fator * (escuro ? 0.0 : 0.45);
+    ctx.cena.ambientColor = Color3.FromArray([0.55, 0.70, 0.95]).toLinearSpace().scale(ambInt);
   } else {
     ctx.cena.environmentTexture = null;
     ctx.cena.environmentIntensity = 0;
-    ctx.luzAmbiente.diffuse = comEstudio ? Color3.FromArray(escuro ? [0.55, 0.70, 0.95] : [0.95, 0.96, 1.0]).toLinearSpace() : Color3.White();
-    ctx.luzAmbiente.intensity = (comEstudio ? (escuro ? 14 : 42) : 80) * fator * iblForca;
+    const ambCor = comEstudio
+      ? Color3.FromArray(escuro ? [0.55, 0.70, 0.95] : [0.95, 0.96, 1.0]).toLinearSpace()
+      : Color3.White();
+    const ambInt = (comEstudio ? (escuro ? 14 : 42) : 80) * fator * iblForca;
+    ctx.cena.ambientColor = ambCor.scale(ambInt);
   }
 
   // Fundo da cena conforme tema / Estúdio.

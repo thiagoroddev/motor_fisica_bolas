@@ -431,11 +431,12 @@ function destruirInstanciaGlobo(inst) {
 
 function aplicarMaxLuzesMateriais() {
   const blocos = engine.getCaps().maxUniformBuffersPerShaderStage;
-  // No máximo 6 luzes ativas simultaneamente (ambiente + key + rim + 3 RectAreaLights).
-  const maxL = Math.min(6, blocos ? Math.max(4, blocos - 4) : 6);
+  // No máximo 5 luzes diretas ativas simultaneamente (key + rim + 3 RectAreaLights; ambiente via scene.ambientColor).
+  const maxL = Math.min(5, blocos ? Math.max(4, blocos - 4) : 5);
   const mats = new Set([...cena.materials, ...(ctx.globoContainer?.materials ?? [])]);
   for (const m of mats) {
     if ('maxSimultaneousLights' in m) m.maxSimultaneousLights = maxL;
+    if (m instanceof PBRMaterial) m.ambientColor = Color3.White();
   }
 }
 

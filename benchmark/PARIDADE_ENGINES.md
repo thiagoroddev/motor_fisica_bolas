@@ -120,6 +120,7 @@ Regra de ouro: **nunca trapacear no modo parado nem desligar efeitos do contrato
    - **RectAreaLight especular:** verificar se o shader da engine satura ou gera canais negativos quando `intensity × specular > 1` (como no `computeAreaSpecularLighting` do Babylon 9.39).
    - **LEDs sob ACES:** ajustar `emissiveIntensity` e `albedoColor` para que todas as 7 cores de `CORES_LED` continuem distinguíveis sob tone mapping ACES (evitando estouro para branco puro).
    - **Contador de `draw_calls`:** garantir reset por quadro (ex.: `engine._drawCalls.fetchNewFrame()` antes de `scene.render()` no Babylon) para não gravar soma acumulada da sessão inteira no JSON.
+   - **Luz ambiente sem `HemisphericLight` sobre `clearCoat`:** no Babylon 9.39, `HemisphericLight` ativa entra em `computeClearCoatLighting` usando `diffuse` mesmo com `specular = Black`, estourando materiais com verniz para branco chapado quando `IBL = OFF` (`Mínima`). Usar `scene.ambientColor` + `mat.ambientColor = White` (espelho do `AmbientLight` do Bevy).
 
 ---
 
