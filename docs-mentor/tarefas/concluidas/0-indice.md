@@ -8,6 +8,7 @@ As 100 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
+| 18/12/26 10:08 | [`TASK-BG-014`](./2026-12-18--10h08--TASK-BG-014--estudo-humano.md) | BG | Servidor das medidas do benchmark não cai com URL malformada | - | concluida | nao_requer |
 | 17/12/26 21:54 | [`TASK-SPIKE-025`](./2026-12-17--21h54--TASK-SPIKE-025--estudo-humano.md) | SPIKE | E11 F3a · Unity 6.7 URP Desktop: C-ABI multi-globo, cena, BolaSDF, efeitos v4, UI Toolkit e medida 70 s | 1/3 de TASK-SPIKE-013 | concluida | aprovado |
 | 17/12/26 11:35 | [`TASK-SPIKE-018`](./2026-12-17--11h35--TASK-SPIKE-018--estudo-humano.md) | SPIKE | E11 · Babylon.js na web, alinhado ao contrato v4, paridade com o Bevy e esquema v1 | 11/17 de TASK-SPIKE-010 | concluida | aprovado |
 | 17/12/26 06:35 | [`TASK-SPIKE-016`](./2026-12-17--06h35--TASK-SPIKE-016--estudo-humano.md) | SPIKE | E11 F2b · Godot 4.8 na web: exportação Compatibility com a GDExtension em wasm32-unknown-emscripten, painel e medida | 9/17 de TASK-SPIKE-010 | concluida | aprovado |
@@ -107,4 +108,3 @@ As 100 mais recentes, da mais nova para a mais antiga.
 | 31/10/26 21:23 | [`TASK-RF-006`](./2026-10-31--21h23--TASK-RF-006--estudo-humano.md) | RF | Colisor anatômico composto da chuteira e física de impacto | 1/6 de TASK-RF-005 | concluida | dispensado |
 | 26/10/26 15:29 | [`TASK-RF-004`](./2026-10-26--15h29--TASK-RF-004--estudo-humano.md) | RF | Objetos selecionáveis com controles próprios à frente do carrinho | 3/3 de TASK-RF-001 | concluida | aprovado |
 | 26/10/26 13:42 | [`TASK-RF-003`](./2026-10-26--13h42--TASK-RF-003--estudo-humano.md) | RF | Contato de duas massas entre a bola e o carrinho com objeto fixo à frente | 2/3 de TASK-RF-001 | concluida | aprovado |
-| 25/10/26 23:49 | [`TASK-BG-003`](./2026-10-25--23h49--TASK-BG-003--estudo-humano.md) | BG | Bola ganha energia no contato contínuo com a parede | - | concluida | aprovado |

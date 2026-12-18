@@ -47,8 +47,13 @@ const TIPOS = {
   '.apk': 'application/vnd.android.package-archive',
 };
 
-function arquivoPedido(url) {
-  const caminho = decodeURIComponent(new URL(url, 'http://x').pathname);
+/** O `pathname` do pedido, decodificado. Lança com URL que não se interpreta (escape `%` malformado, host
+ * inválido em `//...`): quem chama responde 400, em vez de deixar o erro derrubar o servidor (RG-003-A01). */
+function caminhoDoPedido(url) {
+  return decodeURIComponent(new URL(url, 'http://x').pathname);
+}
+
+function arquivoPedido(caminho) {
   if (caminho === '/painel.json') return join(BENCH, 'contrato/painel.json');
   const relativo = normalize(caminho === '/' ? '/nativo.html' : caminho).replace(/^[/\\]+/, '');
   const completo = join(WEB, relativo);
@@ -105,10 +110,15 @@ const CABECALHOS = {
 const servidor = createServer((req, res) => {
   if (req.method === 'POST' && req.url === '/medida') return gravarMedida(req, res);
   if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405).end();
-  const caminho = new URL(req.url, 'http://x').pathname;
+  let caminho;
+  try {
+    caminho = caminhoDoPedido(req.url);
+  } catch {
+    return res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' }).end('pedido malformado');
+  }
   const json = { '/disponivel.json': disponivel, '/medidas.json': listaDeMedidas }[caminho];
   if (json) return res.writeHead(200, { ...CABECALHOS, 'Content-Type': TIPOS['.json'] }).end(JSON.stringify(json()));
-  const arquivo = arquivoPedido(req.url);
+  const arquivo = arquivoPedido(caminho);
   try {
     if (!arquivo || !statSync(arquivo).isFile()) throw new Error('não existe');
     res.writeHead(200, { ...CABECALHOS, 'Content-Type': TIPOS[extname(arquivo)] ?? 'application/octet-stream' });
