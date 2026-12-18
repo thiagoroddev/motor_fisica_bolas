@@ -5,12 +5,12 @@
 // numéricos) e as regras do contrato do painel v3 (presets que fixam tudo e só ligam o que as cinco têm).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { RESULTADOS, validar } from './registro.mjs';
+import { RESULTADOS, caminhoDaRodada, validar } from './registro.mjs';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const ler = (caminho) => JSON.parse(readFileSync(caminho, 'utf8'));
@@ -196,6 +196,54 @@ test('gravar pela linha de comando (o Bevy grava sem servidor): caminho, índice
     const recusada = cli(entrada);
     assert.equal(recusada.status, 1);
     assert.match(recusada.stderr, /fora do esquema/);
+  } finally {
+    rmSync(pasta, { recursive: true, force: true });
+  }
+});
+
+// TASK-BG-015 (RG-003-A02): o digest_esperado de cada globo vem da build da engine; o registro o confere contra os
+// casos do núcleo atual (contrato/referencia.json), para uma build desatualizada não gravar "digest ok".
+const multiGlobo = () => {
+  const caminho = rodadasGravadas(RESULTADOS).find((c) => ler(c).fisica.globos.length >= 2);
+  assert.ok(caminho, 'nenhuma rodada gravada com 2 globos ou mais');
+  return ler(caminho);
+};
+
+test('recusa rodada de build desatualizada (digest_esperado ou semente fora do caso do núcleo)', () => {
+  const base = multiGlobo();
+  assert.deepEqual(validar(base), []);
+
+  const digest = structuredClone(base);
+  digest.fisica.globos[1].digest_esperado = '0123456789abcdef';
+  digest.fisica.globos[1].digest = '0123456789abcdef';
+  const errosDigest = validar(digest);
+  assert.equal(errosDigest.length, 1, errosDigest.join('\n'));
+  assert.match(errosDigest[0], /globo 2/);
+  assert.match(errosDigest[0], /0123456789abcdef/);
+  assert.match(errosDigest[0], /build desatualizada/);
+
+  const semente = structuredClone(base);
+  semente.fisica.globos[0].semente = 42;
+  const errosSemente = validar(semente);
+  assert.equal(errosSemente.length, 1, errosSemente.join('\n'));
+  assert.match(errosSemente[0], /globo 1/);
+  assert.match(errosSemente[0], /semente 42/);
+});
+
+test('o índice calcula digest_ok contra o caso do núcleo, não contra o que a engine declarou', () => {
+  const pasta = mkdtempSync(join(tmpdir(), 'bench-indice-'));
+  try {
+    const rodada = multiGlobo();
+    // Uma build antiga que concorda consigo mesma: digest igual ao esperado, os dois fora do núcleo.
+    rodada.fisica.globos[1].digest = rodada.fisica.globos[1].digest_esperado = '0123456789abcdef';
+    const destino = join(pasta, 'resultados', caminhoDaRodada(rodada));
+    mkdirSync(dirname(destino), { recursive: true });
+    writeFileSync(destino, JSON.stringify(rodada));
+    const env = { ...process.env, BENCHMARK_RESULTADOS: join(pasta, 'resultados') };
+    const r = spawnSync(process.execPath, [join(AQUI, 'registro.mjs'), 'indice'], { env, encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    const [linha] = ler(join(pasta, 'resultados', 'indice.json')).rodadas;
+    assert.equal(linha.digest_ok, false);
   } finally {
     rmSync(pasta, { recursive: true, force: true });
   }

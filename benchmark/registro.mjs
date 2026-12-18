@@ -9,6 +9,10 @@
 //   node registro.mjs indice                      regenera resultados/indice.json
 //
 // Uma rodada só entra aqui quando o mantenedor aperta Medir: nada é gravado automaticamente.
+//
+// O digest_esperado de cada globo vem da build da engine; o validar o confere contra os casos do núcleo atual
+// (contrato/referencia.json, gerado do referencia.rs), e o índice calcula digest_ok contra esses casos. Assim uma
+// build desatualizada não grava "digest ok" medindo outra física (TASK-BG-015, RG-003-A02).
 
 import Ajv from 'ajv/dist/2020.js';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -21,6 +25,8 @@ export const RESULTADOS = process.env.BENCHMARK_RESULTADOS ?? join(AQUI, 'result
 const LEGADO = 'legado-e2';
 const ESQUEMA = JSON.parse(readFileSync(join(AQUI, 'esquema', 'registro.schema.json'), 'utf8'));
 const validarEsquema = new Ajv({ allErrors: true, strict: true }).compile(ESQUEMA);
+// O globo k roda o caso k da referência do núcleo.
+const CASOS = JSON.parse(readFileSync(join(AQUI, 'contrato', 'referencia.json'), 'utf8')).casos;
 
 // null que não precisa de motivo: é o valor normal do campo naquele caso.
 function nullNatural(caminho, registro) {
@@ -51,8 +57,24 @@ export function validar(registro) {
     const sem = [];
     nulosSemMotivo(registro, '', registro, sem);
     for (const c of sem) erros.push(`${c} é null sem motivo em "ausentes"`);
+    erros.push(...foraDaReferencia(registro));
   }
   return erros;
+}
+
+/** Globos cuja semente ou digest_esperado não é o do caso do núcleo: a engine rodou outra física. */
+function foraDaReferencia(registro) {
+  const recompile = 'build desatualizada: recompile a engine (contrato/referencia.json é o núcleo atual)';
+  return registro.fisica.globos.flatMap((g, k) => {
+    const caso = CASOS[k];
+    const onde = `fisica.globos.${k} (globo ${k + 1})`;
+    if (!caso) return [`${onde}: o núcleo tem ${CASOS.length} casos de referência`];
+    if (g.semente !== caso.semente) return [`${onde}: semente ${g.semente}, mas o caso ${k} da referência é a semente ${caso.semente}`];
+    if (g.digest_esperado !== null && g.digest_esperado !== caso.digest) {
+      return [`${onde}: digest_esperado ${g.digest_esperado} difere do caso ${k} do núcleo (${caso.digest}); ${recompile}`];
+    }
+    return [];
+  });
 }
 
 /** Caminho relativo a resultados/: <engine>/<plataforma>/<início>--<preset>[-personalizado][-gN].json */
@@ -109,7 +131,7 @@ function resumo(caminho) {
     versao_contrato: r.configuracao.versao_contrato ?? 2,
     preset: r.configuracao.preset, personalizado: r.configuracao.personalizado, globos: r.configuracao.carga.globos,
     fps_medio: q.fps_medio, fps_1pct_baixo: q.fps_1pct_baixo, pior_quadro_ms: q.pior_quadro_ms,
-    digest_ok: r.fisica.globos.every((g) => g.digest !== null && g.digest === g.digest_esperado),
+    digest_ok: r.fisica.globos.every((g, k) => g.digest !== null && g.digest === CASOS[k]?.digest),
   };
 }
 

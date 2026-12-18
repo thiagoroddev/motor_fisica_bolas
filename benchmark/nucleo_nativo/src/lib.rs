@@ -562,9 +562,43 @@ pub extern "C" fn nn_digest_referencia(i: u32) -> u64 {
     rodar(&CASOS[i as usize])
 }
 
+/// Os casos de referência do núcleo (`referencia::CASOS`) em JSON, para quem não lê Rust: o `registro.mjs`
+/// recusa rodada cujo `digest_esperado` não é o do caso, e o `preparar.mjs` do Babylon confere o wasm
+/// (TASK-BG-015). O arquivo `benchmark/contrato/referencia.json` é este texto; o teste
+/// `referencia_json_igual_aos_casos_do_nucleo` falha quando os dois divergem.
+pub fn referencia_json() -> String {
+    let casos: Vec<String> = CASOS
+        .iter()
+        .enumerate()
+        .map(|(i, c)| {
+            // `{:?}` de um &str é uma string JSON válida para os nomes dos casos (sem caractere de controle).
+            format!(
+                "  {{ \"indice\": {i}, \"nome\": {:?}, \"semente\": {}, \"digest\": \"{:016x}\" }}",
+                c.nome, c.semente, c.digest
+            )
+        })
+        .collect();
+    format!(
+        "{{\n \"_gerado_por\": \"{REGENERAR_REFERENCIA} (não editar à mão)\",\n \"casos\": [\n{}\n ]\n}}\n",
+        casos.join(",\n")
+    )
+}
+
+/// O comando que regenera `benchmark/contrato/referencia.json`, a partir da raiz do repositório.
+pub const REGENERAR_REFERENCIA: &str =
+    "cargo run -q -p nucleo_nativo --example referencia_json > benchmark/contrato/referencia.json";
+
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    /// O JSON que o JavaScript lê acompanha os casos do núcleo: mudou a física, mudou `CASOS`, e este
+    /// teste pede para regenerar o arquivo (TASK-BG-015).
+    #[test]
+    fn referencia_json_igual_aos_casos_do_nucleo() {
+        let arquivo = include_str!("../../contrato/referencia.json");
+        assert_eq!(arquivo, referencia_json(), "benchmark/contrato/referencia.json desatualizado; rode: {REGENERAR_REFERENCIA}");
+    }
 
     #[test]
     fn diferenca_angular_pega_o_caminho_curto() {
