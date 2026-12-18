@@ -179,11 +179,11 @@
       "tem": {
         "bevy": true,
         "godot": true,
-        "unity": false,
+        "unity": true,
         "unreal": true,
         "babylon": false
       },
-      "nota": "Unity URP não tem neblina volumétrica embutida; na Godot só no Forward+."
+      "nota": "Unity 6.7 URP: VolumetricFogRendererFeature (VOLUMETRIC_FOG); Godot: só no Forward+; Babylon 9: a revisar com Frame Graph."
     },
     {
       "id": "sombras",
@@ -224,6 +224,12 @@
           "alto": "Alto",
           "ultra": "Ultra"
         },
+        "unity": {
+          "medio": "Médio (5×5)",
+          "baixo": "Baixo (4-PCF)",
+          "alto": "Alto",
+          "duro": "Duro"
+        },
         "babylon": {
           "pcf_medio": "PCF Médio",
           "pcf_baixo": "PCF Baixo",
@@ -242,7 +248,7 @@
       "tem": {
         "bevy": true,
         "godot": true,
-        "unity": "a_confirmar",
+        "unity": false,
         "unreal": true,
         "babylon": false
       }
@@ -447,11 +453,11 @@
       "tem": {
         "bevy": true,
         "godot": false,
-        "unity": "a_confirmar",
+        "unity": false,
         "unreal": "a_confirmar",
         "babylon": true
       },
-      "nota": "Godot: só há nitidez junto do FSR (fsr_sharpness)."
+      "nota": "Godot e Unity URP: nitidez existe acoplada ao FSR (fsr_sharpness / fsrSharpness), não como chave isolada."
     },
     {
       "id": "tonemapping",
@@ -478,7 +484,7 @@
         "agx": {
           "bevy": true,
           "godot": true,
-          "unity": false,
+          "unity": true,
           "unreal": "a_confirmar",
           "babylon": false
         },
@@ -499,14 +505,14 @@
         "reinhard": {
           "bevy": true,
           "godot": true,
-          "unity": "a_confirmar",
+          "unity": false,
           "unreal": "a_confirmar",
           "babylon": false
         },
         "filmic": {
           "bevy": false,
           "godot": true,
-          "unity": "a_confirmar",
+          "unity": false,
           "unreal": "a_confirmar",
           "babylon": true
         }
@@ -727,7 +733,7 @@
       "tem": {
         "bevy": false,
         "godot": true,
-        "unity": "a_confirmar",
+        "unity": true,
         "unreal": true,
         "babylon": false
       },
@@ -736,7 +742,7 @@
         "qualidade": "Qualidade",
         "desempenho": "Desempenho"
       },
-      "nota": "Godot: FSR2 no Forward+, FSR 1 no Mobile. Unreal: TSR. Nativo = sem escalonador."
+      "nota": "Godot: FSR2 no Forward+, FSR 1 no Mobile. Unity 6.7: STP (Spatial-Temporal Post-Processing) / FSR via lista de prioridade de upscalers. Unreal: TSR. Nativo = sem escalonador."
     },
     {
       "id": "brilho",
@@ -756,6 +762,62 @@
         "passo": 0.02
       },
       "padrao": 1
+    },
+    {
+      "id": "gi_surface_cache",
+      "rotulo": "GI Ray Tracing",
+      "grupo": "exclusivo",
+      "tipo": "liga",
+      "tem": {
+        "bevy": false,
+        "godot": false,
+        "unity": true,
+        "unreal": false,
+        "babylon": false
+      },
+      "nota": "Unity 6.7 URP: SurfaceCacheGIRendererFeature (UnifiedRayTracing hardware/compute, multi-bounce). Desligado nos presets; livre no Personalizado."
+    },
+    {
+      "id": "ssr_alta_qualidade",
+      "rotulo": "SSR Temporal / Alta",
+      "grupo": "exclusivo",
+      "tipo": "liga",
+      "tem": {
+        "bevy": false,
+        "godot": false,
+        "unity": true,
+        "unreal": false,
+        "babylon": false
+      },
+      "nota": "Unity 6.7 URP: ativa filtro temporal e mais passos de ray-march no SSR. Desligado nos presets; livre no Personalizado."
+    },
+    {
+      "id": "lens_flare",
+      "rotulo": "Lens Flare (Tela)",
+      "grupo": "exclusivo",
+      "tipo": "liga",
+      "tem": {
+        "bevy": false,
+        "godot": false,
+        "unity": true,
+        "unreal": false,
+        "babylon": false
+      },
+      "nota": "Unity 6.7 URP: ScreenSpaceLensFlare nativo. Desligado nos presets; livre no Personalizado."
+    },
+    {
+      "id": "film_grain",
+      "rotulo": "Granulação (Film Grain)",
+      "grupo": "exclusivo",
+      "tipo": "liga",
+      "tem": {
+        "bevy": false,
+        "godot": false,
+        "unity": true,
+        "unreal": false,
+        "babylon": false
+      },
+      "nota": "Unity 6.7 URP: FilmGrain nativo. Desligado nos presets; livre no Personalizado."
     }
   ],
   "presets": {
@@ -801,7 +863,11 @@
         "sdfgi": false,
         "ssil": false,
         "escalonador": "nativo",
-        "brilho": "padrao"
+        "brilho": "padrao",
+        "gi_surface_cache": false,
+        "ssr_alta_qualidade": false,
+        "lens_flare": false,
+        "film_grain": false
       }
     },
     "media": {
@@ -846,7 +912,11 @@
         "sdfgi": false,
         "ssil": false,
         "escalonador": "nativo",
-        "brilho": "padrao"
+        "brilho": "padrao",
+        "gi_surface_cache": false,
+        "ssr_alta_qualidade": false,
+        "lens_flare": false,
+        "film_grain": false
       }
     },
     "alta": {
@@ -891,7 +961,11 @@
         "sdfgi": false,
         "ssil": false,
         "escalonador": "nativo",
-        "brilho": "padrao"
+        "brilho": "padrao",
+        "gi_surface_cache": false,
+        "ssr_alta_qualidade": false,
+        "lens_flare": false,
+        "film_grain": false
       },
       "excecoes": {
         "luz_area": "o Unity URP não tem luz de área em tempo real: roda a Alta sem ela e a rodada grava luz_area em indisponiveis (decisão do mantenedor, 14/12/2026)"
@@ -906,7 +980,7 @@
       "mobile": "msaa",
       "gl_compatibility": "msaa"
     },
-    "unity": "a_confirmar",
+    "unity": "taa",
     "unreal": "a_confirmar",
     "babylon": {
       "webgpu": "taa",
@@ -988,6 +1062,26 @@
           "bloom_forca": 0.08,
           "holofotes_forca": "cena",
           "area_forca": 0.22,
+          "neon_forca": "cena"
+        },
+        "ajuste": {}
+      }
+    },
+    "unity": {
+      "escuro": {
+        "base": {
+          "ibl_forca": 1,
+          "bloom_forca": 0.35,
+          "holofotes_forca": "cena",
+          "neon_forca": "cena"
+        },
+        "ajuste": {}
+      },
+      "claro": {
+        "base": {
+          "ibl_forca": 1.05,
+          "bloom_forca": 0.22,
+          "holofotes_forca": "cena",
           "neon_forca": "cena"
         },
         "ajuste": {}
