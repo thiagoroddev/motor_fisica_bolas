@@ -47,7 +47,7 @@ Checklist operacional consolidado a partir do Bevy (referência em `src/sorteio/
    - `fov = 45°`, `alvo.y = 0,84 m`, `pitch = 0,04`, `distância = 2,40 m`.
    - Objetivo visual: enquadrar **da base da mesa (TV frontal inteira visível) até a borda superior do globo acrílico**, sem desperdício de chão e sem mostrar os tubos superiores.
    - Na `geral_movel`, manter `fov = 45°` mesmo com `7` globos (panorâmica próxima ao longo da fileira).
-4. **Câmera livre e limites do estúdio (idênticos a `src/sorteio/mod.rs:2694–2712`):**
+4. **Câmera livre e limites do estúdio (idênticos a `orbitar_camera`, em `src/sorteio/mod.rs`: raio de 5,65 m com estúdio, altura de 0,08 a 3,65 m, zoom de 0,40 a 5,65 m):**
    - `A`/`D`, setas, botão direito (órbita), botão do meio (pan) e roda do mouse (zoom) bloqueados quando o cursor está sobre o painel `[G]` e travados durante `Medir`.
    - **FOV vertical:** **`45°`** para `1..4` globos (`51°`/`55°`/`58°` para `5/6/7` globos) — não estreitar `1` globo para `40°`, preservando a visão ampla do estúdio (truss, luminárias, arcos e piso).
    - **Trava dentro do estúdio (`Estúdio: ON`):** `distância ∈ [0,40, 5,65] m`, raio horizontal `sqrt(x² + z²) <= 5,65 m` (dentro da parede de `6,10 m`) e altura `y ∈ [0,08, 3,65] m` — nunca permitir que o zoom ou pan atravesse a parede ou o teto. Com `Estúdio: OFF`, liberar o zoom até `12 m` mantendo `y >= 0,08 m`.

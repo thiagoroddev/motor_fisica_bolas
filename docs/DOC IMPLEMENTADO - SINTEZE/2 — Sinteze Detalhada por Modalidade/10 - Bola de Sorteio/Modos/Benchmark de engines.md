@@ -10,7 +10,8 @@ cargo run --release -- --benchmark-engines --sem-vsync
 cargo run --release -- --benchmark-engines --sem-vsync --globos 7 --preset minima
 ```
 
-Sem `--preset`, o modo abre na Alta (o `preset_inicial.desktop` do contrato). O som começa desligado.
+Sem `--preset`, o modo abre na Alta (o `preset_inicial.desktop` do contrato). O som começa ligado, como nos
+outros modos e nas outras engines; `--sem-audio` abre mudo, e `M` liga e desliga a música.
 `--sem-vsync` desliga o VSync, como nas outras engines medidas sem trava de FPS; sem ele, o FPS fica preso à
 taxa do monitor. O VSync entra no registro da rodada (`configuracao.vsync`), então compare rodadas com o mesmo valor.
 
