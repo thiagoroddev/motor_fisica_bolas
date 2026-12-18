@@ -680,7 +680,7 @@
     "esteira_barra": [],
     "uma_tarefa_por_ramo": false,
     "apaga_ramo_no_merge": false,
-    "worktree_por_tarefa": false,
+    "worktree_por_tarefa": true,
     "fechar_inclui_push": false
   },
   "configuracoes_de_plataforma": {
