@@ -50,6 +50,29 @@ for (const [origem, nome] of [
   writeFileSync(join(modComum, nome), txt);
 }
 
+// 0. O fisica_web.wasm vem compilado do E2, e este script não o recompila. Antes de empacotar, confere que os
+// casos de referência dentro dele são os do núcleo atual (contrato/referencia.json): wasm de outro núcleo
+// rodaria outra física e confirmaria o próprio digest (TASK-BG-015, RG-003-A02). Para antes de apagar a saída.
+async function conferirWasm(caminho) {
+  const { casos } = JSON.parse(readFileSync(join(bench, 'contrato/referencia.json'), 'utf8'));
+  const { instance } = await WebAssembly.instantiate(readFileSync(caminho), {});
+  const w = instance.exports;
+  const hex = (d) => BigInt.asUintN(64, d).toString(16).padStart(16, '0');
+  const doWasm = Array.from({ length: w.referencia_quantos() }, (_, i) => ({
+    semente: Number(BigInt.asUintN(64, w.referencia_semente(i))),
+    digest: hex(w.referencia_esperado(i)),
+  }));
+  const igual = doWasm.length === casos.length && casos.every((c, i) => c.semente === doWasm[i].semente && c.digest === doWasm[i].digest);
+  if (!igual) {
+    console.error(`fisica_web.wasm desatualizado: os casos de referência dele não são os do núcleo (benchmark/contrato/referencia.json).
+  wasm:   ${doWasm.map((c) => c.digest).join(' ')}
+  núcleo: ${casos.map((c) => c.digest).join(' ')}
+Recompile e rode de novo: node .mentor-saidas/spikes/e2-plataforma-web/codigo/construir.mjs`);
+    process.exit(1);
+  }
+}
+await conferirWasm(join(e2Web, 'fisica_web.wasm'));
+
 rmSync(saida, { recursive: true, force: true });
 mkdirSync(saida, { recursive: true });
 

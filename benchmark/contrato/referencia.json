@@ -1,0 +1,15 @@
+{
+ "_gerado_por": "cargo run -q -p nucleo_nativo --example referencia_json > benchmark/contrato/referencia.json (não editar à mão)",
+ "casos": [
+  { "indice": 0, "nome": "sem clima", "semente": 1, "digest": "34fd7be2d5a90bd0" },
+  { "indice": 1, "nome": "sem clima", "semente": 2, "digest": "0a9d8f624d56574c" },
+  { "indice": 2, "nome": "sem clima", "semente": 3, "digest": "e7e2cdb9ec02eed6" },
+  { "indice": 3, "nome": "sem clima", "semente": 4, "digest": "9b5dc5c5c062d4b5" },
+  { "indice": 4, "nome": "sem clima", "semente": 5, "digest": "393b5043b8ecfd4f" },
+  { "indice": 5, "nome": "sem clima", "semente": 6, "digest": "6f1cb485af8a60b3" },
+  { "indice": 6, "nome": "sem clima", "semente": 7, "digest": "7284b6199e31ee6a" },
+  { "indice": 7, "nome": "sem clima", "semente": 8, "digest": "af215870409b13eb" },
+  { "indice": 8, "nome": "La Paz", "semente": 9, "digest": "e5a118d2ee2d51d5" },
+  { "indice": 9, "nome": "Manaus", "semente": 10, "digest": "89991b8b6dcff6c6" }
+ ]
+}

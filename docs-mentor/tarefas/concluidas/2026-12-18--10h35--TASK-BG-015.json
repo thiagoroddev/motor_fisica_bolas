@@ -1,0 +1,302 @@
+{
+  "id": "TASK-BG-015",
+  "revisao_incremental_requerida": false,
+  "tipo": "BG",
+  "titulo": "digest_ok do benchmark confere a build de cada engine contra os casos do núcleo atual",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": "compacto",
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "M"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "RG-003-A02",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "18/12/26 10:21",
+  "iniciada_em": "18/12/26 10:21",
+  "commit_base": "5e91d88107274e94bf5bea06d8693283fa584b5c",
+  "concluida_em": "18/12/26 10:35",
+  "plano": {
+    "muda": [
+      "benchmark/contrato/referencia.json - [NEW, gerado] os 10 casos de referência do núcleo (índice, nome, semente, digest em hex), lidos pelo registro.mjs e pelo preparar.mjs do Babylon",
+      "benchmark/nucleo_nativo/examples/referencia_json.rs - [NEW] gera o referencia.json a partir de referencia::CASOS (cargo run -p nucleo_nativo --example referencia_json)",
+      "benchmark/nucleo_nativo/src/lib.rs - teste novo: o referencia.json (include_str!) é igual ao que o gerador produz de CASOS; falha com o comando de regenerar quando o núcleo muda",
+      "benchmark/registro.mjs - validar recusa rodada cujo globo k tem semente ou digest_esperado diferente do caso k do referencia.json (build da engine desatualizada); resumo calcula digest_ok contra o caso do núcleo, não contra o que a engine declarou",
+      "benchmark/registro.test.mjs - testes novos: rodada com digest_esperado ou semente fora do caso é recusada com mensagem que nomeia o globo; as rodadas gravadas continuam válidas",
+      "benchmark/engines/babylon/preparar.mjs - depois de copiar o fisica_web.wasm, instancia o módulo no Node e compara referencia_quantos/referencia_esperado com o referencia.json; diferente, para com o comando de recompilar (node .mentor-saidas/spikes/e2-plataforma-web/codigo/construir.mjs)"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Rodada cujo digest_esperado de algum globo difere do caso do núcleo atual é recusada pelo validar (servidor 422 e registro.mjs gravar com código 1), com mensagem que nomeia o globo e manda recompilar a engine",
+        "teste": "benchmark/registro.test.mjs > recusa rodada de build desatualizada",
+        "evidencia": {
+          "comando": "node --test benchmark/registro.test.mjs",
+          "codigo_saida": 0,
+          "saida": "✔ validar (rodadas existentes e rodada de 10 globos) (200.83453ms)\n✔ rodada com versao_contrato e sem ela (v2) passam; versão 1 não existe (3.423523ms)\n✔ todo preset fixa todas as configurações do contrato v3 (0.412533ms)\n... [14 linhas omitidas] ...\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 920.296155",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-015-criterio-0-1797600768130.log",
+          "executado_em": "18/12/26 10:32"
+        }
+      },
+      {
+        "texto": "Rodada cujo globo k não usa a semente do caso k é recusada",
+        "teste": "benchmark/registro.test.mjs > recusa rodada de build desatualizada",
+        "evidencia": {
+          "comando": "node --test benchmark/registro.test.mjs",
+          "codigo_saida": 0,
+          "saida": "✔ validar (rodadas existentes e rodada de 10 globos) (225.950359ms)\n✔ rodada com versao_contrato e sem ela (v2) passam; versão 1 não existe (2.065532ms)\n✔ todo preset fixa todas as configurações do contrato v3 (0.355477ms)\n... [14 linhas omitidas] ...\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 950.050022",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-015-criterio-1-1797600769391.log",
+          "executado_em": "18/12/26 10:32"
+        }
+      },
+      {
+        "texto": "As 65 rodadas gravadas continuam válidas e o índice regenerado não muda",
+        "teste": "benchmark/registro.test.mjs > validar (rodadas existentes e rodada de 10 globos)",
+        "evidencia": {
+          "comando": "node --test benchmark/registro.test.mjs",
+          "codigo_saida": 0,
+          "saida": "✔ validar (rodadas existentes e rodada de 10 globos) (216.97892ms)\n✔ rodada com versao_contrato e sem ela (v2) passam; versão 1 não existe (2.157326ms)\n✔ todo preset fixa todas as configurações do contrato v3 (0.370277ms)\n... [14 linhas omitidas] ...\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 917.114917",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-015-criterio-2-1797600770631.log",
+          "executado_em": "18/12/26 10:32"
+        }
+      },
+      {
+        "texto": "O referencia.json acompanha o núcleo: o teste falha se CASOS mudar sem regenerar o arquivo",
+        "teste": "benchmark/nucleo_nativo/src/lib.rs > referencia_json_igual_aos_casos_do_nucleo",
+        "evidencia": {
+          "comando": "cargo test -q -p nucleo_nativo referencia_json",
+          "codigo_saida": 0,
+          "saida": "running 1 test\n.\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-015-criterio-3-1797600771618.log",
+          "executado_em": "18/12/26 10:32"
+        }
+      },
+      {
+        "texto": "preparar.mjs do Babylon para com mensagem quando o fisica_web.wasm traz digests diferentes do referencia.json, e segue quando são iguais",
+        "teste": "nao se aplica: script de empacotamento; conferido por execução com o wasm atual e com um referencia.json alterado numa cópia (Desfecho)"
+      },
+      {
+        "texto": "Gates tipos, lint e testes verdes; suíte JS do benchmark verde",
+        "teste": "gates tipos, lint e testes; node --test benchmark/",
+        "evidencia": {
+          "comando": "node --test benchmark/",
+          "codigo_saida": 0,
+          "saida": "✔ decodificarPng e codificarPngRgba preservam dimensões e pixels (1.873067ms)\n✔ compara_regioes_e_detecta_diferenca_de_brilho (2.196703ms)\n✔ sugere_fator_ou_mantem_padrao_conforme_tolerancia (1.183704ms)\n... [19 linhas omitidas] ...\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 4524.128026",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-015-criterio-5-1797600776469.log",
+          "executado_em": "18/12/26 10:32"
+        }
+      }
+    ],
+    "pedido_original": "corrija o A02 do digest_ok",
+    "solucao_sugerida": "Da RG-003-A02: o registro.mjs validar digest_esperado contra os casos do núcleo (ex.: referencia.json gerado do referencia.rs e conferido por teste), recusando ou marcando a rodada; e o preparar.mjs do Babylon recompilar o wasm, ou recusar wasm mais antigo que o núcleo",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Fonte única versionada e gerada (golden file): referencia.json gerado de CASOS, com teste que falha quando os dois divergem; os consumidores JS leem o arquivo",
+        "pegaria_o_caso": "Sim: o registro passa a comparar com o núcleo atual, e o teste do Cargo impede o arquivo de envelhecer em silêncio",
+        "custo": "Um arquivo gerado, um exemplo de ~20 linhas e um teste"
+      },
+      {
+        "pratica": "O registro.mjs ler os casos direto do referencia.rs por expressão regular",
+        "pegaria_o_caso": "Sim hoje, sem arquivo novo, mas quebra com qualquer mudança de formatação do Rust (os dois casos com clima já têm outro formato) e erra em silêncio",
+        "custo": "Pequeno, frágil"
+      },
+      {
+        "pratica": "O registro.mjs compilar e rodar o núcleo (cargo/wasm) a cada validação",
+        "pegaria_o_caso": "Sim, sem arquivo gerado, mas a validação de uma rodada passa a exigir toolchain Rust e dezenas de segundos; o celular grava pelo servidor e esperaria a compilação",
+        "custo": "Alto para cada gravação"
+      }
+    ],
+    "problema_canonico": "Fonte única da verdade com artefato gerado e conferido (golden file / single source of truth); verificação de proveniência de build",
+    "discordancia": {
+      "o_que_faria_diferente": "Recusar em vez de marcar: rodada de build desatualizada não mede a mesma física, então não deve entrar no índice; ela fica em servidor/saida/recusadas/ com o erro, como as outras recusas. No Babylon, conferir e parar em vez de recompilar sempre: o preparar.mjs hoje não compila nada, e recompilar o wasm do E2 a cada empacotamento gastaria ~1 min de cargo sem necessidade",
+      "o_que_preocupa": "A garantia vale para quem passa pelo registro (servidor e registro.mjs gravar). Uma engine com build antiga continua rodando e mostrando digest ok na própria tela; só a gravação é recusada. Também: digest igual garante a mesma física só porque o teste de referência do núcleo obriga a atualizar CASOS quando a física muda",
+      "o_que_existe_pronto_80_porcento": "Nada pronto que se aplique: é a regra de golden file do próprio projeto (como o gate determinismo); nenhuma dependência nova"
+    },
+    "impacto": "Laboratório do benchmark: registro e validação das rodadas (servidor e linha de comando), empacotamento do Babylon e um teste no nucleo_nativo. O núcleo (crates/nucleo_bolas), o app e as engines não mudam",
+    "riscos": [
+      "Rodada antiga ser recusada: conferido, as 65 rodadas gravadas usam semente k+1 e o digest_esperado do caso k",
+      "Esquecer de regenerar o referencia.json quando o núcleo mudar: o teste do nucleo_nativo falha no gate testes com o comando",
+      "Carga com mais globos que casos (o esquema aceita até 10 e há 10 casos): coberto; acima disso, recusa com mensagem"
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram que o digest_ok deixe de comparar cada engine com ela mesma; proponho um arquivo gerado com os casos do núcleo, um teste que o prende ao CASOS, a checagem no validar e no resumo, e a conferência do wasm no preparar do Babylon. O arquivo, o gerador e o teste são novos e são do tamanho do pedido porque sem uma fonte do núcleo que o JS leia não há contra o que conferir, e sem o teste essa fonte envelheceria do mesmo jeito que o wasm",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": null,
+      "roteiro": null,
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null,
+    "decisoes_aplicaveis": [
+      {
+        "id": "DIR-ADR-008-01",
+        "como": "Cumprida: o núcleo não muda; o gerador e o teste ficam no nucleo_nativo (laboratório) e só leem CASOS"
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        "referencia::CASOS (fonte dos digests, já preso pelo teste digests_dos_sorteios_de_referencia e pelo gate determinismo)",
+        "validar() do registro.mjs e o caminho de recusa do servidor (422 e saida/recusadas/)",
+        "exports referencia_quantos/referencia_semente/referencia_esperado do fisica_web.wasm, os mesmos que o fisica.worker.js usa",
+        "padrão node:test de benchmark/registro.test.mjs"
+      ],
+      "novos": [
+        "benchmark/contrato/referencia.json (gerado)",
+        "example referencia_json do nucleo_nativo"
+      ]
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "planejamento individual obrigatório",
+          "origem": ".mentor/skills"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "test-design",
+          "motivo": "testes discriminatórios: a rodada adulterada é recusada hoje só depois da mudança",
+          "origem": ".mentor/skills"
+        },
+        {
+          "nome": "paridade-benchmark-engines",
+          "motivo": "registro v1 e digest de cada engine do E11",
+          "origem": "docs-mentor/skills"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "P",
+        "complexidade": "Baixa",
+        "dimensao_dominante": "validacao_discriminatoria",
+        "perfil_modelo": "economico",
+        "effort": "baixo",
+        "justificativa": "causa demonstrada na RG-003; a decisão é recusar vs marcar e conferir vs recompilar"
+      },
+      "execucao": {
+        "tamanho": "M",
+        "complexidade": "Baixa",
+        "dimensao_dominante": "validacao_discriminatoria",
+        "perfil_modelo": "economico",
+        "effort": "medio",
+        "justificativa": "cinco arquivos mantidos à mão em JS e Rust, mais um gerado; o cuidado é não recusar rodada antiga e o teste do JSON falhar com o comando de regenerar"
+      }
+    }
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check --workspace && cargo check -p nucleo_bolas --target wasm32-unknown-unknown",
+      "codigo_saida": 0,
+      "saida": "Checking nucleo_nativo v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/benchmark/nucleo_nativo)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 2.19s\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.16s",
+      "executado_em": "18/12/26 10:30",
+      "commit_execucao": "5e91d88107274e94bf5bea06d8693283fa584b5c",
+      "arvore_hash": "fee383803063e4ae1ddb32318f7f52ea33672f40",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-015-tipos-1797600659996.log",
+      "chave_cache": "7264388394cc8a30bf8a7accb8dbe892e02d87c5622ec83e84dd89e74486e816",
+      "digest_insumos": "fee383803063e4ae1ddb32318f7f52ea33672f40",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy --workspace -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking nucleo_nativo v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/benchmark/nucleo_nativo)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.50s",
+      "executado_em": "18/12/26 10:31",
+      "commit_execucao": "5e91d88107274e94bf5bea06d8693283fa584b5c",
+      "arvore_hash": "fee383803063e4ae1ddb32318f7f52ea33672f40",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-015-lint-1797600662106.log",
+      "chave_cache": "d3070128f930b8f6b4c1166737c3531711524fb04dd66daed682e5527ce4f287",
+      "digest_insumos": "fee383803063e4ae1ddb32318f7f52ea33672f40",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test --workspace",
+      "codigo_saida": 0,
+      "saida": "running 117 tests\ntest ambiente::tests::fatores_cor_e_atrito_respeitam_limites_seguros ... ok\ntest ambiente::tests::modo_isa_preserva_padrao_exato_do_motor ... ok\n... [318 linhas omitidas] ...\n     Running unittests src/lib.rs (target/debug/deps/nucleo_bolas-8de034932783a422)\n     Running unittests src/lib.rs (target/debug/deps/nucleo_nativo-9653563dc5af7d5a)\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-1eb611a2da93fa47)",
+      "executado_em": "18/12/26 10:32",
+      "commit_execucao": "5e91d88107274e94bf5bea06d8693283fa584b5c",
+      "arvore_hash": "fee383803063e4ae1ddb32318f7f52ea33672f40",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-015-testes-1797600752783.log",
+      "chave_cache": "35436c641e69661f21b8151395c73a47125f570358c1823ba8bc0ffa4c5eae28",
+      "digest_insumos": "fee383803063e4ae1ddb32318f7f52ea33672f40",
+      "vermelho_dispensado": null
+    }
+  },
+  "achados": [],
+  "validacao": "nao_requer",
+  "validado_em": null,
+  "validacao_motivo": "Perfil enxuto: validação manual aconselhada, sem bloqueio para esta mudança.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-18--10h35--TASK-BG-015--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "18/12/26 10:33",
+    "commit_base": "5e91d88107274e94bf5bea06d8693283fa584b5c",
+    "digest_do_codigo": "d84c1e069986e6e2886fb3c880c21b093146c765b25d7b06afaec728347edabd",
+    "duracao_ms": 55,
+    "linhas_adicionadas": 153,
+    "arquivos": [
+      "benchmark/contrato/referencia.json",
+      "benchmark/engines/babylon/preparar.mjs",
+      "benchmark/nucleo_nativo/examples/referencia_json.rs",
+      "benchmark/nucleo_nativo/src/lib.rs",
+      "benchmark/registro.mjs",
+      "benchmark/registro.test.mjs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:test-design",
+      "habilidade:paridade-benchmark-engines"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Diff inteiro de benchmark/registro.mjs (CASOS, foraDaReferencia, digest_ok do resumo), benchmark/registro.test.mjs (dois testes novos), benchmark/engines/babylon/preparar.mjs (conferirWasm), benchmark/nucleo_nativo/src/lib.rs (referencia_json, REGENERAR_REFERENCIA, teste) e examples/referencia_json.rs, com test-design e paridade-benchmark-engines. Reuso: CASOS do núcleo, exports do fisica_web.wasm já usados pelo worker, caminho de recusa do servidor. Bordas: digest_esperado null, mais globos que casos, semente e digest errados juntos (um erro só), arquivo fora do validar no índice. Testes discriminatórios vistos vermelhos antes. Sem dado pessoal nem log novo. Lint JS não declarado no projeto.",
+    "achados": [
+      {
+        "nivel": "observacao",
+        "arquivo": "benchmark/registro.mjs",
+        "linha": 70,
+        "problema": "Rodadas medidas com --semente ou --reproduzir nas engines (globo 1 fora do caso 0) passam a ser recusadas na gravação; antes entravam com digest_ok false. É a regra aprovada, mas muda o que o operador vê.",
+        "sugestao": "Registrado nos Aprendizados da tarefa; se o mantenedor quiser guardar essas medidas, seria um campo próprio no esquema, não um afrouxamento da regra.",
+        "destino": "descartar",
+        "motivo": "comportamento decidido no plano aprovado (critério 2); registrado para o mantenedor"
+      }
+    ]
+  }
+}
