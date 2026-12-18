@@ -26,7 +26,7 @@
 ## 2. Auditoria por engine (verificada na versão instalada no disco)
 
 ### 2.1 Bevy `0.18` (Referência · Rust / `wgpu`)
-- **Fonte verificada:** `src/sorteio/graficos_ui.rs`, `src/sorteio/cenario.rs`, `Cargo.toml`.
+- **Fonte verificada:** `src/sorteio/graficos_ui.rs`, `src/sorteio/mod.rs`, `Cargo.toml`.
 - **Presets comuns (`Mínima`/`Média`/`Alta`):** 100% implementados (`estudio`, `vsync`, `tema`, `tvs_mesa`, `camera_mesa`, `luz_area` via `RectLight`, `sombras`, `filtro_sombras`, `neon`, `ibl`, `rugosidade_piso`, `ssr`, `ssao`, `aa` com `TAA` na Alta, `tonemapping` ACES, `deband`, `escala`).
 - **Disponíveis no `Personalizado` (além dos presets):** `feixes_volumetricos` (`VolumetricFog` + `VolumetricLight`), `sombras_contato`, `nitidez_cas` (`ContrastAdaptiveSharpening`), `bloom` (`Bloom`), `dof` (`DepthOfField`), `motion_blur` (`MotionBlur`), `vinheta`, `aberracao` (`ChromaticAberration`), `tonemapping` extras (`TonyMcMapface`, `BlenderFilmic`, `AgX`, `Reinhard`), `aa` extras (`SMAA`, `MSAA 4×`, `FXAA`).
 - **Ausentes nativamente (proibido simular):** `sdfgi`, `ssil`, `gi_surface_cache`, `ssr_alta_qualidade`, `lens_flare`, `film_grain`, `escalonador`, `brilho`.

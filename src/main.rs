@@ -392,6 +392,9 @@ fn main() {
         println!("  --benchmark-engines [--globos N] [--preset minima|media|alta]");
         println!("      Benchmark de engines (E11): o globo k roda o sorteio de referencia k; Espaco mede 70 s");
         println!("      com o roteiro de cameras e grava em benchmark/resultados/bevy/desktop/ (rode com --release).");
+        println!("  --sem-vsync");
+        println!("      Com --sorteio ou --benchmark-engines: desliga o VSync (FPS sem trava). Para comparar engines,");
+        println!("      meca com ele; o VSync entra no registro da rodada (configuracao.vsync).");
         println!("  --campo, --futsal, --basquete, --ping-pong, --golfe, --tenis, --volei, --beisebol, --superball, --bola-sorteio");
         println!("      Inicia o simulador 3D diretamente com a bola especificada.");
         println!("  --carrinho");

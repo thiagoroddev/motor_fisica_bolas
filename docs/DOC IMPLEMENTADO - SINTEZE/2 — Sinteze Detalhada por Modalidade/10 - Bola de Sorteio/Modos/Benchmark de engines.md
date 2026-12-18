@@ -6,11 +6,13 @@
 ## Como rodar
 
 ```bash
-cargo run --release -- --benchmark-engines
-cargo run --release -- --benchmark-engines --globos 7 --preset minima
+cargo run --release -- --benchmark-engines --sem-vsync
+cargo run --release -- --benchmark-engines --sem-vsync --globos 7 --preset minima
 ```
 
 Sem `--preset`, o modo abre na Alta (o `preset_inicial.desktop` do contrato). O som começa desligado.
+`--sem-vsync` desliga o VSync, como nas outras engines medidas sem trava de FPS; sem ele, o FPS fica preso à
+taxa do monitor. O VSync entra no registro da rodada (`configuracao.vsync`), então compare rodadas com o mesmo valor.
 
 ## O que é
 

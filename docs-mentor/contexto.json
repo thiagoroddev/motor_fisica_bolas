@@ -169,7 +169,7 @@
           "ressalva",
           "reprovada"
         ],
-        "nota": "8/8 testes unitários aprovados; benchmarks FIFA Campo (94.3%), Futsal (91.6%) e Basquete (91.2%) aprovados"
+        "nota": "Suíte inteira pelo gate testes (contexto.json → gates.testes), sem número fixo aqui; benchmarks FIFA Campo (94.3%), Futsal (91.6%) e Basquete (91.2%) aprovados"
       },
       "desempenho": {
         "pergunta": "Quanto tempo o usuario tolera esperar?",
@@ -195,7 +195,7 @@
           "ressalva",
           "reprovada"
         ],
-        "nota": "Compila e executa nativamente no Linux x86_64"
+        "nota": "Compila e executa nativamente no Linux x86_64; o núcleo também compila para wasm32 com o mesmo resultado (gates tipos e determinismo)"
       },
       "usabilidade": {
         "pergunta": "Alguem sem treinamento consegue usar?",
