@@ -1,0 +1,259 @@
+{
+  "id": "TASK-BG-019",
+  "revisao_incremental_requerida": false,
+  "tipo": "BG",
+  "titulo": "O --help lista todas as flags que o app aceita, de um catálogo único conferido por teste",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": "compacto",
+  "valor": "desejavel",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "P"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "18/12/26 11:51",
+  "iniciada_em": "18/12/26 11:58",
+  "commit_base": "d250fe3006c72efc16f9ff705671d4d55058d1e8",
+  "concluida_em": "18/12/26 12:55",
+  "plano": {
+    "muda": [
+      "[NEW] src/ajuda.rs - catálogo único das flags (CATALOGO_FLAGS: grupos por modo; cada flag com nomes e apelidos, argumentos e descrição) e imprimir_ajuda(), que gera o texto do --help; testes que varrem o código",
+      "[MODIFY] src/main.rs - o bloco do --help chama ajuda::imprimir_ajuda() no lugar dos println! à mão; o bloco de atalhos da sala continua",
+      "[MODIFY] docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Modos/Globo de sorteio.md - uma linha: as flags do modo estão no --help (fonte: src/ajuda.rs), como a ficha já faz com os atalhos"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Toda flag lida em src/main.rs e src/sorteio/*.rs (literal \"--nome\") está no catálogo, por nome ou apelido; o teste falha nomeando a flag que faltar. Exceção explícita e comentada: \"--version\", argumento passado ao node, não ao app",
+        "teste": "src/ajuda.rs > catalogo_cobre_todas_as_flags_lidas",
+        "evidencia": {
+          "comando": "cargo test -q --bin sala_bolas ajuda::testes::catalogo_cobre_todas_as_flags_lidas",
+          "codigo_saida": 0,
+          "saida": "running 1 test\n.\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 186 filtered out; finished in 0.00s",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-019-criterio-0-1797606223908.log",
+          "executado_em": "18/12/26 12:03"
+        }
+      },
+      {
+        "texto": "Nenhuma flag do catálogo deixa de existir no código, e nenhum nome se repete entre entradas",
+        "teste": "src/ajuda.rs > catalogo_sem_flag_fantasma_nem_repetida",
+        "evidencia": {
+          "comando": "cargo test -q --bin sala_bolas ajuda::testes::catalogo_sem_flag_fantasma_nem_repetida",
+          "codigo_saida": 0,
+          "saida": "running 1 test\n.\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 186 filtered out; finished in 0.00s",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-019-criterio-1-1797606224467.log",
+          "executado_em": "18/12/26 12:03"
+        }
+      },
+      {
+        "texto": "cargo run -- --help mostra as flags agrupadas por modo, com argumentos (--globos 1..7, --arranjo linha|anel|arco, --reproduzir [arquivo], --foco <preset> [distancia]...), incluindo as do --sorteio que hoje faltam",
+        "teste": "nao se aplica: leitura da saída do --help (Desfecho)"
+      },
+      {
+        "texto": "Gates tipos, lint e testes verdes",
+        "teste": "gates tipos, lint e testes"
+      }
+    ],
+    "impacto": "Só a saída do --help e um módulo novo de dados; o parse das flags e o comportamento dos modos não mudam",
+    "riscos": [
+      "Descrição errada no catálogo: cada entrada é conferida contra o ponto do código que lê a flag durante a execução",
+      "Falso positivo na varredura (literal \"--\" que não é flag do app): exceção explícita e comentada no teste"
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram documentar as flags que faltam; proponho um catálogo de dados com dois testes, do tamanho do catálogo de atalhos que já existe, porque a lista à mão já divergiu uma vez e só um teste impede a próxima. Não troca o parser nem cria dependência",
+    "pedido_original": "Sim, corrija (D01 da revisão de documentação de 18/12: o README diz que a lista oficial de flags é a do --help, e o --help omite cerca de 25 flags que o app aceita)",
+    "solucao_sugerida": "Da revisão: completar o --help, de preferência gerado de uma tabela única conferida por teste, como o catálogo de atalhos",
+    "alternativas_profissionais": [
+      {
+        "pratica": "clap (derive), o parser de CLI consolidado do Rust: gera o --help das próprias definições",
+        "pegaria_o_caso": "Sim, e por construção",
+        "custo": "Reescreve o parse feito à mão em main.rs, sorteio/mod.rs e multi_globo.rs (valor opcional em --reproduzir, dois posicionais em --foco, apelidos das bolas, flags lidas em três lugares); dependência nova; risco de mudar comportamento de linha de comando que os roteiros do benchmark usam. Grande demais para um defeito de documentação"
+      },
+      {
+        "pratica": "Acrescentar println! à mão no --help",
+        "pegaria_o_caso": "Hoje sim",
+        "custo": "Mínimo, mas é exatamente como a lista divergiu: nada avisa a próxima flag esquecida"
+      },
+      {
+        "pratica": "Catálogo único + teste que varre o código (o padrão do catálogo de atalhos, TASK-RF-047)",
+        "pegaria_o_caso": "Sim: o teste falha quando entra flag sem documentação",
+        "custo": "Um módulo de dados e dois testes; o parse continua como está"
+      }
+    ],
+    "problema_canonico": "Documentação gerada de fonte única (single source of truth) para a ajuda da CLI; deriva entre parser e --help",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar: a terceira alternativa é a recomendada",
+      "o_que_preocupa": "A varredura é textual: uma flag lida de outro jeito (montada em tempo de execução) escaparia. Hoje todas são literais \"--nome\"",
+      "o_que_existe_pronto_80_porcento": "clap faria o --help sozinho, mas exige reescrever o parse; o catálogo de atalhos (src/sorteio/atalhos.rs) já é o padrão interno"
+    },
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": null,
+      "roteiro": "cargo run -- --help e leitura",
+      "artefato": null,
+      "casos": null
+    },
+    "decisoes_aplicaveis": [
+      {
+        "id": "DIR-ADR-009-01",
+        "como": "O README continua visão geral e já aponta o --help como lista oficial; não ganha a lista"
+      },
+      {
+        "id": "DIR-ADR-009-04",
+        "como": "A ficha aponta para o --help e para src/ajuda.rs em vez de copiar a lista"
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        "Padrão do catálogo de atalhos com teste de varredura (src/sorteio/atalhos.rs, catalogo_cobre_todas_as_teclas_tratadas)"
+      ],
+      "novos": [
+        "src/ajuda.rs"
+      ]
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "planejamento individual obrigatório",
+          "origem": ".mentor/skills"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "test-design",
+          "motivo": "teste vermelho primeiro: a varredura falha listando as flags que hoje faltam",
+          "origem": ".mentor/skills"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "M",
+        "complexidade": "Baixa",
+        "dimensao_dominante": "decisao_de_produto",
+        "perfil_modelo": "economico",
+        "effort": "baixo",
+        "justificativa": "escolha entre clap, à mão e catálogo; há padrão interno"
+      },
+      "execucao": {
+        "tamanho": "P",
+        "complexidade": "Baixa",
+        "dimensao_dominante": "validacao_discriminatoria",
+        "perfil_modelo": "economico",
+        "effort": "medio",
+        "justificativa": "o trabalho é descrever ~45 entradas certas, conferindo cada uma no código"
+      }
+    }
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check --workspace && cargo check -p nucleo_bolas --target wasm32-unknown-unknown",
+      "codigo_saida": 0,
+      "saida": "Checking nucleo_nativo v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/benchmark/nucleo_nativo)\n    Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 1.93s\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.18s",
+      "executado_em": "18/12/26 12:01",
+      "commit_execucao": "d250fe3006c72efc16f9ff705671d4d55058d1e8",
+      "arvore_hash": "7df15806269023cf71b7965f5adea2cdce8a27c8",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-019-tipos-1797606098582.log",
+      "chave_cache": "59626a3befe4ab16b5703e0953fdf561b3d7f988b3122eca6e0eb813ea5a0a9a",
+      "digest_insumos": "7df15806269023cf71b7965f5adea2cdce8a27c8",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy --workspace -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 2.07s",
+      "executado_em": "18/12/26 12:01",
+      "commit_execucao": "d250fe3006c72efc16f9ff705671d4d55058d1e8",
+      "arvore_hash": "7df15806269023cf71b7965f5adea2cdce8a27c8",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-019-lint-1797606102287.log",
+      "chave_cache": "5edff61054961ad937630dcf5ee4a166a9dc9a89078f6155624d29d629b82765",
+      "digest_insumos": "7df15806269023cf71b7965f5adea2cdce8a27c8",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test --workspace",
+      "codigo_saida": 0,
+      "saida": "running 117 tests\ntest ambiente::tests::gravidade_e_ar_umido_conferem_com_referencias_geodesicas ... ok\ntest ambiente::tests::fatores_cor_e_atrito_respeitam_limites_seguros ... ok\n... [324 linhas omitidas] ...\n     Running unittests src/lib.rs (target/debug/deps/nucleo_bolas-8de034932783a422)\n     Running unittests src/lib.rs (target/debug/deps/nucleo_nativo-9653563dc5af7d5a)\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-1eb611a2da93fa47)",
+      "executado_em": "18/12/26 12:03",
+      "commit_execucao": "d250fe3006c72efc16f9ff705671d4d55058d1e8",
+      "arvore_hash": "7df15806269023cf71b7965f5adea2cdce8a27c8",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-019-testes-1797606202796.log",
+      "chave_cache": "ae5dc0016ed56777792064cecb3c0c4622957a0a19cafd79e18908345ffd9c2d",
+      "digest_insumos": "7df15806269023cf71b7965f5adea2cdce8a27c8",
+      "vermelho_dispensado": null
+    }
+  },
+  "achados": [],
+  "validacao": "nao_requer",
+  "validado_em": null,
+  "validacao_motivo": "Perfil enxuto: validação manual aconselhada, sem bloqueio para esta mudança.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-18--12h55--TASK-BG-019--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "18/12/26 12:04",
+    "commit_base": "d250fe3006c72efc16f9ff705671d4d55058d1e8",
+    "digest_do_codigo": "1cc277cadc669230ecb2e49bbbd6f89bce84e82ba04fbab8e06789fc516cb734",
+    "duracao_ms": 47,
+    "linhas_adicionadas": 204,
+    "arquivos": [
+      "src/ajuda.rs",
+      "src/main.rs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:bevy-procedural-shaders",
+      "habilidade:test-design",
+      "padrao:bevy"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Diff de src/ajuda.rs (catálogo, texto_da_ajuda, dois testes de varredura), src/main.rs (bloco do --help e mod ajuda) e da ficha Globo de sorteio.md. Reuso: padrão do catálogo de atalhos (atalhos.rs). Cada descrição conferida no código que lê a flag; quatro corrigidas antes do gate. Bordas da varredura: literal --version do node (exceção comentada), --preset= (não fecha aspas, coberto por --preset), -h (não é literal --). Mutação de flag fantasma falhou como esperado. Sem dado pessoal nem log.",
+    "achados": [
+      {
+        "nivel": "observacao",
+        "arquivo": "src/ajuda.rs",
+        "linha": 1,
+        "problema": "FONTES_COM_FLAGS lista os arquivos à mão: uma flag lida num arquivo novo (por exemplo, um modo que passe a ler args) escapa da varredura até alguém acrescentar o arquivo",
+        "sugestao": "Aceitar: hoje só esses quatro leem flags, e o comentário da constante avisa; varrer src/ inteiro pegaria literais \"--\" de outros contextos",
+        "destino": "descartar",
+        "motivo": "custo maior que o risco; mesmo limite aceito no catálogo de atalhos"
+      }
+    ]
+  }
+}
