@@ -138,6 +138,21 @@ test('valores comuns: toda configuração de valor tem faixa e padrão; forças 
   }
 });
 
+test('recursos exclusivos exigem api_nativa declarada para cada engine marcada como tem=true', () => {
+  for (const c of painel.configuracoes.filter((x) => x.grupo === 'exclusivo')) {
+    assert.ok(c.api_nativa && typeof c.api_nativa === 'object', `${c.id}: exclusivo sem api_nativa`);
+    for (const e of painel.engines) {
+      if (c.tem?.[e] === true) {
+        const api = c.api_nativa[e];
+        assert.equal(typeof api, 'string', `${c.id}: ${e} marcado tem=true sem api_nativa.${e}`);
+        assert.ok(api.trim().length >= 6, `${c.id}: api_nativa.${e} muito curta ("${api}")`);
+      } else {
+        assert.equal(c.api_nativa[e], undefined, `${c.id}: api_nativa.${e} declarada mas tem.${e} != true`);
+      }
+    }
+  }
+});
+
 test('ações: teclas iguais em todas as engines, sem repetir', () => {
   const vistas = new Set();
   for (const a of painel.acoes) {

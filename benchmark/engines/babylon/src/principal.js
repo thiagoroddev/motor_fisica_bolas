@@ -19,6 +19,7 @@ import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator.
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder.js';
 import { HDRCubeTexture } from '@babylonjs/core/Materials/Textures/hdrCubeTexture.js';
+import { RawCubeTexture } from '@babylonjs/core/Materials/Textures/rawCubeTexture.js';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture.js';
 import { RenderTargetTexture } from '@babylonjs/core/Materials/Textures/renderTargetTexture.js';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture.pure.js';
@@ -94,7 +95,12 @@ if (caminho === 'webgpu') {
 }
 engine ??= new Engine(canvas, true, { adaptToDeviceRatio: true, preserveDrawingBuffer: true, stencil: true });
 const nivelDeEscalaBase = engine.getHardwareScalingLevel();
-addEventListener('resize', () => engine.resize());
+addEventListener('resize', () => {
+  engine.resize();
+  if (ctx.volumetriaAtiva && ctx.volumetriaFG?.fg) {
+    ctx.volumetriaFG.fg.buildAsync().catch(() => {});
+  }
+});
 
 const fetchJson = (url) => fetch(url).then((r) => r.json());
 const fetchText = (url) => fetch(url).then((r) => r.text());
@@ -138,6 +144,11 @@ const ctx = {
   modulosPos,
   posPipeline: null,
   hdrTexture: null,
+  envFlatTexture: null,
+  volumetriaFG: null,
+  volumetriaAtiva: false,
+  volumetriaAssinatura: '',
+  maxLuzesAtuais: 5,
   iblBase: cenaJson.ambiente.intensidade * cenaJson.exposicao.fator_linear,
   luzAmbiente: null,
   luzesAntes: [],
@@ -429,14 +440,53 @@ function destruirInstanciaGlobo(inst) {
   inst.raiz.dispose();
 }
 
-function aplicarMaxLuzesMateriais() {
+function aplicarMaxLuzesMateriais(limite = 5) {
   const blocos = engine.getCaps().maxUniformBuffersPerShaderStage;
-  // No máximo 5 luzes diretas ativas simultaneamente (key + rim + 3 RectAreaLights; ambiente via scene.ambientColor).
-  const maxL = Math.min(5, blocos ? Math.max(4, blocos - 4) : 5);
+  const maxL = Math.min(limite, blocos ? Math.max(4, blocos - 4) : limite);
+  ctx.maxLuzesAtuais = maxL;
   const mats = new Set([...cena.materials, ...(ctx.globoContainer?.materials ?? [])]);
   for (const m of mats) {
-    if ('maxSimultaneousLights' in m) m.maxSimultaneousLights = maxL;
+    if ('maxSimultaneousLights' in m && m.maxSimultaneousLights !== maxL) m.maxSimultaneousLights = maxL;
     if (m instanceof PBRMaterial) m.ambientColor = Color3.White();
+  }
+}
+
+function criarEnvFlatTexture() {
+  // Cubemap 1x1 por face (cinza-azulado neutro suave) usado quando IBL = OFF (Mínima / Estúdio OFF),
+  // garantindo que metais (metallic ~0.98) reflitam a luz ambiente uniforme em vez de #000000 absoluto.
+  const px = new Uint8Array([178, 188, 202, 255]);
+  const faces = [px, px, px, px, px, px];
+  const tex = new RawCubeTexture(cena, faces, 1, 5, 0, false, false, Texture.BILINEAR_SAMPLINGMODE);
+  tex.gammaSpace = true;
+  return tex;
+}
+
+async function sincronizarVolumetriaFG(ativo, ef, escuro, c1, c2, holofotesForca) {
+  if (!ativo) {
+    ctx.volumetriaAtiva = false;
+    ctx.volumetriaAssinatura = '';
+    ctx.volumetriaFG?.desativar();
+    return;
+  }
+  const assinatura = `${ctx.nGlobos}|${Boolean(ef.sombras)}|${Boolean(ef.bloom)}|${Boolean(ef.aberracao)}|${Boolean(ef.film_grain)}|${Boolean(ef.nitidez_cas)}|${ef.aa}`;
+  if (ctx.volumetriaAtiva && ctx.volumetriaFG?.fg && ctx.volumetriaAssinatura === assinatura) {
+    ctx.volumetriaFG.atualizarParametros(ef, escuro, c1, c2, holofotesForca);
+    return;
+  }
+  ctx.volumetriaAtiva = true;
+  ctx.volumetriaAssinatura = assinatura;
+  try {
+    if (!ctx.volumetriaFG) {
+      const { GerenciadorVolumetriaFG } = await import('./volumetria_fg.js');
+      ctx.volumetriaFG = new GerenciadorVolumetriaFG(ctx);
+    }
+    if (!ctx.volumetriaAtiva) return;
+    await ctx.volumetriaFG.ativar(ef, escuro, c1, c2, holofotesForca);
+  } catch (erro) {
+    console.warn('FrameGraph Volumetric Lighting falhou:', erro);
+    ctx.volumetriaAtiva = false;
+    ctx.volumetriaAssinatura = '';
+    ctx.volumetriaFG?.desativar();
   }
 }
 
@@ -473,11 +523,27 @@ async function inicializarCena() {
   ctx.marcasMs.modelos_carregados = Math.round(performance.now());
 
   const sombraEstudio = [];
+  let matUplightPri = null;
+  let matUplightSec = null;
   for (const m of cena.meshes) {
     if (m === ctx.bolasInst.malha || !m.material) continue;
     m.isPickable = false;
     ctx.estudioMeshes.push(m);
-    const papel = papelDaMalha(cenaJson, m.name, m.parent?.name);
+    let papel = papelDaMalha(cenaJson, m.name, m.parent?.name);
+    if (!papel && m.name.startsWith('holofote_lente')) {
+      papel = 'holofote_lente';
+    } else if (!papel && m.name.startsWith('uplight_lente_')) {
+      const idxUp = Number(m.name.slice('uplight_lente_'.length)) || 0;
+      const ehPri = idxUp % 2 === 0;
+      papel = ehPri ? 'uplight_lente_primario' : 'uplight_lente_secundario';
+      if (ehPri) {
+        matUplightPri ??= m.material.clone('mat_uplight_lente_pri');
+        m.material = matUplightPri;
+      } else {
+        matUplightSec ??= m.material.clone('mat_uplight_lente_sec');
+        m.material = matUplightSec;
+      }
+    }
     registrarPapelMaterial(m.material, papel);
     m.receiveShadows = true;
     m.computeWorldMatrix(true);
@@ -505,7 +571,9 @@ async function inicializarCena() {
     const dir = new Vector3(-pos[0], -pos[1], -pos[2]).normalize();
     const d = new DirectionalLight(`antes_${comSombra ? 'key' : 'fill'}`, dir, cena);
     d.position = Vector3.FromArray(pos);
-    d.intensity = (lux / 1000) * (fator / 0.001) * 0.85;
+    d.intensityMode = Light.INTENSITYMODE_ILLUMINANCE;
+    // No PBRMaterial, INTENSITYMODE_ILLUMINANCE divide por pi; compensa para igualar luminância do Bevy/Godot.
+    d.intensity = lux * fator * 2.2;
     d.diffuse = Color3.White();
     d.specular = Color3.White();
     d.setEnabled(false);
@@ -565,8 +633,18 @@ async function inicializarCena() {
   }
   for (const sg of ctx.geradoresSombra) sg.addShadowCaster(ctx.bolasInst.malha, false);
 
-  // HDRI (IBL).
-  ctx.hdrTexture = new HDRCubeTexture('cena/estudio_tv_ibl.hdr', cena, 256, false, true, false, true);
+  // HDRI (IBL) + ambiente flat 1x1 para IBL OFF.
+  // onLoad dispara após HDRFiltering.prefilter() terminar: marca todos os materiais como dirty para
+  // recompilar PBR com _prefiltered = true e atualiza o SSR (evita metais escuros/pretos!).
+  ctx.envFlatTexture = criarEnvFlatTexture();
+  ctx.hdrTexture = new HDRCubeTexture('cena/estudio_tv_ibl.hdr', cena, 256, false, true, false, true, () => {
+    ctx.hdrTexture.rotationY = Math.PI;
+    cena.markAllMaterialsAsDirty(1);
+    if (ctx.posPipeline?.ssr && ctx.efeitosEfetivos?.ibl) {
+      ctx.posPipeline.ssr.environmentTexture = ctx.hdrTexture;
+    }
+  });
+  ctx.hdrTexture.rotationY = Math.PI;
   cena.environmentTexture = ctx.hdrTexture;
   cena.environmentIntensity = ctx.iblBase;
 
@@ -670,7 +748,12 @@ async function inicializarCena() {
   ctx.alternarCameraLenta = alternarCameraLenta;
   ctx.alternarMusica = alternarMusica;
   ctx.aplicarPreset = aplicarPreset;
+  ctx.ativarPersonalizado = ativarPersonalizado;
   ctx.mudarChave = mudarChave;
+  ctx.sincronizarVolumetriaFG = sincronizarVolumetriaFG;
+  ctx.atualizarMaxLuzes = (limite) => {
+    if (limite !== ctx.maxLuzesAtuais) aplicarMaxLuzesMateriais(limite);
+  };
   ctx.temAudioAtivo = () => ctx.musicaAtiva;
   ctx.temTvAtiva = () => Boolean(ctx.estado.tvs_mesa) && Boolean(ctx.estado.camera_mesa);
   ctx.localPilulaTexto = () => {
@@ -782,7 +865,7 @@ function sincronizarQuantidadeGlobos(novoN, inicial = false) {
   }
   ctx.globoFocado = Math.min(ctx.globoFocado, novoN - 1);
   if (!inicial && antigoN !== novoN && Object.keys(ctx.estado).length) {
-    aplicarMaxLuzesMateriais();
+    aplicarMaxLuzesMateriais(ctx.maxLuzesAtuais);
     ctx.efeitosEfetivos = aplicarEfeitos(ctx, ctx.estado, true);
     if (ctx.grupoGeral && ['geral_3_4', 'geral_frente'].includes(ctx.vistaNome)) {
       definirCameraPorNome(ctx.vistaNome);
@@ -821,6 +904,13 @@ function aplicarPreset(id) {
   ctx.efeitosPedidos = { ...ctx.estado };
   ctx.efeitosEfetivos = aplicarEfeitos(ctx, ctx.estado);
   ctx.painel.atualizar();
+  sincronizarTransformCamera();
+}
+
+function ativarPersonalizado() {
+  if (ctx.personalizado) return;
+  ctx.personalizado = true;
+  ctx.painel.atualizar();
 }
 
 function mudarChave(id, valor) {
@@ -831,15 +921,32 @@ function mudarChave(id, valor) {
   const apenasLuzes = ['estudio', 'tema', 'tvs_mesa', 'camera_mesa', 'luz_area', 'area_forca', 'holofotes_forca', 'sombras', 'filtro_sombras', 'neon', 'neon_forca', 'cor_led_principal', 'cor_led_secundaria', 'ibl', 'ibl_forca', 'rugosidade_piso', 'escala'].includes(id);
   ctx.efeitosEfetivos = aplicarEfeitos(ctx, ctx.estado, apenasLuzes);
   ctx.painel.atualizar();
+  if (id === 'estudio') sincronizarTransformCamera();
 }
 
 function sincronizarTransformCamera() {
+  if (!ctx.camera) return;
+  const comEstudio = Boolean(ctx.estado.estudio ?? true);
+  const maxDist = comEstudio ? 5.65 : 12.0;
+  ctx.camDistancia = Math.max(0.40, Math.min(maxDist, ctx.camDistancia));
   const dir = new Vector3(
     Math.sin(ctx.camYaw) * Math.cos(ctx.camPitch),
     Math.sin(ctx.camPitch),
     Math.cos(ctx.camYaw) * Math.cos(ctx.camPitch),
   );
-  ctx.camera.position.copyFrom(ctx.camAlvo.add(dir.scale(ctx.camDistancia)));
+  const pos = ctx.camAlvo.add(dir.scale(ctx.camDistancia));
+  if (comEstudio) {
+    const raioXZ = Math.hypot(pos.x, pos.z);
+    if (raioXZ > 5.65) {
+      const esc = 5.65 / raioXZ;
+      pos.x *= esc;
+      pos.z *= esc;
+    }
+    pos.y = Math.max(0.08, Math.min(3.65, pos.y));
+  } else {
+    pos.y = Math.max(0.08, pos.y);
+  }
+  ctx.camera.position.copyFrom(pos);
   ctx.camera.setTarget(ctx.camAlvo);
   focarDof(ctx);
 }
@@ -893,7 +1000,7 @@ function definirCamera(i) {
 
 function definirCameraPorNome(nome) {
   ctx.vistaNome = nome;
-  const fovDeg = ctx.nGlobos > 1 ? fovParaGlobos(ctx.nGlobos) : 40;
+  const fovDeg = fovParaGlobos(ctx.nGlobos);
   ctx.camera.fov = (fovDeg * Math.PI) / 180;
   ctx.camMovelT = -1;
   const off = ctx.globosCena[ctx.globoFocado]?.raiz?.position ?? Vector3.Zero();
@@ -1146,8 +1253,8 @@ function atualizarEventosECam2(dt) {
       ctx.cam2Rtt.renderList = instAlvo.malhasCam2;
     }
     const off = instAlvo?.raiz?.position ?? Vector3.Zero();
-    const alvoDes = ctx.cam2PreviewManual ? ALVO_PADRAO_PIP : ALVO_CATRACA_PIP;
-    ctx.cam2AlvoSuave = Vector3.Lerp(ctx.cam2AlvoSuave, alvoDes, Math.min(1, 8 * dt));
+    // Aponta fixa para a catraca (TASK-RF-054: enquadramento da câmera física sob o aro).
+    ctx.cam2AlvoSuave = Vector3.Lerp(ctx.cam2AlvoSuave, ALVO_CATRACA_PIP, Math.min(1, 8 * dt));
     const dir = ctx.cam2AlvoSuave.subtract(PIVO_CAMERA_MESA).normalize();
     ctx.cam2.position.copyFrom(off.add(PIVO_CAMERA_MESA).add(dir.scale(AVANCO_LENTE_PIP_M)));
     ctx.cam2.setTarget(off.add(ctx.cam2AlvoSuave));
@@ -1208,7 +1315,8 @@ function ligarEntradaUsuario() {
     if (ctx.medida.rodando || ctx.painel.mouseSobreGaveta(e.clientX, e.clientY)) return;
     e.preventDefault();
     ctx.camMovelT = -1;
-    ctx.camDistancia = Math.max(0.40, Math.min(5.65, ctx.camDistancia * (e.deltaY < 0 ? 0.9 : 1.1)));
+    const maxDist = Boolean(ctx.estado.estudio ?? true) ? 5.65 : 12.0;
+    ctx.camDistancia = Math.max(0.40, Math.min(maxDist, ctx.camDistancia * (e.deltaY < 0 ? 0.9 : 1.1)));
     sincronizarTransformCamera();
   }, { passive: false });
 
@@ -1286,16 +1394,25 @@ function iniciarRenderLoop() {
     if (ctx.marcasMs.fisica_pronta === null && calcS0 >= BLOCO_INICIAL_S) {
       ctx.marcasMs.fisica_pronta = Math.round(agoraMs);
     }
-    if (ctx.esperandoBloco && calcS0 >= BLOCO_INICIAL_S) {
-      ctx.esperandoBloco = false;
-      ctx.tocando = true;
-      ctx.tempoSimS = 0;
-      ctx.inicioMedidaMs = agoraMs;
-      if (ctx.tocarInicioPendente) {
-        ctx.tocarInicioPendente = false;
-        tocarSfx('inicio');
+    if (ctx.esperandoBloco) {
+      let todosProntos = ctx.nGlobos > 0;
+      for (let k = 0; k < ctx.nGlobos; k++) {
+        if (ctx.fisica.metricasSlot(k).calculado_s < BLOCO_INICIAL_S) {
+          todosProntos = false;
+          break;
+        }
       }
-      if (ctx.medida.preparada) ctx.medida.comecar(ctx);
+      if (todosProntos) {
+        ctx.esperandoBloco = false;
+        ctx.tocando = true;
+        ctx.tempoSimS = 0;
+        ctx.inicioMedidaMs = agoraMs;
+        if (ctx.tocarInicioPendente) {
+          ctx.tocarInicioPendente = false;
+          tocarSfx('inicio');
+        }
+        if (ctx.medida.preparada) ctx.medida.comecar(ctx);
+      }
     } else if (ctx.tocando) {
       if (ctx.medida.rodando) ctx.tempoSimS = (agoraMs - ctx.inicioMedidaMs) / 1000;
       else if (!ctx.pausado) ctx.tempoSimS += dt * ctx.escalaTempo;

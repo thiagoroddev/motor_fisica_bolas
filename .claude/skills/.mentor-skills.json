@@ -1,6 +1,10 @@
 {
   "_leia": "Gerado pelo mentor-agent. As pastas listadas aqui sao copias das skills do pacote (.mentor/skills) e do projeto (docs-mentor/skills), com o hash de cada uma. Pasta fora desta lista nao e do mentor e nunca e tocada. Edite a fonte, nao a copia, e rode `node mentor.mjs gerar`.",
   "copias": {
+    "babylon-9-webgpu-benchmark": {
+      "fonte": "docs-mentor/skills/babylon-9-webgpu-benchmark",
+      "hash": "21f3a5ec51930e54f7ffce4da9ace932a0951b3e13a0fa6f5ab8b328a71810f5"
+    },
     "ball-lifecycle-engineer": {
       "fonte": "docs-mentor/skills/ball-lifecycle-engineer",
       "hash": "09ae6ddaeae26273cc640f7cb9516dfffd15b78de32e15bb9bc3ff3123fd7d3c"
@@ -33,6 +37,10 @@
       "fonte": ".mentor/skills/github-ci",
       "hash": "5b4e580aafbec69d84fdafee9b43345f724af93b5b64846ee30c6290288cef43"
     },
+    "godot-4-8-benchmark": {
+      "fonte": "docs-mentor/skills/godot-4-8-benchmark",
+      "hash": "977850e52ad483407dea3178db7b712d33b6a086ac203e344ea2628b9959ac0c"
+    },
     "mermaid": {
       "fonte": ".mentor/skills/mermaid",
       "hash": "188ba8b1a04034f9bf851bc208188312ddefd7730aa40e4f5bff91028021aad4"
@@ -40,6 +48,10 @@
     "observabilidade-logs": {
       "fonte": ".mentor/skills/observabilidade-logs",
       "hash": "dd01a9860d9dc80aefd34ae49182687c282caca03ccfb1fbebec60197e5a335e"
+    },
+    "paridade-benchmark-engines": {
+      "fonte": "docs-mentor/skills/paridade-benchmark-engines",
+      "hash": "dd974091e2390fa87cfea683b737c4b48918a0037926a171ef4e7be9e0c25f01"
     },
     "pesquisa-tecnica-de-jogos": {
       "fonte": "docs-mentor/skills/pesquisa-tecnica-de-jogos",
@@ -80,6 +92,10 @@
     "ui-design": {
       "fonte": ".mentor/skills/ui-design",
       "hash": "601eb68441b4ec1af6a6d768c91a3b5b744f88ebbccfebcb7c9c7ec65a9336de"
+    },
+    "unity-6-7-urp-benchmark": {
+      "fonte": "docs-mentor/skills/unity-6-7-urp-benchmark",
+      "hash": "a0e997fac2bd9c96a2a24f100a9f4c11c1c96e1ea454c98c25985c24c177525c"
     }
   }
 }

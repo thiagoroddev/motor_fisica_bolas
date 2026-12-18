@@ -2,6 +2,7 @@
 // no Babylon.js 9.39 (WebGPU e WebGL2), alinhado ao efeitos.gd / src/sorteio/graficos_ui.rs.
 
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color.js';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator.js';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
 import { ImageProcessingConfiguration } from '@babylonjs/core/Materials/imageProcessingConfiguration.js';
@@ -10,10 +11,11 @@ import { DepthOfFieldEffectBlurLevel } from '@babylonjs/core/PostProcesses/depth
 
 export const IMPLEMENTADAS = [
   'estudio', 'tema', 'tvs_mesa', 'camera_mesa', 'luz_area', 'area_forca', 'holofotes_forca',
-  'sombras', 'filtro_sombras', 'neon', 'neon_forca', 'cor_led_principal', 'cor_led_secundaria',
+  'feixes_volumetricos', 'sombras', 'filtro_sombras', 'neon', 'neon_forca', 'cor_led_principal', 'cor_led_secundaria',
   'ibl', 'ibl_forca', 'rugosidade_piso', 'ssr', 'ssao', 'aa', 'nitidez_cas', 'tonemapping',
   'bloom', 'bloom_forca', 'dof', 'motion_blur', 'vinheta', 'aberracao', 'deband',
   'exposicao', 'saturacao', 'contraste', 'escala',
+  'film_grain',
 ];
 
 export const CORES_LED = {
@@ -37,7 +39,6 @@ const TONEMAPPERS = {
 export function indisponiveis(caminho) {
   const d = {
     vsync: 'no navegador a taxa segue a tela',
-    feixes_volumetricos: 'o Babylon não tem neblina volumétrica 3D pronta',
     sombras_contato: 'o Babylon não tem sombras de contato em tela',
     'aa:smaa': 'o Babylon usa Off / MSAA 4× / FXAA / TAA',
     'tonemapping:agx': 'o Babylon não tem AgX nativo',
@@ -61,16 +62,16 @@ function corLinear(arr) {
   return Color3.FromArray(arr);
 }
 
-/** Calcula fStop aproximado e foco em milímetros a partir da câmera atual. */
+/** Calcula fStop e distância de foco em milímetros apontando para o globo focado. */
 export function focarDof(ctx) {
   const pos = ctx.posPipeline?.pos;
   if (!pos?.depthOfFieldEnabled || !ctx.camera) return;
-  const dist = ctx.camera.position.length() > 0.05
-    ? Math.max(0.4, ctx.camera.position.subtract(ctx.camAlvo).length())
-    : 2.1;
+  const off = ctx.globosCena?.[ctx.globoFocado]?.raiz?.position ?? Vector3.Zero();
+  const centroGlobo = new Vector3(off.x, 1.05, off.z);
+  const dist = Math.max(0.4, ctx.camera.position.subtract(centroGlobo).length());
   pos.depthOfField.focusDistance = dist * 1000;
-  pos.depthOfField.fStop = 2.8;
-  pos.depthOfField.focalLength = 50;
+  pos.depthOfField.fStop = 2.0;
+  pos.depthOfField.focalLength = 60;
 }
 
 function aplicarFiltroSombras(geradores, filtro) {
@@ -91,7 +92,7 @@ function aplicarFiltroSombras(geradores, filtro) {
   }
 }
 
-function atualizarMateriaisTema(ctx, ef, escuro, c1, c2, neonForca, areaForca) {
+function atualizarMateriaisTema(ctx, ef, escuro, c1, c2, neonForca, areaForca, holofotesForca) {
   const rugPiso = Number(ef.rugosidade_piso ?? (escuro ? 0.08 : 0.18));
   const comSsr = Boolean(ef.ssr);
   const comArea = Boolean(ef.luz_area);
@@ -99,6 +100,7 @@ function atualizarMateriaisTema(ctx, ef, escuro, c1, c2, neonForca, areaForca) {
   const ganhoEm = Number(ctx.ganhoEmissivo ?? 1.0);
   const c1Col = corLinear(c1);
   const c2Col = corLinear(c2);
+  const holoAceso = holofotesForca > 0.01;
 
   for (const [papel, lista] of ctx.materiaisPorPapel.entries()) {
     for (const m of lista) {
@@ -163,6 +165,26 @@ function atualizarMateriaisTema(ctx, ef, escuro, c1, c2, neonForca, areaForca) {
           m.emissiveIntensity = fSb * ganhoEm;
           break;
         }
+        case 'holofote_lente': {
+          const fLente = holoAceso ? (escuro ? 4.2 : 3.0) * holofotesForca : 0;
+          m.emissiveColor = holoAceso ? new Color3(1.0, 0.95, 0.84) : Color3.Black();
+          m.emissiveIntensity = fLente * ganhoEm;
+          break;
+        }
+        case 'uplight_lente_primario': {
+          const fUp = holoAceso ? (escuro ? 2.4 : 1.5) * holofotesForca : 0;
+          m.albedoColor = c1Col.scale(0.25);
+          m.emissiveColor = holoAceso ? c1Col.clone() : Color3.Black();
+          m.emissiveIntensity = fUp * ganhoEm;
+          break;
+        }
+        case 'uplight_lente_secundario': {
+          const fUp = holoAceso ? (escuro ? 2.2 : 1.4) * holofotesForca : 0;
+          m.albedoColor = c2Col.scale(0.25);
+          m.emissiveColor = holoAceso ? c2Col.clone() : Color3.Black();
+          m.emissiveIntensity = fUp * ganhoEm;
+          break;
+        }
         case 'neon_globo_primario': {
           const fn1 = (escuro ? 1.9 : 1.2) * neonForca;
           m.albedoColor = c1Col.scale(0.25);
@@ -224,14 +246,16 @@ function montarPos(ctx, ef) {
     }
   }
 
+  let ssrPipe = null;
   if (ef.ssr) {
     try {
       const r = new ssr.SSRRenderingPipeline('ssr', cena, [camera], false, MEIO_FLOAT);
-      r.thickness = 0.1;
+      r.thickness = 0.12;
       r.maxDistance = 10;
       r.step = 2;
-      r.strength = 0.55;
-      r.reflectivityThreshold = 0.12;
+      r.maxSteps = 64;
+      r.strength = 0.42;
+      r.reflectivityThreshold = 0.16;
       r.selfCollisionNumSkip = 3;
       r.samples = amostras;
       r.inputTextureColorIsInGammaSpace = false;
@@ -240,7 +264,13 @@ function montarPos(ctx, ef) {
       r.roughnessFactor = 0.2;
       r.useFresnel = true;
       r.attenuateFacingCamera = true;
-      if (ctx.hdrTexture) r.environmentTexture = ctx.hdrTexture;
+      // Nota: NÃO ativar r.attenuateBackfaceReflection = true no Babylon 9.39.0!
+      // Há um bug no ShadersWGSL/screenSpaceReflection2.fragment.js:36 (`hitPixel` vs `ihitPixel`)
+      // que invalida o shader WGSL em WebGPU e deixa a tela completamente preta.
+      r.attenuateBackfaceReflection = false;
+      const envSsr = ef.ibl ? ctx.hdrTexture : ctx.envFlatTexture;
+      if (envSsr) r.environmentTexture = envSsr;
+      ssrPipe = r;
       desfazer.push(() => r.dispose());
     } catch (erro) {
       console.warn('SSR indisponível neste dispositivo:', erro);
@@ -267,8 +297,8 @@ function montarPos(ctx, ef) {
   pos.samples = amostras;
   pos.fxaaEnabled = ef.aa === 'fxaa';
   pos.bloomEnabled = Boolean(ef.bloom);
-  pos.bloomThreshold = cenaJson.pos.essencial.bloom.limiar;
-  pos.bloomWeight = bloomBase * bloomForca;
+  pos.bloomThreshold = 0.72;
+  pos.bloomWeight = bloomBase * bloomForca * 1.8;
   pos.bloomKernel = 64;
   pos.bloomScale = 0.5;
 
@@ -303,20 +333,37 @@ function montarPos(ctx, ef) {
 
   pos.imageProcessing.ditheringEnabled = Boolean(ef.deband);
   pos.chromaticAberrationEnabled = Boolean(ef.aberracao);
-  if (ef.aberracao) pos.chromaticAberration.aberrationAmount = 18;
+  if (ef.aberracao) pos.chromaticAberration.aberrationAmount = 22;
+
+  pos.grainEnabled = Boolean(ef.film_grain);
+  if (ef.film_grain) {
+    pos.grain.intensity = 22;
+    pos.grain.animated = true;
+  }
 
   pos.depthOfFieldEnabled = Boolean(ef.dof);
-  pos.depthOfFieldBlurLevel = DepthOfFieldEffectBlurLevel.Low;
+  pos.depthOfFieldBlurLevel = DepthOfFieldEffectBlurLevel.Medium;
   desfazer.push(() => pos.dispose());
 
   if (ef.motion_blur) {
-    const m = new movimento.MotionBlurPostProcess('movimento', cena, 1.0, camera);
+    // Usa modo SCREEN_BASED (`isObjectBased = false`): no Babylon 9.39.0 o modo OBJECT_BASED
+    // causa tela preta em WebGPU (`normalize(vec2f(0))` -> NaN em ShadersWGSL/motionBlur.fragment.js:15),
+    // conflita com TAA (`#if PREPASS_VELOCITY` vs `#elif PREPASS_VELOCITY_LINEAR`) e faz malhas
+    // InstancedMesh sumirem no passe de velocidade em WebGL2 com MSAA 4×.
+    const m = new movimento.MotionBlurPostProcess(
+      'movimento', cena, 1.0, camera, undefined, undefined, false, MEIO_FLOAT, true, false,
+    );
+    m.isObjectBased = false;
     m.motionStrength = 1.0;
     m.motionBlurSamples = 32;
+    if (cena.prePassRenderer) {
+      cena.prePassRenderer.samples = amostras;
+      cena.prePassRenderer.markAsDirty();
+    }
     desfazer.push(() => m.dispose(camera));
   }
 
-  ctx.posPipeline = { pos, desfazer: desfazer.reverse() };
+  ctx.posPipeline = { pos, ssr: ssrPipe, desfazer: desfazer.reverse() };
   focarDof(ctx);
 }
 
@@ -360,8 +407,9 @@ export function aplicarEfeitos(ctx, pedido, apenasLuzes = false) {
     }
   }
 
-  // Luz ambiente (espelho do AmbientLight do Bevy): usa scene.ambientColor + mat.ambientColor
-  // em vez de HemisphericLight ativa, evitando interferência com clearCoat e poupando 1 luz no shader.
+  // Luz ambiente (espelho do AmbientLight do Bevy / AmbientMode.Flat da Unity):
+  // quando IBL = OFF, usa um RawCubeTexture 1x1 de cor lisa (sem HDRI) para que metais (metallic = 0.98)
+  // não fiquem #000000 absoluto, mantendo 0 custo de cubemap e sem estragar clearCoat.
   ctx.luzAmbiente.setEnabled(false);
   ctx.luzAmbiente.intensity = 0;
   if (ef.ibl) {
@@ -373,13 +421,16 @@ export function aplicarEfeitos(ctx, pedido, apenasLuzes = false) {
     const ambInt = 14 * fator * (escuro ? 0.0 : 0.45);
     ctx.cena.ambientColor = Color3.FromArray([0.55, 0.70, 0.95]).toLinearSpace().scale(ambInt);
   } else {
-    ctx.cena.environmentTexture = null;
-    ctx.cena.environmentIntensity = 0;
+    ctx.cena.environmentTexture = ctx.envFlatTexture ?? null;
+    ctx.cena.environmentIntensity = (comEstudio ? (escuro ? 0.14 : 0.42) : 0.55) * iblForca;
     const ambCor = comEstudio
       ? Color3.FromArray(escuro ? [0.55, 0.70, 0.95] : [0.95, 0.96, 1.0]).toLinearSpace()
       : Color3.White();
     const ambInt = (comEstudio ? (escuro ? 14 : 42) : 80) * fator * iblForca;
     ctx.cena.ambientColor = ambCor.scale(ambInt);
+  }
+  if (ctx.posPipeline?.ssr) {
+    ctx.posPipeline.ssr.environmentTexture = ef.ibl ? ctx.hdrTexture : ctx.envFlatTexture;
   }
 
   // Fundo da cena conforme tema / Estúdio.
@@ -421,12 +472,41 @@ export function aplicarEfeitos(ctx, pedido, apenasLuzes = false) {
     }
   }
 
-  // Luzes de show e neon pontual ficam apagadas sem neblina volumétrica, igual ao Godot/Bevy.
+  // Luzes de show + feixes volumétricos focais (desligados nos presets; ativos no Personalizado).
+  const comFog = comEstudio && Boolean(ef.feixes_volumetricos);
+  ctx.atualizarMaxLuzes?.(comFog ? 9 : 5);
   for (const [nome, l] of ctx.luzesShow.entries()) {
-    l.setEnabled(false);
+    l.setEnabled(comFog);
     l.intensity = (ctx.luzesBase.get(nome) ?? l.intensity) * (escuro ? 1.0 : 0.65) * holofotesForca;
+    if (nome === 'show_esq') {
+      const col = escuro ? corLinear(c1) : Color3.FromArray([0.90, 0.96, 1.0]).toLinearSpace();
+      l.diffuse = col;
+      l.specular = col;
+    } else if (nome === 'show_dir') {
+      const col = escuro ? corLinear(c2) : Color3.FromArray([1.0, 0.96, 0.90]).toLinearSpace();
+      l.diffuse = col;
+      l.specular = col;
+    } else if (nome === 'banho_esq') {
+      const col = corLinear(c2);
+      l.diffuse = col;
+      l.specular = col;
+    } else if (nome === 'banho_dir') {
+      const col = corLinear(c1);
+      l.diffuse = col;
+      l.specular = col;
+    }
   }
-  if (ctx.luzNeon) ctx.luzNeon.setEnabled(false);
+  if (ctx.luzNeon) {
+    ctx.luzNeon.setEnabled(comNeon && comFog);
+    ctx.luzNeon.diffuse = corLinear(c1);
+    ctx.luzNeon.specular = corLinear(c1);
+    ctx.luzNeon.intensity = (ctx.luzesBase.get('neon_globo') ?? ctx.luzNeon.intensity) * (escuro ? 1.0 : 0.5) * neonForca;
+  }
+
+  // Volumetric Lighting oficial do Babylon.js 9.0 (FrameGraph + FrameGraphLightingVolumeTask +
+  // FrameGraphVolumetricLightingTask com WebGPU Compute Shaders), carregado sob demanda só quando ligado.
+  const desligouVol = Boolean(ctx.volumetriaAtiva) && !comFog;
+  ctx.sincronizarVolumetriaFG?.(comFog, ef, escuro, c1, c2, holofotesForca);
 
   // Neons dos globos (liga/desliga no nó + emissivo no material).
   for (const no of ctx.nosNeonGlobo) no.setEnabled(comNeon);
@@ -434,14 +514,22 @@ export function aplicarEfeitos(ctx, pedido, apenasLuzes = false) {
   // Filtro de sombras em todos os ShadowGenerators.
   aplicarFiltroSombras(ctx.geradoresSombra, String(ef.filtro_sombras ?? 'pcf_medio'));
 
-  atualizarMateriaisTema(ctx, ef, escuro, c1, c2, neonForca, areaForca);
+  atualizarMateriaisTema(ctx, ef, escuro, c1, c2, neonForca, areaForca, holofotesForca);
 
   // Escala de resolução (hardware scaling).
   const esc = Number(ef.escala ?? 1);
   if (esc > 0) ctx.engine.setHardwareScalingLevel(ctx.nivelDeEscalaBase / esc);
 
-  if (!apenasLuzes) {
-    montarPos(ctx, ef);
+  if (!comFog) {
+    if (!apenasLuzes || desligouVol) {
+      montarPos(ctx, ef);
+    }
+  } else {
+    // Quando o FrameGraph de volumetria está ativo, desativa os pipelines legados para evitar duplo render.
+    for (const desfazer of ctx.posPipeline?.desfazer ?? []) desfazer();
+    ctx.posPipeline = null;
+    ctx.cena.disablePrePassRenderer?.();
+    ctx.cena.disableGeometryBufferRenderer?.();
   }
 
   ctx.atualizarTvsECam2?.();

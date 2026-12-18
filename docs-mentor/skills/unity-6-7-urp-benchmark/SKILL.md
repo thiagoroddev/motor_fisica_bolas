@@ -7,7 +7,7 @@ description: Guia técnico do Unity 6.7 (6000.7 LTS / URP 17.7.0) para o benchma
 
 Ative esta habilidade (em conjunto com `paridade-benchmark-engines` e `using-unity`) sempre que criar, editar, calibrar ou depurar o projeto Unity em `benchmark/engines/unity/`.
 
-> **Regra anti-alucinação:** todas as classes e enums abaixo foram verificados diretamente no código do pacote `com.unity.render-pipelines.universal@17.7.0` instalado em `~/Unity/Hub/Editor/6000.7.0f1`. Sempre confirme novas APIs na instalação local ou via `unity-cli` antes de usar.
+> **Regra anti-alucinação & Doc-First:** todas as classes e enums abaixo foram verificados diretamente no código do pacote `com.unity.render-pipelines.universal@17.7.0` instalado em `~/Unity/Hub/Editor/6000.7.0f1`. Sempre confirme novas APIs na instalação local ou via `unity-cli`, atualize `benchmark/CAPACIDADES_ENGINES.md`, declare `api_nativa.unity` em `painel.json` para exclusivos e valide com captura A/B (`OFF` vs `ON`) — nunca improvise recursos que o URP não possui (ex.: `RectAreaLight` em tempo real ou `Contact Shadows`).
 
 ---
 

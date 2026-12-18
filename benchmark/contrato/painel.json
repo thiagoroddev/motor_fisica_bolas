@@ -181,9 +181,9 @@
         "godot": true,
         "unity": true,
         "unreal": true,
-        "babylon": false
+        "babylon": true
       },
-      "nota": "Unity 6.7 URP: VolumetricFogRendererFeature (VOLUMETRIC_FOG); Godot: só no Forward+; Babylon 9: a revisar com Frame Graph."
+      "nota": "Unity 6.7 URP: VolumetricFogRendererFeature (VOLUMETRIC_FOG); Godot: só no Forward+; Babylon 9: FrameGraphLightingVolumeTask + FrameGraphVolumetricLightingTask (WebGPU Compute Shaders) no Personalizado."
     },
     {
       "id": "sombras",
@@ -709,6 +709,9 @@
         "unreal": false,
         "babylon": false
       },
+      "api_nativa": {
+        "godot": "Environment.sdfgi_enabled (Forward+)"
+      },
       "nota": "Iluminação global da Godot (Forward+)."
     },
     {
@@ -723,6 +726,9 @@
         "unreal": false,
         "babylon": false
       },
+      "api_nativa": {
+        "godot": "Environment.ssil_enabled (Forward+)"
+      },
       "nota": "Iluminação indireta em espaço de tela da Godot (Forward+)."
     },
     {
@@ -736,6 +742,11 @@
         "unity": true,
         "unreal": true,
         "babylon": false
+      },
+      "api_nativa": {
+        "godot": "Viewport.SCALING_3D_MODE_FSR2 (Forward+)",
+        "unity": "UniversalRenderPipelineAsset.m_UpscalerPriority (STP / FSR)",
+        "unreal": "Temporal Super Resolution (TSR)"
       },
       "opcoes": {
         "nativo": "Nativo",
@@ -756,6 +767,9 @@
         "unreal": false,
         "babylon": false
       },
+      "api_nativa": {
+        "godot": "Environment.adjustment_brightness"
+      },
       "faixa": {
         "min": 0.5,
         "max": 1.5,
@@ -775,6 +789,9 @@
         "unreal": false,
         "babylon": false
       },
+      "api_nativa": {
+        "unity": "SurfaceCacheGIRendererFeature + SurfaceCacheGIVolumeOverride"
+      },
       "nota": "Unity 6.7 URP: SurfaceCacheGIRendererFeature (UnifiedRayTracing hardware/compute, multi-bounce). Desligado nos presets; livre no Personalizado."
     },
     {
@@ -789,7 +806,10 @@
         "unreal": false,
         "babylon": false
       },
-      "nota": "Unity 6.7 URP: ativa filtro temporal e mais passos de ray-march no SSR. Desligado nos presets; livre no Personalizado."
+      "api_nativa": {
+        "unity": "ScreenSpaceReflectionVolumeSettings (temporalFiltering + maxRaySteps)"
+      },
+      "nota": "Unity 6.7 URP: filtro temporal e mais passos de ray-march no ScreenSpaceReflectionRendererFeature. Babylon 9 não tem SSR Temporal. Desligado nos presets; livre no Personalizado."
     },
     {
       "id": "lens_flare",
@@ -803,7 +823,10 @@
         "unreal": false,
         "babylon": false
       },
-      "nota": "Unity 6.7 URP: ScreenSpaceLensFlare nativo. Desligado nos presets; livre no Personalizado."
+      "api_nativa": {
+        "unity": "ScreenSpaceLensFlare (VolumeComponent URP)"
+      },
+      "nota": "Unity 6.7 URP: ScreenSpaceLensFlare nativo em pós-processamento HDR. Babylon 9 não tem Screen-Space Lens Flare nativo (LensFlareSystem é sprite 2D manual). Desligado nos presets; livre no Personalizado."
     },
     {
       "id": "film_grain",
@@ -815,9 +838,13 @@
         "godot": false,
         "unity": true,
         "unreal": false,
-        "babylon": false
+        "babylon": true
       },
-      "nota": "Unity 6.7 URP: FilmGrain nativo. Desligado nos presets; livre no Personalizado."
+      "api_nativa": {
+        "unity": "FilmGrain (VolumeComponent URP)",
+        "babylon": "DefaultRenderingPipeline.grainEnabled / FrameGraphGrainTask"
+      },
+      "nota": "Unity 6.7 URP: FilmGrain nativo; Babylon 9: DefaultRenderingPipeline.grainEnabled nativo. Desligado nos presets; livre no Personalizado."
     }
   ],
   "presets": {

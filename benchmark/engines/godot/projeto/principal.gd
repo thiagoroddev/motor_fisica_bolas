@@ -408,6 +408,8 @@ func _montar_ambiente() -> void:
 	panorama.energy_multiplier = ibl_base
 	ceu.sky_material = panorama
 	ambiente.sky = ceu
+	# Alinha a face clara do equirretangular estudio_tv_ibl.hdr com a frente do globo (evita faixa preta no aro metálico).
+	ambiente.sky_rotation = Vector3(0.0, PI, 0.0)
 	ambiente.tonemap_mode = Environment.TONE_MAPPER_ACES
 	ambiente.tonemap_white = BRANCO_ACES
 	var b: Dictionary = cena["pos"]["essencial"]["bloom"]
@@ -477,14 +479,18 @@ func _montar_cam2_viewport() -> void:
 	cam2_vp.msaa_3d = Viewport.MSAA_DISABLED
 	cam2_vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 	cam2_vp.use_taa = false
-	cam2_vp.positional_shadow_atlas_size = 0
+	# No gl_compatibility (WebGL2), positional_shadow_atlas_size = 0 faz o SubViewport renderizar
+	# completamente preto (#000000) quando há SpotLight com shadow_enabled = true.
+	cam2_vp.positional_shadow_atlas_size = 256 if renderizador == "gl_compatibility" else 0
 	cam2_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(cam2_vp)
+	cam2_vp.world_3d = get_viewport().world_3d
 	cam2 = Camera3D.new()
 	cam2.fov = 32.0
 	cam2.near = 0.015
 	cam2.far = 14.0
 	cam2_vp.add_child(cam2)
+	cam2.current = true
 	var dir_ini := (ALVO_CATRACA_PIP - PIVO_CAMERA_MESA).normalized()
 	cam2.position = PIVO_CAMERA_MESA + dir_ini * AVANCO_LENTE_PIP_M
 	cam2.look_at(ALVO_CATRACA_PIP, Vector3.UP)
@@ -579,6 +585,14 @@ func _montar_modelos() -> void:
 	for no in estudio.find_children("*", "MeshInstance3D", true, false):
 		var malha := no as MeshInstance3D
 		var papel := Cena.papel_da_malha(cena, malha.name, malha.get_parent().name)
+		var nome_ef := malha.name if malha.name != "" else malha.get_parent().name
+		if papel == "":
+			if nome_ef.begins_with("holofote_lente") or malha.get_parent().name.begins_with("holofote_lente"):
+				papel = "holofote_lente"
+			elif nome_ef.begins_with("uplight_lente_") or malha.get_parent().name.begins_with("uplight_lente_"):
+				var nm_up := nome_ef if nome_ef.begins_with("uplight_lente_") else malha.get_parent().name
+				var idx_up := int(nm_up.substr("uplight_lente_".length()))
+				papel = "uplight_lente_primario" if idx_up % 2 == 0 else "uplight_lente_secundario"
 		for s in malha.mesh.get_surface_count():
 			var m := malha.get_active_material(s) as BaseMaterial3D
 			if m == null:
@@ -586,7 +600,8 @@ func _montar_modelos() -> void:
 			if papel != "":
 				var chave := "%d·%s" % [m.get_instance_id(), papel]
 				if not copias.has(chave):
-					copias[chave] = _aplicar_material(m.duplicate(), materiais[papel])
+					var dup := m.duplicate()
+					copias[chave] = _aplicar_material(dup, materiais[papel]) if materiais.has(papel) else dup
 					if not materiais_por_papel.has(papel):
 						materiais_por_papel[papel] = []
 					materiais_por_papel[papel].append(copias[chave])
@@ -894,13 +909,18 @@ func _montar_luzes() -> void:
 		# Neblina: no app só as luzes de show espalham nela (os feixes); na Godot toda luz espalha por padrão.
 		luz.light_volumetric_fog_energy = 1.0 if l["papel"] == "show" else 0.0
 		if l.get("sombra", false) and (l["papel"] != "show" or renderizador == "forward_plus"):
+			luz.shadow_bias = 0.08 if renderizador == "gl_compatibility" else 0.04
+			luz.shadow_normal_bias = 2.5 if renderizador == "gl_compatibility" else 1.5
 			luzes_sombra.append(luz)
 		luzes[l["nome"]] = luz
 	# Luzes direcionais do modo Só Chão (Mínima), espelho do LuzDirecionalAntes do Bevy.
 	for cfg in [[true, Vector3(4.0, 9.0, 5.0), 9000.0], [false, Vector3(-5.0, 6.0, -4.0), 4000.0]]:
 		var d := DirectionalLight3D.new()
-		d.light_energy = cfg[2] / 1000.0
+		# No gl_compatibility (WebGL2) CameraAttributesPractical não atenua light_energy: compensa para não estourar o branco.
+		d.light_energy = (cfg[2] / 1000.0) * (0.28 if renderizador == "gl_compatibility" else 1.0)
 		d.light_intensity_lux = cfg[2]
+		d.shadow_bias = 0.08 if renderizador == "gl_compatibility" else 0.04
+		d.shadow_normal_bias = 2.5 if renderizador == "gl_compatibility" else 1.5
 		d.position = cfg[1]
 		d.shadow_enabled = false
 		d.visible = false
@@ -942,8 +962,23 @@ func _aplicar_orbita(alvo: Vector3, yaw: float, pitch: float, dist: float) -> vo
 
 
 func _sincronizar_transform_camera() -> void:
+	if camera == null:
+		return
+	var com_est: bool = bool(estado.get("estudio", true))
+	var max_dist := 5.65 if com_est else 12.0
+	cam_distancia = clampf(cam_distancia, 0.40, max_dist)
 	var dir := Vector3(sin(cam_yaw) * cos(cam_pitch), sin(cam_pitch), cos(cam_yaw) * cos(cam_pitch))
-	camera.position = cam_alvo + dir * cam_distancia
+	var pos := cam_alvo + dir * cam_distancia
+	if com_est:
+		var raio_xz := Vector2(pos.x, pos.z).length()
+		if raio_xz > 5.65:
+			var esc := 5.65 / raio_xz
+			pos.x *= esc
+			pos.z *= esc
+		pos.y = clampf(pos.y, 0.08, 3.65)
+	else:
+		pos.y = maxf(0.08, pos.y)
+	camera.position = pos
 	camera.look_at(cam_alvo, Vector3.UP)
 	Efeitos.focar_dof(self)
 
@@ -996,7 +1031,7 @@ func definir_camera(i: int) -> void:
 
 func definir_camera_por_nome(nome: String) -> void:
 	vista_nome = nome
-	camera.fov = _fov_para_globos(n_globos) if n_globos > 1 else 40.0
+	camera.fov = _fov_para_globos(n_globos)
 	cam_movel_t = -1.0
 	var off := posicao_globo(globo_focado)
 	match nome:
@@ -1174,6 +1209,14 @@ func aplicar_preset(id: String) -> void:
 	personalizado = false
 	Efeitos.aplicar(self, estado)
 	painel.atualizar()
+	_sincronizar_transform_camera()
+
+
+func ativar_personalizado() -> void:
+	if personalizado:
+		return
+	personalizado = true
+	painel.atualizar()
 
 
 ## O "melhor" AA da Alta (contrato v3, aa_melhor): o da Godot no renderizador atual.
@@ -1189,6 +1232,8 @@ func mudar_chave(id: String, valor) -> void:
 	personalizado = true
 	Efeitos.aplicar(self, estado)
 	painel.atualizar()
+	if id == "estudio":
+		_sincronizar_transform_camera()
 
 
 # ---------------------------------------------------------------------------------------------------
@@ -1432,15 +1477,16 @@ func _atualizar_eventos_sorteio_e_cam2(dt: float) -> void:
 
 	if cam2_vp != null:
 		if cam2_ativa:
-			# Atualiza CAM 2 a 1/2 dos quadros (igual ao Babylon) para não derrubar FPS no mobile.
-			cam2_vp.render_target_update_mode = SubViewport.UPDATE_ONCE if (quadros_desenhados % 2 == 0 or mudou_estado_cam2) else SubViewport.UPDATE_DISABLED
+			# No WebGL2 (gl_compatibility), alternar UPDATE_ONCE/DISABLED quadro a quadro pode deixar o FBO preto;
+			# usa UPDATE_ALWAYS enquanto ativa (só durante captura ou [V]; fora disso fica UPDATE_DISABLED = 0 custo).
+			cam2_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if renderizador == "gl_compatibility" else (SubViewport.UPDATE_ONCE if (quadros_desenhados % 2 == 0 or mudou_estado_cam2) else SubViewport.UPDATE_DISABLED)
 		else:
 			cam2_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		if cam2_ativa and cam2 != null:
 			var g_alvo := globo_capturando if globo_capturando >= 0 else globo_focado
 			var off := posicao_globo(g_alvo)
-			var alvo_desejado := ALVO_PADRAO_PIP if cam2_preview_manual else ALVO_CATRACA_PIP
-			cam2_alvo_suave = cam2_alvo_suave.lerp(alvo_desejado, clampf(8.0 * dt, 0.0, 1.0))
+			# Aponta fixa para a catraca (TASK-RF-054: enquadramento da câmera física sob o aro).
+			cam2_alvo_suave = cam2_alvo_suave.lerp(ALVO_CATRACA_PIP, clampf(8.0 * dt, 0.0, 1.0))
 			var dir := (cam2_alvo_suave - PIVO_CAMERA_MESA).normalized()
 			cam2.position = off + PIVO_CAMERA_MESA + dir * AVANCO_LENTE_PIP_M
 			cam2.look_at(off + cam2_alvo_suave, Vector3.UP)
@@ -1533,14 +1579,15 @@ func _unhandled_input(evento: InputEvent) -> void:
 				return
 		elif evento is InputEventMouseButton and evento.pressed and not painel.mouse_sobre_gaveta():
 			var mb := evento as InputEventMouseButton
+			var max_dist := 5.65 if bool(estado.get("estudio", true)) else 12.0
 			if mb.button_index == MOUSE_BUTTON_WHEEL_UP:
 				cam_movel_t = -1.0
-				cam_distancia = clampf(cam_distancia * 0.9, 0.40, 5.65)
+				cam_distancia = clampf(cam_distancia * 0.9, 0.40, max_dist)
 				_sincronizar_transform_camera()
 				return
 			elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 				cam_movel_t = -1.0
-				cam_distancia = clampf(cam_distancia * 1.1, 0.40, 5.65)
+				cam_distancia = clampf(cam_distancia * 1.1, 0.40, max_dist)
 				_sincronizar_transform_camera()
 				return
 	if evento.is_action_pressed("medir"):

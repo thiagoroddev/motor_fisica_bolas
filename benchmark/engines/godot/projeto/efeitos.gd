@@ -37,12 +37,14 @@ static func indisponiveis(renderizador: String) -> Dictionary:
 		for c in ["feixes_volumetricos", "ssr", "sdfgi", "ssil"]:
 			d[c] = msg
 		d["aa:taa"] = msg + " (TAA)"
+		d["escalonador:qualidade"] = msg + " (FSR2 exclusivo de Forward+)"
+		d["escalonador:desempenho"] = msg + " (FSR2 exclusivo de Forward+)"
 		if renderizador == "gl_compatibility":
+			# No Godot 4.8, SSAO e sombras de contato funcionam nativamente no gl_compatibility;
+			# apenas DoF e Screen-Space AA (FXAA/SMAA) são exclusivos de Forward+/Mobile.
 			d["dof"] = msg + " (profundidade de campo)"
 			d["aa:fxaa"] = msg + " (FXAA)"
 			d["aa:smaa"] = msg + " (SMAA)"
-			d["escalonador:qualidade"] = msg + " (FSR)"
-			d["escalonador:desempenho"] = msg + " (FSR)"
 		else:
 			d["ssao"] = SO_FORWARD
 	if OS.has_feature("android") or OS.has_feature("web"):
@@ -158,7 +160,7 @@ static func aplicar(p: Node3D, e: Dictionary) -> Dictionary:
 	amb.volumetric_fog_enabled = com_fog
 	if p.neblina != null:
 		p.neblina.visible = com_fog
-	_atualizar_materiais_tema(p, ef, escuro, c1, c2, neon_forca, area_forca)
+	_atualizar_materiais_tema(p, ef, escuro, c1, c2, neon_forca, area_forca, holofotes_forca)
 
 	# Reflexos e oclusão; exclusivos da Godot.
 	amb.ssao_enabled = ef.get("ssao", false)
@@ -175,7 +177,15 @@ static func aplicar(p: Node3D, e: Dictionary) -> Dictionary:
 	var bloom_base_val = cal_base.get("bloom_forca", null)
 	var bloom_mult: float = float(bloom_base_val) if bloom_base_val is float or bloom_base_val is int else p.bloom_base
 	amb.glow_bloom = bloom_mult * bloom_forca
-	p.atributos.exposure_sensitivity = p.NORMALIZACAO_ISO * p.fator * float(ef.get("exposicao", 1.0))
+	var exp_ev := float(ef.get("exposicao", 0.5))
+	var exp_mult := pow(2.0, exp_ev - 0.5)
+	if p.renderizador == "gl_compatibility":
+		# No gl_compatibility, CameraAttributesPractical não atenua luzes físicas:
+		# calibra exposição base para igualar a claridade do Forward+ sem estourar o pódio/braços.
+		amb.tonemap_exposure = exp_mult * (0.58 if com_estudio else 0.90)
+	else:
+		amb.tonemap_exposure = 1.0
+		p.atributos.exposure_sensitivity = p.NORMALIZACAO_ISO * p.fator * 0.5 * exp_mult
 	amb.adjustment_enabled = true
 	amb.adjustment_saturation = float(ef.get("saturacao", 1.08))
 	amb.adjustment_contrast = float(ef.get("contraste", 1.0))
@@ -189,9 +199,9 @@ static func aplicar(p: Node3D, e: Dictionary) -> Dictionary:
 	# Antisserrilhado.
 	var aa: String = ef.get("aa", "fxaa")
 	if ind.has("aa:" + aa):
-		aa = "nenhum" if aa in ["fxaa", "smaa"] else p.melhor_aa()
+		aa = "off" if aa in ["fxaa", "smaa"] else p.melhor_aa()
 		if ind.has("aa:" + aa):
-			aa = "nenhum"
+			aa = "off"
 	ef["aa"] = aa
 	vp.msaa_3d = Viewport.MSAA_4X if aa == "msaa" else Viewport.MSAA_DISABLED
 	vp.screen_space_aa = {"fxaa": Viewport.SCREEN_SPACE_AA_FXAA, "smaa": Viewport.SCREEN_SPACE_AA_SMAA}.get(aa, Viewport.SCREEN_SPACE_AA_DISABLED)
@@ -215,24 +225,26 @@ static func aplicar(p: Node3D, e: Dictionary) -> Dictionary:
 	return ef
 
 
-## Profundidade de campo: foco no centro do globo a partir da câmera atual.
+## Profundidade de campo: foco no centro do globo focado a partir da câmera atual.
 static func focar_dof(p: Node3D) -> void:
 	if p.atributos == null or p.camera == null:
 		return
 	var cam: Camera3D = p.camera
-	var distancia: float = cam.position.distance_to(Vector3(0.0, 1.0, 0.0))
+	var centro_globo: Vector3 = p.posicao_globo(p.globo_focado) + Vector3(0.0, 1.05, 0.0)
+	var distancia: float = cam.position.distance_to(centro_globo)
 	p.atributos.dof_blur_far_distance = distancia + 0.6
 	p.atributos.dof_blur_far_transition = 2.0
 	p.atributos.dof_blur_near_distance = maxf(distancia - 0.8, 0.1)
 	p.atributos.dof_blur_near_transition = 0.5
-	p.atributos.dof_blur_amount = 0.03
+	p.atributos.dof_blur_amount = 0.04
 
 
-static func _atualizar_materiais_tema(p: Node3D, ef: Dictionary, escuro: bool, c1: Color, c2: Color, neon_forca: float, area_forca: float) -> void:
+static func _atualizar_materiais_tema(p: Node3D, ef: Dictionary, escuro: bool, c1: Color, c2: Color, neon_forca: float, area_forca: float, holofotes_forca: float) -> void:
 	var rug_piso := float(ef.get("rugosidade_piso", 0.08 if escuro else 0.18))
 	var com_ssr: bool = ef.get("ssr", false)
 	var com_area: bool = ef.get("luz_area", false)
 	var com_neon: bool = ef.get("neon", true)
+	var holo_aceso := holofotes_forca > 0.01
 	var c1_srgb := c1.linear_to_srgb()
 	var c2_srgb := c2.linear_to_srgb()
 	var ganho: float = p.ganho_emissivo / p.fator
@@ -295,6 +307,26 @@ static func _atualizar_materiais_tema(p: Node3D, ef: Dictionary, escuro: bool, c
 					mat.emission_enabled = true
 					mat.emission = Color(1.0, 1.0, 1.03).linear_to_srgb()
 					mat.emission_energy_multiplier = f_sb
+					mat.emission_intensity = ganho
+				"holofote_lente":
+					var f_hl := ((4.2 if escuro else 3.0) * holofotes_forca) if holo_aceso else 0.0
+					mat.emission_enabled = holo_aceso
+					mat.emission = Color(1.0, 0.95, 0.84).linear_to_srgb()
+					mat.emission_energy_multiplier = f_hl
+					mat.emission_intensity = ganho
+				"uplight_lente_primario":
+					var f_u1 := ((3.4 if escuro else 2.0) * holofotes_forca) if holo_aceso else 0.0
+					mat.albedo_color = c1_srgb
+					mat.emission_enabled = holo_aceso
+					mat.emission = c1_srgb
+					mat.emission_energy_multiplier = f_u1
+					mat.emission_intensity = ganho
+				"uplight_lente_secundario":
+					var f_u2 := ((3.0 if escuro else 1.8) * holofotes_forca) if holo_aceso else 0.0
+					mat.albedo_color = c2_srgb
+					mat.emission_enabled = holo_aceso
+					mat.emission = c2_srgb
+					mat.emission_energy_multiplier = f_u2
 					mat.emission_intensity = ganho
 				"neon_globo_primario":
 					var fn1 := (7.2 if escuro else 3.6) * neon_forca

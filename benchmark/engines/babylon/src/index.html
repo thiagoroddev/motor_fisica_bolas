@@ -81,7 +81,16 @@
     #gaveta[hidden] { display: none; }
     .gaveta-cab { display: flex; justify-content: space-between; align-items: center; }
     .sec-tit { color: var(--sec); font-size: 11px; font-weight: 700; margin-top: 6px; letter-spacing: 0.03em; }
-    .presets-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .presets-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+    .presets-row button { padding: 4px 4px; font-size: 11px; }
+    .preset-status { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 2px; }
+    .preset-pilula {
+      padding: 2px 8px; border-radius: 5px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.02em;
+      background: var(--on); color: #fff; border: 1px solid rgba(255, 224, 165, 0.45);
+    }
+    .preset-pilula.personalizado {
+      background: #6f35c8; border-color: rgba(196, 155, 255, 0.70);
+    }
     .cfg-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 26px; }
     .cfg-row.indisp { opacity: 0.45; }
     .cfg-lbl { font-size: 11px; color: #e2e8f2; flex: 1; }
@@ -115,32 +124,32 @@
 
     #atalhos-card {
       position: fixed; top: 58px; left: 50%; transform: translateX(-50%);
-      z-index: 30; padding: 12px 16px; max-width: 680px; pointer-events: auto;
+      z-index: 30; padding: 12px 14px; max-width: 580px; pointer-events: auto;
     }
     #atalhos-card[hidden] { display: none; }
-    .atalhos-grade { display: grid; grid-template-columns: repeat(3, minmax(185px, 1fr)); gap: 12px; margin-top: 8px; }
+    .atalhos-grade { display: grid; grid-template-columns: repeat(3, minmax(168px, 1fr)); gap: 10px; margin-top: 8px; }
     .atalho-item { display: flex; align-items: center; gap: 6px; margin: 3px 0; font-size: 10.5px; color: #c4d1e5; }
     .tecla-badge {
       min-width: 62px; text-align: center; background: var(--mini); padding: 2px 5px;
       border-radius: 4px; color: #fff; font-size: 10px; font-weight: 600;
     }
 
-    /* Coluna direita (alinhada igual ao Bevy/Godot) */
+    /* Coluna direita (alinhada igual ao Bevy/Godot, cards multi-globo compactos à direita) */
     #col-dir {
-      width: 336px; flex-shrink: 0; display: flex; flex-direction: column; gap: 6px;
+      width: 336px; flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
       overflow-y: auto; overflow-x: hidden; pointer-events: none;
     }
-    #desempenho-card { padding: 8px 12px; }
+    #desempenho-card { width: 100%; padding: 8px 12px; }
     #desempenho-card[hidden] { display: none; }
     #desempenho-texto { margin: 0; white-space: pre-wrap; font-size: 11px; line-height: 1.4; }
-    #cam2-card { padding: 0; background: transparent; backdrop-filter: none; overflow: hidden; }
+    #cam2-card { width: 100%; padding: 0; background: transparent; backdrop-filter: none; overflow: hidden; }
     #cam2-card[hidden] { display: none; }
     #cam2-titulo { background: var(--bg-card); padding: 5px 8px; border-bottom: 1px solid rgba(235, 199, 122, 0.30); }
     #cam2-canvas { display: block; width: 100%; aspect-ratio: 16 / 10; background: transparent; }
 
-    #coluna-multi { display: flex; flex-direction: column; gap: 5px; }
+    #coluna-multi { display: flex; flex-direction: column; gap: 5px; width: fit-content; min-width: 216px; max-width: 100%; }
     #coluna-multi[hidden] { display: none; }
-    .card-multi { padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; }
+    .card-multi { padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; width: 100%; }
     .card-multi[hidden] { display: none; }
     .multi-cab { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
     .multi-cab button { font-size: 10.5px; padding: 2px 8px; }
@@ -163,7 +172,7 @@
     }
     .esfera-disco {
       width: 62%; height: 62%; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-      font-weight: 800; color: rgba(200, 214, 240, 0.65);
+      font-weight: 800; line-height: 1; color: rgba(200, 214, 240, 0.65);
     }
 
     /* Rodapé */
@@ -210,10 +219,15 @@
           <b id="gaveta-titulo" style="color:var(--gold)">GRÁFICOS · BABYLON.JS</b>
           <span style="color:#9eb3cc;font-size:11px">[G]</span>
         </div>
+        <div class="preset-status">
+          <span class="cfg-lbl" style="font-weight:600">Preset</span>
+          <span id="preset-pilula" class="preset-pilula">MÉDIA</span>
+        </div>
         <div class="presets-row">
           <button data-preset="minima">Mínima</button>
           <button data-preset="media">Média</button>
           <button data-preset="alta">Alta</button>
+          <button data-preset="personalizado">Person.</button>
         </div>
         <div id="gaveta-lista"></div>
         <div class="sec-tit">SERVIDOR E AUTOTESTE</div>
@@ -229,6 +243,7 @@
           <div style="display:flex;gap:8px">
             <button id="btn-medir">Medir [Espaço]</button>
             <button id="btn-reiniciar">Reiniciar [R]</button>
+            <button id="btn-ocultar-bench">Ocultar [N]</button>
           </div>
         </div>
         <div id="info-card" class="painel" hidden>

@@ -124,7 +124,9 @@ export class PainelUI {
       const id = btn.dataset.preset;
       this.botoesPreset[id] = btn;
       btn.onclick = () => {
-        if (!this.ctx.medida.rodando) this.ctx.aplicarPreset(id);
+        if (this.ctx.medida.rodando) return;
+        if (id === 'personalizado') this.ctx.ativarPersonalizado();
+        else this.ctx.aplicarPreset(id);
       };
     }
 
@@ -254,6 +256,7 @@ export class PainelUI {
     $('btn-autoteste').onclick = () => this.ctx.fisica.autotesteIniciar();
     $('btn-medir').onclick = () => this.ctx.medir();
     $('btn-reiniciar').onclick = () => this.ctx.reiniciar();
+    $('btn-ocultar-bench').onclick = () => this.alternarBenchmark();
     $('btn-globo-mais').onclick = () => this.ctx.alterarQuantidadeGlobos(1);
     $('btn-globo-menos').onclick = () => this.ctx.alterarQuantidadeGlobos(-1);
     $('btn-iniciar').onclick = () => this.ctx.iniciarSorteio();
@@ -344,9 +347,17 @@ export class PainelUI {
       }
     }
     for (const [id, btn] of Object.entries(this.botoesPreset)) {
-      const ativo = id === this.ctx.presetOrigem && !this.ctx.personalizado;
+      const ativo = id === 'personalizado'
+        ? this.ctx.personalizado
+        : (id === this.ctx.presetOrigem && !this.ctx.personalizado);
       btn.classList.toggle('ativo', ativo);
       btn.classList.toggle('off', !ativo);
+    }
+    const pilula = $('preset-pilula');
+    if (pilula) {
+      const baseRot = String(this.ctx.painelJson.presets[this.ctx.presetOrigem]?.rotulo ?? this.ctx.presetOrigem).toUpperCase();
+      pilula.textContent = this.ctx.personalizado ? `PERSONALIZADO (${baseRot})` : baseRot;
+      pilula.classList.toggle('personalizado', this.ctx.personalizado);
     }
     this.atualizarCam2();
     this.atualizarBenchmark();
@@ -384,7 +395,8 @@ export class PainelUI {
   }
 
   atualizarBenchmark() {
-    const presetRot = String(this.ctx.painelJson.presets[this.ctx.presetOrigem]?.rotulo ?? this.ctx.presetOrigem).toUpperCase();
+    const baseRot = String(this.ctx.painelJson.presets[this.ctx.presetOrigem]?.rotulo ?? this.ctx.presetOrigem).toUpperCase();
+    const presetRot = this.ctx.personalizado ? `PERSONALIZADO (${baseRot})` : baseRot;
     const carga = `${this.ctx.nGlobos} globo(s), casos de referência 1 a ${this.ctx.nGlobos} · ${presetRot}`;
     if (this.ctx.medida.rodando) {
       $('bench-texto').textContent = `${carga}\nMedindo ${this.ctx.tempoDoSorteio().toFixed(1)} / ${this.ctx.medida.roteiroS} s · câmera ${this.ctx.nomeCameraAtual()}`;

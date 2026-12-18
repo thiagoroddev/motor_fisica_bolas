@@ -32,6 +32,7 @@ const BOTAO_OFF := Color(0.16, 0.20, 0.27)
 const BOTAO_AZUL := Color(0.16, 0.52, 0.86)
 const BOTAO_MINI := Color(0.18, 0.23, 0.31)
 const BOTAO_HOVER := Color(0.24, 0.30, 0.40)
+const COR_ROXO_PERS := Color(0.44, 0.21, 0.78)
 
 var p: Node3D
 var json: Dictionary
@@ -81,6 +82,8 @@ var placar_visivel := true
 var controles := {}  # id -> Button(toggle) | OptionButton | Label
 var botoes_preset := {}
 var botoes_preset_mobile := {}
+var preset_pilula_card: PanelContainer
+var preset_pilula_lbl: Label
 var campo_servidor: LineEdit
 var _frames_1s: Array[Dictionary] = []
 var _frames_5s: Array[Dictionary] = []
@@ -923,18 +926,38 @@ func _montar_gaveta() -> PanelContainer:
 	cab.add_child(g_k)
 	lista.add_child(cab)
 
-	# Linha rápida de Presets (igual ao Bevy Mínima / Média / Alta dentro de TEMA & PRESETS)
+	# Status do preset atual (MÍNIMA / MÉDIA / ALTA / PERSONALIZADO) + linha de 4 botões
+	var st_row := HBoxContainer.new()
+	var st_tit := Label.new()
+	st_tit.text = "Preset"
+	st_tit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	st_tit.add_theme_font_size_override("font_size", 11)
+	st_row.add_child(st_tit)
+	preset_pilula_card = PanelContainer.new()
+	preset_pilula_card.add_theme_stylebox_override("panel", _estilo(BOTAO_ON, Color(1.0, 0.88, 0.65, 0.45), 5, 8, 2))
+	preset_pilula_lbl = Label.new()
+	preset_pilula_lbl.text = "MÉDIA"
+	preset_pilula_lbl.add_theme_font_size_override("font_size", 10)
+	preset_pilula_lbl.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0))
+	preset_pilula_card.add_child(preset_pilula_lbl)
+	st_row.add_child(preset_pilula_card)
+	lista.add_child(st_row)
+
 	var pre_row := HBoxContainer.new()
 	pre_row.add_theme_constant_override("separation", 4)
-	for pair in [["minima", "Mínima"], ["media", "Média"], ["alta", "Alta"]]:
+	for pair in [["minima", "Mínima"], ["media", "Média"], ["alta", "Alta"], ["personalizado", "Person."]]:
 		var bp := Button.new()
 		bp.text = pair[1]
 		bp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		bp.custom_minimum_size = Vector2(0, 26)
 		bp.focus_mode = Control.FOCUS_NONE
-		bp.add_theme_font_size_override("font_size", 11)
+		bp.add_theme_font_size_override("font_size", 10)
 		bp.pressed.connect(func() -> void:
-			if not p.medida.rodando:
+			if p.medida.rodando:
+				return
+			if pair[0] == "personalizado":
+				p.ativar_personalizado()
+			else:
 				p.aplicar_preset(pair[0])
 		)
 		pre_row.add_child(bp)
@@ -1174,7 +1197,8 @@ func atualizar_cam2() -> void:
 func atualizar_benchmark() -> void:
 	if bench_texto_lbl == null or p.painel_json.is_empty():
 		return
-	var preset_rot := String(json["presets"].get(p.preset_origem, {}).get("rotulo", p.preset_origem)).to_upper()
+	var base_rot := String(json["presets"].get(p.preset_origem, {}).get("rotulo", p.preset_origem)).to_upper()
+	var preset_rot := ("PERSONALIZADO (%s)" % base_rot) if p.personalizado else base_rot
 	var carga := "%d globo(s), casos de referência 1 a %d · %s" % [p.n_globos, p.n_globos, preset_rot]
 	if p.medida.rodando:
 		var t_s: float = p.tempo_do_sorteio()
@@ -1215,8 +1239,14 @@ func atualizar() -> void:
 		elif c is Label:
 			c.text = "%.2f" % float(p.estado[id])
 	for id in botoes_preset:
-		var ativo: bool = (str(id) == p.preset_origem and not p.personalizado)
-		_aplicar_cor_botao(botoes_preset[id], BOTAO_ON if ativo else BOTAO_OFF, Color(0, 0, 0, 0), 5, 6, 3)
+		var ativo: bool = p.personalizado if str(id) == "personalizado" else (str(id) == p.preset_origem and not p.personalizado)
+		_aplicar_cor_botao(botoes_preset[id], BOTAO_ON if ativo else BOTAO_OFF, Color(0, 0, 0, 0), 5, 4, 3)
+	if preset_pilula_lbl and preset_pilula_card:
+		var base_rot := String(json["presets"].get(p.preset_origem, {}).get("rotulo", p.preset_origem)).to_upper()
+		preset_pilula_lbl.text = ("PERSONALIZADO (%s)" % base_rot) if p.personalizado else base_rot
+		var bg_pil := COR_ROXO_PERS if p.personalizado else BOTAO_ON
+		var bd_pil := Color(0.77, 0.61, 1.0, 0.70) if p.personalizado else Color(1.0, 0.88, 0.65, 0.45)
+		preset_pilula_card.add_theme_stylebox_override("panel", _estilo(bg_pil, bd_pil, 5, 8, 2))
 	for id in botoes_preset_mobile:
 		var ativo_m: bool = (str(id) == p.preset_origem and not p.personalizado)
 		_aplicar_cor_botao(botoes_preset_mobile[id], BOTAO_ON if ativo_m else BOTAO_OFF, Color(0.55, 0.70, 0.90, 0.25), 5, 9, 3)
