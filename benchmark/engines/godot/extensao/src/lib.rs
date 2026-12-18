@@ -39,7 +39,7 @@ fn hex(x: u64) -> GString {
     GString::from(&format!("{x:016x}"))
 }
 
-/// A física do sorteio para o GDScript. Uma sessão por processo, como no `nucleo_nativo`.
+/// A física do sorteio para o GDScript: uma sessão por slot (um globo cada), como no `nucleo_nativo`.
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 struct Fisica {

@@ -8,6 +8,7 @@ As 100 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
+| 18/12/26 10:52 | [`TASK-BG-017`](./2026-12-18--10h52--TASK-BG-017--estudo-humano.md) | BG | ABI do nucleo_nativo aceita os 10 slots que o contrato, o cabeçalho e a Unity prometem | - | concluida | nao_requer |
 | 18/12/26 10:41 | [`TASK-BG-016`](./2026-12-18--10h41--TASK-BG-016--estudo-humano.md) | BG | ABI do nucleo_nativo devolve 0 em vez de abortar a engine com índice de referência fora do intervalo | - | concluida | nao_requer |
 | 18/12/26 10:35 | [`TASK-BG-015`](./2026-12-18--10h35--TASK-BG-015--estudo-humano.md) | BG | digest_ok do benchmark confere a build de cada engine contra os casos do núcleo atual | - | concluida | nao_requer |
 | 18/12/26 10:08 | [`TASK-BG-014`](./2026-12-18--10h08--TASK-BG-014--estudo-humano.md) | BG | Servidor das medidas do benchmark não cai com URL malformada | - | concluida | nao_requer |
@@ -107,4 +108,3 @@ As 100 mais recentes, da mais nova para a mais antiga.
 | 01/11/26 17:38 | [`TASK-RF-011`](./2026-11-01--17h38--TASK-RF-011--estudo-humano.md) | RF | Pé biomecânico multi-corpo com dedos articulados e perfis de calçado (Descalço, Tênis, Chuteira) | 6/6 de TASK-RF-005 | concluida | aprovado |
 | 01/11/26 14:34 | [`TASK-RF-010`](./2026-11-01--14h34--TASK-RF-010--estudo-humano.md) | RF | Modelagem anatômica realista da chuteira e colisor curvo contínuo | 5/6 de TASK-RF-005 | concluida | aprovado |
 | 31/10/26 23:56 | [`TASK-RF-007`](./2026-10-31--23h56--TASK-RF-007--estudo-humano.md) | RF | Cinemática do chute e interface de preparação da falta | 2/6 de TASK-RF-005 | concluida | nao_requer |
-| 31/10/26 21:23 | [`TASK-RF-006`](./2026-10-31--21h23--TASK-RF-006--estudo-humano.md) | RF | Colisor anatômico composto da chuteira e física de impacto | 1/6 de TASK-RF-005 | concluida | dispensado |

@@ -5,7 +5,8 @@
 //! a engine pede o quadro do instante que quer desenhar e recebe a interpolação dos dois vizinhos. Assim o
 //! custo da física é o mesmo nas três engines e fica fora do laço de desenho.
 //!
-//! - **Uma sessão por processo.** `nn_iniciar` encerra a anterior.
+//! - **Uma sessão por slot**, de 0 a `MAX_SLOTS - 1` (um globo cada). Iniciar um slot encerra a sessão
+//!   anterior dele. As funções sem `_slot` usam o slot 0.
 //! - **Quem chama** é uma só thread (a de desenho da engine). O ponteiro de `nn_quadro_em` vale até a
 //!   próxima chamada.
 //! - **Quadro de estado v1** do E2, sem mudança (`f64`, `nn_quadro_len()` valores):
@@ -72,7 +73,9 @@ impl Sessao {
     }
 }
 
-pub const MAX_SLOTS: usize = 7;
+/// Slots 0 a 9: o contrato do painel aceita de 1 a 10 globos (`benchmark/contrato/painel.json`, `globos`), e
+/// o cabeçalho C e a Unity contam com 10. As engines hoje param em 7 (TASK-BG-017, RG-003-A04).
+pub const MAX_SLOTS: usize = 10;
 static SESSOES: Mutex<[Option<Sessao>; MAX_SLOTS]> = Mutex::new([const { None }; MAX_SLOTS]);
 
 fn travar<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -474,7 +477,7 @@ pub extern "C" fn nn_encerrar_slot(slot: u32) {
     encerrar_slot(slot as usize);
 }
 
-/// Encerra todos os slots ativos (até 10 globos).
+/// Encerra todos os slots ativos.
 #[unsafe(no_mangle)]
 pub extern "C" fn nn_encerrar_todos() {
     encerrar_todos();
@@ -625,6 +628,18 @@ mod testes {
             assert_eq!(nn_referencia_semente(i as u32), caso.semente);
             assert_eq!(nn_referencia_esperado(i as u32), caso.digest);
         }
+    }
+
+    /// Os slots 0 a 9 que o contrato (`painel.json`, globos 1..10), o cabeçalho C e a Unity prometem existem;
+    /// o 10 é recusado com 0. Antes, `MAX_SLOTS = 7` devolvia 0 em silêncio nos slots 7 a 9 (TASK-BG-017,
+    /// RG-003-A04). Só olha o que `nn_iniciar_slot` devolve: outro teste pode encerrar todos em paralelo.
+    #[test]
+    fn slots_vao_de_0_a_9() {
+        assert_eq!(MAX_SLOTS, 10);
+        let bolas = nn_iniciar_slot(9, 3, 0.0);
+        nn_encerrar_slot(9);
+        assert_eq!(bolas, 60, "slot 9");
+        assert_eq!(nn_iniciar_slot(10, 3, 0.0), 0, "slot 10");
     }
 
     #[test]

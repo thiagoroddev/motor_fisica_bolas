@@ -1,0 +1,216 @@
+{
+  "id": "TASK-BG-017",
+  "revisao_incremental_requerida": false,
+  "tipo": "BG",
+  "titulo": "ABI do nucleo_nativo aceita os 10 slots que o contrato, o cabeçalho e a Unity prometem",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": "compacto",
+  "valor": "desejavel",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "P"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "RG-003-A04",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "18/12/26 10:43",
+  "iniciada_em": "18/12/26 10:43",
+  "commit_base": "81ba5927474237840c68d9b6976734641b6e2ce4",
+  "concluida_em": "18/12/26 10:52",
+  "plano": {
+    "muda": [
+      "benchmark/nucleo_nativo/src/lib.rs - MAX_SLOTS de 7 para 10, com doc que aponta o contrato; doc do módulo diz \"uma sessão por slot\" em vez de \"uma sessão por processo\"; doc de nn_encerrar_todos sem o \"até 10\"; teste novo slots_vao_de_0_a_9",
+      "benchmark/nucleo_nativo/include/nucleo_nativo.h - comentário de abertura: uma sessão por slot (0..9), funções sem _slot no slot 0, uma thread por slot",
+      "benchmark/engines/godot/extensao/src/lib.rs - doc da classe Fisica: uma sessão por slot (só comentário)"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "nn_iniciar_slot(9, ...) começa o sorteio e devolve 60 bolas; nn_iniciar_slot(10, ...) devolve 0",
+        "teste": "benchmark/nucleo_nativo/src/lib.rs > slots_vao_de_0_a_9",
+        "evidencia": {
+          "comando": "cargo test -q -p nucleo_nativo slots_vao_de_0_a_9",
+          "codigo_saida": 0,
+          "saida": "running 1 test\n.\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-017-criterio-0-1797601590909.log",
+          "executado_em": "18/12/26 10:46"
+        }
+      },
+      {
+        "texto": "Cabeçalho C, doc do módulo e doc da extensão Godot descrevem uma sessão por slot, de 0 a 9, coerente com MAX_SLOTS, com o contrato (globos 1..10) e com a Unity (slot < 10)",
+        "teste": "nao se aplica: comentários; conferidos por leitura contra MAX_SLOTS, painel.json e FisicaNativa.cs (Desfecho)"
+      },
+      {
+        "texto": "Gates tipos, lint e testes verdes",
+        "teste": "gates tipos, lint e testes"
+      }
+    ],
+    "pedido_original": "corrija o A04",
+    "solucao_sugerida": null,
+    "alternativas_profissionais": [],
+    "problema_canonico": "Contrato de interface divergente da implementação (documentação de ABI desatualizada)",
+    "discordancia": {
+      "o_que_faria_diferente": "A outra saída seria baixar tudo para 7 (cabeçalho, Unity, contrato e esquema). Não recomendo: o mantenedor decidiu que o benchmark não fica preso ao que cabe no estúdio (mais globos com a TASK-RF-061), o contrato v2 já fixou 1..10, e baixar exigiria mexer no contrato, no esquema, nos testes do registro e reexportar a Unity",
+      "o_que_preocupa": "Os slots 7 a 9 ganham uso real só quando alguma engine passar de 7 globos; até lá ficam exercitados só pelo teste",
+      "o_que_existe_pronto_80_porcento": "Nenhuma conhecida"
+    },
+    "impacto": "Só o nucleo_nativo (constante e comentários) e um comentário da extensão Godot. As engines param em 7 globos e não mudam de comportamento; a Unity já dimensiona 10 buffers",
+    "riscos": [
+      "Memória: cada slot usado guarda ~14 MB de quadros (sorteio de ~67 s); slots vazios não custam nada além de um Option no vetor estático"
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram alinhar a ABI ao que ela promete; proponho trocar uma constante, três comentários e um teste. Não cria tipo, módulo nem dependência",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": null,
+      "roteiro": null,
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null,
+    "decisoes_aplicaveis": [
+      {
+        "id": "DIR-ADR-008-01",
+        "como": "Cumprida: o núcleo não muda"
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        "MAX_SLOTS e as checagens de slot já existentes em todas as funções"
+      ],
+      "novos": []
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "planejamento individual obrigatório",
+          "origem": ".mentor/skills"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "test-design",
+          "motivo": "teste que falha com 7 slots e passa com 10, sem depender do estado global compartilhado entre testes",
+          "origem": ".mentor/skills"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "P",
+        "complexidade": "Baixa",
+        "dimensao_dominante": "decisao_de_produto",
+        "perfil_modelo": "economico",
+        "effort": "baixo",
+        "justificativa": "a escolha é 7 ou 10; a decisão registrada do mantenedor e o contrato apontam 10"
+      },
+      "execucao": {
+        "tamanho": "P",
+        "complexidade": "Baixa",
+        "dimensao_dominante": "validacao_discriminatoria",
+        "perfil_modelo": "economico",
+        "effort": "baixo",
+        "justificativa": "uma constante, comentários e um teste"
+      }
+    }
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check --workspace && cargo check -p nucleo_bolas --target wasm32-unknown-unknown",
+      "codigo_saida": 0,
+      "saida": "Checking nucleo_nativo v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/benchmark/nucleo_nativo)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.40s\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.16s",
+      "executado_em": "18/12/26 10:44",
+      "commit_execucao": "81ba5927474237840c68d9b6976734641b6e2ce4",
+      "arvore_hash": "89b557e714a267cc3189a4ed7398e2f64344443a",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-017-tipos-1797601461036.log",
+      "chave_cache": "079e0bd397830d5d6d040ea2e24ecd60b727bad61d7326791abee23d9e4617ee",
+      "digest_insumos": "89b557e714a267cc3189a4ed7398e2f64344443a",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy --workspace -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking nucleo_nativo v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/benchmark/nucleo_nativo)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.39s",
+      "executado_em": "18/12/26 10:44",
+      "commit_execucao": "81ba5927474237840c68d9b6976734641b6e2ce4",
+      "arvore_hash": "89b557e714a267cc3189a4ed7398e2f64344443a",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-017-lint-1797601463072.log",
+      "chave_cache": "68cc170d8c86169961733702f8f98f34c170fbe5e80f14202c7cf83fcc95cdd4",
+      "digest_insumos": "89b557e714a267cc3189a4ed7398e2f64344443a",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test --workspace",
+      "codigo_saida": 0,
+      "saida": "running 117 tests\ntest ambiente::tests::fatores_cor_e_atrito_respeitam_limites_seguros ... ok\ntest ambiente::tests::gravidade_e_ar_umido_conferem_com_referencias_geodesicas ... ok\n... [320 linhas omitidas] ...\n     Running unittests src/lib.rs (target/debug/deps/nucleo_bolas-8de034932783a422)\n     Running unittests src/lib.rs (target/debug/deps/nucleo_nativo-9653563dc5af7d5a)\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-1eb611a2da93fa47)",
+      "executado_em": "18/12/26 10:45",
+      "commit_execucao": "81ba5927474237840c68d9b6976734641b6e2ce4",
+      "arvore_hash": "89b557e714a267cc3189a4ed7398e2f64344443a",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-017-testes-1797601556035.log",
+      "chave_cache": "7b0c89ff6f7ebc34504d48cfc09482f3c9c07cfaad005d1bb42c1e8ce0338415",
+      "digest_insumos": "89b557e714a267cc3189a4ed7398e2f64344443a",
+      "vermelho_dispensado": null
+    }
+  },
+  "achados": [],
+  "validacao": "nao_requer",
+  "validado_em": null,
+  "validacao_motivo": "Perfil enxuto: validação manual aconselhada, sem bloqueio para esta mudança.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-18--10h52--TASK-BG-017--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "18/12/26 10:46",
+    "commit_base": "81ba5927474237840c68d9b6976734641b6e2ce4",
+    "digest_do_codigo": "f7f1a5bcc7827678bed3dc641237899905eddd93bdd0b571d12522e062933b2b",
+    "duracao_ms": 45,
+    "linhas_adicionadas": 23,
+    "arquivos": [
+      "benchmark/engines/godot/extensao/src/lib.rs",
+      "benchmark/nucleo_nativo/include/nucleo_nativo.h",
+      "benchmark/nucleo_nativo/src/lib.rs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:test-design"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Diff de benchmark/nucleo_nativo/src/lib.rs (MAX_SLOTS, docs, teste novo), include/nucleo_nativo.h (abertura) e engines/godot/extensao/src/lib.rs (um comentário). Conferido contra painel.json (globos 1..10), registro.schema.json (carga.globos máx. 10) e FisicaNativa.cs (slot < 10, 10 buffers). Teste independente do estado global compartilhado. Sem dado pessoal nem log.",
+    "achados": []
+  }
+}
