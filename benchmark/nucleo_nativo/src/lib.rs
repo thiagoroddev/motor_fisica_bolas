@@ -163,7 +163,9 @@ fn calcular(mut globo: Globe, dt: f64, len: usize, gravacao: Arc<Mutex<Gravacao>
     }
 }
 
-fn iniciar_sessao(semente: u64, rpm: f64) -> Sessao {
+/// `None` quando a thread não nasce (falta de recurso do sistema): quem chama devolve 0, sem pânico
+/// dentro de `extern "C"`, que abortaria a engine (TASK-BG-016).
+fn iniciar_sessao(semente: u64, rpm: f64) -> Option<Sessao> {
     let (globo, dt) = novo_globo(semente, rpm);
     let bolas = globo.scene.balls.len();
     let len = CABECALHO + bolas * POR_BOLA;
@@ -177,9 +179,9 @@ fn iniciar_sessao(semente: u64, rpm: f64) -> Sessao {
         std::thread::Builder::new()
             .name("nucleo_nativo".into())
             .spawn(move || calcular(globo, dt, len, gravacao, parar))
-            .expect("thread da física")
+            .ok()?
     };
-    Sessao { semente, rpm, len, bolas, gravacao, parar, thread: Some(thread), saida: vec![0.0; len], esperas: 0 }
+    Some(Sessao { semente, rpm, len, bolas, gravacao, parar, thread: Some(thread), saida: vec![0.0; len], esperas: 0 })
 }
 
 /// Diferença angular em (-π, π]: a catraca vem com sinal e as outras acumulam voltas.
@@ -256,7 +258,7 @@ pub fn iniciar_slot(slot: usize, semente: u64, rpm: f64) -> usize {
     if slot >= MAX_SLOTS {
         return 0;
     }
-    let nova = iniciar_sessao(semente, rpm);
+    let Some(nova) = iniciar_sessao(semente, rpm) else { return 0 };
     let bolas = nova.bolas;
     let mut sessoes = travar(&SESSOES);
     if let Some(antiga) = sessoes[slot].as_mut() {
@@ -544,22 +546,29 @@ pub extern "C" fn nn_referencia_quantos() -> u32 {
     CASOS.len() as u32
 }
 
-/// Semente do caso `i`.
-#[unsafe(no_mangle)]
-pub extern "C" fn nn_referencia_semente(i: u32) -> u64 {
-    CASOS[i as usize].semente
+/// O caso `i`, ou `None` fora de `0..CASOS.len()`. As funções C devolvem 0 nesse caso: indexar direto
+/// entraria em pânico dentro de `extern "C"` e abortaria a engine (TASK-BG-016, RG-003-A03).
+fn caso(i: u32) -> Option<&'static nucleo_bolas::referencia::Caso> {
+    CASOS.get(i as usize)
 }
 
-/// Digest gravado no núcleo para o caso `i`.
+/// Semente do caso `i`; 0 fora de `0..nn_referencia_quantos()`.
+#[unsafe(no_mangle)]
+pub extern "C" fn nn_referencia_semente(i: u32) -> u64 {
+    caso(i).map_or(0, |c| c.semente)
+}
+
+/// Digest gravado no núcleo para o caso `i`; 0 fora de `0..nn_referencia_quantos()`.
 #[unsafe(no_mangle)]
 pub extern "C" fn nn_referencia_esperado(i: u32) -> u64 {
-    CASOS[i as usize].digest
+    caso(i).map_or(0, |c| c.digest)
 }
 
 /// Digest do caso `i` calculado nesta plataforma: roda o sorteio inteiro na thread de quem chama.
+/// 0 fora de `0..nn_referencia_quantos()`.
 #[unsafe(no_mangle)]
 pub extern "C" fn nn_digest_referencia(i: u32) -> u64 {
-    rodar(&CASOS[i as usize])
+    caso(i).map_or(0, rodar)
 }
 
 /// Os casos de referência do núcleo (`referencia::CASOS`) em JSON, para quem não lê Rust: o `registro.mjs`
@@ -598,6 +607,24 @@ mod testes {
     fn referencia_json_igual_aos_casos_do_nucleo() {
         let arquivo = include_str!("../../contrato/referencia.json");
         assert_eq!(arquivo, referencia_json(), "benchmark/contrato/referencia.json desatualizado; rode: {REGENERAR_REFERENCIA}");
+    }
+
+    /// Índice de referência fora do intervalo devolve 0, como as funções de slot. Antes, `CASOS[i]` entrava
+    /// em pânico dentro de `extern "C"`, o que aborta o processo inteiro da engine (TASK-BG-016, RG-003-A03).
+    /// `nn_digest_referencia` só é chamada fora do intervalo: dentro, roda um sorteio inteiro.
+    #[test]
+    fn referencia_fora_do_intervalo_devolve_zero() {
+        let n = nn_referencia_quantos();
+        assert_eq!(n as usize, CASOS.len());
+        for i in [n, n + 1, u32::MAX] {
+            assert_eq!(nn_referencia_semente(i), 0, "semente {i}");
+            assert_eq!(nn_referencia_esperado(i), 0, "digest esperado {i}");
+            assert_eq!(nn_digest_referencia(i), 0, "digest calculado {i}");
+        }
+        for (i, caso) in CASOS.iter().enumerate() {
+            assert_eq!(nn_referencia_semente(i as u32), caso.semente);
+            assert_eq!(nn_referencia_esperado(i as u32), caso.digest);
+        }
     }
 
     #[test]

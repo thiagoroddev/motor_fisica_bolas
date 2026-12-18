@@ -28,7 +28,8 @@ enum {
   NN_M_QUANTAS = 8
 };
 
-/* Começa a sessão; rpm <= 0 usa o padrão do globo. Devolve a quantidade de bolas. */
+/* Começa a sessão; rpm <= 0 usa o padrão do globo. Devolve a quantidade de bolas, ou 0 se a thread da física
+ * não pôde ser criada (o slot fica sem sessão). */
 uint32_t nn_iniciar(uint64_t semente, double rpm);
 /* Recomeça com a mesma semente e o mesmo rpm (tecla R). 0 sem sessão. */
 uint32_t nn_reiniciar(void);
@@ -45,6 +46,7 @@ uint32_t nn_metricas(double *destino, uint32_t n);
 uint64_t nn_digest_final(void);
 
 /* API multi-globo (slots 0..9 em paralelo, usada por Unity P/Invoke e Unreal C++). */
+/* Como nn_iniciar, no slot; 0 também com slot inválido. */
 uint32_t nn_iniciar_slot(uint32_t slot, uint64_t semente, double rpm);
 uint32_t nn_reiniciar_slot(uint32_t slot);
 void nn_encerrar_slot(uint32_t slot);
@@ -55,6 +57,8 @@ uint32_t nn_estado_slot(uint32_t slot);
 uint32_t nn_metricas_slot(uint32_t slot, double *destino, uint32_t n);
 uint64_t nn_digest_final_slot(uint32_t slot);
 
+/* Casos de referência do núcleo. Fora de 0..nn_referencia_quantos()-1, as três seguintes devolvem 0 (nenhum
+ * caso tem semente 0, e um digest 0 não ocorre na prática). */
 uint32_t nn_referencia_quantos(void);
 uint64_t nn_referencia_semente(uint32_t i);
 uint64_t nn_referencia_esperado(uint32_t i);
