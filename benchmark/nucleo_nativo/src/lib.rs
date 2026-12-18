@@ -454,6 +454,90 @@ pub extern "C" fn nn_digest_final() -> u64 {
     digest_final()
 }
 
+/// Começa o sorteio no `slot` (`0..MAX_SLOTS`); `rpm <= 0` usa o padrão do globo. Devolve bolas.
+#[unsafe(no_mangle)]
+pub extern "C" fn nn_iniciar_slot(slot: u32, semente: u64, rpm: f64) -> u32 {
+    iniciar_slot(slot as usize, semente, rpm) as u32
+}
+
+/// Recomeça o `slot` com a mesma semente e o mesmo rpm. Devolve 0 se o slot não existir.
+#[unsafe(no_mangle)]
+pub extern "C" fn nn_reiniciar_slot(slot: u32) -> u32 {
+    u32::from(reiniciar_slot(slot as usize))
+}
+
+/// Encerra apenas o `slot` indicado.
+#[unsafe(no_mangle)]
+pub extern "C" fn nn_encerrar_slot(slot: u32) {
+    encerrar_slot(slot as usize);
+}
+
+/// Encerra todos os slots ativos (até 10 globos).
+#[unsafe(no_mangle)]
+pub extern "C" fn nn_encerrar_todos() {
+    encerrar_todos();
+}
+
+/// Quantos `f64` tem o quadro do `slot` (0 sem sessão).
+#[unsafe(no_mangle)]
+pub extern "C" fn nn_quadro_len_slot(slot: u32) -> u32 {
+    let idx = slot as usize;
+    if idx >= MAX_SLOTS {
+        return 0;
+    }
+    travar(&SESSOES)[idx].as_ref().map_or(0, |s| s.len as u32)
+}
+
+/// O quadro interpolado do `slot` no instante `t_s`. O ponteiro vale até a próxima chamada no mesmo slot.
+#[unsafe(no_mangle)]
+pub extern "C" fn nn_quadro_em_slot(slot: u32, t_s: f64) -> *const f64 {
+    let idx = slot as usize;
+    if idx >= MAX_SLOTS {
+        return std::ptr::null();
+    }
+    let mut guarda = travar(&SESSOES);
+    let Some(s) = guarda[idx].as_mut() else { return std::ptr::null() };
+    escrever_quadro_em(s, t_s);
+    s.saida.as_ptr()
+}
+
+/// 0 sem sessão, 1 calculando, 2 o sorteio inteiro já calculado (por `slot`).
+#[unsafe(no_mangle)]
+pub extern "C" fn nn_estado_slot(slot: u32) -> u32 {
+    let idx = slot as usize;
+    if idx >= MAX_SLOTS {
+        return 0;
+    }
+    let guarda = travar(&SESSOES);
+    match guarda[idx].as_ref() {
+        None => 0,
+        Some(s) if travar(&s.gravacao).fim => 2,
+        Some(_) => 1,
+    }
+}
+
+/// Escreve até `n` métricas do `slot` em `destino`. Devolve quantas escreveu.
+///
+/// # Safety
+/// `destino` aponta para pelo menos `n` `f64` graváveis.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn nn_metricas_slot(slot: u32, destino: *mut f64, n: u32) -> u32 {
+    if destino.is_null() {
+        return 0;
+    }
+    let v = metricas_slot(slot as usize).como_vetor();
+    let k = (n as usize).min(v.len());
+    // SAFETY: o chamador garante `n` posições; escrevemos `k <= n`.
+    unsafe { std::ptr::copy_nonoverlapping(v.as_ptr(), destino, k) };
+    k as u32
+}
+
+/// Digest do fim do sorteio do `slot`, ou 0 enquanto calcula.
+#[unsafe(no_mangle)]
+pub extern "C" fn nn_digest_final_slot(slot: u32) -> u64 {
+    digest_final_slot(slot as usize)
+}
+
 /// Quantos casos de referência o núcleo tem.
 #[unsafe(no_mangle)]
 pub extern "C" fn nn_referencia_quantos() -> u32 {

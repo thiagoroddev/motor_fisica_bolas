@@ -1,6 +1,6 @@
 # Guia de Paridade Multi-Engine do Benchmark (`E11`)
 
-Checklist operacional consolidado a partir do Bevy (referência em `src/sorteio/`), da Godot (`TASK-SPIKE-021`/`016`) e da Babylon.js (`TASK-SPIKE-018`) para que **Godot Web, Unity, Unreal, Babylon e Three.js** já nasçam alinhados em carga, câmeras, UI, atalhos, áudio, registro e **desempenho limpo sem gargalos artificiais** — sem retrabalho manual item a item.
+Checklist operacional consolidado a partir do Bevy (referência em `src/sorteio/`), da Godot (`TASK-SPIKE-021`/`016`), da Babylon.js (`TASK-SPIKE-018`) e do Unity 6.7 URP (`TASK-SPIKE-025`) para que **Godot, Unity, Unreal, Babylon e Three.js** já nasçam alinhados em carga, câmeras, iluminação, modo Personalizado, UI, atalhos, áudio, registro e **desempenho limpo sem gargalos artificiais** — sem retrabalho manual item a item.
 
 > Habilidade correspondente para agentes: [`.claude/skills/paridade-benchmark-engines/SKILL.md`](../.claude/skills/paridade-benchmark-engines/SKILL.md) (fonte canônica do projeto em [`docs-mentor/skills/paridade-benchmark-engines/SKILL.md`](../docs-mentor/skills/paridade-benchmark-engines/SKILL.md))
 
@@ -47,7 +47,10 @@ Checklist operacional consolidado a partir do Bevy (referência em `src/sorteio/
    - `fov = 45°`, `alvo.y = 0,84 m`, `pitch = 0,04`, `distância = 2,40 m`.
    - Objetivo visual: enquadrar **da base da mesa (TV frontal inteira visível) até a borda superior do globo acrílico**, sem desperdício de chão e sem mostrar os tubos superiores.
    - Na `geral_movel`, manter `fov = 45°` mesmo com `7` globos (panorâmica próxima ao longo da fileira).
-4. **Câmera livre:** `A`/`D`, setas, botão direito (órbita), botão do meio (pan), roda do mouse (zoom) bloqueados quando o cursor está sobre o painel `[G]` e travados durante `Medir`.
+4. **Câmera livre e limites do estúdio (idênticos a `src/sorteio/mod.rs:2694–2712`):**
+   - `A`/`D`, setas, botão direito (órbita), botão do meio (pan) e roda do mouse (zoom) bloqueados quando o cursor está sobre o painel `[G]` e travados durante `Medir`.
+   - **FOV vertical:** **`45°`** para `1..4` globos (`51°`/`55°`/`58°` para `5/6/7` globos) — não estreitar `1` globo para `40°`, preservando a visão ampla do estúdio (truss, luminárias, arcos e piso).
+   - **Trava dentro do estúdio (`Estúdio: ON`):** `distância ∈ [0,40, 5,65] m`, raio horizontal `sqrt(x² + z²) <= 5,65 m` (dentro da parede de `6,10 m`) e altura `y ∈ [0,08, 3,65] m` — nunca permitir que o zoom ou pan atravesse a parede ou o teto. Com `Estúdio: OFF`, liberar o zoom até `12 m` mantendo `y >= 0,08 m`.
 
 ---
 
@@ -60,12 +63,14 @@ Checklist operacional consolidado a partir do Bevy (referência em `src/sorteio/
 3. **Modais `[K]` e `[I]`:**
    - `ATALHOS [K]`: grade em 3 colunas fechável com `Esc` e botão `Fechar [Esc]`.
    - `INFO TÉCNICA [I]`: posicionado imediatamente à direita de `[G]` (ou à esquerda quando `[G]` fechado), dentro de área rolável com altura limitada acima da barra inferior.
-4. **Gaveta `GRÁFICOS [G]`:**
-   - Botões rápidos de preset (`Mínima` / `Média` / `Alta`) no topo do painel + toggles `ON` (laranja) / `OFF` (ardósia).
+4. **Gaveta `GRÁFICOS [G]` e modo `Personalizado`:**
+   - Exibir no topo a **pílula do preset ativo** (`MÍNIMA` / `MÉDIA` / `ALTA` / `PERSONALIZADO (<base>)`) e os botões **`Mínima` | `Média` | `Alta` | `Personalizado`** + toggles `ON` (laranja) / `OFF` (ardósia).
+   - **Regra obrigatória de completude (contrato v4):** os 3 presets fixam apenas o conjunto comum de todas as engines, mas **todo recurso gráfico nativo da engine** (mesmo os desligados nos presets — ex.: Feixes Volumétricos, GI Ray Tracing / Surface Cache / SDFGI / SSIL / Lumen, SSR Temporal/Alta, Bloom, DoF Bokeh, Motion Blur, Vinheta, Aberração Cromática, Lens Flare, Film Grain, AgX, escalonadores STP/FSR/TSR, SMAA/MSAA, Frame Graph no Babylon 9+) **deve estar implementado e disponível no painel `[G]`** (desligado nos presets, livre no `Personalizado`, com novos exclusivos registrados em `painel.json` sob `"grupo": "exclusivo"`).
    - **Atenção em UI tipada por herança** (ex.: `OptionButton` herda de `Button` na Godot): atualizar `OptionButton` **antes** de `Button` genérico no loop de estado para não sobrescrever o texto das opções com `"ON"`/`"OFF"`.
-5. **Placares animados (1 globo e `G1..G7`):**
+5. **Placares animados (1 globo e `G1..G7`) e centralização 2D:**
    - **Regra física do destaque vs lista final:** bola sorteada com `pos.y >= 0,689 m` ainda está na catraca/calha — exibir **somente no quadrado arredondado dourado** (`Exibindo XX · qtd/6`); ao cair na caixa coletora (`pos.y < 0,689 m`), retrair o quadrado (`0,26 s`) e animar a entrada no próximo círculo (`0,34 s`, ease-out-back). Rodar a animação em todo quadro (fora do throttle de `200 ms` de texto).
    - **Alinhamento da coluna direita:** usar largura uniforme (`SIZE_FILL` / largura mínima igual na coluna) em `DESEMPENHO`, `CAM 2` e `G1..G7`, com os 6 círculos alinhados à direita e sementes `u64` longas abreviadas no cabeçalho do card (`s125083…`), exibindo a semente inteira em `Info [I]`.
+   - **Centralização exata dos números nas bolas 2D:** nos círculos da UI, zerar `margin`/`padding` padrão do tema nos rótulos de dígito (`width: 100%; height: 100%`) e usar diâmetro par no disco interno para margem simétrica; na TV 2D, renderizar os dígitos via SDF bilinear seguindo as proporções exatas de `bola.json` (incluindo o traço inferior).
 6. **Ocultar interface (`H` / `F10`):** ocultar/restaurar toda a UI preservando o estado dos painéis.
 
 ---
@@ -84,10 +89,16 @@ Checklist operacional consolidado a partir do Bevy (referência em `src/sorteio/
 
 ## 6. Gráficos v4, calibração e registro de medidas
 
-1. **Contrato v4 (`benchmark/contrato/painel.json`):** implementar e registrar `efeitos_pedidos`, `efeitos_efetivos` e `indisponiveis` para todas as chaves suportadas pela engine, inclusive tema `claro`/`escuro` e modo `Só Chão` (`estudio = false`).
-2. **Calibração por imagem (`TASK-SPIKE-023`):** validar com `node benchmark/calibracao/comparar.mjs` em `escuro` e `claro` (tolerância `±5%`) e gravar apenas ajustes necessários em `calibracao.<engine>.<tema>`.
-3. **Métrica multi-globo (`fisica.custo_s` e `fisica.r`):** quando cada globo roda em thread própria, reportar `custo_s = max_k(custo_s_slot)` (tempo de parede paralelo, para que `r < 1` signifique física em tempo real como no Bevy) e salvar a soma de CPU das threads em `extra.custo_cpu_soma_s`.
-4. **Gravação automática no desktop:** se `POST /medida` no `servir.mjs` não responder, acionar `node benchmark/registro.mjs gravar <arquivo>` para validar no esquema e gravar em `benchmark/resultados/<engine>/<plataforma>/` + `indice.json`.
+1. **Contrato v4 (`benchmark/contrato/painel.json`) e auditoria real da engine instalada:** sempre conferir na API/código da versão exata instalada (não em docs antigos) quais recursos existem nativamente (ex.: Unity 6.7 URP 17.7.0 tem `VolumetricFogRendererFeature` e `SurfaceCacheGIRendererFeature`; Babylon 9.0+ tem Frame Graph v1.0 com `FrameGraphVolumetricLightingTask`). Implementar e registrar `efeitos_pedidos`, `efeitos_efetivos` e `indisponiveis` para todas as chaves, inclusive tema `claro`/`escuro`, modo `Só Chão` (`estudio = false`) e todos os exclusivos do `Personalizado`.
+2. **Iluminação de estúdio fiel ao Bevy (luminárias acesas × feixes volumétricos focais):**
+   - **Luminárias do teto e softboxes:** aplicar emissão HDR em `holofote_lente_0..9`, `uplight_lente_0..5` e `softbox_luz_0..3` proporcional a `Holofotes Força` (acendendo no teto, refletindo no piso via SSR e disparando Bloom/Lens Flare; apagando quando a força é `0`).
+   - **Separação entre iluminação geral e feixes volumétricos:** `key`/`rim` iluminam os objetos sem gerar névoa atmosférica global. `Feixes Volumétr.` deve projetar **cones focais estreitos** vindos das luminárias do teto (`show_esq`/`show_dir`) + luzes de banho de cor (`banho_esq`/`banho_dir`/`neon_globo`) mantendo densidade global baixíssima para não lavar o estúdio escuro em névoa cinzenta.
+3. **Pós-processamento real no build final (sem stripping silencioso):**
+   - Confirmar visualmente no binário/exportação final (não só no Editor) que **cada** toggle de pós (`Bloom`, `DoF Bokeh`, `Motion Blur`, `Vinheta`, `Aberração Cromática`, `Lens Flare`, `Film Grain`, `GI`) altera a imagem de fato.
+   - No `DoF (Bokeh)`, recalcular `focusDistance` dinamicamente para a distância do globo focado sempre que a câmera mover ou trocar de vista (globo nítido, fundo desfocado).
+4. **Calibração por imagem (`TASK-SPIKE-023`):** validar com `node benchmark/calibracao/comparar.mjs` em `escuro` e `claro` (tolerância `±5%`) e gravar apenas ajustes necessários em `calibracao.<engine>.<tema>`.
+5. **Métrica multi-globo (`fisica.custo_s` e `fisica.r`):** quando cada globo roda em thread própria, reportar `custo_s = max_k(custo_s_slot)` (tempo de parede paralelo, para que `r < 1` signifique física em tempo real como no Bevy) e salvar a soma de CPU das threads em `extra.custo_cpu_soma_s`.
+6. **Gravação automática no desktop:** se `POST /medida` no `servir.mjs` não responder, acionar `node benchmark/registro.mjs gravar <arquivo>` para validar no esquema e gravar em `benchmark/resultados/<engine>/<plataforma>/` + `indice.json`.
 
 ---
 
@@ -128,5 +139,5 @@ Regra de ouro: **nunca trapacear no modo parado nem desligar efeitos do contrato
 
 1. Checagem de sintaxe/compilação da engine sem erros.
 2. Conferir métricas de render em `Alta` com **1 globo e 7 globos** (draw calls, triângulos, FPS estável antes/durante/depois da `CAM 2`, zero erros de console/rede).
-3. Captura headless/automatizada de screenshots cobrindo: vista padrão, `[I]`, `[K]`, `7 globos`, `globo_frontal`, `geral_movel`, e `--reproduzir`, inspecionando visualmente as imagens para garantir zero sobreposição, zero truncamento e enquadramento fiel.
+3. Captura headless/automatizada do **build final** cobrindo: vista padrão (`escuro` e `claro`), `[I]`, `[K]`, `7 globos`, `globo_frontal`, `geral_movel`, `--reproduzir`, bolas sorteadas 2D no placar e na TV, modo **`Personalizado`** com pós-processamento ligado (`Bloom`, `DoF`, `Aberração`, `Vinheta`, `Lens Flare`, `Film Grain`, `GI`) e **`Feixes Volumétr.`** focais — inspecionando visualmente as imagens para garantir efeito real de cada chave, centralização 2D, zero sobreposição, zero truncamento e enquadramento fiel.
 4. `node --test benchmark/registro.test.mjs` (`9/9` ok), `node benchmark/calibracao/comparar.mjs` (`±5%` em `escuro` e `claro`) e `node mentor.mjs task gates <ID>` (`100%` aprovados) **após a última edição**.

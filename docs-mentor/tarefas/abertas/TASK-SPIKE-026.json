@@ -1,0 +1,59 @@
+{
+  "id": "TASK-SPIKE-026",
+  "revisao_incremental_requerida": false,
+  "tipo": "SPIKE",
+  "titulo": "E11 F3b · Unity 6.7 URP Android: build arm64, UI mobile e medição no aparelho",
+  "fatia_de": "TASK-SPIKE-013",
+  "estado": "aberta",
+  "cerimonia": "Strict",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "G"
+  },
+  "depende_de": [
+    "TASK-SPIKE-018",
+    "TASK-SPIKE-025"
+  ],
+  "ordem_motivo": "Android e Web reutilizam o projeto Unity 6.7 URP, shader, UI e ponte P/Invoke criados no Desktop",
+  "fila": "reserva",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "17/12/26 17:01",
+  "iniciada_em": null,
+  "commit_base": null,
+  "concluida_em": null,
+  "plano": {
+    "muda": [],
+    "criterios_aceite": [],
+    "impacto": null,
+    "riscos": [],
+    "dependencias_novas": [],
+    "proporcionalidade": null
+  },
+  "gates": {},
+  "achados": [],
+  "validacao": "nao_requer",
+  "validado_em": null,
+  "validacao_motivo": null,
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": null,
+  "plano_ref": {
+    "arquivo": "docs-mentor/rascunhos/planejamentos/2026-12-13--teste-de-engines-nativas.md",
+    "sha256": "dfec2960cb0478e98dcc432b891f03835acb30ce8f4f6156fb6a86fa05040231",
+    "secao": null,
+    "manifesto": {
+      "docs-mentor/rascunhos/planejamentos/2026-12-13--teste-de-engines-nativas.md": "dfec2960cb0478e98dcc432b891f03835acb30ce8f4f6156fb6a86fa05040231"
+    }
+  },
+  "plano_do_epico": null
+}

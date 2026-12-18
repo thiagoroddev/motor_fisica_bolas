@@ -44,6 +44,17 @@ uint32_t nn_metricas(double *destino, uint32_t n);
 /* Digest do fim do sorteio da sessão, ou 0 enquanto calcula. */
 uint64_t nn_digest_final(void);
 
+/* API multi-globo (slots 0..9 em paralelo, usada por Unity P/Invoke e Unreal C++). */
+uint32_t nn_iniciar_slot(uint32_t slot, uint64_t semente, double rpm);
+uint32_t nn_reiniciar_slot(uint32_t slot);
+void nn_encerrar_slot(uint32_t slot);
+void nn_encerrar_todos(void);
+uint32_t nn_quadro_len_slot(uint32_t slot);
+const double *nn_quadro_em_slot(uint32_t slot, double t_s);
+uint32_t nn_estado_slot(uint32_t slot);
+uint32_t nn_metricas_slot(uint32_t slot, double *destino, uint32_t n);
+uint64_t nn_digest_final_slot(uint32_t slot);
+
 uint32_t nn_referencia_quantos(void);
 uint64_t nn_referencia_semente(uint32_t i);
 uint64_t nn_referencia_esperado(uint32_t i);

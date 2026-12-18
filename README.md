@@ -85,7 +85,7 @@ Cada tipo de compilação gera artefatos em um perfil/pasta diferente dentro de 
 
 Os comandos completos de cada gate ficam em `docs-mentor/contexto.json` (`gates`). O alvo wasm32 do núcleo está explicado em `docs-mentor/padroes-de-stack/rust.md`.
 
-### Engines do benchmark e plataforma web (Bevy, Godot, Babylon, Three)
+### Engines do benchmark e plataforma web (Bevy, Godot, Unity, Babylon, Three)
 
 Ficam fora do workspace principal e gravam seus builds em pastas separadas dentro de `target/`:
 
@@ -95,6 +95,7 @@ Ficam fora do workspace principal e gravam seus builds em pastas separadas dentr
 | **Servidor do benchmark (E11)** | — | `node benchmark/servidor/servir.mjs` (porta `8093`, recebe `POST /medida` e serve `/godot/`, `/babylon/` e `/nativo.html`) |
 | **Godot Desktop / Android (E11)** | `node benchmark/engines/godot/preparar.mjs --exportar` (ou `--android`) → `target/lab-nativo/` | `godot --path benchmark/engines/godot/projeto -- --preset=alta --globos=1 --vsync=0` |
 | **Godot Web (E11)** | `node benchmark/engines/godot/preparar.mjs --web` → `benchmark/servidor/web/godot/` | `http://127.0.0.1:8093/godot/index.html?preset=alta&globos=1` |
+| **Unity 6.7 URP Desktop (E11)** | `node benchmark/engines/unity/preparar.mjs --exportar` → `benchmark/engines/unity/exportado/linux/` | `benchmark/engines/unity/exportado/linux/e11-unity.x86_64 --preset=alta --globos=1 --vsync=0` |
 | **Babylon.js Web (E11)** | `node benchmark/engines/babylon/preparar.mjs` → `benchmark/servidor/web/babylon/` | `http://127.0.0.1:8093/babylon/index.html?preset=alta&globos=1` (WebGPU; adicione `&webgl2` para WebGL2) |
 | **Three.js (Web / E2 legado)** | `node .mentor-saidas/spikes/e2-plataforma-web/codigo/construir.mjs` → `target/lab-e2/` | `node .mentor-saidas/spikes/e2-plataforma-web/codigo/servir.mjs` (porta `8091`) |
 
@@ -124,7 +125,15 @@ godot --path benchmark/engines/godot/projeto -- --preset=alta --globos=1 --vsync
 
 *(Se preferir o binário exportado: `benchmark/engines/godot/exportado/linux/e11-godot.x86_64 --preset=alta --globos=1 --vsync=0`. Use `1`/`2`/`3`, `Q`/`E` e `Espaço` como no Bevy.)*
 
-#### Passo 3 · Abrir no Chrome sem trava de FPS (VSync OFF no navegador)
+#### Passo 3 · Unity 6.7 URP Desktop (`urp_forward_plus` Vulkan, sem trava de FPS)
+
+```bash
+benchmark/engines/unity/exportado/linux/e11-unity.x86_64 --preset=alta --globos=1 --vsync=0
+```
+
+*(Para reproduzir o último sorteio gravado: `benchmark/engines/unity/exportado/linux/e11-unity.x86_64 --reproduzir --vsync=0`. Se alterar algum script C# ou shader, reexporte antes com `node benchmark/engines/unity/preparar.mjs --exportar`. Use `1`/`2`/`3`, `Q`/`E` e `Espaço` como no Bevy.)*
+
+#### Passo 4 · Abrir no Chrome sem trava de FPS (VSync OFF no navegador)
 
 > **Importante:** o `--user-data-dir=/tmp/chrome-bench` é obrigatório para criar uma instância isolada — sem ele, se já houver outro Chrome aberto, as flags de desbloqueio de FPS são ignoradas. **Rode uma engine web por vez** (fechando a aba 3D anterior) para não disputar GPU entre abas.
 
@@ -164,7 +173,7 @@ google-chrome --disable-frame-rate-limit --disable-gpu-vsync --user-data-dir=/tm
 
 *(Em cada URL, use `3`/`2`/`1` para `Alta`/`Média`/`Mínima`, `Q`/`E` para `1` a `7` globos e `Espaço` para gravar a rodada de `70 s`.)*
 
-#### Passo 4 · Conferir resultados e painel comparativo
+#### Passo 5 · Conferir resultados e painel comparativo
 
 ```bash
 node benchmark/registro.mjs indice
