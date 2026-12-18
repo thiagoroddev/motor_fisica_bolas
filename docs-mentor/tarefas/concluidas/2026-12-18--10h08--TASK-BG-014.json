@@ -1,0 +1,202 @@
+{
+  "id": "TASK-BG-014",
+  "revisao_incremental_requerida": false,
+  "tipo": "BG",
+  "titulo": "Servidor das medidas do benchmark não cai com URL malformada",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": "compacto",
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "P"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "RG-003-A01",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "18/12/26 10:01",
+  "iniciada_em": "18/12/26 10:01",
+  "commit_base": "d517e1718f56468075eadbe690bbe8f8e808be3b",
+  "concluida_em": "18/12/26 10:08",
+  "plano": {
+    "muda": [
+      "benchmark/servidor/servir.mjs - o handler decodifica o caminho do pedido dentro de try (caminhoDoPedido) e responde 400 quando a URL não se interpreta; arquivoPedido passa a receber o caminho já decodificado",
+      "benchmark/servidor/servir.test.mjs - teste novo: sobe o servir.mjs numa porta livre, manda URLs malformadas (escape % inválido e //[ cru) e confere 400 com o servidor ainda no ar; prende também a recusa de caminho fora de web/"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "GET com escape % malformado ou com //[ recebe 400 e o servidor continua respondendo ao pedido seguinte",
+        "teste": "benchmark/servidor/servir.test.mjs > URL com escape malformado recebe 400, e o servidor continua respondendo",
+        "evidencia": {
+          "comando": "node --test benchmark/servidor/servir.test.mjs",
+          "codigo_saida": 0,
+          "saida": "✔ URL com escape malformado recebe 400, e o servidor continua respondendo (182.098305ms)\n✔ caminho que sai de web/ continua recusado (169.036843ms)\nℹ tests 2\nℹ suites 0\nℹ pass 2\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 437.767792",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-014-criterio-0-1797599019542.log",
+          "executado_em": "18/12/26 10:03"
+        }
+      },
+      {
+        "texto": "Caminho que sai de web/ (%2e%2e) continua recusado com 404",
+        "teste": "benchmark/servidor/servir.test.mjs > caminho que sai de web/ continua recusado",
+        "evidencia": {
+          "comando": "node --test benchmark/servidor/servir.test.mjs",
+          "codigo_saida": 0,
+          "saida": "✔ URL com escape malformado recebe 400, e o servidor continua respondendo (179.432771ms)\n✔ caminho que sai de web/ continua recusado (164.227055ms)\nℹ tests 2\nℹ suites 0\nℹ pass 2\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 428.621243",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-014-criterio-1-1797599020296.log",
+          "executado_em": "18/12/26 10:03"
+        }
+      },
+      {
+        "texto": "As rotas reais (/, /painel.json, /disponivel.json, /medidas.json, /babylon/index.html) continuam com 200 e o POST /medida não muda",
+        "teste": "nao se aplica: rotas conferidas por execução do servidor nesta tarefa (Desfecho); o POST /medida não foi tocado e o gravar continua coberto em benchmark/registro.test.mjs"
+      },
+      {
+        "texto": "Suíte JS do benchmark verde",
+        "teste": "node --test benchmark/",
+        "evidencia": {
+          "comando": "node --test benchmark/",
+          "codigo_saida": 0,
+          "saida": "✔ decodificarPng e codificarPngRgba preservam dimensões e pixels (2.052078ms)\n✔ compara_regioes_e_detecta_diferenca_de_brilho (2.591699ms)\n✔ sugere_fator_ou_mantem_padrao_conforme_tolerancia (1.276534ms)\n... [17 linhas omitidas] ...\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 3927.676117",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-014-criterio-3-1797599024577.log",
+          "executado_em": "18/12/26 10:03"
+        }
+      }
+    ],
+    "pedido_original": "corrija o A01 do servidor das medidas",
+    "solucao_sugerida": "Da RG-003-A01: trazer arquivoPedido para dentro do try (ou tratar URIError como 400); opcional, server.on(clientError) e limitar o acúmulo em saida/recusadas/",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Validar a entrada na fronteira: interpretar a URL num ponto só e responder 400 (Bad Request) ao que não se interpreta, como fazem os servidores estáticos (serve-static/send respondem 400 a URIError)",
+        "pegaria_o_caso": "Sim: o único caminho do erro é decodeURIComponent/new URL sobre req.url no handler",
+        "custo": "Uma função e um try no handler"
+      },
+      {
+        "pratica": "Rede de segurança no processo: process.on(uncaughtException) ou um try em volta do handler inteiro",
+        "pegaria_o_caso": "Sim, o servidor não cairia, mas esconde a causa: o pedido ficaria sem resposta ou com 500, e qualquer outro erro de programação também seria engolido",
+        "custo": "Pequeno, mas mascara defeito; não recomendado como correção"
+      },
+      {
+        "pratica": "Trocar o servidor caseiro por serve-static/sirv",
+        "pegaria_o_caso": "Sim para os estáticos, mas o servidor tem rotas próprias (POST /medida, /disponivel.json) e cabeçalhos COOP/COEP; seria dependência nova para um laboratório",
+        "custo": "Dependência nova e reescrita maior que o defeito"
+      }
+    ],
+    "problema_canonico": "Validação de entrada na fronteira (input validation); negação de serviço por exceção não tratada no handler HTTP",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar para o escopo. Os opcionais da RG-003 (clientError e teto de saida/recusadas) ficam fora: não derrubam o servidor hoje (o Node já responde 400 a pedido HTTP inválido sem clientError) e o acúmulo exige alguém mandando POSTs fora do esquema",
+      "o_que_preocupa": "O servidor continua sem autenticação em 0.0.0.0, por decisão (só rede de casa). A correção fecha a queda, não o acesso",
+      "o_que_existe_pronto_80_porcento": "serve-static/sirv tratam isso, mas não as rotas próprias; nenhuma dependência justificada"
+    },
+    "impacto": "Só o servidor das medidas do benchmark (benchmark/servidor/servir.mjs). Registro, esquema, engines, app e núcleo não mudam",
+    "riscos": [
+      "As rotas JSON passam a comparar o caminho decodificado: /disponivel.json e /medidas.json não têm escape, então respondem igual (conferido por execução)"
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram corrigir a queda do servidor com URL malformada; proponho decodificar o caminho num try e responder 400, mais um teste que sobe o servidor de verdade. O teste é arquivo novo e é do tamanho do pedido porque é a única forma de provar que o processo não cai: o servidor não exporta o handler, e não mudei sua forma de iniciar para isso",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": null,
+      "roteiro": null,
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null,
+    "decisoes_aplicaveis": [],
+    "reuso": {
+      "existentes": [
+        "arquivoPedido e sua contenção de caminho em web/ (mantida)",
+        "padrão de teste node:test de benchmark/registro.test.mjs (roda com node --test benchmark/)"
+      ],
+      "novos": [
+        "caminhoDoPedido em servir.mjs: um ponto só para interpretar a URL",
+        "benchmark/servidor/servir.test.mjs"
+      ]
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "planejamento individual obrigatório",
+          "origem": ".mentor/skills"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "test-design",
+          "motivo": "teste discriminatório: falha no código antigo (mutação conferida) e passa com a correção",
+          "origem": ".mentor/skills"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "P",
+        "complexidade": "Baixa",
+        "dimensao_dominante": "validacao_discriminatoria",
+        "perfil_modelo": "economico",
+        "effort": "baixo",
+        "justificativa": "causa e solução demonstradas por execução na RG-003"
+      },
+      "execucao": {
+        "tamanho": "P",
+        "complexidade": "Baixa",
+        "dimensao_dominante": "validacao_discriminatoria",
+        "perfil_modelo": "economico",
+        "effort": "baixo",
+        "justificativa": "um arquivo e um teste; o cuidado é o teste subir o processo real e provar que ele não cai"
+      }
+    }
+  },
+  "gates": {},
+  "achados": [],
+  "validacao": "nao_requer",
+  "validado_em": null,
+  "validacao_motivo": "Perfil enxuto: validação manual aconselhada, sem bloqueio para esta mudança.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-18--10h08--TASK-BG-014--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "18/12/26 10:04",
+    "commit_base": "d517e1718f56468075eadbe690bbe8f8e808be3b",
+    "digest_do_codigo": "2c6f2a6f05e7e486c116be728a72f1f893c5c4887b818e24541b0eabae9bc818",
+    "duracao_ms": 48,
+    "linhas_adicionadas": 81,
+    "arquivos": [
+      "benchmark/servidor/servir.mjs",
+      "benchmark/servidor/servir.test.mjs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:test-design"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "benchmark/servidor/servir.mjs (diff inteiro: caminhoDoPedido, try no handler, arquivoPedido com caminho decodificado) e benchmark/servidor/servir.test.mjs (arquivo novo, inteiro), com a habilidade test-design. Reuso: arquivoPedido e sua contenção mantidos; padrão node:test de registro.test.mjs seguido. Erros e bordas: escape % malformado, //[ cru, %2e%2e, rotas JSON com caminho decodificado. Teste discriminatório conferido por mutação (código do HEAD falha o caso 1). RNF: sem dado pessoal nem log novo. Lint: o projeto não declara lint JS (lint_json ausente), nada conferido por regra.",
+    "achados": [
+      {
+        "nivel": "observacao",
+        "arquivo": "benchmark/servidor/servir.test.mjs",
+        "linha": 35,
+        "problema": "A espera pela prontidão procura 'links:' em cada pedaço do stdout; se o Node partisse a linha em dois pedaços, o teste esperaria até o timeout do node:test em vez de falhar com mensagem. Não ocorre com uma linha curta escrita de uma vez.",
+        "sugestao": "Acumular o stdout antes de procurar, se algum dia a primeira linha crescer.",
+        "destino": "descartar",
+        "motivo": "linha curta de um único console.log; custo maior que o risco"
+      }
+    ]
+  }
+}
