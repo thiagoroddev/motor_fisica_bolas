@@ -5,6 +5,7 @@ mod desafio;
 mod falta;
 mod sorteio;
 mod performance_telemetry;
+mod ajuda;
 
 use std::collections::VecDeque;
 use std::f64::consts::PI;
@@ -373,40 +374,10 @@ fn main() {
     }
 
     if args.iter().any(|a| a == "--help" || a == "-h") {
-        println!("=== SALA DE BOLAS 3D — AJUDA / CLI PARA AGENTES DE IA ===");
-        println!("Opcoes de linha de comando:");
-        println!("  --benchmark, --calibrate, --headless, --ai-eval");
-        println!("      Executa a bateria de calibracao automatizada em alta velocidade (100% headless, sem janela 3D)");
-        println!("      Gera o relatorio completo em stdout e salva em telemetry/ai_calibration_report.json.");
-        println!("  --benchmark-contato");
-        println!("      Mede a CPU do contato entre bolas: 60 bolas de sorteio numa caixa agitada, 10 s simulados.");
-        println!("      Salva telemetry/benchmark_contato.json (rode com --release).");
-        println!("  --benchmark-globo");
-        println!("      Mede a CPU do globo de sorteio: 60 bolas, rotores girando, 30 s no passo real do modo.");
-        println!("      Salva telemetry/benchmark_globo.json (rode com --release).");
-        println!("  --benchmark-sorteio");
-        println!("      Roda o sorteio completo sem janela: carga pelos tubos, mistura e capturas.");
-        println!("      Salva telemetry/benchmark_sorteio.json (rode com --release).");
-        println!("  --sorteio");
-        println!("      Abre o globo de sorteio (Stresa): espaco inicia a carga e o ciclo do sorteio.");
-        println!("  --benchmark-engines [--globos N] [--preset minima|media|alta]");
-        println!("      Benchmark de engines (E11): o globo k roda o sorteio de referencia k; Espaco mede 70 s");
-        println!("      com o roteiro de cameras e grava em benchmark/resultados/bevy/desktop/ (rode com --release).");
-        println!("  --sem-vsync");
-        println!("      Com --sorteio ou --benchmark-engines: desliga o VSync (FPS sem trava). Para comparar engines,");
-        println!("      meca com ele; o VSync entra no registro da rodada (configuracao.vsync).");
-        println!("  --campo, --futsal, --basquete, --ping-pong, --golfe, --tenis, --volei, --beisebol, --superball, --bola-sorteio");
-        println!("      Inicia o simulador 3D diretamente com a bola especificada.");
-        println!("  --carrinho");
-        println!("      Abre a bancada de impacto: quadra de futsal com gols e carrinho RC dirigivel.");
-        println!("  --desafio");
-        println!("      Abre o desafio da falta: por fora da barreira, no angulo, com a bola de futebol de campo.");
-        println!("  --falta");
-        println!("      Abre o modo cobranca de falta com chuteira anatomica, mira 3D e fisica continua.");
-        println!("  --biomecanica");
-        println!("      Abre o laboratorio de chutes com esqueleto MyoSim, perna multi-articulada e calcado 3D.");
-        println!("  Sem argumentos: Inicia a interface grafica interativa 3D Bevy.");
-        println!("Atalhos interativos no teclado para IA e Usuarios:");
+        // Gerado do catálogo em `ajuda.rs`; um teste confere que toda flag lida no código está lá.
+        print!("{}", ajuda::texto_da_ajuda());
+        println!();
+        println!("ATALHOS DA SALA DE BOLAS (o --sorteio tem os seus no painel [K]):");
         println!("  [F11] Dispara a bateria de calibracao de IA e salva o relatorio.");
         println!("  [F12] Exporta os dados completos do ultimo voo em JSON e CSV.");
         println!("  [X] ou [F10] Oculta ou exibe o HUD.");

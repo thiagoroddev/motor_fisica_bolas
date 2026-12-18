@@ -25,6 +25,10 @@ blender --background --factory-startup --python ferramentas/blender/preparar_glo
 Os benchmarks gravam `telemetry/benchmark_globo.json`, `telemetry/benchmark_contato.json` e
 `telemetry/benchmark_sorteio.json`.
 
+As flags do modo (globos e arranjo, câmeras, preset, som, painéis, semente, reprodução) estão no
+`cargo run -- --help`. Ele é gerado de `src/ajuda.rs`, e um teste confere que toda flag lida no código
+está lá; por isso a lista não é copiada aqui.
+
 ## O que é
 
 Globo inspirado na Stresa da Ryo-Catteau, num palco de TV. Uma roda de quatro pás e o cubo com três
