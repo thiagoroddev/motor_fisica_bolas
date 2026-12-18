@@ -263,11 +263,11 @@ pub fn iniciar_slot(slot: usize, semente: u64, rpm: f64) -> usize {
     }
     let Some(nova) = iniciar_sessao(semente, rpm) else { return 0 };
     let bolas = nova.bolas;
-    let mut sessoes = travar(&SESSOES);
-    if let Some(antiga) = sessoes[slot].as_mut() {
-        antiga.encerrar();
+    // Troca com a trava e encerra a antiga sem ela (ver `encerrar_slot`).
+    let antiga = travar(&SESSOES)[slot].replace(nova);
+    if let Some(mut s) = antiga {
+        s.encerrar();
     }
-    sessoes[slot] = Some(nova);
     bolas
 }
 
@@ -296,17 +296,22 @@ pub fn encerrar_slot(slot: usize) {
     if slot >= MAX_SLOTS {
         return;
     }
-    if let Some(mut s) = travar(&SESSOES)[slot].take() {
+    // A sessão sai do vetor com a trava e é encerrada sem ela: o `join` espera a thread terminar o bloco
+    // corrente, e os outros globos não podem ficar parados esse tempo (TASK-BG-018, RG-003-A05).
+    let antiga = travar(&SESSOES)[slot].take();
+    if let Some(mut s) = antiga {
         s.encerrar();
     }
 }
 
 pub fn encerrar_todos() {
-    let mut sessoes = travar(&SESSOES);
-    for slot in &mut *sessoes {
-        if let Some(mut s) = slot.take() {
-            s.encerrar();
-        }
+    // Tira todas com a trava; sem ela, pede a todas que parem e só então espera cada uma (ver `encerrar_slot`).
+    let mut antigas: Vec<Sessao> = travar(&SESSOES).iter_mut().filter_map(Option::take).collect();
+    for s in &antigas {
+        s.parar.store(true, Ordering::Relaxed);
+    }
+    for s in &mut antigas {
+        s.encerrar();
     }
 }
 
@@ -640,6 +645,59 @@ mod testes {
         nn_encerrar_slot(9);
         assert_eq!(bolas, 60, "slot 9");
         assert_eq!(nn_iniciar_slot(10, 3, 0.0), 0, "slot 10");
+    }
+
+    /// Encerrar ou reiniciar um slot espera a thread dele terminar (`join`). Essa espera não pode segurar a
+    /// trava global `SESSOES`, senão os `quadro_em` dos outros globos ficam parados durante o reinício
+    /// (TASK-BG-018, RG-003-A05). O slot 8 recebe uma sessão cuja thread só sai quando o teste manda: o `join`
+    /// fica preso, e o teste confere que a trava está livre enquanto isso.
+    #[test]
+    fn join_ao_encerrar_nao_segura_a_trava_global() {
+        type Acao = fn();
+        let acoes: [(&str, Acao); 3] = [
+            ("encerrar_slot", || encerrar_slot(8)),
+            ("reiniciar (iniciar_slot)", || {
+                iniciar_slot(8, 4, 0.0);
+            }),
+            ("encerrar_todos", encerrar_todos),
+        ];
+        for (nome, acao) in acoes {
+            let (solta, espera) = std::sync::mpsc::channel::<()>();
+            let parar = Arc::new(AtomicBool::new(false));
+            let thread = std::thread::spawn(move || {
+                let _ = espera.recv();
+            });
+            let gravacao = Gravacao { quadros: vec![0.0], n: 1, fim: false, custo_s: 0.0, digest_final: 0 };
+            let presa = Sessao {
+                semente: 4,
+                rpm: 0.0,
+                len: 1,
+                bolas: 0,
+                gravacao: Arc::new(Mutex::new(gravacao)),
+                parar: Arc::clone(&parar),
+                thread: Some(thread),
+                saida: vec![0.0],
+                esperas: 0,
+            };
+            travar(&SESSOES)[8] = Some(presa);
+
+            let quem_encerra = std::thread::spawn(acao);
+            // `encerrar` liga `parar` e logo em seguida faz o `join`, que fica preso.
+            while !parar.load(Ordering::Relaxed) {
+                std::thread::yield_now();
+            }
+            // Outros testes do crate também usam a trava por instantes; basta conseguir uma vez.
+            let inicio = Instant::now();
+            let mut livre = false;
+            while !livre && inicio.elapsed().as_secs_f64() < 2.0 {
+                livre = SESSOES.try_lock().is_ok();
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            let _ = solta.send(());
+            quem_encerra.join().expect("quem encerra");
+            encerrar_slot(8);
+            assert!(livre, "{nome}: a trava global ficou presa durante o join da thread do slot 8");
+        }
     }
 
     #[test]
