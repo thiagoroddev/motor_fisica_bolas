@@ -1,8 +1,9 @@
 /* Laboratório do E11 (TASK-SPIKE-011): ABI C do núcleo do sorteio, para Unity (P/Invoke) e Unreal (C++).
  *
- * Uma sessão por processo; quem chama é uma só thread (a de desenho). Uma thread da biblioteca calcula o
- * sorteio inteiro, um quadro a cada 1/60 s simulado, e nn_quadro_em devolve a interpolação no instante
- * pedido. O quadro é o "quadro de estado v1" do E2 (ver src/lib.rs):
+ * Uma sessão por slot (0..9, um globo cada); as funções sem _slot usam o slot 0. Quem chama é uma só thread
+ * (a de desenho). Por slot, uma thread da biblioteca calcula o sorteio inteiro, um quadro a cada 1/60 s
+ * simulado, e nn_quadro_em devolve a interpolação no instante pedido. O quadro é o "quadro de estado v1"
+ * do E2 (ver src/lib.rs):
  *   [0] tempo (s)   [1] estado (0 Loading ... 8 Finished)   [2..6] roda, agitador, catraca (rad),
  *   gaveta (0 a 1), pino (m)   [7] quantas sorteadas   [8..13] números   [14..] por bola px,py,pz,qx,qy,qz,qw
  * Unidades SI, eixos do núcleo. A conversão para os eixos de cada engine é da engine. */
