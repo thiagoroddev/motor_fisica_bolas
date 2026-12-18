@@ -1,0 +1,237 @@
+{
+  "id": "TASK-BG-016",
+  "revisao_incremental_requerida": false,
+  "tipo": "BG",
+  "titulo": "ABI do nucleo_nativo devolve 0 em vez de abortar a engine com índice de referência fora do intervalo",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": "compacto",
+  "valor": "desejavel",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "P"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "RG-003-A03",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "18/12/26 10:36",
+  "iniciada_em": "18/12/26 10:36",
+  "commit_base": "4cdbf615dba67a8da3ad9585dd6af545e9718295",
+  "concluida_em": "18/12/26 10:41",
+  "plano": {
+    "muda": [
+      "benchmark/nucleo_nativo/src/lib.rs - nn_referencia_semente, nn_referencia_esperado e nn_digest_referencia devolvem 0 com índice fora de 0..CASOS.len(), em vez de entrar em pânico dentro de extern \"C\" (aborta o processo da engine); iniciar_sessao devolve None quando a thread não nasce, e iniciar_slot devolve 0 sem guardar sessão, em vez de .expect; testes novos dos índices fora",
+      "benchmark/nucleo_nativo/include/nucleo_nativo.h - comentários das três funções de referência e de nn_iniciar/nn_iniciar_slot dizem o que devolvem fora do intervalo e quando a sessão não começa"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "nn_referencia_semente, nn_referencia_esperado e nn_digest_referencia com índice igual a nn_referencia_quantos() e com u32::MAX devolvem 0, sem pânico",
+        "teste": "benchmark/nucleo_nativo/src/lib.rs > referencia_fora_do_intervalo_devolve_zero",
+        "evidencia": {
+          "comando": "cargo test -q -p nucleo_nativo referencia_fora_do_intervalo_devolve_zero",
+          "codigo_saida": 0,
+          "saida": "running 1 test\n.\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-016-criterio-0-1797601196352.log",
+          "executado_em": "18/12/26 10:39"
+        }
+      },
+      {
+        "texto": "Índices válidos continuam devolvendo a semente e o digest do caso",
+        "teste": "benchmark/nucleo_nativo/src/lib.rs > referencia_fora_do_intervalo_devolve_zero",
+        "evidencia": {
+          "comando": "cargo test -q -p nucleo_nativo referencia_fora_do_intervalo_devolve_zero",
+          "codigo_saida": 0,
+          "saida": "running 1 test\n.\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-016-criterio-1-1797601196742.log",
+          "executado_em": "18/12/26 10:39"
+        }
+      },
+      {
+        "texto": "Falha ao criar a thread da física devolve 0 bolas e deixa o slot sem sessão, sem pânico",
+        "teste": "nao se aplica: a falha de spawn de thread não se provoca de forma determinística num teste; conferido por leitura (Desfecho)"
+      },
+      {
+        "texto": "Gates tipos, lint e testes verdes",
+        "teste": "gates tipos, lint e testes"
+      }
+    ],
+    "pedido_original": "corrija o A03 da ABI",
+    "solucao_sugerida": "Da RG-003-A03: devolver 0 fora do intervalo nas três funções de referência, como as funções de slot já fazem; na mesma linha, tirar o .expect(\"thread da física\") de iniciar_sessao",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Validar o argumento na fronteira e devolver um valor sentinela documentado (0), o mesmo contrato das funções de slot desta ABI",
+        "pegaria_o_caso": "Sim: os três pânicos vêm da indexação CASOS[i] sem conferência; com a checagem não há pânico possível nesses caminhos",
+        "custo": "Uma checagem por função e uma linha no cabeçalho"
+      },
+      {
+        "pratica": "Envolver cada função extern \"C\" em std::panic::catch_unwind e devolver um código de erro",
+        "pegaria_o_caso": "Sim, e pegaria também pânicos ainda desconhecidos, mas só funciona com panic=unwind (o perfil de release do construir.mjs usa panic=abort, onde catch_unwind não pega nada) e espalha boilerplate em ~25 funções",
+        "custo": "Alto para o ganho, e inútil no binário que as engines usam"
+      }
+    ],
+    "problema_canonico": "Pânico atravessando fronteira FFI (unwinding across extern \"C\" → abort); validação de argumento na fronteira de uma ABI C",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar para o escopo",
+      "o_que_preocupa": "0 como sentinela: semente 0 e digest 0 não existem nos casos (sementes 1..10, digests de 64 bits), então não há ambiguidade hoje; um caso futuro com semente 0 tornaria o sentinela ambíguo. Fica registrado no cabeçalho",
+      "o_que_existe_pronto_80_porcento": "Nenhuma conhecida; é a mesma convenção das funções de slot desta ABI"
+    },
+    "impacto": "Só a biblioteca nucleo_nativo (laboratório do E11) e o cabeçalho C. Núcleo, app, engines e registro não mudam; Godot e Unity continuam chamando as mesmas funções",
+    "riscos": [
+      "Engine que dependesse do pânico para detectar índice errado: nenhuma, todos os chamadores atuais passam índice válido (conferido na RG-003)"
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram que a ABI não aborte a engine com índice fora; proponho uma checagem em cada uma das três funções, tirar o .expect da criação da thread e um teste. Não cria tipo, módulo nem dependência",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": null,
+      "roteiro": null,
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null,
+    "decisoes_aplicaveis": [
+      {
+        "id": "DIR-ADR-008-01",
+        "como": "Cumprida: o núcleo não muda; a mudança fica na camada de ABI do laboratório"
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        "convenção \"devolve 0 fora do intervalo\" das funções de slot (nn_quadro_len_slot, nn_estado_slot, MAX_SLOTS)",
+        "referencia::CASOS"
+      ],
+      "novos": []
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "planejamento individual obrigatório",
+          "origem": ".mentor/skills"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "test-design",
+          "motivo": "teste que hoje aborta o processo de teste e passa depois da checagem",
+          "origem": ".mentor/skills"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "P",
+        "complexidade": "Baixa",
+        "dimensao_dominante": "validacao_discriminatoria",
+        "perfil_modelo": "economico",
+        "effort": "baixo",
+        "justificativa": "causa e solução demonstradas na RG-003"
+      },
+      "execucao": {
+        "tamanho": "P",
+        "complexidade": "Baixa",
+        "dimensao_dominante": "validacao_discriminatoria",
+        "perfil_modelo": "economico",
+        "effort": "baixo",
+        "justificativa": "um arquivo Rust e o cabeçalho"
+      }
+    }
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check --workspace && cargo check -p nucleo_bolas --target wasm32-unknown-unknown",
+      "codigo_saida": 0,
+      "saida": "Checking nucleo_nativo v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/benchmark/nucleo_nativo)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.38s\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.17s",
+      "executado_em": "18/12/26 10:37",
+      "commit_execucao": "4cdbf615dba67a8da3ad9585dd6af545e9718295",
+      "arvore_hash": "f1a63e0e51dea55484ca608b743176bcec0b9fa5",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-016-tipos-1797601075388.log",
+      "chave_cache": "9691c76e74da94bfa9c1fc35a917ca8e422b004de9169186681709f33bdfc8a3",
+      "digest_insumos": "f1a63e0e51dea55484ca608b743176bcec0b9fa5",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy --workspace -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking nucleo_nativo v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/benchmark/nucleo_nativo)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.33s",
+      "executado_em": "18/12/26 10:37",
+      "commit_execucao": "4cdbf615dba67a8da3ad9585dd6af545e9718295",
+      "arvore_hash": "f1a63e0e51dea55484ca608b743176bcec0b9fa5",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-016-lint-1797601077436.log",
+      "chave_cache": "e260ea42f442e5755129e39e40021c317a50b8d8fbca9d6cdf5a04f8291b17f1",
+      "digest_insumos": "f1a63e0e51dea55484ca608b743176bcec0b9fa5",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test --workspace",
+      "codigo_saida": 0,
+      "saida": "running 117 tests\ntest ambiente::tests::fatores_cor_e_atrito_respeitam_limites_seguros ... ok\ntest ambiente::tests::gravidade_e_ar_umido_conferem_com_referencias_geodesicas ... ok\n... [319 linhas omitidas] ...\n     Running unittests src/lib.rs (target/debug/deps/nucleo_bolas-8de034932783a422)\n     Running unittests src/lib.rs (target/debug/deps/nucleo_nativo-9653563dc5af7d5a)\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-1eb611a2da93fa47)",
+      "executado_em": "18/12/26 10:39",
+      "commit_execucao": "4cdbf615dba67a8da3ad9585dd6af545e9718295",
+      "arvore_hash": "f1a63e0e51dea55484ca608b743176bcec0b9fa5",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-016-testes-1797601171455.log",
+      "chave_cache": "f599aba3800c7ca0133ab17596c43185806ac2578c9ab6a6d30ddd2b9ac393f7",
+      "digest_insumos": "f1a63e0e51dea55484ca608b743176bcec0b9fa5",
+      "vermelho_dispensado": null
+    }
+  },
+  "achados": [],
+  "validacao": "nao_requer",
+  "validado_em": null,
+  "validacao_motivo": "Perfil enxuto: validação manual aconselhada, sem bloqueio para esta mudança.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-18--10h41--TASK-BG-016--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "18/12/26 10:39",
+    "commit_base": "4cdbf615dba67a8da3ad9585dd6af545e9718295",
+    "digest_do_codigo": "f91a2045f836000ec1d6de18b1b45e930772d51162d8324e41ee9af072388cd2",
+    "duracao_ms": 44,
+    "linhas_adicionadas": 41,
+    "arquivos": [
+      "benchmark/nucleo_nativo/include/nucleo_nativo.h",
+      "benchmark/nucleo_nativo/src/lib.rs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:test-design"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Diff de benchmark/nucleo_nativo/src/lib.rs (caso, três funções de referência, iniciar_sessao -> Option, iniciar_slot, teste novo) e do cabeçalho include/nucleo_nativo.h. Reuso: convenção 0-fora-do-intervalo das funções de slot. Bordas: n, n+1 e u32::MAX; falha de spawn conferida por leitura (retorna antes de travar SESSOES e não toca o slot). Chamadores conferidos: Godot (extensao/src/lib.rs) e Unity (FisicaNativa.cs) usam as mesmas assinaturas. Sem dado pessoal nem log.",
+    "achados": []
+  }
+}

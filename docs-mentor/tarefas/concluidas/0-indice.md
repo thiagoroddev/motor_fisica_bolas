@@ -8,6 +8,7 @@ As 100 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
+| 18/12/26 10:41 | [`TASK-BG-016`](./2026-12-18--10h41--TASK-BG-016--estudo-humano.md) | BG | ABI do nucleo_nativo devolve 0 em vez de abortar a engine com índice de referência fora do intervalo | - | concluida | nao_requer |
 | 18/12/26 10:35 | [`TASK-BG-015`](./2026-12-18--10h35--TASK-BG-015--estudo-humano.md) | BG | digest_ok do benchmark confere a build de cada engine contra os casos do núcleo atual | - | concluida | nao_requer |
 | 18/12/26 10:08 | [`TASK-BG-014`](./2026-12-18--10h08--TASK-BG-014--estudo-humano.md) | BG | Servidor das medidas do benchmark não cai com URL malformada | - | concluida | nao_requer |
 | 17/12/26 21:54 | [`TASK-SPIKE-025`](./2026-12-17--21h54--TASK-SPIKE-025--estudo-humano.md) | SPIKE | E11 F3a · Unity 6.7 URP Desktop: C-ABI multi-globo, cena, BolaSDF, efeitos v4, UI Toolkit e medida 70 s | 1/3 de TASK-SPIKE-013 | concluida | aprovado |
@@ -107,4 +108,3 @@ As 100 mais recentes, da mais nova para a mais antiga.
 | 01/11/26 14:34 | [`TASK-RF-010`](./2026-11-01--14h34--TASK-RF-010--estudo-humano.md) | RF | Modelagem anatômica realista da chuteira e colisor curvo contínuo | 5/6 de TASK-RF-005 | concluida | aprovado |
 | 31/10/26 23:56 | [`TASK-RF-007`](./2026-10-31--23h56--TASK-RF-007--estudo-humano.md) | RF | Cinemática do chute e interface de preparação da falta | 2/6 de TASK-RF-005 | concluida | nao_requer |
 | 31/10/26 21:23 | [`TASK-RF-006`](./2026-10-31--21h23--TASK-RF-006--estudo-humano.md) | RF | Colisor anatômico composto da chuteira e física de impacto | 1/6 de TASK-RF-005 | concluida | dispensado |
-| 26/10/26 15:29 | [`TASK-RF-004`](./2026-10-26--15h29--TASK-RF-004--estudo-humano.md) | RF | Objetos selecionáveis com controles próprios à frente do carrinho | 3/3 de TASK-RF-001 | concluida | aprovado |
