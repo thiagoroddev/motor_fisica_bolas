@@ -1,0 +1,236 @@
+{
+  "id": "TASK-BG-018",
+  "revisao_incremental_requerida": false,
+  "tipo": "BG",
+  "titulo": "Reiniciar ou encerrar um globo no nucleo_nativo não trava os outros durante o join da thread",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": "compacto",
+  "valor": "desejavel",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "P"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "RG-003-A05",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "18/12/26 10:57",
+  "iniciada_em": "18/12/26 10:57",
+  "commit_base": "4c43c4d8ba363501af4c428a22c3b340cfe0c3d7",
+  "concluida_em": "18/12/26 11:07",
+  "plano": {
+    "muda": [
+      "benchmark/nucleo_nativo/src/lib.rs - encerrar_slot, iniciar_slot (reinício) e encerrar_todos tiram a sessão do vetor com a trava SESSOES e fazem o join sem ela; encerrar_todos pede a todas que parem antes de esperar cada uma; teste novo join_ao_encerrar_nao_segura_a_trava_global"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Enquanto encerrar_slot, o reinício por iniciar_slot e encerrar_todos esperam a thread de um slot terminar, a trava global SESSOES fica livre para os outros globos",
+        "teste": "benchmark/nucleo_nativo/src/lib.rs > join_ao_encerrar_nao_segura_a_trava_global",
+        "evidencia": {
+          "comando": "cargo test -q -p nucleo_nativo join_ao_encerrar_nao_segura_a_trava_global",
+          "codigo_saida": 0,
+          "saida": "running 1 test\n.\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.10s",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-018-criterio-0-1797602448478.log",
+          "executado_em": "18/12/26 11:00"
+        }
+      },
+      {
+        "texto": "Reiniciar e encerrar continuam funcionando: slots independentes, slot 9 e índices fora",
+        "teste": "benchmark/nucleo_nativo/src/lib.rs > slots_independentes_calculam_sementes_distintas, slots_vao_de_0_a_9",
+        "evidencia": {
+          "comando": "cargo test -q -p nucleo_nativo slots",
+          "codigo_saida": 0,
+          "saida": "running 2 tests\n..\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.08s",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-018-criterio-1-1797602448941.log",
+          "executado_em": "18/12/26 11:00"
+        }
+      },
+      {
+        "texto": "Gates tipos, lint e testes verdes",
+        "teste": "gates tipos, lint e testes"
+      }
+    ],
+    "pedido_original": "corrija o A05",
+    "solucao_sugerida": "Da RG-003-A05: tirar a sessão antiga do vetor e fazer o join depois de soltar a trava",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Reduzir a seção crítica: tirar o recurso da estrutura compartilhada sob a trava e fazer o trabalho lento (join) fora dela",
+        "pegaria_o_caso": "Sim: o join é o único trabalho lento feito sob a trava nesses três caminhos",
+        "custo": "Três funções reescritas em poucas linhas, sem mudar a API"
+      },
+      {
+        "pratica": "Uma trava por slot (Mutex por sessão em vez de um Mutex do vetor inteiro)",
+        "pegaria_o_caso": "Sim, e isolaria os slots também em quadro_em, mas muda a estrutura de todas as funções da ABI; o único gargalo medido é o join",
+        "custo": "Reescrita maior que o problema"
+      },
+      {
+        "pratica": "Encerrar sem join (destacar a thread)",
+        "pegaria_o_caso": "Sim para a trava, mas deixa threads calculando sorteios inteiros em segundo plano depois do reinício, disputando CPU com a medida",
+        "custo": "Pequeno, com efeito colateral na medida"
+      }
+    ],
+    "problema_canonico": "Seção crítica longa / contenção de trava (lock contention); join sob mutex",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar para o escopo",
+      "o_que_preocupa": "O reinício continua esperando a thread antiga terminar o bloco corrente antes de devolver; quem chama nn_reiniciar_slot ainda espera isso, só os outros globos deixam de esperar",
+      "o_que_existe_pronto_80_porcento": "Nenhuma conhecida; é o padrão de reduzir a seção crítica"
+    },
+    "impacto": "Só o nucleo_nativo (laboratório do E11). API, núcleo, app e engines não mudam",
+    "riscos": [
+      "Duas chamadas concorrentes no mesmo slot: a ABI documenta uma só thread chamadora; mesmo assim cada sessão retirada é encerrada exatamente uma vez, por quem a retirou"
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram que reiniciar um globo não pare os outros; proponho mover o join para fora da trava nas três funções e um teste determinístico. Não cria tipo, módulo nem dependência",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": null,
+      "roteiro": null,
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null,
+    "decisoes_aplicaveis": [
+      {
+        "id": "DIR-ADR-008-01",
+        "como": "Cumprida: o núcleo não muda"
+      }
+    ],
+    "reuso": {
+      "existentes": [
+        "Sessao::encerrar",
+        "travar"
+      ],
+      "novos": []
+    },
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "planejamento individual obrigatório",
+          "origem": ".mentor/skills"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "test-design",
+          "motivo": "teste determinístico de concorrência: a thread da sessão só termina quando o teste manda",
+          "origem": ".mentor/skills"
+        }
+      ]
+    },
+    "avaliacao": {
+      "planejamento": {
+        "tamanho": "P",
+        "complexidade": "Baixa",
+        "dimensao_dominante": "concorrencia",
+        "perfil_modelo": "economico",
+        "effort": "baixo",
+        "justificativa": "causa demonstrada na RG-003"
+      },
+      "execucao": {
+        "tamanho": "P",
+        "complexidade": "Media",
+        "dimensao_dominante": "concorrencia",
+        "perfil_modelo": "economico",
+        "effort": "medio",
+        "justificativa": "a correção é curta; o cuidado é o teste de concorrência ser determinístico e conviver com os outros testes que usam a mesma trava"
+      }
+    }
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check --workspace && cargo check -p nucleo_bolas --target wasm32-unknown-unknown",
+      "codigo_saida": 0,
+      "saida": "Checking nucleo_nativo v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/benchmark/nucleo_nativo)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.38s\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.27s",
+      "executado_em": "18/12/26 10:58",
+      "commit_execucao": "4c43c4d8ba363501af4c428a22c3b340cfe0c3d7",
+      "arvore_hash": "8953c40a542b95a82434e74639510f8431dee586",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-018-tipos-1797602319062.log",
+      "chave_cache": "fbed0059224c3d9d55715ada3de1a5487aed64692cd9fa5b1cc056392daee191",
+      "digest_insumos": "8953c40a542b95a82434e74639510f8431dee586",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy --workspace -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking nucleo_nativo v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/benchmark/nucleo_nativo)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.42s",
+      "executado_em": "18/12/26 10:58",
+      "commit_execucao": "4c43c4d8ba363501af4c428a22c3b340cfe0c3d7",
+      "arvore_hash": "8953c40a542b95a82434e74639510f8431dee586",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-018-lint-1797602321163.log",
+      "chave_cache": "a6053143e982a21bb23954e857e7fa36234552c34faadd6438c1a39e2d331c8b",
+      "digest_insumos": "8953c40a542b95a82434e74639510f8431dee586",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test --workspace",
+      "codigo_saida": 0,
+      "saida": "running 117 tests\ntest ambiente::tests::fatores_cor_e_atrito_respeitam_limites_seguros ... ok\ntest ambiente::tests::gravidade_e_ar_umido_conferem_com_referencias_geodesicas ... ok\n... [321 linhas omitidas] ...\n     Running unittests src/lib.rs (target/debug/deps/nucleo_bolas-8de034932783a422)\n     Running unittests src/lib.rs (target/debug/deps/nucleo_nativo-9653563dc5af7d5a)\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-1eb611a2da93fa47)",
+      "executado_em": "18/12/26 11:00",
+      "commit_execucao": "4c43c4d8ba363501af4c428a22c3b340cfe0c3d7",
+      "arvore_hash": "8953c40a542b95a82434e74639510f8431dee586",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-018-testes-1797602412247.log",
+      "chave_cache": "e8ea8655cdcf375f7168b09fd26fa635a637e7762142a3b5490fea4ae46168f7",
+      "digest_insumos": "8953c40a542b95a82434e74639510f8431dee586",
+      "vermelho_dispensado": null
+    }
+  },
+  "achados": [],
+  "validacao": "nao_requer",
+  "validado_em": null,
+  "validacao_motivo": "Perfil enxuto: validação manual aconselhada, sem bloqueio para esta mudança.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-18--11h07--TASK-BG-018--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "18/12/26 11:00",
+    "commit_base": "4c43c4d8ba363501af4c428a22c3b340cfe0c3d7",
+    "digest_do_codigo": "7ae7e0dbbcc51d5d929b482c828c522704b20b752fef15ea35798b2e4e941de1",
+    "duracao_ms": 60,
+    "linhas_adicionadas": 68,
+    "arquivos": [
+      "benchmark/nucleo_nativo/src/lib.rs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:test-design"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Diff de benchmark/nucleo_nativo/src/lib.rs: encerrar_slot, iniciar_slot, encerrar_todos e o teste novo, com test-design. Conferido: cada sessão retirada é encerrada uma vez, por quem a retirou; reiniciar_slot lê semente/rpm com a trava e chama iniciar_slot sem ela; as funções C de slot 0 passam pelas mesmas funções. Teste determinístico (thread presa por canal), no slot 8, sem conflito com os outros testes; repetido 8 vezes. Sem dado pessoal nem log.",
+    "achados": []
+  }
+}
