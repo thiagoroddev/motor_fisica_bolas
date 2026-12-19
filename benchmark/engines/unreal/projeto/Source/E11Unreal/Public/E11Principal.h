@@ -4,6 +4,7 @@
 #include "CoreMinimal.h"
 #include "E11Cena.h"
 #include "E11Painel.h"
+#include "E11Interface.h"
 #include "GameFramework/Actor.h"
 #include "E11Principal.generated.h"
 
@@ -18,6 +19,11 @@ class USkyLightComponent;
 class UDirectionalLightComponent;
 class USceneComponent;
 class UStaticMesh;
+class UStaticMeshComponent;
+class UAudioComponent;
+class USoundBase;
+class USceneCaptureComponent2D;
+class UTextureRenderTarget2D;
 
 /** Um globo (slot da física): raiz, peças animadas e a pose original de cada uma (eixos do glTF). */
 struct FE11Globo
@@ -27,6 +33,22 @@ struct FE11Globo
 	TMap<FString, USceneComponent*> Pecas;
 	TMap<FString, E11::FNoGltf> Originais;
 	double QuadroAplicadoT = -1.0;
+	/** TV da mesa: a tela (malha tv_mesa_tela), o material do glTF (TV desligada), o unlit e a tela 2D. */
+	TArray<UStaticMeshComponent*> Telas;
+	UMaterialInterface* MatTvDesligada = nullptr;
+	UMaterialInstanceDynamic* MatTv = nullptr;
+	UTextureRenderTarget2D* Tv2d = nullptr;
+	int32 NumeroTv = -2;
+	int32 SorteadoAnt = 0;
+	int32 Estado = 0;
+	/** Bola na catraca ou na calha (estados 4 a 6) mais a cauda de 0,65 s: a TV mostra a CAM 2. */
+	double CaudaS = 0.0;
+	bool bCapturando = false;
+	bool bAoVivo = false;
+	/** CAM 2 da mesa deste globo (como o Bevy: uma por globo; 480 × 300 no G1, 320 × 200 nos outros). */
+	USceneCaptureComponent2D* Cam2 = nullptr;
+	UTextureRenderTarget2D* Cam2Rt = nullptr;
+	bool bCam2Ativa = false;
 };
 
 /** Uma luz do cena.json e o que o painel precisa dela: papel, intensidade de base e se faz sombra. */
@@ -79,11 +101,32 @@ private:
 	/** Leva os valores do painel à cena: luzes por papel, IBL, neblina, emissivos e exposição. */
 	void AplicarConfig();
 	void AplicarPreset(const FString& Id);
+	/** TVs da mesa e CAM 2 (src/sorteio/placar_tv.rs): tela 2D por número e a câmera da mesa na captura ou no [V]. */
+	void PrepararTv(FE11Globo& G);
+	void DesenharTv2d(FE11Globo& G, int32 Numero);
+	void EventosDoGlobo(FE11Globo& G, const double* Q, float Dt);
+	void AtualizarCam2(float Dt);
+	void AplicarTvs();
 	/** Grupo de câmeras em uso (F1: globo 1; 0: visão geral) e o X que troca dentro dele. */
 	void CameraDoGrupo(const TArray<FString>& Grupo, int32 Passo);
+	/** Q e E: um globo a mais ou a menos, fora da rodada. */
+	void MudarGlobos(int32 Delta);
+	bool SlotsProntos() const;
+	/** Câmera livre fora da rodada: A/D giram, setas movem o alvo, roda aproxima, botão direito orbita. */
+	void CameraLivre(APlayerController* PC, float Dt);
 
 	// Medida (E11Principal.cpp, seção Medida; contas em E11Medida.cpp).
 	void MontarHudMedida();
+	/** Barra superior, placar, atalhos [K], info [I] e desempenho [F] (E11Interface.cpp). */
+	void MontarInterface();
+	void AtualizarInterface(double DtRealMs);
+	void AcaoInterface(const FString& Id);
+	/** H e F10: esconde toda a interface; N: o cartão do benchmark. */
+	void AplicarVisibilidadeUi();
+	/** Trilha em laço e os três efeitos (início, captura, conclusão), como o Bevy; M liga e desliga, - e + volume. */
+	void MontarAudio();
+	void AplicarAudio();
+	void TocarEfeito(USoundBase* Som);
 	void QuadroMedida(double DtRealMs, double DtSimS);
 	void TerminarMedida();
 	FString GravarMedida(const TSharedRef<FJsonObject>& Registro, const FString& Nome);
@@ -95,6 +138,10 @@ private:
 	UPROPERTY() TObjectPtr<UCameraComponent> Camera;
 	UPROPERTY() TObjectPtr<UPostProcessComponent> PosProcesso;
 	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Bolas;
+	/** Segura os objetos de FE11Globo (render targets e materiais das TVs) contra o coletor. */
+	UPROPERTY() TArray<TObjectPtr<UObject>> ObjetosTv;
+	bool bCam2Manual = false;
+	int32 GloboFocado = 0;
 
 	/** Um material dinâmico por (material do glTF, papel): o mesmo material segue compartilhado. */
 	UPROPERTY() TMap<FString, TObjectPtr<UMaterialInstanceDynamic>> MateriaisFisicos;
@@ -137,6 +184,14 @@ private:
 
 	int32 NGlobos = 1;
 	bool bTocando = false;
+	/** Medir e Iniciar esperam todos os slots calcularem o bloco inicial (0,25 s) antes de largar o relógio. */
+	bool bPsosLogados = false;
+	bool bContandoQuadros = false;
+	void Sair();
+	bool bEsperandoBloco = false;
+	bool bPausado = false;
+	/** C: câmera lenta (0,25×), fora da rodada. */
+	double EscalaTempo = 1.0;
 	double TempoS = 0.0;
 
 	// Câmera em órbita (eixos do glTF), como a Unity e a Godot.
@@ -169,6 +224,18 @@ private:
 	TMap<FString, double> MarcasMs;
 	FString ResultadoMedida = TEXT("Espaço mede 70 s · R reinicia · 1/2/3 Mínima/Média/Alta");
 	TSharedPtr<class SWidget> HudMedida;
+	TSharedPtr<FE11EstadoUi> Ui;
+	TSharedPtr<SWidget> InterfaceHost;
+	bool bUiOculta = false;
+	bool bBenchmarkVisivel = true;
+	double QuadroSuaveMs = 0.0;
+	UPROPERTY() TObjectPtr<UAudioComponent> Musica;
+	UPROPERTY() TObjectPtr<USoundBase> SomInicio;
+	UPROPERTY() TObjectPtr<USoundBase> SomCaptura;
+	UPROPERTY() TObjectPtr<USoundBase> SomConclusao;
+	bool bConclusaoTocada = false;
+	double VolumeAplicadoDb = 1.0;
+	bool bMusicaAplicada = false;
 	int32 IndiceCameraGrupo = 0;
 	TArray<FString> GrupoCameras;
 };

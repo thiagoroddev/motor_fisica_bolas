@@ -166,6 +166,31 @@ def criar_material_bola(glifos):
     return mat
 
 
+def criar_material_tela_tv():
+    """M_TelaTV: a tela da TV da mesa, sem luz (o unlit do Bevy). A textura (a tela 2D ou a CAM 2) e o ganho
+    entram por material dinâmico no C++; o ganho já desconta a exposição física da cena."""
+    caminho = "/Game/Gerado/Globo/M_TelaTV"
+    if unreal.EditorAssetLibrary.does_asset_exist(caminho):
+        unreal.EditorAssetLibrary.delete_asset(caminho)
+    ferramentas = unreal.AssetToolsHelpers.get_asset_tools()
+    mat = ferramentas.create_asset("M_TelaTV", "/Game/Gerado/Globo", unreal.Material, unreal.MaterialFactoryNew())
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    mel = unreal.MaterialEditingLibrary
+    tela = mel.create_material_expression(mat, unreal.MaterialExpressionTextureSampleParameter2D, -600, 0)
+    tela.set_editor_property("parameter_name", "Tela")
+    tela.set_editor_property("texture", unreal.EditorAssetLibrary.load_asset("/Engine/EngineResources/Black.Black"))
+    ganho = mel.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, -600, 250)
+    ganho.set_editor_property("parameter_name", "Ganho")
+    ganho.set_editor_property("default_value", 1.0)
+    vezes = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -250, 100)
+    mel.connect_material_expressions(tela, "RGB", vezes, "A")
+    mel.connect_material_expressions(ganho, "", vezes, "B")
+    mel.connect_material_property(vezes, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.recompile_material(mat)
+    unreal.EditorAssetLibrary.save_loaded_asset(mat)
+    return mat
+
+
 def main():
     cena = argumentos()
     dados = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_content_dir()), "E11Dados")
@@ -183,6 +208,10 @@ def main():
     # A esfera da bola (UV 40 × 24, a mesma da Unity), o atlas dos números e o material instanciado.
     contagem["esfera"] = len(importar(os.path.join(cena, "esfera_bola.obj"), "Bola", pipeline_sem_assar()))
     criar_material_bola(importar_glifos(os.path.join(cena, "glifos_sdf.png")))
+    criar_material_tela_tv()
+    # Trilha e efeitos do sorteio (assets/sorteio/audio): o SoundFactory do 5.9 lê OGG direto.
+    contagem["audio"] = sum(len(importar(os.path.join(cena, "audio", f), "Audio"))
+                            for f in ("trilha_sorteio.ogg", "sfx_inicio.ogg", "sfx_captura.ogg", "sfx_conclusao.ogg"))
     # O UnrealEditor-Cmd sai com 1 quando algum erro foi logado, inclusive os avisos do próprio glTF do
     # Interchange (MF_ClearCoat_Body sem AlphaMode). O preparar.mjs confere este marcador, não o código de saída.
     with open(os.path.join(cena, "importado.json"), "w", encoding="utf-8") as f:

@@ -7,7 +7,7 @@
 // Tudo o que este script gera fica no .gitignore local (benchmark/engines/unreal/.gitignore): ele refaz.
 // UE_RAIZ aponta a instalação da engine; o padrão é a do mantenedor.
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -146,6 +146,9 @@ rodar(build, ['E11UnrealEditor', 'Linux', 'Development', `-Project=${uproject}`,
 // 5. Importação headless dos GLBs, do HDR e do áudio para /Game/Gerado.
 const editorCmd = join(ue, 'Engine/Binaries/Linux/UnrealEditor-Cmd');
 if (!semImportar) {
+  // /Game/Gerado sai inteiro do importador: reimportar por cima dá colisão de nome no Interchange (o material
+  // 'estrutura' da importação anterior barra a malha 'estrutura'). Apagar e refazer é o mesmo que um clone limpo.
+  rmSync(join(projeto, 'Content/Gerado'), { recursive: true, force: true });
   const marcador = join(fontes, 'importado.json');
   const inicio = Date.now() / 1000;
   try {

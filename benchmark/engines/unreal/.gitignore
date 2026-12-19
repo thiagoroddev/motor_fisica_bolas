@@ -2,7 +2,11 @@
 projeto/Binaries/
 projeto/Intermediate/
 projeto/Saved/
-projeto/Build/
+projeto/Build/*
+!projeto/Build/Linux/
+projeto/Build/Linux/*
+# O cache de PSO gravado (.spc) não se refaz no preparo: sai de uma rodada com -logPSO (ver a skill do Unreal).
+!projeto/Build/Linux/PipelineCaches/
 projeto/DerivedDataCache/
 projeto/Content/
 projeto/Plugins/*/Binaries/

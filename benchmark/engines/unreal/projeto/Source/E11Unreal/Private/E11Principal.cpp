@@ -10,6 +10,13 @@
 #include "Components/SkyLightComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/AudioComponent.h"
+#include "Sound/SoundWave.h"
+#include "Components/SceneCaptureComponent2D.h"
+#include "Engine/Canvas.h"
+#include "Engine/Font.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "Kismet/KismetRenderingLibrary.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/TextureCube.h"
 #include "FisicaNativa.h"
@@ -33,6 +40,10 @@
 #include "Misc/DateTime.h"
 #include "Misc/EngineVersion.h"
 #include "Misc/FileHelper.h"
+#include "HAL/FileManager.h"
+#include "ShaderPipelineCache.h"
+#include "PipelineFileCache.h"
+#include "AudioDevice.h"
 #include "Misc/Paths.h"
 #include "RenderTimer.h"
 #include "RHIStats.h"
@@ -165,19 +176,18 @@ void AE11Principal::BeginPlay()
 	MontarBolas();
 	Marcar(TEXT("modelos_carregados"));
 	SincronizarGlobos(NGlobos);
-	Marcar(TEXT("fisica_pronta"));
 	DefinirCamera(CameraInicial);
 	if (FParse::Param(Linha, TEXT("iniciar")) || CapturaEmS > 0.0) Iniciar();
 
 	// Painel [G]: as chaves que esta engine já liga, na ordem do contrato. -tema=claro|escuro e -feixes para as
 	// capturas (não gravam); -painel abre o painel na largada.
 	// Tudo o que o Unreal tem de vídeo entra no painel (decisão de 19/12/2026); o que não é comum aos presets
-	// entra desligado. Fora: tvs_mesa e camera_mesa (onda 3), deband (fica no padrão da engine) e o que não tem
+	// entra desligado. Fora: deband (fica no padrão da engine) e o que não tem
 	// equivalente no 5.9 (sdfgi, ssil, gi_surface_cache, nitidez_cas e brilho do contrato, que aqui têm chave
 	// própria: Nitidez e Ganho). Opções conferidas: tonemapping só Filmic e ACES (Scene.h, ETonemappingMethod); MSAA
 	// só no renderizador forward, e o projeto é diferido; SMAA não existe.
 	Config.Carregar(PainelJson, {
-		TEXT("estudio"), TEXT("vsync"), TEXT("tema"), TEXT("luz_area"), TEXT("area_forca"), TEXT("holofotes_forca"),
+		TEXT("estudio"), TEXT("vsync"), TEXT("tema"), TEXT("tvs_mesa"), TEXT("camera_mesa"), TEXT("luz_area"), TEXT("area_forca"), TEXT("holofotes_forca"),
 		TEXT("feixes_volumetricos"), TEXT("sombras"), TEXT("filtro_sombras"), TEXT("sombras_contato"), TEXT("neon"),
 		TEXT("neon_forca"), TEXT("cor_led_principal"), TEXT("cor_led_secundaria"), TEXT("ibl"), TEXT("ibl_forca"),
 		TEXT("rugosidade_piso"), TEXT("ssr"), TEXT("ssao"), TEXT("aa"), TEXT("tonemapping"), TEXT("bloom"),
@@ -209,6 +219,10 @@ void AE11Principal::BeginPlay()
 		};
 		Liga(TEXT("sombras_virtuais"), TEXT("Sombras Virtuais"), TEXT("exclusivo"));
 		Liga(TEXT("ssgi"), TEXT("GI em Tela (SSGI)"), TEXT("exclusivo"));
+		// Lumen por software (campos de distância das malhas; r.GenerateMeshDistanceFields no DefaultEngine.ini).
+		// Com Lumen GI ligado ele vence o SSGI; Lumen Reflexos vence o SSR.
+		Liga(TEXT("lumen_gi"), TEXT("Lumen GI"), TEXT("exclusivo"));
+		Liga(TEXT("lumen_reflexos"), TEXT("Lumen Reflexos (c/ GI)"), TEXT("exclusivo"));
 		Liga(TEXT("bloom_convolucao"), TEXT("Bloom Convolução"), TEXT("exclusivo"));
 		Liga(TEXT("exposicao_local"), TEXT("Exposição Local"), TEXT("exclusivo"));
 		Liga(TEXT("exposicao_auto"), TEXT("Exposição Auto"), TEXT("exclusivo"));
@@ -275,6 +289,16 @@ void AE11Principal::BeginPlay()
 	}
 	if (RoteiroCameras.Num() == 0) RoteiroCameras.Add(TEXT("geral_3_4"));
 	MontarHudMedida();
+	MontarInterface();
+	MontarAudio();
+	// Diagnóstico das capturas: -abrir=atalhos,info,desempenho abre os cartões na largada.
+	FString Abrir;
+	if (FParse::Value(Linha, TEXT("abrir="), Abrir))
+	{
+		TArray<FString> Ids;
+		Abrir.ParseIntoArray(Ids, TEXT(","));
+		for (const FString& Id : Ids) AcaoInterface(Id);
+	}
 	// -medir começa depois de 120 quadros (Tick): logo na abertura o desenho ainda carrega e os tempos de CPU
 	// do quadro trazem segundos de carga (medido: 2,2 s de pico com quadros de 35 ms).
 	bMedirESair = FParse::Param(Linha, TEXT("medir"));
@@ -297,6 +321,10 @@ void AE11Principal::EndPlay(const EEndPlayReason::Type Motivo)
 	if (HudMedida.IsValid() && GEngine && GEngine->GameViewport)
 	{
 		GEngine->GameViewport->RemoveViewportWidgetContent(HudMedida.ToSharedRef());
+	}
+	if (InterfaceHost.IsValid() && GEngine && GEngine->GameViewport)
+	{
+		GEngine->GameViewport->RemoveViewportWidgetContent(InterfaceHost.ToSharedRef());
 	}
 	nn_encerrar_todos();
 	Super::EndPlay(Motivo);
@@ -705,6 +733,12 @@ void AE11Principal::SincronizarGlobos(int32 N)
 			if (USceneComponent** C = Todos.Find(Nome)) G.Pecas.Add(Nome, *C);
 			if (E11::FNoGltf* O = Originais.Find(Nome)) G.Originais.Add(Nome, *O);
 		}
+		for (auto& Par : Todos)
+		{
+			if (!Par.Key.StartsWith(TEXT("tv_mesa_tela"))) continue;
+			if (UStaticMeshComponent* M = Cast<UStaticMeshComponent>(Par.Value)) G.Telas.Add(M);
+		}
+		PrepararTv(G);
 		Globos.Add(MoveTemp(G));
 	}
 	for (FE11Globo& G : Globos)
@@ -816,16 +850,65 @@ void AE11Principal::CameraDoGrupo(const TArray<FString>& Grupo, int32 Passo)
 
 void AE11Principal::Iniciar()
 {
-	if (bTocando) return;
-	bTocando = true;
+	if (bTocando || bEsperandoBloco) return;
+	bEsperandoBloco = true;
 	TempoS = 0.0;
+}
+
+bool AE11Principal::SlotsProntos() const
+{
+	for (int32 K = 0; K < NGlobos; ++K)
+	{
+		if (E11::MetricasSlot(K).CalculadoS < 0.25) return false;
+	}
+	return NGlobos > 0;
+}
+
+void AE11Principal::MudarGlobos(int32 Delta)
+{
+	if (bMedindo) return;
+	const int32 N = FMath::Clamp(NGlobos + Delta, 1, MaxGlobos);
+	if (N == NGlobos) return;
+	Reiniciar();
+	SincronizarGlobos(N);
+	GloboFocado = FMath::Min(GloboFocado, NGlobos - 1);
+	DefinirCamera(Vista);
+	AplicarTvs();
+}
+
+void AE11Principal::CameraLivre(APlayerController* PC, float Dt)
+{
+	bool bMexeu = false;
+	auto Tecla = [PC](const FKey& K) { return PC->IsInputKeyDown(K); };
+	if (Tecla(EKeys::A)) { CamYaw -= 1.2 * Dt; bMexeu = true; }
+	if (Tecla(EKeys::D)) { CamYaw += 1.2 * Dt; bMexeu = true; }
+	const double Pan = 0.8 * Dt * FMath::Max(0.4, CamDistancia / 2.0);
+	if (Tecla(EKeys::Left)) { CamAlvo.X -= Pan; bMexeu = true; }
+	if (Tecla(EKeys::Right)) { CamAlvo.X += Pan; bMexeu = true; }
+	if (Tecla(EKeys::Up)) { CamAlvo.Y += Pan; bMexeu = true; }
+	if (Tecla(EKeys::Down)) { CamAlvo.Y -= Pan; bMexeu = true; }
+	const double MaxDist = Config.Liga(TEXT("estudio")) ? 5.65 : 12.0;
+	if (PC->WasInputKeyJustPressed(EKeys::MouseScrollUp)) { CamDistancia = FMath::Clamp(CamDistancia * 0.9, 0.40, MaxDist); bMexeu = true; }
+	if (PC->WasInputKeyJustPressed(EKeys::MouseScrollDown)) { CamDistancia = FMath::Clamp(CamDistancia * 1.1, 0.40, MaxDist); bMexeu = true; }
+	float Mx = 0.f, My = 0.f;
+	PC->GetInputMouseDelta(Mx, My);
+	if (Tecla(EKeys::RightMouseButton) && (Mx != 0.f || My != 0.f))
+	{
+		CamYaw -= Mx * 0.02;
+		CamPitch = FMath::Clamp(CamPitch - My * 0.016, -0.6, 1.3);
+		bMexeu = true;
+	}
+	if (bMexeu) CamMovelT = -1.0;
 }
 
 void AE11Principal::Reiniciar()
 {
 	if (bMedindo) ResultadoMedida = TEXT("rodada descartada (R)");
 	bMedindo = false;
+	bContandoQuadros = false;
 	bTocando = false;
+	bEsperandoBloco = false;
+	bPausado = false;
 	TempoS = 0.0;
 	for (int32 Slot = 0; Slot < NGlobos; ++Slot)
 	{
@@ -850,10 +933,30 @@ void AE11Principal::LerTeclas()
 	}
 	if (!bMedindo)
 	{
-		static const TArray<FString> Globo1 = { TEXT("globo1_frontal"), TEXT("globo1_catraca") };
+		// F1 a F7: as câmeras do globo k (frontal, catraca e 3/4); 0: a visão geral.
+		static const TArray<FString> GrupoGlobo = { TEXT("globo_frontal"), TEXT("globo_catraca"), TEXT("globo_3_4") };
 		static const TArray<FString> Geral = { TEXT("geral_3_4"), TEXT("geral_frente"), TEXT("geral_movel") };
-		if (PC->WasInputKeyJustPressed(EKeys::F1)) CameraDoGrupo(Globo1, 0);
+		const FKey TeclasGlobo[] = { EKeys::F1, EKeys::F2, EKeys::F3, EKeys::F4, EKeys::F5, EKeys::F6, EKeys::F7 };
+		for (int32 K = 0; K < NGlobos && K < 7; ++K)
+		{
+			if (!PC->WasInputKeyJustPressed(TeclasGlobo[K])) continue;
+			GloboFocado = K;
+			GrupoCameras.Reset();
+			CameraDoGrupo(GrupoGlobo, 0);
+			AplicarTvs();
+		}
 		if (PC->WasInputKeyJustPressed(EKeys::Zero)) CameraDoGrupo(Geral, 0);
+		if (PC->WasInputKeyJustPressed(EKeys::Q)) MudarGlobos(1);
+		if (PC->WasInputKeyJustPressed(EKeys::E)) MudarGlobos(-1);
+		if (PC->WasInputKeyJustPressed(EKeys::P)) bPausado = !bPausado;
+		if (PC->WasInputKeyJustPressed(EKeys::C)) EscalaTempo = EscalaTempo < 1.0 ? 1.0 : 0.25;
+		if (PC->WasInputKeyJustPressed(EKeys::T))
+		{
+			Config.Ciclar(TEXT("tema"), 1);
+			Config.Salvar();
+			AplicarConfig();
+		}
+		CameraLivre(PC, GetWorld()->GetDeltaSeconds());
 		if (PC->WasInputKeyJustPressed(EKeys::X))
 		{
 			const bool bShift = PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift);
@@ -861,7 +964,28 @@ void AE11Principal::LerTeclas()
 		}
 	}
 	if (PC->WasInputKeyJustPressed(EKeys::G)) MostrarPainel(!bPainelVisivel);
-	if (PC->WasInputKeyJustPressed(EKeys::Escape)) PC->ConsoleCommand(TEXT("quit"));
+	if (PC->WasInputKeyJustPressed(EKeys::V)) bCam2Manual = !bCam2Manual;
+	// Painéis (catálogo do Bevy, src/sorteio/atalhos.rs). Esc fecha o painel aberto, como no Bevy (fechar o jogo é
+	// pela janela).
+	if (Ui.IsValid())
+	{
+		if (PC->WasInputKeyJustPressed(EKeys::K)) AcaoInterface(TEXT("atalhos"));
+		if (PC->WasInputKeyJustPressed(EKeys::I)) AcaoInterface(TEXT("info"));
+		if (PC->WasInputKeyJustPressed(EKeys::F) || PC->WasInputKeyJustPressed(EKeys::F9)) AcaoInterface(TEXT("desempenho"));
+		if (PC->WasInputKeyJustPressed(EKeys::B)) Ui->bPlacar = !Ui->bPlacar;
+		if (PC->WasInputKeyJustPressed(EKeys::M)) AcaoInterface(TEXT("musica"));
+		if (PC->WasInputKeyJustPressed(EKeys::Hyphen) || PC->WasInputKeyJustPressed(EKeys::Subtract)) Ui->VolumeDb = FMath::Max(-40.0, Ui->VolumeDb - 3.0);
+		if (PC->WasInputKeyJustPressed(EKeys::Equals) || PC->WasInputKeyJustPressed(EKeys::Add)) Ui->VolumeDb = FMath::Min(0.0, Ui->VolumeDb + 3.0);
+		if (PC->WasInputKeyJustPressed(EKeys::N)) { bBenchmarkVisivel = !bBenchmarkVisivel; AplicarVisibilidadeUi(); }
+		if (PC->WasInputKeyJustPressed(EKeys::H) || PC->WasInputKeyJustPressed(EKeys::F10)) { bUiOculta = !bUiOculta; AplicarVisibilidadeUi(); }
+		if (PC->WasInputKeyJustPressed(EKeys::Escape))
+		{
+			if (Ui->bAtalhos) Ui->bAtalhos = false;
+			else if (Ui->bInfo) Ui->bInfo = false;
+			else if (bPainelVisivel) MostrarPainel(false);
+			AplicarVisibilidadeUi();
+		}
+	}
 }
 
 void AE11Principal::MontarPainel()
@@ -1055,7 +1179,10 @@ void AE11Principal::AplicarConfig()
 	S.AutoExposureBias = EvBase + Config.Valor(TEXT("exposicao")) + EvExtra;
 
 	// Pós e reflexos. Forças "ligado" no padrão do Unreal (bloom 0,675, SSAO 0,5); o resto, ponto de partida no olho.
-	S.ReflectionMethod = Config.Liga(TEXT("ssr")) ? EReflectionMethod::ScreenSpace : EReflectionMethod::None;
+	// Lumen Reflexos por software só existe com o Lumen GI (ShouldRenderLumenReflections, LumenReflections.cpp):
+	// sozinho, fica o SSR.
+	S.ReflectionMethod = Config.Liga(TEXT("lumen_reflexos")) && Config.Liga(TEXT("lumen_gi")) ? EReflectionMethod::Lumen
+		: Config.Liga(TEXT("ssr")) ? EReflectionMethod::ScreenSpace : EReflectionMethod::None;
 	S.AmbientOcclusionIntensity = Config.Liga(TEXT("ssao")) ? 0.5f : 0.0f;
 	S.TonemappingMethod = Config.Escolha(TEXT("tonemapping")) == TEXT("filmic") ? ETonemappingMethod::Filmic : ETonemappingMethod::StandardACES;
 	S.BloomIntensity = Config.Liga(TEXT("bloom")) ? 0.675f * Config.Valor(TEXT("bloom_forca")) : 0.0f;
@@ -1075,7 +1202,8 @@ void AE11Principal::AplicarConfig()
 	S.LensFlareThreshold = 1.0f;
 	S.FilmGrainIntensity = Config.Liga(TEXT("film_grain")) ? 0.3f : 0.0f;
 	S.BloomMethod = Config.Liga(TEXT("bloom_convolucao")) ? BM_FFT : BM_SOG;
-	S.DynamicGlobalIlluminationMethod = Config.Liga(TEXT("ssgi")) ? EDynamicGlobalIlluminationMethod::ScreenSpace : EDynamicGlobalIlluminationMethod::None;
+	S.DynamicGlobalIlluminationMethod = Config.Liga(TEXT("lumen_gi")) ? EDynamicGlobalIlluminationMethod::Lumen
+		: Config.Liga(TEXT("ssgi")) ? EDynamicGlobalIlluminationMethod::ScreenSpace : EDynamicGlobalIlluminationMethod::None;
 	const float ContrasteLocal = Config.Liga(TEXT("exposicao_local")) ? 0.8f : 1.0f;
 	S.LocalExposureHighlightContrastScale = ContrasteLocal;
 	S.LocalExposureShadowContrastScale = ContrasteLocal;
@@ -1131,6 +1259,7 @@ void AE11Principal::AplicarConfig()
 	const float FatorEscalonador = Escalonador == TEXT("qualidade") ? 0.667f : Escalonador == TEXT("desempenho") ? 0.5f : 1.0f;
 	Cvar(TEXT("r.ScreenPercentage"), 100.0f * FCString::Atof(*Config.Escolha(TEXT("escala"))) * FatorEscalonador);
 	Cvar(TEXT("r.VSync"), Config.Liga(TEXT("vsync")) ? 1 : 0);
+	AplicarTvs();
 }
 
 void AE11Principal::DefinirCamera(const FString& Nome)
@@ -1140,7 +1269,8 @@ void AE11Principal::DefinirCamera(const FString& Nome)
 	CamMovelT = -1.0;
 	const double Meia = (NGlobos - 1) * 0.5 * E11::EspacamentoGlobosM;
 	CamFovV = NGlobos <= 4 ? 45.0 : (NGlobos == 5 ? 51.0 : (NGlobos == 6 ? 55.0 : 58.0));
-	const FVector G0 = PosicaoGloboGltf(0);
+	// globo1_*: as do roteiro (globo 1); globo_*: as do globo em foco (F1 a F7).
+	const FVector G0 = PosicaoGloboGltf(Nome.StartsWith(TEXT("globo1_")) ? 0 : FMath::Clamp(GloboFocado, 0, NGlobos - 1));
 	if (Nome == TEXT("geral_frente"))
 	{
 		static const double Tab[7][5] = {
@@ -1150,11 +1280,15 @@ void AE11Principal::DefinirCamera(const FString& Nome)
 		const double* L = Tab[NGlobos - 1];
 		CamAlvo = FVector(L[0], L[1], L[2]); CamYaw = L[3]; CamPitch = Pitch[NGlobos - 1]; CamDistancia = L[4];
 	}
-	else if (Nome == TEXT("globo1_frontal"))
+	else if (Nome == TEXT("globo1_frontal") || Nome == TEXT("globo_frontal"))
 	{
 		CamAlvo = FVector(G0.X, 0.84, 0.05); CamYaw = 0.0; CamPitch = 0.04; CamDistancia = 2.40; CamFovV = 45.0;
 	}
-	else if (Nome == TEXT("globo1_catraca"))
+	else if (Nome == TEXT("globo_3_4"))
+	{
+		CamAlvo = FVector(G0.X, 0.96, 0.05); CamYaw = -0.35; CamPitch = 0.10; CamDistancia = 2.35; CamFovV = 42.0;
+	}
+	else if (Nome == TEXT("globo1_catraca") || Nome == TEXT("globo_catraca"))
 	{
 		CamAlvo = FVector(G0.X, 0.80, 0.14); CamYaw = 1.40; CamPitch = 0.06; CamDistancia = 0.72; CamFovV = 40.0;
 	}
@@ -1193,7 +1327,7 @@ void AE11Principal::AtualizarCamera(float Dt)
 	const double Cp = FMath::Cos(CamPitch);
 	FVector P = CamAlvo + FVector(FMath::Sin(CamYaw) * Cp, FMath::Sin(CamPitch), FMath::Cos(CamYaw) * Cp) * CamDistancia;
 	const double RaioXz = FMath::Sqrt(P.X * P.X + P.Z * P.Z);
-	if (RaioXz > 5.65)
+	if (RaioXz > 5.65 && Config.Liga(TEXT("estudio")))
 	{
 		P.X *= 5.65 / RaioXz;
 		P.Z *= 5.65 / RaioXz;
@@ -1211,6 +1345,18 @@ void AE11Principal::AtualizarCamera(float Dt)
 	PosProcesso->Settings.DepthOfFieldFocalDistance = Config.Liga(TEXT("dof")) ? (E11::Pos(CamAlvo) - Camera->GetComponentLocation()).Size() : 0.0f;
 }
 
+void AE11Principal::Sair()
+{
+	// Gravação do cache de PSO (-logPSO): o Unreal só salva o .rec.upipelinecache se alguém pedir (o salvamento
+	// automático vem desligado); vai para Saved/CollectedPSOs.
+	if (FParse::Param(FCommandLine::Get(), TEXT("logPSO")))
+	{
+		const bool bSalvo = FShaderPipelineCache::SavePipelineFileCache(FPipelineFileCacheManager::SaveMode::BoundPSOsOnly);
+		UE_LOG(LogE11, Display, TEXT("E11: PSOs gravados (%u): %s"), FPipelineFileCacheManager::NumPSOsLogged(), bSalvo ? TEXT("salvos") : TEXT("falhou"));
+	}
+	if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0)) PC->ConsoleCommand(TEXT("quit"));
+}
+
 void AE11Principal::Tick(float Dt)
 {
 	Super::Tick(Dt);
@@ -1220,7 +1366,23 @@ void AE11Principal::Tick(float Dt)
 	UltimoSegundos = Agora;
 	LerTeclas();
 	const double TempoAntes = TempoS;
-	if (bTocando) TempoS += Dt;
+	// Cache de PSO empacotado: o Unreal compila os PSOs gravados logo na carga (modo rápido). A largada e a medida
+	// esperam o fim dessa compilação, para ela não cair dentro dos quadros medidos.
+	const uint32 PsosFaltando = FShaderPipelineCache::NumPrecompilesRemaining();
+	if (PsosFaltando == 0 && !bPsosLogados)
+	{
+		bPsosLogados = true;
+		UE_LOG(LogE11, Display, TEXT("E11: PSOs do cache compilados (t = %.0f ms do processo)"), (FPlatformTime::Seconds() - GStartTime) * 1000.0);
+	}
+	if (bEsperandoBloco && SlotsProntos() && PsosFaltando == 0)
+	{
+		bEsperandoBloco = false;
+		bTocando = true;
+		bConclusaoTocada = false;
+		TocarEfeito(SomInicio);
+	}
+	if (SlotsProntos()) Marcar(TEXT("fisica_pronta"));
+	if (bTocando && (bMedindo || !bPausado)) TempoS += Dt * (bMedindo ? 1.0 : EscalaTempo);
 	if (bMedindo)
 	{
 		// Roteiro: troca de câmera a cada troca_de_camera_s, na ordem do contrato, em volta.
@@ -1235,8 +1397,9 @@ void AE11Principal::Tick(float Dt)
 		if (G.Slot >= NGlobos) continue;
 		const double AntesFfi = FPlatformTime::Seconds();
 		const double* Q = nn_quadro_em_slot(G.Slot, TempoS);
-		if (bMedindo) Ffi.Add((FPlatformTime::Seconds() - AntesFfi) * 1e6);
+		if (bContandoQuadros) Ffi.Add((FPlatformTime::Seconds() - AntesFfi) * 1e6);
 		if (!Q || nn_quadro_len_slot(G.Slot) < static_cast<uint32>(E11::QuadroBolas + E11::BolasPorGlobo * E11::PorBola)) continue;
+		EventosDoGlobo(G, Q, Dt);
 		if (!bTocando && FMath::Abs(G.QuadroAplicadoT - Q[0]) < 1e-9) continue;
 		AplicarPecas(G, Q);
 		AplicarBolas(G, Q);
@@ -1249,20 +1412,28 @@ void AE11Principal::Tick(float Dt)
 		Bolas->BatchUpdateInstancesTransforms(0, TransformBolas, false, true, false);
 	}
 
-	if (bMedindo && DtRealMs >= 0.0) QuadroMedida(DtRealMs, TempoS - TempoAntes);
+	AtualizarCam2(Dt);
+	AtualizarInterface(DtRealMs);
+	AplicarAudio();
+
+	// Como na Godot (medida.gd, comecar): a série começa na largada, depois do reinício dos globos e da espera pelo
+	// primeiro bloco da física, e o quadro da largada não conta (o intervalo dele ainda inclui o reinício).
+	if (bContandoQuadros && DtRealMs >= 0.0) QuadroMedida(DtRealMs, TempoS - TempoAntes);
+	if (bMedindo && !bEsperandoBloco && !bContandoQuadros) bContandoQuadros = true;
 	if (bMedindo && TempoS >= RoteiroS) TerminarMedida();
 
 	++Quadros;
-	if (bMedirESair && !bMedindo && Quadros == 120) Medir();
+	if (bMedirESair && !bMedindo && Quadros >= 120 && FShaderPipelineCache::NumPrecompilesRemaining() == 0) Medir();
 	if (!CapturaArquivo.IsEmpty() && SairEmQuadros < 0 && Quadros > 60 && TempoS >= CapturaEmS)
 	{
-		FScreenshotRequest::RequestScreenshot(CapturaArquivo, bPainelVisivel, false);
+		// A interface entra com o painel aberto ou com -ui (as comparações de imagem ficam sem ela).
+		FScreenshotRequest::RequestScreenshot(CapturaArquivo, bPainelVisivel || FParse::Param(FCommandLine::Get(), TEXT("ui")), false);
 		UE_LOG(LogE11, Display, TEXT("E11: captura em %s (t = %.2f s, %s)"), *CapturaArquivo, TempoS, *Vista);
 		SairEmQuadros = Quadros + 10;
 	}
 	if (SairEmQuadros > 0 && Quadros >= SairEmQuadros)
 	{
-		if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0)) PC->ConsoleCommand(TEXT("quit"));
+		Sair();
 	}
 }
 
@@ -1285,7 +1456,9 @@ void AE11Principal::Medir()
 	bMudouNaRodada = false;
 	InicioIso = FDateTime::UtcNow().ToString(TEXT("%Y-%m-%dT%H:%M:%SZ"));
 	bMedindo = true;
-	bTocando = true;
+	bContandoQuadros = false;
+	bEsperandoBloco = true;
+	EscalaTempo = 1.0;
 	TempoS = 0.0;
 	DefinirCamera(RoteiroCameras[0]);
 	ResultadoMedida = TEXT("medindo…");
@@ -1320,8 +1493,6 @@ TSharedRef<FJsonObject> AE11Principal::ConfiguracaoMedida(TSharedRef<FJsonObject
 	C->SetObjectField(TEXT("efeitos_efetivos"), Pedidos);
 	TSharedRef<FJsonObject> Indisponiveis = MakeShared<FJsonObject>();
 	static const TMap<FString, FString> Motivos = {
-		{ TEXT("tvs_mesa"), TEXT("a imagem das TVs entra na onda 3 desta tarefa") },
-		{ TEXT("camera_mesa"), TEXT("a câmera da mesa (CAM 2) entra na onda 3 desta tarefa") },
 		{ TEXT("deband"), TEXT("fica no padrão do Unreal, sem chave (decisão do mantenedor de 19/12/2026)") },
 		{ TEXT("nitidez_cas"), TEXT("o Sharpen do Unreal é uma máscara de borda no tonemapper, não o CAS; tem chave própria (nitidez)") },
 		{ TEXT("brilho"), TEXT("o ColorGain do Unreal age antes do tonemapper; tem chave própria (ganho)") },
@@ -1347,9 +1518,10 @@ TSharedRef<FJsonObject> AE11Principal::ConfiguracaoMedida(TSharedRef<FJsonObject
 	C->SetBoolField(TEXT("vsync"), Config.Liga(TEXT("vsync")));
 	TSharedRef<FJsonObject> Carga = MakeShared<FJsonObject>();
 	Carga->SetNumberField(TEXT("globos"), NGlobos);
-	Carga->SetBoolField(TEXT("tvs"), false);
-	Carga->SetBoolField(TEXT("placar"), false);
-	Carga->SetBoolField(TEXT("som"), false);
+	Carga->SetBoolField(TEXT("tvs"), Config.Liga(TEXT("tvs_mesa")) && Config.Liga(TEXT("estudio")));
+	Carga->SetBoolField(TEXT("placar"), Ui.IsValid() && Ui->bPlacar && !bUiOculta);
+	// Som de verdade: música ligada e um dispositivo de áudio aberto (-nosound não abre nenhum).
+	Carga->SetBoolField(TEXT("som"), Ui.IsValid() && Ui->bMusica && Musica != nullptr && GetWorld()->GetAudioDevice().IsValid());
 	C->SetObjectField(TEXT("carga"), Carga);
 	return C;
 }
@@ -1384,6 +1556,7 @@ static FString NomeDoSistema()
 
 void AE11Principal::TerminarMedida()
 {
+	bContandoQuadros = false;
 	bMedindo = false;
 	TSharedRef<FJsonObject> Ausentes = MakeShared<FJsonObject>();
 	auto Nulo = [&Ausentes](const FString& Caminho, const FString& Motivo)
@@ -1443,8 +1616,16 @@ void AE11Principal::TerminarMedida()
 		else Marcas->SetField(M, Nulo(FString(TEXT("carregamento.marcas_ms.")) + M, TEXT("a marca não foi registrada nesta sessão")));
 	}
 	Carga->SetObjectField(TEXT("marcas_ms"), Marcas);
-	Carga->SetField(TEXT("pacote_bytes"), Nulo(TEXT("carregamento.pacote_bytes"), WITH_EDITOR
-		? TEXT("rodando pelo editor (-game), sem pacote exportado") : TEXT("o pacote exportado ainda não é medido (onda 4)")));
+#if WITH_EDITOR
+	Carga->SetField(TEXT("pacote_bytes"), Nulo(TEXT("carregamento.pacote_bytes"), TEXT("rodando pelo editor (-game), sem pacote exportado")));
+#else
+	// O executável com seus pacotes: tudo o que o BuildCookRun pôs na pasta exportada (exportado/Linux). Pelo disco
+	// físico: o IFileManager passa pelo .pak e lista de novo, como soltos, os arquivos de dentro dele.
+	int64 Bytes = 0;
+	IPlatformFile::GetPlatformPhysical().IterateDirectoryStatRecursively(*FPaths::ConvertRelativePathToFull(FPaths::RootDir()),
+		[&Bytes](const TCHAR*, const FFileStatData& Dado) { if (!Dado.bIsDirectory) Bytes += Dado.FileSize; return true; });
+	Carga->SetNumberField(TEXT("pacote_bytes"), static_cast<double>(Bytes));
+#endif
 
 	// Quadros.
 	TSharedRef<FJsonObject> Qd = MakeShared<FJsonObject>();
@@ -1585,7 +1766,7 @@ void AE11Principal::TerminarMedida()
 	UE_LOG(LogE11, Display, TEXT("E11: medida: %s"), *ResultadoMedida);
 	if (bMedirESair)
 	{
-		if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0)) PC->ConsoleCommand(TEXT("quit"));
+		Sair();
 	}
 }
 
@@ -1600,7 +1781,15 @@ FString AE11Principal::GravarMedida(const TSharedRef<FJsonObject>& Registro, con
 	}
 	// Sem servidor, como o Bevy: o registro.mjs valida, grava em benchmark/resultados/ e refaz o índice.
 	// -medida_resultados=<pasta> desvia para outra pasta (BENCHMARK_RESULTADOS), para testar sem tocar nos resultados.
-	const FString Registro_mjs = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("../../../registro.mjs"));
+	// Pelo editor o projeto fica em benchmark/engines/unreal/projeto; o exportado, em .../unreal/exportado/Linux/...:
+	// sobe as pastas até achar benchmark/registro.mjs (com o esquema ao lado).
+	FString Registro_mjs;
+	FString Pasta_ = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir());
+	for (int32 Nivel = 0; Nivel < 10 && Registro_mjs.IsEmpty() && !Pasta_.IsEmpty(); ++Nivel)
+	{
+		if (FPaths::FileExists(Pasta_ / TEXT("registro.mjs")) && FPaths::DirectoryExists(Pasta_ / TEXT("esquema"))) Registro_mjs = Pasta_ / TEXT("registro.mjs");
+		Pasta_ = FPaths::GetPath(Pasta_.LeftChop(Pasta_.EndsWith(TEXT("/")) ? 1 : 0));
+	}
 	if (!FPaths::FileExists(Registro_mjs)) return TEXT("ficou em ") + Local + TEXT(" (registro.mjs não encontrado)");
 	FString Pasta;
 	if (FParse::Value(FCommandLine::Get(), TEXT("medida_resultados="), Pasta)) FPlatformMisc::SetEnvironmentVar(TEXT("BENCHMARK_RESULTADOS"), *Pasta);
@@ -1621,7 +1810,7 @@ void AE11Principal::MontarHudMedida()
 			.OnClicked(FOnClicked::CreateLambda([Faz] { Faz(); return FReply::Handled(); }))
 			[SNew(STextBlock).Text(FText::FromString(Texto)).ColorAndOpacity(FLinearColor::White)];
 	};
-	HudMedida = SNew(SBox).HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(FMargin(0.f, 16.f))
+	HudMedida = SNew(SBox).HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(FMargin(0.f, 64.f))
 	[
 		SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
 		.BorderBackgroundColor(FLinearColor(0.012f, 0.018f, 0.04f, 0.86f)).Padding(12.f)
@@ -1648,4 +1837,360 @@ void AE11Principal::MontarHudMedida()
 		]
 	];
 	GEngine->GameViewport->AddViewportWidgetContent(HudMedida.ToSharedRef(), 9);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// TVs da mesa e CAM 2 (src/sorteio/placar_tv.rs, a Godot em principal.gd). Fora da captura cada TV mostra a tela 2D
+// do último número (desenhada só quando ele muda: custo zero de GPU no resto); com bola na catraca ou na calha
+// (estados 4 a 6, mais 0,65 s de cauda) ou com o [V], a TV do globo mostra a CAM 2 ao vivo: uma captura 480 × 300 a
+// meia taxa, sem pós-processamento caro, desligada fora disso.
+// ---------------------------------------------------------------------------------------------------------------
+
+namespace
+{
+	const FVector PivoCameraMesa(0.0, 0.9367, 0.2782);
+	const FVector AlvoCatracaPip(0.001, 0.905, 0.055);
+	constexpr double AvancoLentePipM = 0.050;
+	constexpr double CaudaPipS = 0.65;
+	constexpr int32 TvLargura = 480, TvAltura = 300;
+	/** O unlit do Bevy multiplica a tela por 1,16 (placar_tv.rs, materiais_tv). */
+	constexpr double GanhoTelaBevy = 1.16;
+	/** A CAM 2 ao vivo: a imagem já tonemapeada perde contraste no segundo tonemapper (medido no olho, 19/12/2026). */
+	constexpr double GanhoAoVivo = 0.7;
+}
+
+void AE11Principal::PrepararTv(FE11Globo& G)
+{
+	if (G.Telas.Num() == 0) return;
+	G.MatTvDesligada = G.Telas[0]->GetMaterial(0);
+	UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Gerado/Globo/M_TelaTV.M_TelaTV"));
+	if (!Base)
+	{
+		UE_LOG(LogE11, Warning, TEXT("E11: M_TelaTV não existe; rode o preparar.mjs com o importador"));
+		return;
+	}
+	G.MatTv = UMaterialInstanceDynamic::Create(Base, this);
+	G.Tv2d = UKismetRenderingLibrary::CreateRenderTarget2D(this, TvLargura, TvAltura, RTF_RGBA8, FLinearColor::Black, false);
+	ObjetosTv.Add(G.MatTv);
+	ObjetosTv.Add(G.Tv2d);
+	DesenharTv2d(G, 0);
+}
+
+void AE11Principal::DesenharTv2d(FE11Globo& G, int32 Numero)
+{
+	if (!G.Tv2d || G.NumeroTv == Numero) return;
+	G.NumeroTv = Numero;
+	UCanvas* C = nullptr;
+	FVector2D Tam;
+	FDrawToRenderTargetContext Ctx;
+	UKismetRenderingLibrary::BeginDrawCanvasToRenderTarget(this, G.Tv2d, C, Tam, Ctx);
+	if (!C) return;
+	auto Srgb = [](int32 R, int32 Gr, int32 B) { return FLinearColor(FColor(R, Gr, B)); };
+	// Fundo do Bevy (criar_fundo_tela_tv): azul com brilho radial, faixa dourada em cima e ciano embaixo.
+	C->K2_DrawBox(FVector2D(0, 0), Tam, 1.f, FLinearColor::Transparent);
+	FCanvasTileItem Fundo(FVector2D(0, 0), Tam, Srgb(10, 22, 48));
+	C->DrawItem(Fundo);
+	const FVector2D Centro(Tam.X * 0.5, Tam.Y * 0.52);
+	for (int32 I = 32; I >= 1; --I)
+	{
+		const double F = I / 32.0;
+		const double Brilho = 1.0 - F * F;
+		C->K2_DrawPolygon(nullptr, Centro, FVector2D(Tam.X * 0.55 * F, Tam.Y * 0.9 * F), 48,
+			Srgb(10 + 18 * Brilho, 22 + 38 * Brilho, 48 + 66 * Brilho));
+	}
+	FCanvasTileItem Topo(FVector2D(0, 0), FVector2D(Tam.X, 6), Srgb(235, 198, 122));
+	C->DrawItem(Topo);
+	FCanvasTileItem Base(FVector2D(0, Tam.Y - 6), FVector2D(Tam.X, 6), Srgb(92, 212, 255));
+	C->DrawItem(Base);
+
+	UFont* Fonte = GEngine ? GEngine->GetLargeFont() : nullptr;
+	auto Texto = [&](const FString& T, double Y, double Escala, const FLinearColor& Cor)
+	{
+		if (!Fonte) return;
+		FCanvasTextItem Item(FVector2D(Tam.X * 0.5, Y), FText::FromString(T), Fonte, Cor);
+		Item.Scale = FVector2D(Escala);
+		Item.bCentreX = true;
+		Item.bCentreY = true;
+		C->DrawItem(Item);
+	};
+	if (Numero <= 0)
+	{
+		Texto(TEXT("AGUARDANDO"), 118, 2.4, Srgb(238, 202, 124));
+		Texto(TEXT("SORTEIO"), 172, 2.4, Srgb(215, 236, 255));
+	}
+	else
+	{
+		// A esfera 2D na cor do final do número (bola.json), com o miolo claro e o número centralizado.
+		FLinearColor Cor = FLinearColor::White;
+		const TSharedPtr<FJsonObject>* Cores = nullptr;
+		const TSharedPtr<FJsonObject>* PorFinal = nullptr;
+		if (Bola->TryGetObjectField(TEXT("cores_da_bola"), Cores) && (*Cores)->TryGetObjectField(TEXT("paleta_por_final"), PorFinal))
+		{
+			const FVector V = E11::Vec3(*PorFinal, FString::FromInt(Numero % 10), FVector::OneVector);
+			Cor = FLinearColor(FColor(V.X * 255, V.Y * 255, V.Z * 255));
+		}
+		const bool bClara = Cor.R > 0.68f && Cor.G > 0.68f && Cor.B > 0.6f;
+		const FVector2D Esfera(Tam.X * 0.5, 156);
+		Texto(TEXT("BOLA SORTEADA"), 38, 2.0, Srgb(242, 206, 126));
+		C->K2_DrawPolygon(nullptr, Esfera, FVector2D(68), 64, Srgb(245, 247, 255));
+		C->K2_DrawPolygon(nullptr, Esfera, FVector2D(64), 64, Cor);
+		C->K2_DrawPolygon(nullptr, Esfera, FVector2D(38), 64, bClara ? Srgb(31, 33, 38) : Srgb(247, 242, 230));
+		Texto(FString::Printf(TEXT("%02d"), Numero), Esfera.Y, 2.2, bClara ? Srgb(247, 242, 230) : Srgb(20, 23, 28));
+		Texto(FString::Printf(TEXT("BOLA %02d"), Numero), 262, 2.0, Srgb(242, 246, 255));
+	}
+	UKismetRenderingLibrary::EndDrawCanvasToRenderTarget(this, Ctx);
+}
+
+void AE11Principal::EventosDoGlobo(FE11Globo& G, const double* Q, float Dt)
+{
+	G.Estado = static_cast<int32>(Q[1]);
+	const int32 Sorteados = FMath::Clamp(static_cast<int32>(Q[7]), 0, 6);
+	G.CaudaS = (G.Estado >= 4 && G.Estado <= 6) ? CaudaPipS : FMath::Max(0.0, G.CaudaS - Dt);
+	G.bCapturando = G.CaudaS > 0.0;
+	if (Sorteados > G.SorteadoAnt && bTocando) TocarEfeito(SomCaptura);
+	G.SorteadoAnt = Sorteados;
+	if (Ui.IsValid() && Ui->Globos.IsValidIndex(G.Slot))
+	{
+		// Placar: confirmadas já caíram na caixa (y < 0,689 m, como placar_tv.rs); a outra está na catraca ou na calha.
+		FE11GloboUi& U = Ui->Globos[G.Slot];
+		U.Estado = G.Estado;
+		U.Confirmadas.Reset();
+		U.EmExibicao = 0;
+		U.Semente = E11::SementeDoSlot(G.Slot);
+		for (int32 I = 0; I < Sorteados; ++I)
+		{
+			const int32 Num = static_cast<int32>(Q[8 + I]);
+			if (Num <= 0 || Num > E11::BolasPorGlobo) continue;
+			if (Q[E11::QuadroBolas + (Num - 1) * E11::PorBola + 1] < 0.689) U.Confirmadas.Add(Num);
+			else U.EmExibicao = Num;
+		}
+	}
+	DesenharTv2d(G, Sorteados > 0 ? static_cast<int32>(Q[8 + Sorteados - 1]) : 0);
+}
+
+void AE11Principal::AtualizarCam2(float Dt)
+{
+	const bool bCamMesa = Config.Liga(TEXT("camera_mesa"));
+	const int32 Foco = FMath::Clamp(GloboFocado, 0, NGlobos - 1);
+	bool bMudou = false;
+	for (FE11Globo& G : Globos)
+	{
+		const bool bAtiva = bCamMesa && G.Slot < NGlobos && (G.bCapturando || (bCam2Manual && G.Slot == Foco));
+		if (bAtiva && !G.Cam2)
+		{
+			const int32 W = G.Slot == 0 ? TvLargura : 320, H = G.Slot == 0 ? TvAltura : 200;
+			G.Cam2Rt = UKismetRenderingLibrary::CreateRenderTarget2D(this, W, H, RTF_RGBA8, FLinearColor::Black, false);
+			G.Cam2 = NewObject<USceneCaptureComponent2D>(this, *FString::Printf(TEXT("Cam2_G%d"), G.Slot + 1));
+			G.Cam2->SetupAttachment(Raiz);
+			G.Cam2->TextureTarget = G.Cam2Rt;
+			G.Cam2->CaptureSource = SCS_FinalColorLDR;
+			G.Cam2->bCaptureEveryFrame = false;
+			G.Cam2->bCaptureOnMovement = false;
+			G.Cam2->bAlwaysPersistRenderingState = true;
+			// FOV vertical de 32° do Bevy em 16:10: o Unreal pede o horizontal.
+			G.Cam2->FOVAngle = FMath::RadiansToDegrees(2.0 * FMath::Atan(FMath::Tan(FMath::DegreesToRadians(16.0)) * W / H));
+			// O monitor da mesa não leva o pós caro (como o Bevy: a câmera da mesa não tem bloom, SSR nem AO).
+			for (const TCHAR* Flag : { TEXT("Bloom"), TEXT("MotionBlur"), TEXT("DepthOfField"), TEXT("ScreenSpaceReflections"),
+				TEXT("AmbientOcclusion"), TEXT("LensFlares"), TEXT("VolumetricFog"), TEXT("TemporalAA"), TEXT("AntiAliasing") })
+			{
+				const int32 Indice = FEngineShowFlags::FindIndexByName(Flag);
+				if (Indice != INDEX_NONE) G.Cam2->ShowFlags.SetSingleFlag(Indice, false);
+			}
+			// A câmera fica na mesa do globo: lente no pivô, olhando a catraca (eixos do glTF, convertidos).
+			const FVector Desvio = PosicaoGloboGltf(G.Slot);
+			const FVector Dir = (AlvoCatracaPip - PivoCameraMesa).GetSafeNormal();
+			const FVector Lente = E11::Pos(Desvio + PivoCameraMesa + Dir * AvancoLentePipM);
+			const FVector Olho = E11::Pos(Desvio + AlvoCatracaPip);
+			G.Cam2->SetRelativeLocationAndRotation(Lente, FRotationMatrix::MakeFromX(Olho - Lente).Rotator());
+			G.Cam2->RegisterComponent();
+			ObjetosTv.Add(G.Cam2);
+			ObjetosTv.Add(G.Cam2Rt);
+		}
+		if (bAtiva != G.bCam2Ativa) { G.bCam2Ativa = bAtiva; bMudou = true; }
+		if (!bAtiva || !G.Cam2) continue;
+		// Exposição da cena principal: o mesmo ajuste manual (a CAM 2 vê o mesmo estúdio).
+		G.Cam2->PostProcessSettings.bOverride_AutoExposureMethod = true;
+		G.Cam2->PostProcessSettings.AutoExposureMethod = AEM_Manual;
+		G.Cam2->PostProcessSettings.bOverride_AutoExposureBias = true;
+		G.Cam2->PostProcessSettings.AutoExposureBias = PosProcesso->Settings.AutoExposureBias;
+		G.Cam2->PostProcessBlendWeight = 1.f;
+		// Meia taxa, como o Bevy e a Godot; os globos alternam o quadro para espalhar o custo.
+		if ((Quadros + G.Slot) % 2 == 0) G.Cam2->CaptureScene();
+	}
+	if (bMudou) AplicarTvs();
+}
+
+void AE11Principal::AplicarTvs()
+{
+	const bool bTvs = Config.Liga(TEXT("tvs_mesa")) && Config.Liga(TEXT("estudio"));
+	const double Ganho = GanhoTelaBevy * GanhoEmissivo / FatorExposicao;
+	for (FE11Globo& G : Globos)
+	{
+		// Globos que saíram (E) desligam a câmera da mesa; a posição dela segue o globo (Q e E reposicionam).
+		if (G.Cam2 && G.Slot < NGlobos)
+		{
+			const FVector Desvio = PosicaoGloboGltf(G.Slot);
+			const FVector Dir = (AlvoCatracaPip - PivoCameraMesa).GetSafeNormal();
+			const FVector Lente = E11::Pos(Desvio + PivoCameraMesa + Dir * AvancoLentePipM);
+			const FVector Olho = E11::Pos(Desvio + AlvoCatracaPip);
+			G.Cam2->SetRelativeLocationAndRotation(Lente, FRotationMatrix::MakeFromX(Olho - Lente).Rotator());
+		}
+		G.bAoVivo = G.bCam2Ativa && G.Cam2Rt && G.Slot < NGlobos;
+		if (!G.MatTv) continue;
+		UTexture* Tela = G.bAoVivo ? static_cast<UTexture*>(G.Cam2Rt) : static_cast<UTexture*>(G.Tv2d);
+		G.MatTv->SetTextureParameterValue(TEXT("Tela"), Tela);
+		// A CAM 2 já sai com tonemapper (FinalColorLDR) e passa por ele de novo na cena: menos ganho no ao vivo.
+		G.MatTv->SetScalarParameterValue(TEXT("Ganho"), G.bAoVivo ? Ganho * GanhoAoVivo : Ganho);
+		for (UStaticMeshComponent* T : G.Telas)
+		{
+			T->SetMaterial(0, bTvs ? static_cast<UMaterialInterface*>(G.MatTv) : G.MatTvDesligada);
+		}
+	}
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Interface (E11Interface.cpp): o estado vai ao FE11EstadoUi a cada quadro; os botões voltam por AcaoInterface.
+// ---------------------------------------------------------------------------------------------------------------
+
+void AE11Principal::MontarInterface()
+{
+	if (!GEngine || !GEngine->GameViewport) return;
+	Ui = MakeShared<FE11EstadoUi>();
+	Ui->Globos.SetNum(MaxGlobos);
+	const TSharedPtr<FJsonObject>* Cores = nullptr;
+	const TSharedPtr<FJsonObject>* PorFinal = nullptr;
+	const bool bPaleta = Bola->TryGetObjectField(TEXT("cores_da_bola"), Cores) && (*Cores)->TryGetObjectField(TEXT("paleta_por_final"), PorFinal);
+	for (int32 I = 0; I < 10; ++I)
+	{
+		const FVector V = bPaleta ? E11::Vec3(*PorFinal, FString::FromInt(I), FVector::OneVector) : FVector::OneVector;
+		Ui->Paleta.Add(FLinearColor::FromSRGBColor(FColor(V.X * 255, V.Y * 255, V.Z * 255)));
+	}
+	Ui->Info = FString::Printf(TEXT("Unreal %s · C++ · %s SM6 diferido\nGPU: %s (driver %s)\nCPU: %s · %d núcleos"),
+		*FEngineVersion::Current().ToString(EVersionComponent::Patch), GDynamicRHI ? GDynamicRHI->GetName() : TEXT("?"),
+		*GRHIAdapterName, *GRHIAdapterUserDriverVersion, *FPlatformMisc::GetCPUBrand().TrimStartAndEnd(),
+		FPlatformMisc::NumberOfCoresIncludingHyperthreads());
+	for (int32 K = 0; K < MaxGlobos; ++K) Ui->Globos[K].Semente = E11::SementeDoSlot(K);
+	InterfaceHost = SNew(SE11Interface).Estado(Ui).Acao([this](const FString& Id) { AcaoInterface(Id); });
+	GEngine->GameViewport->AddViewportWidgetContent(InterfaceHost.ToSharedRef(), 8);
+}
+
+void AE11Principal::AcaoInterface(const FString& Id)
+{
+	if (!Ui.IsValid()) return;
+	if (Id == TEXT("musica")) { Ui->bMusica = !Ui->bMusica; AplicarAudio(); return; }
+	if (Id == TEXT("atalhos")) { Ui->bAtalhos = !Ui->bAtalhos; if (Ui->bAtalhos) Ui->bInfo = false; }
+	else if (Id == TEXT("info")) { Ui->bInfo = !Ui->bInfo; if (Ui->bInfo) Ui->bAtalhos = false; }
+	else if (Id == TEXT("desempenho")) Ui->bDesempenho = !Ui->bDesempenho;
+	else if (Id == TEXT("painel")) MostrarPainel(!bPainelVisivel);
+	else if (Id.StartsWith(TEXT("foco:")) && !bMedindo)
+	{
+		GloboFocado = FMath::Clamp(FCString::Atoi(*Id.RightChop(5)), 0, NGlobos - 1);
+		GrupoCameras.Reset();
+		CameraDoGrupo({ TEXT("globo_frontal"), TEXT("globo_catraca"), TEXT("globo_3_4") }, 0);
+		AplicarTvs();
+	}
+	AplicarVisibilidadeUi();
+}
+
+void AE11Principal::AplicarVisibilidadeUi()
+{
+	// O cartão do benchmark some com os modais abertos (como o [N] do Bevy) e com o H.
+	const bool bModal = Ui.IsValid() && (Ui->bAtalhos || Ui->bInfo);
+	if (InterfaceHost.IsValid()) InterfaceHost->SetVisibility(bUiOculta ? EVisibility::Collapsed : EVisibility::SelfHitTestInvisible);
+	if (HudMedida.IsValid()) HudMedida->SetVisibility(!bUiOculta && bBenchmarkVisivel && !bModal ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed);
+	if (bUiOculta && bPainelVisivel) MostrarPainel(false);
+	// Mouse para os botões da barra e do placar: aparece sempre que há interface (as teclas seguem no jogo).
+	if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0))
+	{
+		if (!bPainelVisivel) PC->SetShowMouseCursor(!bUiOculta);
+	}
+}
+
+void AE11Principal::AtualizarInterface(double DtRealMs)
+{
+	if (!Ui.IsValid()) return;
+	Ui->NGlobos = NGlobos;
+	Ui->GloboFocado = GloboFocado;
+	Ui->Preset = Config.RotuloPreset();
+	Ui->Vista = Vista;
+	Ui->Tema = Config.Escolha(TEXT("tema"));
+	Ui->bTocando = bTocando;
+	Ui->bPausado = bPausado;
+	Ui->bMedindo = bMedindo;
+	Ui->EscalaTempo = EscalaTempo;
+	Ui->TempoS = TempoS;
+	if (DtRealMs > 0.0)
+	{
+		// Média móvel curta (o cartão de FPS do Bevy suaviza do mesmo jeito: só para ler; a medida usa a série crua).
+		QuadroSuaveMs = QuadroSuaveMs > 0.0 ? FMath::Lerp(QuadroSuaveMs, DtRealMs, 0.05) : DtRealMs;
+		Ui->QuadroMs = QuadroSuaveMs;
+		Ui->Fps = 1000.0 / QuadroSuaveMs;
+	}
+	if (Ui->bDesempenho)
+	{
+		Ui->CpuMs = FPlatformTime::ToMilliseconds(FMath::Max(GGameThreadTime, GRenderThreadTime));
+		Ui->GpuMs = FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles(0));
+		Ui->DrawCalls = GNumDrawCallsRHI[0];
+		Ui->Triangulos = GNumPrimitivesDrawnRHI[0];
+	}
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Áudio (assets/sorteio/audio, importado para /Game/Gerado/Audio): ligado por padrão em todos os modos, também na
+// medida (o Bevy mede com som); -sem_audio desliga. Os efeitos só tocam com a música ligada, como na Godot.
+// ---------------------------------------------------------------------------------------------------------------
+
+void AE11Principal::MontarAudio()
+{
+	auto Carregar = [](const TCHAR* Nome) { return LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/Gerado/Audio/%s.%s"), Nome, Nome)); };
+	SomInicio = Carregar(TEXT("sfx_inicio"));
+	SomCaptura = Carregar(TEXT("sfx_captura"));
+	SomConclusao = Carregar(TEXT("sfx_conclusao"));
+	USoundWave* Trilha = Cast<USoundWave>(Carregar(TEXT("trilha_sorteio")));
+	if (Ui.IsValid() && FParse::Param(FCommandLine::Get(), TEXT("sem_audio"))) Ui->bMusica = false;
+	if (!Trilha)
+	{
+		UE_LOG(LogE11, Warning, TEXT("E11: a trilha não foi importada; rode o preparar.mjs com o importador"));
+		return;
+	}
+	Trilha->bLooping = true;
+	Musica = NewObject<UAudioComponent>(this, TEXT("Musica"));
+	Musica->SetupAttachment(Raiz);
+	Musica->bAutoActivate = false;
+	Musica->bIsUISound = true;
+	Musica->SetSound(Trilha);
+	Musica->RegisterComponent();
+	AplicarAudio();
+}
+
+void AE11Principal::AplicarAudio()
+{
+	if (!Ui.IsValid() || !Musica) return;
+	if (Ui->bMusica != bMusicaAplicada)
+	{
+		bMusicaAplicada = Ui->bMusica;
+		if (bMusicaAplicada) Musica->Play();
+		else Musica->Stop();
+		UE_LOG(LogE11, Display, TEXT("E11: trilha %s"), bMusicaAplicada ? TEXT("tocando") : TEXT("parada"));
+	}
+	if (Ui->VolumeDb != VolumeAplicadoDb)
+	{
+		VolumeAplicadoDb = Ui->VolumeDb;
+		Musica->SetVolumeMultiplier(FMath::Pow(10.0, VolumeAplicadoDb / 20.0));
+	}
+	// Conclusão: todos os globos em uso chegaram ao estado 8, uma vez por sorteio.
+	bool bTodos = bTocando && NGlobos > 0;
+	for (int32 K = 0; K < NGlobos && bTodos; ++K) bTodos = Globos[K].Estado == 8;
+	if (bTodos && !bConclusaoTocada)
+	{
+		bConclusaoTocada = true;
+		TocarEfeito(SomConclusao);
+	}
+}
+
+void AE11Principal::TocarEfeito(USoundBase* Som)
+{
+	if (!Som || !Ui.IsValid() || !Ui->bMusica) return;
+	UGameplayStatics::PlaySound2D(this, Som, FMath::Pow(10.0, Ui->VolumeDb / 20.0));
+	UE_LOG(LogE11, Display, TEXT("E11: som %s (t = %.2f s)"), *Som->GetName(), TempoS);
 }

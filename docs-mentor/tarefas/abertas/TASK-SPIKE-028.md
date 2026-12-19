@@ -1128,7 +1128,107 @@ personalizado e sem mudança durante a rodada: 167,8 FPS (1% baixo 129,8, pior 2
 Por câmera, de 164 (geral 3/4 e móvel) a 179 (catraca). Ainda não se compara com o Bevy Alta (60,5 FPS): lá a
 janela era 1853 × 1013 e a carga tinha TVs, CAM 2 e placar, que aqui entram na onda 3.
 
-**Falta:** a onda 3 (TVs, CAM 2, placar, áudio, interface completa, exclusivos com prova A/B, calibração). Na onda final,
+### Onda 3 · Carga e Personalizado (19/12/2026) — em andamento
+
+Commit da onda 2: `398166e`, no ramo da tarefa (o `indice.json` ficou de fora: é compartilhado, onda final).
+
+- **TVs da mesa** (`PrepararTv`, `DesenharTv2d`, material `M_TelaTV` unlit criado pelo importador): a tela 2D de
+  cada globo é um `UTextureRenderTarget2D` 480 × 300 desenhado pelo `UCanvas` só quando o número muda (fundo,
+  faixas, "AGUARDANDO SORTEIO" ou "BOLA SORTEADA" com a esfera na cor do final e "BOLA NN"), com o ganho 1,16 do
+  unlit do Bevy dividido pela exposição física. TV desligada (chave `tvs_mesa` ou estúdio desligado) volta ao
+  material do glTF.
+- **CAM 2** (`AtualizarCam2`): uma `USceneCaptureComponent2D` por globo, como o Bevy (G1 480 × 300, os outros
+  320 × 200), criada só na primeira captura, na meia taxa (globos alternam o quadro), FOV vertical 32°, sem bloom,
+  SSR, AO, motion blur, DOF, lens flare, neblina volumétrica e AA, com a exposição manual da cena. Liga com bola
+  na catraca ou na calha (estados 4 a 6, mais 0,65 s) ou com o [V]; a TV do globo troca para ela. A imagem já sai
+  tonemapeada (`FinalColorLDR`) e passa no tonemapper de novo como emissivo: o ganho ao vivo é 0,7 do da tela 2D
+  (no olho). Primeira versão com uma câmera só mostrava a mesma bola nas três TVs: corrigido.
+- **Câmeras e atalhos:** F1 a F7 focam o globo k (frontal, catraca e 3/4, X troca), 0 a visão geral; Q e E mudam
+  a quantidade de globos fora da rodada (até 7); P pausa e C dá 0,25× fora da rodada; T alterna o tema; A/D,
+  setas, roda e botão direito movem a câmera livre (raio 5,65 m só com estúdio; 12 m sem). Esc deixou de fechar o
+  jogo: fecha o painel aberto, como no Bevy.
+- **Largada:** Medir e Iniciar esperam todos os slots calcularem o bloco inicial (0,25 s) antes de largar o
+  relógio (invariante da paridade); a marca `fisica_pronta` passou a ser esse momento.
+- **Interface** (`E11Interface.cpp`, Slate): barra superior (selo com globos, semente e pausa; Atalhos [K],
+  Gráficos [G], Info [I], Desempenho [F], Música [M]), placar de 1 globo embaixo (estado, n/6, semente, quadrado
+  dourado da bola na catraca ou na calha e as 6 esferas das confirmadas, y < 0,689 m) e, com vários, a coluna de
+  cartões G1..G7 com o botão de foco; atalhos [K] com o catálogo do Bevy (só o que esta engine faz), info [I],
+  desempenho [F/F9] (FPS suavizado, quadro, CPU, GPU, draw calls e triângulos), B placar, N cartão do benchmark,
+  H/F10 esconde tudo. `-ui` põe a interface na captura e `-abrir=atalhos,info,desempenho` abre os cartões.
+- **Áudio:** a trilha em laço e os efeitos de início, captura e conclusão (`assets/sorteio/audio`, importados
+  pelo `SoundFactory`, que lê OGG), ligados por padrão também na medida; M liga e desliga, - e + mudam o volume,
+  `-sem_audio` desliga. O registro grava `carga.som`.
+- **Importador:** reimportar por cima falhava (colisão de nome no Interchange entre a malha e o material
+  `estrutura` da importação anterior). O `preparar.mjs` apaga `Content/Gerado` antes de importar, o mesmo que um
+  clone limpo.
+
+- **Áudio conferido no log** (rodada de 40 s com som): trilha tocando desde a largada, `sfx_inicio` em t = 0 e
+  `sfx_captura` a cada bola (10,6 s, 20,4 s, 29,7 s, 39,0 s). Neste ambiente o SDL abre o backend "dummy"
+  (sessão sem saída de som real); o mixer e os eventos rodam igual.
+- **Lumen (item 3 da onda 1): medido antes de expor.** Mínima 1g, 1600 × 900 sem tela, pasta de rascunho:
+
+  | Situação | FPS médio (rodadas) | GPU média |
+  |---|---|---|
+  | sem campos de distância | 378,0 · 389,6 | 1,42 a 1,43 ms |
+  | `r.GenerateMeshDistanceFields=True` (padrão do Unreal liga junto DFAO e sombras por campo) | 371,9 · 369,1 (a 1ª, 325,2, gerou os campos na carga) | 1,46 ms |
+  | campos ligados, `r.DistanceFieldAO=0` e `r.DistanceFieldShadowing=0` | 382,4 · 377,9 · 361,3 | 1,45 a 1,47 ms |
+
+  O DFAO e as sombras por campo mudariam a imagem e o custo de todos os presets e o Lumen não usa nenhum dos
+  dois: ficam desligados no `DefaultEngine.ini`. Manter os campos de distância custa ~2 a 3% de GPU na Mínima
+  (no ruído do FPS, consistente no tempo de GPU) e ~20 a 30 MB de memória. **Decisão do mantenedor
+  (19/12/2026): manter o Lumen** — os campos de distância ficam sempre ligados e o custo entra nos três presets
+  do Unreal, registrado aqui.
+- **Lumen GI e Lumen Reflexos** (exclusivos, desligados nos presets; `EDynamicGlobalIlluminationMethod::Lumen` e
+  `EReflectionMethod::Lumen`, Lumen por software): prova A/B na Alta, `geral_3_4`, t = 6 s. GI: diferença média
+  6,6, 22,3% dos pixels (a luz ciano da mesa rebate no piso e no entorno; média 63 → 67). Reflexos sozinhos:
+  0,5% (ruído) — o código do 5.9 só faz Lumen Reflexos por software com o Lumen GI ligado
+  (`ShouldRenderLumenReflections`, `LumenReflections.cpp:790`), e do jeito ingênuo ligar só os reflexos tiraria
+  o SSR. A chave virou "Lumen Reflexos (c/ GI)": só vale com o GI; sozinha, fica o SSR. GI contra GI + reflexos:
+  5,5% dos pixels na geral, 4,4% na catraca (piso com o reflexo completo). Imagem: `ue_lumen_ab.png`.
+
+- **Executável final (Shipping Linux, `preparar.mjs --exportar`):** 224 s de BuildCookRun, ~712 MiB. A primeira
+  exportação saiu com a cena preta (só a interface): os assets de `/Game/Gerado` são carregados por caminho e
+  nenhum mapa os referencia, então o cozimento os deixava de fora. `DirectoriesToAlwaysCook=/Game/Gerado` no
+  `DefaultGame.ini` resolveu. Capturas do executável com 1 e 7 globos (Alta, t = 40 s, com a interface):
+  estúdio, globos, TVs com a CAM 2 de cada mesa, placar e cartões G1..G7 corretos.
+- **Medida no executável:** o registro procura `benchmark/registro.mjs` subindo as pastas (o exportado não fica
+  ao lado do projeto). Alta 7g (rascunho, sem tela, sem som): 120,9 FPS, 1% baixo 36,3, pior quadro 510 ms;
+  r 0,52; **digests dos 7 slots iguais aos casos 1 a 7 de referência, 0 esperas** (critério 2). `carga.som`
+  passou a exigir dispositivo de áudio aberto (com `-nosound` gravava `true`), e `pacote_bytes` passou a ser a
+  soma da pasta exportada no Shipping, pelo disco físico (`IPlatformFile::GetPlatformPhysical`): pelo
+  `IFileManager` a soma passava pelo `.pak` e contava 27,8 MB a mais. Conferido: 746.881.128 bytes, igual ao
+  `du -sb exportado/Linux`.
+- **Shipping contra editor:** Alta 1g 163,6 FPS (1% baixo 113,1) e Mínima 1g 572,5 FPS (1% baixo 280,7) no
+  executável, contra ~169 e ~380 pelo editor `-game`. As medidas oficiais saem do Shipping (seção 6).
+- **Engasgos no Shipping: cache de PSO e série de quadros** (decisão do mantenedor, 19/12/2026: usar o cache).
+  - **Diagnóstico corrigido:** eu tinha atribuído o engasgo de ~0,5 s com 7 globos à primeira aparição de cada
+    câmera. A série mostrou outra coisa: era sempre o **quadro 0**, e não era de PSO. A medida do Unreal contava
+    desde o clique em Medir, com o reinício dos 7 globos e a espera pelo primeiro bloco da física dentro do
+    primeiro intervalo. A Godot (`medida.gd`, `comecar`) conta a partir da largada e não conta o quadro da
+    largada. O Unreal passou a fazer o mesmo (`bContandoQuadros`). A medida Alta 1g do mantenedor (168,8 FPS)
+    foi feita na regra antiga; com 1 globo o efeito é um quadro.
+  - **Cache de PSO empacotado:** no Vulkan a pré-compilação de PSO (padrão) desliga o cache em arquivo
+    (`VulkanRHI.cpp:465`); `r.Vulkan.EnablePSOFileCacheWhenPrecachingActive=1` liga os dois. O cache pessoal que
+    o Shipping gravaria entre rodadas ficou desligado (`r.ShaderPipelineCache.SaveUserCache=0`): cada medida parte
+    só do que vem empacotado. Chaves estáveis no cozimento (`NeedsShaderStableKeys`), gravação com `-logPSO` nas
+    6 combinações (1g/7g × Mínima/Média/Alta, 54 PSOs), `ShaderPipelineCacheTools expand` →
+    `projeto/Build/Linux/PipelineCaches/PSO_E11Unreal_SF_VULKAN_SM6.spc` (versionado por exceção no `.gitignore`
+    do Unreal: o preparo não o refaz). A largada e o `-medir` esperam a compilação do cache na carga.
+  - **Efeito** (Shipping, 1600 × 900 sem tela, rascunho):
+
+    | Combinação | Sem cache, regra antiga | Com cache, regra antiga | Com cache e série a partir da largada |
+    |---|---|---|---|
+    | Média 1g: pior quadro | 64,7 ms | 22,3 ms | — |
+    | Alta 1g: 1% baixo · pior | 101,9 · 48,2 ms | 114,2 · 23,5 ms | 115,1 · 12,4 ms |
+    | Mínima 7g: FPS · 1% baixo · pior | 350,8 · 80,4 · 556,5 ms | 345,0 · 87,3 · 233,6 ms | 341,9 · 106,2 · 16,0 ms |
+    | Média 7g: FPS · 1% baixo · pior | 187,3 · 57,8 · 616,5 ms | 197,9 · 61,4 · 437,4 ms | 190,2 · 73,0 · 22,7 ms |
+    | Alta 7g: FPS · 1% baixo · pior | 118,1 · 31,8 · 595,5 ms | 117,6 · 30,6 · 741,8 ms | 124,8 · 51,8 · 26,8 ms |
+
+    Com as duas correções: 0 engasgos acima de 33 ms nas quatro medidas, digests dos slots iguais aos de
+    referência e 0 esperas, registros válidos no `registro.mjs validar`.
+  - **Regravar o cache** quando mudarem materiais, presets ou a versão do Unreal (comandos na skill do Unreal).
+
+**Falta na onda 3:** calibração escuro e claro (decisão pendente sobre o critério 5). Na onda final,
 no `painel.json`: `calibracao.unreal` (bases por tema, ajuste de exposição, densidade da neblina),
 `tonemapping.opcoes_tem` (agx, reinhard e filmic do Unreal), `aa_melhor.unreal = taa`, as opções do Unreal no
 `filtro_sombras` e as chaves só do Unreal (grupo Exclusivo e Qualidade).

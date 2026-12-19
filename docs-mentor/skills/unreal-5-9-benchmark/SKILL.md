@@ -214,6 +214,35 @@ Fora do painel: **MegaLights** (`r.MegaLights.EnableForProject`, **experimental*
     `SetForwardShadingPriority` e `SetAtmosphereSunLight` só na principal.
 34. **PSO na primeira vista:** cada câmera nova engasga de 0,1 a 0,5 s na primeira vez (compilação de PSO). É da
     engine e entra na medida; não esconder.
+35. **`r.GenerateMeshDistanceFields=True` liga junto DFAO e sombras por campo** (padrão do renderizador): mudam a
+    imagem e o custo de todos os presets. Para o Lumen bastam os campos: `r.DistanceFieldAO=0` e
+    `r.DistanceFieldShadowing=0` no `DefaultEngine.ini`. Os campos sozinhos custam ~2 a 3% de GPU na Mínima.
+36. **Lumen Reflexos por software exige Lumen GI** (`ShouldRenderLumenReflections`): `ReflectionMethod=Lumen` sem
+    o GI não desenha reflexo nenhum (perde até o SSR). Só aplicar com o GI ligado.
+37. **Reimportar por cima no Interchange colide nomes** (material e malha `estrutura`): apagar `/Game/Gerado` antes.
+38. **TV com render target:** `BeginDrawCanvasToRenderTarget` + `K2_DrawPolygon` desenham a tela 2D só quando muda;
+    a `SceneCaptureComponent2D` com `FinalColorLDR` já sai tonemapeada e, usada como emissivo, passa no tonemapper
+    de novo (perde contraste): ganho menor no ao vivo.
+39. **Assets carregados só por caminho não são cozidos:** sem `+DirectoriesToAlwaysCook=(Path="/Game/Gerado")` no
+    `DefaultGame.ini` o Shipping sai com a cena preta (só a interface Slate).
+40. **Tamanho do pacote:** somar pela `IPlatformFile::GetPlatformPhysical()`; o `IFileManager` passa pelo `.pak` e
+    lista de novo os arquivos de dentro dele.
+41. **Caminho de dados no Shipping:** o `ProjectDir` do exportado é outra pasta; achar `benchmark/registro.mjs`
+    subindo as pastas, não por caminho relativo fixo. O `Saved` do Shipping vai para `~/.config/Epic/<projeto>`.
+42. **Cache de PSO no Vulkan:** com `r.PSOPrecaching` (padrão) o cache em arquivo vem desligado
+    (`VulkanRHI.cpp:465`) e `-logPSO` não grava nada; ligar `r.Vulkan.EnablePSOFileCacheWhenPrecachingActive=1`.
+    O salvamento automático vem desligado: salvar com `FShaderPipelineCache::SavePipelineFileCache(BoundPSOsOnly)`
+    antes de sair. Desligar `r.ShaderPipelineCache.SaveUserCache` (ligado no Shipping) para a medida não depender
+    das rodadas anteriores. Regravar:
+    1. `node preparar.mjs --sem-importar --exportar` (gera os `.shk` em `Saved/Cooked/Linux/E11Unreal/Metadata/PipelineCaches`);
+    2. `rm -rf ~/.config/Epic/E11Unreal/Saved/CollectedPSOs` e, para cada preset e 1g/7g,
+       `exportado/Linux/E11Unreal.sh -RenderOffscreen -nosound -logPSO -medir -preset=<p> -globos=<g> -medida_resultados=<rascunho>`;
+    3. `UnrealEditor-Cmd projeto/E11Unreal.uproject -run=ShaderPipelineCacheTools expand "<CollectedPSOs>/*.rec.upipelinecache" "<Metadata/PipelineCaches>/*.shk" projeto/Build/Linux/PipelineCaches/PSO_E11Unreal_SF_VULKAN_SM6.spc`;
+    4. exportar de novo (o cozimento roda o `build` e empacota `E11Unreal_SF_VULKAN_SM6.stable.upipelinecache`).
+43. **Série de quadros começa na largada**, não no clique de Medir: o reinício de 7 globos e a espera pelo
+    primeiro bloco da física caem no primeiro intervalo (0,2 a 0,7 s) e parecem engasgo de PSO. Ler a série
+    (`quadros.serie_ms`) antes de culpar o renderizador.
+44. **Shipping não escreve log no terminal**: diagnosticar pelo registro (série, marcas) ou por um build Development.
 
 ## 5. Paridade e registro
 
