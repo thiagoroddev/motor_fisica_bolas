@@ -736,3 +736,25 @@ segue em conversas separadas, uma fatia por conversa; esta seção é o ponto de
 - Bateria automatizada no Chrome CDP em **WebGPU real** (e fallback **WebGL2**): 0 erros de console/WGSL, 0 telas pretas, provas A/B (`OFF` vs `ON`) dos efeitos ativos, 1 e 7 globos, `globo1_frontal`, `CAM 2 [V]`, sorteio ativo e digests de referência batendo 100%.
 - Medição manual feita pelo mantenedor em `http://127.0.0.1:8093/unity/index.html` gravando em `benchmark/resultados/unity/web/`.
 - Gates obrigatórios: `node --test benchmark/registro.test.mjs`, `node mentor.mjs verificar` e `node mentor.mjs task gates TASK-SPIKE-027`.
+
+---
+
+## Desfecho
+
+### 1. Resultado da validação manual e comportamento observado
+- Build Web da Unity `6000.7.0f1` (`URP 17.7.0`, `WebGPU` primário + fallback `OpenGLES3/WebGL2`) gerado em `benchmark/servidor/web/unity/` (`30,9 MiB`, 0 erros) e validado pelo mantenedor no Chrome com VSync desligado (`--enable-unsafe-webgpu --enable-features=Vulkan --use-angle=vulkan --disable-frame-rate-limit --disable-gpu-vsync --user-data-dir=/tmp/chrome-bench`).
+- **9 rodadas oficiais válidas gravadas em `benchmark/resultados/unity/web/`** (0 recusadas, 5 câmeras separadas em `por_camera`, 100% dos digests idênticos à referência):
+  - **WebGPU:** Mínima 1g = **349,4 FPS** (`1% low 237,0`), Média 1g = **276,3 FPS** (`1% low 182,5`), Alta 1g = **229,1–230,2 FPS** (`1% low 137,6`), Mínima 7g = **160,6 FPS** (`1% low 71,7`), Média 7g = **147,1 FPS** (`1% low 64,0`), Alta 7g = **124,9 FPS** (`1% low 49,8`); física `r = 0,44` (1g) e `0,61–0,63` (7g), ponte `worker` ~`55 µs`.
+  - **WebGL2 (`?webgl2=1`):** Alta 1g = **290,5 FPS** (`1% low 176,4`), Alta 7g = **166,2 FPS** (`1% low 73,5`).
+- Áudio WebAudio (`trilha_sorteio`, `sfx_inicio`, `sfx_captura`, `sfx_conclusao`), CAM 2 `[V]` mirando a catraca, UI Toolkit, placares 1g/7g com destaque animado e todos os efeitos suportados validados visualmente.
+
+### 2. Armadilhas técnicas e aprendizados da sessão
+- **Qualidade e Renderer Web dedicados (`Web_RPAsset` + `Web_Renderer`):** o template padrão deixava `WebGL` no nível `Mobile` (`Mobile_Renderer`, sem SSR/SSAO); vincular `PC_Renderer` falhava `URPPreprocessBuild` por causa do `SurfaceCacheGIRendererFeature`; e `VolumetricFogRendererFeature` exclui `webgpu`/`gles3` em `GenerateMaxZ.compute:4` (`#pragma only_renderers`), causando `Kernel 'ComputeMaxZ' not found`. Com `Web_Renderer` dedicado (Forward+, SSR WebGPU, SSAO/GTAO), WebGPU rodou com **0 erros e 0 avisos** e SSR real no piso (`36,8%` pixels, `39,5%` em `ssr_alta`).
+- **Bug silencioso do URP 17.7 em `ScreenSpaceAmbientOcclusionVolumeOverride`:** as propriedades conveniência (`ssao.intensity = ...`) alteram apenas `.value` sem ligar `overrideState = true`; chamar `ssao.SetAllOverridesTo(true)` + `ssao.afterOpaque = true` ativou o GTAO real em WebGPU (`15,4%` pixels) e WebGL2 (`14,6%`).
+- **Áudio em WebGL batchmode Linux:** `AudioImporter` deixou `Sounds: 0.0 kb`; substituir por WebAudio API nativa (`AudioContext.decodeAudioData`) em `FisicaWebWorker.jslib` decodificando `StreamingAssets/cena/audio/*.ogg` resolveu com zero bloat e desbloqueio automático no primeiro gesto DOM.
+- **Servidor e fonte WebGL:** adicionados `Content-Encoding` (`gzip`/`br`), `Content-Length` e MIME types em `servir.mjs`, e trocados `−`/`–` por `-` ASCII na UI para evitar glifos ausentes no WebGL.
+
+### 3. Status final dos gates e conclusão
+- `node --test benchmark/registro.test.mjs`: **12/12 APROVADO** (186 rodadas no índice, digests verificados contra `referencia.json`).
+- `node mentor.mjs verificar`: **APROVADO** (todas as 5 famílias).
+- `TASK-SPIKE-027` concluída com paridade completa de contrato v4, pronta para integração na `main` em série antes da `TASK-SPIKE-028`.

@@ -26,6 +26,8 @@ namespace E11Benchmark.Editor
         private const string UssPath = "Assets/UI/E11Painel.uss";
         private const string PcRendererPath = "Assets/Settings/PC_Renderer.asset";
         private const string PcRpAssetPath = "Assets/Settings/PC_RPAsset.asset";
+        private const string WebRendererPath = "Assets/Settings/Web_Renderer.asset";
+        private const string WebRpAssetPath = "Assets/Settings/Web_RPAsset.asset";
 
         [MenuItem("E11/Configurar Projeto e Cena")]
         public static void ConfigurarProjetoECena()
@@ -76,6 +78,8 @@ namespace E11Benchmark.Editor
                 GraphicsSettings.defaultRenderPipeline = rpAsset;
                 QualitySettings.renderPipeline = rpAsset;
             }
+            var webRp = GarantirWebRpAsset();
+            if (webRp != null) AtribuirWebRpParaWebGL(webRp);
 
             var renderer = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(PcRendererPath);
             if (renderer != null)
@@ -140,6 +144,138 @@ namespace E11Benchmark.Editor
                 gso.ApplyModifiedPropertiesWithoutUndo();
                 EditorUtility.SetDirty(globalSettings);
             }
+        }
+
+        private static UniversalRenderPipelineAsset GarantirWebRpAsset()
+        {
+            var webRenderer = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(WebRendererPath);
+            if (webRenderer == null)
+            {
+                AssetDatabase.CopyAsset("Assets/Settings/Mobile_Renderer.asset", WebRendererPath);
+                webRenderer = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(WebRendererPath);
+            }
+            if (webRenderer != null)
+            {
+                var rso = new SerializedObject(webRenderer);
+                var modeProp = rso.FindProperty("m_RenderingMode");
+                if (modeProp != null) modeProp.intValue = 2; // Forward+ (Clustered) — exigido por SSR/VolumetricFog URP 6.7
+                rso.ApplyModifiedPropertiesWithoutUndo();
+
+                if (!webRenderer.rendererFeatures.Any(f => f is ScreenSpaceAmbientOcclusion))
+                {
+                    var ssao = ScriptableObject.CreateInstance<ScreenSpaceAmbientOcclusion>();
+                    ssao.name = "ScreenSpaceAmbientOcclusion";
+                    AssetDatabase.AddObjectToAsset(ssao, webRenderer);
+                    AdicionarRendererFeature(webRenderer, ssao);
+                }
+                if (!webRenderer.rendererFeatures.Any(f => f is ScreenSpaceReflectionRendererFeature))
+                {
+                    var ssr = ScriptableObject.CreateInstance<ScreenSpaceReflectionRendererFeature>();
+                    ssr.name = "ScreenSpaceReflectionRendererFeature";
+                    AssetDatabase.AddObjectToAsset(ssr, webRenderer);
+                    AdicionarRendererFeature(webRenderer, ssr);
+                }
+                // Nota: VolumetricFogRendererFeature (URP 17.7.0) exclui webgpu/gles3 via #pragma only_renderers
+                // em GenerateMaxZ.compute:4, causando ArgumentException Kernel 'ComputeMaxZ' not found em runtime Web.
+                // Por isso Web_Renderer inclui apenas SSAO/GTAO + SSR (WebGPU) em Forward+.
+                EditorUtility.SetDirty(webRenderer);
+            }
+
+            var webRp = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(WebRpAssetPath);
+            if (webRp == null)
+            {
+                AssetDatabase.CopyAsset(PcRpAssetPath, WebRpAssetPath);
+                webRp = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(WebRpAssetPath);
+            }
+            if (webRp != null && webRenderer != null)
+            {
+                webRp.supportsHDR = true;
+                webRp.shadowDistance = 25f;
+                var so = new SerializedObject(webRp);
+                var rList = so.FindProperty("m_RendererDataList");
+                if (rList != null)
+                {
+                    rList.arraySize = 1;
+                    rList.GetArrayElementAtIndex(0).objectReferenceValue = webRenderer;
+                }
+                var addMode = so.FindProperty("m_AdditionalLightsRenderingMode");
+                if (addMode != null) addMode.intValue = (int)LightRenderingMode.PerPixel;
+                SetPropBool(so, "m_AdditionalLightShadowsSupported", true);
+                var addRes = so.FindProperty("m_AdditionalLightsShadowmapResolution");
+                if (addRes != null) addRes.intValue = 2048;
+                SetPropBool(so, "m_SupportsCameraDepthTexture", true);
+                SetPropBool(so, "m_SupportsCameraOpaqueTexture", true);
+                so.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(webRp);
+            }
+            return webRp;
+        }
+
+        private static void SetExcludedPlatforms(SerializedProperty lvl, params string[] plats)
+        {
+            var excl = lvl.FindPropertyRelative("excludedTargetPlatforms");
+            if (excl == null) return;
+            excl.ClearArray();
+            for (int i = 0; i < plats.Length; i++)
+            {
+                excl.InsertArrayElementAtIndex(i);
+                excl.GetArrayElementAtIndex(i).stringValue = plats[i];
+            }
+        }
+
+        private static void AtribuirWebRpParaWebGL(UniversalRenderPipelineAsset webRp)
+        {
+            var qs = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/QualitySettings.asset").FirstOrDefault();
+            if (qs == null) return;
+            var so = new SerializedObject(qs);
+            var levels = so.FindProperty("m_QualitySettings");
+            int webIdx = -1;
+            int pcIdx = -1;
+            if (levels != null)
+            {
+                for (int i = 0; i < levels.arraySize; i++)
+                {
+                    var lvl = levels.GetArrayElementAtIndex(i);
+                    string nome = lvl.FindPropertyRelative("name")?.stringValue ?? "";
+                    if (nome == "Mobile") SetExcludedPlatforms(lvl, "Standalone", "WebGL");
+                    else if (nome == "PC") { pcIdx = i; SetExcludedPlatforms(lvl, "Android", "WebGL"); }
+                    else if (nome == "Web") webIdx = i;
+                }
+                if (webIdx < 0 && pcIdx >= 0)
+                {
+                    webIdx = levels.arraySize;
+                    levels.InsertArrayElementAtIndex(webIdx);
+                    // Copia configurações do PC para o nível Web
+                    var novo = levels.GetArrayElementAtIndex(webIdx);
+                    novo.FindPropertyRelative("name").stringValue = "Web";
+                }
+                if (webIdx >= 0)
+                {
+                    var webLvl = levels.GetArrayElementAtIndex(webIdx);
+                    webLvl.FindPropertyRelative("name").stringValue = "Web";
+                    webLvl.FindPropertyRelative("customRenderPipeline").objectReferenceValue = webRp;
+                    SetExcludedPlatforms(webLvl, "Standalone", "Android");
+                }
+            }
+            if (webIdx >= 0)
+            {
+                var perPlat = so.FindProperty("m_PerPlatformDefaultQuality");
+                if (perPlat != null)
+                {
+                    for (int i = 0; i < perPlat.arraySize; i++)
+                    {
+                        var el = perPlat.GetArrayElementAtIndex(i);
+                        var k = el.FindPropertyRelative("first");
+                        var v = el.FindPropertyRelative("second");
+                        if (k != null && v != null && k.stringValue == "WebGL")
+                        {
+                            v.intValue = webIdx;
+                        }
+                    }
+                }
+            }
+            so.ApplyModifiedPropertiesWithoutUndo();
+            Debug.Log($"[E11BuildTool] QualitySettings WebGL -> Web (idx={webIdx}, Web_RPAsset/Web_Renderer com Forward+, SSR e SSAO/GTAO, sem VolumetricFog/SurfaceCacheGI).");
         }
 
         private static void AdicionarRendererFeature(UniversalRendererData renderer, ScriptableRendererFeature feat)
@@ -344,11 +480,27 @@ namespace E11Benchmark.Editor
             PlayerSettings.resizableWindow = true;
             PlayerSettings.insecureHttpOption = InsecureHttpOption.AlwaysAllowed; // Permite POST /medida no servidor local http://...:8093
             PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneLinux64, new[] { GraphicsDeviceType.Vulkan });
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.WebGL, false);
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.WebGL, new[] { GraphicsDeviceType.WebGPU, GraphicsDeviceType.OpenGLES3 });
+            PlayerSettings.WebGL.template = "PROJECT:E11Web";
+            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
+            PlayerSettings.WebGL.decompressionFallback = false;
+            PlayerSettings.WebGL.initialMemorySize = 128;
+            PlayerSettings.WebGL.powerPreference = WebGLPowerPreference.HighPerformance;
+            PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.ExplicitlyThrownExceptionsOnly;
+            PlayerSettings.WebGL.dataCaching = false;
+
             string definesAtual = PlayerSettings.GetScriptingDefineSymbols(NamedBuildTarget.Standalone);
             if (!definesAtual.Contains("VOLUMETRIC_FOG"))
             {
                 string novo = string.IsNullOrEmpty(definesAtual) ? "VOLUMETRIC_FOG" : $"{definesAtual};VOLUMETRIC_FOG";
                 PlayerSettings.SetScriptingDefineSymbols(NamedBuildTarget.Standalone, novo);
+            }
+            string definesWeb = PlayerSettings.GetScriptingDefineSymbols(NamedBuildTarget.WebGL);
+            if (definesWeb.Contains("VOLUMETRIC_FOG"))
+            {
+                string limpo = string.Join(";", definesWeb.Split(';').Where(s => !string.IsNullOrWhiteSpace(s) && s != "VOLUMETRIC_FOG"));
+                PlayerSettings.SetScriptingDefineSymbols(NamedBuildTarget.WebGL, limpo);
             }
 
             // Garante que shaders usados em tempo de execução não sejam removidos
@@ -418,6 +570,46 @@ namespace E11Benchmark.Editor
                 return;
             }
             Debug.Log($"[E11BuildTool] Build Linux OK: {saida} ({report.summary.totalSize / (1024f * 1024f):F1} MiB)");
+        }
+
+        [MenuItem("E11/Build Web (WebGPU + WebGL2)")]
+        public static void BuildWeb()
+        {
+            ConfigurarProjetoECena();
+            var pcRp = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(PcRpAssetPath);
+            var webRp = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(WebRpAssetPath);
+            string saida = Environment.GetEnvironmentVariable("E11_BUILD_OUTPUT");
+            if (string.IsNullOrEmpty(saida))
+                saida = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../../servidor/web/unity"));
+            Directory.CreateDirectory(saida);
+
+            var opts = new BuildPlayerOptions
+            {
+                scenes = new[] { CenaPrincipalPath },
+                locationPathName = saida,
+                target = BuildTarget.WebGL,
+                options = BuildOptions.None,
+            };
+            BuildReport report;
+            try
+            {
+                // Garante que URPBuildData só empacote Web_RPAsset (sem SurfaceCacheGI) durante o build WebGL.
+                if (webRp != null) GraphicsSettings.defaultRenderPipeline = webRp;
+                AssetDatabase.SaveAssets();
+                report = BuildPipeline.BuildPlayer(opts);
+            }
+            finally
+            {
+                if (pcRp != null) GraphicsSettings.defaultRenderPipeline = pcRp;
+                AssetDatabase.SaveAssets();
+            }
+            if (report.summary.result != BuildResult.Succeeded)
+            {
+                Debug.LogError($"[E11BuildTool] Build Web falhou: {report.summary.result} (erros: {report.summary.totalErrors})");
+                EditorApplication.Exit(1);
+                return;
+            }
+            Debug.Log($"[E11BuildTool] Build Web OK: {saida} ({report.summary.totalSize / (1024f * 1024f):F1} MiB)");
         }
     }
 }

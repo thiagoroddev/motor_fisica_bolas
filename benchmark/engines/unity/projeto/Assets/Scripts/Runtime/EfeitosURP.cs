@@ -37,7 +37,7 @@ namespace E11Benchmark
             ["branco"] = new Color(0.95f, 0.97f, 1.00f),
         };
 
-        public static Dictionary<string, string> Indisponiveis(string plataforma)
+        public static Dictionary<string, string> Indisponiveis(string plataforma, string renderizador = "")
         {
             var d = new Dictionary<string, string>
             {
@@ -51,13 +51,23 @@ namespace E11Benchmark
             if (plataforma == "android" || plataforma == "web")
             {
                 d["vsync"] = "a taxa segue a tela; o VSync só se escolhe no desktop";
+                d["gi_surface_cache"] = "Surface Cache GI exige Ray Tracing de hardware (Vulkan/DX12 desktop)";
+            }
+            if (plataforma == "web")
+            {
+                d["feixes_volumetricos"] = "URP 17.7 VolumetricFogRendererFeature exclui webgpu/gles3 (#pragma only_renderers em GenerateMaxZ.compute:4)";
+            }
+            if (plataforma == "web" && renderizador == "webgl2")
+            {
+                d["ssr"] = "SSR nativo URP 17.7 exige WebGPU (ScreenSpaceReflectionRendererFeatureEditor.cs)";
+                d["ssr_alta_qualidade"] = "SSR temporal URP 17.7 exige WebGPU";
             }
             return d;
         }
 
         public static Dictionary<string, object> Aplicar(PrincipalSorteio p, Dictionary<string, object> pedido)
         {
-            var ind = Indisponiveis(p.Plataforma);
+            var ind = Indisponiveis(p.Plataforma, p.NomeRenderizador());
             var ef = new Dictionary<string, object>();
             foreach (var kv in pedido)
             {
@@ -240,25 +250,33 @@ namespace E11Benchmark
                 if (prof.TryGet<ScreenSpaceReflectionVolumeSettings>(out var ssr))
                 {
                     ssr.active = true;
+                    ssr.marchingMethod.Override(SystemInfo.supportsComputeShaders
+                        ? ScreenSpaceReflectionVolumeSettings.MarchingMethod.Hierarchical
+                        : ScreenSpaceReflectionVolumeSettings.MarchingMethod.Linear);
                     ssr.reflectionStrength.Override(comSsr ? 0.85f : 0f);
                     ssr.minimumSmoothness.Override(0.45f);
                     ssr.smoothnessFadeStart.Override(0.55f);
                     ssr.reflectSky.Override(comIbl);
-                    ssr.temporalFiltering.Override(comSsr && ssrAlta);
+                    ssr.temporalFiltering.Override(comSsr && ssrAlta && SystemInfo.supportsComputeShaders);
                     ssr.maxRaySteps.Override(ssrAlta ? 64 : 24);
                     ssr.hitRefinementSteps.Override(ssrAlta ? 8 : 3);
                     ssr.maxRayLength.Override(ssrAlta ? 12f : 6f);
                 }
 
-                // SSAO / GTAO nativo 6.7
+                // SSAO / GTAO nativo 6.7 (na web usa rasterização compatível com WebGPU e WebGL2;
+                // SetAllOverridesTo(true) é obrigatório porque as propriedades float de
+                // ScreenSpaceAmbientOcclusionVolumeOverride só alteram .value sem ligar overrideState!)
                 bool comSsao = Bool(ef, "ssao", false);
                 if (prof.TryGet<ScreenSpaceAmbientOcclusionVolumeOverride>(out var ssao))
                 {
                     ssao.active = true;
                     ssao.mode = ScreenSpaceAmbientOcclusionMode.GTAO;
-                    ssao.intensity = comSsao ? 0.45f : 0f;
-                    ssao.radius = 0.30f;
-                    ssao.directLightingStrength = 0.25f;
+                    ssao.afterOpaque = true;
+                    ssao.useComputeShader = p.Plataforma != "web" && SystemInfo.supportsComputeShaders;
+                    ssao.intensity = comSsao ? 0.85f : 0f;
+                    ssao.radius = 0.35f;
+                    ssao.directLightingStrength = 0.35f;
+                    ssao.SetAllOverridesTo(true);
                 }
 
                 // Tonemapping (None / ACES / AgX)
@@ -405,7 +423,8 @@ namespace E11Benchmark
                 };
                 urpAsset.renderScale = Mathf.Clamp(escala * fatorEsc, 0.25f, 2.0f);
 #pragma warning disable CS0618
-                urpAsset.upscalingFilter = escModo == "nativo"
+                bool podeStp = SystemInfo.supportsComputeShaders;
+                urpAsset.upscalingFilter = (escModo == "nativo" || !podeStp)
                     ? UpscalingFilterSelection.Linear
                     : UpscalingFilterSelection.STP;
 #pragma warning restore CS0618

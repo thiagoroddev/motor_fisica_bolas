@@ -26,7 +26,7 @@ Shader "E11/AcrilicoURP"
             Cull [_Cull]
 
             HLSLPROGRAM
-            #pragma target 4.5
+            #pragma target 3.0
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile_instancing

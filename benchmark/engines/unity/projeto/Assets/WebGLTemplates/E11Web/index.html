@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, user-scalable=no">
+  <title>E11 · Unity 6.7 URP Web</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #080c14;
+      color: #e2e8f0;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    #unity-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      background: #080c14;
+      outline: none;
+    }
+    #e11-loading {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      background: #080c14;
+      z-index: 10;
+      transition: opacity 0.25s ease;
+    }
+    #e11-loading.oculto {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .e11-bar-bg {
+      width: 280px;
+      height: 8px;
+      border-radius: 99px;
+      background: rgba(148, 163, 184, 0.22);
+      overflow: hidden;
+    }
+    .e11-bar-fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #38bdf8, #f59e0b);
+      transition: width 0.12s linear;
+    }
+    #e11-status {
+      font-size: 13px;
+      color: #cbd5e1;
+      letter-spacing: 0.02em;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="unity-canvas" tabindex="-1"></canvas>
+  <div id="e11-loading">
+    <div id="e11-status">Carregando Unity 6.7 URP Web…</div>
+    <div class="e11-bar-bg"><div id="e11-bar" class="e11-bar-fill"></div></div>
+  </div>
+  <script>
+    (function () {
+      var params = new URLSearchParams(window.location.search);
+      if (params.has('webgl2') && params.get('webgl2') !== '0') {
+        try {
+          Object.defineProperty(navigator, 'gpu', { value: undefined, configurable: true });
+        } catch (e) {}
+      }
+    })();
+  </script>
+  <script src="Build/{{{ LOADER_FILENAME }}}"></script>
+  <script>
+    var canvas = document.getElementById('unity-canvas');
+    var loading = document.getElementById('e11-loading');
+    var bar = document.getElementById('e11-bar');
+    var statusEl = document.getElementById('e11-status');
+
+    var config = {
+      arguments: [],
+      dataUrl: 'Build/{{{ DATA_FILENAME }}}',
+      frameworkUrl: 'Build/{{{ FRAMEWORK_FILENAME }}}',
+#if USE_WASM
+      codeUrl: 'Build/{{{ CODE_FILENAME }}}',
+#endif
+#if SYMBOLS_FILENAME
+      symbolsUrl: 'Build/{{{ SYMBOLS_FILENAME }}}',
+#endif
+      streamingAssetsUrl: 'StreamingAssets',
+      companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+      productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+      productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+      matchWebGLToCanvasSize: true,
+    };
+
+    createUnityInstance(canvas, config, function (progress) {
+      bar.style.width = Math.round(progress * 100) + '%';
+    }).then(function (unityInstance) {
+      window.__e11UnityInstance = unityInstance;
+      loading.classList.add('oculto');
+      setTimeout(function () { loading.remove(); }, 300);
+      canvas.focus();
+    }).catch(function (err) {
+      statusEl.textContent = 'Erro ao iniciar Unity Web: ' + err;
+      console.error('[E11 Unity Web]', err);
+    });
+  </script>
+</body>
+</html>

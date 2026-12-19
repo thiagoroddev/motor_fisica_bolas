@@ -36,16 +36,40 @@ function guardarRecusada(texto, erros) {
 }
 const TIPOS = {
   '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8',
   '.wasm': 'application/wasm',
   '.json': 'application/json',
+  '.txt': 'text/plain; charset=utf-8',
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.glb': 'model/gltf-binary',
+  '.hdr': 'application/octet-stream',
+  '.ogg': 'audio/ogg',
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
   '.pck': 'application/octet-stream',
   '.data': 'application/octet-stream',
+  '.unityweb': 'application/octet-stream',
   '.apk': 'application/vnd.android.package-archive',
 };
+
+function cabecalhosArquivo(arquivo) {
+  let ext = extname(arquivo).toLowerCase();
+  let encoding = null;
+  if (ext === '.gz') {
+    encoding = 'gzip';
+    ext = extname(arquivo.slice(0, -3)).toLowerCase();
+  } else if (ext === '.br') {
+    encoding = 'br';
+    ext = extname(arquivo.slice(0, -3)).toLowerCase();
+  }
+  const h = { ...CABECALHOS, 'Content-Type': TIPOS[ext] ?? 'application/octet-stream' };
+  if (encoding) h['Content-Encoding'] = encoding;
+  return h;
+}
 
 /** O `pathname` do pedido, decodificado. Lança com URL que não se interpreta (escape `%` malformado, host
  * inválido em `//...`): quem chama responde 400, em vez de deixar o erro derrubar o servidor (RG-003-A01). */
@@ -121,8 +145,9 @@ const servidor = createServer((req, res) => {
   const arquivo = arquivoPedido(caminho);
   try {
     if (!arquivo || !statSync(arquivo).isFile()) throw new Error('não existe');
-    res.writeHead(200, { ...CABECALHOS, 'Content-Type': TIPOS[extname(arquivo)] ?? 'application/octet-stream' });
-    res.end(req.method === 'HEAD' ? undefined : readFileSync(arquivo));
+    const corpo = readFileSync(arquivo);
+    res.writeHead(200, { ...cabecalhosArquivo(arquivo), 'Content-Length': corpo.length });
+    res.end(req.method === 'HEAD' ? undefined : corpo);
   } catch {
     res.writeHead(404).end('não encontrado');
   }

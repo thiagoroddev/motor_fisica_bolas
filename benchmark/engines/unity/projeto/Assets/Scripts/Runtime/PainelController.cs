@@ -272,7 +272,7 @@ namespace E11Benchmark
             {
                 ("SORTEIO", new[] { ("Espaço", "Medir 70 s"), ("1 / 2 / 3", "Mínima / Média / Alta"), ("R", "Reiniciar"), ("P", "Pausar"), ("C", "Lenta 0,25×") }),
                 ("GLOBOS", new[] { ("Q", "Mais um globo (até 7)"), ("E", "Menos um globo") }),
-                ("CÂMERA", new[] { ("F1–F7", "Globo 1 a 7"), ("0", "Visão geral"), ("X / Shift+X", "Próxima / anterior"), ("V", "Prévia CAM 2"), ("A / D / Mouse", "Orbitar / Pan / Zoom") }),
+                ("CÂMERA", new[] { ("F1-F7", "Globo 1 a 7"), ("0", "Visão geral"), ("X / Shift+X", "Próxima / anterior"), ("V", "Prévia CAM 2"), ("A / D / Mouse", "Orbitar / Pan / Zoom") }),
                 ("PAINÉIS", new[] { ("K / G / I", "Atalhos / Gráficos / Info"), ("F / F9", "Desempenho"), ("B / N", "Placar / Cartão"), ("T", "Tema claro/escuro"), ("H / F10 / Esc", "Ocultar UI / Fechar") }),
                 ("LOCAL E MODO", new[] { ("--reproduzir", "Reproduz último sorteio"), ("--semente=N", "Semente do globo 1") }),
                 ("ÁUDIO", new[] { ("M", "Música liga / desliga"), ("- / +", "Volume") }),
@@ -340,7 +340,8 @@ namespace E11Benchmark
             preRow.Add(_btnPersonalizado);
             sc.Add(preRow);
 
-            var visiveis = _p.ConfiguracoesVisiveis();
+            var ind = EfeitosURP.Indisponiveis(_p.Plataforma, _p.NomeRenderizador());
+            var visiveis = _p.ConfiguracoesVisiveis().Where(c => !ind.ContainsKey((string)c["id"])).ToList();
             var grupos = _p.PainelJson["grupos"] as JArray;
             if (grupos != null)
             {
@@ -407,7 +408,7 @@ namespace E11Benchmark
                             var box = new VisualElement();
                             box.AddToClassList("e11-row");
                             var valLbl = new Label("1.00") { style = { width = 40, unityTextAlign = TextAnchor.MiddleCenter } };
-                            box.Add(Botao("−", () =>
+                            box.Add(Botao("-", () =>
                             {
                                 float nv = Mathf.Clamp(EfeitosURP.Float(_p.Estado, cid, 1f) - passo, minV, maxV);
                                 _p.MudarChave(cid, (float)Math.Round(nv, 3));
@@ -483,7 +484,7 @@ namespace E11Benchmark
                 AtualizarCam2();
                 _p.AtualizarTvsECam2();
             }));
-            bar.Add(Botao("Câmera [X/F1–F7]", () => _p.ProximaCamera(1)));
+            bar.Add(Botao("Câmera [X/F1-F7]", () => _p.ProximaCamera(1)));
             return bar;
         }
 
@@ -730,7 +731,7 @@ namespace E11Benchmark
             }
             else
             {
-                string b = $"{carga}\nEspaço mede 70 s · R reinicia · N oculta o cartão · 1/2/3 Mínima/Média/Alta · F1–F7 globo · 0 geral · X câmera · T tema · Q/E globos";
+                string b = $"{carga}\nEspaço mede 70 s · R reinicia · N oculta o cartão · 1/2/3 Mínima/Média/Alta · F1-F7 globo · 0 geral · X câmera · T tema · Q/E globos";
                 if (!string.IsNullOrEmpty(_p.Medida.Resultado)) b += "\n" + _p.Medida.Resultado;
                 _benchTexto.text = b;
             }
@@ -932,7 +933,7 @@ namespace E11Benchmark
 
             _desempenhoLbl.text =
                 $"DESEMPENHO [F] ({_p.NGlobos}× globo · {_p.NGlobos * 60} bolas)\n" +
-                $"Unity {Application.unityVersion} URP · {preRot}\n" +
+                $"Unity {Application.unityVersion} URP ({_p.NomeRenderizadorCurto()}) · {preRot}\n" +
                 $"FPS: {fps:F1} | 1% low: {low1:F1} | mín 5s: {min5:F1}\n" +
                 $"Frame: {frameMs:F2} ms (pior 5s: {pior5:F2} ms)\n" +
                 $"Física: {fisMs:F2} / {passoMs:F2} ms ({_p.PassoHz:F0} Hz × {_p.Subpassos} sub)\n" +

@@ -3,7 +3,7 @@
 <!-- Gerado por `node mentor.mjs gerar`. Nao edite a mao: a proxima geracao sobrescreve. -->
 
 **Fase:** construcao · **Rigor:** N1
-**Respondido por voce:** 148 · **Padrao do pacote:** 33 · **Em aberto:** 46
+**Respondido por voce:** 149 · **Padrao do pacote:** 32 · **Em aberto:** 46
 
 Todos os portoes foram respondidos ou dispensados com motivo.
 
@@ -152,12 +152,13 @@ Todos os portoes foram respondidos ou dispensados com motivo.
 - `versionamento.release_automatizado`: false
 - `versionamento.uma_tarefa_por_ramo`: false
 - `versionamento.apaga_ramo_no_merge`: false
+- `versionamento.worktree_por_tarefa`: true
 - `configuracoes_de_plataforma.protecao_do_ramo_principal`: false
 - `configuracoes_de_plataforma.apagar_ramo_apos_merge`: false
 - `configuracoes_de_plataforma.alertas_de_vulnerabilidade`: true
 - `configuracoes_de_plataforma.atualizacoes_de_seguranca`: true
 - `configuracoes_de_plataforma.segredos_do_ambiente_de_esteira`: false
-33 campo(s) vieram preenchidos pelo pacote e ainda nao foram olhados.
+32 campo(s) vieram preenchidos pelo pacote e ainda nao foram olhados.
 Valem enquanto ninguem decidir outra coisa.
 
 > O JSON completo, com os campos em aberto, esta' em `docs-mentor/contexto.json`.
