@@ -318,3 +318,51 @@
     color: rgb(246, 249, 255);
     padding: 3px 6px;
 }
+
+/* Ajustes responsivos para telas de celular (Android / --mobile-ui) */
+.e11-mobile .e11-barra {
+    padding: 3px 8px;
+}
+
+.e11-mobile .e11-btn {
+    padding: 5px 10px;
+    min-height: 28px;
+    font-size: 11px;
+}
+
+.e11-mobile .e11-gaveta {
+    width: 286px;
+}
+
+.e11-mobile .e11-col-dir {
+    width: 256px;
+}
+
+.e11-mobile .e11-card-azul {
+    padding: 3px 6px;
+    margin-top: 2px;
+}
+
+.e11-mobile .e11-cam2-img {
+    width: 234px;
+    height: 146px;
+}
+
+.e11-mobile .e11-overlay-topo {
+    top: 44px;
+}
+
+.e11-mobile .e11-bench-card {
+    width: 430px;
+    padding: 6px 9px;
+}
+
+.e11-mobile .e11-placar-1g {
+    padding: 4px 10px;
+    margin-top: 4px;
+}
+
+.e11-mobile .e11-esfera {
+    margin-left: 2px;
+    margin-right: 2px;
+}

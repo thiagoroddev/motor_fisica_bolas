@@ -10,11 +10,13 @@ using GLTFast;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.EnhancedTouch;
 using UnityEngine.Networking;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.UIElements;
 using Debug = UnityEngine.Debug;
+using Touch = UnityEngine.InputSystem.EnhancedTouch.Touch;
 
 namespace E11Benchmark
 {
@@ -73,6 +75,7 @@ namespace E11Benchmark
 
         // Estado público lido por EfeitosURP / MedidaBenchmark / PainelController
         public string Plataforma { get; private set; } = "desktop";
+        public bool UiMobile { get; private set; }
         public JObject CenaJson { get; private set; }
         public JObject BolaJson { get; private set; }
         public JObject PainelJson { get; private set; }
@@ -191,6 +194,9 @@ namespace E11Benchmark
         private bool _semPainelCli;
         private bool _abrirInfoCli;
         private bool _abrirAtalhosCli;
+        private bool _mobileUiCli;
+        private float _pinchDistAnt = -1f;
+        private Vector2 _panMedioAnt;
         private string _presetCli = "";
         private string _temaCli = "";
         private string _efeitosCli = "";
@@ -207,6 +213,10 @@ namespace E11Benchmark
             {
                 return SystemInfo.graphicsDeviceType == GraphicsDeviceType.WebGPU ? "webgpu" : "webgl2";
             }
+            if (Plataforma == "android")
+            {
+                return SystemInfo.graphicsDeviceType == GraphicsDeviceType.Vulkan ? "urp_vulkan" : "urp_gles3";
+            }
             return "urp_forward_plus";
         }
 
@@ -215,6 +225,10 @@ namespace E11Benchmark
             if (Plataforma == "web")
             {
                 return SystemInfo.graphicsDeviceType == GraphicsDeviceType.WebGPU ? "WebGPU" : "WebGL2";
+            }
+            if (Plataforma == "android")
+            {
+                return SystemInfo.graphicsDeviceType == GraphicsDeviceType.Vulkan ? "Vulkan" : "OpenGLES3";
             }
             return SystemInfo.graphicsDeviceType.ToString();
         }
@@ -230,7 +244,7 @@ namespace E11Benchmark
 
         private static async Task<byte[]> LerBytesStreamingAsync(string relativo)
         {
-#if UNITY_WEBGL && !UNITY_EDITOR
+#if (UNITY_WEBGL || UNITY_ANDROID) && !UNITY_EDITOR
             string url = UrlStreaming(relativo);
             using var req = UnityWebRequest.Get(url);
             var op = req.SendWebRequest();
@@ -260,9 +274,18 @@ namespace E11Benchmark
             Application.runInBackground = true;
             Plataforma = Application.platform == RuntimePlatform.Android ? "android"
                 : (Application.platform == RuntimePlatform.WebGLPlayer ? "web" : "desktop");
+            if (Plataforma == "android")
+            {
+                Screen.sleepTimeout = SleepTimeout.NeverSleep;
+                // No Android o Unity limita a 30 FPS por padrão com vSyncCount=0; libera para a taxa nativa da tela (60/90/120 Hz).
+                double hz = Screen.currentResolution.refreshRateRatio.value;
+                Application.targetFrameRate = Mathf.Max(120, Mathf.CeilToInt((float)hz));
+            }
+            EnhancedTouchSupport.Enable();
             MarcaEngineProntaMs = _relogioApp.ElapsedMilliseconds;
 
             LerArgumentosCli();
+            UiMobile = Plataforma == "android" || _mobileUiCli;
             await CarregarJsonsAsync();
             CarregarPaletaBolas();
 
@@ -396,6 +419,7 @@ namespace E11Benchmark
                 case "sem-painel": _semPainelCli = string.IsNullOrEmpty(v) || v != "0"; break;
                 case "info": _abrirInfoCli = string.IsNullOrEmpty(v) || v != "0"; break;
                 case "atalhos": _abrirAtalhosCli = string.IsNullOrEmpty(v) || v != "0"; break;
+                case "mobile-ui": _mobileUiCli = string.IsNullOrEmpty(v) || v != "0"; break;
                 case "captura": _capturaPath = v; break;
                 case "em":
                     if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out double emS))
@@ -753,6 +777,15 @@ namespace E11Benchmark
 #if UNITY_WEBGL && !UNITY_EDITOR
             FisicaNativa.e11_audio_iniciar(MusicaAtiva ? 1 : 0, VolumeLinear);
             yield break;
+#elif UNITY_ANDROID && !UNITY_EDITOR
+            yield return CarregarClipUrl(UrlStreaming("cena/audio/trilha_sorteio.ogg"), c =>
+            {
+                _srcMusica.clip = c;
+                if (MusicaAtiva && c != null) _srcMusica.Play();
+            });
+            yield return CarregarClipUrl(UrlStreaming("cena/audio/sfx_inicio.ogg"), c => _clipInicio = c);
+            yield return CarregarClipUrl(UrlStreaming("cena/audio/sfx_captura.ogg"), c => _clipCaptura = c);
+            yield return CarregarClipUrl(UrlStreaming("cena/audio/sfx_conclusao.ogg"), c => _clipConclusao = c);
 #else
             string baseDir = Path.Combine(Application.streamingAssetsPath, "cena/audio");
             yield return CarregarClip(Path.Combine(baseDir, "trilha_sorteio.ogg"), c =>
@@ -764,6 +797,16 @@ namespace E11Benchmark
             yield return CarregarClip(Path.Combine(baseDir, "sfx_captura.ogg"), c => _clipCaptura = c);
             yield return CarregarClip(Path.Combine(baseDir, "sfx_conclusao.ogg"), c => _clipConclusao = c);
 #endif
+        }
+
+        private static IEnumerator CarregarClipUrl(string url, Action<AudioClip> onDone)
+        {
+            using var req = UnityWebRequestMultimedia.GetAudioClip(url, AudioType.OGGVORBIS);
+            yield return req.SendWebRequest();
+            if (req.result == UnityWebRequest.Result.Success)
+                onDone(DownloadHandlerAudioClip.GetContent(req));
+            else
+                Debug.LogWarning($"[E11] Falha ao carregar áudio {url}: {req.error}");
         }
 
         private static IEnumerator CarregarClip(string path, Action<AudioClip> onDone)
@@ -1639,8 +1682,11 @@ namespace E11Benchmark
             {
                 string msg = MedidaBenchmark.GravarFallbackCli(json, preset, nGlobos);
                 Medida.Resultado += "\n" + msg;
-                if (!string.IsNullOrEmpty(erroHttp) && msg.StartsWith("sem servidor"))
+                if (!string.IsNullOrEmpty(erroHttp))
+                {
+                    Medida.Resultado += $" ({erroHttp})";
                     Debug.LogWarning($"[E11] Fallback local usado: {msg} | motivo HTTP: {erroHttp}");
+                }
             }
             Painel?.AtualizarBenchmark();
             if (Medida.SairAoFim) Application.Quit(0);
@@ -1856,14 +1902,64 @@ namespace E11Benchmark
             }
         }
 
+        private void ProcessarToqueCameraLivre(bool travado)
+        {
+            if (travado || !EnhancedTouchSupport.enabled) { _pinchDistAnt = -1f; return; }
+            var toques = Touch.activeTouches;
+            if (toques.Count == 0 || (Painel != null && Painel.ToqueSobreUi()))
+            {
+                _pinchDistAnt = -1f;
+                return;
+            }
+            bool mexeu = false;
+            if (toques.Count == 1)
+            {
+                _pinchDistAnt = -1f;
+                var t0 = toques[0];
+                if (t0.phase == UnityEngine.InputSystem.TouchPhase.Moved && t0.delta.sqrMagnitude > 0.1f)
+                {
+                    _camYaw -= t0.delta.x * 0.0045f;
+                    _camPitch = Mathf.Clamp(_camPitch + t0.delta.y * 0.0038f, -0.6f, 1.3f);
+                    mexeu = true;
+                }
+            }
+            else if (toques.Count >= 2)
+            {
+                Vector2 p0 = toques[0].screenPosition;
+                Vector2 p1 = toques[1].screenPosition;
+                float dist = Vector2.Distance(p0, p1);
+                Vector2 medio = (p0 + p1) * 0.5f;
+                if (_pinchDistAnt > 10f && dist > 10f)
+                {
+                    float razao = _pinchDistAnt / dist;
+                    float maxDist = EfeitosURP.Bool(Estado, "estudio", true) ? 5.65f : 12.0f;
+                    _camDistancia = Mathf.Clamp(_camDistancia * razao, 0.40f, maxDist);
+                    Vector2 dPan = medio - _panMedioAnt;
+                    float fp = 0.0012f * _camDistancia;
+                    _camAlvoRH.x -= dPan.x * fp;
+                    _camAlvoRH.y -= dPan.y * fp;
+                    mexeu = true;
+                }
+                _pinchDistAnt = dist;
+                _panMedioAnt = medio;
+            }
+            if (mexeu)
+            {
+                _camMovelT = -1f;
+                SincronizarTransformCamera();
+            }
+        }
+
         private void ProcessarAtalhosECameraLivre(float dt)
         {
+            bool travado = Medida != null && Medida.Rodando;
+            ProcessarToqueCameraLivre(travado);
+
             var kb = Keyboard.current;
             var mouse = Mouse.current;
             if (kb == null) return;
 
             bool shift = kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed;
-            bool travado = Medida != null && Medida.Rodando;
 
             if (kb.spaceKey.wasPressedThisFrame)
             {

@@ -62,6 +62,11 @@ namespace E11Benchmark
                 d["ssr"] = "SSR nativo URP 17.7 exige WebGPU (ScreenSpaceReflectionRendererFeatureEditor.cs)";
                 d["ssr_alta_qualidade"] = "SSR temporal URP 17.7 exige WebGPU";
             }
+            if (plataforma == "android" && renderizador == "urp_gles3")
+            {
+                d["ssr"] = "SSR nativo URP 17.7 exige Vulkan (compute shaders indisponíveis em OpenGLES3)";
+                d["ssr_alta_qualidade"] = "SSR temporal URP 17.7 exige Vulkan";
+            }
             return d;
         }
 
@@ -244,23 +249,38 @@ namespace E11Benchmark
             var prof = p.VolumeGlobal != null ? p.VolumeGlobal.profile : null;
             if (prof != null)
             {
-                // SSR nativo 6.7 (mantém active=true para sobrepor DefaultVolumeProfile)
+                // SSR nativo 6.7 (mantém active=true e desliga via mode=Disabled quando OFF para não executar
+                // o render pass de SSR/DepthNormals/MotionVectors em Mínima e Média!)
                 bool comSsr = Bool(ef, "ssr", false);
                 bool ssrAlta = Bool(ef, "ssr_alta_qualidade", false);
+                bool ehAndroid = p.Plataforma == "android";
                 if (prof.TryGet<ScreenSpaceReflectionVolumeSettings>(out var ssr))
                 {
                     ssr.active = true;
-                    ssr.marchingMethod.Override(SystemInfo.supportsComputeShaders
+                    ssr.mode.Override(comSsr
+                        ? ScreenSpaceReflectionVolumeSettings.ReflectionMode.OpaquesOnly
+                        : ScreenSpaceReflectionVolumeSettings.ReflectionMode.Disabled);
+                    bool usarHiZ = !ehAndroid && SystemInfo.supportsComputeShaders;
+                    ssr.marchingMethod.Override(usarHiZ
                         ? ScreenSpaceReflectionVolumeSettings.MarchingMethod.Hierarchical
                         : ScreenSpaceReflectionVolumeSettings.MarchingMethod.Linear);
-                    ssr.reflectionStrength.Override(comSsr ? 0.85f : 0f);
+                    ssr.resolution.Override(ScreenSpaceReflectionVolumeSettings.Resolution.Half);
+                    ssr.upscalingMethod.Override(ehAndroid
+                        ? ScreenSpaceReflectionVolumeSettings.UpscalingMethod.Bilinear
+                        : ScreenSpaceReflectionVolumeSettings.UpscalingMethod.Bilateral);
+                    ssr.roughnessFilter.Override(ehAndroid
+                        ? ScreenSpaceReflectionVolumeSettings.RoughReflectionsQuality.Disabled
+                        : ScreenSpaceReflectionVolumeSettings.RoughReflectionsQuality.GaussianBlur);
+                    ssr.clampReflectedColor.Override(true);
+                    ssr.maxColorValue.Override(ehAndroid ? 4.0f : 8.0f);
+                    ssr.reflectionStrength.Override(comSsr ? (ehAndroid ? 0.55f : 0.85f) : 0f);
                     ssr.minimumSmoothness.Override(0.45f);
                     ssr.smoothnessFadeStart.Override(0.55f);
                     ssr.reflectSky.Override(comIbl);
-                    ssr.temporalFiltering.Override(comSsr && ssrAlta && SystemInfo.supportsComputeShaders);
-                    ssr.maxRaySteps.Override(ssrAlta ? 64 : 24);
-                    ssr.hitRefinementSteps.Override(ssrAlta ? 8 : 3);
-                    ssr.maxRayLength.Override(ssrAlta ? 12f : 6f);
+                    ssr.temporalFiltering.Override(comSsr && ssrAlta && !ehAndroid && SystemInfo.supportsComputeShaders);
+                    ssr.maxRaySteps.Override(ehAndroid ? (ssrAlta ? 32 : 16) : (ssrAlta ? 64 : 24));
+                    ssr.hitRefinementSteps.Override(ehAndroid ? (ssrAlta ? 4 : 2) : (ssrAlta ? 8 : 3));
+                    ssr.maxRayLength.Override(ehAndroid ? (ssrAlta ? 10f : 6f) : (ssrAlta ? 12f : 6f));
                 }
 
                 // SSAO / GTAO nativo 6.7 (na web usa rasterização compatível com WebGPU e WebGL2;
@@ -272,7 +292,7 @@ namespace E11Benchmark
                     ssao.active = true;
                     ssao.mode = ScreenSpaceAmbientOcclusionMode.GTAO;
                     ssao.afterOpaque = true;
-                    ssao.useComputeShader = p.Plataforma != "web" && SystemInfo.supportsComputeShaders;
+                    ssao.useComputeShader = p.Plataforma == "desktop" && SystemInfo.supportsComputeShaders;
                     ssao.intensity = comSsao ? 0.85f : 0f;
                     ssao.radius = 0.35f;
                     ssao.directLightingStrength = 0.35f;
@@ -301,6 +321,7 @@ namespace E11Benchmark
                     bloom.threshold.Override(0.85f);
                     bloom.intensity.Override(comBloom ? bloomBase * 1.6f * bloomForca : 0f);
                     bloom.scatter.Override(0.70f);
+                    bloom.clamp.Override(16f);
                 }
 
                 // ColorAdjustments (exposição, saturação, contraste)

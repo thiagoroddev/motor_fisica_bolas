@@ -96,6 +96,7 @@ Ficam fora do workspace principal e gravam seus builds em pastas separadas dentr
 | **Godot Desktop / Android (E11)** | `node benchmark/engines/godot/preparar.mjs --exportar` (ou `--android`) → `target/lab-nativo/` | `godot --path benchmark/engines/godot/projeto -- --preset=alta --globos=1 --vsync=0` |
 | **Godot Web (E11)** | `node benchmark/engines/godot/preparar.mjs --web` → `benchmark/servidor/web/godot/` | `http://127.0.0.1:8093/godot/index.html?preset=alta&globos=1` |
 | **Unity 6.7 URP Desktop (E11)** | `node benchmark/engines/unity/preparar.mjs --exportar` → `benchmark/engines/unity/exportado/linux/` | `benchmark/engines/unity/exportado/linux/e11-unity.x86_64 --preset=alta --globos=1 --vsync=0` |
+| **Unity 6.7 URP Android (E11)** | `node benchmark/engines/unity/preparar.mjs --android` → `benchmark/servidor/web/apk/e11-unity.apk` | Baixar `http://<IP-LAN>:8093/apk/e11-unity.apk` no celular e usar **Medir (70 s)** |
 | **Unity 6.7 URP Web (E11)** | `node benchmark/engines/unity/preparar.mjs --web` → `benchmark/servidor/web/unity/` | `http://127.0.0.1:8093/unity/index.html?preset=alta&globos=1` (WebGPU; adicione `&webgl2=1` para WebGL2) |
 | **Babylon.js Web (E11)** | `node benchmark/engines/babylon/preparar.mjs` → `benchmark/servidor/web/babylon/` | `http://127.0.0.1:8093/babylon/index.html?preset=alta&globos=1` (WebGPU; adicione `&webgl2` para WebGL2) |
 | **Three.js (Web / E2 legado)** | `node .mentor-saidas/spikes/e2-plataforma-web/codigo/construir.mjs` → `target/lab-e2/` | `node .mentor-saidas/spikes/e2-plataforma-web/codigo/servir.mjs` (porta `8091`) |
@@ -196,7 +197,12 @@ google-chrome --disable-frame-rate-limit --disable-gpu-vsync --user-data-dir=/tm
 
 *(Em cada URL, use `3`/`2`/`1` para `Alta`/`Média`/`Mínima`, `Q`/`E` para `1` a `7` globos e `Espaço` para gravar a rodada de `70 s`.)*
 
-#### Passo 5 · Conferir resultados e painel comparativo
+#### Passo 5 · Android no celular (via LAN com `servir.mjs` aberto no Passo 0)
+
+- **Godot 4.8 Android:** `http://<IP-LAN>:8093/apk/e11-godot.apk` (reexportar: `node benchmark/engines/godot/preparar.mjs --android`)
+- **Unity 6.7 URP Android (ARM64 Vulkan):** `http://<IP-LAN>:8093/apk/e11-unity.apk` (reexportar: `node benchmark/engines/unity/preparar.mjs --android`)
+
+#### Passo 6 · Conferir resultados e painel comparativo
 
 ```bash
 node benchmark/registro.mjs indice

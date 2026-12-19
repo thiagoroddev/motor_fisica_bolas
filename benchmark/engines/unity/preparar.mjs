@@ -1,12 +1,13 @@
-// Benchmark de engines (E11, TASK-SPIKE-025 / TASK-SPIKE-027): prepara e compila o projeto Unity 6.7 URP.
+// Benchmark de engines (E11, TASK-SPIKE-025 / TASK-SPIKE-026 / TASK-SPIKE-027): prepara e compila o projeto Unity 6.7 URP.
 //
 // node preparar.mjs                 compila libnucleo_nativo.so (Linux) e copia assets/JSONs para StreamingAssets
 // node preparar.mjs --exportar      também gera o Player Linux Standalone em benchmark/engines/unity/exportado/linux/
+// node preparar.mjs --android       cross-compila libnucleo_nativo.so (ARM64) e gera APK em benchmark/servidor/web/apk/e11-unity.apk
 // node preparar.mjs --web           compila fisica_web.wasm (wasm32), gera o build Web (WebGPU+WebGL2) em benchmark/servidor/web/unity/
 //
 // Assets copiados, plugins compilados e exportações ficam no .gitignore: este script os refaz.
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, networkInterfaces } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,6 +32,7 @@ if (!existsSync(join(cenaE2, 'cena.json'))) {
 const e2Codigo = join(raiz, '.mentor-saidas/spikes/e2-plataforma-web/codigo');
 const args = process.argv.slice(2);
 const exportar = args.includes('--exportar');
+const exportarAndroid = args.includes('--android');
 const exportarWeb = args.includes('--web');
 
 const copiar = (de, para) => {
@@ -65,7 +67,7 @@ writeFileSync(join(streaming, 'servidor.txt'), `http://${ip}:8093\n`);
 console.log(`assets copiados em StreamingAssets e Resources/Audio; servidor das medidas: http://${ip}:8093`);
 
 // 2. Biblioteca nativa Rust (nucleo_nativo com C-ABI multi-globo) — necessário para Editor/Desktop.
-if (!exportarWeb || exportar) {
+if ((!exportarWeb && !exportarAndroid) || exportar) {
   const cargoManifest = join(bench, 'nucleo_nativo/Cargo.toml');
   execFileSync(
     'cargo',
@@ -169,4 +171,64 @@ if (exportarWeb) {
   copiar(join(bench, 'engines/babylon/src/fisica.worker.js'), join(saidaWeb, 'fisica.worker.js'));
   copiar(wasmPath, join(saidaWeb, 'fisica_web.wasm'));
   console.log(`Unity Web pronto em ${saidaWeb}`);
+}
+
+// 5. Build Android ARM64 (libnucleo_nativo.so + APK release IL2CPP) (--android).
+if (exportarAndroid) {
+  if (!existsSync(editorBin)) {
+    console.error(`Editor Unity 6000.7.0f1 não encontrado em ${editorBin}`);
+    process.exit(2);
+  }
+  const ANDROID = 'aarch64-linux-android';
+  const API = 26;
+  const unityNdk = join(dirname(editorBin), 'Data/PlaybackEngines/AndroidPlayer/NDK');
+  const sdkNdkBase = join(process.env.ANDROID_HOME ?? join(homedir(), 'Android/Sdk'), 'ndk');
+  const ndk = process.env.ANDROID_NDK_HOME
+    ?? (existsSync(unityNdk) ? unityNdk : null)
+    ?? (existsSync(sdkNdkBase) ? readdirSync(sdkNdkBase).sort().reverse().map((v) => join(sdkNdkBase, v))[0] : null);
+  const instalados = execFileSync('rustup', ['target', 'list', '--installed'], { encoding: 'utf8' });
+  if (!ndk || !instalados.includes(ANDROID)) {
+    console.error(`android: falta ${!ndk ? 'o NDK' : ''}${!ndk && !instalados.includes(ANDROID) ? ' e ' : ''}${!instalados.includes(ANDROID) ? `rustup target add ${ANDROID}` : ''}`);
+    process.exit(2);
+  }
+  const binNdk = join(ndk, 'toolchains/llvm/prebuilt/linux-x86_64/bin');
+  const clang = join(binNdk, `${ANDROID}${API}-clang`);
+  const cargoManifest = join(bench, 'nucleo_nativo/Cargo.toml');
+  execFileSync(
+    'cargo',
+    ['build', '--release', '--target', ANDROID, '--manifest-path', cargoManifest, '--target-dir', alvo],
+    {
+      stdio: 'inherit',
+      env: {
+        ...process.env,
+        CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER: clang,
+        CC_aarch64_linux_android: clang,
+        AR_aarch64_linux_android: join(binNdk, 'llvm-ar'),
+      },
+    },
+  );
+  const soAndroid = join(alvo, ANDROID, 'release/libnucleo_nativo.so');
+  copiar(soAndroid, join(projeto, 'Assets/Plugins/Android/arm64-v8a/libnucleo_nativo.so'));
+  console.log(`android: Assets/Plugins/Android/arm64-v8a/libnucleo_nativo.so compilado (${(statSync(soAndroid).size / 1024).toFixed(1)} KiB, NDK ${ndk})`);
+
+  const saidaApk = join(bench, 'servidor/web/apk/e11-unity.apk');
+  mkdirSync(dirname(saidaApk), { recursive: true });
+  mkdirSync(join(aqui, 'exportado'), { recursive: true });
+  const logPath = join(aqui, 'exportado/build-android.log');
+  execFileSync(
+    editorBin,
+    [
+      '-batchmode', '-nographics', '-quit',
+      '-buildTarget', 'Android',
+      '-projectPath', projeto,
+      '-executeMethod', 'E11Benchmark.Editor.E11BuildTool.BuildAndroid',
+      '-logFile', logPath,
+    ],
+    { stdio: 'inherit', env: { ...process.env, E11_BUILD_OUTPUT: saidaApk } },
+  );
+  if (!existsSync(saidaApk)) {
+    console.error(`Build Android não gerou ${saidaApk}. Veja ${logPath}`);
+    process.exit(1);
+  }
+  console.log(`Android APK pronto: ${saidaApk} (${(statSync(saidaApk).size / 1048576).toFixed(1)} MiB)`);
 }

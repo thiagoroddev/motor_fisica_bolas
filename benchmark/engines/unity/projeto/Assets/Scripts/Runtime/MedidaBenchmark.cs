@@ -44,6 +44,9 @@ namespace E11Benchmark
         private string _inicioIso = "";
         private string[] _cameras = { "geral_3_4", "globo1_catraca", "globo1_frontal", "geral_frente", "geral_movel" };
         private double _picoMemMb;
+        private double? _tempInicioC;
+        private double? _tempFimC;
+        private string _estadoTermico;
 
         public MedidaBenchmark()
         {
@@ -81,6 +84,9 @@ namespace E11Benchmark
             _gpuMs.Clear();
             _cpuMs.Clear();
             _picoMemMb = 0;
+            _tempInicioC = LerTemperaturaBateriaC();
+            _tempFimC = null;
+            _estadoTermico = LerEstadoTermico();
             _cameraIdx = -1;
             _inicioIso = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ");
             _ultimoTick = Stopwatch.GetTimestamp();
@@ -144,6 +150,9 @@ namespace E11Benchmark
         private void Finalizar(PrincipalSorteio p)
         {
             Rodando = false;
+            _tempFimC = LerTemperaturaBateriaC();
+            string estFim = LerEstadoTermico();
+            if (!string.IsNullOrEmpty(estFim)) _estadoTermico = estFim;
             var reg = MontarRegistro(p);
             string json = reg.ToString(Formatting.Indented);
 
@@ -176,6 +185,7 @@ namespace E11Benchmark
         {
             string renderizador = p.NomeRenderizador();
             bool ehWeb = p.Plataforma == "web";
+            bool ehAndroid = p.Plataforma == "android";
             var ind = EfeitosURP.Indisponiveis(p.Plataforma, renderizador);
             var pedidos = new JObject();
             var efetivos = new JObject();
@@ -183,6 +193,13 @@ namespace E11Benchmark
             foreach (var kv in p.EfeitosEfetivos) efetivos[kv.Key] = JToken.FromObject(kv.Value);
             var indObj = new JObject();
             foreach (var kv in ind) indObj[kv.Key] = kv.Value;
+
+            var ausentes = new JObject
+            {
+                ["fisica.ms_por_passo.pico"] = ehWeb
+                    ? "worker da física soma o custo por bloco de 15 quadros sem pico por passo"
+                    : "nucleo_nativo soma o custo na thread própria sem pico por passo",
+            };
 
             // Física multi-globo: tempo de parede paralelo (max_k) + soma CPU em extra
             double maxCustoS = 0, somaCustoS = 0, minCalcS = double.MaxValue, totalEsperas = 0;
@@ -196,6 +213,10 @@ namespace E11Benchmark
                 totalEsperas += mk.Esperas;
                 string dig = p.Fisica.DigestFinalHex(k);
                 string esp = p.Fisica.DigestEsperadoHex(k);
+                if (string.IsNullOrEmpty(dig))
+                    ausentes[$"fisica.globos.{k}.digest"] = "a física ainda não tinha terminado o sorteio ao fim do roteiro";
+                if (string.IsNullOrEmpty(esp))
+                    ausentes[$"fisica.globos.{k}.digest_esperado"] = "caso fora da lista de referência do núcleo";
                 var nums = new JArray();
                 foreach (var n in p.SorteadosGlobo(k)) nums.Add(n);
                 globosArr.Add(new JObject
@@ -220,16 +241,10 @@ namespace E11Benchmark
 
             string motTerm = ehWeb
                 ? "navegador não expõe estado térmico do aparelho"
-                : "Unity Linux não expõe estado térmico do sistema";
-            var ausentes = new JObject
-            {
-                ["aparelho.termico.estado"] = motTerm,
-                ["aparelho.termico.temperatura_inicio_c"] = motTerm,
-                ["aparelho.termico.temperatura_fim_c"] = motTerm,
-                ["fisica.ms_por_passo.pico"] = ehWeb
-                    ? "worker da física soma o custo por bloco de 15 quadros sem pico por passo"
-                    : "nucleo_nativo soma o custo na thread própria sem pico por passo",
-            };
+                : (ehAndroid ? "sistema Android não expôs leitura térmica" : "Unity Linux não expõe estado térmico do sistema");
+            if (string.IsNullOrEmpty(_estadoTermico)) ausentes["aparelho.termico.estado"] = motTerm;
+            if (!_tempInicioC.HasValue) ausentes["aparelho.termico.temperatura_inicio_c"] = motTerm;
+            if (!_tempFimC.HasValue) ausentes["aparelho.termico.temperatura_fim_c"] = motTerm;
             if (_gpuMs.Count == 0) ausentes["render.gpu_ms"] = "FrameTimingManager.gpuFrameTime retornou 0 neste driver";
             if (_cpuMs.Count == 0) ausentes["render.cpu_ms"] = "FrameTimingManager.cpuRenderThreadFrameTime retornou 0";
 
@@ -242,7 +257,8 @@ namespace E11Benchmark
             string navegador = null;
             int telaW = Display.main.systemWidth;
             int telaH = Display.main.systemHeight;
-            double? atualizacaoHz = Math.Round(Screen.currentResolution.refreshRateRatio.value, 1);
+            double hzVal = Screen.currentResolution.refreshRateRatio.value;
+            double? atualizacaoHz = hzVal > 1.0 ? Math.Round(hzVal, 1) : (double?)null;
             double dpi = Screen.dpi > 0 ? Math.Round(Screen.dpi, 1) : 96;
             double? ramGb = SystemInfo.systemMemorySize > 0 ? Math.Round(SystemInfo.systemMemorySize / 1024.0, 1) : null;
             long? pacoteBytes = null;
@@ -276,9 +292,22 @@ namespace E11Benchmark
             if (jh > 0) jsHeapMb = Math.Round(jh, 1);
             else ausentes["memoria.js_heap_mb"] = "performance.memory indisponível neste navegador";
             if (videoMb == null) ausentes["memoria.video_mb"] = "navegador não expõe memória de vídeo (VRAM)";
+#elif UNITY_ANDROID && !UNITY_EDITOR
+            ausentes["memoria.js_heap_mb"] = "só existe na web";
+            try
+            {
+                if (!string.IsNullOrEmpty(Application.dataPath) && File.Exists(Application.dataPath))
+                    pacoteBytes = new FileInfo(Application.dataPath).Length;
+            }
+            catch { }
+            if (pacoteBytes == null) ausentes["carregamento.pacote_bytes"] = "tamanho do APK indisponível em Application.dataPath";
+            if (atualizacaoHz == null) ausentes["aparelho.atualizacao_hz"] = "Screen.currentResolution.refreshRateRatio indisponível";
+            if (ramGb == null) ausentes["aparelho.ram_gb"] = "SystemInfo.systemMemorySize retornou 0";
+            if (videoMb == null) ausentes["memoria.video_mb"] = "SystemInfo.graphicsMemorySize retornou 0";
 #else
             ausentes["carregamento.pacote_bytes"] = "Player nativo solto em pasta";
             ausentes["memoria.js_heap_mb"] = "só existe na web";
+            if (atualizacaoHz == null) ausentes["aparelho.atualizacao_hz"] = "Screen.currentResolution.refreshRateRatio indisponível";
             if (ramGb == null) ausentes["aparelho.ram_gb"] = "SystemInfo.systemMemorySize retornou 0";
             if (videoMb == null) ausentes["memoria.video_mb"] = "SystemInfo.graphicsMemorySize retornou 0";
 #endif
@@ -311,7 +340,7 @@ namespace E11Benchmark
                     ["linguagem"] = "C#",
                     ["navegador"] = navegador,
                     ["inicio"] = _inicioIso,
-                    ["tarefa"] = ehWeb ? "TASK-SPIKE-027" : "TASK-SPIKE-025",
+                    ["tarefa"] = ehWeb ? "TASK-SPIKE-027" : (ehAndroid ? "TASK-SPIKE-026" : "TASK-SPIKE-025"),
                 },
                 ["aparelho"] = new JObject
                 {
@@ -329,9 +358,9 @@ namespace E11Benchmark
                     ["orientacao"] = drawW >= drawH ? "paisagem" : "retrato",
                     ["termico"] = new JObject
                     {
-                        ["estado"] = null,
-                        ["temperatura_inicio_c"] = null,
-                        ["temperatura_fim_c"] = null,
+                        ["estado"] = string.IsNullOrEmpty(_estadoTermico) ? null : _estadoTermico,
+                        ["temperatura_inicio_c"] = _tempInicioC.HasValue ? Math.Round(_tempInicioC.Value, 1) : (double?)null,
+                        ["temperatura_fim_c"] = _tempFimC.HasValue ? Math.Round(_tempFimC.Value, 1) : (double?)null,
                     },
                 },
                 ["configuracao"] = new JObject
@@ -339,7 +368,7 @@ namespace E11Benchmark
                     ["versao_contrato"] = 4,
                     ["preset"] = p.PresetOrigem,
                     ["personalizado"] = p.Personalizado,
-                    ["vsync"] = ehWeb ? true : QualitySettings.vSyncCount > 0,
+                    ["vsync"] = (ehWeb || ehAndroid) ? true : QualitySettings.vSyncCount > 0,
                     ["escala_resolucao"] = Math.Round(rScale, 3),
                     ["efeitos_pedidos"] = pedidos,
                     ["efeitos_efetivos"] = efetivos,
@@ -484,10 +513,70 @@ namespace E11Benchmark
             };
         }
 
+        private static string LerEstadoTermico()
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using var version = new AndroidJavaClass("android.os.Build$VERSION");
+                if (version.GetStatic<int>("SDK_INT") < 29) return null;
+                using var unityPlayer = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+                using var activity = unityPlayer.GetStatic<AndroidJavaObject>("currentActivity");
+                using var pm = activity.Call<AndroidJavaObject>("getSystemService", "power");
+                int st = pm.Call<int>("getCurrentThermalStatus");
+                return st switch
+                {
+                    0 => "nenhum",
+                    1 => "leve",
+                    2 => "moderado",
+                    3 => "severo",
+                    4 => "critico",
+                    5 => "emergencia",
+                    6 => "desligamento",
+                    _ => null,
+                };
+            }
+            catch { return null; }
+#else
+            return null;
+#endif
+        }
+
+        private static double? LerTemperaturaBateriaC()
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using var unityPlayer = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+                using var activity = unityPlayer.GetStatic<AndroidJavaObject>("currentActivity");
+                using var filter = new AndroidJavaObject("android.content.IntentFilter", "android.intent.action.BATTERY_CHANGED");
+                using var intent = activity.Call<AndroidJavaObject>("registerReceiver", null, filter);
+                if (intent == null) return null;
+                int tempDeci = intent.Call<int>("getIntExtra", "temperature", -1);
+                return tempDeci > 0 ? tempDeci / 10.0 : (double?)null;
+            }
+            catch { return null; }
+#else
+            return null;
+#endif
+        }
+
         public static string GravarFallbackCli(string json, string preset, int nGlobos)
         {
 #if UNITY_WEBGL && !UNITY_EDITOR
             return "sem servidor: na web o envio exige benchmark/servidor/servir.mjs ativo";
+#elif UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                string nome = $"e11-unity-android-{preset}-g{nGlobos}-{DateTime.UtcNow:yyyyMMddHHmmss}.json";
+                string arq = Path.Combine(Application.persistentDataPath, nome);
+                File.WriteAllText(arq, json, Encoding.UTF8);
+                return $"sem servidor: salvo no aparelho ({nome})";
+            }
+            catch (Exception ex)
+            {
+                return $"sem servidor: falha ao salvar no aparelho ({ex.Message})";
+            }
 #else
             string tmp = Path.Combine(Path.GetTempPath(), $"e11-unity-{preset}-g{nGlobos}-{DateTime.UtcNow:yyyyMMddHHmmss}.json");
             File.WriteAllText(tmp, json, Encoding.UTF8);
