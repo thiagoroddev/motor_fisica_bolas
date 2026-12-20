@@ -4,7 +4,7 @@
   "tipo": "BG",
   "titulo": "Babylon (E11): ligar o SSR em execução deixa a cena preta no WebGPU, porque as malhas-fonte do globo, que ficam no AssetContainer fora de scene.meshes, não recompilam quando o PrePass ganha alvos; montarPos passa a dar resetDrawCache nelas (Bug #11 da skill babylon-9-webgpu-benchmark)",
   "fatia_de": null,
-  "estado": "em-execucao",
+  "estado": "concluida",
   "cerimonia": "Standard",
   "perfil": "compacto",
   "valor": "importante",
@@ -23,7 +23,7 @@
   "criada_em": "20/12/26 07:21",
   "iniciada_em": "20/12/26 07:58",
   "commit_base": "8608e7f8e3b61d009bda665916657911c0317074",
-  "concluida_em": null,
+  "concluida_em": "20/12/26 12:03",
   "plano": {
     "muda": [
       "[MODIFY] benchmark/engines/babylon/src/efeitos.js - recompilarFontesDoGlobo(ctx) no fim de montarPos: resetDrawCache() nas malhas-fonte do globoContainer (fora de scene.meshes), que o Babylon 9.39 não recompila quando o PrePass muda de alvos",
@@ -151,7 +151,7 @@
   "riscos_aceitos": [],
   "absorvida_por": null,
   "cancelamento_motivo": null,
-  "narrativa": null,
+  "narrativa": "2026-12-20--12h03--TASK-BG-022--estudo-humano.md",
   "revisao_de_task": {
     "em": "20/12/26 07:59",
     "commit_base": "8608e7f8e3b61d009bda665916657911c0317074",
