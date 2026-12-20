@@ -1,0 +1,149 @@
+// E11 · TASK-SPIKE-028: a bola do sorteio por SDF (cor, disco e número), o mesmo desenho do bola.wgsl do E2 e do
+// BolaSDF.shader da Unity. Constantes de .mentor-saidas/.../cena/bola/bola.json (versão 1).
+//
+// Incluído pelo nó Custom do material M_BolaSDF (gerado por ferramentas/importar.py) como "/E11/BolaSDF.ush";
+// o módulo E11Shaders mapeia /E11 para esta pasta. Só no pixel shader (usa fwidth).
+//
+// Espaço: o da bola no glTF (destro, Y para cima). O Unreal troca Y e Z (GLTFCore ConversionUtilities.h), então a
+// posição local do Unreal (x, y, z) é (x, z, y) no glTF. A rotação da instância já vem convertida pelo C++.
+#pragma once
+
+static const float E11_ALPHA_DISCO = 0.54;
+static const float E11_AA_ANG = 0.014;
+static const float E11_UNIDADES_DISCO = 44.0;
+static const float E11_TINTA_LIMIAR = 2.9;
+static const float E11_TINTA_LARGURA = 1.3;
+static const float E11_TRACO_FOLGA = 0.6;
+static const float E11_DOMINIO = 1.4;
+static const float E11_DIST_MAX = 0.4;
+static const float4 E11_TRACO = float4(-22.5, 20.0, 22.5, 20.0);
+static const float E11_CELULA_PX = 64.0;
+static const float2 E11_GRADE = float2(4.0, 3.0);
+static const float3 E11_DISCO_ESCURO = float3(0.1254902, 0.1254902, 0.13725491);
+static const float3 E11_DISCO_CLARO = float3(0.95686275, 0.9372549, 0.8784314);
+static const float3 E11_TINTA_ESCURA = float3(0.078431375, 0.078431375, 0.08627451);
+static const float3 E11_LIMIAR_CLARA = float3(0.85, 0.85, 0.8);
+// (espaçamento, escala_x, escala_y, deslocamento_y) por quantidade de dígitos.
+static const float4 E11_LEIAUTE_1 = float4(0.0, 12.2, 16.0, 5.5);
+static const float4 E11_LEIAUTE_2 = float4(28.0, 12.2, 16.0, 5.5);
+static const float4 E11_LEIAUTE_3 = float4(22.4, 9.76, 12.8, 5.5);
+
+static const float3 E11_FACES_N[6] = {
+	float3(1.0, 0.0, 0.0), float3(-1.0, 0.0, 0.0),
+	float3(0.0, 1.0, 0.0), float3(0.0, -1.0, 0.0),
+	float3(0.0, 0.0, 1.0), float3(0.0, 0.0, -1.0)
+};
+static const float3 E11_FACES_U[6] = {
+	float3(0.0, 1.0, 0.0), float3(0.0, -1.0, 0.0),
+	float3(-1.0, 0.0, 0.0), float3(1.0, 0.0, 0.0),
+	float3(1.0, 0.0, 0.0), float3(1.0, 0.0, 0.0)
+};
+static const float3 E11_FACES_V[6] = {
+	float3(0.0, 0.0, -1.0), float3(0.0, 0.0, -1.0),
+	float3(0.0, 0.0, -1.0), float3(0.0, 0.0, -1.0),
+	float3(0.0, -1.0, 0.0), float3(0.0, 1.0, 0.0)
+};
+
+uint E11QuantidadeDigitos(uint n)
+{
+	return n >= 100u ? 3u : 2u;
+}
+
+uint E11DigitoDe(uint n, uint quantidade, uint k)
+{
+	uint divisor = 1u;
+	UNROLL
+	for (uint i = 0u; i < 3u; i++)
+	{
+		if (i > k && i < quantidade) divisor *= 10u;
+	}
+	return (n / divisor) % 10u;
+}
+
+float4 E11Leiaute(uint q)
+{
+	if (q == 1u) return E11_LEIAUTE_1;
+	if (q == 3u) return E11_LEIAUTE_3;
+	return E11_LEIAUTE_2;
+}
+
+float E11DistSegmento(float2 p, float2 a, float2 b)
+{
+	float2 v = b - a;
+	float t = saturate(dot(p - a, v) / max(dot(v, v), 1e-9));
+	return length(p - (a + t * v));
+}
+
+// Atlas 4×3 de 64 px, linha 0 no topo; no Unreal V = 0 também é o topo, então não há inversão (a Unity inverte).
+float E11AmostrarGlifo(Texture2D Glifos, SamplerState GlifosSampler, uint d, float2 uv)
+{
+	bool dentro = abs(uv.x) <= E11_DOMINIO && abs(uv.y) <= E11_DOMINIO;
+	float2 celula = float2((float)(d % 4u), (float)(d / 4u));
+	float2 localPx = clamp((uv + E11_DOMINIO) / (2.0 * E11_DOMINIO) * E11_CELULA_PX,
+		float2(0.5, 0.5), float2(E11_CELULA_PX - 0.5, E11_CELULA_PX - 0.5));
+	float2 coord = (celula * E11_CELULA_PX + localPx) / (E11_GRADE * E11_CELULA_PX);
+	float dist = Glifos.SampleLevel(GlifosSampler, coord, 0.0).r * E11_DIST_MAX;
+	return dentro ? dist : E11_DIST_MAX;
+}
+
+// Cor sRGB da bola no ponto local p (eixos do glTF).
+float3 E11CorDaBolaSRGB(float3 pGltf, uint n, float3 corIn, Texture2D Glifos, SamplerState GlifosSampler)
+{
+	float3 p = normalize(pGltf);
+	float melhor = -2.0;
+	int face = 0;
+	UNROLL
+	for (int i = 0; i < 6; i++)
+	{
+		float d = dot(p, E11_FACES_N[i]);
+		if (d > melhor)
+		{
+			melhor = d;
+			face = i;
+		}
+	}
+	float alpha = acos(clamp(melhor, -1.0, 1.0));
+	float aaDisco = max(E11_AA_ANG, fwidth(alpha));
+	float alfaDisco = saturate((E11_ALPHA_DISCO - alpha) / aaDisco + 0.5);
+	float raioSin = sin(E11_ALPHA_DISCO);
+	float2 dxy = float2(dot(p, E11_FACES_U[face]), dot(p, E11_FACES_V[face])) / raioSin * E11_UNIDADES_DISCO;
+	uint q = E11QuantidadeDigitos(n);
+	float4 l = E11Leiaute(q);
+	float vy = (dxy.y + l.w) / l.z;
+	float meio = ((float)q - 1.0) * 0.5;
+	float distTinta = E11DistSegmento(dxy, E11_TRACO.xy, E11_TRACO.zw) + E11_TRACO_FOLGA;
+	UNROLL
+	for (uint k = 0u; k < 3u; k++)
+	{
+		if (k < q)
+		{
+			float centro = ((float)k - meio) * l.x;
+			float2 uv = float2((dxy.x - centro) / l.y, vy);
+			distTinta = min(distTinta, E11AmostrarGlifo(Glifos, GlifosSampler, E11DigitoDe(n, q, k), uv) * l.y);
+		}
+	}
+	float aaTinta = max(E11_TINTA_LARGURA, fwidth(distTinta));
+	float alfaTinta = saturate((E11_TINTA_LIMIAR - distTinta) / aaTinta + 0.5) * alfaDisco;
+	float3 cor = saturate(corIn);
+	bool clara = cor.r > E11_LIMIAR_CLARA.r && cor.g > E11_LIMIAR_CLARA.g && cor.b > E11_LIMIAR_CLARA.b;
+	float3 corDisco = clara ? E11_DISCO_ESCURO : E11_DISCO_CLARO;
+	float3 corTinta = clara ? E11_DISCO_CLARO : E11_TINTA_ESCURA;
+	float3 comDisco = lerp(cor, corDisco, alfaDisco);
+	return lerp(comDisco, corTinta, alfaTinta);
+}
+
+float3 E11SRGBParaLinear(float3 c)
+{
+	float3 baixo = c / 12.92;
+	float3 alto = pow(max((c + 0.055) / 1.055, 0.0), 2.4);
+	return lerp(alto, baixo, step(c, 0.04045));
+}
+
+// Entrada do nó Custom: posição local do Unreal (cm), dado da instância (r, g, b sRGB e número), atlas de glifos.
+// Saída: cor base linear.
+float3 E11CorDaBola(float3 PosLocalUnreal, float4 Dado, Texture2D Glifos, SamplerState GlifosSampler)
+{
+	float3 pGltf = float3(PosLocalUnreal.x, PosLocalUnreal.z, PosLocalUnreal.y);
+	uint n = (uint)round(max(Dado.w, 0.0));
+	return E11SRGBParaLinear(E11CorDaBolaSRGB(pGltf, n, Dado.rgb, Glifos, GlifosSampler));
+}

@@ -74,8 +74,9 @@ test('presets só ligam o que as cinco engines têm', () => {
       if (!todas(c.tem) && valor === true && preset.excecoes?.[chave]) continue;
       if (!todas(c.tem)) {
         // Quem nem todas têm: só o neutro (a primeira opção, "nativo") ou o padrão da engine, salvo exceção
-        // escrita no preset (excecoes: id -> motivo).
-        const neutro = c.tipo === 'escolha' ? Object.keys(c.opcoes)[0] : 'padrao';
+        // escrita no preset (excecoes: id -> motivo). Escolha com padrao declarado (a escalabilidade do Unreal,
+        // no Épico) vai como 'padrao', igual às de valor.
+        const neutro = c.tipo === 'escolha' && !('padrao' in c) ? Object.keys(c.opcoes)[0] : 'padrao';
         assert.equal(valor, neutro, `${id}: ${chave} = ${valor}, mas nem todas as engines têm`);
         continue;
       }

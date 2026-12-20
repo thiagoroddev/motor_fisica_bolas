@@ -1,0 +1,21 @@
+# Gerados pelo preparar.mjs, pelo importador e pela engine (TASK-SPIKE-028): refeitos a cada preparo.
+projeto/Binaries/
+projeto/Intermediate/
+projeto/Saved/
+projeto/Build/*
+!projeto/Build/Linux/
+projeto/Build/Linux/*
+# O cache de PSO gravado (.spc) não se refaz no preparo: sai de uma rodada com -logPSO (ver a skill do Unreal).
+!projeto/Build/Linux/PipelineCaches/
+projeto/DerivedDataCache/
+projeto/Content/
+projeto/Plugins/*/Binaries/
+projeto/Plugins/*/Intermediate/
+projeto/ThirdParty/
+projeto/.vscode/
+projeto/*.code-workspace
+projeto/Makefile
+projeto/CMakeLists.txt
+projeto/*.pro
+projeto/*.kdev4
+exportado/

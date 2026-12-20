@@ -1138,7 +1138,6 @@ namespace E11Benchmark
             if (PainelJson?["presets"]?[id]?["valores"] is not JObject valores) return;
             string tema = (string)valores["tema"] ?? (Estado.TryGetValue("tema", out var ta) ? ta.ToString() : "escuro");
             if (tema == "padrao") tema = "escuro";
-            var ajuste = PainelJson?["calibracao"]?["unity"]?[tema]?["ajuste"] as JObject;
 
             foreach (var c in ConfiguracoesVisiveis())
             {
@@ -1152,7 +1151,7 @@ namespace E11Benchmark
                 }
                 else if (v != null && v.ToString() == "padrao")
                 {
-                    JToken pad = ajuste?[cid] ?? c["padrao_por_tema"]?[tema] ?? c["padrao"];
+                    JToken pad = PadraoNoTema(c, tema);
                     if (pad != null)
                         Estado[cid] = ConverterToken(pad, tipo);
                     else if (tipo == "valor")
@@ -1185,6 +1184,30 @@ namespace E11Benchmark
             Personalizado = false;
             EfeitosEfetivos = EfeitosURP.Aplicar(this, Estado);
             Painel?.AtualizarControles();
+        }
+
+        /// <summary>
+        /// O padrão de uma configuração num tema: o ajuste da Unity (calibracao.unity.&lt;tema&gt;.ajuste), senão o
+        /// padrao_por_tema do contrato, senão o padrao. null quando o contrato não dá nenhum.
+        /// </summary>
+        private JToken PadraoNoTema(JToken c, string tema)
+        {
+            var ajuste = PainelJson?["calibracao"]?["unity"]?[tema]?["ajuste"] as JObject;
+            return ajuste?[(string)c["id"]] ?? c["padrao_por_tema"]?[tema] ?? c["padrao"];
+        }
+
+        /// <summary>
+        /// Trocar o tema volta ao padrão do tema novo tudo o que o contrato dá por tema (exposição e rugosidade
+        /// do piso), como o ConfigGrafica::alternar_tema do Bevy.
+        /// </summary>
+        private void VoltarAoPadraoDoTema(string tema)
+        {
+            foreach (var c in ConfiguracoesVisiveis())
+            {
+                if (c["padrao_por_tema"] == null) continue;
+                JToken pad = PadraoNoTema(c, tema);
+                if (pad != null) Estado[(string)c["id"]] = ConverterToken(pad, (string)c["tipo"]);
+            }
         }
 
         private static object ConverterToken(JToken t, string tipo)
@@ -1223,6 +1246,7 @@ namespace E11Benchmark
         {
             if (Estado.TryGetValue(id, out var atual) && Equals(atual, valor)) return;
             Estado[id] = valor;
+            if (id == "tema") VoltarAoPadraoDoTema(valor?.ToString() ?? "escuro");
             Personalizado = true;
             EfeitosEfetivos = EfeitosURP.Aplicar(this, Estado);
             Painel?.AtualizarControles();

@@ -135,12 +135,11 @@ static func aplicar(p: Node3D, e: Dictionary) -> Dictionary:
 	RenderingServer.directional_soft_shadow_filter_set_quality(q_sombra)
 
 	var amb: Environment = p.ambiente
+	# O tema muda só a luz: o fundo tem a cor do escuro nos dois (como o Bevy, TASK-BG-020).
 	if not com_estudio:
 		amb.background_color = Color(0.22, 0.24, 0.28)
-	elif escuro:
-		amb.background_color = p.FUNDO_SRGB
 	else:
-		amb.background_color = Color(0.46, 0.51, 0.58)
+		amb.background_color = p.FUNDO_SRGB
 	if ef.get("ibl", true):
 		amb.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 		amb.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
@@ -254,35 +253,37 @@ static func _atualizar_materiais_tema(p: Node3D, ef: Dictionary, escuro: bool, c
 			if not (m is StandardMaterial3D):
 				continue
 			var mat := m as StandardMaterial3D
+			# O tema muda só a luz: cor, metal e rugosidade do estúdio são as do escuro nos dois temas, como o
+			# Bevy (TASK-BG-020). A rugosidade do piso segue a configuração (padrão por tema no contrato).
 			match papel:
 				"piso":
-					mat.albedo_color = Color(0.035, 0.045, 0.072) if escuro else Color(0.24, 0.28, 0.35)
+					mat.albedo_color = Color(0.035, 0.045, 0.072)
 					mat.roughness = rug_piso
-					mat.metallic = 0.22 if escuro else 0.08
+					mat.metallic = 0.22
 					mat.clearcoat_enabled = true
 					mat.clearcoat = 0.92
 					mat.clearcoat_roughness = clampf(rug_piso * 0.55, 0.03, 0.25)
 				"podio_topo":
-					mat.albedo_color = Color(0.075, 0.095, 0.145) if escuro else Color(0.86, 0.88, 0.91)
-					mat.roughness = 0.10 if escuro else 0.20
-					mat.metallic = 0.18 if escuro else 0.05
+					mat.albedo_color = Color(0.075, 0.095, 0.145)
+					mat.roughness = 0.10
+					mat.metallic = 0.18
 					mat.clearcoat_enabled = true
 					mat.clearcoat = 0.88
 				"podio_base":
-					mat.albedo_color = Color(0.055, 0.072, 0.115) if escuro else Color(0.68, 0.72, 0.78)
-					mat.roughness = 0.16 if escuro else 0.24
+					mat.albedo_color = Color(0.055, 0.072, 0.115)
+					mat.roughness = 0.16
 				"parede":
-					mat.albedo_color = Color(0.042, 0.056, 0.092) if escuro else Color(0.54, 0.59, 0.67)
+					mat.albedo_color = Color(0.042, 0.056, 0.092)
 				"teto":
-					mat.albedo_color = Color(0.032, 0.042, 0.070) if escuro else Color(0.68, 0.72, 0.78)
+					mat.albedo_color = Color(0.032, 0.042, 0.070)
 				"ripado":
-					mat.albedo_color = Color(0.085, 0.105, 0.155) if escuro else Color(0.78, 0.80, 0.84)
+					mat.albedo_color = Color(0.085, 0.105, 0.155)
 				"arco":
-					mat.albedo_color = Color(0.16, 0.20, 0.28) if escuro else Color(0.88, 0.90, 0.94)
-					mat.metallic = 0.35 if escuro else 0.08
-					mat.roughness = 0.16 if escuro else 0.22
+					mat.albedo_color = Color(0.16, 0.20, 0.28)
+					mat.metallic = 0.35
+					mat.roughness = 0.16
 				"telao_led":
-					var e_telao := Color(0.28, 0.42, 0.68) if escuro else Color(0.72, 0.72, 0.72)
+					var e_telao := Color(0.28, 0.42, 0.68)
 					var maior := maxf(e_telao.r, maxf(e_telao.g, e_telao.b))
 					mat.emission_enabled = true
 					mat.emission = Color(e_telao.r / maior, e_telao.g / maior, e_telao.b / maior).linear_to_srgb()
