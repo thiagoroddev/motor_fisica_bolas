@@ -41,6 +41,10 @@
     {
       "id": "exclusivo",
       "rotulo": "SÓ NESTA ENGINE"
+    },
+    {
+      "id": "qualidade",
+      "rotulo": "QUALIDADE (ESCALABILIDADE)"
     }
   ],
   "configuracoes": [
@@ -236,9 +240,14 @@
           "pcf_alto": "PCF Alto",
           "poisson": "Poisson",
           "duro": "Duro"
+        },
+        "unreal": {
+          "suave": "Suave",
+          "medio": "Médio",
+          "duro": "Duro"
         }
       },
-      "nota": "Mesmo nome, opções de cada engine. Nos presets vai 'padrao': a opção padrão da engine (a primeira da lista)."
+      "nota": "Mesmo nome, opções de cada engine. Nos presets vai 'padrao': a opção padrão da engine (a primeira da lista). Unreal: Suave, Médio e Duro = 8, 4 e 0 raios do SMRT nas sombras virtuais e r.ShadowQuality 5, 3 e 1 nos mapas de sombra."
     },
     {
       "id": "sombras_contato",
@@ -441,9 +450,16 @@
           "unity": true,
           "unreal": false,
           "babylon": false
+        },
+        "msaa": {
+          "bevy": true,
+          "godot": true,
+          "unity": true,
+          "unreal": false,
+          "babylon": true
         }
       },
-      "nota": "Godot: TAA só no Forward+."
+      "nota": "Godot: TAA só no Forward+. Unreal: MSAA só no renderizador forward, e o projeto é diferido; SMAA não existe na 5.9."
     },
     {
       "id": "nitidez_cas",
@@ -454,10 +470,10 @@
         "bevy": true,
         "godot": false,
         "unity": false,
-        "unreal": "a_confirmar",
+        "unreal": false,
         "babylon": true
       },
-      "nota": "Godot e Unity URP: nitidez existe acoplada ao FSR (fsr_sharpness / fsrSharpness), não como chave isolada."
+      "nota": "Godot e Unity URP: nitidez existe acoplada ao FSR (fsr_sharpness / fsrSharpness), não como chave isolada. Unreal: o Sharpen do tonemapper é máscara de borda, não CAS; fica na chave exclusiva Nitidez."
     },
     {
       "id": "tonemapping",
@@ -481,11 +497,18 @@
         "filmic": "Filmic"
       },
       "opcoes_tem": {
+        "nenhum": {
+          "bevy": true,
+          "godot": true,
+          "unity": true,
+          "unreal": false,
+          "babylon": true
+        },
         "agx": {
           "bevy": true,
           "godot": true,
           "unity": true,
-          "unreal": "a_confirmar",
+          "unreal": false,
           "babylon": false
         },
         "tony_mcmapface": {
@@ -506,17 +529,18 @@
           "bevy": true,
           "godot": true,
           "unity": false,
-          "unreal": "a_confirmar",
+          "unreal": false,
           "babylon": false
         },
         "filmic": {
           "bevy": false,
           "godot": true,
           "unity": false,
-          "unreal": "a_confirmar",
+          "unreal": true,
           "babylon": true
         }
-      }
+      },
+      "nota": "Unreal 5.9: ETonemappingMethod só tem StandardACES (com r.HDR.Aces.Version=1, ACES 1.3, perto do ACES Fitted) e Filmic; não há 'sem tonemapping' (o ShowFlag desliga o passe inteiro)."
     },
     {
       "id": "bloom",
@@ -616,10 +640,10 @@
         "bevy": true,
         "godot": true,
         "unity": true,
-        "unreal": true,
+        "unreal": false,
         "babylon": true
       },
-      "nota": "Unreal: o pontilhado do tonemapper (r.Tonemapper.GrainQuantization, ligado por padrão)."
+      "nota": "Unreal 5.9: sem chave. O tonemapper aplica o pontilhado sempre (r.Tonemapper.GrainQuantization não existe na 5.9); fica o padrão da engine, ligado também na Mínima."
     },
     {
       "id": "exposicao",
@@ -749,7 +773,7 @@
       "api_nativa": {
         "godot": "Viewport.SCALING_3D_MODE_FSR2 (Forward+)",
         "unity": "UniversalRenderPipelineAsset.m_UpscalerPriority (STP / FSR)",
-        "unreal": "Temporal Super Resolution (TSR)"
+        "unreal": "Temporal Super Resolution (r.AntiAliasingMethod 4; Qualidade 67%, Desempenho 50% de r.ScreenPercentage)"
       },
       "opcoes": {
         "nativo": "Nativo",
@@ -806,11 +830,12 @@
         "bevy": false,
         "godot": false,
         "unity": true,
-        "unreal": false,
+        "unreal": true,
         "babylon": false
       },
       "api_nativa": {
-        "unity": "ScreenSpaceReflectionVolumeSettings (temporalFiltering + maxRaySteps)"
+        "unity": "ScreenSpaceReflectionVolumeSettings (temporalFiltering + maxRaySteps)",
+        "unreal": "FPostProcessSettings::ScreenSpaceReflectionQuality 100 + r.SSR.Temporal"
       },
       "nota": "Unity 6.7 URP: filtro temporal e mais passos de ray-march no ScreenSpaceReflectionRendererFeature. Babylon 9 não tem SSR Temporal. Desligado nos presets; livre no Personalizado."
     },
@@ -823,11 +848,12 @@
         "bevy": false,
         "godot": false,
         "unity": true,
-        "unreal": false,
+        "unreal": true,
         "babylon": false
       },
       "api_nativa": {
-        "unity": "ScreenSpaceLensFlare (VolumeComponent URP)"
+        "unity": "ScreenSpaceLensFlare (VolumeComponent URP)",
+        "unreal": "FPostProcessSettings::LensFlareIntensity (sai do bloom; limiar 1)"
       },
       "nota": "Unity 6.7 URP: ScreenSpaceLensFlare nativo em pós-processamento HDR. Babylon 9 não tem Screen-Space Lens Flare nativo (LensFlareSystem é sprite 2D manual). Desligado nos presets; livre no Personalizado."
     },
@@ -840,14 +866,456 @@
         "bevy": false,
         "godot": false,
         "unity": true,
-        "unreal": false,
+        "unreal": true,
         "babylon": true
       },
       "api_nativa": {
         "unity": "FilmGrain (VolumeComponent URP)",
-        "babylon": "DefaultRenderingPipeline.grainEnabled / FrameGraphGrainTask"
+        "babylon": "DefaultRenderingPipeline.grainEnabled / FrameGraphGrainTask",
+        "unreal": "FPostProcessSettings::FilmGrainIntensity (0,3)"
       },
       "nota": "Unity 6.7 URP: FilmGrain nativo; Babylon 9: DefaultRenderingPipeline.grainEnabled nativo. Desligado nos presets; livre no Personalizado."
+    },
+    {
+      "id": "sombras_virtuais",
+      "rotulo": "Sombras Virtuais",
+      "grupo": "exclusivo",
+      "tipo": "liga",
+      "tem": {
+        "bevy": false,
+        "godot": false,
+        "unity": false,
+        "unreal": true,
+        "babylon": false
+      },
+      "api_nativa": {
+        "unreal": "r.Shadow.Virtual.Enable (Virtual Shadow Maps)"
+      }
+    },
+    {
+      "id": "ssgi",
+      "rotulo": "GI em Tela (SSGI)",
+      "grupo": "exclusivo",
+      "tipo": "liga",
+      "tem": {
+        "bevy": false,
+        "godot": false,
+        "unity": false,
+        "unreal": true,
+        "babylon": false
+      },
+      "api_nativa": {
+        "unreal": "EDynamicGlobalIlluminationMethod::ScreenSpace"
+      },
+      "nota": "Marcado como Deprecated na 5.9; com o Lumen GI ligado, o Lumen vence."
+    },
+    {
+      "id": "lumen_gi",
+      "rotulo": "Lumen GI",
+      "grupo": "exclusivo",
+      "tipo": "liga",
+      "tem": {
+        "bevy": false,
+        "godot": false,
+        "unity": false,
+        "unreal": true,
+        "babylon": false
+      },
+      "api_nativa": {
+        "unreal": "EDynamicGlobalIlluminationMethod::Lumen (software, campos de distância das malhas)"
+      },
+      "nota": "r.GenerateMeshDistanceFields fica sempre ligado no projeto (decisão do mantenedor, 19/12/2026)."
+    },
+    {
+      "id": "lumen_reflexos",
+      "rotulo": "Lumen Reflexos (c/ GI)",
+      "grupo": "exclusivo",
+      "tipo": "liga",
+      "tem": {
+        "bevy": false,
+        "godot": false,
+        "unity": false,
+        "unreal": true,
+        "babylon": false
+      },
+      "api_nativa": {
+        "unreal": "EReflectionMethod::Lumen"
+      },
+      "nota": "Por software, só existe com o Lumen GI (ShouldRenderLumenReflections); sem ele fica o SSR."
+    },
+    {
+      "id": "bloom_convolucao",
+      "rotulo": "Bloom Convolução",
+      "grupo": "exclusivo",
+      "tipo": "liga",
+      "tem": {
+        "bevy": false,
+        "godot": false,
+        "unity": false,
+        "unreal": true,
+        "babylon": false
+      },
+      "api_nativa": {
+        "unreal": "FPostProcessSettings::BloomMethod = BM_FFT"
+      }
+    },
+    {
+      "id": "exposicao_local",
+      "rotulo": "Exposição Local",
+      "grupo": "exclusivo",
+      "tipo": "liga",
+      "tem": {
+        "bevy": false,
+        "godot": false,
+        "unity": false,
+        "unreal": true,
+        "babylon": false
+      },
+      "api_nativa": {
+        "unreal": "FPostProcessSettings::LocalExposureHighlight/ShadowContrastScale (0,8)"
+      }
+    },
+    {
+      "id": "exposicao_auto",
+      "rotulo": "Exposição Auto",
+      "grupo": "exclusivo",
+      "tipo": "liga",
+      "tem": {
+        "bevy": false,
+        "godot": false,
+        "unity": false,
+        "unreal": true,
+        "babylon": false
+      },
+      "api_nativa": {
+        "unreal": "FPostProcessSettings::AutoExposureMethod = AEM_Histogram (EV100 de −10 a 20)"
+      }
+    },
+    {
+      "id": "nitidez",
+      "rotulo": "Nitidez",
+      "grupo": "exclusivo",
+      "tipo": "valor",
+      "tem": {
+        "bevy": false,
+        "godot": false,
+        "unity": false,
+        "unreal": true,
+        "babylon": false
+      },
+      "api_nativa": {
+        "unreal": "FPostProcessSettings::Sharpen (máscara de borda no tonemapper)"
+      },
+      "faixa": {
+        "min": 0,
+        "max": 2,
+        "passo": 0.1
+      },
+      "padrao": 0
+    },
+    {
+      "id": "ganho",
+      "rotulo": "Ganho de Cor",
+      "grupo": "exclusivo",
+      "tipo": "valor",
+      "tem": {
+        "bevy": false,
+        "godot": false,
+        "unity": false,
+        "unreal": true,
+        "babylon": false
+      },
+      "api_nativa": {
+        "unreal": "FPostProcessSettings::ColorGain"
+      },
+      "faixa": {
+        "min": 0.5,
+        "max": 1.5,
+        "passo": 0.02
+      },
+      "padrao": 1
+    },
+    {
+      "id": "gama",
+      "rotulo": "Gama",
+      "grupo": "exclusivo",
+      "tipo": "valor",
+      "tem": {
+        "bevy": false,
+        "godot": false,
+        "unity": false,
+        "unreal": true,
+        "babylon": false
+      },
+      "api_nativa": {
+        "unreal": "FPostProcessSettings::ColorGamma"
+      },
+      "faixa": {
+        "min": 0.5,
+        "max": 1.5,
+        "passo": 0.02
+      },
+      "padrao": 1
+    },
+    {
+      "id": "temperatura",
+      "rotulo": "Temperatura (K)",
+      "grupo": "exclusivo",
+      "tipo": "valor",
+      "tem": {
+        "bevy": false,
+        "godot": false,
+        "unity": false,
+        "unreal": true,
+        "babylon": false
+      },
+      "api_nativa": {
+        "unreal": "FPostProcessSettings::WhiteTemp"
+      },
+      "faixa": {
+        "min": 3000,
+        "max": 10000,
+        "passo": 100
+      },
+      "padrao": 6500
+    },
+    {
+      "id": "limite_fps",
+      "rotulo": "Limite FPS",
+      "grupo": "exclusivo",
+      "tipo": "escolha",
+      "tem": {
+        "bevy": false,
+        "godot": false,
+        "unity": false,
+        "unreal": true,
+        "babylon": false
+      },
+      "api_nativa": {
+        "unreal": "t.MaxFPS"
+      },
+      "opcoes": {
+        "0": "Sem",
+        "30": "30",
+        "60": "60",
+        "120": "120"
+      }
+    },
+    {
+      "id": "q_distancia",
+      "rotulo": "Distância de Visão",
+      "grupo": "qualidade",
+      "tipo": "escolha",
+      "tem": {
+        "bevy": false,
+        "godot": false,
+        "unity": false,
+        "unreal": true,
+        "babylon": false
+      },
+      "api_nativa": {
+        "unreal": "sg.ViewDistanceQuality"
+      },
+      "opcoes": {
+        "0": "Baixo",
+        "1": "Médio",
+        "2": "Alto",
+        "3": "Épico",
+        "4": "Cinemático"
+      },
+      "padrao": "3"
+    },
+    {
+      "id": "q_aa",
+      "rotulo": "Anti-aliasing",
+      "grupo": "qualidade",
+      "tipo": "escolha",
+      "tem": {
+        "bevy": false,
+        "godot": false,
+        "unity": false,
+        "unreal": true,
+        "babylon": false
+      },
+      "api_nativa": {
+        "unreal": "sg.AntiAliasingQuality"
+      },
+      "opcoes": {
+        "0": "Baixo",
+        "1": "Médio",
+        "2": "Alto",
+        "3": "Épico",
+        "4": "Cinemático"
+      },
+      "padrao": "3"
+    },
+    {
+      "id": "q_sombras",
+      "rotulo": "Sombras",
+      "grupo": "qualidade",
+      "tipo": "escolha",
+      "tem": {
+        "bevy": false,
+        "godot": false,
+        "unity": false,
+        "unreal": true,
+        "babylon": false
+      },
+      "api_nativa": {
+        "unreal": "sg.ShadowQuality"
+      },
+      "opcoes": {
+        "0": "Baixo",
+        "1": "Médio",
+        "2": "Alto",
+        "3": "Épico",
+        "4": "Cinemático"
+      },
+      "padrao": "3"
+    },
+    {
+      "id": "q_gi",
+      "rotulo": "Iluminação Global",
+      "grupo": "qualidade",
+      "tipo": "escolha",
+      "tem": {
+        "bevy": false,
+        "godot": false,
+        "unity": false,
+        "unreal": true,
+        "babylon": false
+      },
+      "api_nativa": {
+        "unreal": "sg.GlobalIlluminationQuality"
+      },
+      "opcoes": {
+        "0": "Baixo",
+        "1": "Médio",
+        "2": "Alto",
+        "3": "Épico",
+        "4": "Cinemático"
+      },
+      "padrao": "3"
+    },
+    {
+      "id": "q_reflexos",
+      "rotulo": "Reflexos",
+      "grupo": "qualidade",
+      "tipo": "escolha",
+      "tem": {
+        "bevy": false,
+        "godot": false,
+        "unity": false,
+        "unreal": true,
+        "babylon": false
+      },
+      "api_nativa": {
+        "unreal": "sg.ReflectionQuality"
+      },
+      "opcoes": {
+        "0": "Baixo",
+        "1": "Médio",
+        "2": "Alto",
+        "3": "Épico",
+        "4": "Cinemático"
+      },
+      "padrao": "3"
+    },
+    {
+      "id": "q_pos",
+      "rotulo": "Pós-processamento",
+      "grupo": "qualidade",
+      "tipo": "escolha",
+      "tem": {
+        "bevy": false,
+        "godot": false,
+        "unity": false,
+        "unreal": true,
+        "babylon": false
+      },
+      "api_nativa": {
+        "unreal": "sg.PostProcessQuality"
+      },
+      "opcoes": {
+        "0": "Baixo",
+        "1": "Médio",
+        "2": "Alto",
+        "3": "Épico",
+        "4": "Cinemático"
+      },
+      "padrao": "3"
+    },
+    {
+      "id": "q_texturas",
+      "rotulo": "Texturas",
+      "grupo": "qualidade",
+      "tipo": "escolha",
+      "tem": {
+        "bevy": false,
+        "godot": false,
+        "unity": false,
+        "unreal": true,
+        "babylon": false
+      },
+      "api_nativa": {
+        "unreal": "sg.TextureQuality"
+      },
+      "opcoes": {
+        "0": "Baixo",
+        "1": "Médio",
+        "2": "Alto",
+        "3": "Épico",
+        "4": "Cinemático"
+      },
+      "padrao": "3"
+    },
+    {
+      "id": "q_efeitos",
+      "rotulo": "Efeitos",
+      "grupo": "qualidade",
+      "tipo": "escolha",
+      "tem": {
+        "bevy": false,
+        "godot": false,
+        "unity": false,
+        "unreal": true,
+        "babylon": false
+      },
+      "api_nativa": {
+        "unreal": "sg.EffectsQuality"
+      },
+      "opcoes": {
+        "0": "Baixo",
+        "1": "Médio",
+        "2": "Alto",
+        "3": "Épico",
+        "4": "Cinemático"
+      },
+      "padrao": "3"
+    },
+    {
+      "id": "q_sombreamento",
+      "rotulo": "Sombreamento",
+      "grupo": "qualidade",
+      "tipo": "escolha",
+      "tem": {
+        "bevy": false,
+        "godot": false,
+        "unity": false,
+        "unreal": true,
+        "babylon": false
+      },
+      "api_nativa": {
+        "unreal": "sg.ShadingQuality"
+      },
+      "opcoes": {
+        "0": "Baixo",
+        "1": "Médio",
+        "2": "Alto",
+        "3": "Épico",
+        "4": "Cinemático"
+      },
+      "padrao": "3"
     }
   ],
   "presets": {
@@ -897,7 +1365,28 @@
         "gi_surface_cache": false,
         "ssr_alta_qualidade": false,
         "lens_flare": false,
-        "film_grain": false
+        "film_grain": false,
+        "sombras_virtuais": false,
+        "ssgi": false,
+        "lumen_gi": false,
+        "lumen_reflexos": false,
+        "bloom_convolucao": false,
+        "exposicao_local": false,
+        "exposicao_auto": false,
+        "nitidez": "padrao",
+        "ganho": "padrao",
+        "gama": "padrao",
+        "temperatura": "padrao",
+        "limite_fps": "0",
+        "q_distancia": "padrao",
+        "q_aa": "padrao",
+        "q_sombras": "padrao",
+        "q_gi": "padrao",
+        "q_reflexos": "padrao",
+        "q_pos": "padrao",
+        "q_texturas": "padrao",
+        "q_efeitos": "padrao",
+        "q_sombreamento": "padrao"
       }
     },
     "media": {
@@ -946,7 +1435,31 @@
         "gi_surface_cache": false,
         "ssr_alta_qualidade": false,
         "lens_flare": false,
-        "film_grain": false
+        "film_grain": false,
+        "sombras_virtuais": false,
+        "ssgi": false,
+        "lumen_gi": false,
+        "lumen_reflexos": false,
+        "bloom_convolucao": false,
+        "exposicao_local": false,
+        "exposicao_auto": false,
+        "nitidez": "padrao",
+        "ganho": "padrao",
+        "gama": "padrao",
+        "temperatura": "padrao",
+        "limite_fps": "0",
+        "q_distancia": "padrao",
+        "q_aa": "padrao",
+        "q_sombras": "padrao",
+        "q_gi": "padrao",
+        "q_reflexos": "padrao",
+        "q_pos": "padrao",
+        "q_texturas": "padrao",
+        "q_efeitos": "padrao",
+        "q_sombreamento": "padrao"
+      },
+      "excecoes": {
+        "deband": "o Unreal não tem a chave: o tonemapper dele pontilha sempre (padrão da engine, decisão do mantenedor de 19/12/2026); as outras quatro ligam o deband"
       }
     },
     "alta": {
@@ -995,10 +1508,32 @@
         "gi_surface_cache": false,
         "ssr_alta_qualidade": false,
         "lens_flare": false,
-        "film_grain": false
+        "film_grain": false,
+        "sombras_virtuais": false,
+        "ssgi": false,
+        "lumen_gi": false,
+        "lumen_reflexos": false,
+        "bloom_convolucao": false,
+        "exposicao_local": false,
+        "exposicao_auto": false,
+        "nitidez": "padrao",
+        "ganho": "padrao",
+        "gama": "padrao",
+        "temperatura": "padrao",
+        "limite_fps": "0",
+        "q_distancia": "padrao",
+        "q_aa": "padrao",
+        "q_sombras": "padrao",
+        "q_gi": "padrao",
+        "q_reflexos": "padrao",
+        "q_pos": "padrao",
+        "q_texturas": "padrao",
+        "q_efeitos": "padrao",
+        "q_sombreamento": "padrao"
       },
       "excecoes": {
-        "luz_area": "o Unity URP não tem luz de área em tempo real: roda a Alta sem ela e a rodada grava luz_area em indisponiveis (decisão do mantenedor, 14/12/2026)"
+        "luz_area": "o Unity URP não tem luz de área em tempo real: roda a Alta sem ela e a rodada grava luz_area em indisponiveis (decisão do mantenedor, 14/12/2026)",
+        "deband": "o Unreal não tem a chave: o tonemapper dele pontilha sempre (padrão da engine, decisão do mantenedor de 19/12/2026); as outras quatro ligam o deband"
       }
     }
   },
@@ -1011,7 +1546,7 @@
       "gl_compatibility": "msaa"
     },
     "unity": "taa",
-    "unreal": "a_confirmar",
+    "unreal": "taa",
     "babylon": {
       "webgpu": "taa",
       "webgl2": "msaa"
@@ -1030,7 +1565,7 @@
     "LOD e otimizações próprias de cada engine valem em todos os presets; não se iguala nada além do que os presets fixam."
   ],
   "calibracao": {
-    "_leia": "Por engine e por tema. base: o valor nativo da engine que vale 1× em cada força ('cena' = as intensidades que a cena da engine define, multiplicadas). ajuste: valor próprio da engine para uma configuração de valor comum, só onde o mesmo valor dá aparência diferente (a TASK-SPIKE-023 compara pela imagem). null = ainda não calibrado; a engine usa o valor da cena.",
+    "_leia": "Por engine e por tema. base: o valor nativo da engine que vale 1× em cada força ('cena' = as intensidades que a cena da engine define, multiplicadas). ajuste: valor próprio da engine para uma configuração de valor comum, só onde o mesmo valor dá aparência diferente (a TASK-SPIKE-023 compara pela imagem). null = ainda não calibrado; a engine usa o valor da cena. Unreal: a base é múltiplo da intensidade que o cena.json dá a cada luz (os holofotes por papel: essenciais, show e banho), e 'cena' guarda os multiplicadores da cena sem força no painel (densidade da neblina, emissivo do telão, cor das áreas: a do LED ou branca).",
     "bevy": {
       "escuro": {
         "base": {
@@ -1115,6 +1650,46 @@
           "neon_forca": "cena"
         },
         "ajuste": {}
+      }
+    },
+    "unreal": {
+      "escuro": {
+        "base": {
+          "ibl_forca": 0.2,
+          "area_forca": 0.12,
+          "neon_forca": 1.0,
+          "holofotes_forca": {
+            "essenciais": 0.5,
+            "show": 1.0,
+            "banho": 0.3
+          }
+        },
+        "ajuste": {},
+        "cena": {
+          "neblina": 4.0,
+          "telao": 0.3,
+          "area_colorida": true
+        }
+      },
+      "claro": {
+        "base": {
+          "ibl_forca": 1.25,
+          "area_forca": 0.22,
+          "neon_forca": 0.5,
+          "holofotes_forca": {
+            "essenciais": 1.0,
+            "show": 0.6,
+            "banho": 0.6
+          }
+        },
+        "ajuste": {
+          "exposicao": -1.5
+        },
+        "cena": {
+          "neblina": 0.6,
+          "telao": 1.0,
+          "area_colorida": false
+        }
       }
     }
   },

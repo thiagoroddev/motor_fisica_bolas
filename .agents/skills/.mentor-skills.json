@@ -96,6 +96,10 @@
     "unity-6-7-urp-benchmark": {
       "fonte": "docs-mentor/skills/unity-6-7-urp-benchmark",
       "hash": "522d090c291c6610fbca333380b7820fd4770ced8df6e3242a74394acaf5bc89"
+    },
+    "unreal-5-9-benchmark": {
+      "fonte": "docs-mentor/skills/unreal-5-9-benchmark",
+      "hash": "04d3058ec2586fe7b934ebf733c8dc54965d7d941d21afa2861d63226a12eff8"
     }
   }
 }

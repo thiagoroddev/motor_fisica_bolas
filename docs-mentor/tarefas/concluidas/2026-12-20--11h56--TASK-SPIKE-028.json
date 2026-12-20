@@ -1,0 +1,261 @@
+{
+  "id": "TASK-SPIKE-028",
+  "revisao_incremental_requerida": false,
+  "tipo": "SPIKE",
+  "titulo": "E11 F4a · Unreal 5.9 Desktop: física em C++ pela ABI C, cena, BolaSDF instanciada, painel com presets e Personalizado, carga do produto e medida 70 s",
+  "fatia_de": "TASK-SPIKE-014",
+  "estado": "concluida",
+  "cerimonia": "Strict",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "G"
+  },
+  "depende_de": [
+    "TASK-SPIKE-025"
+  ],
+  "ordem_motivo": "Reusa a ABI de vários globos, o contrato v4 e o esquema de resultados entregues pela Unity desktop (025); não depende das fatias Android e web da Unity.",
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "18/12/26 14:43",
+  "iniciada_em": "18/12/26 15:22",
+  "commit_base": "eaeefc8653f9b3b476e47476730f72ba868250c8",
+  "concluida_em": "20/12/26 11:56",
+  "plano": {
+    "muda": [
+      "benchmark/engines/unreal/",
+      "benchmark/engines/unreal/.gitignore",
+      "benchmark/engines/unreal/preparar.mjs",
+      "benchmark/engines/unreal/ferramentas/importar.py",
+      "benchmark/engines/unreal/projeto/E11Unreal.uproject",
+      "benchmark/engines/unreal/projeto/Config/",
+      "benchmark/engines/unreal/projeto/Source/E11Unreal/",
+      "benchmark/engines/unreal/projeto/Source/E11Shaders/",
+      "benchmark/engines/unreal/projeto/Shaders/BolaSDF.ush",
+      "benchmark/resultados/unreal/desktop/",
+      "docs-mentor/skills/unreal-5-9-benchmark/",
+      "benchmark/contrato/painel.json",
+      "benchmark/CAPACIDADES_ENGINES.md",
+      "benchmark/PARIDADE_ENGINES.md",
+      "benchmark/resultados/indice.json",
+      "benchmark/atalhos/atalhos.mjs",
+      "benchmark/registro.test.mjs",
+      "README.md",
+      ".gitignore",
+      "benchmark/servidor/web/engines.json",
+      ".agents/skills/unreal-5-9-benchmark/",
+      ".claude/skills/unreal-5-9-benchmark/",
+      ".agents/skills/.mentor-skills.json",
+      ".claude/skills/.mentor-skills.json"
+    ],
+    "criterios_aceite": [
+      "node benchmark/engines/unreal/preparar.mjs --exportar gera e11-unreal (Linux, Shipping) sem erro a partir de um clone limpo",
+      "Digests de referência dos slots 1 a 7 conferem dentro do app, com 0 esperas",
+      "Paridade com a checklist da paridade-benchmark-engines, com capturas do executável final inspecionadas",
+      "Todo exclusivo com tem.unreal=true tem api_nativa.unreal e prova A/B; node --test benchmark/registro.test.mjs passa",
+      "node benchmark/calibracao/comparar.mjs escuro e claro rodado contra o Bevy e a diferença registrada na narrativa, sem meta de ±5%: o UE é a referência visual (decisão do mantenedor, 19/12/2026)",
+      "6 medições oficiais (1g/7g × Mínima/Média/Alta) válidas no esquema v1",
+      "node mentor.mjs task gates TASK-SPIKE-028 roda os gates declarados do produto"
+    ],
+    "impacto": "Adiciona o Unreal 5.9 como engine nativa completa no benchmark E11 (desktop Linux Vulkan SM6), com o projeto só em texto no git (.uasset gerados pelo importador) e base reutilizável para a TASK-SPIKE-029 (Android).",
+    "riscos": [
+      "14 GB de RAM para C++ e shaders do UE 5.9: limitar MaxParallelActions e ShaderCompileWorkers; onda 0 mede antes de tudo",
+      "DerivedDataCache e Saved podem passar de 20 GB no HD, fora do git",
+      "Shipping pode cortar o tempo de GPU: registrar null com o motivo",
+      "Arquivos compartilhados com a TASK-SPIKE-027 (painel.json, CAPACIDADES, PARIDADE, README, .gitignore da raiz, indice.json, atalhos.mjs, registro.test.mjs) só na onda final, depois de git merge main"
+    ],
+    "dependencias_novas": [
+      "Unreal Engine 5.9.0 (instalada pelo mantenedor fora do repositório); PythonScriptPlugin e Interchange glTF, embutidos na engine"
+    ],
+    "proporcionalidade": "Pediram a tarefa do UE desktop; a 014 foi fatiada e a 028 tem o tamanho da 025 (Unity desktop). Os artefatos novos são os que a Unity precisou, mais o importador Python, porque o Unreal não importa GLB em tempo de execução sozinho.",
+    "decisoes_aplicaveis": "ADR-007 (cargo em target/lab-nativo), ADR-008 (núcleo Rust e determinismo), ADR-009 (benchmark/engines/unreal/), ADR-011 (pose do globo só no desenho), contrato v4 (painel.json) e seção 14.1 do rascunho do E11 (justiça só na base).",
+    "reuso": "nucleo_nativo (ABI de vários globos), assets/sorteio/ canônicos, bola.json e glifos_sdf.png, cena.json, painel.json v4, registro.schema.json, servir.mjs, registro.mjs, calibracao/comparar.mjs, atalhos.mjs e microteste/cpp/microteste.cpp. Novos: preparar.mjs, projeto C++, BolaSDF.ush, importar.py e a skill unreal-5-9-benchmark (exigida pela paridade-benchmark-engines).",
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "Fatiamento da 014 e plano em ondas",
+          "origem": "docs-mentor/skills"
+        },
+        {
+          "nome": "paridade-benchmark-engines",
+          "motivo": "Invariantes de paridade v4 e otimização justa",
+          "origem": "docs-mentor/skills"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "paridade-benchmark-engines",
+          "motivo": "Paridade visual, câmeras, atalhos, calibração e medida",
+          "origem": "docs-mentor/skills"
+        },
+        {
+          "nome": "unity-6-7-urp-benchmark",
+          "motivo": "Molde de estrutura da skill de engine e armadilhas de build",
+          "origem": "docs-mentor/skills"
+        },
+        {
+          "nome": "physics-test-validator",
+          "motivo": "Digests de referência por slot",
+          "origem": "docs-mentor/skills"
+        }
+      ]
+    },
+    "avaliacao": "Planejamento M (alta). Execução H M / IA G, complexidade muito alta, dimensão dominante incerteza (primeiro UE no projeto, C++ e shaders com 14 GB, importação sem janela); perfil avançado, effort alto.",
+    "composicao": {
+      "o_que_esta_fatia_entrega": "Unreal 5.9 desktop Linux Vulkan completo no comparativo E11: física pela ABI C de vários globos, paridade visual, UI e atalhos com o Bevy, Personalizado com os exclusivos nativos auditados e 6 medições oficiais.",
+      "a_direcao_se_mantem": true,
+      "porque": "Repete a divisão da Unity (desktop primeiro) e deixa projeto, C++, shader e UI para a TASK-SPIKE-029 (Android)."
+    },
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar ao desktop primeiro. A decisão 11 do épico (Unreal sem web) foi tomada antes de se ver o preview Wasm/WebGPU do UE 5.9; fica como achado para o mantenedor.",
+      "o_que_preocupa": "14 GB de RAM para compilar C++ e shaders do UE 5.9.",
+      "o_que_existe_pronto_80_porcento": "nucleo_nativo, assets canônicos, bola.json, painel.json v4, esquema, servidor de medidas, registro.mjs e comparar.mjs."
+    },
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "UE 5.9 com Lumen, VSM, MegaLights, TSR e PostProcessVolume; Interchange glTF e PythonScriptPlugin para importação sem janela; UInstancedStaticMeshComponent com PerInstanceCustomData para as bolas"
+      ],
+      "motivo_descarte": "Chaos descartado pela ADR-008; .uasset versionado descartado por inchar o git e criar segunda fonte; glTFRuntime descartado por ser dependência de terceiros.",
+      "o_que_resta_construir": "Android (TASK-SPIKE-029)."
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "Núcleo Rust, assets 3D/HDR/OGG, contrato v4, servidor de medidas e calibração.",
+      "custo_estimado": "0 (UE 5.9 já instalado pelo mantenedor)",
+      "dependencias_ou_infra": "Unreal Engine 5.9.0 com toolchain clang 20.1.8 próprio.",
+      "tempo_substituido": "O contrato v4 e a ABI de vários globos evitam refazer física, esquema e calibração."
+    }
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check --workspace && cargo check -p nucleo_bolas --target wasm32-unknown-unknown",
+      "codigo_saida": 0,
+      "saida": "Compiling proc-macro2 v1.0.107\n   Compiling unicode-ident v1.0.27\n   Compiling quote v1.0.47\n... [439 linhas omitidas] ...\n   Compiling serde_derive v1.0.229\n    Checking nucleo_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas-wt/TASK-SPIKE-028/crates/nucleo_bolas)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 13.73s",
+      "executado_em": "20/12/26 11:29",
+      "commit_execucao": "97afec48bca481445174d8fa6d4c48be7411bb47",
+      "arvore_hash": "ef10dd1e7639b55e821643fe62b35dc798cb7cf2",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-028-tipos-1797776990482.log",
+      "chave_cache": "1ffa30f2cac351f538b4ea90b85b2acb62b319416f12a8e8e674dbcc22c2f0b5",
+      "digest_insumos": "ef10dd1e7639b55e821643fe62b35dc798cb7cf2",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy --workspace -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking nucleo_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas-wt/TASK-SPIKE-028/crates/nucleo_bolas)\n    Checking nucleo_nativo v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas-wt/TASK-SPIKE-028/benchmark/nucleo_nativo)\n    Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas-wt/TASK-SPIKE-028)\n    Checking determinismo v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas-wt/TASK-SPIKE-028/crates/determinismo)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 12.60s",
+      "executado_em": "20/12/26 11:30",
+      "commit_execucao": "97afec48bca481445174d8fa6d4c48be7411bb47",
+      "arvore_hash": "ef10dd1e7639b55e821643fe62b35dc798cb7cf2",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-028-lint-1797777015804.log",
+      "chave_cache": "ca7d08884346734e01bf67773231c475198295628c968b0fddf88da6b0f11129",
+      "digest_insumos": "ef10dd1e7639b55e821643fe62b35dc798cb7cf2",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test --workspace",
+      "codigo_saida": 0,
+      "saida": "running 117 tests\ntest ambiente::tests::fatores_cor_e_atrito_respeitam_limites_seguros ... ok\ntest ambiente::tests::gravidade_e_ar_umido_conferem_com_referencias_geodesicas ... ok\n... [323 linhas omitidas] ...\n     Running unittests src/lib.rs (target/debug/deps/nucleo_bolas-8de034932783a422)\n     Running unittests src/lib.rs (target/debug/deps/nucleo_nativo-9653563dc5af7d5a)\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-1eb611a2da93fa47)",
+      "executado_em": "20/12/26 11:40",
+      "commit_execucao": "97afec48bca481445174d8fa6d4c48be7411bb47",
+      "arvore_hash": "ef10dd1e7639b55e821643fe62b35dc798cb7cf2",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-028-testes-1797777639937.log",
+      "chave_cache": "6b0c9959b4840beb0fac884a0730af92b2c4501adfc8dd45034aecf35856787a",
+      "digest_insumos": "ef10dd1e7639b55e821643fe62b35dc798cb7cf2",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build --workspace",
+      "codigo_saida": 0,
+      "saida": "Compiling determinismo v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas-wt/TASK-SPIKE-028/crates/determinismo)\n   Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas-wt/TASK-SPIKE-028)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 1m 46s",
+      "executado_em": "20/12/26 11:42",
+      "commit_execucao": "97afec48bca481445174d8fa6d4c48be7411bb47",
+      "arvore_hash": "ef10dd1e7639b55e821643fe62b35dc798cb7cf2",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-028-build-1797777750373.log",
+      "chave_cache": "f291866ad8b33185c8565c40d0a0ba5a423bf55862cec3312674aaeedd0e9ee6",
+      "digest_insumos": "ef10dd1e7639b55e821643fe62b35dc798cb7cf2",
+      "vermelho_dispensado": null
+    },
+    "determinismo": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "node ferramentas/determinismo/comparar_alvos.mjs",
+      "codigo_saida": 0,
+      "saida": "determinismo: digests no nativo...\ndeterminismo: compilando para wasm32-unknown-unknown...\ndeterminismo: 10 sorteios no wasm32, 6 por vez (cerca de 30 s cada)...\n... [11 linhas omitidas] ...\n9     Manaus      10       89991b8b6dcff6c6  89991b8b6dcff6c6  89991b8b6dcff6c6  ok\n\ndeterminismo: 10 casos iguais na referência, no nativo e no wasm32 [106 s]",
+      "executado_em": "20/12/26 11:44",
+      "commit_execucao": "97afec48bca481445174d8fa6d4c48be7411bb47",
+      "arvore_hash": "ef10dd1e7639b55e821643fe62b35dc798cb7cf2",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-SPIKE-028-determinismo-1797777857999.log",
+      "chave_cache": "c003ade3e276da3d3735e7941f74b0089e11dbc6e4ad71ca38c37e0705eda8a1",
+      "digest_insumos": "ef10dd1e7639b55e821643fe62b35dc798cb7cf2",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "O mantenedor abriu o executável Shipping (exportado/Linux/E11Unreal.sh), conferiu a imagem nos dois temas e a calibração de luz a olho (19/12) e gravou as 6 medidas oficiais pelo botão Medir (Mínima, Média e Alta com 1 e 7 globos, 20/12): todas válidas no esquema v1, digests ok, 0 esperas, nenhum quadro acima de 33 ms.",
+      "executado_em": "20/12/26 11:56",
+      "commit_execucao": "97afec48bca481445174d8fa6d4c48be7411bb47",
+      "arvore_hash": "ef10dd1e7639b55e821643fe62b35dc798cb7cf2",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "20/12/26 11:56",
+  "validacao_motivo": "O mantenedor abriu o executável Shipping (exportado/Linux/E11Unreal.sh), conferiu a imagem nos dois temas e a calibração de luz a olho (19/12) e gravou as 6 medidas oficiais pelo botão Medir (Mínima, Média e Alta com 1 e 7 globos, 20/12): todas válidas no esquema v1, digests ok, 0 esperas, nenhum quadro acima de 33 ms.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-20--11h56--TASK-SPIKE-028--estudo-humano.md",
+  "plano_ref": {
+    "arquivo": "docs-mentor/rascunhos/planejamentos/2026-12-13--teste-de-engines-nativas.md",
+    "sha256": "8d3fdd990c35b44958a24e886d90464200999e1e0ebe72ead1757670c34b2fec",
+    "secao": "14",
+    "manifesto": {
+      "docs-mentor/rascunhos/planejamentos/2026-12-13--teste-de-engines-nativas.md": "8d3fdd990c35b44958a24e886d90464200999e1e0ebe72ead1757670c34b2fec"
+    }
+  },
+  "plano_do_epico": null,
+  "produto_tocado_motivo": "Onda final aprovada no plano: os arquivos compartilhados do benchmark (painel.json, registro.test.mjs, CAPACIDADES, PARIDADE, README, engines.json, índice) e as cópias da skill pelo mentor gerar entram nesta tarefa, como nas fatias Unity 025 a 027. [arquivos: .agents/skills/.mentor-skills.json, .agents/skills/unreal-5-9-benchmark/SKILL.md, .claude/skills/.mentor-skills.json, .claude/skills/unreal-5-9-benchmark/SKILL.md, README.md, benchmark/CAPACIDADES_ENGINES.md, benchmark/PARIDADE_ENGINES.md, benchmark/contrato/painel.json, benchmark/engines/unreal/.gitignore, benchmark/engines/unreal/ferramentas/importar.py, benchmark/engines/unreal/preparar.mjs, benchmark/engines/unreal/projeto/Build/Linux/PipelineCaches/PSO_E11Unreal_SF_VULKAN_SM6.spc, benchmark/engines/unreal/projeto/Config/DefaultEngine.ini, benchmark/engines/unreal/projeto/Config/DefaultGame.ini, benchmark/engines/unreal/projeto/E11Unreal.uproject, benchmark/engines/unreal/projeto/Shaders/BolaSDF.ush, benchmark/engines/unreal/projeto/Source/E11Shaders/E11Shaders.Build.cs, benchmark/engines/unreal/projeto/Source/E11Shaders/E11Shaders.cpp, benchmark/engines/unreal/projeto/Source/E11Unreal.Target.cs, benchmark/engines/unreal/projeto/Source/E11Unreal/E11Unreal.Build.cs, benchmark/engines/unreal/projeto/Source/E11Unreal/E11Unreal.cpp, benchmark/engines/unreal/projeto/Source/E11Unreal/Private/ConferirNucleoCommandlet.cpp, benchmark/engines/unreal/projeto/Source/E11Unreal/Private/ConferirNucleoCommandlet.h, benchmark/engines/unreal/projeto/Source/E11Unreal/Private/E11Cena.cpp, benchmark/engines/unreal/projeto/Source/E11Unreal/Private/E11GameMode.cpp, benchmark/engines/unreal/projeto/Source/E11Unreal/Private/E11Interface.cpp, benchmark/engines/unreal/projeto/Source/E11Unreal/Private/E11Medida.cpp, benchmark/engines/unreal/projeto/Source/E11Unreal/Private/E11Painel.cpp, benchmark/engines/unreal/projeto/Source/E11Unreal/Private/E11Principal.cpp, benchmark/engines/unreal/projeto/Source/E11Unreal/Public/E11Cena.h, benchmark/engines/unreal/projeto/Source/E11Unreal/Public/E11GameMode.h, benchmark/engines/unreal/projeto/Source/E11Unreal/Public/E11Interface.h, benchmark/engines/unreal/projeto/Source/E11Unreal/Public/E11Medida.h, benchmark/engines/unreal/projeto/Source/E11Unreal/Public/E11Painel.h, benchmark/engines/unreal/projeto/Source/E11Unreal/Public/E11Principal.h, benchmark/engines/unreal/projeto/Source/E11Unreal/Public/FisicaNativa.h, benchmark/engines/unreal/projeto/Source/E11UnrealEditor.Target.cs, benchmark/registro.test.mjs, benchmark/resultados/indice.json, benchmark/resultados/unreal/desktop/2026-12-19T10-49-35Z--alta.json, benchmark/resultados/unreal/desktop/2026-12-19T10-51-38Z--alta.json, benchmark/resultados/unreal/desktop/2026-12-20T05-22-41Z--alta-personalizado.json, benchmark/resultados/unreal/desktop/2026-12-20T05-24-24Z--alta-personalizado-g7.json, benchmark/resultados/unreal/desktop/2026-12-20T11-50-48Z--alta-personalizado.json, benchmark/resultados/unreal/desktop/2026-12-20T11-52-31Z--alta-personalizado-g7.json, benchmark/resultados/unreal/desktop/2026-12-20T12-51-47Z--alta-personalizado.json, benchmark/resultados/unreal/desktop/2026-12-20T13-01-26Z--alta-personalizado-g7.json, benchmark/resultados/unreal/desktop/2026-12-20T13-02-55Z--media-g7.json, benchmark/resultados/unreal/desktop/2026-12-20T13-04-16Z--minima-g7.json, benchmark/resultados/unreal/desktop/2026-12-20T13-09-13Z--minima.json, benchmark/resultados/unreal/desktop/2026-12-20T13-10-50Z--media.json, benchmark/resultados/unreal/desktop/2026-12-20T13-12-06Z--alta.json, benchmark/resultados/unreal/desktop/2026-12-20T13-52-47Z--alta-g7.json, benchmark/servidor/web/engines.json]"
+}

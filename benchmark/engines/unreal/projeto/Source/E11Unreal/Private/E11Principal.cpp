@@ -183,11 +183,9 @@ void AE11Principal::BeginPlay()
 
 	// Painel [G]: as chaves que esta engine já liga, na ordem do contrato. -tema=claro|escuro e -feixes para as
 	// capturas (não gravam); -painel abre o painel na largada.
-	// Tudo o que o Unreal tem de vídeo entra no painel (decisão de 19/12/2026); o que não é comum aos presets
-	// entra desligado. Fora: deband (fica no padrão da engine) e o que não tem
-	// equivalente no 5.9 (sdfgi, ssil, gi_surface_cache, nitidez_cas e brilho do contrato, que aqui têm chave
-	// própria: Nitidez e Ganho). Opções conferidas: tonemapping só Filmic e ACES (Scene.h, ETonemappingMethod); MSAA
-	// só no renderizador forward, e o projeto é diferido; SMAA não existe.
+	// Tudo o que o Unreal tem de vídeo entra no painel (decisão de 19/12/2026), com as chaves só dele no grupo
+	// Exclusivo e na Qualidade (escalabilidade), todas no contrato. Fora: deband (fica no padrão da engine) e o
+	// que não tem equivalente na 5.9 (tem.unreal = false). As opções que o Unreal não tem saem por opcoes_tem.
 	Config.Carregar(PainelJson, {
 		TEXT("estudio"), TEXT("vsync"), TEXT("tema"), TEXT("tvs_mesa"), TEXT("camera_mesa"), TEXT("luz_area"), TEXT("area_forca"), TEXT("holofotes_forca"),
 		TEXT("feixes_volumetricos"), TEXT("sombras"), TEXT("filtro_sombras"), TEXT("sombras_contato"), TEXT("neon"),
@@ -195,59 +193,11 @@ void AE11Principal::BeginPlay()
 		TEXT("rugosidade_piso"), TEXT("ssr"), TEXT("ssao"), TEXT("aa"), TEXT("tonemapping"), TEXT("bloom"),
 		TEXT("bloom_forca"), TEXT("dof"), TEXT("motion_blur"), TEXT("vinheta"), TEXT("aberracao"), TEXT("exposicao"),
 		TEXT("saturacao"), TEXT("contraste"), TEXT("escala"), TEXT("escalonador"), TEXT("ssr_alta_qualidade"),
-		TEXT("lens_flare"), TEXT("film_grain") },
-		{ { TEXT("aa"), { TEXT("off"), TEXT("fxaa"), TEXT("taa") } },
-		  { TEXT("tonemapping"), { TEXT("aces"), TEXT("filmic") } } });
-	// Filtro das sombras no Unreal: raios do SMRT nas sombras virtuais e r.ShadowQuality nos mapas de sombra.
-	Config.DefinirOpcoes(TEXT("filtro_sombras"), {
-		{ TEXT("suave"), TEXT("Suave") }, { TEXT("medio"), TEXT("Médio") }, { TEXT("duro"), TEXT("Duro") } });
-	{
-		auto Liga = [this](const TCHAR* Id, const TCHAR* Rotulo, const TCHAR* Grupo)
-		{
-			FE11Item I; I.Id = Id; I.Rotulo = Rotulo; I.Grupo = Grupo; I.Tipo = TEXT("liga");
-			Config.AdicionarExclusiva(I, TEXT("0"));
-		};
-		auto Valor = [this](const TCHAR* Id, const TCHAR* Rotulo, double Min, double Max, double Passo, double Padrao)
-		{
-			FE11Item I; I.Id = Id; I.Rotulo = Rotulo; I.Grupo = TEXT("exclusivo"); I.Tipo = TEXT("valor");
-			I.Min = Min; I.Max = Max; I.Passo = Passo;
-			Config.AdicionarExclusiva(I, FString::SanitizeFloat(Padrao));
-		};
-		auto Escolha = [this](const TCHAR* Id, const TCHAR* Rotulo, const TCHAR* Grupo,
-			const TArray<TPair<FString, FString>>& Opcoes, const TCHAR* Padrao)
-		{
-			FE11Item I; I.Id = Id; I.Rotulo = Rotulo; I.Grupo = Grupo; I.Tipo = TEXT("escolha"); I.Opcoes = Opcoes;
-			Config.AdicionarExclusiva(I, Padrao);
-		};
-		Liga(TEXT("sombras_virtuais"), TEXT("Sombras Virtuais"), TEXT("exclusivo"));
-		Liga(TEXT("ssgi"), TEXT("GI em Tela (SSGI)"), TEXT("exclusivo"));
-		// Lumen por software (campos de distância das malhas; r.GenerateMeshDistanceFields no DefaultEngine.ini).
-		// Com Lumen GI ligado ele vence o SSGI; Lumen Reflexos vence o SSR.
-		Liga(TEXT("lumen_gi"), TEXT("Lumen GI"), TEXT("exclusivo"));
-		Liga(TEXT("lumen_reflexos"), TEXT("Lumen Reflexos (c/ GI)"), TEXT("exclusivo"));
-		Liga(TEXT("bloom_convolucao"), TEXT("Bloom Convolução"), TEXT("exclusivo"));
-		Liga(TEXT("exposicao_local"), TEXT("Exposição Local"), TEXT("exclusivo"));
-		Liga(TEXT("exposicao_auto"), TEXT("Exposição Auto"), TEXT("exclusivo"));
-		Valor(TEXT("nitidez"), TEXT("Nitidez"), 0.0, 2.0, 0.1, 0.0);
-		Valor(TEXT("ganho"), TEXT("Ganho de Cor"), 0.5, 1.5, 0.02, 1.0);
-		Valor(TEXT("gama"), TEXT("Gama"), 0.5, 1.5, 0.02, 1.0);
-		Valor(TEXT("temperatura"), TEXT("Temperatura (K)"), 3000.0, 10000.0, 100.0, 6500.0);
-		Escolha(TEXT("limite_fps"), TEXT("Limite FPS"), TEXT("exclusivo"),
-			{ { TEXT("0"), TEXT("Sem") }, { TEXT("30"), TEXT("30") }, { TEXT("60"), TEXT("60") }, { TEXT("120"), TEXT("120") } }, TEXT("0"));
-		// Grupos de escalabilidade do Unreal (o menu de vídeo dele). Épico é o que o projeto usa hoje.
-		Config.AdicionarGrupo(TEXT("qualidade"), TEXT("QUALIDADE (ESCALABILIDADE)"));
-		const TArray<TPair<FString, FString>> Niveis = { { TEXT("0"), TEXT("Baixo") }, { TEXT("1"), TEXT("Médio") },
-			{ TEXT("2"), TEXT("Alto") }, { TEXT("3"), TEXT("Épico") }, { TEXT("4"), TEXT("Cinemático") } };
-		Escolha(TEXT("q_distancia"), TEXT("Distância de Visão"), TEXT("qualidade"), Niveis, TEXT("3"));
-		Escolha(TEXT("q_aa"), TEXT("Anti-aliasing"), TEXT("qualidade"), Niveis, TEXT("3"));
-		Escolha(TEXT("q_sombras"), TEXT("Sombras"), TEXT("qualidade"), Niveis, TEXT("3"));
-		Escolha(TEXT("q_gi"), TEXT("Iluminação Global"), TEXT("qualidade"), Niveis, TEXT("3"));
-		Escolha(TEXT("q_reflexos"), TEXT("Reflexos"), TEXT("qualidade"), Niveis, TEXT("3"));
-		Escolha(TEXT("q_pos"), TEXT("Pós-processamento"), TEXT("qualidade"), Niveis, TEXT("3"));
-		Escolha(TEXT("q_texturas"), TEXT("Texturas"), TEXT("qualidade"), Niveis, TEXT("3"));
-		Escolha(TEXT("q_efeitos"), TEXT("Efeitos"), TEXT("qualidade"), Niveis, TEXT("3"));
-		Escolha(TEXT("q_sombreamento"), TEXT("Sombreamento"), TEXT("qualidade"), Niveis, TEXT("3"));
-	}
+		TEXT("lens_flare"), TEXT("film_grain"),
+		TEXT("sombras_virtuais"), TEXT("ssgi"), TEXT("lumen_gi"), TEXT("lumen_reflexos"), TEXT("bloom_convolucao"),
+		TEXT("exposicao_local"), TEXT("exposicao_auto"), TEXT("nitidez"), TEXT("ganho"), TEXT("gama"), TEXT("temperatura"),
+		TEXT("limite_fps"), TEXT("q_distancia"), TEXT("q_aa"), TEXT("q_sombras"), TEXT("q_gi"), TEXT("q_reflexos"),
+		TEXT("q_pos"), TEXT("q_texturas"), TEXT("q_efeitos"), TEXT("q_sombreamento") });
 	// Rugosidade do piso: o padrão é a do piso escuro do Bevy (tema.materiais.piso) nos dois temas.
 	for (const auto& Par : MateriaisFisicos)
 	{
@@ -1022,23 +972,44 @@ void AE11Principal::MostrarPainel(bool bMostrar)
 namespace
 {
 	/**
-	 * Base do Unreal por tema, em múltiplos da cena (cena.json). O print aprovado em 19/12/2026 (tudo em 1×) é o
-	 * meio-termo: o claro põe mais luz de preenchimento, o escuro tira preenchimento e deixa os feixes de show
-	 * aparecerem. Ponto de partida para o mantenedor calibrar no painel; vai para painel.json -> calibracao.unreal
-	 * na onda final. Material não muda com o tema (decisão de 19/12/2026): só luz.
+	 * Base do Unreal por tema, em múltiplos da cena (cena.json), do contrato (calibracao.unreal.<tema>): base das
+	 * forças (os holofotes por papel) e os multiplicadores da cena sem força no painel. O print aprovado em
+	 * 19/12/2026 (tudo em 1×) é o meio-termo: o claro põe mais luz de preenchimento, o escuro tira preenchimento
+	 * e deixa os feixes de show aparecerem. Material não muda com o tema (decisão de 19/12/2026): só luz.
 	 */
 	struct FBaseTema
 	{
-		double Ibl, Essencial, Area, Show, Banho, Neon, Neblina, Telao;
+		double Ibl = 1.0, Essencial = 1.0, Area = 1.0, Show = 1.0, Banho = 1.0, Neon = 1.0, Neblina = 1.0, Telao = 1.0;
 		/** Cor das áreas de preenchimento (softbox direito e telão): no claro, branca; no escuro, a do LED. */
-		bool bAreaColorida;
+		bool bAreaColorida = false;
 	};
 
-	FBaseTema BaseTema(const FString& Tema)
+	FBaseTema BaseTema(const FE11Config& Config)
 	{
-		return Tema == TEXT("claro")
-			? FBaseTema{ 1.25, 1.0, 0.22, 0.6, 0.6, 0.5, 0.6, 1.0, false }
-			: FBaseTema{ 0.2, 0.5, 0.12, 1.0, 0.3, 1.0, 4.0, 0.3, true };
+		FBaseTema B;
+		const TSharedPtr<FJsonObject> Cal = Config.Calibracao(Config.Tema());
+		const TSharedPtr<FJsonObject>* Base = nullptr;
+		const TSharedPtr<FJsonObject>* Holofotes = nullptr;
+		const TSharedPtr<FJsonObject>* Cena = nullptr;
+		if (Cal.IsValid() && Cal->TryGetObjectField(TEXT("base"), Base))
+		{
+			(*Base)->TryGetNumberField(TEXT("ibl_forca"), B.Ibl);
+			(*Base)->TryGetNumberField(TEXT("area_forca"), B.Area);
+			(*Base)->TryGetNumberField(TEXT("neon_forca"), B.Neon);
+			if ((*Base)->TryGetObjectField(TEXT("holofotes_forca"), Holofotes))
+			{
+				(*Holofotes)->TryGetNumberField(TEXT("essenciais"), B.Essencial);
+				(*Holofotes)->TryGetNumberField(TEXT("show"), B.Show);
+				(*Holofotes)->TryGetNumberField(TEXT("banho"), B.Banho);
+			}
+		}
+		if (Cal.IsValid() && Cal->TryGetObjectField(TEXT("cena"), Cena))
+		{
+			(*Cena)->TryGetNumberField(TEXT("neblina"), B.Neblina);
+			(*Cena)->TryGetNumberField(TEXT("telao"), B.Telao);
+			(*Cena)->TryGetBoolField(TEXT("area_colorida"), B.bAreaColorida);
+		}
+		return B;
 	}
 
 	/** Cores dos LEDs em linear, as do Bevy (graficos_ui.rs, CorLed::linear_rgb). */
@@ -1057,7 +1028,7 @@ namespace
 void AE11Principal::AplicarConfig()
 {
 	if (bMedindo) bMudouNaRodada = true;
-	const FBaseTema B = BaseTema(Config.Tema());
+	const FBaseTema B = BaseTema(Config);
 	const bool bFeixes = Config.Liga(TEXT("feixes_volumetricos"));
 	const bool bArea = Config.Liga(TEXT("luz_area"));
 	const bool bNeon = Config.Liga(TEXT("neon"));
@@ -1512,8 +1483,9 @@ TSharedRef<FJsonObject> AE11Principal::ConfiguracaoMedida(TSharedRef<FJsonObject
 			const TSharedPtr<FJsonObject>* Tem = nullptr;
 			if (Item->TryGetObjectField(TEXT("tem"), Tem)) (*Tem)->TryGetBoolField(TEXT("unreal"), bTem);
 			const FString* Motivo = Motivos.Find(Id);
-			Indisponiveis->SetStringField(Id, !bTem ? TEXT("o contrato marca que o Unreal não tem (tem.unreal)")
-				: Motivo ? *Motivo : TEXT("sem equivalente no Unreal 5.9"));
+			// O motivo escrito vence o genérico: o deband e a nitidez_cas têm tem.unreal = false e um porquê.
+			Indisponiveis->SetStringField(Id, Motivo ? *Motivo : !bTem ? TEXT("o contrato marca que o Unreal não tem (tem.unreal)")
+				: TEXT("sem equivalente no Unreal 5.9"));
 		}
 	}
 	C->SetObjectField(TEXT("indisponiveis"), Indisponiveis);

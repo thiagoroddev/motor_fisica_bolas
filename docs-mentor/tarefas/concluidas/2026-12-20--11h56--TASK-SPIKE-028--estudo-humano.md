@@ -897,7 +897,7 @@ skill nova `docs-mentor/skills/unreal-5-9-benchmark/SKILL.md`. É arquivo só de
 **Por que nada mudou em arquivo compartilhado:** pela divisão combinada com a 027 (seção 7), o
 `CAPACIDADES_ENGINES.md` §2.5 e o `painel.json` recebem a tabela acima só na onda final.
 
-### Onda 2 · Núcleo (19/12/2026) — em andamento
+### Onda 2 · Núcleo (19/12/2026) — passou
 
 **Base pronta:**
 
@@ -1130,7 +1130,7 @@ personalizado e sem mudança durante a rodada: 167,8 FPS (1% baixo 129,8, pior 2
 Por câmera, de 164 (geral 3/4 e móvel) a 179 (catraca). Ainda não se compara com o Bevy Alta (60,5 FPS): lá a
 janela era 1853 × 1013 e a carga tinha TVs, CAM 2 e placar, que aqui entram na onda 3.
 
-### Onda 3 · Carga e Personalizado (19/12/2026) — em andamento
+### Onda 3 · Carga e Personalizado (19/12/2026) — passou
 
 Commit da onda 2: `398166e`, no ramo da tarefa (o `indice.json` ficou de fora: é compartilhado, onda final).
 
@@ -1264,6 +1264,77 @@ no `painel.json`: `calibracao.unreal` (bases por tema, ajuste de exposição, de
 `tonemapping.opcoes_tem` (agx, reinhard e filmic do Unreal), `aa_melhor.unreal = taa`, as opções do Unreal no
 `filtro_sombras` e as chaves só do Unreal (grupo Exclusivo e Qualidade).
 
+### Onda 4 · Medidas oficiais (20/12/2026) — passou
+
+Feitas pelo mantenedor no executável Shipping (`exportado/Linux/E11Unreal.sh`), com o botão Medir, em
+1920 × 1080, sem VSync, só com os presets. Todas válidas no esquema v1, com os digests dos slots conferindo e
+0 esperas da física.
+
+| Preset | 1 globo: FPS · 1% baixo · pior quadro | 7 globos: FPS · 1% baixo · pior quadro |
+|---|---|---|
+| Mínima | 513,7 · 393,6 · 10,3 ms | 353,0 · 155,0 · 13,7 ms |
+| Média | 163,4 · 153,4 · 7,7 ms | 165,6 · 122,3 · 13,4 ms |
+| Alta | 129,1 · 105,5 · 10,7 ms | 108,9 · 54,8 · 32,3 ms |
+
+- **Registros oficiais:** `2026-12-20T13-09-13Z--minima`, `13-10-50Z--media`, `13-12-06Z--alta`,
+  `13-04-16Z--minima-g7`, `13-02-55Z--media-g7` e `13-52-47Z--alta-g7`, em `benchmark/resultados/unreal/desktop/`.
+- **Nenhum engasgo (quadro > 33 ms)** nas seis. A Alta usou TAA (o `aa_melhor.unreal`).
+- **Média com 1 e 7 globos quase iguais (163 e 166 FPS):** hipótese, não medida: a placa de vídeo é o limite
+  nessa resolução, e não a carga dos globos. Não é o VSync, porque a Mínima passa de 500 FPS na mesma sessão. Um
+  teto de 165 Hz do monitor não foi descartado.
+- **Registros que não são oficiais, mantidos como histórico** (decisão do mantenedor, 20/12/2026): seis do
+  Personalizado (o painel salvo de uma rodada anterior deixava o AA em FXAA na Alta; o índice os marca) e
+  dois de 19/12 (Alta com 1 globo, pela regra antiga da série de quadros, que contava a espera da largada).
+- **Armadilha de uso:** o painel fica salvo em `~/.config/Epic/E11Unreal/Saved/E11Painel.json` entre as
+  aberturas. Quem abre o executável depois de mexer no painel cai no Personalizado; é preciso apertar 1, 2 ou 3
+  antes de medir. O cartão do benchmark mostra "PERSONALIZ." quando é o caso.
+
+### Onda final · Arquivos compartilhados (20/12/2026) — passou
+
+O `main` não andou desde o merge da manhã (a TASK-BG-022 ainda não entrou); não houve novo merge.
+
+- **`benchmark/contrato/painel.json`:**
+  - `aa`: `opcoes_tem.msaa.unreal = false` (só no forward); `aa_melhor.unreal = "taa"`.
+  - `tonemapping.opcoes_tem`: `nenhum`, `agx` e `reinhard` sem o Unreal; `filmic` com ele.
+  - `nitidez_cas.tem.unreal = false`; `deband.tem.unreal = false`, com a nota corrigida e a exceção nomeada na
+    Média e na Alta (decisão 1 da onda 1).
+  - `filtro_sombras.opcoes_por_engine.unreal`: Suave, Médio e Duro.
+  - `ssr_alta_qualidade`, `lens_flare` e `film_grain` com `tem.unreal = true` e `api_nativa.unreal`.
+  - 21 chaves só do Unreal: 12 no grupo Exclusivo e as 9 da escalabilidade no grupo novo `qualidade`
+    (Épico nos presets, como `padrao`).
+  - `calibracao.unreal` por tema: `base` (IBL, área, neon e os holofotes por papel), `ajuste` (exposição −1,5 EV
+    no claro) e `cena` (neblina, emissivo do telão e cor das áreas), os valores aprovados a olho em 19/12.
+- **`benchmark/registro.test.mjs`:** uma escolha que nem todas as engines têm e que declara `padrao` vai como
+  `padrao` no preset, igual às de valor; sem isso, a escalabilidade teria de entrar na primeira opção (Baixo)
+  ou com a ordem das opções trocada. Os 12 testes passam.
+- **O Unreal passou a ler tudo isso do contrato** (`E11Painel.cpp`, `E11Principal.cpp`): saíram as definições
+  locais das chaves exclusivas, as opções fixas do AA e do tonemapping, o `DefinirOpcoes` do filtro, o "melhor"
+  fixo no TAA, o ajuste de exposição e a base por tema, que os comentários do código já mandavam para o contrato
+  na onda final. O motivo escrito de cada indisponível (deband, nitidez_cas, brilho) vence o genérico do
+  `tem.unreal`.
+  - **Equivalência conferida no executável novo:** Alta com 1 globo, `efeitos_pedidos` e `efeitos_efetivos`
+    iguais aos do registro oficial `13-12-06Z--alta`, digests ok e 0 esperas. Capturas iguais às de antes da
+    mudança: escuro com a interface em t = 25 s (luminância 0,0949 → 0,0948), escuro e claro sem largar
+    (0,0947 e 0,2726, iguais), nenhuma região acima de 0,6%. As 6 medidas oficiais valem para o código novo.
+  - O FPS dessa conferência (84,6) não conta: uma build da Unity de outra sessão ocupava a CPU (il2cpp e os
+    compiladores de shader).
+- **`benchmark/CAPACIDADES_ENGINES.md`:** a coluna do Unreal na tabela dos exclusivos e a seção 2.5 preenchida
+  (fonte, diferenças nos presets, opções, exclusivos, escalabilidade, ausentes).
+- **`benchmark/PARIDADE_ENGINES.md`:** série de quadros a partir da largada (§1), cache de pipelines antes da
+  largada (§7), e o Unreal como referência visual na calibração por imagem (§6 e §8).
+- **`README.md`:** linha do Unreal na tabela das engines e o passo 3b do roteiro de medida.
+- **`benchmark/servidor/web/engines.json`:** o caminho do Unreal estava em `exportado/linux/e11-unreal.sh` (o
+  plano da 014); o Unreal exporta em `exportado/Linux/E11Unreal.sh`, o leiaute dele. Nome "Unreal 5.9", fatia
+  TASK-SPIKE-028. O `atalhos.mjs` não precisou mudar: o `FParse::Value` do Unreal acha `preset=` também em
+  `--preset=`.
+- **`.gitignore` da raiz: não mudou.** O `benchmark/engines/unreal/.gitignore` fica onde está: as regras de
+  negação que versionam só o cache de PSO (`projeto/Build/Linux/PipelineCaches/`) são mais claras ao lado do
+  projeto, e o git lê `.gitignore` aninhado.
+- **`node mentor.mjs gerar`:** cópias da skill do Unreal em `.agents/` e `.claude/` e a `reserva.md`.
+- **`benchmark/resultados/indice.json`:** as 12 rodadas do dia (6 oficiais, 6 do Personalizado).
+- **Critério 1 e o nome do executável:** o plano dizia `e11-unreal`; o executável é `E11Unreal.sh` com
+  `E11Unreal/Binaries/Linux/E11Unreal-Linux-Shipping`, o nome do projeto que o `BuildCookRun` usa.
+
 **Avisos (§6 do núcleo):**
 
 - **Requisito contradito:** o critério 1 diz "a partir de um clone limpo", mas a cena do E2 vem de
@@ -1271,3 +1342,49 @@ no `painel.json`: `calibracao.unreal` (bases por tema, ajuste de exposição, de
 - **Segredo em configuração (resolvido em 19/12/2026):** ao abrir o editor, o Unreal gravou em `DefaultEngine.ini` a
   seção do Android File Server com um `SecurityToken` aleatório. Por decisão do mantenedor ("se não tem motivo pro
   token ser versionado, não será"), o plugin `AndroidFileServer` foi desligado no `.uproject` e a seção removida.
+
+## Desfecho e Validação Real
+
+**Comportamento real observado.** O executável Shipping do Unreal 5.9 (Linux, Vulkan SM6, `exportado/Linux/E11Unreal.sh`,
+~712 MiB) roda a sala de 1 a 7 globos com a física do núcleo nativo por FFI, o painel do contrato v4 inteiro
+(comuns, exclusivos e escalabilidade) e a medida pelo botão Medir. O mantenedor fez as 6 medidas oficiais
+(tabela da onda 4): todas válidas, digests ok, 0 esperas, nenhum quadro acima de 33 ms. A luz do Unreal é a
+aprovada a olho pelo mantenedor em 19/12; contra o Bevy ela fica 25 a 30% mais escura (registro, critério 5).
+
+**Decisões tomadas** (todas do mantenedor, na data indicada): `aa_melhor.unreal = taa` e o TSR no escalonador
+(19/12); deband no padrão da engine, sem chave (19/12); manter o Lumen, com os campos de distância sempre ligados
+(19/12); cache de PSO empacotado para a medida (19/12); critério 5 virou registro, sem ±5% (19/12); os registros
+do Personalizado e os dois da regra antiga ficam como histórico (20/12); os artefatos do Unreal mudam para a pasta
+principal antes do fechamento, para não serem apagados com o worktree (20/12).
+
+**O que não foi feito e por quê.**
+- Android (F4b) e a prévia Wasm/WebGPU da 5.9 (achado da seção 6 da skill): fora do escopo desta fatia.
+- "A partir de um clone limpo" (critério 1): a cena do E2 vem de `.mentor-saidas/`, fora do git, como na Unity e
+  na Godot; o primeiro preparo também precisa do editor para importar os modelos. Fica registrado nos avisos.
+- O nome `e11-unreal` do plano: o executável segue o leiaute do `BuildCookRun` (`E11Unreal.sh`).
+- A hipótese de a Média estar no limite da placa de vídeo (1 e 7 globos quase iguais) não foi medida.
+
+**Armadilhas e aprendizados** (o detalhe técnico está nos itens 35 a 46 da skill `unreal-5-9-benchmark`):
+- **Cache de PSO no Vulkan:** com o `r.PSOPrecaching` padrão, o cache em arquivo vem desligado; sem a cvar
+  `r.Vulkan.EnablePSOFileCacheWhenPrecachingActive=1` e o `.spc` empacotado, a 1ª medida depois da instalação
+  pagava compilação de shader em engasgos.
+- **Série de quadros:** começar a contar no clique de Medir pôs na série a espera do primeiro bloco da física;
+  ela começa na largada e descarta o quadro da largada, como a Godot. Medidas da regra antiga não se comparam.
+- **Diagnósticos errados corrigidos no caminho:** o engasgo de 7 globos não era PSO de câmera, era o quadro do
+  reinício; a diferença das bolas antes da largada era a captura do Unreal largando sozinha (daí o `-parado`).
+- **Painel salvo entre aberturas:** seis das medidas do mantenedor saíram como Personalizado porque o painel de
+  uma rodada anterior ficou salvo. O cartão mostra "PERSONALIZ."; apertar 1, 2 ou 3 antes do Espaço.
+- **Ambiente:** o Shipping não escreve log no terminal; o `pkill -f` com o nome do executável matou o próprio
+  shell; a pasta de rascunho foi limpa de um dia para o outro; uma build da Unity de outra sessão derrubou o FPS
+  de uma conferência (por isso a equivalência foi conferida pelos efeitos e pelas imagens, não pelo FPS).
+- **Contrato como fonte única:** depois das medidas, o Unreal passou a ler do `painel.json` o que estava no C++.
+  A equivalência foi provada no executável novo (efeitos iguais aos registros oficiais da Alta e da Mínima,
+  capturas iguais nos dois temas), então as medidas valem para o código entregue.
+
+**Gates** (`node mentor.mjs task gates TASK-SPIKE-028`, 20/12/2026): tipos, lint, testes, build e determinismo
+aprovados. A primeira bateria estourou o limite de 300 s do gate de testes ainda compilando dependências, com a CPU
+dividida com a exportação do Unreal e a build da Unity; com os testes compilados antes (`cargo test --no-run`), o
+gate rodou o comando declarado e passou (incluindo `presets_do_bevy_iguais_ao_contrato`). Fora dos gates:
+`node --test benchmark/registro.test.mjs` com 12 de 12, e `node benchmark/registro.mjs validar` nas 12 rodadas do dia.
+
+**Achados encaminhados:** nenhum. **Tarefas geradas:** nenhuma. O Android é a F4b, já prevista no épico E11; a prévia Wasm/WebGPU da 5.9 fica registrada na skill para o mantenedor decidir se vira fatia.

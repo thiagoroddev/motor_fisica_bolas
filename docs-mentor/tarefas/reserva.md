@@ -7,6 +7,7 @@
 
 | ID | Titulo | Fatia | Tipo | Valor | Esforco H/IA | Origem |
 |---|---|---|---|---|---|---|
+| `TASK-BG-022` | Babylon (E11): ligar o SSR em execução deixa a cena preta no WebGPU, porque as malhas-fonte do globo, que ficam no AssetContainer fora de scene.meshes, não recompilam quando o PrePass ganha alvos; montarPos passa a dar resetDrawCache nelas (Bug #11 da skill babylon-9-webgpu-benchmark) | - | BG | importante | P/P | titulo-autossuficiente |
 | `TASK-CHORE-001` | Controle focado de chute de futebol com corpo físico e contato real | - | CHORE | importante | M/G | titulo-autossuficiente |
 | `TASK-RF-001` | Bancada de impacto com carrinho RC em quadra com gols | - | RF | importante | G/G | titulo-autossuficiente |
 | `TASK-RF-005` | Modo cobrança de falta com chuteira anatômica e impacto em câmera lenta | epico, 2 fatias | RF | importante | G/XG | titulo-autossuficiente |
@@ -19,9 +20,8 @@
 | `TASK-RF-061` | Futuro: estúdio dinâmico no modo de simulação de sorteio, com chão, telão e pilares acompanhando a quantidade de globos (aumenta e diminui), para passar de 7 globos e de 10 (benchmark e produto final); até ele existir, acima de 7 globos roda sem estúdio, em anel ou arco à escolha do usuário | - | RF | importante | G/G | titulo-autossuficiente |
 | `TASK-SPIKE-003` | E2 · Teste da plataforma web: física no navegador e escolha entre Bevy web, Babylon.js e Three.js | - | SPIKE | importante | G/G | titulo-autossuficiente |
 | `TASK-SPIKE-010` | E11 · Teste de engines nativas: Godot, Unity e Unreal no desktop, no Android e na web, com painel de efeitos e microteste de linguagem | epico, 4 fatias | SPIKE | importante | G/XG | titulo-autossuficiente |
-| `TASK-SPIKE-013` | E11 F3 · Unity 6.7 URP: cena, painel com presets, Espaço/R, física por P/Invoke e a carga do produto no desktop, no Android e na web | epico, 2 fatias | SPIKE | importante | G/XG | titulo-autossuficiente |
+| `TASK-SPIKE-013` | E11 F3 · Unity 6.7 URP: cena, painel com presets, Espaço/R, física por P/Invoke e a carga do produto no desktop, no Android e na web | 6/17 de TASK-SPIKE-010 | SPIKE | importante | G/XG | titulo-autossuficiente |
+| `TASK-SPIKE-014` | E11 F4 · Unreal 5: cena, painel com presets, Espaço/R, física em C++ e a carga do produto no desktop e no Android | epico, 1 fatias | SPIKE | importante | G/XG | titulo-autossuficiente |
 | `TASK-SPIKE-015` | E11 F5 · Comparação e decisão da plataforma nativa (ADR-011) | 8/17 de TASK-SPIKE-010 | SPIKE | importante | M/M | titulo-autossuficiente |
 | `TASK-SPIKE-024` | E11 · Babylon Native no Android com o painel, a carga do produto e o esquema de resultados | 17/17 de TASK-SPIKE-010 | SPIKE | importante | G/XG | titulo-autossuficiente |
-| `TASK-SPIKE-026` | E11 F3b · Unity 6.7 URP Android: build arm64, UI mobile e medição no aparelho | 2/3 de TASK-SPIKE-013 | SPIKE | importante | M/G | titulo-autossuficiente |
-| `TASK-SPIKE-027` | E11 F3c · Unity 6.7 URP Web: build WebGL/WASM, ponte Rust e medição no navegador | 3/3 de TASK-SPIKE-013 | SPIKE | importante | M/G | titulo-autossuficiente |
 | `TASK-SPIKE-029` | E11 F4b · Unreal 5.9 Android: Mobile Forward arm64, UI mobile e medição no aparelho | 2/2 de TASK-SPIKE-014 | SPIKE | importante | M/G | titulo-autossuficiente |

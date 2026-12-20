@@ -1,6 +1,6 @@
 # Guia de Paridade Multi-Engine do Benchmark (`E11`)
 
-Checklist operacional consolidado a partir do Bevy (referência em `src/sorteio/`), da Godot (`TASK-SPIKE-021`/`016`), da Babylon.js (`TASK-SPIKE-018`) e do Unity 6.7 URP (`TASK-SPIKE-025`) para que **Godot, Unity, Unreal, Babylon e Three.js** já nasçam alinhados em carga, câmeras, iluminação, modo Personalizado, UI, atalhos, áudio, registro e **desempenho limpo sem gargalos artificiais** — sem retrabalho manual item a item.
+Checklist operacional consolidado a partir do Bevy (referência em `src/sorteio/`), da Godot (`TASK-SPIKE-021`/`016`), da Babylon.js (`TASK-SPIKE-018`) do Unity 6.7 URP (`TASK-SPIKE-025`) e do Unreal 5.9 (`TASK-SPIKE-028`) para que **Godot, Unity, Unreal, Babylon e Three.js** já nasçam alinhados em carga, câmeras, iluminação, modo Personalizado, UI, atalhos, áudio, registro e **desempenho limpo sem gargalos artificiais** — sem retrabalho manual item a item.
 
 > Habilidade correspondente para agentes: [`.claude/skills/paridade-benchmark-engines/SKILL.md`](../.claude/skills/paridade-benchmark-engines/SKILL.md) (fonte canônica do projeto em [`docs-mentor/skills/paridade-benchmark-engines/SKILL.md`](../docs-mentor/skills/paridade-benchmark-engines/SKILL.md))
 
@@ -21,6 +21,7 @@ Checklist operacional consolidado a partir do Bevy (referência em `src/sorteio/
 5. **Fronteira entre `--reproduzir` e `Medir`:**
    - Em `--reproduzir`, `Espaço` inicia apenas a reprodução (não grava rodada de benchmark).
    - Se `Medir` for acionado explicitamente, restaurar antes as sementes de referência (`1..N`) para não gravar `digest_ok: false` em `benchmark/resultados/`.
+6. **Série de quadros a partir da largada:** a medida conta quadros só depois da largada e descarta o quadro da própria largada (o do reset dos slots), como a Godot (`medida.gd`, `comecar`). Contar a espera do primeiro bloco da física põe na série um quadro longo que não é da cena (achado da `TASK-SPIKE-028`).
 
 ---
 
@@ -96,7 +97,7 @@ Checklist operacional consolidado a partir do Bevy (referência em `src/sorteio/
 3. **Pós-processamento real no build final (sem stripping silencioso):**
    - Confirmar visualmente no binário/exportação final (não só no Editor) que **cada** toggle de pós (`Bloom`, `DoF Bokeh`, `Motion Blur`, `Vinheta`, `Aberração Cromática`, `Lens Flare`, `Film Grain`, `GI`) altera a imagem de fato.
    - No `DoF (Bokeh)`, recalcular `focusDistance` dinamicamente para a distância do globo focado sempre que a câmera mover ou trocar de vista (globo nítido, fundo desfocado).
-4. **Calibração por imagem (`TASK-SPIKE-023`):** validar com `node benchmark/calibracao/comparar.mjs` em `escuro` e `claro` (tolerância `±5%`) e gravar apenas ajustes necessários em `calibracao.<engine>.<tema>`.
+4. **Calibração por imagem (`TASK-SPIKE-023`):** validar com `node benchmark/calibracao/comparar.mjs` em `escuro` e `claro` (tolerância `±5%`) e gravar apenas ajustes necessários em `calibracao.<engine>.<tema>`. **Exceção: o Unreal é a referência visual** (decisão do mantenedor, 19/12/2026): a comparação com o Bevy é registro, sem meta, e a luz dele é a calibrada a olho.
 5. **Métrica multi-globo (`fisica.custo_s` e `fisica.r`):** quando cada globo roda em thread própria, reportar `custo_s = max_k(custo_s_slot)` (tempo de parede paralelo, para que `r < 1` signifique física em tempo real como no Bevy) e salvar a soma de CPU das threads em `extra.custo_cpu_soma_s`.
 6. **Gravação automática no desktop:** se `POST /medida` no `servir.mjs` não responder, acionar `node benchmark/registro.mjs gravar <arquivo>` para validar no esquema e gravar em `benchmark/resultados/<engine>/<plataforma>/` + `indice.json`.
 
@@ -131,6 +132,7 @@ Regra de ouro: **nunca trapacear no modo parado nem desligar efeitos do contrato
    - **RectAreaLight especular:** verificar se o shader da engine satura ou gera canais negativos quando `intensity × specular > 1` (como no `computeAreaSpecularLighting` do Babylon 9.39).
    - **LEDs sob ACES:** ajustar `emissiveIntensity` e `albedoColor` para que todas as 7 cores de `CORES_LED` continuem distinguíveis sob tone mapping ACES (evitando estouro para branco puro).
    - **Contador de `draw_calls`:** garantir reset por quadro (ex.: `engine._drawCalls.fetchNewFrame()` antes de `scene.render()` no Babylon) para não gravar soma acumulada da sessão inteira no JSON.
+   - **Cache de pipelines antes da largada (Vulkan):** empacotar o cache de PSO no build e só largar a medida depois da pré-compilação terminar (Unreal: `FShaderPipelineCache::NumPrecompilesRemaining() == 0`, com `r.Vulkan.EnablePSOFileCacheWhenPrecachingActive=1`). Sem isso, a 1ª medida depois da instalação paga compilação de shader em engasgos que as seguintes não têm.
    - **Luz ambiente sem `HemisphericLight` sobre `clearCoat`:** no Babylon 9.39, `HemisphericLight` ativa entra em `computeClearCoatLighting` usando `diffuse` mesmo com `specular = Black`, estourando materiais com verniz para branco chapado quando `IBL = OFF` (`Mínima`). Usar `scene.ambientColor` + `mat.ambientColor = White` (espelho do `AmbientLight` do Bevy).
 
 ---
@@ -140,4 +142,4 @@ Regra de ouro: **nunca trapacear no modo parado nem desligar efeitos do contrato
 1. Checagem de sintaxe/compilação da engine sem erros.
 2. Conferir métricas de render em `Alta` com **1 globo e 7 globos** (draw calls, triângulos, FPS estável antes/durante/depois da `CAM 2`, zero erros de console/rede).
 3. Captura headless/automatizada do **build final** cobrindo: vista padrão (`escuro` e `claro`), `[I]`, `[K]`, `7 globos`, `globo_frontal`, `geral_movel`, `--reproduzir`, bolas sorteadas 2D no placar e na TV, modo **`Personalizado`** com pós-processamento ligado (`Bloom`, `DoF`, `Aberração`, `Vinheta`, `Lens Flare`, `Film Grain`, `GI`) e **`Feixes Volumétr.`** focais — inspecionando visualmente as imagens para garantir efeito real de cada chave, centralização 2D, zero sobreposição, zero truncamento e enquadramento fiel.
-4. `node --test benchmark/registro.test.mjs` (`9/9` ok), `node benchmark/calibracao/comparar.mjs` (`±5%` em `escuro` e `claro`) e `node mentor.mjs task gates <ID>` (`100%` aprovados) **após a última edição**.
+4. `node --test benchmark/registro.test.mjs` (todos ok), `node benchmark/calibracao/comparar.mjs` (`±5%` em `escuro` e `claro`; no Unreal, registro) e `node mentor.mjs task gates <ID>` (`100%` aprovados) **após a última edição**.

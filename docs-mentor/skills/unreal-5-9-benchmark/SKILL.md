@@ -243,6 +243,12 @@ Fora do painel: **MegaLights** (`r.MegaLights.EnableForProject`, **experimental*
     primeiro bloco da física caem no primeiro intervalo (0,2 a 0,7 s) e parecem engasgo de PSO. Ler a série
     (`quadros.serie_ms`) antes de culpar o renderizador.
 44. **Shipping não escreve log no terminal**: diagnosticar pelo registro (série, marcas) ou por um build Development.
+45. **Tudo do painel vem do contrato:** chaves (só as com `tem.unreal = true`), opções (`opcoes` ou
+    `opcoes_por_engine.unreal`, menos as que `opcoes_tem` tira), padrões, `aa_melhor.unreal` e a calibração por
+    tema (`calibracao.unreal`: `base`, `ajuste` e `cena`). Mudar luz ou chave do Unreal é mudar o `painel.json` e
+    reexportar (o `preparar.mjs` o copia para `Content/E11Dados`). Nada de definir chave no C++.
+46. **O painel salvo sobrevive entre aberturas** (`~/.config/Epic/E11Unreal/Saved/E11Painel.json`): quem abre
+    depois de mexer cai no Personalizado. Medida oficial: apertar 1, 2 ou 3 antes do Espaço.
 
 ## 5. Paridade e registro
 

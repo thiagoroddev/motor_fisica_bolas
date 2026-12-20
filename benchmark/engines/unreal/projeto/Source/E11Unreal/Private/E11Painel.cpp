@@ -18,20 +18,6 @@ namespace
 {
 	FString ArquivoSalvo() { return FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("E11Painel.json")); }
 
-	/**
-	 * Ajuste fino do Unreal sobre o padrão comum (contrato: calibracao.unreal.<tema>.ajuste; entra no painel.json
-	 * na onda final). Exposição: o padrão comum é +0,5 EV; aqui −1,5 nos dois temas. No escuro, para os feixes de
-	 * show aparecerem sobre o fundo; no claro, com o piso escuro e polido do Bevy, para o reflexo do softbox não
-	 * estourar (medido em 19/12/2026: −1,5 com a área a 0,22 deixa 0,3% de branco estourado, contra 12,5%).
-	 */
-	// Ajuste fino do Unreal sobre o padrão comum do contrato. A exposição do Unreal fica em −1,0 EV nos dois temas
-	// (a da imagem aprovada); o contrato passou a dar o padrão por tema (TASK-BG-020: escuro −1,0, claro +0,5).
-	double AjusteUnreal(const FString& Id, const FString& Tema)
-	{
-		if (Id != TEXT("exposicao")) return 0.0;
-		return Tema == TEXT("claro") ? -1.5 : 0.0;
-	}
-
 	const FSlateFontInfo Fonte(int32 Tamanho, bool bNegrito = false)
 	{
 		return FCoreStyle::GetDefaultFontStyle(bNegrito ? "Bold" : "Regular", Tamanho);
@@ -41,12 +27,12 @@ namespace
 	const FLinearColor Apagado(0.10f, 0.12f, 0.18f);
 }
 
-void FE11Config::Carregar(const TSharedPtr<FJsonObject>& Painel, const TArray<FString>& Implementadas,
-	const TMap<FString, TArray<FString>>& Opcoes)
+void FE11Config::Carregar(const TSharedPtr<FJsonObject>& Painel, const TArray<FString>& Implementadas)
 {
 	Contrato = Painel;
 	ItensLidos.Reset();
 	GruposLidos.Reset();
+	PadraoTexto.Reset();
 	if (!Painel.IsValid()) return;
 
 	for (const TSharedPtr<FJsonValue>& V : Painel->GetArrayField(TEXT("grupos")))
@@ -59,20 +45,37 @@ void FE11Config::Carregar(const TSharedPtr<FJsonObject>& Painel, const TArray<FS
 		const TSharedPtr<FJsonObject> C = V->AsObject();
 		FE11Item I;
 		I.Id = C->GetStringField(TEXT("id"));
-		if (!Implementadas.Contains(I.Id)) continue;
+		bool bTem = false;
+		const TSharedPtr<FJsonObject>* TemJson = nullptr;
+		if (C->TryGetObjectField(TEXT("tem"), TemJson)) (*TemJson)->TryGetBoolField(TEXT("unreal"), bTem);
+		if (!bTem || !Implementadas.Contains(I.Id)) continue;
 		I.Rotulo = C->GetStringField(TEXT("rotulo"));
 		I.Grupo = C->GetStringField(TEXT("grupo"));
 		I.Tipo = C->GetStringField(TEXT("tipo"));
+		// Opções: as do contrato (ou as do Unreal em opcoes_por_engine), sem as que opcoes_tem tira do Unreal.
 		const TSharedPtr<FJsonObject>* OpcoesJson = nullptr;
-		const TArray<FString>* Tem = Opcoes.Find(I.Id);
-		if (C->TryGetObjectField(TEXT("opcoes"), OpcoesJson))
+		const TSharedPtr<FJsonObject>* PorEngine = nullptr;
+		if (!C->TryGetObjectField(TEXT("opcoes"), OpcoesJson) && C->TryGetObjectField(TEXT("opcoes_por_engine"), PorEngine))
+		{
+			(*PorEngine)->TryGetObjectField(TEXT("unreal"), OpcoesJson);
+		}
+		const TSharedPtr<FJsonObject>* OpcoesTem = nullptr;
+		C->TryGetObjectField(TEXT("opcoes_tem"), OpcoesTem);
+		if (OpcoesJson)
 		{
 			for (const auto& Par : (*OpcoesJson)->Values)
 			{
 				const FString Opcao(*Par.Key);
-				if (!Tem || Tem->Contains(Opcao)) I.Opcoes.Emplace(Opcao, Par.Value->AsString());
+				const TSharedPtr<FJsonObject>* QuemTem = nullptr;
+				bool bOpcao = true;
+				if (OpcoesTem && (*OpcoesTem)->TryGetObjectField(Opcao, QuemTem)) (*QuemTem)->TryGetBoolField(TEXT("unreal"), bOpcao);
+				if (bOpcao) I.Opcoes.Emplace(Opcao, Par.Value->AsString());
 			}
 		}
+		// Padrão de liga e escolha declarado no contrato (as de valor leem o seu em Padrao).
+		const TSharedPtr<FJsonValue> PadraoJson = C->TryGetField(TEXT("padrao"));
+		if (PadraoJson.IsValid() && PadraoJson->Type == EJson::Boolean) PadraoTexto.Add(I.Id, PadraoJson->AsBool() ? TEXT("1") : TEXT("0"));
+		else if (PadraoJson.IsValid() && PadraoJson->Type == EJson::String) PadraoTexto.Add(I.Id, PadraoJson->AsString());
 		const TSharedPtr<FJsonObject>* Faixa = nullptr;
 		if (C->TryGetObjectField(TEXT("faixa"), Faixa))
 		{
@@ -122,9 +125,16 @@ void FE11Config::PresetSemGravar(const FString& Id)
 		const TSharedPtr<FJsonValue> V = Preset->TryGetField(I.Id);
 		if (!V.IsValid()) continue;
 		if (V->Type == EJson::Boolean) Valores.Add(I.Id, V->AsBool() ? TEXT("1") : TEXT("0"));
-		// "melhor" (aa da Alta): o TAA no Unreal (aa_melhor.unreal, decidido no Portão 1 desta tarefa).
-		else if (V->Type == EJson::String && V->AsString() == TEXT("melhor")) Valores.Add(I.Id, TEXT("taa"));
-		// "padrao" no filtro de sombras: cada engine resolve; aqui, o Suave (o padrão do Unreal).
+		// "melhor" (aa da Alta): o aa_melhor.unreal do contrato (TAA, decidido no Portão 1 desta tarefa).
+		else if (V->Type == EJson::String && V->AsString() == TEXT("melhor"))
+		{
+			FString Melhor = TEXT("taa");
+			const TSharedPtr<FJsonObject>* AaMelhor = nullptr;
+			if (Contrato->TryGetObjectField(TEXT("aa_melhor"), AaMelhor)) (*AaMelhor)->TryGetStringField(TEXT("unreal"), Melhor);
+			Valores.Add(I.Id, Melhor);
+		}
+		// "padrao": o padrão do item. Filtro de sombras: a primeira opção do Unreal (Suave); escalabilidade: o
+		// padrao do contrato (Épico).
 		else if (V->Type == EJson::String && V->AsString() == TEXT("padrao")) continue;
 		else if (I.Tipo == TEXT("valor"))
 		{
@@ -185,7 +195,27 @@ double FE11Config::Padrao(const FE11Item& I, const FString& Tema) const
 		else C->TryGetNumberField(TEXT("padrao"), P);
 		break;
 	}
-	return P + AjusteUnreal(I.Id, Tema);
+	// Ajuste fino do Unreal sobre o padrão comum (calibracao.unreal.<tema>.ajuste). Exposição: −1,5 EV no claro,
+	// e a final fica em −1,0 EV nos dois temas, a da imagem aprovada em 19/12/2026 (no claro, com o piso escuro e
+	// polido do Bevy, o reflexo do softbox não estoura: 0,3% de branco estourado, contra 12,5%).
+	double Ajuste = 0.0;
+	const TSharedPtr<FJsonObject> Cal = Calibracao(Tema);
+	const TSharedPtr<FJsonObject>* AjusteJson = nullptr;
+	if (Cal.IsValid() && Cal->TryGetObjectField(TEXT("ajuste"), AjusteJson)) (*AjusteJson)->TryGetNumberField(I.Id, Ajuste);
+	return P + Ajuste;
+}
+
+TSharedPtr<FJsonObject> FE11Config::Calibracao(const FString& Tema) const
+{
+	const TSharedPtr<FJsonObject>* Todas = nullptr;
+	const TSharedPtr<FJsonObject>* Unreal = nullptr;
+	const TSharedPtr<FJsonObject>* DoTema = nullptr;
+	if (Contrato.IsValid() && Contrato->TryGetObjectField(TEXT("calibracao"), Todas)
+		&& (*Todas)->TryGetObjectField(TEXT("unreal"), Unreal) && (*Unreal)->TryGetObjectField(Tema, DoTema))
+	{
+		return *DoTema;
+	}
+	return nullptr;
 }
 
 bool FE11Config::Liga(const FString& Id) const
@@ -193,19 +223,6 @@ bool FE11Config::Liga(const FString& Id) const
 	const FString* V = Valores.Find(Id);
 	if (!V) V = PadraoTexto.Find(Id);
 	return V && *V == TEXT("1");
-}
-
-void FE11Config::DefinirOpcoes(const FString& Id, const TArray<TPair<FString, FString>>& Opcoes)
-{
-	if (FE11Item* I = ItensLidos.FindByPredicate([&Id](const FE11Item& X) { return X.Id == Id; })) I->Opcoes = Opcoes;
-}
-
-void FE11Config::AdicionarExclusiva(const FE11Item& Novo, const FString& Padrao)
-{
-	if (Item(Novo.Id)) return;
-	ItensLidos.Add(Novo);
-	if (Novo.Tipo == TEXT("valor")) PadraoFixo.Add(Novo.Id, FCString::Atod(*Padrao));
-	else PadraoTexto.Add(Novo.Id, Padrao);
 }
 
 FString FE11Config::Escolha(const FString& Id) const

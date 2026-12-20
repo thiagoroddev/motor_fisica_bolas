@@ -85,7 +85,7 @@ Cada tipo de compilação gera artefatos em um perfil/pasta diferente dentro de 
 
 Os comandos completos de cada gate ficam em `docs-mentor/contexto.json` (`gates`). O alvo wasm32 do núcleo está explicado em `docs-mentor/padroes-de-stack/rust.md`.
 
-### Engines do benchmark e plataforma web (Bevy, Godot, Unity, Babylon, Three)
+### Engines do benchmark e plataforma web (Bevy, Godot, Unity, Unreal, Babylon, Three)
 
 Ficam fora do workspace principal e gravam seus builds em pastas separadas dentro de `target/`:
 
@@ -98,6 +98,7 @@ Ficam fora do workspace principal e gravam seus builds em pastas separadas dentr
 | **Unity 6.7 URP Desktop (E11)** | `node benchmark/engines/unity/preparar.mjs --exportar` → `benchmark/engines/unity/exportado/linux/` | `benchmark/engines/unity/exportado/linux/e11-unity.x86_64 --preset=alta --globos=1 --vsync=0` |
 | **Unity 6.7 URP Android (E11)** | `node benchmark/engines/unity/preparar.mjs --android` → `benchmark/servidor/web/apk/e11-unity.apk` | Baixar `http://<IP-LAN>:8093/apk/e11-unity.apk` no celular e usar **Medir (70 s)** |
 | **Unity 6.7 URP Web (E11)** | `node benchmark/engines/unity/preparar.mjs --web` → `benchmark/servidor/web/unity/` | `http://127.0.0.1:8093/unity/index.html?preset=alta&globos=1` (WebGPU; adicione `&webgl2=1` para WebGL2) |
+| **Unreal 5.9 Desktop (E11)** | `node benchmark/engines/unreal/preparar.mjs --exportar` → `benchmark/engines/unreal/exportado/Linux/` (Shipping, ~712 MiB) | `benchmark/engines/unreal/exportado/Linux/E11Unreal.sh -preset=alta -globos=1` |
 | **Babylon.js Web (E11)** | `node benchmark/engines/babylon/preparar.mjs` → `benchmark/servidor/web/babylon/` | `http://127.0.0.1:8093/babylon/index.html?preset=alta&globos=1` (WebGPU; adicione `&webgl2` para WebGL2) |
 | **Three.js (Web / E2 legado)** | `node .mentor-saidas/spikes/e2-plataforma-web/codigo/construir.mjs` → `target/lab-e2/` | `node .mentor-saidas/spikes/e2-plataforma-web/codigo/servir.mjs` (porta `8091`) |
 
@@ -134,6 +135,14 @@ benchmark/engines/unity/exportado/linux/e11-unity.x86_64 --preset=alta --globos=
 ```
 
 *(Para reproduzir o último sorteio gravado: `benchmark/engines/unity/exportado/linux/e11-unity.x86_64 --reproduzir --vsync=0`. Se alterar algum script C# ou shader, reexporte antes com `node benchmark/engines/unity/preparar.mjs --exportar`. Use `1`/`2`/`3`, `Q`/`E` e `Espaço` como no Bevy.)*
+
+#### Passo 3b · Unreal 5.9 Desktop (Vulkan SM6, sem trava de FPS)
+
+```bash
+benchmark/engines/unreal/exportado/Linux/E11Unreal.sh -preset=alta -globos=1
+```
+
+*(Argumentos no estilo do Unreal, com um traço. O painel salvo fica em `~/.config/Epic/E11Unreal/Saved/E11Painel.json`: aperte `1`/`2`/`3` antes de medir, para sair do Personalizado. A medida grava sozinha pelo `node benchmark/registro.mjs`, sem o servidor. Se alterar o C++ ou o contrato, reexporte com `node benchmark/engines/unreal/preparar.mjs --exportar`; o primeiro preparo importa os modelos pelo editor e precisa do Unreal 5.9 instalado.)*
 
 #### Passo 4 · Abrir no Chrome sem trava de FPS (VSync OFF no navegador)
 

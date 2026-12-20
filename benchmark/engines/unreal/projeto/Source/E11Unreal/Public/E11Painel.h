@@ -23,18 +23,15 @@ class FE11Config
 {
 public:
 	/**
-	 * Lê o painel.json e mantém só as chaves que esta engine já liga (Implementadas), na ordem do contrato.
-	 * Opcoes restringe as escolhas às que a engine tem (tonemapping, AA), conferidas no código do 5.9.
+	 * Lê o painel.json e mantém só as chaves com tem.unreal = true que esta engine já liga (Implementadas), na
+	 * ordem do contrato. As opções de cada escolha vêm de opcoes (ou opcoes_por_engine.unreal), sem as que
+	 * opcoes_tem marca como ausentes no Unreal.
 	 */
-	void Carregar(const TSharedPtr<class FJsonObject>& Painel, const TArray<FString>& Implementadas,
-		const TMap<FString, TArray<FString>>& Opcoes = {});
+	void Carregar(const TSharedPtr<class FJsonObject>& Painel, const TArray<FString>& Implementadas);
 	/** Padrão próprio do Unreal para os dois temas (ex.: a rugosidade do piso do glTF). */
 	void FixarPadrao(const FString& Id, double Valor) { PadraoFixo.Add(Id, Valor); }
-	/** Opções do Unreal para uma chave do contrato que não as lista (filtro_sombras: opcoes_por_engine). */
-	void DefinirOpcoes(const FString& Id, const TArray<TPair<FString, FString>>& Opcoes);
-	/** Grupo e chave só do Unreal (fora do contrato até a onda final). Padrao: "1"/"0", id da opção ou número. */
-	void AdicionarGrupo(const FString& Id, const FString& Rotulo) { GruposLidos.Emplace(Id, Rotulo); }
-	void AdicionarExclusiva(const FE11Item& Novo, const FString& Padrao);
+	/** A calibração do Unreal num tema (contrato: calibracao.unreal.<tema>: base, ajuste e cena). */
+	TSharedPtr<class FJsonObject> Calibracao(const FString& Tema) const;
 
 	const TArray<FE11Item>& Itens() const { return ItensLidos; }
 	const TArray<TPair<FString, FString>>& Grupos() const { return GruposLidos; }
@@ -50,8 +47,7 @@ public:
 	void Somar(const FString& Id, int32 Passos);
 	/**
 	 * Aplica um preset do contrato (minima, media, alta): fixa todas as chaves (presets_regras: nada fica como
-	 * estava). "padrao" volta ao padrão do Unreal; "melhor" é o TAA; as chaves só do Unreal voltam ao padrão
-	 * delas (desligadas). Mexer em qualquer chave depois marca o Personalizado.
+	 * estava). "padrao" volta ao padrão do Unreal; "melhor" é o aa_melhor.unreal do contrato (TAA). Mexer em qualquer chave depois marca o Personalizado.
 	 */
 	void AplicarPreset(const FString& Id);
 	/** O mesmo, sem gravar (argumento -preset= das capturas). */
