@@ -18,3 +18,13 @@
 - **06/12/26 23:30** · 0.19.0: o verificar le link Markdown dentro de codigo em linha (inclusive com crase dupla) e acusa 'espaco fora de <>' num exemplo citado em texto. Codigo em linha e bloco de codigo deveriam ficar fora do exame de links. Contornado reescrevendo a anotacao de 06/12 sem a sintaxe de link Markdown.
 
 - **06/12/26 23:30** · 0.19.0: o instalar --forcar sem tarefa ativa recomenda abrir tarefa CHORE com puxar/iniciar/finalizar para atualizar a versao, mas o nucleo §5 poe dependencia de desenvolvimento no Light. A atualizacao do pacote deveria ser Light por padrao (instalar, gerar, verificar, commit chore(light)); a tarefa Standard custou 11 min e 4 recusas do finalizar na 0.18.0.
+
+- **20/12/26 18:28** · 0.19.2: o gate de testes procura \b0 tests\b na saida do cargo test e recusa a execucao inteira quando um crate tem doc-tests vazios ('running 0 tests'), mesmo com centenas de testes passando (TASK-REF-002, TASK-SPIKE-019). Contorno usado: doctest = false no crate. Falso negativo em qualquer workspace Rust com mais de um binario de teste; ler o resumo agregado em vez de qualquer linha.
+
+- **20/12/26 18:28** · 0.19.2: finalizar com worktree_por_tarefa remove o worktree e apaga junto tudo o que e ignorado pelo git (exportacoes de engine, Intermediate/, Library/, DerivedDataCache, executaveis), sem aviso (TASK-SPIKE-028). Contorno: mover os artefatos para a pasta principal antes. O finalizar deveria listar os ignorados pesados e pedir confirmacao ou --descartar-ignorados.
+
+- **20/12/26 18:28** · 0.19.2: com fechar_inclui_push=false o finalizar deixa worktree e ramo 'ate o envio', mas nenhum comando os remove depois do push; foi preciso git worktree remove e git branch -d a mao, conferindo merge-base --is-ancestor (TASK-SPIKE-028, TASK-DOC-012). Falta um 'task limpar <ID>' ou a limpeza no proprio fluxo de envio.
+
+- **20/12/26 18:28** · 0.19.2: task nova so roda na pasta principal e task iniciar recusa a arvore de integracao; o caminho exige commit da reserva na main antes do git worktree add, e nenhuma mensagem diz isso de uma vez (TASK-DOC-012). A recusa do iniciar poderia dar o comando completo: commit da reserva, worktree add e iniciar la.
+
+- **20/12/26 18:28** · 0.19.2: quando o registro da revisao (task revisar --registrar) e recusado por formato, o finalizar fecha a tarefa so com aviso, e depois de fechada a revisao nao se registra mais (TASK-RF-056). O finalizar deveria barrar enquanto a revisao feita nao estiver registrada, ou permitir registrar depois.
