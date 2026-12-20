@@ -1231,29 +1231,26 @@ Commit da onda 2: `398166e`, no ramo da tarefa (o `indice.json` ficou de fora: �
   - **Regravar o cache** quando mudarem materiais, presets ou a versão do Unreal (comandos na skill do Unreal).
 
 - **Comparação com o Bevy (critério 5, como registro, sem meta):** `comparar.mjs`, grade 3 × 3, 1480 × 920,
-  Alta, 1 globo, t = 6 s antes da largada. Bevy `--benchmark-engines` (com `BEVY_ASSET_ROOT` apontando o
-  repositório: sem ele o binário procura os assets em `target/release/assets`), que com 1 globo abre na
-  `Vista::Globo(0, 2)`: alvo (0; 0,98; 0,05), yaw −0,35, pitch 0,10, 2,15 m, os mesmos números da `geral_3_4`
-  de 1 globo do Unreal. Unreal: o Shipping exportado, com `-parado` (a captura do Unreal larga sozinha; a do
-  Bevy não, e a comparação precisa das bolas nos tubos nas duas). Imagem: `calib_bevy_ue.png`.
+  Alta, 1 globo, t = 6 s, as duas engines sem largar (bolas nos tubos). Bevy `--benchmark-engines` com a
+  correção da TASK-BG-020 (o `--tema claro` passou a valer junto com o preset; antes saía escuro) e com
+  `BEVY_ASSET_ROOT` apontando o repositório (sem ele o binário procura os assets em `target/release/assets`).
+  Com 1 globo o Bevy abre na `Vista::Globo(0, 2)`: alvo (0; 0,98; 0,05), yaw −0,35, pitch 0,10, 2,15 m, os
+  mesmos números da `geral_3_4` de 1 globo do Unreal. Unreal: o projeto já com o merge do `main`, com `-parado`
+  (a captura do Unreal larga sozinha; a do Bevy não). Imagem: `calib_bevy_ue.png`.
 
   | Tema | Luminância Bevy → Unreal | Global | Por região (L1C1 … L3C3) | p99 Bevy → Unreal |
   |---|---|---|---|---|
-  | Escuro | 0,326 → 0,109 | −66,7% | −65, −76, −54, −71, −73, −76, −54, −67, −85% | 0,94 → 0,56 |
-  | Claro (Unreal) contra o Bevy escuro | 0,326 → 0,310 | −4,9% | +18, −24, +37, +3, −26, −25, +1, −22, −29% | 0,94 → 0,95 |
+  | Escuro | 0,156 → 0,109 | −30,4% | −9, −47, +17, −18, −37, −47, −29, −50, −58% | 0,83 → 0,56 |
+  | Claro | 0,412 → 0,310 | −24,9% | −10, −40, −1, −24, −40, −42, +3, −35, −66% | 0,92 → 0,95 |
 
-  - O escuro do Unreal tem um terço da luz do Bevy: é a decisão do mantenedor (escuro com menos luz, para os
-    feixes), não um desvio a corrigir.
-  - **Achado (requisito contradito pelo código, no Bevy):** no `--benchmark-engines` o `--tema claro` não vale.
-    `aplicar_preset` põe `tema = Escuro` (`src/sorteio/graficos_ui.rs:446`) e o benchmark sempre aplica um preset
-    depois do `--tema` (`src/sorteio/mod.rs:1469-1488`). A captura "claro" do Bevy saiu igual à escura (0,18% dos
-    pixels diferentes), então a linha do claro compara o claro do Unreal com o escuro do Bevy. Fora do escopo
-    desta tarefa (código do Bevy).
-  - **Bolas antes da largada: sem diferença.** A primeira rodada mostrou as bolas dentro do globo no Unreal e nos
-    tubos de carga no Bevy, mas era a captura do Unreal que largava sozinha (`Iniciar()` com `-captura_em`).
-    Com `-parado` (novo, só diagnóstico: não larga e a captura conta o tempo real) o Unreal mostra as bolas nos
+  - O Unreal fica 25 a 30% abaixo do Bevy nos dois temas, mais nas regiões de baixo (piso e mesa) e no centro.
+    É registro: a luz do Unreal é a calibrada a olho pelo mantenedor e não se ajusta para o Bevy.
+  - A captura escura do Bevy saiu um pouco mais perto que a clara (mesa maior, tubos fora do quadro), com os
+    mesmos parâmetros; o enquadramento do Unreal é o mesmo nos dois temas. Pesa nas regiões de cima.
+  - **Bolas antes da largada: sem diferença.** Uma primeira rodada mostrou as bolas dentro do globo no Unreal e
+    nos tubos no Bevy, mas era a captura do Unreal que largava sozinha (`Iniciar()` com `-captura_em`). Com
+    `-parado` (novo, só diagnóstico: não larga e a captura conta o tempo real) o Unreal mostra as bolas nos
     tubos, como o Bevy.
-
 - **Merge do `main` (20/12/2026, pedido do mantenedor):** trouxe a TASK-BG-020, a TASK-BG-021 e as Unity Android/Web.
   Único conflito: as contagens geradas do `docs-mentor/contexto.json`, refeitas com `node mentor.mjs gerar`
   (as cópias da skill do Unreal e a `reserva.md` que o `gerar` também refez ficam para a onda final). A BG-020
