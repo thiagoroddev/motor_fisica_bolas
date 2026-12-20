@@ -3,6 +3,23 @@
  "versao_esquema": 1,
  "rodadas": [
   {
+   "arquivo": "godot/web/2026-12-20T23-00-06Z--alta.json",
+   "legado": false,
+   "engine": "godot",
+   "plataforma": "web",
+   "renderizador": "gl_compatibility",
+   "aparelho": "GenericDevice",
+   "inicio": "2026-12-20T23:00:06Z",
+   "versao_contrato": 4,
+   "preset": "alta",
+   "personalizado": false,
+   "globos": 1,
+   "fps_medio": 119.7,
+   "fps_1pct_baixo": 90,
+   "pior_quadro_ms": 31.72,
+   "digest_ok": true
+  },
+  {
    "arquivo": "babylon/web/2026-12-20T14-48-18Z--minima.json",
    "legado": false,
    "engine": "babylon",
