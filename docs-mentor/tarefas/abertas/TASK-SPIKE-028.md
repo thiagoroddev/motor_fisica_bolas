@@ -1254,6 +1254,14 @@ Commit da onda 2: `398166e`, no ramo da tarefa (o `indice.json` ficou de fora: �
     Com `-parado` (novo, só diagnóstico: não larga e a captura conta o tempo real) o Unreal mostra as bolas nos
     tubos, como o Bevy.
 
+- **Merge do `main` (20/12/2026, pedido do mantenedor):** trouxe a TASK-BG-020, a TASK-BG-021 e as Unity Android/Web.
+  Único conflito: as contagens geradas do `docs-mentor/contexto.json`, refeitas com `node mentor.mjs gerar`
+  (as cópias da skill do Unreal e a `reserva.md` que o `gerar` também refez ficam para a onda final). A BG-020
+  trocou o padrão comum da exposição por `padrao_por_tema` (escuro −1,0, claro +0,5); o Unreal já lia o campo,
+  mas o ajuste fixo de −1,5 EV deixaria o escuro 1,5 EV mais escuro que a imagem aprovada. O ajuste passou a
+  ser por tema (escuro 0, claro −1,5), e a exposição final do Unreal segue em −1,0 EV nos dois. Conferido por
+  captura: escuro 0,095 e claro 0,273 de luminância, a mesma proporção de antes.
+
 **Na onda 3 não falta mais nada da lista.** Na onda final,
 no `painel.json`: `calibracao.unreal` (bases por tema, ajuste de exposição, densidade da neblina),
 `tonemapping.opcoes_tem` (agx, reinhard e filmic do Unreal), `aa_melhor.unreal = taa`, as opções do Unreal no

@@ -24,9 +24,12 @@ namespace
 	 * show aparecerem sobre o fundo; no claro, com o piso escuro e polido do Bevy, para o reflexo do softbox não
 	 * estourar (medido em 19/12/2026: −1,5 com a área a 0,22 deixa 0,3% de branco estourado, contra 12,5%).
 	 */
-	double AjusteUnreal(const FString& Id, const FString& /*Tema*/)
+	// Ajuste fino do Unreal sobre o padrão comum do contrato. A exposição do Unreal fica em −1,0 EV nos dois temas
+	// (a da imagem aprovada); o contrato passou a dar o padrão por tema (TASK-BG-020: escuro −1,0, claro +0,5).
+	double AjusteUnreal(const FString& Id, const FString& Tema)
 	{
-		return Id == TEXT("exposicao") ? -1.5 : 0.0;
+		if (Id != TEXT("exposicao")) return 0.0;
+		return Tema == TEXT("claro") ? -1.5 : 0.0;
 	}
 
 	const FSlateFontInfo Fonte(int32 Tamanho, bool bNegrito = false)
