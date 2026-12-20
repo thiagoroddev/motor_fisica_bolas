@@ -177,7 +177,9 @@ void AE11Principal::BeginPlay()
 	Marcar(TEXT("modelos_carregados"));
 	SincronizarGlobos(NGlobos);
 	DefinirCamera(CameraInicial);
-	if (FParse::Param(Linha, TEXT("iniciar")) || CapturaEmS > 0.0) Iniciar();
+	// A captura larga sozinha, salvo com -parado (bolas nos tubos, como a captura do Bevy, que não larga).
+	bCapturaParada = FParse::Param(Linha, TEXT("parado"));
+	if (FParse::Param(Linha, TEXT("iniciar")) || (CapturaEmS > 0.0 && !bCapturaParada)) Iniciar();
 
 	// Painel [G]: as chaves que esta engine já liga, na ordem do contrato. -tema=claro|escuro e -feixes para as
 	// capturas (não gravam); -painel abre o painel na largada.
@@ -1424,7 +1426,9 @@ void AE11Principal::Tick(float Dt)
 
 	++Quadros;
 	if (bMedirESair && !bMedindo && Quadros >= 120 && FShaderPipelineCache::NumPrecompilesRemaining() == 0) Medir();
-	if (!CapturaArquivo.IsEmpty() && SairEmQuadros < 0 && Quadros > 60 && TempoS >= CapturaEmS)
+	TempoRealS += Dt;
+	// -parado: o sorteio não larga e o tempo dele não anda; a captura conta o tempo real.
+	if (!CapturaArquivo.IsEmpty() && SairEmQuadros < 0 && Quadros > 60 && (bCapturaParada ? TempoRealS : TempoS) >= CapturaEmS)
 	{
 		// A interface entra com o painel aberto ou com -ui (as comparações de imagem ficam sem ela).
 		FScreenshotRequest::RequestScreenshot(CapturaArquivo, bPainelVisivel || FParse::Param(FCommandLine::Get(), TEXT("ui")), false);

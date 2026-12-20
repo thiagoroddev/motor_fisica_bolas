@@ -53,7 +53,7 @@
       "Digests de referência dos slots 1 a 7 conferem dentro do app, com 0 esperas",
       "Paridade com a checklist da paridade-benchmark-engines, com capturas do executável final inspecionadas",
       "Todo exclusivo com tem.unreal=true tem api_nativa.unreal e prova A/B; node --test benchmark/registro.test.mjs passa",
-      "node benchmark/calibracao/comparar.mjs escuro e claro dentro de ±5%",
+      "node benchmark/calibracao/comparar.mjs escuro e claro rodado contra o Bevy e a diferença registrada na narrativa, sem meta de ±5%: o UE é a referência visual (decisão do mantenedor, 19/12/2026)",
       "6 medições oficiais (1g/7g × Mínima/Média/Alta) válidas no esquema v1",
       "node mentor.mjs task gates TASK-SPIKE-028 roda os gates declarados do produto"
     ],

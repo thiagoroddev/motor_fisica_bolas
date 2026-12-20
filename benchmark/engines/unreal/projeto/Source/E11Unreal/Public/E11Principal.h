@@ -187,6 +187,8 @@ private:
 	/** Medir e Iniciar esperam todos os slots calcularem o bloco inicial (0,25 s) antes de largar o relógio. */
 	bool bPsosLogados = false;
 	bool bContandoQuadros = false;
+	bool bCapturaParada = false;
+	double TempoRealS = 0.0;
 	void Sair();
 	bool bEsperandoBloco = false;
 	bool bPausado = false;

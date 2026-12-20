@@ -766,7 +766,9 @@ em ±5%; atalhos `.desktop`; microteste C++ conferido contra o Rust.
 3. Paridade com a checklist da `paridade-benchmark-engines`, com capturas do executável final inspecionadas.
 4. Todo exclusivo com `tem.unreal=true` tem `api_nativa.unreal` e prova A/B;
    `node --test benchmark/registro.test.mjs` passa.
-5. `node benchmark/calibracao/comparar.mjs` escuro e claro dentro de ±5%.
+5. `node benchmark/calibracao/comparar.mjs` escuro e claro rodado contra o Bevy, com a diferença por região
+   registrada na narrativa. **Reescrito em 19/12/2026 (decisão do mantenedor):** era "dentro de ±5%"; virou
+   registro, sem meta, porque o UE é a referência visual e não se limita ao Bevy.
 6. 6 medições oficiais válidas no esquema v1.
 7. `node mentor.mjs task gates TASK-SPIKE-028` roda os gates declarados do produto.
 
@@ -1228,7 +1230,31 @@ Commit da onda 2: `398166e`, no ramo da tarefa (o `indice.json` ficou de fora: �
     referência e 0 esperas, registros válidos no `registro.mjs validar`.
   - **Regravar o cache** quando mudarem materiais, presets ou a versão do Unreal (comandos na skill do Unreal).
 
-**Falta na onda 3:** calibração escuro e claro (decisão pendente sobre o critério 5). Na onda final,
+- **Comparação com o Bevy (critério 5, como registro, sem meta):** `comparar.mjs`, grade 3 × 3, 1480 × 920,
+  Alta, 1 globo, t = 6 s antes da largada. Bevy `--benchmark-engines` (com `BEVY_ASSET_ROOT` apontando o
+  repositório: sem ele o binário procura os assets em `target/release/assets`), que com 1 globo abre na
+  `Vista::Globo(0, 2)`: alvo (0; 0,98; 0,05), yaw −0,35, pitch 0,10, 2,15 m, os mesmos números da `geral_3_4`
+  de 1 globo do Unreal. Unreal: o Shipping exportado, com `-parado` (a captura do Unreal larga sozinha; a do
+  Bevy não, e a comparação precisa das bolas nos tubos nas duas). Imagem: `calib_bevy_ue.png`.
+
+  | Tema | Luminância Bevy → Unreal | Global | Por região (L1C1 … L3C3) | p99 Bevy → Unreal |
+  |---|---|---|---|---|
+  | Escuro | 0,326 → 0,109 | −66,7% | −65, −76, −54, −71, −73, −76, −54, −67, −85% | 0,94 → 0,56 |
+  | Claro (Unreal) contra o Bevy escuro | 0,326 → 0,310 | −4,9% | +18, −24, +37, +3, −26, −25, +1, −22, −29% | 0,94 → 0,95 |
+
+  - O escuro do Unreal tem um terço da luz do Bevy: é a decisão do mantenedor (escuro com menos luz, para os
+    feixes), não um desvio a corrigir.
+  - **Achado (requisito contradito pelo código, no Bevy):** no `--benchmark-engines` o `--tema claro` não vale.
+    `aplicar_preset` põe `tema = Escuro` (`src/sorteio/graficos_ui.rs:446`) e o benchmark sempre aplica um preset
+    depois do `--tema` (`src/sorteio/mod.rs:1469-1488`). A captura "claro" do Bevy saiu igual à escura (0,18% dos
+    pixels diferentes), então a linha do claro compara o claro do Unreal com o escuro do Bevy. Fora do escopo
+    desta tarefa (código do Bevy).
+  - **Bolas antes da largada: sem diferença.** A primeira rodada mostrou as bolas dentro do globo no Unreal e nos
+    tubos de carga no Bevy, mas era a captura do Unreal que largava sozinha (`Iniciar()` com `-captura_em`).
+    Com `-parado` (novo, só diagnóstico: não larga e a captura conta o tempo real) o Unreal mostra as bolas nos
+    tubos, como o Bevy.
+
+**Na onda 3 não falta mais nada da lista.** Na onda final,
 no `painel.json`: `calibracao.unreal` (bases por tema, ajuste de exposição, densidade da neblina),
 `tonemapping.opcoes_tem` (agx, reinhard e filmic do Unreal), `aa_melhor.unreal = taa`, as opções do Unreal no
 `filtro_sombras` e as chaves só do Unreal (grupo Exclusivo e Qualidade).
