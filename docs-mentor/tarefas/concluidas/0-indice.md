@@ -8,6 +8,7 @@ As 100 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
+| 20/12/26 18:13 | [`TASK-DOC-012`](./2026-12-20--18h13--TASK-DOC-012--estudo-humano.md) | DOC | Habilidades de desenvolvimento de jogos a partir das armadilhas reais do repositório: 12 genéricas (também em ~/.claude/skills) e bevy-0-20-na-pratica | - | concluida | nao_requer |
 | 20/12/26 13:46 | [`TASK-SPIKE-003`](./2026-12-20--13h46--TASK-SPIKE-003--estudo-humano.md) | SPIKE | E2 · Teste da plataforma web: física no navegador e escolha entre Bevy web, Babylon.js e Three.js | - | concluida | nao_requer |
 | 20/12/26 12:03 | [`TASK-BG-022`](./2026-12-20--12h03--TASK-BG-022--estudo-humano.md) | BG | Babylon (E11): ligar o SSR em execução deixa a cena preta no WebGPU, porque as malhas-fonte do globo, que ficam no AssetContainer fora de scene.meshes, não recompilam quando o PrePass ganha alvos; montarPos passa a dar resetDrawCache nelas (Bug #11 da skill babylon-9-webgpu-benchmark) | - | concluida | aprovado |
 | 20/12/26 11:56 | [`TASK-SPIKE-028`](./2026-12-20--11h56--TASK-SPIKE-028--estudo-humano.md) | SPIKE | E11 F4a · Unreal 5.9 Desktop: física em C++ pela ABI C, cena, BolaSDF instanciada, painel com presets e Personalizado, carga do produto e medida 70 s | 1/2 de TASK-SPIKE-014 | concluida | aprovado |
@@ -107,4 +108,3 @@ As 100 mais recentes, da mais nova para a mais antiga.
 | 06/11/26 22:52 | [`TASK-RF-020`](./2026-11-06--22h52--TASK-RF-020--estudo-humano.md) | RF | Persistência de postura customizada e arsenal de poses de chute pessoais | - | concluida | aprovado |
 | 06/11/26 18:16 | [`TASK-RF-019`](./2026-11-06--18h16--TASK-RF-019--estudo-humano.md) | RF | Descoberta e calibração por IA de poses e configurações biomecânicas de chute para gol realista | - | concluida | aprovado |
 | 06/11/26 16:17 | [`TASK-RF-018`](./2026-11-06--16h17--TASK-RF-018--estudo-humano.md) | RF | Posicionamento inicial controlável do esqueleto e presets de poses de chute com inclinação corporal no modo biomecânica | - | concluida | aprovado |
-| 06/11/26 13:25 | [`TASK-CHORE-006`](./2026-11-06--13h25--TASK-CHORE-006--estudo-humano.md) | CHORE | Remover calçado 3D e canela espúria no modo biomecânica restaurando anatomia fiel | - | concluida | nao_requer |

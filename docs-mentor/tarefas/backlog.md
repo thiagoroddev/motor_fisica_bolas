@@ -9,4 +9,4 @@
 
 | # | ID | Titulo | Fatia | Valor | Urgencia | Esforco H/IA | Bloqueada por | Origem |
 |--:|---|---|---|---|---|---|---|---|
-| 1 | `TASK-DOC-012` | Habilidades de desenvolvimento de jogos a partir das armadilhas reais do repositório: 12 genéricas (também em ~/.claude/skills) e bevy-0-20-na-pratica | - | importante | normal | G/M | - | titulo-autossuficiente |
+| | | Nenhuma tarefa na fila | | | | | | |
