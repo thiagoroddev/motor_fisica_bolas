@@ -8,10 +8,13 @@
 ```bash
 cargo run --release -- --benchmark-engines --sem-vsync
 cargo run --release -- --benchmark-engines --sem-vsync --globos 7 --preset minima
+cargo run --release -- --benchmark-engines --sem-vsync --preset alta --tema claro
 ```
 
 Sem `--preset`, o modo abre na Alta (o `preset_inicial.desktop` do contrato). O som começa ligado, como nos
 outros modos e nas outras engines; `--sem-audio` abre mudo, e `M` liga e desliga a música.
+`--tema claro` abre no tema claro, junto com o preset que vier na linha de comando ou com a Alta: o tema
+claro muda só a luz, e os materiais são os do escuro. Sem ele, abre no escuro; `T` alterna com o app aberto.
 `--sem-vsync` desliga o VSync, como nas outras engines medidas sem trava de FPS; sem ele, o FPS fica preso à
 taxa do monitor. O VSync entra no registro da rodada (`configuracao.vsync`), então compare rodadas com o mesmo valor.
 

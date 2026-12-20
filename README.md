@@ -54,7 +54,7 @@ modo tem uma ficha com como rodar, teclas, código e regras (ADR-009).
 | Bancada do carrinho RC | `cargo run -- --carrinho` | futebol de campo | [Carrinho RC](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/1- Bola de Futebol de Campo/Modos/Bancada do carrinho RC.md>) |
 | Laboratório biomecânico | `cargo run -- --biomecanica` | futebol de campo | [Laboratório biomecânico](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/1- Bola de Futebol de Campo/Modos/Laboratorio biomecanico.md>) |
 | Globo de sorteio | `cargo run --release -- --sorteio [--globos 1..7] [--arranjo linha\|anel\|arco]` | bola de sorteio | [Globo de sorteio](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Modos/Globo de sorteio.md>) |
-| Benchmark de engines (E11) | `cargo run --release -- --benchmark-engines [--globos 1..7] [--preset minima\|media\|alta]` | bola de sorteio | [Benchmark de engines](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Modos/Benchmark de engines.md>) |
+| Benchmark de engines (E11) | `cargo run --release -- --benchmark-engines --sem-vsync [--globos 1..7] [--preset minima\|media\|alta] [--tema claro]` | bola de sorteio | [Benchmark de engines](<docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Modos/Benchmark de engines.md>) |
 
 Comandos sem janela:
 
@@ -92,9 +92,9 @@ Ficam fora do workspace principal e gravam seus builds em pastas separadas dentr
 | Alvo | Compilar / Preparar | Rodar |
 | :--- | :--- | :--- |
 | **Núcleo nativo (E11)** | `node benchmark/construir.mjs` (ou `--android`) → `target/lab-nativo/` | `cargo run --release -p nucleo_nativo --example conferir` |
-| **Servidor do benchmark (E11)** | — | `node benchmark/servidor/servir.mjs` (porta `8093`, recebe `POST /medida` e serve `/godot/`, `/babylon/` e `/nativo.html`) |
-| **Godot Desktop / Android (E11)** | `node benchmark/engines/godot/preparar.mjs --exportar` (ou `--android`) → `target/lab-nativo/` | `godot --path benchmark/engines/godot/projeto -- --preset=alta --globos=1 --vsync=0` |
-| **Godot Web (E11)** | `node benchmark/engines/godot/preparar.mjs --web` → `benchmark/servidor/web/godot/` | `http://127.0.0.1:8093/godot/index.html?preset=alta&globos=1` |
+| **Servidor do benchmark (E11)** | — | `node benchmark/servidor/servir.mjs` (porta `8093`, recebe `POST /medida` e serve `/godot/`, `/unity/`, `/babylon/`, `/apk/` e `/nativo.html`) |
+| **Godot Desktop / Android (E11)** | `node benchmark/engines/godot/preparar.mjs --exportar` → `benchmark/engines/godot/exportado/linux/`; com `--exportar --android` também `benchmark/servidor/web/apk/e11-godot.apk` (a extensão compila em `target/lab-nativo/`) | `benchmark/engines/godot/exportado/linux/e11-godot.x86_64 --preset=alta --globos=1 --vsync=0` |
+| **Godot Web (E11)** | `node benchmark/engines/godot/preparar.mjs --exportar --web` → `benchmark/servidor/web/godot/` (só `--web` compila a extensão e não regera a página) | `http://127.0.0.1:8093/godot/index.html?preset=alta&globos=1` |
 | **Unity 6.7 URP Desktop (E11)** | `node benchmark/engines/unity/preparar.mjs --exportar` → `benchmark/engines/unity/exportado/linux/` | `benchmark/engines/unity/exportado/linux/e11-unity.x86_64 --preset=alta --globos=1 --vsync=0` |
 | **Unity 6.7 URP Android (E11)** | `node benchmark/engines/unity/preparar.mjs --android` → `benchmark/servidor/web/apk/e11-unity.apk` | Baixar `http://<IP-LAN>:8093/apk/e11-unity.apk` no celular e usar **Medir (70 s)** |
 | **Unity 6.7 URP Web (E11)** | `node benchmark/engines/unity/preparar.mjs --web` → `benchmark/servidor/web/unity/` | `http://127.0.0.1:8093/unity/index.html?preset=alta&globos=1` (WebGPU; adicione `&webgl2=1` para WebGL2) |
@@ -123,10 +123,10 @@ cargo run --release -- --benchmark-engines --sem-vsync --preset alta --globos 1
 #### Passo 2 · Godot 4.8 Desktop (`forward_plus` Vulkan, sem trava de FPS)
 
 ```bash
-godot --path benchmark/engines/godot/projeto -- --preset=alta --globos=1 --vsync=0
+benchmark/engines/godot/exportado/linux/e11-godot.x86_64 --preset=alta --globos=1 --vsync=0
 ```
 
-*(Se preferir o binário exportado: `benchmark/engines/godot/exportado/linux/e11-godot.x86_64 --preset=alta --globos=1 --vsync=0`. Use `1`/`2`/`3`, `Q`/`E` e `Espaço` como no Bevy.)*
+*(Meça pelo executável exportado, como Unity e Unreal. Se alterar o GDScript, a extensão ou o contrato, reexporte antes com `node benchmark/engines/godot/preparar.mjs --exportar`. Para depurar sem exportar: `godot --path benchmark/engines/godot/projeto -- --preset=alta --globos=1 --vsync=0`, que roda pelo binário do editor e não pelo executável final: para medir, use o exportado. Use `1`/`2`/`3`, `Q`/`E` e `Espaço` como no Bevy.)*
 
 #### Passo 3 · Unity 6.7 URP Desktop (`urp_forward_plus` Vulkan, sem trava de FPS)
 
@@ -136,7 +136,7 @@ benchmark/engines/unity/exportado/linux/e11-unity.x86_64 --preset=alta --globos=
 
 *(Para reproduzir o último sorteio gravado: `benchmark/engines/unity/exportado/linux/e11-unity.x86_64 --reproduzir --vsync=0`. Se alterar algum script C# ou shader, reexporte antes com `node benchmark/engines/unity/preparar.mjs --exportar`. Use `1`/`2`/`3`, `Q`/`E` e `Espaço` como no Bevy.)*
 
-#### Passo 3b · Unreal 5.9 Desktop (Vulkan SM6, sem trava de FPS)
+#### Passo 4 · Unreal 5.9 Desktop (Vulkan SM6, sem trava de FPS)
 
 ```bash
 benchmark/engines/unreal/exportado/Linux/E11Unreal.sh -preset=alta -globos=1
@@ -144,18 +144,18 @@ benchmark/engines/unreal/exportado/Linux/E11Unreal.sh -preset=alta -globos=1
 
 *(Argumentos no estilo do Unreal, com um traço. O painel salvo fica em `~/.config/Epic/E11Unreal/Saved/E11Painel.json`: aperte `1`/`2`/`3` antes de medir, para sair do Personalizado. A medida grava sozinha pelo `node benchmark/registro.mjs`, sem o servidor. Se alterar o C++ ou o contrato, reexporte com `node benchmark/engines/unreal/preparar.mjs --exportar`; o primeiro preparo importa os modelos pelo editor e precisa do Unreal 5.9 instalado.)*
 
-#### Passo 4 · Abrir no Chrome sem trava de FPS (VSync OFF no navegador)
+#### Passo 5 · Abrir no Chrome sem trava de FPS (VSync OFF no navegador)
 
 > **Importante:** o `--user-data-dir=/tmp/chrome-bench` é obrigatório para criar uma instância isolada — sem ele, se já houver outro Chrome aberto, as flags de desbloqueio de FPS são ignoradas. **Rode uma engine web por vez** (fechando a aba 3D anterior) para não disputar GPU entre abas.
 
-**3a · Godot 4.8 Web (`gl_compatibility` / WebGL2):**
+**5a · Godot 4.8 Web (`gl_compatibility` / WebGL2):**
 
 ```bash
 google-chrome --disable-frame-rate-limit --disable-gpu-vsync --user-data-dir=/tmp/chrome-bench \
   "http://127.0.0.1:8093/godot/index.html?preset=alta&globos=1"
 ```
 
-**3b · Babylon.js 9.39 Web — WebGPU (padrão no Chrome, sem `&webgl2`):**
+**5b · Babylon.js 9.39 Web — WebGPU (padrão no Chrome, sem `&webgl2`):**
 
 *(No Linux, um `--user-data-dir` limpo não herda as `chrome://flags` do perfil pessoal; feche a janela anterior do `/tmp/chrome-bench` antes de rodar com `--enable-unsafe-webgpu --enable-features=Vulkan`.)*
 
@@ -169,14 +169,14 @@ google-chrome \
   "http://127.0.0.1:8093/babylon/index.html?preset=alta&globos=1"
 ```
 
-**3c · Babylon.js 9.39 Web — WebGL2 (forçado com `&webgl2`):**
+**5c · Babylon.js 9.39 Web — WebGL2 (forçado com `&webgl2`):**
 
 ```bash
 google-chrome --disable-frame-rate-limit --disable-gpu-vsync --user-data-dir=/tmp/chrome-bench \
   "http://127.0.0.1:8093/babylon/index.html?preset=alta&globos=1&webgl2"
 ```
 
-**3d · Unity 6.7 URP Web — WebGPU (padrão no Chrome, sem `&webgl2=1`):**
+**5d · Unity 6.7 URP Web — WebGPU (padrão no Chrome, sem `&webgl2=1`):**
 
 ```bash
 google-chrome \
@@ -189,7 +189,7 @@ google-chrome \
   "http://127.0.0.1:8093/unity/index.html?preset=alta&globos=1"
 ```
 
-**3e · Unity 6.7 URP Web — WebGL2 (forçado com `&webgl2=1`):**
+**5e · Unity 6.7 URP Web — WebGL2 (forçado com `&webgl2=1`):**
 
 ```bash
 google-chrome --disable-frame-rate-limit --disable-gpu-vsync --user-data-dir=/tmp/chrome-bench \
@@ -206,12 +206,12 @@ google-chrome --disable-frame-rate-limit --disable-gpu-vsync --user-data-dir=/tm
 
 *(Em cada URL, use `3`/`2`/`1` para `Alta`/`Média`/`Mínima`, `Q`/`E` para `1` a `7` globos e `Espaço` para gravar a rodada de `70 s`.)*
 
-#### Passo 5 · Android no celular (via LAN com `servir.mjs` aberto no Passo 0)
+#### Passo 6 · Android no celular (via LAN com `servir.mjs` aberto no Passo 0)
 
-- **Godot 4.8 Android:** `http://<IP-LAN>:8093/apk/e11-godot.apk` (reexportar: `node benchmark/engines/godot/preparar.mjs --android`)
+- **Godot 4.8 Android:** `http://<IP-LAN>:8093/apk/e11-godot.apk` (reexportar: `node benchmark/engines/godot/preparar.mjs --exportar --android`)
 - **Unity 6.7 URP Android (ARM64 Vulkan):** `http://<IP-LAN>:8093/apk/e11-unity.apk` (reexportar: `node benchmark/engines/unity/preparar.mjs --android`)
 
-#### Passo 6 · Conferir resultados e painel comparativo
+#### Passo 7 · Conferir resultados e painel comparativo
 
 ```bash
 node benchmark/registro.mjs indice

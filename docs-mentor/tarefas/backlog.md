@@ -9,4 +9,4 @@
 
 | # | ID | Titulo | Fatia | Valor | Urgencia | Esforco H/IA | Bloqueada por | Origem |
 |--:|---|---|---|---|---|---|---|---|
-| | | Nenhuma tarefa na fila | | | | | | |
+| 1 | `TASK-BG-023` | Comandos das engines do benchmark: README e ficha conferidos com o código, e o atalhos.mjs aceita engine sem desktop | - | importante | normal | P/P | - | titulo-autossuficiente |

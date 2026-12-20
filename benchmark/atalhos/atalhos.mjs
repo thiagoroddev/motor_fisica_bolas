@@ -13,6 +13,11 @@ mkdirSync(pasta, { recursive: true });
 
 let criados = 0;
 for (const e of engines) {
+  // Engine só web (o Babylon): desktop é null no engines.json.
+  if (!e.desktop) {
+    console.log(`${e.id}: sem executável de desktop`);
+    continue;
+  }
   const exe = join(aqui, '..', e.desktop);
   if (!existsSync(exe)) {
     console.log(`${e.id}: ainda não exportado (${e.desktop})`);

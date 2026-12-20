@@ -1,0 +1,195 @@
+{
+  "id": "TASK-BG-023",
+  "revisao_incremental_requerida": false,
+  "tipo": "BG",
+  "titulo": "Comandos das engines do benchmark: README e ficha conferidos com o código, e o atalhos.mjs aceita engine sem desktop",
+  "fatia_de": null,
+  "estado": "em-execucao",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "P"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "20/12/26 20:07",
+  "iniciada_em": "20/12/26 20:07",
+  "commit_base": "16991b759ef066de68407808b30fd1c13238309f",
+  "concluida_em": null,
+  "plano": {
+    "muda": [
+      "benchmark/atalhos/atalhos.mjs - pula a engine sem executável de desktop (desktop null no engines.json, o Babylon) em vez de quebrar no join",
+      "README.md - Godot: --exportar --android e --exportar --web (só --android/--web não exportam), saídas certas, executável exportado como comando de medida; --sem-vsync e --tema claro na linha do --benchmark-engines; /unity/ e /apk/ no servidor; roteiro renumerado de 0 a 7",
+      "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Modos/Benchmark de engines.md - --tema claro no Como rodar"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "node benchmark/atalhos/atalhos.mjs termina com código 0 com o Babylon (desktop null) no engines.json e cria os atalhos das engines exportadas",
+        "teste": "nao se aplica: o script não tem teste; conferido rodando-o contra os exportados reais da pasta principal (9 atalhos, exit 0)",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "Cópia do atalhos.mjs corrigido numa pasta de rascunho com engines -> benchmark/engines da pasta principal (exportados reais de Godot, Unity e Unreal), mesmo engines.json e painel.json da main: babylon: sem executável de desktop\n9 atalho(s) em /tmp/claude-1000/s/283697733355/scratchpad/bg023/benchmark/atalhos\nexit 0\ne11-godot-alta.desktop e11-godot-media.desktop e11-godot-minima.desktop e11-unity-alta.desktop e11-unity-media.desktop e11-unity-minima.desktop e11-unreal-alta.desktop e11-unreal-media.desktop e11-unreal-minima.desktop",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-023-criterio-0-1797808147082.log",
+          "executado_em": "20/12/26 20:09"
+        }
+      },
+      {
+        "texto": "Todo comando de engine do README e da ficha bate com o código: flags lidas por cada engine e saídas dos preparar.mjs",
+        "teste": "nao se aplica: documentação conferida contra preparar.mjs (if (exportar)), principal.gd (_argumentos), PrincipalSorteio.cs (AplicarParametro), E11Principal.cpp (FParse) e src/ajuda.rs",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "Conferido no SHA 16991b7: godot/preparar.mjs exporta só dentro de if (exportar) (Linux sempre; Android/Web com --android/--web) para engines/godot/exportado/linux/e11-godot.x86_64, servidor/web/apk/e11-godot.apk e servidor/web/godot/index.html; principal.gd _argumentos lê --preset/--globos/--vsync (user args e args); PrincipalSorteio.cs lê --preset/--globos/--vsync/--tema/--reproduzir; E11Principal.cpp lê preset=/globos=/tema= por FParse; Babylon lê preset/globos/webgl2/reproduzir da URL; template E11Web lê webgl2; src/ajuda.rs declara --tema claro e --sem-vsync; servir.mjs serve web/ inteiro (godot, unity, babylon, apk). grep sem outra referência a 'godot/preparar.mjs --android|--web' nem a 'Passo 3b' fora de tarefas concluídas.",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-023-criterio-1-1797808154471.log",
+          "executado_em": "20/12/26 20:09"
+        }
+      }
+    ],
+    "pedido_original": "faça uma revisão de documentação, pricipalmente relacionando os comandos atualizados pra rodar cada engine — e, depois dos achados: ok faça as correções.",
+    "solucao_sugerida": null,
+    "alternativas_profissionais": [],
+    "problema_canonico": "sem nome canonico (documentação divergente do código, docs drift)",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar",
+      "o_que_preocupa": "O registro da Godot desktop não distingue rodada pelo editor de rodada pelo executável exportado; fica como observação, fora do escopo",
+      "o_que_existe_pronto_80_porcento": "Nenhuma conhecida"
+    },
+    "impacto": "Só documentação (README, ficha do Benchmark de engines) e o script auxiliar benchmark/atalhos/atalhos.mjs; nenhum código das engines nem do núcleo",
+    "riscos": [
+      "nenhum identificado"
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram corrigir os achados da revisão de documentação; proponho só os achados 1 a 8 (README, ficha e o guarda de null no atalhos.mjs, 5 linhas). O achado 9 (Godot e Babylon sem --tema/?tema) é paridade de código e fica fora. Sem artefato novo.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "manual",
+      "porque_nao_automatizado": "Mudança de documentação e de um script auxiliar sem suíte; os gates cargo não exercitam nenhum dos dois.",
+      "roteiro": "Rodar o atalhos.mjs corrigido contra os exportados reais (Godot, Unity, Unreal) e conferir cada comando do README e da ficha no código.",
+      "artefato": "docs-mentor/tarefas/abertas/TASK-BG-023.md",
+      "casos": null
+    },
+    "composicao": null
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "NÃO EXECUTADO",
+      "vermelho_em": null,
+      "comando": null,
+      "codigo_saida": null,
+      "saida": null,
+      "executado_em": null,
+      "evidencia_url": null,
+      "motivo": "A mudança é só documentação (README e a ficha do Benchmark de engines) e o script auxiliar benchmark/atalhos/atalhos.mjs; nenhum arquivo Rust nem do núcleo foi tocado, então o comando cargo/determinismo não exercita a mudança. A evidência é a execução do atalhos.mjs corrigido (exit 0, 9 atalhos) e a conferência de cada comando no código, no Desfecho.",
+      "ressalva": null
+    },
+    "lint": {
+      "rotulo": "NÃO EXECUTADO",
+      "vermelho_em": null,
+      "comando": null,
+      "codigo_saida": null,
+      "saida": null,
+      "executado_em": null,
+      "evidencia_url": null,
+      "motivo": "A mudança é só documentação (README e a ficha do Benchmark de engines) e o script auxiliar benchmark/atalhos/atalhos.mjs; nenhum arquivo Rust nem do núcleo foi tocado, então o comando cargo/determinismo não exercita a mudança. A evidência é a execução do atalhos.mjs corrigido (exit 0, 9 atalhos) e a conferência de cada comando no código, no Desfecho.",
+      "ressalva": null
+    },
+    "testes": {
+      "rotulo": "NÃO EXECUTADO",
+      "vermelho_em": null,
+      "comando": null,
+      "codigo_saida": null,
+      "saida": null,
+      "executado_em": null,
+      "evidencia_url": null,
+      "motivo": "A mudança é só documentação (README e a ficha do Benchmark de engines) e o script auxiliar benchmark/atalhos/atalhos.mjs; nenhum arquivo Rust nem do núcleo foi tocado, então o comando cargo/determinismo não exercita a mudança. A evidência é a execução do atalhos.mjs corrigido (exit 0, 9 atalhos) e a conferência de cada comando no código, no Desfecho.",
+      "ressalva": null
+    },
+    "build": {
+      "rotulo": "NÃO EXECUTADO",
+      "vermelho_em": null,
+      "comando": null,
+      "codigo_saida": null,
+      "saida": null,
+      "executado_em": null,
+      "evidencia_url": null,
+      "motivo": "A mudança é só documentação (README e a ficha do Benchmark de engines) e o script auxiliar benchmark/atalhos/atalhos.mjs; nenhum arquivo Rust nem do núcleo foi tocado, então o comando cargo/determinismo não exercita a mudança. A evidência é a execução do atalhos.mjs corrigido (exit 0, 9 atalhos) e a conferência de cada comando no código, no Desfecho.",
+      "ressalva": null
+    },
+    "determinismo": {
+      "rotulo": "NÃO EXECUTADO",
+      "vermelho_em": null,
+      "comando": null,
+      "codigo_saida": null,
+      "saida": null,
+      "executado_em": null,
+      "evidencia_url": null,
+      "motivo": "A mudança é só documentação (README e a ficha do Benchmark de engines) e o script auxiliar benchmark/atalhos/atalhos.mjs; nenhum arquivo Rust nem do núcleo foi tocado, então o comando cargo/determinismo não exercita a mudança. A evidência é a execução do atalhos.mjs corrigido (exit 0, 9 atalhos) e a conferência de cada comando no código, no Desfecho.",
+      "ressalva": null
+    },
+    "validacao_manual": {
+      "rotulo": "não se aplica",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": null,
+      "executado_em": "20/12/26 20:10",
+      "commit_execucao": "16991b759ef066de68407808b30fd1c13238309f",
+      "arvore_hash": "f1476703c8ddf2c7b70e3835696317d61d974c9b",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": "Documentação e script auxiliar do benchmark, fora da taxonomia que exige validação humana (UI, persistência, cálculos, spike); o atalhos.mjs foi executado contra os exportados reais (exit 0, 9 atalhos) e cada comando conferido no código. Roteiro opcional na narrativa.",
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "dispensado",
+  "validado_em": "20/12/26 20:10",
+  "validacao_motivo": "Documentação e script auxiliar do benchmark, fora da taxonomia que exige validação humana (UI, persistência, cálculos, spike); o atalhos.mjs foi executado contra os exportados reais (exit 0, 9 atalhos) e cada comando conferido no código. Roteiro opcional na narrativa.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": null,
+  "revisao_de_task": {
+    "em": "20/12/26 20:09",
+    "commit_base": "16991b759ef066de68407808b30fd1c13238309f",
+    "digest_do_codigo": "28d2aa1dfa1e8766d0d01806c16fb9978da545d1c7defc8c4d5d352cf5af6378",
+    "duracao_ms": 41,
+    "linhas_adicionadas": 5,
+    "arquivos": [
+      "benchmark/atalhos/atalhos.mjs"
+    ],
+    "carregado": [
+      "habilidade:revisao"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "benchmark/atalhos/atalhos.mjs (o guarda de desktop nulo no laço das engines). README.md e a ficha do Benchmark de engines foram conferidos no código como critério 1, fora do pacote (documentação). Roteiro: reuso (mesmo padrão de aviso do 'ainda não exportado', sem helper novo); coesão (uma condição no laço); bordas (desktop null ou ausente pulam com aviso; caminho que não existe continua no aviso antigo); RNF: nada de dado pessoal nem log novo. Não conferido por lint: o projeto não declara lint de JavaScript.",
+    "achados": [
+      {
+        "nivel": "observacao",
+        "arquivo": "benchmark/atalhos/atalhos.mjs",
+        "linha": 32,
+        "problema": "O atalho passa --preset=<id> a toda engine, inclusive ao Unreal, que se documenta com um traço (-preset=). O FParse::Value acha 'preset=' no meio do argumento, então deve valer, mas não foi aberto pelo atalho.",
+        "sugestao": "Conferir abrindo e11-unreal-alta.desktop no roteiro manual; se não valer, o engines.json ganha o prefixo de argumento por engine.",
+        "destino": "descartar",
+        "motivo": "comportamento anterior a esta tarefa e coberto pelo passo 2 do roteiro manual da narrativa"
+      }
+    ]
+  }
+}
