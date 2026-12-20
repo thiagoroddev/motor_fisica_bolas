@@ -113,7 +113,7 @@ Os outros modos do motor (futebol, biomecânica, carrinho, falta) seguem os plan
 Roteiro em aberto. Cada épico vira planejamento próprio em `docs-mentor/rascunhos/planejamentos/` quando chegar a vez dele; o primeiro é o **E1**.
 
 - **E1** planejado em `docs-mentor/rascunhos/planejamentos/2026-12-06--e1-nucleo-independente.md` (06/12/2026) e aprovado no mesmo dia. Concluído em 10/12/2026 (TASK-REF-002 a TASK-TEST-002) e revisado na RG-002.
-- **E2** planejado em `docs-mentor/rascunhos/planejamentos/2026-12-12--e2-teste-da-plataforma-web.md` (12/12/2026) e aprovado no mesmo dia, com **Three.js no lugar do PlayCanvas**. É o épico TASK-SPIKE-003, com as fatias TASK-SPIKE-004 a 009.
+- **E2** planejado em `docs-mentor/rascunhos/planejamentos/2026-12-12--e2-teste-da-plataforma-web.md` (12/12/2026) e aprovado no mesmo dia, com **Three.js no lugar do PlayCanvas**. É o épico TASK-SPIKE-003, com as fatias TASK-SPIKE-004 a 009. Concluído em 20/12/2026.
   - **Resultado (13/12/2026, F4 · TASK-SPIKE-009):** a plataforma web é o **Babylon.js** (ADR-010, `docs-mentor/decisoes/2026-12-13--ADR-010--plataforma-web-babylonjs.md`, aprovada em 13/12/2026).
   - **Babylon e Three:** os dois passam no celular. O Babylon ganhou pela beleza e pelo desktop estável.
   - **Bevy web:** não passa no celular.

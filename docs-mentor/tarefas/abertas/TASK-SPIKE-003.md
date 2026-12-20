@@ -271,3 +271,25 @@ O mantenedor informou o celular, um **Samsung Galaxy M35**, e decidiu: *rodar no
 **Risco que continua de pé:** a maior parte do tráfego da web pública costuma vir de celulares. Se o M35 der `r > 1`, o sandbox no celular do E6 precisa de outra estratégia (seção 3). O E2 não para por isso, mas o relatório da F4 registra o número, para a decisão do E6 ser informada.
 
 <!-- mentor:plano:fim -->
+
+## Desfecho e Composição do Épico
+
+O épico cumpriu o objetivo: a plataforma web do E6 e do E7 é o **Babylon.js** (ADR-010, aceita em 13/12/2026), e a física do núcleo cabe no navegador num Web Worker. As seis fatias foram concluídas:
+
+- **TASK-SPIKE-004 · F1 (física no navegador):** Worker com o núcleo em wasm32 e quadro de estado v1. Razão custo/tempo `r` de 0,41 no desktop (pior segundo 0,77) e 0,71 no Galaxy M35 (picos de 1,2). O celular só pede folga inicial, não outra arquitetura.
+- **TASK-SPIKE-005 · F2 (cena de referência portátil):** glb em duas versões (0,87 MB brotli na compacta), contrato de cena v1, bola por glifos SDF (diferença média de 0,06/255 contra o app) e oráculo. Lacuna registrada: `travas_abertas` fora do quadro v1.
+- **TASK-SPIKE-006 · F3a (Bevy web):** passa nos eliminatórios do desktop (6,0/6,5 MB, primeiro quadro de 3,0 a 3,2 s, 82 a 103 FPS), mas desenha a 0,5 FPS no M35. Deixou as peças comuns (`reprodutor.js`, `medidas.js`).
+- **TASK-SPIKE-007 · F3b (Babylon.js 9.39):** os mesmos contratos sem mudar nenhum, ~1,6 MB brotli e desktop estável. Corrigiu a pose dos nós animados na versão compacta da F2.
+- **TASK-SPIKE-008 · F3c (Three.js r187):** fica abaixo do Babylon no desktop e é o melhor no M35 no perfil mínimo (59-60 FPS sem estúdio).
+- **TASK-SPIKE-009 · F4 (comparação e decisão):** o Bevy no perfil mínimo continua sem passar no M35 (8,6-8,7 FPS no WebGL2, 6 FPS no WebGPU). Babylon e Three passam, e o veredito de beleza do mantenedor desempatou pelo Babylon. Saíram a ADR-010, o padrão de stack `babylonjs.md`, a TASK-RF-057 (E6, painel de efeitos) e o rascunho do épico nativo (E11, TASK-SPIKE-010).
+
+**Armadilhas e aprendizados que ficam:**
+- O celular mudou de peso no meio do épico: a Revisão 1 o rebaixou a teste informativo, e a Revisão 3 o devolveu à decisão depois que o Bevy web desenhou a 0,5 FPS no M35 enquanto passava no desktop. Quem planejar um teste de plataforma web deve pôr o celular como critério desde o início.
+- Comparar engines só é justo com os mesmos contratos (quadro v1, `cena.json`, glb compacto, `bola.wgsl`) e o mesmo perfil. A medida do Bevy no celular com a cena do contrato (0,4 FPS) só ficou comparável depois de rodar o `?minimo` nos três.
+- O determinismo do núcleo no wasm foi conferido no V8 e no SpiderMonkey (digest `34fd7be2d5a90bd0` da semente 1 igual em todos os navegadores medidos). O JavaScriptCore (Safari) ficou sem prova, por falta de aparelho Apple.
+
+**O que não foi feito e por quê:** o Babylon Native e as engines nativas saíram do E2 e foram para o E11. Em 20/12/2026, o mantenedor descartou reaproveitar este épico para uma versão sem engine (um único HTML com wasm e malha por código) e mandou só encerrá-lo. A ideia fica de fora deste registro, sem tarefa criada.
+
+**Gates:** o épico coordenador não tem código próprio. Os gates foram rodados e registrados em cada fatia.
+
+Achados encaminhados: nenhum. Tarefas geradas pelo épico: TASK-RF-057 (pela F4).
