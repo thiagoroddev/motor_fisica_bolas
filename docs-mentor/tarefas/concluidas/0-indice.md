@@ -8,6 +8,7 @@ As 100 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
+| 20/12/26 08:00 | [`TASK-BG-021`](./2026-12-20--08h00--TASK-BG-021--estudo-humano.md) | BG | Godot, Unity e Babylon: alternar o tema volta exposição e rugosidade do piso ao padrão do tema (padrao_por_tema do contrato) e marca Personalizado, como o Bevy | - | concluida | dispensado |
 | 20/12/26 00:35 | [`TASK-BG-020`](./2026-12-20--00h35--TASK-BG-020--estudo-humano.md) | BG | Tema claro no benchmark: --tema vale junto com o preset e o claro muda só a luz, com as cores do escuro | - | concluida | aprovado |
 | 19/12/26 10:18 | [`TASK-SPIKE-026`](./2026-12-19--10h18--TASK-SPIKE-026--estudo-humano.md) | SPIKE | E11 F3b · Unity 6.7 URP Android: build arm64, UI mobile e medição no aparelho | 2/3 de TASK-SPIKE-013 | concluida | aprovado |
 | 18/12/26 23:33 | [`TASK-SPIKE-027`](./2026-12-18--23h33--TASK-SPIKE-027--estudo-humano.md) | SPIKE | E11 F3c · Unity 6.7 URP Web: build WebGL/WASM, ponte Rust e medição no navegador | 3/3 de TASK-SPIKE-013 | concluida | aprovado |
@@ -107,4 +108,3 @@ As 100 mais recentes, da mais nova para a mais antiga.
 | 05/11/26 19:09 | [`TASK-RF-012`](./2026-11-05--19h09--TASK-RF-012--estudo-humano.md) | RF | Estúdio biomecânico MyoSim com perna multi-articulada de 7 eixos, calçado 3D e física aerodinâmica | - | concluida | nao_requer |
 | 05/11/26 19:08 | [`TASK-RF-017`](./2026-11-05--19h08--TASK-RF-017--estudo-humano.md) | RF | Acoplamento do impacto ao solver contínuo de aerodinâmica a 240 Hz | 5/5 de TASK-RF-012 | concluida | nao_requer |
 | 04/11/26 19:35 | [`TASK-RF-016`](./2026-11-04--19h35--TASK-RF-016--estudo-humano.md) | RF | Calçado 3D anatômico sobreposto aos ossos do pé | 4/5 de TASK-RF-012 | concluida | aprovado |
-| 04/11/26 16:25 | [`TASK-RF-015`](./2026-11-04--16h25--TASK-RF-015--estudo-humano.md) | RF | Interface completa mint/dark, preparação de pose e modos assistido e manual | 3/5 de TASK-RF-012 | concluida | aprovado |

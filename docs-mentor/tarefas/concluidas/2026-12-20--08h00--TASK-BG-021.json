@@ -4,7 +4,7 @@
   "tipo": "BG",
   "titulo": "Godot, Unity e Babylon: alternar o tema volta exposição e rugosidade do piso ao padrão do tema (padrao_por_tema do contrato) e marca Personalizado, como o Bevy",
   "fatia_de": null,
-  "estado": "em-execucao",
+  "estado": "concluida",
   "cerimonia": "Standard",
   "perfil": "compacto",
   "valor": "importante",
@@ -23,7 +23,7 @@
   "criada_em": "20/12/26 02:01",
   "iniciada_em": "20/12/26 02:01",
   "commit_base": "b9c5f6ea0af5a8b2f826407c04e5234d39585669",
-  "concluida_em": null,
+  "concluida_em": "20/12/26 08:00",
   "plano": {
     "muda": [
       "[MODIFY] benchmark/engines/godot/projeto/principal.gd - padrao_no_tema(c, tema) (ajuste da Godot, senão padrao_por_tema, senão padrao), usado por aplicar_preset; mudar_chave('tema') volta ao padrão do tema novo os itens com padrao_por_tema (_voltar_ao_padrao_do_tema)",
@@ -213,7 +213,7 @@
   "riscos_aceitos": [],
   "absorvida_por": null,
   "cancelamento_motivo": null,
-  "narrativa": null,
+  "narrativa": "2026-12-20--08h00--TASK-BG-021--estudo-humano.md",
   "revisao_de_task": {
     "em": "20/12/26 07:14",
     "commit_base": "b9c5f6ea0af5a8b2f826407c04e5234d39585669",
