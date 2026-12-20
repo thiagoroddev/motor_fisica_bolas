@@ -1,0 +1,306 @@
+{
+  "id": "TASK-BG-020",
+  "revisao_incremental_requerida": false,
+  "tipo": "BG",
+  "titulo": "Tema claro no benchmark: --tema vale junto com o preset e o claro muda só a luz, com as cores do escuro",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": "compacto",
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "P"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "19/12/26 12:22",
+  "iniciada_em": "19/12/26 12:22",
+  "commit_base": "fe8205f80b84113dbdd7b842ae1e414a88b624bc",
+  "concluida_em": "20/12/26 00:35",
+  "plano": {
+    "muda": [
+      "[MODIFY] src/sorteio/graficos_ui.rs - ConfigGrafica::inicial(tema, preset): aplica o preset e depois o tema; teste tema_claro_da_linha_de_comando_vale_junto_com_o_preset",
+      "[MODIFY] src/sorteio/graficos_ui.rs - aplicar_config_grafica: cor, metal e rugosidade de piso, pódio, parede, teto, ripado e arco, a cor do telão e a cor de fundo (ClearColor) são as do escuro nos dois temas; o tema muda só luz",
+      "[MODIFY] src/sorteio/mod.rs - lê --tema e o preset (Alta no benchmark sem --preset) e chama ConfigGrafica::inicial; sai o bloco antigo do --tema que rodava antes do preset",
+      "[MODIFY] src/sorteio/graficos_ui.rs - ConfigGrafica::exposicao_padrao(tema): escuro -1,0 EV, claro 0,5; usada no padrão, no preset e ao alternar o tema (sai EXPOSICAO_PADRAO)",
+      "[MODIFY] benchmark/contrato/painel.json - exposicao: padrao 0,5 vira padrao_por_tema {escuro: -1,0, claro: 0,5}; Godot, Unity e Babylon já leem padrao_por_tema ao aplicar o preset"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Teste cobre tema + preset: claro com cada preset sai claro, com o preset de origem, Personalizado, rugosidade do claro e o resto do preset intacto; escuro + preset igual ao preset puro; sem preset o tema vale",
+        "teste": "src/sorteio/graficos_ui.rs > tema_claro_da_linha_de_comando_vale_junto_com_o_preset",
+        "evidencia": {
+          "comando": "cargo test -q --bin sala_bolas sorteio::graficos_ui::tests::tema_claro_da_linha_de_comando_vale_junto_com_o_preset",
+          "codigo_saida": 0,
+          "saida": "running 1 test\n.\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 187 filtered out; finished in 0.00s",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-020-criterio-0-1797737389295.log",
+          "executado_em": "20/12/26 00:29"
+        }
+      },
+      {
+        "texto": "--benchmark-engines --tema claro --captura <png> 6 sai claro e diferente da captura escura no benchmark/calibracao/comparar.mjs (antes: 0,18% dos pixels)",
+        "teste": "nao se aplica: captura do app release comparada pelo comparar.mjs, evidencia registrada no criterio",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "Build release do ramo, BEVY_ASSET_ROOT=<worktree>, --benchmark-engines --captura <png> 6 (preset Alta), com exposição por tema. comparar.mjs escuro x claro: Global ref=0.123 engine=0.3082 diff=150.53% (mais_clara). Escuro antes da exposição -1,0 x depois: 0.247 -> 0.123 (-50,2%, ~-1,5 EV); claro igual (0%). Commit base fe8205f construído do zero: escuro x claro diff=0.01% (o defeito). Painel: claro CLARO (TV) / PERSONALIZ. (ALTA); escuro ESCURO (SHOW) / ALTA.",
+          "log_ref": null,
+          "executado_em": "20/12/26 00:29"
+        }
+      },
+      {
+        "texto": "No claro, os materiais do estúdio têm a cor do escuro: a diferença entre as capturas é de brilho, sem chão, pódio ou paredes claros",
+        "teste": "nao se aplica: inspeção das duas capturas",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "Capturas lado a lado: no claro, piso, pódio, paredes e fundo ficam com a cor do escuro (azul-marinho), mais iluminados; nada branco. Diferença por região no comparar.mjs: +18% a +32% em quase toda a grade, só brilho.",
+          "log_ref": null,
+          "executado_em": "19/12/26 12:55"
+        }
+      },
+      {
+        "texto": "Gates tipos, lint, testes e build passam",
+        "teste": "nao se aplica: task gates TASK-BG-020",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "task gates TASK-BG-020 depois da última edição de código: tipos, lint (clippy reanalisou sala_bolas), testes, build e determinismo aprovados, logs em docs-mentor/.evidencias/logs/TASK-BG-020-*-17977*.log. Testes de contrato em node (benchmark/registro.test.mjs): 12/12.",
+          "log_ref": null,
+          "executado_em": "20/12/26 00:34"
+        }
+      },
+      {
+        "texto": "Escuro abre com exposição -1,0 (preset continua ALTA, sem Personalizado) e o claro com 0,5; o contrato e o teste de presets concordam",
+        "teste": "src/sorteio/graficos_ui.rs > tema_claro_da_linha_de_comando_vale_junto_com_o_preset e presets_do_bevy_iguais_ao_contrato",
+        "evidencia": {
+          "comando": "cargo test -q --bin sala_bolas sorteio::graficos_ui::tests::presets_do_bevy_iguais_ao_contrato",
+          "codigo_saida": 0,
+          "saida": "running 1 test\n.\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 187 filtered out; finished in 0.00s",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-020-criterio-4-1797737396529.log",
+          "executado_em": "20/12/26 00:29"
+        }
+      }
+    ],
+    "impacto": "Bevy (src/sorteio): partida pela linha de comando, materiais do estúdio no claro e exposição por tema. Contrato painel.json: exposição padrão por tema, lida por Godot, Unity e Babylon ao aplicar o preset (o escuro delas também passa a -1,0).",
+    "riscos": [
+      "Rodada em claro sai marcada Personalizado no registro (o preset do contrato é escuro): é o comportamento correto e está no teste",
+      "O claro fica mais escuro que antes (materiais escuros); a calibração de luz do claro vem depois, pelo UE como referência visual",
+      "Godot, Unity e Babylon ficam 1,5 EV mais escuras no escuro (paridade com o Bevy); ao alternar o tema nelas a exposição não volta ao padrão do claro (só o Bevy reseta)"
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Standard compacto: correcao delimitada com causa e solucao conhecidas",
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": null,
+      "roteiro": "capturas claro e escuro do --benchmark-engines comparadas pelo comparar.mjs",
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null,
+    "pedido_original": "No app Bevy, --benchmark-engines --tema claro abre no escuro; corrigir para o --tema claro valer junto com o preset (decidir antes se o preset deve fixar o tema). Mantenedor, ao aprovar: o tema claro é pra mudar só luzes, os objetos não devem mudar de cor; a cor padrão é a do modo escuro. Na validação (20/12/26): o modo escuro precisa ter a exposição em -1.0, fora isso está ok; exposição por tema no contrato (escolha do mantenedor).",
+    "solucao_sugerida": "aplicar o tema depois do preset",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Ordem de precedência explícita: padrão < preset < flags da linha de comando (como nos outros ajustes --led, --so-chao, que já vêm depois do preset)",
+        "pegaria_o_caso": "sim: o --tema passa a valer depois do preset, sem mudar o contrato",
+        "custo": "baixo, local ao Bevy"
+      },
+      {
+        "pratica": "Tirar o tema dos presets do contrato (o preset não fixa o tema)",
+        "pegaria_o_caso": "sim, e a rodada em claro deixaria de ser Personalizado",
+        "custo": "alto: versão nova do contrato painel.json e mudança nas quatro engines; fora do tamanho do conserto"
+      }
+    ],
+    "problema_canonico": "precedência de configuração (defaults < preset < linha de comando)",
+    "discordancia": "Nada a objetar. Fica para depois: a rugosidade do piso por tema está no contrato (padrao_por_tema 0,08/0,18) e é propriedade de material; com 'cor só do escuro' o mantenedor pode querer um valor só.",
+    "restricoes_reavaliadas": []
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check --workspace && cargo check -p nucleo_bolas --target wasm32-unknown-unknown",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/kind-leavitt-355037)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 12.92s\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.22s",
+      "executado_em": "20/12/26 00:30",
+      "commit_execucao": "fe8205f80b84113dbdd7b842ae1e414a88b624bc",
+      "arvore_hash": "49382a8ad3522dd4a1322d03cba347b61021461a",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-020-tipos-1797737413582.log",
+      "chave_cache": "e5b9dd1c1c4ea52325c563b00f0e5b8e71b3a76d5fd7b537eb565525c9979580",
+      "digest_insumos": "49382a8ad3522dd4a1322d03cba347b61021461a",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy --workspace -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/kind-leavitt-355037)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 2.90s",
+      "executado_em": "20/12/26 00:30",
+      "commit_execucao": "fe8205f80b84113dbdd7b842ae1e414a88b624bc",
+      "arvore_hash": "49382a8ad3522dd4a1322d03cba347b61021461a",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-020-lint-1797737417998.log",
+      "chave_cache": "f5832ba262b46487fdcd7c59131b09b42b111933f635b727c28705b179eeb053",
+      "digest_insumos": "49382a8ad3522dd4a1322d03cba347b61021461a",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test --workspace",
+      "codigo_saida": 0,
+      "saida": "running 117 tests\ntest ambiente::tests::fatores_cor_e_atrito_respeitam_limites_seguros ... ok\ntest ambiente::tests::gravidade_e_ar_umido_conferem_com_referencias_geodesicas ... ok\n... [323 linhas omitidas] ...\n     Running unittests src/lib.rs (target/debug/deps/nucleo_bolas-501102145f75cb2f)\n     Running unittests src/lib.rs (target/debug/deps/nucleo_nativo-832296eb743280ec)\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-3c646b36448133b0)",
+      "executado_em": "20/12/26 00:31",
+      "commit_execucao": "fe8205f80b84113dbdd7b842ae1e414a88b624bc",
+      "arvore_hash": "49382a8ad3522dd4a1322d03cba347b61021461a",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-020-testes-1797737507802.log",
+      "chave_cache": "0918ce887486d7c80ebaf3ae2222dd3c62f49c75253216cd9b3a822ef70cc8c9",
+      "digest_insumos": "49382a8ad3522dd4a1322d03cba347b61021461a",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build --workspace",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/kind-leavitt-355037)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 51.74s",
+      "executado_em": "20/12/26 00:32",
+      "commit_execucao": "fe8205f80b84113dbdd7b842ae1e414a88b624bc",
+      "arvore_hash": "49382a8ad3522dd4a1322d03cba347b61021461a",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-020-build-1797737560971.log",
+      "chave_cache": "0c90b16c7df4c7d64a10b8748328c889c0aa9ae789b1df2d4e7fdade4097d049",
+      "digest_insumos": "49382a8ad3522dd4a1322d03cba347b61021461a",
+      "vermelho_dispensado": null
+    },
+    "determinismo": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "node ferramentas/determinismo/comparar_alvos.mjs",
+      "codigo_saida": 0,
+      "saida": "determinismo: digests no nativo...\ndeterminismo: compilando para wasm32-unknown-unknown...\ndeterminismo: 10 sorteios no wasm32, 6 por vez (cerca de 30 s cada)...\n... [11 linhas omitidas] ...\n9     Manaus      10       89991b8b6dcff6c6  89991b8b6dcff6c6  89991b8b6dcff6c6  ok\n\ndeterminismo: 10 casos iguais na referência, no nativo e no wasm32 [96 s]",
+      "executado_em": "20/12/26 00:34",
+      "commit_execucao": "fe8205f80b84113dbdd7b842ae1e414a88b624bc",
+      "arvore_hash": "49382a8ad3522dd4a1322d03cba347b61021461a",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-020-determinismo-1797737658021.log",
+      "chave_cache": "e0923b37cd3310217c4c021325167dd397c16b80742bfcb05ec4936661db0ad6",
+      "digest_insumos": "49382a8ad3522dd4a1322d03cba347b61021461a",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor em 20/12/26, depois de ver as capturas escuro e claro do --benchmark-engines e o roteiro: 'o modo escuro precisa ter a exposição em -1.0, fora isso está ok. pode finalizar.' A exposição -1,0 do escuro foi feita em seguida e conferida por captura (escuro 50,2% mais escuro, claro igual, preset ALTA).",
+      "executado_em": "20/12/26 00:34",
+      "commit_execucao": "fe8205f80b84113dbdd7b842ae1e414a88b624bc",
+      "arvore_hash": "49382a8ad3522dd4a1322d03cba347b61021461a",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "20/12/26 00:34",
+  "validacao_motivo": "Mantenedor em 20/12/26, depois de ver as capturas escuro e claro do --benchmark-engines e o roteiro: 'o modo escuro precisa ter a exposição em -1.0, fora isso está ok. pode finalizar.' A exposição -1,0 do escuro foi feita em seguida e conferida por captura (escuro 50,2% mais escuro, claro igual, preset ALTA).",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-20--00h35--TASK-BG-020--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "20/12/26 00:34",
+    "commit_base": "fe8205f80b84113dbdd7b842ae1e414a88b624bc",
+    "digest_do_codigo": "79affe78b16aceead6f7d341ea5d9e4b0a45a95503cb8a69bfbdf70f5fb84d11",
+    "duracao_ms": 244,
+    "linhas_adicionadas": 93,
+    "arquivos": [
+      "benchmark/contrato/painel.json",
+      "src/sorteio/graficos_ui.rs",
+      "src/sorteio/mod.rs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:port-oop-to-bevy-ecs",
+      "padrao:rust",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "git diff fe8205f -- src/sorteio/graficos_ui.rs src/sorteio/mod.rs benchmark/contrato/painel.json: ConfigGrafica::inicial, exposicao_padrao e seus testes, leitura de --tema/--preset em run(), materiais e ClearColor em aplicar_config_grafica, exposição por tema no contrato. Carregados: skill revisao (modo leve), padrões rust e port-oop-to-bevy-ecs. Docs conferidas: ficha Benchmark de engines, PARIDADE_ENGINES.md e --help não contradizem.",
+    "achados": [
+      {
+        "nivel": "observacao",
+        "arquivo": "src/sorteio/graficos_ui.rs",
+        "linha": 2005,
+        "problema": "A regra 'o tema não muda cor de material' só está no código (os ramos dos materiais não leem mais o tema); nenhum teste a guarda, porque os valores vivem dentro do sistema ECS.",
+        "sugestao": "Se a regra voltar a quebrar, extrair os valores por papel numa função pura sem parâmetro de tema e testá-la.",
+        "destino": "descartar",
+        "motivo": "o diff remove a dependência do tema; a captura do critério 2 confere a regra"
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "src/sorteio/graficos_ui.rs",
+        "linha": 2008,
+        "problema": "A rugosidade do piso ainda muda com o tema (padrao_por_tema 0,08/0,18 do contrato), e é propriedade de material.",
+        "sugestao": "Decidir com o mantenedor se vira um valor só; muda o contrato e as engines Godot, Unity e Babylon.",
+        "destino": "tarefa",
+        "motivo": "se o mantenedor quiser um valor só"
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "benchmark/contrato/painel.json",
+        "linha": 642,
+        "problema": "Com a exposição por tema, Godot, Unity e Babylon aplicam o padrão do tema só pelo preset; ao alternar o tema elas mantêm a exposição anterior, e o Bevy volta ao padrão do tema.",
+        "sugestao": "Na próxima fatia de cada engine, resetar a exposição (e a rugosidade) ao padrão do tema na troca de tema, como o Bevy.",
+        "destino": "tarefa",
+        "motivo": "mexe nas engines, fora desta tarefa do Bevy"
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "src/sorteio/mod.rs",
+        "linha": 1465,
+        "problema": "Valor de --tema diferente de 'claro' (ou --tema=claro) cai no escuro sem aviso, ao contrário do --preset inválido.",
+        "sugestao": "Avisar no stderr como o --preset.",
+        "destino": "descartar",
+        "motivo": "comportamento anterior à tarefa, fora do escopo"
+      }
+    ]
+  }
+}

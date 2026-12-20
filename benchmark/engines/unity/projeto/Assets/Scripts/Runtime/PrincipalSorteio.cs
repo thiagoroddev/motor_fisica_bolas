@@ -10,11 +10,13 @@ using GLTFast;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.EnhancedTouch;
 using UnityEngine.Networking;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.UIElements;
 using Debug = UnityEngine.Debug;
+using Touch = UnityEngine.InputSystem.EnhancedTouch.Touch;
 
 namespace E11Benchmark
 {
@@ -73,6 +75,7 @@ namespace E11Benchmark
 
         // Estado público lido por EfeitosURP / MedidaBenchmark / PainelController
         public string Plataforma { get; private set; } = "desktop";
+        public bool UiMobile { get; private set; }
         public JObject CenaJson { get; private set; }
         public JObject BolaJson { get; private set; }
         public JObject PainelJson { get; private set; }
@@ -191,6 +194,9 @@ namespace E11Benchmark
         private bool _semPainelCli;
         private bool _abrirInfoCli;
         private bool _abrirAtalhosCli;
+        private bool _mobileUiCli;
+        private float _pinchDistAnt = -1f;
+        private Vector2 _panMedioAnt;
         private string _presetCli = "";
         private string _temaCli = "";
         private string _efeitosCli = "";
@@ -201,31 +207,104 @@ namespace E11Benchmark
         private int _autotesteFeitos, _autotesteIguais, _autotesteTotal;
         private string _autotesteDiverg = "";
 
+        public string NomeRenderizador()
+        {
+            if (Plataforma == "web")
+            {
+                return SystemInfo.graphicsDeviceType == GraphicsDeviceType.WebGPU ? "webgpu" : "webgl2";
+            }
+            if (Plataforma == "android")
+            {
+                return SystemInfo.graphicsDeviceType == GraphicsDeviceType.Vulkan ? "urp_vulkan" : "urp_gles3";
+            }
+            return "urp_forward_plus";
+        }
+
+        public string NomeRenderizadorCurto()
+        {
+            if (Plataforma == "web")
+            {
+                return SystemInfo.graphicsDeviceType == GraphicsDeviceType.WebGPU ? "WebGPU" : "WebGL2";
+            }
+            if (Plataforma == "android")
+            {
+                return SystemInfo.graphicsDeviceType == GraphicsDeviceType.Vulkan ? "Vulkan" : "OpenGLES3";
+            }
+            return SystemInfo.graphicsDeviceType.ToString();
+        }
+
+        private static string UrlStreaming(string relativo)
+        {
+            string rel = relativo.TrimStart('/');
+            string sa = Application.streamingAssetsPath;
+            if (sa.Contains("://", StringComparison.Ordinal))
+                return sa.TrimEnd('/') + "/" + rel;
+            return new Uri(Path.Combine(sa, rel)).AbsoluteUri;
+        }
+
+        private static async Task<byte[]> LerBytesStreamingAsync(string relativo)
+        {
+#if (UNITY_WEBGL || UNITY_ANDROID) && !UNITY_EDITOR
+            string url = UrlStreaming(relativo);
+            using var req = UnityWebRequest.Get(url);
+            var op = req.SendWebRequest();
+            while (!op.isDone) await Task.Yield();
+            if (req.result != UnityWebRequest.Result.Success)
+            {
+                Debug.LogWarning($"[E11] Falha ao baixar {url}: {req.error}");
+                return null;
+            }
+            return req.downloadHandler.data;
+#else
+            string p = Path.Combine(Application.streamingAssetsPath, relativo);
+            await Task.CompletedTask;
+            return File.Exists(p) ? File.ReadAllBytes(p) : null;
+#endif
+        }
+
+        private static async Task<string> LerTextoStreamingAsync(string relativo)
+        {
+            byte[] b = await LerBytesStreamingAsync(relativo);
+            return b != null ? Encoding.UTF8.GetString(b) : null;
+        }
+
         private async void Start()
         {
             _relogioApp = Stopwatch.StartNew();
             Application.runInBackground = true;
             Plataforma = Application.platform == RuntimePlatform.Android ? "android"
                 : (Application.platform == RuntimePlatform.WebGLPlayer ? "web" : "desktop");
+            if (Plataforma == "android")
+            {
+                Screen.sleepTimeout = SleepTimeout.NeverSleep;
+                // No Android o Unity limita a 30 FPS por padrão com vSyncCount=0; libera para a taxa nativa da tela (60/90/120 Hz).
+                double hz = Screen.currentResolution.refreshRateRatio.value;
+                Application.targetFrameRate = Mathf.Max(120, Mathf.CeilToInt((float)hz));
+            }
+            EnhancedTouchSupport.Enable();
             MarcaEngineProntaMs = _relogioApp.ElapsedMilliseconds;
 
             LerArgumentosCli();
-            CarregarJsons();
+            UiMobile = Plataforma == "android" || _mobileUiCli;
+            await CarregarJsonsAsync();
             CarregarPaletaBolas();
 
             Fisica = new FisicaNativa();
             Medida = new MedidaBenchmark();
+            var tarefaFisicaInfo = Fisica.AguardarProntoAsync();
 
             MontarCameraPrincipalEVolume();
-            MontarIblESkybox();
+            await MontarIblESkyboxAsync();
             MontarPisoSimples();
             MontarLuzes();
             MontarCam2();
             MontarAudioFontes();
-            PrepararEsferaBolas();
+            await PrepararEsferaBolasAsync();
 
             await CarregarModelosGltfAsync();
             MarcaModelosMs = _relogioApp.ElapsedMilliseconds;
+
+            await tarefaFisicaInfo;
 
             // Monta 1..N globos
             SincronizarQuantidadeGlobos(NGlobos, forcarIniciar: true);
@@ -233,8 +312,9 @@ namespace E11Benchmark
             // Monta UI Toolkit
             MontarPainelUi();
 
-            // Aplica preset inicial
-            string presetIni = !string.IsNullOrEmpty(_presetCli) ? _presetCli : "alta";
+            // Aplica preset inicial (contrato v4: web -> media, desktop -> alta)
+            string padraoPlataforma = (string)PainelJson?["preset_inicial"]?[Plataforma] ?? (Plataforma == "web" ? "media" : "alta");
+            string presetIni = !string.IsNullOrEmpty(_presetCli) ? _presetCli : padraoPlataforma;
             AplicarPreset(presetIni);
             if (!string.IsNullOrEmpty(_temaCli)) MudarChave("tema", _temaCli);
             if (!string.IsNullOrEmpty(_efeitosCli)) AplicarEfeitosCli(_efeitosCli);
@@ -253,10 +333,13 @@ namespace E11Benchmark
             _pronto = true;
             Painel?.AtualizarGlobos();
             AtualizarTvsECam2();
+#if UNITY_WEBGL && !UNITY_EDITOR
+            FisicaNativa.e11_web_marcar_pronto(NomeRenderizador());
+#endif
 
             if (_medirAoIniciar)
             {
-                Medida.SairAoFim = string.IsNullOrEmpty(_capturaPath);
+                Medida.SairAoFim = Plataforma != "web" && string.IsNullOrEmpty(_capturaPath);
                 Medir();
             }
             else if (_iniciarAoAbrir)
@@ -267,6 +350,35 @@ namespace E11Benchmark
 
         private void LerArgumentosCli()
         {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            string orig = FisicaNativa.e11_web_origin();
+            if (!string.IsNullOrEmpty(orig)) UrlServidor = orig.TrimEnd('/');
+            string absUrl = Application.absoluteURL;
+            if (!string.IsNullOrEmpty(absUrl))
+            {
+                int qIdx = absUrl.IndexOf('?');
+                int hIdx = absUrl.IndexOf('#');
+                string query = "";
+                if (qIdx >= 0)
+                {
+                    int fim = hIdx > qIdx ? hIdx : absUrl.Length;
+                    query = absUrl.Substring(qIdx + 1, fim - qIdx - 1);
+                }
+                if (hIdx >= 0 && hIdx + 1 < absUrl.Length)
+                {
+                    string h = absUrl.Substring(hIdx + 1);
+                    query = string.IsNullOrEmpty(query) ? h : query + "&" + h;
+                }
+                foreach (string parte in query.Split('&', StringSplitOptions.RemoveEmptyEntries))
+                {
+                    int eq = parte.IndexOf('=');
+                    string k = Uri.UnescapeDataString(eq >= 0 ? parte.Substring(0, eq) : parte).Trim().ToLowerInvariant();
+                    string v = eq >= 0 ? Uri.UnescapeDataString(parte.Substring(eq + 1)).Trim() : "";
+                    AplicarParametro(k, v);
+                }
+            }
+            return;
+#else
             string[] argv = Environment.GetCommandLineArgs();
             for (int i = 1; i < argv.Length; i++)
             {
@@ -274,48 +386,56 @@ namespace E11Benchmark
                 if (!a.StartsWith("--", StringComparison.Ordinal)) continue;
                 string corpo = a.Substring(2);
                 int eq = corpo.IndexOf('=');
-                string k = eq >= 0 ? corpo.Substring(0, eq) : corpo;
+                string k = (eq >= 0 ? corpo.Substring(0, eq) : corpo).ToLowerInvariant();
                 string v = eq >= 0 ? corpo.Substring(eq + 1) : "";
+                AplicarParametro(k, v);
+            }
+#endif
+        }
 
-                switch (k)
-                {
-                    case "preset": _presetCli = v.ToLowerInvariant(); break;
-                    case "tema": _temaCli = v.ToLowerInvariant(); break;
-                    case "efeitos": _efeitosCli = v; break;
-                    case "globos":
-                        if (int.TryParse(v, out int ng)) NGlobos = Mathf.Clamp(ng, 1, MaxGlobos);
-                        break;
-                    case "semente":
-                        if (ulong.TryParse(v, out ulong sem)) _sementeCli = sem;
-                        break;
-                    case "reproduzir":
-                        ModoReproduzir = true;
-                        CarregarReproducao(v);
-                        break;
-                    case "camera": _cameraCli = v; break;
-                    case "medir": _medirAoIniciar = true; break;
-                    case "iniciar": _iniciarAoAbrir = true; break;
-                    case "sem-audio": MusicaAtiva = false; break;
-                    case "sem-painel": _semPainelCli = true; break;
-                    case "info": _abrirInfoCli = true; break;
-                    case "atalhos": _abrirAtalhosCli = true; break;
-                    case "captura": _capturaPath = v; break;
-                    case "em":
-                        if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out double emS))
-                            _capturaEmS = emS;
-                        break;
-                    case "vsync":
-                        if (int.TryParse(v, out int vs)) _vsyncCli = vs;
-                        break;
-                    case "servidor":
-                        if (!string.IsNullOrEmpty(v)) UrlServidor = v.TrimEnd('/');
-                        break;
-                    case "janela":
-                        var dims = v.Split('x');
-                        if (dims.Length == 2 && int.TryParse(dims[0], out int jw) && int.TryParse(dims[1], out int jh))
-                            Screen.SetResolution(jw, jh, FullScreenMode.Windowed);
-                        break;
-                }
+        private void AplicarParametro(string k, string v)
+        {
+            switch (k)
+            {
+                case "preset": _presetCli = v.ToLowerInvariant(); break;
+                case "tema": _temaCli = v.ToLowerInvariant(); break;
+                case "efeitos": _efeitosCli = v; break;
+                case "globos":
+                    if (int.TryParse(v, out int ng)) NGlobos = Mathf.Clamp(ng, 1, MaxGlobos);
+                    break;
+                case "semente":
+                    if (ulong.TryParse(v, out ulong sem)) _sementeCli = sem;
+                    break;
+                case "reproduzir":
+                    ModoReproduzir = true;
+#if !UNITY_WEBGL || UNITY_EDITOR
+                    CarregarReproducao(v);
+#endif
+                    break;
+                case "camera": _cameraCli = v; break;
+                case "medir": _medirAoIniciar = string.IsNullOrEmpty(v) || v != "0"; break;
+                case "iniciar": _iniciarAoAbrir = string.IsNullOrEmpty(v) || v != "0"; break;
+                case "sem-audio": MusicaAtiva = false; break;
+                case "sem-painel": _semPainelCli = string.IsNullOrEmpty(v) || v != "0"; break;
+                case "info": _abrirInfoCli = string.IsNullOrEmpty(v) || v != "0"; break;
+                case "atalhos": _abrirAtalhosCli = string.IsNullOrEmpty(v) || v != "0"; break;
+                case "mobile-ui": _mobileUiCli = string.IsNullOrEmpty(v) || v != "0"; break;
+                case "captura": _capturaPath = v; break;
+                case "em":
+                    if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out double emS))
+                        _capturaEmS = emS;
+                    break;
+                case "vsync":
+                    if (int.TryParse(v, out int vs)) _vsyncCli = vs;
+                    break;
+                case "servidor":
+                    if (!string.IsNullOrEmpty(v)) UrlServidor = v.TrimEnd('/');
+                    break;
+                case "janela":
+                    var dims = v.Split('x');
+                    if (dims.Length == 2 && int.TryParse(dims[0], out int jw) && int.TryParse(dims[1], out int jh))
+                        Screen.SetResolution(jw, jh, FullScreenMode.Windowed);
+                    break;
             }
         }
 
@@ -375,19 +495,22 @@ namespace E11Benchmark
             return t.Type == JTokenType.Float || t.Type == JTokenType.Integer ? (double)t : padrao;
         }
 
-        private void CarregarJsons()
+        private async Task CarregarJsonsAsync()
         {
-            string sa = Application.streamingAssetsPath;
-            CenaJson = JObject.Parse(File.ReadAllText(Path.Combine(sa, "cena/cena.json")));
-            BolaJson = JObject.Parse(File.ReadAllText(Path.Combine(sa, "cena/bola/bola.json")));
-            PainelJson = JObject.Parse(File.ReadAllText(Path.Combine(sa, "painel.json")));
-            GloboCfgJson = JObject.Parse(File.ReadAllText(Path.Combine(sa, "cena/globo_stresa.json")));
+            string cenaTxt = await LerTextoStreamingAsync("cena/cena.json");
+            string bolaTxt = await LerTextoStreamingAsync("cena/bola/bola.json");
+            string painelTxt = await LerTextoStreamingAsync("painel.json");
+            string globoTxt = await LerTextoStreamingAsync("cena/globo_stresa.json");
 
-            string srvTxt = Path.Combine(sa, "servidor.txt");
-            if (UrlServidor == "http://127.0.0.1:8093" && File.Exists(srvTxt))
+            CenaJson = JObject.Parse(cenaTxt);
+            BolaJson = JObject.Parse(bolaTxt);
+            PainelJson = JObject.Parse(painelTxt);
+            GloboCfgJson = JObject.Parse(globoTxt);
+
+            if (Plataforma != "web" && UrlServidor == "http://127.0.0.1:8093")
             {
-                string lido = File.ReadAllText(srvTxt).Trim().TrimEnd('/');
-                if (!string.IsNullOrEmpty(lido)) UrlServidor = lido;
+                string lido = await LerTextoStreamingAsync("servidor.txt");
+                if (!string.IsNullOrEmpty(lido)) UrlServidor = lido.Trim().TrimEnd('/');
             }
 
             var sim = GloboCfgJson["simulacao"];
@@ -468,10 +591,10 @@ namespace E11Benchmark
             }
         }
 
-        private void MontarIblESkybox()
+        private async Task MontarIblESkyboxAsync()
         {
-            string hdrPath = Path.Combine(Application.streamingAssetsPath, "cena/estudio_tv_ibl.hdr");
-            var hdrTex = HdrLoader.Carregar(hdrPath);
+            byte[] hdrBytes = await LerBytesStreamingAsync("cena/estudio_tv_ibl.hdr");
+            var hdrTex = HdrLoader.CarregarDeBytes(hdrBytes);
             var skyShader = SkyboxPanoramicShaderRef != null ? SkyboxPanoramicShaderRef : Shader.Find("Skybox/Panoramic");
             if (hdrTex != null && skyShader != null)
             {
@@ -651,6 +774,19 @@ namespace E11Benchmark
 
         private IEnumerator CarregarAudiosCoroutine()
         {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            FisicaNativa.e11_audio_iniciar(MusicaAtiva ? 1 : 0, VolumeLinear);
+            yield break;
+#elif UNITY_ANDROID && !UNITY_EDITOR
+            yield return CarregarClipUrl(UrlStreaming("cena/audio/trilha_sorteio.ogg"), c =>
+            {
+                _srcMusica.clip = c;
+                if (MusicaAtiva && c != null) _srcMusica.Play();
+            });
+            yield return CarregarClipUrl(UrlStreaming("cena/audio/sfx_inicio.ogg"), c => _clipInicio = c);
+            yield return CarregarClipUrl(UrlStreaming("cena/audio/sfx_captura.ogg"), c => _clipCaptura = c);
+            yield return CarregarClipUrl(UrlStreaming("cena/audio/sfx_conclusao.ogg"), c => _clipConclusao = c);
+#else
             string baseDir = Path.Combine(Application.streamingAssetsPath, "cena/audio");
             yield return CarregarClip(Path.Combine(baseDir, "trilha_sorteio.ogg"), c =>
             {
@@ -660,6 +796,17 @@ namespace E11Benchmark
             yield return CarregarClip(Path.Combine(baseDir, "sfx_inicio.ogg"), c => _clipInicio = c);
             yield return CarregarClip(Path.Combine(baseDir, "sfx_captura.ogg"), c => _clipCaptura = c);
             yield return CarregarClip(Path.Combine(baseDir, "sfx_conclusao.ogg"), c => _clipConclusao = c);
+#endif
+        }
+
+        private static IEnumerator CarregarClipUrl(string url, Action<AudioClip> onDone)
+        {
+            using var req = UnityWebRequestMultimedia.GetAudioClip(url, AudioType.OGGVORBIS);
+            yield return req.SendWebRequest();
+            if (req.result == UnityWebRequest.Result.Success)
+                onDone(DownloadHandlerAudioClip.GetContent(req));
+            else
+                Debug.LogWarning($"[E11] Falha ao carregar áudio {url}: {req.error}");
         }
 
         private static IEnumerator CarregarClip(string path, Action<AudioClip> onDone)
@@ -671,14 +818,14 @@ namespace E11Benchmark
                 onDone(DownloadHandlerAudioClip.GetContent(req));
         }
 
-        private void PrepararEsferaBolas()
+        private async Task PrepararEsferaBolasAsync()
         {
             _esferaMesh = CriarEsferaUv(_raioBolaM, 40, 24);
-            string glifosPath = Path.Combine(Application.streamingAssetsPath, "cena/bola/glifos_sdf.png");
-            if (File.Exists(glifosPath))
+            byte[] glifosBytes = await LerBytesStreamingAsync("cena/bola/glifos_sdf.png");
+            if (glifosBytes != null && glifosBytes.Length > 0)
             {
                 _glifosTex = new Texture2D(2, 2, TextureFormat.RGBA32, false, true);
-                _glifosTex.LoadImage(File.ReadAllBytes(glifosPath), false);
+                _glifosTex.LoadImage(glifosBytes, false);
                 _glifosTex.wrapMode = TextureWrapMode.Clamp;
                 _glifosTex.filterMode = FilterMode.Bilinear;
             }
@@ -745,28 +892,26 @@ namespace E11Benchmark
 
         private async Task CarregarModelosGltfAsync()
         {
-            string sa = Application.streamingAssetsPath;
-
             // 1. Estúdio
             EstudioRaiz = new GameObject("Estudio");
-            await CarregarGlbAsync(Path.Combine(sa, "cena/estudio.glb"), EstudioRaiz.transform);
+            await CarregarGlbAsync(UrlStreaming("cena/estudio.glb"), EstudioRaiz.transform);
             AplicarMateriaisTemaEmHierarquia(EstudioRaiz.transform, compartilhadoGlobo: false);
 
             // 2. Molde do globo (desativado; clonado para 1..7 globos compartilhando malhas e materiais)
             _globoMolde = new GameObject("GloboMolde");
             _globoMolde.SetActive(false);
-            await CarregarGlbAsync(Path.Combine(sa, "cena/globo.glb"), _globoMolde.transform);
+            await CarregarGlbAsync(UrlStreaming("cena/globo.glb"), _globoMolde.transform);
             AplicarMateriaisTemaEmHierarquia(_globoMolde.transform, compartilhadoGlobo: true);
         }
 
-        private async Task CarregarGlbAsync(string path, Transform pai)
+        private async Task CarregarGlbAsync(string url, Transform pai)
         {
             var matGen = new UrpLitMaterialGenerator(UrpLitOpacoTemplate, AcrilicoShaderRef);
             var gltf = new GltfImport(materialGenerator: matGen);
-            bool ok = await gltf.Load(new Uri(path).AbsoluteUri);
+            bool ok = await gltf.Load(url);
             if (!ok)
             {
-                Debug.LogError($"glTFast falhou ao carregar {path}");
+                Debug.LogError($"glTFast falhou ao carregar {url}");
                 return;
             }
             await gltf.InstantiateMainSceneAsync(pai);
@@ -993,7 +1138,6 @@ namespace E11Benchmark
             if (PainelJson?["presets"]?[id]?["valores"] is not JObject valores) return;
             string tema = (string)valores["tema"] ?? (Estado.TryGetValue("tema", out var ta) ? ta.ToString() : "escuro");
             if (tema == "padrao") tema = "escuro";
-            var ajuste = PainelJson?["calibracao"]?["unity"]?[tema]?["ajuste"] as JObject;
 
             foreach (var c in ConfiguracoesVisiveis())
             {
@@ -1007,7 +1151,7 @@ namespace E11Benchmark
                 }
                 else if (v != null && v.ToString() == "padrao")
                 {
-                    JToken pad = ajuste?[cid] ?? c["padrao_por_tema"]?[tema] ?? c["padrao"];
+                    JToken pad = PadraoNoTema(c, tema);
                     if (pad != null)
                         Estado[cid] = ConverterToken(pad, tipo);
                     else if (tipo == "valor")
@@ -1040,6 +1184,30 @@ namespace E11Benchmark
             Personalizado = false;
             EfeitosEfetivos = EfeitosURP.Aplicar(this, Estado);
             Painel?.AtualizarControles();
+        }
+
+        /// <summary>
+        /// O padrão de uma configuração num tema: o ajuste da Unity (calibracao.unity.&lt;tema&gt;.ajuste), senão o
+        /// padrao_por_tema do contrato, senão o padrao. null quando o contrato não dá nenhum.
+        /// </summary>
+        private JToken PadraoNoTema(JToken c, string tema)
+        {
+            var ajuste = PainelJson?["calibracao"]?["unity"]?[tema]?["ajuste"] as JObject;
+            return ajuste?[(string)c["id"]] ?? c["padrao_por_tema"]?[tema] ?? c["padrao"];
+        }
+
+        /// <summary>
+        /// Trocar o tema volta ao padrão do tema novo tudo o que o contrato dá por tema (exposição e rugosidade
+        /// do piso), como o ConfigGrafica::alternar_tema do Bevy.
+        /// </summary>
+        private void VoltarAoPadraoDoTema(string tema)
+        {
+            foreach (var c in ConfiguracoesVisiveis())
+            {
+                if (c["padrao_por_tema"] == null) continue;
+                JToken pad = PadraoNoTema(c, tema);
+                if (pad != null) Estado[(string)c["id"]] = ConverterToken(pad, (string)c["tipo"]);
+            }
         }
 
         private static object ConverterToken(JToken t, string tipo)
@@ -1078,6 +1246,7 @@ namespace E11Benchmark
         {
             if (Estado.TryGetValue(id, out var atual) && Equals(atual, valor)) return;
             Estado[id] = valor;
+            if (id == "tema") VoltarAoPadraoDoTema(valor?.ToString() ?? "escuro");
             Personalizado = true;
             EfeitosEfetivos = EfeitosURP.Aplicar(this, Estado);
             Painel?.AtualizarControles();
@@ -1332,25 +1501,44 @@ namespace E11Benchmark
         public void AlternarMusica()
         {
             MusicaAtiva = !MusicaAtiva;
+#if UNITY_WEBGL && !UNITY_EDITOR
+            FisicaNativa.e11_audio_configurar(MusicaAtiva ? 1 : 0, VolumeLinear);
+#else
             if (_srcMusica != null)
             {
                 _srcMusica.volume = MusicaAtiva ? VolumeLinear * 0.45f : 0f;
                 if (MusicaAtiva && _srcMusica.clip != null && !_srcMusica.isPlaying) _srcMusica.Play();
             }
             if (_srcSfx != null) _srcSfx.volume = MusicaAtiva ? VolumeLinear : 0f;
+#endif
             Painel?.AtualizarAudio();
         }
 
         public void AjustarVolume(float delta)
         {
             VolumeLinear = Mathf.Clamp(VolumeLinear + delta, 0f, 1f);
+#if UNITY_WEBGL && !UNITY_EDITOR
+            FisicaNativa.e11_audio_configurar(MusicaAtiva ? 1 : 0, VolumeLinear);
+#else
             if (_srcMusica != null && MusicaAtiva) _srcMusica.volume = VolumeLinear * 0.45f;
             if (_srcSfx != null && MusicaAtiva) _srcSfx.volume = VolumeLinear;
+#endif
         }
 
         private void TocarSfx(AudioClip clip)
         {
+#if !UNITY_WEBGL || UNITY_EDITOR
             if (MusicaAtiva && _srcSfx != null && clip != null) _srcSfx.PlayOneShot(clip);
+#endif
+        }
+
+        private void TocarSfxTipo(int tipo, AudioClip clipDesktop)
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if (MusicaAtiva) FisicaNativa.e11_audio_tocar_sfx(tipo);
+#else
+            TocarSfx(clipDesktop);
+#endif
         }
 
         public double TempoDoSorteio() => _tocando ? _tempoSimS : 0.0;
@@ -1417,6 +1605,10 @@ namespace E11Benchmark
 
         public void IniciarAutoteste()
         {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            Fisica.IniciarAutotesteWeb();
+            return;
+#else
             if (_autotesteRodando) return;
             _autotesteRodando = true;
             _autotesteFeitos = 0;
@@ -1437,10 +1629,17 @@ namespace E11Benchmark
                 _autotesteDiverg = string.Join(", ", div);
                 _autotesteRodando = false;
             });
+#endif
         }
 
         public (bool Rodando, int Feitos, int Iguais, int Total, string Divergentes) EstadoAutoteste()
-            => (_autotesteRodando, _autotesteFeitos, _autotesteIguais, _autotesteTotal, _autotesteDiverg);
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            return Fisica != null ? Fisica.EstadoAutotesteWeb() : (false, 0, 0, 0, "");
+#else
+            return (_autotesteRodando, _autotesteFeitos, _autotesteIguais, _autotesteTotal, _autotesteDiverg);
+#endif
+        }
 
         public void EnviarOuGravarMedida(string json, string preset, int nGlobos)
         {
@@ -1507,8 +1706,11 @@ namespace E11Benchmark
             {
                 string msg = MedidaBenchmark.GravarFallbackCli(json, preset, nGlobos);
                 Medida.Resultado += "\n" + msg;
-                if (!string.IsNullOrEmpty(erroHttp) && msg.StartsWith("sem servidor"))
+                if (!string.IsNullOrEmpty(erroHttp))
+                {
+                    Medida.Resultado += $" ({erroHttp})";
                     Debug.LogWarning($"[E11] Fallback local usado: {msg} | motivo HTTP: {erroHttp}");
+                }
             }
             Painel?.AtualizarBenchmark();
             if (Medida.SairAoFim) Application.Quit(0);
@@ -1544,7 +1746,7 @@ namespace E11Benchmark
                 if (_tocarInicioPendente)
                 {
                     _tocarInicioPendente = false;
-                    TocarSfx(_clipInicio);
+                    TocarSfxTipo(0, _clipInicio);
                 }
                 if (Medida.Preparada) Medida.Comecar(this);
             }
@@ -1563,7 +1765,7 @@ namespace E11Benchmark
             for (int k = 0; k < NGlobos; k++)
             {
                 var inst = GlobosCena[k];
-                inst.Quadro = Fisica.QuadroEmSlot(k, t, out int qlen);
+                inst.Quadro = Fisica.QuadroEmSlot(k, t, out int qlen, _tocando);
                 inst.QuadroLen = qlen;
                 if (inst.Quadro != null && qlen >= CenaDados.QuadroBolas + CenaDados.BolasPorGlobo * 7 &&
                     (_tocando || Math.Abs(inst.QuadroAplicadoT - inst.Quadro[0]) > 1e-9))
@@ -1668,11 +1870,11 @@ namespace E11Benchmark
                 inst.EstadoAnt = est;
             }
 
-            if (houveCaptura) TocarSfx(_clipCaptura);
+            if (houveCaptura) TocarSfxTipo(1, _clipCaptura);
             if (todosTerminaram && _tocando && !_conclusaoTocada)
             {
                 _conclusaoTocada = true;
-                TocarSfx(_clipConclusao);
+                TocarSfxTipo(2, _clipConclusao);
             }
 
             if (algumCapturando) _cam2CaudaS = 0.65f;
@@ -1696,7 +1898,7 @@ namespace E11Benchmark
             {
                 int gAlvo = globoCapturando >= 0 ? globoCapturando : GloboFocado;
                 Vector3 offRh = PosicaoGloboRH(gAlvo);
-                Vector3 alvoDesRh = Cam2PreviewManual ? AlvoPadraoPipRH : AlvoCatracaPipRH;
+                Vector3 alvoDesRh = AlvoCatracaPipRH;
                 _cam2AlvoSuaveRH = Vector3.Lerp(_cam2AlvoSuaveRH, alvoDesRh, Mathf.Clamp01(8f * dt));
                 Vector3 dirRh = (_cam2AlvoSuaveRH - PivoCameraMesaRH).normalized;
                 Vector3 posCam2Rh = offRh + PivoCameraMesaRH + dirRh * AvancoLentePipM;
@@ -1724,14 +1926,64 @@ namespace E11Benchmark
             }
         }
 
+        private void ProcessarToqueCameraLivre(bool travado)
+        {
+            if (travado || !EnhancedTouchSupport.enabled) { _pinchDistAnt = -1f; return; }
+            var toques = Touch.activeTouches;
+            if (toques.Count == 0 || (Painel != null && Painel.ToqueSobreUi()))
+            {
+                _pinchDistAnt = -1f;
+                return;
+            }
+            bool mexeu = false;
+            if (toques.Count == 1)
+            {
+                _pinchDistAnt = -1f;
+                var t0 = toques[0];
+                if (t0.phase == UnityEngine.InputSystem.TouchPhase.Moved && t0.delta.sqrMagnitude > 0.1f)
+                {
+                    _camYaw -= t0.delta.x * 0.0045f;
+                    _camPitch = Mathf.Clamp(_camPitch + t0.delta.y * 0.0038f, -0.6f, 1.3f);
+                    mexeu = true;
+                }
+            }
+            else if (toques.Count >= 2)
+            {
+                Vector2 p0 = toques[0].screenPosition;
+                Vector2 p1 = toques[1].screenPosition;
+                float dist = Vector2.Distance(p0, p1);
+                Vector2 medio = (p0 + p1) * 0.5f;
+                if (_pinchDistAnt > 10f && dist > 10f)
+                {
+                    float razao = _pinchDistAnt / dist;
+                    float maxDist = EfeitosURP.Bool(Estado, "estudio", true) ? 5.65f : 12.0f;
+                    _camDistancia = Mathf.Clamp(_camDistancia * razao, 0.40f, maxDist);
+                    Vector2 dPan = medio - _panMedioAnt;
+                    float fp = 0.0012f * _camDistancia;
+                    _camAlvoRH.x -= dPan.x * fp;
+                    _camAlvoRH.y -= dPan.y * fp;
+                    mexeu = true;
+                }
+                _pinchDistAnt = dist;
+                _panMedioAnt = medio;
+            }
+            if (mexeu)
+            {
+                _camMovelT = -1f;
+                SincronizarTransformCamera();
+            }
+        }
+
         private void ProcessarAtalhosECameraLivre(float dt)
         {
+            bool travado = Medida != null && Medida.Rodando;
+            ProcessarToqueCameraLivre(travado);
+
             var kb = Keyboard.current;
             var mouse = Mouse.current;
             if (kb == null) return;
 
             bool shift = kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed;
-            bool travado = Medida != null && Medida.Rodando;
 
             if (kb.spaceKey.wasPressedThisFrame)
             {

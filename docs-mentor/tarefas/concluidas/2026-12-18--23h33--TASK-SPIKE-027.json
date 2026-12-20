@@ -1,0 +1,301 @@
+{
+  "id": "TASK-SPIKE-027",
+  "revisao_incremental_requerida": false,
+  "tipo": "SPIKE",
+  "titulo": "E11 F3c · Unity 6.7 URP Web: build WebGL/WASM, ponte Rust e medição no navegador",
+  "fatia_de": "TASK-SPIKE-013",
+  "estado": "concluida",
+  "cerimonia": "Strict",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "G"
+  },
+  "depende_de": [
+    "TASK-SPIKE-018",
+    "TASK-SPIKE-025"
+  ],
+  "ordem_motivo": "Android e Web reutilizam o projeto Unity 6.7 URP, shader, UI e ponte P/Invoke criados no Desktop",
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": "Fatia técnica de SPIKE do épico E11 (benchmark comparativo de engines) vinculada ao plano aprovado 2026-12-13--teste-de-engines-nativas.md.",
+  "criada_em": "17/12/26 17:01",
+  "iniciada_em": "18/12/26 14:45",
+  "commit_base": "5b676baff22cd69f9bd311cb0ae5c65697bfc715",
+  "concluida_em": "18/12/26 23:33",
+  "plano": {
+    "muda": [
+      ".agents/skills/.mentor-skills.json",
+      ".agents/skills/unity-6-7-urp-benchmark/SKILL.md",
+      ".claude/skills/.mentor-skills.json",
+      ".claude/skills/unity-6-7-urp-benchmark/SKILL.md",
+      ".gitignore",
+      "README.md",
+      "benchmark/CAPACIDADES_ENGINES.md",
+      "benchmark/engines/unity/preparar.mjs",
+      "benchmark/engines/unity/projeto/Assets/Scenes/Principal.unity",
+      "benchmark/engines/unity/projeto/Assets/Scripts/Editor/E11BuildTool.cs",
+      "benchmark/engines/unity/projeto/Assets/Scripts/Runtime/EfeitosURP.cs",
+      "benchmark/engines/unity/projeto/Assets/Scripts/Runtime/FisicaNativa.cs",
+      "benchmark/engines/unity/projeto/Assets/Scripts/Runtime/HdrLoader.cs",
+      "benchmark/engines/unity/projeto/Assets/Scripts/Runtime/MedidaBenchmark.cs",
+      "benchmark/engines/unity/projeto/Assets/Scripts/Runtime/PainelController.cs",
+      "benchmark/engines/unity/projeto/Assets/Scripts/Runtime/PrincipalSorteio.cs",
+      "benchmark/engines/unity/projeto/Assets/Settings/E11VolumeProfile.asset",
+      "benchmark/engines/unity/projeto/Assets/Settings/Mobile_RPAsset.asset",
+      "benchmark/engines/unity/projeto/Assets/Settings/PC_Renderer.asset",
+      "benchmark/engines/unity/projeto/Assets/Settings/UniversalRenderPipelineGlobalSettings.asset",
+      "benchmark/engines/unity/projeto/Assets/Settings/Web_RPAsset.asset",
+      "benchmark/engines/unity/projeto/Assets/Settings/Web_RPAsset.asset.meta",
+      "benchmark/engines/unity/projeto/Assets/Settings/Web_Renderer.asset",
+      "benchmark/engines/unity/projeto/Assets/Settings/Web_Renderer.asset.meta",
+      "benchmark/engines/unity/projeto/Assets/Shaders/AcrilicoURP.shader",
+      "benchmark/engines/unity/projeto/Assets/Shaders/BolaSDF.shader",
+      "benchmark/engines/unity/projeto/Assets/WebGLTemplates.meta",
+      "benchmark/engines/unity/projeto/Assets/WebGLTemplates/E11Web.meta",
+      "benchmark/engines/unity/projeto/Assets/WebGLTemplates/E11Web/index.html",
+      "benchmark/engines/unity/projeto/Assets/WebGLTemplates/E11Web/index.html.meta",
+      "benchmark/engines/unity/projeto/ProjectSettings/GraphicsSettings.asset",
+      "benchmark/engines/unity/projeto/ProjectSettings/ProjectSettings.asset",
+      "benchmark/engines/unity/projeto/ProjectSettings/QualitySettings.asset",
+      "benchmark/engines/unity/web/FisicaWebWorker.jslib",
+      "benchmark/resultados/indice.json",
+      "benchmark/resultados/unity/web/2026-12-19T01-51-17Z--alta.json",
+      "benchmark/resultados/unity/web/2026-12-19T01-52-57Z--alta-g7.json",
+      "benchmark/resultados/unity/web/2026-12-19T01-56-06Z--media-g7.json",
+      "benchmark/resultados/unity/web/2026-12-19T01-57-48Z--minima-g7.json",
+      "benchmark/resultados/unity/web/2026-12-19T01-59-13Z--minima.json",
+      "benchmark/resultados/unity/web/2026-12-19T02-00-34Z--media.json",
+      "benchmark/resultados/unity/web/2026-12-19T02-02-26Z--alta.json",
+      "benchmark/resultados/unity/web/2026-12-19T02-15-47Z--alta.json",
+      "benchmark/resultados/unity/web/2026-12-19T02-18-35Z--alta-g7.json",
+      "benchmark/servidor/servir.mjs"
+    ],
+    "composicao": {
+      "a_direcao_se_mantem": true,
+      "o_que_esta_fatia_entrega": "Build Unity 6.7 URP Web (WebGPU primário + fallback WebGL2) com ponte .jslib para 1..7 Web Workers WASM, Web_Renderer Forward+ dedicado, WebAudio nativo, auditoria A/B no Chrome e 9 rodadas oficiais gravadas no contrato v4.",
+      "porque": "Cumpre exatamente a F3c do plano 2026-12-13--teste-de-engines-nativas.md reutilizando a cena Unity Desktop (TASK-SPIKE-025) e o worker WASM do Babylon (TASK-SPIKE-018) sem quebrar o build Linux nem interferir na TASK-SPIKE-028 (Unreal)."
+    },
+    "discordancia": {
+      "o_que_faria_diferente": "Adotar ponte .jslib para Web Workers com fisica_web.wasm em vez de compilar nucleo_nativo como staticlib Emscripten (.a), preservando paralelismo real de 7 globos fora da main thread e evitando acoplamento a Rust nightly -Z build-std.",
+      "o_que_preocupa": "Restrições de compute shaders do URP 17.7 em WebGPU/WebGL2 (VolumetricFog e SurfaceCacheGI) e tamanho do pacote IL2CPP+WASM (~31 MiB) comparado ao Babylon (~1,7 MiB), exigindo auditoria A/B empírica para não esconder nem simular recursos.",
+      "o_que_existe_pronto_80_porcento": "Projeto Unity 6.7 URP completo da TASK-SPIKE-025 (cena, shader BolaSDF, UI Toolkit, EfeitosURP, MedidaBenchmark) + fisica.worker.js/fisica_web.wasm da TASK-SPIKE-018 + servidor COOP/COEP servir.mjs."
+    },
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "Unity 6.7 WebGL/WebGPU (IL2CPP + Emscripten + .jslib) com URP Forward+ e Web Workers paralelos",
+        "Babylon.js 9.39 WebGPU (referência web estabelecida na ADR-010)",
+        "Godot 4.8 Web (gl_compatibility / WebGL2)"
+      ],
+      "motivo_descarte": "Não se descarta nenhuma das opções: o SPIKE E11 mede empiricamente a Unity 6.7 na Web sob o mesmo contrato v4 para comparação justa com Babylon e Godot.",
+      "o_que_resta_construir": "Apenas a camada de adaptação WebGL (.jslib workers + WebAudio, carregamento HTTP assíncrono de StreamingAssets, Web_Renderer dedicado e auditoria A/B no Chrome)."
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "Toda a cena 3D, física Rust WASM determinística e painel v4 da Unity Desktop e do Babylon Web.",
+      "custo_estimado": "Médio para o humano (validação visual e 9 medições de 70 s) e Grande para IA (adaptação WebGL, builds IL2CPP e auditoria A/B WebGPU/WebGL2).",
+      "dependencias_ou_infra": "Módulo oficial WebGLSupport na Unity 6000.7.0f1 (instalado via unity CLI) e Chrome com Vulkan WebGPU.",
+      "tempo_substituido": "Reaproveitar o projeto Unity Desktop e o fisica_web.wasm economizou reescrever cena, shaders, UI e ponte física do zero (~dias de trabalho)."
+    },
+    "criterios_aceite": [
+      "Pré-requisito de ambiente verificado: módulo Web Build Support (WebGLSupport) instalado na Unity 6000.7.0f1 antes da compilação Web",
+      "Build Web da Unity 6.7 URP gerado sem erros em benchmark/servidor/web/unity/index.html (caminho canônico de benchmark/servidor/web/engines.json) e acessível via http://127.0.0.1:8093/unity/index.html",
+      "Física multi-globo (1..7 globos) roda fora da thread principal em Web Workers determinísticos com os mesmos digests de referência de crates/determinismo (0 divergências)",
+      "Carregamento 100% assíncrono de JSONs, HDRI, glifos SDF, GLBs (glTFast) e áudio funcionando no navegador sem erros de File.Exists/System.IO nem CORS",
+      "Paridade completa de UI, atalhos, parâmetros de URL (?preset, ?globos, ?camera, ?efeitos, ?reproduzir, ?semente, ?iniciar, ?medir), câmeras v4, trava do estúdio e CAM 2",
+      "Auditoria empírica A/B (OFF vs ON) executada no Chrome real (WebGPU e/ou WebGL2) para cada recurso de EfeitosURP; indisponiveis('web', renderizador) reflete 100% da realidade medida sem telas pretas nem erros de shader",
+      "Medição oficial (Espaço, 70 s) grava JSON válido pelo POST /medida (aprovado em node --test benchmark/registro.test.mjs) com identificacao.plataforma='web' e node mentor.mjs verificar APROVADO"
+    ],
+    "impacto": "Adiciona o alvo Web (benchmark/servidor/web/unity/) ao projeto Unity 6.7 URP já existente sem quebrar o build Desktop Linux. Permite comparar Unity Web diretamente com Babylon 9.39 WebGPU e Godot 4.8 WebGL2 sob o mesmo contrato v4 e mesma física Rust.",
+    "riscos": [
+      "Módulo WebGLSupport ausente hoje em ~/Unity/Hub/Editor/6000.7.0f1/Editor/Data/PlaybackEngines/ (só há AndroidPlayer e LinuxStandaloneSupport): exige instalação pelo mantenedor via Unity Hub antes de rodar o BuildWeb()",
+      "Suporte a WebGPU na Unity 6.7 (URP 17.7) ainda tem restrições de compute shaders (sem RWBuffer, formatos restritos de storage textures, sem async compute): recursos como SurfaceCacheGI, VolumetricFog ou SSR podem falhar/degradar em WebGPU ou WebGL2 — exige auditoria empírica A/B no Chrome real",
+      "Áudio OGG via UnityWebRequestMultimedia não é suportado no WebGL: exige importação dos clipes como AudioClip nativo (Resources/Audio) para o Unity empacotar em AAC/WebAudio",
+      "Tamanho do pacote WebAssembly + IL2CPP e tempo da primeira compilação WebGL (~3–8 min) — precisa manter strip razoável sem remover VolumeComponents/shaders de pós"
+    ],
+    "dependencias_novas": [
+      "Módulo oficial Unity Web Build Support (WebGLSupport) na versão 6000.7.0f1 (instalado via Unity Hub — nenhuma biblioteca de terceiros nova no código)"
+    ],
+    "proporcionalidade": "Reutiliza integralmente o projeto Unity 6.7 URP, shader SDF das bolas, UI Toolkit e o worker WASM (fisica_web.wasm + fisica.worker.js) já validado no Babylon, adicionando apenas a camada fina de adaptação WebGL (.jslib, carregamento HTTP assíncrono de StreamingAssets, URL params e alvo BuildWeb).",
+    "decisoes_aplicaveis": [
+      "DIR-ADR-008-01 e DIR-ADR-008-02 (núcleo físico Rust inalterado e determinístico, digests idênticos)",
+      "ADR-009 (artefatos de benchmark em benchmark/engines/unity/ e benchmark/servidor/web/unity/)",
+      "ADR-010 (Babylon permanece a referência web; Unity Web entra como dado comparativo do E11)",
+      "Protocolo Doc-First & Anti-Equivalência Forçada (benchmark/CAPACIDADES_ENGINES.md + prova A/B OFF vs ON)"
+    ],
+    "reuso": "Reaproveita 100% da cena, materiais, shader SDF, PainelController, Tv2dRenderer e EfeitosURP do Unity Desktop (TASK-SPIKE-025), além do fisica_web.wasm + fisica.worker.js multi-slot do E2/Babylon (TASK-SPIKE-018) e do servidor COOP/COEP benchmark/servidor/servir.mjs.",
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "Estruturação do Portão 1, alternativas profissionais e critérios",
+          "origem": "pacote"
+        },
+        {
+          "nome": "paridade-benchmark-engines",
+          "motivo": "Protocolo Doc-First, paridade v4 e prova A/B obrigatória",
+          "origem": "projeto"
+        },
+        {
+          "nome": "unity-6-7-urp-benchmark",
+          "motivo": "APIs reais da Unity 6000.7.0f1 URP 17.7.0 e build CLI",
+          "origem": "projeto"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "paridade-benchmark-engines",
+          "motivo": "Validação de presets, UI, câmeras, medição e prova A/B",
+          "origem": "projeto"
+        },
+        {
+          "nome": "unity-6-7-urp-benchmark",
+          "motivo": "Configuração URP 17.7, WebGPU/WebGL2, StreamingAssets e BuildWeb",
+          "origem": "projeto"
+        },
+        {
+          "nome": "spike-e-investigacao",
+          "motivo": "Auditoria empírica dos limites do URP WebGPU/WebGL2 no Chrome",
+          "origem": "pacote"
+        }
+      ]
+    },
+    "avaliacao": {
+      "tamanho_humano": "M",
+      "tamanho_ia": "G",
+      "complexidade": "Alta (incerteza do backend WebGPU/WebGL2 do URP 17.7 e primeira exportação IL2CPP Web da 6000.7)",
+      "dimensao_dominante": "Incerteza de plataforma (WebGPU/WebGL2 + StreamingAssets HTTP + Emscripten)",
+      "perfil": "geral de alta capacidade"
+    },
+    "alternativas_profissionais": [
+      {
+        "opcao": "Ponte .jslib -> pool de Web Workers reutilizando fisica_web.wasm + fisica.worker.js (escolhida)",
+        "pros": "Física real em paralelo (1..7 Web Workers fora da main thread), zero trava de FPS em 7 globos, paridade exata com Babylon Web, zero acoplamento à versão interna do Emscripten da Unity nem Rust nightly -Z build-std",
+        "contras": "Adiciona uma ponte JS fina (.jslib) para copiar o buffer Float64Array por quadro (~434 doubles/globo, custo < 0,02 ms)"
+      },
+      {
+        "opcao": "Compilar benchmark/nucleo_nativo como staticlib (.a) para wasm32-unknown-emscripten e linkar no IL2CPP (descartada)",
+        "pros": "Linkagem estática direta via P/Invoke sem Web Worker separado",
+        "contras": "std::thread::spawn falha em wasm32-unknown-emscripten sem pthreads + nightly -Z build-std; exige casar exatamente a versão do Emscripten embutido na Unity 6000.7 (4.0.x) com o Rust, e sem pthreads joga a física de 7 globos na thread principal invalidando a comparação justa de FPS"
+      }
+    ]
+  },
+  "gates": {
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor validou Unity 6.7 URP Web no Chrome sem VSync (WebGPU 1g/7g Mínima/Média/Alta e WebGL2 1g/7g Alta), conferiu áudio WebAudio, UI, câmeras e gravou 9 rodadas válidas (0 recusadas, 12/12 em registro.test.mjs, 100% digests ok).",
+      "executado_em": "18/12/26 23:27",
+      "commit_execucao": "9095a4288e88797d7153445333166d431bc212da",
+      "arvore_hash": "91cd274ddda8dbd4b80e41dca1f5474d24d1fdd6",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [
+    {
+      "texto": "Template URP padrão vinculava WebGL ao nível Mobile (Mobile_Renderer sem SSR/SSAO), SurfaceCacheGI falha URPPreprocessBuild em WebGL e VolumetricFogRendererFeature exclui webgpu/gles3 em GenerateMaxZ.compute:4 (Kernel ComputeMaxZ not found).",
+      "destino": "descartado",
+      "ref": "Resolvido nesta tarefa com Web_RPAsset/Web_Renderer dedicado (Forward+, SSR WebGPU, SSAO/GTAO) e documentado em CAPACIDADES_ENGINES.md e unity-6-7-urp-benchmark/SKILL.md."
+    },
+    {
+      "texto": "ScreenSpaceAmbientOcclusionVolumeOverride no URP 17.7 exige SetAllOverridesTo(true) + afterOpaque=true para compor sobre materiais glTFast (sem isso o efeito era no-op em WebGPU e WebGL2).",
+      "destino": "descartado",
+      "ref": "Corrigido em EfeitosURP.cs e provado em A/B (15,4% pixels WebGPU, 14,6% WebGL2), além de documentado na skill unity-6-7-urp-benchmark."
+    },
+    {
+      "texto": "AudioImporter em batchmode Linux gerava Sounds 0.0 kb no build WebGL.",
+      "destino": "descartado",
+      "ref": "Resolvido via WebAudio API nativa (AudioContext.decodeAudioData) em FisicaWebWorker.jslib sobre StreamingAssets/cena/audio/*.ogg e validado 4/4 no Chrome."
+    }
+  ],
+  "validacao": "aprovado",
+  "validado_em": "18/12/26 23:27",
+  "validacao_motivo": "Mantenedor validou Unity 6.7 URP Web no Chrome sem VSync (WebGPU 1g/7g Mínima/Média/Alta e WebGL2 1g/7g Alta), conferiu áudio WebAudio, UI, câmeras e gravou 9 rodadas válidas (0 recusadas, 12/12 em registro.test.mjs, 100% digests ok).",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-18--23h33--TASK-SPIKE-027--estudo-humano.md",
+  "plano_ref": {
+    "arquivo": "docs-mentor/rascunhos/planejamentos/2026-12-13--teste-de-engines-nativas.md",
+    "sha256": "8d3fdd990c35b44958a24e886d90464200999e1e0ebe72ead1757670c34b2fec",
+    "secao": null,
+    "manifesto": {
+      "docs-mentor/rascunhos/planejamentos/2026-12-13--teste-de-engines-nativas.md": "8d3fdd990c35b44958a24e886d90464200999e1e0ebe72ead1757670c34b2fec"
+    }
+  },
+  "plano_do_epico": null,
+  "revisao_de_task": {
+    "em": "18/12/26 23:33",
+    "commit_base": "5b676baff22cd69f9bd311cb0ae5c65697bfc715",
+    "digest_do_codigo": "fff69b92869a3f9cb032db0e4fe7b81703f105953142830f9bd987ec18cae787",
+    "duracao_ms": 245,
+    "linhas_adicionadas": 143486,
+    "arquivos": [
+      "benchmark/engines/unity/preparar.mjs",
+      "benchmark/engines/unity/projeto/Assets/Scenes/Principal.unity",
+      "benchmark/engines/unity/projeto/Assets/Scripts/Editor/E11BuildTool.cs",
+      "benchmark/engines/unity/projeto/Assets/Scripts/Runtime/EfeitosURP.cs",
+      "benchmark/engines/unity/projeto/Assets/Scripts/Runtime/FisicaNativa.cs",
+      "benchmark/engines/unity/projeto/Assets/Scripts/Runtime/HdrLoader.cs",
+      "benchmark/engines/unity/projeto/Assets/Scripts/Runtime/MedidaBenchmark.cs",
+      "benchmark/engines/unity/projeto/Assets/Scripts/Runtime/PainelController.cs",
+      "benchmark/engines/unity/projeto/Assets/Scripts/Runtime/PrincipalSorteio.cs",
+      "benchmark/engines/unity/projeto/Assets/Settings/E11VolumeProfile.asset",
+      "benchmark/engines/unity/projeto/Assets/Settings/Mobile_RPAsset.asset",
+      "benchmark/engines/unity/projeto/Assets/Settings/PC_Renderer.asset",
+      "benchmark/engines/unity/projeto/Assets/Settings/UniversalRenderPipelineGlobalSettings.asset",
+      "benchmark/engines/unity/projeto/Assets/Settings/Web_Renderer.asset",
+      "benchmark/engines/unity/projeto/Assets/Settings/Web_Renderer.asset.meta",
+      "benchmark/engines/unity/projeto/Assets/Settings/Web_RPAsset.asset",
+      "benchmark/engines/unity/projeto/Assets/Settings/Web_RPAsset.asset.meta",
+      "benchmark/engines/unity/projeto/Assets/Shaders/AcrilicoURP.shader",
+      "benchmark/engines/unity/projeto/Assets/Shaders/BolaSDF.shader",
+      "benchmark/engines/unity/projeto/Assets/WebGLTemplates.meta",
+      "benchmark/engines/unity/projeto/Assets/WebGLTemplates/E11Web.meta",
+      "benchmark/engines/unity/projeto/Assets/WebGLTemplates/E11Web/index.html",
+      "benchmark/engines/unity/projeto/Assets/WebGLTemplates/E11Web/index.html.meta",
+      "benchmark/engines/unity/projeto/ProjectSettings/GraphicsSettings.asset",
+      "benchmark/engines/unity/projeto/ProjectSettings/ProjectSettings.asset",
+      "benchmark/engines/unity/projeto/ProjectSettings/QualitySettings.asset",
+      "benchmark/engines/unity/web/FisicaWebWorker.jslib",
+      "benchmark/resultados/indice.json",
+      "benchmark/resultados/unity/web/2026-12-19T01-51-17Z--alta.json",
+      "benchmark/resultados/unity/web/2026-12-19T01-52-57Z--alta-g7.json",
+      "benchmark/resultados/unity/web/2026-12-19T01-56-06Z--media-g7.json",
+      "benchmark/resultados/unity/web/2026-12-19T01-57-48Z--minima-g7.json",
+      "benchmark/resultados/unity/web/2026-12-19T01-59-13Z--minima.json",
+      "benchmark/resultados/unity/web/2026-12-19T02-00-34Z--media.json",
+      "benchmark/resultados/unity/web/2026-12-19T02-02-26Z--alta.json",
+      "benchmark/resultados/unity/web/2026-12-19T02-15-47Z--alta.json",
+      "benchmark/resultados/unity/web/2026-12-19T02-18-35Z--alta-g7.json",
+      "benchmark/servidor/servir.mjs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:ui-design",
+      "habilidade:paridade-benchmark-engines",
+      "habilidade:unity-6-7-urp-benchmark",
+      "habilidade:spike-e-investigacao"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Ponte FisicaWebWorker.jslib, FisicaNativa.cs, PrincipalSorteio.cs, HdrLoader.cs, MedidaBenchmark.cs, EfeitosURP.cs, PainelController.cs, E11BuildTool.cs, shaders target 3.0, template E11Web, Web_RPAsset/Web_Renderer, preparar.mjs, servir.mjs e 9 rodadas oficiais.",
+    "achados": []
+  },
+  "produto_tocado_motivo": "Atualizou .gitignore (Data/ do batchmode Unity), README.md, benchmark/CAPACIDADES_ENGINES.md e benchmark/servidor/servir.mjs (MIME/Content-Encoding/Content-Length para Unity WebGL). [arquivos: .agents/skills/.mentor-skills.json, .agents/skills/unity-6-7-urp-benchmark/SKILL.md, .claude/skills/.mentor-skills.json, .claude/skills/unity-6-7-urp-benchmark/SKILL.md, README.md, benchmark/CAPACIDADES_ENGINES.md, benchmark/engines/unity/preparar.mjs, benchmark/engines/unity/projeto/Assets/Scenes/Principal.unity, benchmark/engines/unity/projeto/Assets/Scripts/Editor/E11BuildTool.cs, benchmark/engines/unity/projeto/Assets/Scripts/Runtime/EfeitosURP.cs, benchmark/engines/unity/projeto/Assets/Scripts/Runtime/FisicaNativa.cs, benchmark/engines/unity/projeto/Assets/Scripts/Runtime/HdrLoader.cs, benchmark/engines/unity/projeto/Assets/Scripts/Runtime/MedidaBenchmark.cs, benchmark/engines/unity/projeto/Assets/Scripts/Runtime/PainelController.cs, benchmark/engines/unity/projeto/Assets/Scripts/Runtime/PrincipalSorteio.cs, benchmark/engines/unity/projeto/Assets/Settings/E11VolumeProfile.asset, benchmark/engines/unity/projeto/Assets/Settings/Mobile_RPAsset.asset, benchmark/engines/unity/projeto/Assets/Settings/PC_Renderer.asset, benchmark/engines/unity/projeto/Assets/Settings/UniversalRenderPipelineGlobalSettings.asset, benchmark/engines/unity/projeto/Assets/Settings/Web_RPAsset.asset, benchmark/engines/unity/projeto/Assets/Settings/Web_RPAsset.asset.meta, benchmark/engines/unity/projeto/Assets/Settings/Web_Renderer.asset, benchmark/engines/unity/projeto/Assets/Settings/Web_Renderer.asset.meta, benchmark/engines/unity/projeto/Assets/Shaders/AcrilicoURP.shader, benchmark/engines/unity/projeto/Assets/Shaders/BolaSDF.shader, benchmark/engines/unity/projeto/Assets/WebGLTemplates.meta, benchmark/engines/unity/projeto/Assets/WebGLTemplates/E11Web.meta, benchmark/engines/unity/projeto/Assets/WebGLTemplates/E11Web/index.html, benchmark/engines/unity/projeto/Assets/WebGLTemplates/E11Web/index.html.meta, benchmark/engines/unity/projeto/ProjectSettings/GraphicsSettings.asset, benchmark/engines/unity/projeto/ProjectSettings/ProjectSettings.asset, benchmark/engines/unity/projeto/ProjectSettings/QualitySettings.asset, benchmark/engines/unity/web/FisicaWebWorker.jslib, benchmark/resultados/indice.json, benchmark/resultados/unity/web/2026-12-19T01-51-17Z--alta.json, benchmark/resultados/unity/web/2026-12-19T01-52-57Z--alta-g7.json, benchmark/resultados/unity/web/2026-12-19T01-56-06Z--media-g7.json, benchmark/resultados/unity/web/2026-12-19T01-57-48Z--minima-g7.json, benchmark/resultados/unity/web/2026-12-19T01-59-13Z--minima.json, benchmark/resultados/unity/web/2026-12-19T02-00-34Z--media.json, benchmark/resultados/unity/web/2026-12-19T02-02-26Z--alta.json, benchmark/resultados/unity/web/2026-12-19T02-15-47Z--alta.json, benchmark/resultados/unity/web/2026-12-19T02-18-35Z--alta-g7.json, benchmark/servidor/servir.mjs]"
+}

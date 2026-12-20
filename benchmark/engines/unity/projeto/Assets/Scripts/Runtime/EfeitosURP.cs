@@ -37,7 +37,7 @@ namespace E11Benchmark
             ["branco"] = new Color(0.95f, 0.97f, 1.00f),
         };
 
-        public static Dictionary<string, string> Indisponiveis(string plataforma)
+        public static Dictionary<string, string> Indisponiveis(string plataforma, string renderizador = "")
         {
             var d = new Dictionary<string, string>
             {
@@ -51,13 +51,28 @@ namespace E11Benchmark
             if (plataforma == "android" || plataforma == "web")
             {
                 d["vsync"] = "a taxa segue a tela; o VSync só se escolhe no desktop";
+                d["gi_surface_cache"] = "Surface Cache GI exige Ray Tracing de hardware (Vulkan/DX12 desktop)";
+            }
+            if (plataforma == "web")
+            {
+                d["feixes_volumetricos"] = "URP 17.7 VolumetricFogRendererFeature exclui webgpu/gles3 (#pragma only_renderers em GenerateMaxZ.compute:4)";
+            }
+            if (plataforma == "web" && renderizador == "webgl2")
+            {
+                d["ssr"] = "SSR nativo URP 17.7 exige WebGPU (ScreenSpaceReflectionRendererFeatureEditor.cs)";
+                d["ssr_alta_qualidade"] = "SSR temporal URP 17.7 exige WebGPU";
+            }
+            if (plataforma == "android" && renderizador == "urp_gles3")
+            {
+                d["ssr"] = "SSR nativo URP 17.7 exige Vulkan (compute shaders indisponíveis em OpenGLES3)";
+                d["ssr_alta_qualidade"] = "SSR temporal URP 17.7 exige Vulkan";
             }
             return d;
         }
 
         public static Dictionary<string, object> Aplicar(PrincipalSorteio p, Dictionary<string, object> pedido)
         {
-            var ind = Indisponiveis(p.Plataforma);
+            var ind = Indisponiveis(p.Plataforma, p.NomeRenderizador());
             var ef = new Dictionary<string, object>();
             foreach (var kv in pedido)
             {
@@ -185,9 +200,10 @@ namespace E11Benchmark
             }
 
             // Ambiente & IBL
+            // O tema muda só a luz: o fundo tem a cor do escuro nos dois (como o Bevy, TASK-BG-020).
             Color corFundo = !comEstudio
                 ? new Color(0.22f, 0.24f, 0.28f)
-                : (escuro ? new Color(0.03f, 0.045f, 0.08f) : new Color(0.46f, 0.51f, 0.58f));
+                : new Color(0.03f, 0.045f, 0.08f);
             if (p.CamPrincipal != null)
             {
                 p.CamPrincipal.clearFlags = CameraClearFlags.SolidColor;
@@ -234,31 +250,54 @@ namespace E11Benchmark
             var prof = p.VolumeGlobal != null ? p.VolumeGlobal.profile : null;
             if (prof != null)
             {
-                // SSR nativo 6.7 (mantém active=true para sobrepor DefaultVolumeProfile)
+                // SSR nativo 6.7 (mantém active=true e desliga via mode=Disabled quando OFF para não executar
+                // o render pass de SSR/DepthNormals/MotionVectors em Mínima e Média!)
                 bool comSsr = Bool(ef, "ssr", false);
                 bool ssrAlta = Bool(ef, "ssr_alta_qualidade", false);
+                bool ehAndroid = p.Plataforma == "android";
                 if (prof.TryGet<ScreenSpaceReflectionVolumeSettings>(out var ssr))
                 {
                     ssr.active = true;
-                    ssr.reflectionStrength.Override(comSsr ? 0.85f : 0f);
+                    ssr.mode.Override(comSsr
+                        ? ScreenSpaceReflectionVolumeSettings.ReflectionMode.OpaquesOnly
+                        : ScreenSpaceReflectionVolumeSettings.ReflectionMode.Disabled);
+                    bool usarHiZ = !ehAndroid && SystemInfo.supportsComputeShaders;
+                    ssr.marchingMethod.Override(usarHiZ
+                        ? ScreenSpaceReflectionVolumeSettings.MarchingMethod.Hierarchical
+                        : ScreenSpaceReflectionVolumeSettings.MarchingMethod.Linear);
+                    ssr.resolution.Override(ScreenSpaceReflectionVolumeSettings.Resolution.Half);
+                    ssr.upscalingMethod.Override(ehAndroid
+                        ? ScreenSpaceReflectionVolumeSettings.UpscalingMethod.Bilinear
+                        : ScreenSpaceReflectionVolumeSettings.UpscalingMethod.Bilateral);
+                    ssr.roughnessFilter.Override(ehAndroid
+                        ? ScreenSpaceReflectionVolumeSettings.RoughReflectionsQuality.Disabled
+                        : ScreenSpaceReflectionVolumeSettings.RoughReflectionsQuality.GaussianBlur);
+                    ssr.clampReflectedColor.Override(true);
+                    ssr.maxColorValue.Override(ehAndroid ? 4.0f : 8.0f);
+                    ssr.reflectionStrength.Override(comSsr ? (ehAndroid ? 0.55f : 0.85f) : 0f);
                     ssr.minimumSmoothness.Override(0.45f);
                     ssr.smoothnessFadeStart.Override(0.55f);
                     ssr.reflectSky.Override(comIbl);
-                    ssr.temporalFiltering.Override(comSsr && ssrAlta);
-                    ssr.maxRaySteps.Override(ssrAlta ? 64 : 24);
-                    ssr.hitRefinementSteps.Override(ssrAlta ? 8 : 3);
-                    ssr.maxRayLength.Override(ssrAlta ? 12f : 6f);
+                    ssr.temporalFiltering.Override(comSsr && ssrAlta && !ehAndroid && SystemInfo.supportsComputeShaders);
+                    ssr.maxRaySteps.Override(ehAndroid ? (ssrAlta ? 32 : 16) : (ssrAlta ? 64 : 24));
+                    ssr.hitRefinementSteps.Override(ehAndroid ? (ssrAlta ? 4 : 2) : (ssrAlta ? 8 : 3));
+                    ssr.maxRayLength.Override(ehAndroid ? (ssrAlta ? 10f : 6f) : (ssrAlta ? 12f : 6f));
                 }
 
-                // SSAO / GTAO nativo 6.7
+                // SSAO / GTAO nativo 6.7 (na web usa rasterização compatível com WebGPU e WebGL2;
+                // SetAllOverridesTo(true) é obrigatório porque as propriedades float de
+                // ScreenSpaceAmbientOcclusionVolumeOverride só alteram .value sem ligar overrideState!)
                 bool comSsao = Bool(ef, "ssao", false);
                 if (prof.TryGet<ScreenSpaceAmbientOcclusionVolumeOverride>(out var ssao))
                 {
                     ssao.active = true;
                     ssao.mode = ScreenSpaceAmbientOcclusionMode.GTAO;
-                    ssao.intensity = comSsao ? 0.45f : 0f;
-                    ssao.radius = 0.30f;
-                    ssao.directLightingStrength = 0.25f;
+                    ssao.afterOpaque = true;
+                    ssao.useComputeShader = p.Plataforma == "desktop" && SystemInfo.supportsComputeShaders;
+                    ssao.intensity = comSsao ? 0.85f : 0f;
+                    ssao.radius = 0.35f;
+                    ssao.directLightingStrength = 0.35f;
+                    ssao.SetAllOverridesTo(true);
                 }
 
                 // Tonemapping (None / ACES / AgX)
@@ -283,6 +322,7 @@ namespace E11Benchmark
                     bloom.threshold.Override(0.85f);
                     bloom.intensity.Override(comBloom ? bloomBase * 1.6f * bloomForca : 0f);
                     bloom.scatter.Override(0.70f);
+                    bloom.clamp.Override(16f);
                 }
 
                 // ColorAdjustments (exposição, saturação, contraste)
@@ -405,7 +445,8 @@ namespace E11Benchmark
                 };
                 urpAsset.renderScale = Mathf.Clamp(escala * fatorEsc, 0.25f, 2.0f);
 #pragma warning disable CS0618
-                urpAsset.upscalingFilter = escModo == "nativo"
+                bool podeStp = SystemInfo.supportsComputeShaders;
+                urpAsset.upscalingFilter = (escModo == "nativo" || !podeStp)
                     ? UpscalingFilterSelection.Linear
                     : UpscalingFilterSelection.STP;
 #pragma warning restore CS0618
@@ -448,38 +489,40 @@ namespace E11Benchmark
                 foreach (var mat in kv.Value)
                 {
                     if (mat == null) continue;
+                    // O tema muda só a luz: cor, metal e rugosidade do estúdio são as do escuro nos dois temas, como
+                    // o Bevy (TASK-BG-020). A rugosidade do piso segue a configuração (padrão por tema no contrato).
                     switch (papel)
                     {
                         case "piso":
-                            SetLit(mat, escuro ? new Color(0.035f, 0.045f, 0.072f) : new Color(0.24f, 0.28f, 0.35f),
-                                escuro ? 0.22f : 0.08f, rugPiso, true, 0.92f, Mathf.Clamp(rugPiso * 0.55f, 0.03f, 0.25f));
+                            SetLit(mat, new Color(0.035f, 0.045f, 0.072f),
+                                0.22f, rugPiso, true, 0.92f, Mathf.Clamp(rugPiso * 0.55f, 0.03f, 0.25f));
                             break;
                         case "podio_topo":
-                            SetLit(mat, escuro ? new Color(0.075f, 0.095f, 0.145f) : new Color(0.86f, 0.88f, 0.91f),
-                                escuro ? 0.18f : 0.05f, escuro ? 0.10f : 0.20f, true, 0.88f, 0.10f);
+                            SetLit(mat, new Color(0.075f, 0.095f, 0.145f),
+                                0.18f, 0.10f, true, 0.88f, 0.10f);
                             break;
                         case "podio_base":
-                            SetLit(mat, escuro ? new Color(0.055f, 0.072f, 0.115f) : new Color(0.68f, 0.72f, 0.78f),
-                                0.08f, escuro ? 0.16f : 0.24f, false, 0f, 0.2f);
+                            SetLit(mat, new Color(0.055f, 0.072f, 0.115f),
+                                0.08f, 0.16f, false, 0f, 0.2f);
                             break;
                         case "parede":
-                            SetLit(mat, escuro ? new Color(0.042f, 0.056f, 0.092f) : new Color(0.54f, 0.59f, 0.67f),
+                            SetLit(mat, new Color(0.042f, 0.056f, 0.092f),
                                 0.04f, 0.55f, false, 0f, 0.5f);
                             break;
                         case "teto":
-                            SetLit(mat, escuro ? new Color(0.032f, 0.042f, 0.070f) : new Color(0.68f, 0.72f, 0.78f),
+                            SetLit(mat, new Color(0.032f, 0.042f, 0.070f),
                                 0.04f, 0.65f, false, 0f, 0.5f);
                             break;
                         case "ripado":
-                            SetLit(mat, escuro ? new Color(0.085f, 0.105f, 0.155f) : new Color(0.78f, 0.80f, 0.84f),
+                            SetLit(mat, new Color(0.085f, 0.105f, 0.155f),
                                 0.12f, 0.35f, false, 0f, 0.4f);
                             break;
                         case "arco":
-                            SetLit(mat, escuro ? new Color(0.16f, 0.20f, 0.28f) : new Color(0.88f, 0.90f, 0.94f),
-                                escuro ? 0.35f : 0.08f, escuro ? 0.16f : 0.22f, false, 0f, 0.2f);
+                            SetLit(mat, new Color(0.16f, 0.20f, 0.28f),
+                                0.35f, 0.16f, false, 0f, 0.2f);
                             break;
                         case "telao_led":
-                            SetEmission(mat, escuro ? new Color(0.28f, 0.42f, 0.68f) : new Color(0.72f, 0.72f, 0.72f), true, escuro ? 1.8f : 1.2f);
+                            SetEmission(mat, new Color(0.28f, 0.42f, 0.68f), true, 1.8f);
                             break;
                         case "led_primario":
                             SetEmission(mat, c1Srgb, true, escuro ? 3.2f : 1.8f);

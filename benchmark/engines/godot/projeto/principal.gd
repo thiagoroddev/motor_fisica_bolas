@@ -1188,14 +1188,12 @@ func aplicar_preset(id: String) -> void:
 	var tema: String = str(valores.get("tema", estado.get("tema", "escuro")))
 	if tema == "padrao":
 		tema = "escuro"
-	var cal_tema = painel_json.get("calibracao", {}).get("godot", {}).get(tema, {})
-	var ajuste: Dictionary = cal_tema.get("ajuste", {}) if cal_tema is Dictionary else {}
 	for c in configuracoes_visiveis():
 		var cid: String = c["id"]
 		if valores.has(cid) and str(valores[cid]) == "melhor":
 			estado[cid] = melhor_aa()
 		elif valores.has(cid) and str(valores[cid]) == "padrao":
-			var pad = ajuste.get(cid, c.get("padrao_por_tema", {}).get(tema, c.get("padrao")))
+			var pad = padrao_no_tema(c, tema)
 			estado[cid] = pad if pad != null else (1.0 if c["tipo"] == "valor" else (opcoes_da_godot(c).keys()[0] if c["tipo"] == "escolha" else false))
 		elif valores.has(cid):
 			estado[cid] = valores[cid]
@@ -1210,6 +1208,24 @@ func aplicar_preset(id: String) -> void:
 	Efeitos.aplicar(self, estado)
 	painel.atualizar()
 	_sincronizar_transform_camera()
+
+
+## O padrão de uma configuração num tema: o ajuste da Godot (calibracao.godot.<tema>.ajuste), senão o
+## padrao_por_tema do contrato, senão o padrao. null quando o contrato não dá nenhum.
+func padrao_no_tema(c: Dictionary, tema: String):
+	var cal_tema = painel_json.get("calibracao", {}).get("godot", {}).get(tema, {})
+	var ajuste: Dictionary = cal_tema.get("ajuste", {}) if cal_tema is Dictionary else {}
+	return ajuste.get(c["id"], c.get("padrao_por_tema", {}).get(tema, c.get("padrao")))
+
+
+## Trocar o tema volta ao padrão do tema novo tudo o que o contrato dá por tema (exposição e rugosidade
+## do piso), como o ConfigGrafica::alternar_tema do Bevy.
+func _voltar_ao_padrao_do_tema(tema: String) -> void:
+	for c in configuracoes_visiveis():
+		if c.has("padrao_por_tema"):
+			var pad = padrao_no_tema(c, tema)
+			if pad != null:
+				estado[c["id"]] = pad
 
 
 func ativar_personalizado() -> void:
@@ -1229,6 +1245,8 @@ func mudar_chave(id: String, valor) -> void:
 	if not estado.has(id) or estado[id] == valor:
 		return
 	estado[id] = valor
+	if id == "tema":
+		_voltar_ao_padrao_do_tema(str(valor))
 	personalizado = true
 	Efeitos.aplicar(self, estado)
 	painel.atualizar()

@@ -105,42 +105,44 @@ function atualizarMateriaisTema(ctx, ef, escuro, c1, c2, neonForca, areaForca, h
   for (const [papel, lista] of ctx.materiaisPorPapel.entries()) {
     for (const m of lista) {
       if (!(m instanceof PBRMaterial)) continue;
+      // O tema muda só a luz: cor, metal e rugosidade do estúdio são as do escuro nos dois temas, como o Bevy
+      // (TASK-BG-020). A rugosidade do piso segue a configuração (padrão por tema no contrato).
       switch (papel) {
         case 'piso':
-          m.albedoColor = Color3.FromArray(escuro ? [0.035, 0.045, 0.072] : [0.24, 0.28, 0.35]).toLinearSpace();
+          m.albedoColor = Color3.FromArray([0.035, 0.045, 0.072]).toLinearSpace();
           m.roughness = rugPiso;
-          m.metallic = escuro ? 0.22 : 0.08;
+          m.metallic = 0.22;
           m.clearCoat.isEnabled = true;
           m.clearCoat.intensity = 0.92;
           m.clearCoat.roughness = Math.min(0.25, Math.max(0.03, rugPiso * 0.55));
           break;
         case 'podio_topo':
-          m.albedoColor = Color3.FromArray(escuro ? [0.075, 0.095, 0.145] : [0.86, 0.88, 0.91]).toLinearSpace();
-          m.roughness = escuro ? 0.10 : 0.20;
-          m.metallic = escuro ? 0.18 : 0.05;
+          m.albedoColor = Color3.FromArray([0.075, 0.095, 0.145]).toLinearSpace();
+          m.roughness = 0.10;
+          m.metallic = 0.18;
           m.clearCoat.isEnabled = true;
           m.clearCoat.intensity = 0.88;
           break;
         case 'podio_base':
-          m.albedoColor = Color3.FromArray(escuro ? [0.055, 0.072, 0.115] : [0.68, 0.72, 0.78]).toLinearSpace();
-          m.roughness = escuro ? 0.16 : 0.24;
+          m.albedoColor = Color3.FromArray([0.055, 0.072, 0.115]).toLinearSpace();
+          m.roughness = 0.16;
           break;
         case 'parede':
-          m.albedoColor = Color3.FromArray(escuro ? [0.042, 0.056, 0.092] : [0.54, 0.59, 0.67]).toLinearSpace();
+          m.albedoColor = Color3.FromArray([0.042, 0.056, 0.092]).toLinearSpace();
           break;
         case 'teto':
-          m.albedoColor = Color3.FromArray(escuro ? [0.032, 0.042, 0.070] : [0.68, 0.72, 0.78]).toLinearSpace();
+          m.albedoColor = Color3.FromArray([0.032, 0.042, 0.070]).toLinearSpace();
           break;
         case 'ripado':
-          m.albedoColor = Color3.FromArray(escuro ? [0.085, 0.105, 0.155] : [0.78, 0.80, 0.84]).toLinearSpace();
+          m.albedoColor = Color3.FromArray([0.085, 0.105, 0.155]).toLinearSpace();
           break;
         case 'arco':
-          m.albedoColor = Color3.FromArray(escuro ? [0.16, 0.20, 0.28] : [0.88, 0.90, 0.94]).toLinearSpace();
-          m.metallic = escuro ? 0.35 : 0.08;
-          m.roughness = escuro ? 0.16 : 0.22;
+          m.albedoColor = Color3.FromArray([0.16, 0.20, 0.28]).toLinearSpace();
+          m.metallic = 0.35;
+          m.roughness = 0.16;
           break;
         case 'telao_led': {
-          const eTelao = escuro ? [0.28, 0.42, 0.68] : [0.72, 0.72, 0.72];
+          const eTelao = [0.28, 0.42, 0.68];
           m.emissiveColor = corLinear(eTelao);
           m.emissiveIntensity = ganhoEm;
           break;
@@ -433,14 +435,12 @@ export function aplicarEfeitos(ctx, pedido, apenasLuzes = false) {
     ctx.posPipeline.ssr.environmentTexture = ef.ibl ? ctx.hdrTexture : ctx.envFlatTexture;
   }
 
-  // Fundo da cena conforme tema / Estúdio.
+  // Fundo da cena conforme Estúdio. O tema muda só a luz: o fundo tem a cor do escuro nos dois (TASK-BG-020).
   if (!comEstudio) {
     ctx.cena.clearColor = new Color4(0.22, 0.24, 0.28, 1);
-  } else if (escuro) {
+  } else {
     const f = Color3.FromArray([0.015, 0.022, 0.042]).toLinearSpace();
     ctx.cena.clearColor = new Color4(f.r, f.g, f.b, 1);
-  } else {
-    ctx.cena.clearColor = new Color4(0.46, 0.51, 0.58, 1);
   }
 
   // Luzes de área (softboxes + telão).

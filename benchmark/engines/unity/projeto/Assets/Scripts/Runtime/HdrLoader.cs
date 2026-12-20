@@ -14,7 +14,12 @@ namespace E11Benchmark
         public static Texture2D Carregar(string caminho)
         {
             if (!File.Exists(caminho)) return null;
-            byte[] dados = File.ReadAllBytes(caminho);
+            return CarregarDeBytes(File.ReadAllBytes(caminho));
+        }
+
+        public static Texture2D CarregarDeBytes(byte[] dados)
+        {
+            if (dados == null || dados.Length < 16) return null;
             int pos = 0;
 
             // 1. Cabeçalho texto até linha vazia.

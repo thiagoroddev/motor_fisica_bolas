@@ -1,0 +1,254 @@
+{
+  "id": "TASK-SPIKE-026",
+  "revisao_incremental_requerida": false,
+  "tipo": "SPIKE",
+  "titulo": "E11 F3b · Unity 6.7 URP Android: build arm64, UI mobile e medição no aparelho",
+  "fatia_de": "TASK-SPIKE-013",
+  "estado": "concluida",
+  "cerimonia": "Strict",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "M",
+    "ia": "G"
+  },
+  "depende_de": [
+    "TASK-SPIKE-018",
+    "TASK-SPIKE-025"
+  ],
+  "ordem_motivo": "Android e Web reutilizam o projeto Unity 6.7 URP, shader, UI e ponte P/Invoke criados no Desktop",
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": "Fatia técnica de SPIKE do épico E11 (benchmark comparativo de engines) vinculada ao plano aprovado 2026-12-13--teste-de-engines-nativas.md.",
+  "criada_em": "17/12/26 17:01",
+  "iniciada_em": "18/12/26 23:47",
+  "commit_base": "05cc0e68b9bef1a7da7dfa1ef9739b8f67735a80",
+  "concluida_em": "19/12/26 10:18",
+  "plano": {
+    "muda": [
+      "benchmark/engines/unity/preparar.mjs",
+      "benchmark/engines/unity/projeto/.gitignore",
+      "benchmark/engines/unity/projeto/Assets/Scenes/Principal.unity",
+      "benchmark/engines/unity/projeto/Assets/Scripts/Editor/E11BuildTool.cs",
+      "benchmark/engines/unity/projeto/Assets/Scripts/Runtime/EfeitosURP.cs",
+      "benchmark/engines/unity/projeto/Assets/Scripts/Runtime/MedidaBenchmark.cs",
+      "benchmark/engines/unity/projeto/Assets/Scripts/Runtime/PainelController.cs",
+      "benchmark/engines/unity/projeto/Assets/Scripts/Runtime/PrincipalSorteio.cs",
+      "benchmark/engines/unity/projeto/Assets/Settings/E11VolumeProfile.asset",
+      "benchmark/engines/unity/projeto/Assets/Settings/Mobile_RPAsset.asset",
+      "benchmark/engines/unity/projeto/Assets/Settings/Mobile_Renderer.asset",
+      "benchmark/engines/unity/projeto/Assets/UI/E11Painel.uss",
+      "benchmark/engines/unity/projeto/ProjectSettings/ProjectSettings.asset",
+      "benchmark/resultados/unity/android/2026-12-19T08-53-50Z--minima.json",
+      "benchmark/resultados/unity/android/2026-12-19T08-55-17Z--media.json",
+      "benchmark/resultados/unity/android/2026-12-19T08-57-36Z--alta.json",
+      "benchmark/resultados/unity/android/2026-12-19T12-53-27Z--minima-g7.json",
+      "benchmark/resultados/indice.json",
+      "benchmark/CAPACIDADES_ENGINES.md",
+      "README.md",
+      "docs-mentor/skills/unity-6-7-urp-benchmark/SKILL.md",
+      ".agents/skills/unity-6-7-urp-benchmark/SKILL.md",
+      ".agents/skills/.mentor-skills.json",
+      ".claude/skills/unity-6-7-urp-benchmark/SKILL.md",
+      ".claude/skills/.mentor-skills.json"
+    ],
+    "composicao": {
+      "a_direcao_se_mantem": true,
+      "o_que_esta_fatia_entrega": "APK ARM64 release da Unity 6.7 URP (benchmark/servidor/web/apk/e11-unity.apk) com libnucleo_nativo.so nativa, UI responsiva mobile com gestos touch, leitura térmica Android e medições oficiais no aparelho sob o contrato v4.",
+      "porque": "Fecha a terceira e última plataforma do épico Unity (TASK-SPIKE-013), reutilizando integralmente cena, shader BolaSDF, EfeitosURP e P/Invoke de TASK-SPIKE-025/027 sem interferir na TASK-SPIKE-028 (Unreal)."
+    },
+    "discordancia": {
+      "o_que_faria_diferente": "Usar o NDK embutido no AndroidPlayer da Unity 6000.7.0f1 (fallback ~/Android/Sdk/ndk) para compilar libnucleo_nativo.so ARM64 com o mesmo script preparar.mjs, e adicionar --mobile-ui no desktop para auditar o layout de celular antes mesmo da instalação no aparelho.",
+      "o_que_preocupa": "Desempenho de Forward+ com SSR/SSAO em GPU mobile e tamanho/legibilidade dos painéis UI Toolkit em telas 20:9 com notch; exige preset inicial media no Android (contrato v4), gaveta recolhida ao abrir e validação real no aparelho do mantenedor.",
+      "o_que_existe_pronto_80_porcento": "Todo o projeto Unity 6.7 URP (Desktop + Web), shader SDF target 3.0, P/Invoke multi-globo do nucleo_nativo, carregamento assíncrono UnityWebRequest já pronto para URLs jar:file:// e servidor servir.mjs com pasta apk/."
+    },
+    "estado_da_arte": {
+      "implementacoes_consolidadas": [
+        "Unity 6.7 Android IL2CPP ARM64 (Vulkan + OpenGLES3 fallback) com P/Invoke nativo (.so) e UI Toolkit responsivo",
+        "Godot 4.8 Android ARM64 (renderer mobile Vulkan) já medido no aparelho do mantenedor na TASK-SPIKE-012"
+      ],
+      "motivo_descarte": "Não se descarta nenhuma opção: o objetivo do SPIKE E11 é comparar Unity 6.7 Android diretamente contra Godot 4.8 Android no mesmo aparelho físico e contrato v4.",
+      "o_que_resta_construir": "Cross-compilação ARM64 de libnucleo_nativo.so, carregamento StreamingAssets jar:file:// + áudio OGG Android, UI responsiva/touch + safe area, telemetria térmica AndroidJavaObject e alvo BuildAndroid() no E11BuildTool."
+    },
+    "custo_de_oportunidade": {
+      "o_que_existe_pronto": "Cena 3D, shaders, física Rust, painel v4, servidor LAN /medida e AndroidPlayer com SDK+NDK+OpenJDK já instalados na Unity 6000.7.0f1.",
+      "custo_estimado": "Médio para o humano (instalar APK no celular via link LAN/ADB e rodar medições) e Grande para a IA (adaptação mobile/touch, build IL2CPP ARM64 e pré-auditoria visual).",
+      "dependencias_ou_infra": "Nenhuma nova dependência externa: Unity AndroidPlayer (SDK/NDK/OpenJDK) e rustup target aarch64-linux-android já estão instalados no disco.",
+      "tempo_substituido": "Reaproveitar 100% do projeto Unity 6.7 URP e do carregamento assíncrono da TASK-SPIKE-027 evita duplicar projeto ou reescrever cena/UI para Android."
+    },
+    "alternativas_profissionais": [
+      {
+        "opcao": "Vulkan primário + OpenGLES3 fallback com Mobile_Renderer em Forward+ (SSR + SSAO/GTAO afterOpaque) e P/Invoke ARM64 nativo (escolhida)",
+        "pros": "Aproveita o hardware Vulkan moderno do celular com a mesma fidelidade visual da Unity Desktop/WebGPU, mantém fallback GLES3 automático, usa FFI nativo em threads reais (1..7 globos) e isola SurfaceCacheGI no PC_Renderer",
+        "contras": "Forward+ e SSR podem custar mais em GPUs mobile modestas na Alta — compensado pelo preset inicial media no Android (contrato v4) e medição honesta nos 3 presets"
+      },
+      {
+        "opcao": "Manter Mobile_Renderer em Forward puro sem SSR/SSAO (descartada)",
+        "pros": "Build ligeiramente mais enxuto e menor custo na Alta",
+        "contras": "Caparia injustamente a Unity 6.7 Android sem SSR/SSAO mesmo em celulares com Vulkan 1.1+, violando o protocolo de expor 100% dos recursos nativos da engine"
+      }
+    ],
+    "criterios_aceite": [
+      "libnucleo_nativo.so ARM64 (aarch64-linux-android) compilada com 0 erros e empacotada em Assets/Plugins/Android/arm64-v8a/",
+      "APK release ARM64 gerado sem erros em benchmark/servidor/web/apk/e11-unity.apk (caminho canônico de engines.json) e servível em http://<IP>:8093/apk/e11-unity.apk",
+      "Carregamento 100% assíncrono de StreamingAssets (jar:file://...) e dos 4 áudios OGG funcionando no Android sem chamadas File.Exists em StreamingAssets",
+      "UI mobile responsiva com Screen.safeArea, gaveta [G] recolhida inicialmente, controles touch (presets, globos, Medir/Reiniciar, câmera) e gestos multi-touch (órbita/pinça/pan) sem corte nem sobreposição — pré-auditada visualmente com --mobile-ui em resolução de celular",
+      "MedidaBenchmark registra plataforma=android, renderizador=urp_vulkan|urp_gles3, tarefa=TASK-SPIKE-026, pacote_bytes do APK, leitura térmica nativa (ou ausentes justificados) e envia POST /medida ao servidor LAN",
+      "Medição oficial no celular do mantenedor grava JSON válido em benchmark/resultados/unity/android/ aprovado em node --test benchmark/registro.test.mjs e node mentor.mjs verificar APROVADO"
+    ],
+    "impacto": "Entrega o build Android ARM64 da Unity 6.7 URP no mesmo projeto único sem regredir Desktop Linux nem Web, fechando as 3 plataformas do épico Unity (TASK-SPIKE-013).",
+    "riscos": [
+      "Diferenças de driver Vulkan mobile (Adreno/Mali) em SSR ou VolumetricFog — verificar suporte de VolumetricFog no Android durante build e validar visualmente no celular do mantenedor",
+      "Safe area / densidade DPI alta em telas 20:9 — testar com --mobile-ui em proporção de celular antes de entregar o APK e manter MatchHeight=1.0 no PanelSettings",
+      "Cleartext HTTP bloqueado no Android 9+ se usesCleartextTraffic não entrar no AndroidManifest — garantir PlayerSettings.insecureHttpOption = AlwaysAllowed e conferir no manifest gerado"
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Mudança cirúrgica sobre o projeto Unity já maduro (Desktop + Web): ~5 arquivos C#/USS + preparar.mjs --android, mantendo isolamento estrito de arquivos compartilhados durante execução paralela com TASK-SPIKE-028.",
+    "decisoes_aplicaveis": [
+      "DIR-ADR-008-01 e DIR-ADR-008-02 (núcleo físico Rust determinístico inalterado via FFI ARM64)",
+      "ADR-009 (APK servido em benchmark/servidor/web/apk/e11-unity.apk)",
+      "Protocolo Doc-First & Anti-Equivalência Forçada (benchmark/CAPACIDADES_ENGINES.md)",
+      "Isolamento de worktree paralelo com TASK-SPIKE-028 (arquivos compartilhados só na onda final)"
+    ],
+    "reuso": "Reaproveita 100% da cena, shader BolaSDF (#pragma target 3.0), EfeitosURP, PainelController, Tv2dRenderer, carregamento assíncrono UnityWebRequest (TASK-SPIKE-027) e crate benchmark/nucleo_nativo (TASK-SPIKE-025).",
+    "habilidades": {
+      "planejamento": [
+        {
+          "nome": "planejamento",
+          "motivo": "Estruturação do Portão 1, alternativas e critérios de aceite",
+          "origem": "pacote"
+        },
+        {
+          "nome": "paridade-benchmark-engines",
+          "motivo": "Paridade v4, UI mobile responsiva e auditoria Doc-First",
+          "origem": "projeto"
+        },
+        {
+          "nome": "unity-6-7-urp-benchmark",
+          "motivo": "APIs URP 17.7, Mobile_Renderer, IL2CPP ARM64 e P/Invoke",
+          "origem": "projeto"
+        }
+      ],
+      "execucao": [
+        {
+          "nome": "paridade-benchmark-engines",
+          "motivo": "Validação de presets, UI mobile, câmeras e contrato v4",
+          "origem": "projeto"
+        },
+        {
+          "nome": "unity-6-7-urp-benchmark",
+          "motivo": "BuildAndroid IL2CPP ARM64, Vulkan/GLES3 e telemetria Android",
+          "origem": "projeto"
+        }
+      ]
+    },
+    "avaliacao": {
+      "tamanho_humano": "M",
+      "tamanho_ia": "G",
+      "complexidade": "Média-Alta (cross-compile ARM64 NDK, IL2CPP APK, UI touch responsiva e telemetria térmica Android)",
+      "dimensao_dominante": "Adaptação de plataforma mobile (APK StreamingAssets, touch/safe-area e GPU mobile Vulkan)",
+      "perfil": "geral de alta capacidade"
+    }
+  },
+  "gates": {
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "APK ARM64 validado pelo mantenedor no Galaxy M35 5G com 4 medicoes oficiais (Minima/Media/Alta 1g + Minima 7g) e 12/12 em registro.test.mjs",
+      "executado_em": "19/12/26 10:15",
+      "commit_execucao": "05cc0e68b9bef1a7da7dfa1ef9739b8f67735a80",
+      "arvore_hash": "ddecac9b80e59594f1c6bd511d46a5c42126cdc0",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [
+    {
+      "texto": "Unity 6.7 URP Android ARM64 Vulkan no Galaxy M35 5G (2340x1080 120 Hz, Mali-G68, APK 48,3 MiB, 1º quadro em 1,13 s) atingiu 73,3 FPS (Mínima 1g), 30,4 FPS (Média 1g), 17,4 FPS (Alta 1g com SSR + GTAO + Bloom + TAA reais) e 44,4 FPS (Mínima 7g), superando o Godot 4.8 Android em todos os cenários no mesmo aparelho (41 / 24 / 1,5 / 29,9 FPS).",
+      "destino": "tarefa",
+      "ref": "TASK-SPIKE-015"
+    },
+    {
+      "texto": "Bug de recorte em meia tela (46%) no Android Vulkan paisagem (Mali) causado por vulkanEnablePreTransform=true + GameActivity e trava padrão de 30 FPS (Application.targetFrameRate): resolvidos com vulkanEnablePreTransform=false, AndroidApplicationEntry.Activity e targetFrameRate liberado para a taxa nativa.",
+      "destino": "risco_aceito",
+      "ref": "Documentado em docs-mentor/skills/unity-6-7-urp-benchmark/SKILL.md e aplicado em E11BuildTool.cs / PrincipalSorteio.cs"
+    },
+    {
+      "texto": "ScreenSpaceReflectionVolumeSettings.mode tem padrão OpaquesOnly no URP 17.7 e não pula o pass só com reflectionStrength=0 (derrubando Mínima para 26,5 FPS com estouro branco/NaN na Mali-G68): corrigido com ssr.mode=Disabled quando OFF e caminho mobile seguro na Alta (afterOpaque=true, Linear, Bilinear, RoughReflectionsQuality.Disabled, clampReflectedColor=4.0, Bloom.clamp=16).",
+      "destino": "risco_aceito",
+      "ref": "Documentado em benchmark/CAPACIDADES_ENGINES.md e docs-mentor/skills/unity-6-7-urp-benchmark/SKILL.md; aplicado em EfeitosURP.cs e Mobile_Renderer.asset"
+    },
+    {
+      "texto": "Em 7 globos no Exynos 1380 (4x A78 + 4x A55) sob throttling moderado (38,1 °C), a física atinge r=1,493 (21.034 esperas em blocos de 0,25 s do nucleo_nativo), explicando o giro em saltos a partir de 5 globos e exigindo ausentes[fisica.globos.k.digest] quando os 67,5 s não concluem dentro do roteiro de 70 s.",
+      "destino": "risco_aceito",
+      "ref": "Limitação física do SoC big.LITTLE registrada em MedidaBenchmark.cs (ausentes) e TASK-SPIKE-026.md"
+    }
+  ],
+  "validacao": "aprovado",
+  "validado_em": "19/12/26 10:15",
+  "validacao_motivo": "APK ARM64 validado pelo mantenedor no Galaxy M35 5G com 4 medicoes oficiais (Minima/Media/Alta 1g + Minima 7g) e 12/12 em registro.test.mjs",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-19--10h18--TASK-SPIKE-026--estudo-humano.md",
+  "plano_ref": {
+    "arquivo": "docs-mentor/rascunhos/planejamentos/2026-12-13--teste-de-engines-nativas.md",
+    "sha256": "8d3fdd990c35b44958a24e886d90464200999e1e0ebe72ead1757670c34b2fec",
+    "secao": null,
+    "manifesto": {
+      "docs-mentor/rascunhos/planejamentos/2026-12-13--teste-de-engines-nativas.md": "8d3fdd990c35b44958a24e886d90464200999e1e0ebe72ead1757670c34b2fec"
+    }
+  },
+  "plano_do_epico": null,
+  "revisao_de_task": {
+    "em": "19/12/26 10:15",
+    "commit_base": "05cc0e68b9bef1a7da7dfa1ef9739b8f67735a80",
+    "digest_do_codigo": "ba59d7791fd66e9a476fd34e9a691016b7ef23b1d482cf429e75c2c6690e2694",
+    "duracao_ms": 54,
+    "linhas_adicionadas": 13789,
+    "arquivos": [
+      "benchmark/engines/unity/preparar.mjs",
+      "benchmark/engines/unity/projeto/.gitignore",
+      "benchmark/engines/unity/projeto/Assets/Scenes/Principal.unity",
+      "benchmark/engines/unity/projeto/Assets/Scripts/Editor/E11BuildTool.cs",
+      "benchmark/engines/unity/projeto/Assets/Scripts/Runtime/EfeitosURP.cs",
+      "benchmark/engines/unity/projeto/Assets/Scripts/Runtime/MedidaBenchmark.cs",
+      "benchmark/engines/unity/projeto/Assets/Scripts/Runtime/PainelController.cs",
+      "benchmark/engines/unity/projeto/Assets/Scripts/Runtime/PrincipalSorteio.cs",
+      "benchmark/engines/unity/projeto/Assets/Settings/E11VolumeProfile.asset",
+      "benchmark/engines/unity/projeto/Assets/Settings/Mobile_Renderer.asset",
+      "benchmark/engines/unity/projeto/Assets/Settings/Mobile_RPAsset.asset",
+      "benchmark/engines/unity/projeto/Assets/UI/E11Painel.uss",
+      "benchmark/engines/unity/projeto/ProjectSettings/ProjectSettings.asset",
+      "benchmark/resultados/indice.json",
+      "benchmark/resultados/unity/android/2026-12-19T08-53-50Z--minima.json",
+      "benchmark/resultados/unity/android/2026-12-19T08-55-17Z--media.json",
+      "benchmark/resultados/unity/android/2026-12-19T08-57-36Z--alta.json",
+      "benchmark/resultados/unity/android/2026-12-19T12-53-27Z--minima-g7.json"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:paridade-benchmark-engines",
+      "habilidade:unity-6-7-urp-benchmark"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Revisao completa do diff da TASK-SPIKE-026 (benchmark/engines/unity/preparar.mjs, E11BuildTool.cs, EfeitosURP.cs, MedidaBenchmark.cs, PainelController.cs, PrincipalSorteio.cs, E11Painel.uss, Mobile_RPAsset/Mobile_Renderer/E11VolumeProfile/ProjectSettings, 4 JSONs oficiais em benchmark/resultados/unity/android/ e docs).",
+    "achados": []
+  },
+  "produto_tocado_motivo": "Atualizacao do README.md com o comando Android do benchmark e regeneracao das copias da skill unity-6-7-urp-benchmark (.agents/.claude) via mentor gerar [arquivos: .agents/skills/.mentor-skills.json, .agents/skills/unity-6-7-urp-benchmark/SKILL.md, .claude/skills/.mentor-skills.json, .claude/skills/unity-6-7-urp-benchmark/SKILL.md, README.md, benchmark/CAPACIDADES_ENGINES.md, benchmark/engines/unity/preparar.mjs, benchmark/engines/unity/projeto/Assets/Scenes/Principal.unity, benchmark/engines/unity/projeto/Assets/Scripts/Editor/E11BuildTool.cs, benchmark/engines/unity/projeto/Assets/Scripts/Runtime/EfeitosURP.cs, benchmark/engines/unity/projeto/Assets/Scripts/Runtime/MedidaBenchmark.cs, benchmark/engines/unity/projeto/Assets/Scripts/Runtime/PainelController.cs, benchmark/engines/unity/projeto/Assets/Scripts/Runtime/PrincipalSorteio.cs, benchmark/engines/unity/projeto/Assets/Settings/E11VolumeProfile.asset, benchmark/engines/unity/projeto/Assets/Settings/Mobile_RPAsset.asset, benchmark/engines/unity/projeto/Assets/Settings/Mobile_Renderer.asset, benchmark/engines/unity/projeto/Assets/UI/E11Painel.uss, benchmark/engines/unity/projeto/ProjectSettings/ProjectSettings.asset, benchmark/resultados/indice.json, benchmark/engines/unity/projeto/.gitignore, benchmark/resultados/unity/android/2026-12-19T08-53-50Z--minima.json, benchmark/resultados/unity/android/2026-12-19T08-55-17Z--media.json, benchmark/resultados/unity/android/2026-12-19T08-57-36Z--alta.json, benchmark/resultados/unity/android/2026-12-19T12-53-27Z--minima-g7.json]"
+}

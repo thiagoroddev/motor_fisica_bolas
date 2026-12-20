@@ -81,6 +81,7 @@ namespace E11Benchmark
 
         private readonly Dictionary<string, VisualElement> _controles = new();
         private readonly Dictionary<string, Button> _botoesPreset = new();
+        private readonly Dictionary<string, Button> _botoesPresetMobile = new();
         private Button _btnPersonalizado;
         private Label _presetAtualLbl;
 
@@ -88,6 +89,9 @@ namespace E11Benchmark
         private bool _placarVisivel = true;
         private bool _ocultarTodaUi;
         private bool _mouseSobreGaveta;
+        private int _ponteirosSobreUi;
+        private Rect _safeAreaAnt;
+        private Vector2Int _telaAnt;
 
         // Telemetria FPS (buffers O(1) com índice de cabeça)
         private readonly List<(long tMs, double dtMs)> _frames1s = new(512);
@@ -110,6 +114,7 @@ namespace E11Benchmark
 
             _raiz = new VisualElement();
             _raiz.AddToClassList("e11-root");
+            if (_p.UiMobile) _raiz.AddToClassList("e11-mobile");
             _raiz.pickingMode = PickingMode.Ignore;
             root.Add(_raiz);
 
@@ -117,7 +122,9 @@ namespace E11Benchmark
             var topoWrap = new VisualElement();
             topoWrap.AddToClassList("e11-topo-wrap");
             topoWrap.pickingMode = PickingMode.Ignore;
-            topoWrap.Add(MontarBarraSuperior());
+            var barraTopo = MontarBarraSuperior();
+            RegistrarCapturaToqueUi(barraTopo);
+            topoWrap.Add(barraTopo);
             _raiz.Add(topoWrap);
 
             // 2. Área central: [G] | [I] + espaço | [F] + [V] + G1..G7
@@ -129,11 +136,14 @@ namespace E11Benchmark
             _gaveta = MontarGaveta();
             _gaveta.RegisterCallback<PointerEnterEvent>(_ => _mouseSobreGaveta = true);
             _gaveta.RegisterCallback<PointerLeaveEvent>(_ => _mouseSobreGaveta = false);
+            RegistrarCapturaToqueUi(_gaveta);
+            if (_p.UiMobile) _gaveta.AddToClassList("e11-hidden");
             meio.Add(_gaveta);
 
             var miolo = new VisualElement { style = { flexGrow = 1, alignItems = Align.FlexStart } };
             miolo.pickingMode = PickingMode.Ignore;
             _infoCard = MontarInfoCard();
+            RegistrarCapturaToqueUi(_infoCard);
             _infoCard.AddToClassList("e11-hidden");
             miolo.Add(_infoCard);
             meio.Add(miolo);
@@ -145,22 +155,28 @@ namespace E11Benchmark
 
             _desempenhoCard = new VisualElement();
             _desempenhoCard.AddToClassList("e11-painel");
-            _desempenhoLbl = new Label("DESEMPENHO [F]") { style = { whiteSpace = WhiteSpace.Normal, fontSize = 11 } };
+            RegistrarCapturaToqueUi(_desempenhoCard);
+            _desempenhoLbl = new Label("DESEMPENHO [F]") { style = { whiteSpace = WhiteSpace.Normal, fontSize = _p.UiMobile ? 10 : 11 } };
             _desempenhoCard.Add(_desempenhoLbl);
             colDir.Add(_desempenhoCard);
 
             _cam2Card = MontarCam2Card();
+            RegistrarCapturaToqueUi(_cam2Card);
             colDir.Add(_cam2Card);
 
             _colunaMulti = MontarColunaMultiGlobo();
+            RegistrarCapturaToqueUi(_colunaMulti);
             colDir.Add(_colunaMulti);
 
             // 3. Rodapé: deck controle + placar 1-globo
             var rodape = new VisualElement();
             rodape.AddToClassList("e11-rodape");
             rodape.pickingMode = PickingMode.Ignore;
-            rodape.Add(MontarDeckControle());
+            var deck = MontarDeckControle();
+            RegistrarCapturaToqueUi(deck);
+            rodape.Add(deck);
             _placar1gCard = MontarPlacar1Globo();
+            RegistrarCapturaToqueUi(_placar1gCard);
             rodape.Add(_placar1gCard);
             _raiz.Add(rodape);
 
@@ -169,12 +185,15 @@ namespace E11Benchmark
             overlay.AddToClassList("e11-overlay-topo");
             overlay.pickingMode = PickingMode.Ignore;
             _benchCard = MontarBenchmarkCard();
+            RegistrarCapturaToqueUi(_benchCard);
             overlay.Add(_benchCard);
             _atalhosCard = MontarAtalhosCard();
+            RegistrarCapturaToqueUi(_atalhosCard);
             _atalhosCard.AddToClassList("e11-hidden");
             overlay.Add(_atalhosCard);
             _raiz.Add(overlay);
 
+            AtualizarSafeArea();
             AtualizarBotoesTopo();
             AtualizarAudio();
             AtualizarGlobos();
@@ -182,41 +201,83 @@ namespace E11Benchmark
             AtualizarBenchmark();
         }
 
+        private void RegistrarCapturaToqueUi(VisualElement el)
+        {
+            if (el == null) return;
+            el.RegisterCallback<PointerDownEvent>(_ => _ponteirosSobreUi++);
+            el.RegisterCallback<PointerUpEvent>(_ => _ponteirosSobreUi = Math.Max(0, _ponteirosSobreUi - 1));
+            el.RegisterCallback<PointerCancelEvent>(_ => _ponteirosSobreUi = Math.Max(0, _ponteirosSobreUi - 1));
+        }
+
+        public bool ToqueSobreUi() => _ponteirosSobreUi > 0 || MouseSobreGaveta();
+
+        private void AtualizarSafeArea()
+        {
+            if (_raiz == null || !_p.UiMobile) return;
+            Rect sa = Screen.safeArea;
+            var tela = new Vector2Int(Screen.width, Screen.height);
+            if (sa == _safeAreaAnt && tela == _telaAnt) return;
+            _safeAreaAnt = sa;
+            _telaAnt = tela;
+            if (tela.x <= 0 || tela.y <= 0) return;
+            float escY = 720f / tela.y;
+            float left = Mathf.Max(6f, sa.xMin * escY + 4f);
+            float right = Mathf.Max(6f, (tela.x - sa.xMax) * escY + 4f);
+            float top = Mathf.Max(6f, (tela.y - sa.yMax) * escY + 4f);
+            float bottom = Mathf.Max(6f, sa.yMin * escY + 4f);
+            _raiz.style.paddingLeft = left;
+            _raiz.style.paddingRight = right;
+            _raiz.style.paddingTop = top;
+            _raiz.style.paddingBottom = bottom;
+        }
+
         private VisualElement MontarBarraSuperior()
         {
             var bar = new VisualElement();
             bar.AddToClassList("e11-barra");
 
-            var tit = new Label("SORTEIO · STRESA");
+            var tit = new Label(_p.UiMobile ? "STRESA" : "SORTEIO · STRESA");
             tit.AddToClassList("e11-titulo-topo");
             bar.Add(tit);
 
-            _btnAtalhosTopo = Botao("Atalhos [K]", AlternarAtalhos);
-            _btnGraficosTopo = Botao("Gráficos [G]", AlternarGaveta);
-            _btnInfoTopo = Botao("Info [I]", AlternarInfo);
+            _btnAtalhosTopo = Botao(_p.UiMobile ? "Atalhos" : "Atalhos [K]", AlternarAtalhos);
+            _btnGraficosTopo = Botao(_p.UiMobile ? "Gráficos" : "Gráficos [G]", AlternarGaveta);
+            _btnInfoTopo = Botao(_p.UiMobile ? "Info" : "Info [I]", AlternarInfo);
             bar.Add(_btnAtalhosTopo);
             bar.Add(_btnGraficosTopo);
             bar.Add(_btnInfoTopo);
 
             var sep1 = new VisualElement(); sep1.AddToClassList("e11-sep"); bar.Add(sep1);
 
-            _btnMusicaTopo = Botao("Música [M]: ON", () => _p.AlternarMusica());
+            _btnMusicaTopo = Botao(_p.UiMobile ? "Som: ON" : "Música [M]: ON", () => _p.AlternarMusica());
             bar.Add(_btnMusicaTopo);
 
-            var sep2 = new VisualElement(); sep2.AddToClassList("e11-sep"); bar.Add(sep2);
+            if (!_p.UiMobile)
+            {
+                var sep2 = new VisualElement(); sep2.AddToClassList("e11-sep"); bar.Add(sep2);
 
-            var locPill = new VisualElement();
-            locPill.AddToClassList("e11-pilula-local");
-            _localTopoLbl = new Label(_p.LocalPilulaTexto()) { style = { fontSize = 11 } };
-            locPill.Add(_localTopoLbl);
+                var locPill = new VisualElement();
+                locPill.AddToClassList("e11-pilula-local");
+                _localTopoLbl = new Label(_p.LocalPilulaTexto()) { style = { fontSize = 11 } };
+                locPill.Add(_localTopoLbl);
 
-            var selo = new VisualElement();
-            selo.AddToClassList("e11-selo-origem");
-            _seloOrigemLbl = new Label(_p.SeloOrigemTexto()) { style = { fontSize = 10 } };
-            selo.Add(_seloOrigemLbl);
-            locPill.Add(selo);
+                var selo = new VisualElement();
+                selo.AddToClassList("e11-selo-origem");
+                _seloOrigemLbl = new Label(_p.SeloOrigemTexto()) { style = { fontSize = 10 } };
+                selo.Add(_seloOrigemLbl);
+                locPill.Add(selo);
 
-            bar.Add(locPill);
+                bar.Add(locPill);
+            }
+            else
+            {
+                var sep2 = new VisualElement(); sep2.AddToClassList("e11-sep"); bar.Add(sep2);
+                var selo = new VisualElement();
+                selo.AddToClassList("e11-selo-origem");
+                _seloOrigemLbl = new Label(_p.SeloOrigemTexto()) { style = { fontSize = 10 } };
+                selo.Add(_seloOrigemLbl);
+                bar.Add(selo);
+            }
             return bar;
         }
 
@@ -236,10 +297,25 @@ namespace E11Benchmark
 
             var row = new VisualElement();
             row.AddToClassList("e11-row");
-            row.Add(Botao("Medir [Espaço]", () => _p.Medir()));
-            row.Add(Botao("Reiniciar [R]", () => _p.Reiniciar()));
-            row.Add(Botao("Ocultar [N]", AlternarBenchmark));
+            row.Add(Botao(_p.UiMobile ? "Medir (70 s)" : "Medir [Espaço]", () => _p.Medir()));
+            row.Add(Botao(_p.UiMobile ? "Reiniciar" : "Reiniciar [R]", () => _p.Reiniciar()));
+            row.Add(Botao(_p.UiMobile ? "Ocultar" : "Ocultar [N]", AlternarBenchmark));
             card.Add(row);
+
+            if (_p.UiMobile)
+            {
+                var pRow = new VisualElement();
+                pRow.AddToClassList("e11-row");
+                pRow.style.marginTop = 4;
+                foreach (var pair in new[] { ("minima", "Mínima"), ("media", "Média"), ("alta", "Alta") })
+                {
+                    var bp = Botao(pair.Item2, () => { if (!_p.Medida.Rodando) _p.AplicarPreset(pair.Item1); });
+                    bp.style.flexGrow = 1;
+                    pRow.Add(bp);
+                    _botoesPresetMobile[pair.Item1] = bp;
+                }
+                card.Add(pRow);
+            }
             return card;
         }
 
@@ -272,7 +348,7 @@ namespace E11Benchmark
             {
                 ("SORTEIO", new[] { ("Espaço", "Medir 70 s"), ("1 / 2 / 3", "Mínima / Média / Alta"), ("R", "Reiniciar"), ("P", "Pausar"), ("C", "Lenta 0,25×") }),
                 ("GLOBOS", new[] { ("Q", "Mais um globo (até 7)"), ("E", "Menos um globo") }),
-                ("CÂMERA", new[] { ("F1–F7", "Globo 1 a 7"), ("0", "Visão geral"), ("X / Shift+X", "Próxima / anterior"), ("V", "Prévia CAM 2"), ("A / D / Mouse", "Orbitar / Pan / Zoom") }),
+                ("CÂMERA", new[] { ("F1-F7", "Globo 1 a 7"), ("0", "Visão geral"), ("X / Shift+X", "Próxima / anterior"), ("V", "Prévia CAM 2"), ("A / D / Mouse", "Orbitar / Pan / Zoom") }),
                 ("PAINÉIS", new[] { ("K / G / I", "Atalhos / Gráficos / Info"), ("F / F9", "Desempenho"), ("B / N", "Placar / Cartão"), ("T", "Tema claro/escuro"), ("H / F10 / Esc", "Ocultar UI / Fechar") }),
                 ("LOCAL E MODO", new[] { ("--reproduzir", "Reproduz último sorteio"), ("--semente=N", "Semente do globo 1") }),
                 ("ÁUDIO", new[] { ("M", "Música liga / desliga"), ("- / +", "Volume") }),
@@ -340,7 +416,8 @@ namespace E11Benchmark
             preRow.Add(_btnPersonalizado);
             sc.Add(preRow);
 
-            var visiveis = _p.ConfiguracoesVisiveis();
+            var ind = EfeitosURP.Indisponiveis(_p.Plataforma, _p.NomeRenderizador());
+            var visiveis = _p.ConfiguracoesVisiveis().Where(c => !ind.ContainsKey((string)c["id"])).ToList();
             var grupos = _p.PainelJson["grupos"] as JArray;
             if (grupos != null)
             {
@@ -407,7 +484,7 @@ namespace E11Benchmark
                             var box = new VisualElement();
                             box.AddToClassList("e11-row");
                             var valLbl = new Label("1.00") { style = { width = 40, unityTextAlign = TextAnchor.MiddleCenter } };
-                            box.Add(Botao("−", () =>
+                            box.Add(Botao("-", () =>
                             {
                                 float nv = Mathf.Clamp(EfeitosURP.Float(_p.Estado, cid, 1f) - passo, minV, maxV);
                                 _p.MudarChave(cid, (float)Math.Round(nv, 3));
@@ -462,9 +539,9 @@ namespace E11Benchmark
             var bar = new VisualElement();
             bar.AddToClassList("e11-barra");
 
-            bar.Add(new Label("Quantidade de Globos") { style = { color = new Color(0.92f, 0.78f, 0.48f), marginRight = 4 } });
-            bar.Add(Botao("Aumentar [Q]", () => _p.AlterarQuantidadeGlobos(1)));
-            bar.Add(Botao("Diminuir [E]", () => _p.AlterarQuantidadeGlobos(-1)));
+            bar.Add(new Label(_p.UiMobile ? "Globos" : "Quantidade de Globos") { style = { color = new Color(0.92f, 0.78f, 0.48f), marginRight = 4 } });
+            bar.Add(Botao(_p.UiMobile ? "+" : "Aumentar [Q]", () => _p.AlterarQuantidadeGlobos(1)));
+            bar.Add(Botao(_p.UiMobile ? "-" : "Diminuir [E]", () => _p.AlterarQuantidadeGlobos(-1)));
             _qtdGlobosLbl = new Label("1 / 7") { style = { marginLeft = 4, marginRight = 6 } };
             bar.Add(_qtdGlobosLbl);
 
@@ -472,18 +549,22 @@ namespace E11Benchmark
             bIni.AddToClassList("e11-btn-verde");
             bar.Add(bIni);
 
-            _btnPausar = Botao("Pausar [P]", () => _p.AlternarPausar());
-            _btnLenta = Botao("Lenta [C]", () => _p.AlternarCameraLenta());
+            _btnPausar = Botao(_p.UiMobile ? "Pausar" : "Pausar [P]", () => _p.AlternarPausar());
+            _btnLenta = Botao(_p.UiMobile ? "Lenta" : "Lenta [C]", () => _p.AlternarCameraLenta());
             bar.Add(_btnPausar);
             bar.Add(_btnLenta);
-            bar.Add(Botao("Placar [B]", AlternarPlacar));
-            bar.Add(Botao("CAM 2 [V]", () =>
+            bar.Add(Botao(_p.UiMobile ? "Placar" : "Placar [B]", AlternarPlacar));
+            bar.Add(Botao(_p.UiMobile ? "CAM 2" : "CAM 2 [V]", () =>
             {
                 _p.Cam2PreviewManual = !_p.Cam2PreviewManual;
                 AtualizarCam2();
                 _p.AtualizarTvsECam2();
             }));
-            bar.Add(Botao("Câmera [X/F1–F7]", () => _p.ProximaCamera(1)));
+            bar.Add(Botao(_p.UiMobile ? "Câmera" : "Câmera [X/F1-F7]", () => _p.ProximaCamera(1)));
+            if (_p.UiMobile)
+            {
+                bar.Add(Botao("Medir", AlternarBenchmark));
+            }
             return bar;
         }
 
@@ -492,11 +573,12 @@ namespace E11Benchmark
             var card = new VisualElement();
             card.AddToClassList("e11-placar-1g");
 
-            var info = new VisualElement { style = { width = 165, marginRight = 10 } };
+            int tamBola1g = _p.UiMobile ? 36 : 46;
+            var info = new VisualElement { style = { width = _p.UiMobile ? 132 : 165, marginRight = _p.UiMobile ? 6 : 10 } };
             var cab = new VisualElement();
             cab.AddToClassList("e11-row");
             _placar1gPonto = new VisualElement { style = { width = 9, height = 9, borderTopLeftRadius = 5, borderTopRightRadius = 5, borderBottomLeftRadius = 5, borderBottomRightRadius = 5, backgroundColor = new Color(0.98f, 0.76f, 0.28f), marginRight = 6 } };
-            _placar1gTitulo = new Label("AGUARDANDO") { style = { fontSize = 12, unityFontStyleAndWeight = FontStyle.Bold } };
+            _placar1gTitulo = new Label("AGUARDANDO") { style = { fontSize = _p.UiMobile ? 11 : 12, unityFontStyleAndWeight = FontStyle.Bold } };
             cab.Add(_placar1gPonto);
             cab.Add(_placar1gTitulo);
             info.Add(cab);
@@ -507,19 +589,19 @@ namespace E11Benchmark
             _placar1gDestBox = new VisualElement();
             _placar1gDestBox.AddToClassList("e11-destaque");
             _placar1gDestBox.style.width = 0;
-            _placar1gDestBox.style.height = 56;
+            _placar1gDestBox.style.height = tamBola1g + 10;
             _placar1gDestBox.AddToClassList("e11-hidden");
-            _placar1gDestSlot = CriarEsferaSlot(1, 46);
+            _placar1gDestSlot = CriarEsferaSlot(1, tamBola1g);
             _placar1gDestBox.Add(_placar1gDestSlot.Root);
             card.Add(_placar1gDestBox);
 
-            var sep = new VisualElement(); sep.AddToClassList("e11-sep"); sep.style.height = 38; card.Add(sep);
+            var sep = new VisualElement(); sep.AddToClassList("e11-sep"); sep.style.height = tamBola1g - 8; card.Add(sep);
 
             var slotsRow = new VisualElement();
             slotsRow.AddToClassList("e11-row");
             for (int i = 0; i < 6; i++)
             {
-                _placar1gSlots[i] = CriarEsferaSlot(i + 1, 46);
+                _placar1gSlots[i] = CriarEsferaSlot(i + 1, tamBola1g);
                 slotsRow.Add(_placar1gSlots[i].Root);
             }
             card.Add(slotsRow);
@@ -546,20 +628,22 @@ namespace E11Benchmark
                 cab.Add(stLbl);
                 card.Add(cab);
 
+                int tamSlotM = _p.UiMobile ? 22 : 28;
+                int tamDestM = _p.UiMobile ? 20 : 26;
                 var row = new VisualElement { style = { flexDirection = FlexDirection.Row, justifyContent = Justify.FlexEnd, alignItems = Align.Center } };
                 var destBox = new VisualElement();
                 destBox.AddToClassList("e11-destaque");
                 destBox.style.width = 0;
-                destBox.style.height = 32;
+                destBox.style.height = tamDestM + 6;
                 destBox.AddToClassList("e11-hidden");
-                var dSlot = CriarEsferaSlot(1, 26);
+                var dSlot = CriarEsferaSlot(1, tamDestM);
                 destBox.Add(dSlot.Root);
                 row.Add(destBox);
 
                 var cm = new CardMultiUi { Card = card, BtnFoco = btnFoco, StatusLbl = stLbl, DestaqueBox = destBox, DestaqueSlot = dSlot };
                 for (int i = 0; i < 6; i++)
                 {
-                    cm.Slots[i] = CriarEsferaSlot(i + 1, 28);
+                    cm.Slots[i] = CriarEsferaSlot(i + 1, tamSlotM);
                     row.Add(cm.Slots[i].Root);
                 }
                 card.Add(row);
@@ -687,7 +771,9 @@ namespace E11Benchmark
         public void AtualizarAudio()
         {
             if (_btnMusicaTopo == null) return;
-            _btnMusicaTopo.text = $"Música [M]: {(_p.MusicaAtiva ? "ON" : "OFF")}";
+            _btnMusicaTopo.text = _p.UiMobile
+                ? $"Som: {(_p.MusicaAtiva ? "ON" : "OFF")}"
+                : $"Música [M]: {(_p.MusicaAtiva ? "ON" : "OFF")}";
             SetClasse(_btnMusicaTopo, "e11-btn-on", _p.MusicaAtiva);
         }
 
@@ -730,7 +816,7 @@ namespace E11Benchmark
             }
             else
             {
-                string b = $"{carga}\nEspaço mede 70 s · R reinicia · N oculta o cartão · 1/2/3 Mínima/Média/Alta · F1–F7 globo · 0 geral · X câmera · T tema · Q/E globos";
+                string b = $"{carga}\nEspaço mede 70 s · R reinicia · N oculta o cartão · 1/2/3 Mínima/Média/Alta · F1-F7 globo · 0 geral · X câmera · T tema · Q/E globos";
                 if (!string.IsNullOrEmpty(_p.Medida.Resultado)) b += "\n" + _p.Medida.Resultado;
                 _benchTexto.text = b;
             }
@@ -759,6 +845,11 @@ namespace E11Benchmark
                 }
             }
             foreach (var kv in _botoesPreset)
+            {
+                bool ativo = kv.Key == _p.PresetOrigem && !_p.Personalizado;
+                SetClasse(kv.Value, "e11-btn-on", ativo);
+            }
+            foreach (var kv in _botoesPresetMobile)
             {
                 bool ativo = kv.Key == _p.PresetOrigem && !_p.Personalizado;
                 SetClasse(kv.Value, "e11-btn-on", ativo);
@@ -879,6 +970,7 @@ namespace E11Benchmark
 
         public void Quadro(double tSimS, float dt)
         {
+            AtualizarSafeArea();
             AtualizarAnimacoesPlacares(Mathf.Max(dt, 1f / 120f));
 
             long agoraTick = Stopwatch.GetTimestamp();
@@ -932,7 +1024,7 @@ namespace E11Benchmark
 
             _desempenhoLbl.text =
                 $"DESEMPENHO [F] ({_p.NGlobos}× globo · {_p.NGlobos * 60} bolas)\n" +
-                $"Unity {Application.unityVersion} URP · {preRot}\n" +
+                $"Unity {Application.unityVersion} URP ({_p.NomeRenderizadorCurto()}) · {preRot}\n" +
                 $"FPS: {fps:F1} | 1% low: {low1:F1} | mín 5s: {min5:F1}\n" +
                 $"Frame: {frameMs:F2} ms (pior 5s: {pior5:F2} ms)\n" +
                 $"Física: {fisMs:F2} / {passoMs:F2} ms ({_p.PassoHz:F0} Hz × {_p.Subpassos} sub)\n" +

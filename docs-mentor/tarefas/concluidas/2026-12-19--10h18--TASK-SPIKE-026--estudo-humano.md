@@ -1,0 +1,740 @@
+# TASK-SPIKE-026 · E11 F3b · Unity 6.7 URP Android: build arm64, UI mobile e medição no aparelho
+
+Plano de referencia: docs-mentor/rascunhos/planejamentos/2026-12-13--teste-de-engines-nativas.md
+<!-- mentor:plano:inicio sha256="8d3fdd990c35b44958a24e886d90464200999e1e0ebe72ead1757670c34b2fec" -->
+
+# Épico E11 · Teste de engines nativas (SPIKE): Godot, Unity e Unreal no desktop, no Android e na web
+
+13/12/2026 · planejamento prévio · **aprovado no Portão 1 em 13/12/2026** (terceira versão). Nasceu do rascunho gerado
+pela F4 do E2 (TASK-SPIKE-009) e das decisões do mantenedor no mesmo dia.
+
+> **Em vigor: seção 14** (terceiro replanejamento, 14/12/2026) do rascunho
+> `docs-mentor/rascunhos/planejamentos/2026-12-13--teste-de-engines-nativas.md`. A ordem das fatias e as regras
+> dos presets mudaram duas vezes; as seções anteriores ficam como histórico, e o que contradiz a 14 vale a 14.
+
+## 1. Problema de fundo
+
+O E2 decidiu a web: Babylon.js (ADR-010). O app nativo, no desktop e no Android, ainda não tem
+plataforma.
+- **Bevy:** o mantenedor o considera fora, porque o Bevy web não passou no celular.
+- **Pedido do mantenedor:** comparar engines com outras linguagens, e comparar o desempenho de tudo, não
+  só dos gráficos.
+
+**Problema canônico:** *benchmarking* comparativo de engines (avaliação de plataforma), com dois cuidados:
+- **Carga igual:** a mesma cena, a mesma física e os mesmos presets gráficos em todas as engines.
+- **Linguagem separada da engine:** a física do produto é uma só (ADR-008), então a comparação de
+  linguagens não pode reescrevê-la.
+
+## 2. Decisões do mantenedor (13/12/2026)
+
+1. **Física:** o núcleo Rust por FFI em cada engine, mais um microteste do passo de contato portado para
+   as linguagens das engines.
+2. **Candidatos:** Godot, Unity e Unreal. O Bevy nativo e o Babylon empacotado num app ficaram fora.
+3. **Painel de efeitos desde o início, nas três engines**, como o `?painel` do E2:
+   - FPS ao vivo e uma chave por efeito;
+   - o que a engine não tem aparece desligado, com o motivo.
+4. **Presets no painel:**
+   - **Mínima:** só iluminação e material básico, sem estúdio.
+   - **Média:** tudo, menos sombras e reflexos na tela.
+   - **Alta:** tudo.
+   
+   Escolher um preset liga as chaves dele, e o mantenedor pode mexer depois. Nesse caso o painel mostra
+   **Personalizado**.
+5. **Medida manual, sem rodadas automáticas:**
+   - **Espaço** começa a rodada;
+   - **R** reinicia;
+   - o registro de cada rodada grava as configurações que estavam ativas.
+6. **Um link para cada coisa** (seção 5.4).
+7. **Pesquisa antes:** o que cada engine tem foi levantado nas documentações oficiais (seção 3) e é
+   conferido de novo na abertura de cada fatia de engine.
+8. **Três plataformas por engine:** desktop, Android e web, com um projeto só por engine. O Unreal não
+   exporta para a web (seção 3.1), então fica com duas.
+9. **Mobile first e tela ajustável:** a interface nasce no tamanho do celular e se ajusta à tela, como um
+   site responsivo, para o mesmo projeto servir às três plataformas (seção 5.6).
+
+10. **Godot só em GDScript** (Portão 1): é o que exporta para a web. A Godot .NET não entra, e o C# do
+    microteste vem da Unity (Mono e IL2CPP) e do console .NET.
+11. **Unreal sem web** (Portão 1): fica com desktop e Android.
+
+A web das engines tinha ficado fora no Portão 1 do E2. Ela volta aqui como dado de comparação, a pedido
+do mantenedor. A ADR-010 só é revista se o resultado der motivo.
+
+## 3. O que cada engine tem (pesquisa nas documentações oficiais, 13/12/2026)
+
+**Versões em vista:**
+- **Godot 4.8 stable:** já instalada.
+- **Unity 6000.7 LTS (Unity 6.7):** é a LTS mais nova listada na documentação, e a primeira com SSR
+  embutido no URP. A 6000.0 não tem SSR.
+- **Unreal 5.9:** é a versão da documentação atual.
+
+**Renderizador em cada plataforma:**
+- **Godot:** Forward+ no desktop e Mobile no Android. O Forward+ roda no Android, mas a documentação o
+  chama de "mal otimizado" para celular.
+- **Unity:** URP nos dois, Forward+ no desktop. O HDRP não roda no Android.
+- **Unreal:** o renderizador de desktop (SM5/SM6) no desktop e o Mobile Forward no Android. O Mobile
+  Deferred não tem MSAA, e o renderizador de desktop no Android é experimental.
+
+| Chave do painel | Godot desktop (Forward+) | Godot Android (Mobile) | Unity URP (desktop e Android) | Unreal desktop | Unreal Android (Mobile Forward) |
+|---|---|---|---|---|---|
+| Luzes de área | AreaLight3D (custa em todos os objetos no Forward+) | AreaLight3D | **só pré-calculada** (a confirmar na F3) | Rect Light móvel | **só estática** |
+| Luzes de show | sim | até 8 por malha | Forward+ (o Forward puro dá 1+8 por objeto, 32 por câmera no celular) | sim | sim (sem limite declarado além de 1 direcional) |
+| Sombras | PCSS | PCSS em ponto/spot; direcional sem PCSS | sombras suaves | VSM | CSM; ponto e spot com pré-requisitos |
+| Sombras de contato | sim | **não** | não achado (a confirmar) | sim | sim |
+| Neon e IBL | sim | sim | sim | sim | sim |
+| Neblina volumétrica | sim | **não** (só a de altura) | **não embutida** | sim | com pré-requisitos |
+| Oclusão (SSAO) | sim (e SSIL) | **não** | Renderer Feature | sim | sim |
+| Reflexos na tela (SSR) | sim | **não** | Renderer Feature (6.7) | sim (e Lumen) | com pré-requisitos |
+| Iluminação global | SDFGI, VoxelGI, SSIL | **não** | sondas (APV) | Lumen | **não** |
+| Antisserrilhado | MSAA, FXAA, SMAA, TAA, FSR2 | MSAA, FXAA, SMAA | MSAA, FXAA, SMAA, TAA (TAA sem MSAA) | TSR, TAA, FXAA, MSAA no forward | MSAA, FXAA, TAA (sem TSR) |
+| Bloom | glow | glow | sim | sim | sim |
+| Profundidade de campo | sim | sim | Gaussiana ou Bokeh | sim | móvel (Gaussiana) |
+| Desfoque de movimento | **não embutido** (efeito de compositor) | **não embutido** | sim | sim | **não** |
+| Vinheta e aberração cromática | **não embutidos** (efeito de compositor) | **não embutidos** | sim | sim | aberração sim; vinheta não declarada |
+| Saturação | Adjustments | Adjustments | Color Adjustments | Color Grading | Color Grading |
+| Deband | sim | sim | dithering (a confirmar) | a confirmar | a confirmar |
+| Resolução e escalonador | escala, FSR2 | escala | escala, STP (a confirmar) | Screen Percentage, TSR | Screen Percentage |
+
+- **Vazios a fechar na abertura de cada fatia:**
+  - na Unity: luzes de área em tempo real, sombra de contato e STP;
+  - no Unreal desktop: a tabela oficial de desktop não foi lida;
+  - no Unreal Android: a vinheta.
+- **Regra para o que falta:** o que a engine não tem embutido fica desligado no painel, com o motivo.
+  Escrever o efeito à mão, como a vinheta e o desfoque de movimento na Godot, por efeito de compositor, só
+  acontece se o mantenedor pedir, porque mede o código da fatia e não a engine.
+- **Chaves próprias de cada engine:** a iluminação global (SDFGI e SSIL na Godot, Lumen no Unreal) e o
+  escalonador (FSR2, STP, TSR) entram como chaves a mais, no grupo da engine. A Alta liga essas chaves.
+
+### 3.1 Exportação: um projeto, três plataformas?
+
+| | Desktop | Android | Web | O que muda na web |
+|---|---|---|---|---|
+| **Godot 4.8** | sim | sim | sim | só o renderizador **Compatibility** (WebGL2), o mais pobre dos três: sem SSR, neblina volumétrica, TAA, FXAA nem SMAA. **C# não exporta para a web**: por isso o projeto da Godot é todo em GDScript. O núcleo Rust entra por GDExtension compilado para `wasm32-unknown-emscripten`, com Rust nightly e o Emscripten da versão do modelo de exportação |
+| **Unity 6.7** | sim | sim | sim | o C# vira IL2CPP. O núcleo Rust entra como biblioteca estática (`.a`) de `wasm32-unknown-emscripten`, com o Emscripten da Unity (4.0.19-unity) e o Rust travado numa versão compatível (há relato de problema do 1.87 em diante). O WebGPU da Unity fica a confirmar na F3 |
+| **Unreal 5.9** | sim | sim | **não** | o HTML5 saiu do motor na 4.24, e o UE5 nunca teve exportação web oficial. O caminho da Epic para o navegador é o Pixel Streaming, que é vídeo de um servidor e não serve aqui |
+
+**O código é um só por engine?** Em grande parte, sim: a cena, o painel, a medida e a ponte com a física
+são escritos uma vez. O que muda por plataforma:
+- o renderizador e, com ele, as chaves disponíveis no painel;
+- a biblioteca Rust, compilada uma vez por alvo (Linux, Android, web);
+- a thread da física na web, que precisa de `SharedArrayBuffer`, com os cabeçalhos COOP/COEP no
+  servidor; sem eles, a física roda na thread principal;
+- a entrada: teclado no desktop e toque no celular, resolvida com ações (seção 5.6).
+
+Fontes:
+- [Godot · Exporting for the Web](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_web.html)
+- [godot-rust · Export to Web](https://godot-rust.github.io/book/toolchain/export-web.html)
+- [Unity · Native plug-ins with Emscripten](https://docs.unity.com/en-us/engine/6000.7/manual/platform-specific/webgl/develop/native-plugins-with-emscripten)
+- [Unreal · HTML5 support (fórum)](https://forums.unrealengine.com/t/html5-support/1172997)
+- [Godot · discussão do C# na web](https://github.com/godotengine/godot-proposals/discussions/13076)
+
+Fontes da tabela de efeitos:
+- [Godot · Overview of renderers](https://docs.godotengine.org/en/stable/tutorials/rendering/renderers.html)
+- [Godot · 3D antialiasing](https://docs.godotengine.org/en/stable/tutorials/3d/3d_antialiasing.html)
+- [Godot · Lights and shadows](https://docs.godotengine.org/en/stable/tutorials/3d/lights_and_shadows.html)
+- [Unity · Post-processing no URP 6.0](https://docs.unity.com/en-us/engine/6000.0/manual/post-processing-and-full-screen-effects/urp/integration-with-post-processing)
+- [Unity · Antisserrilhado no URP](https://docs.unity.com/en-us/engine/6000.0/manual/render-pipelines/universal-render-pipeline/anti-aliasing)
+- [Unity · Limites de luz no URP](https://docs.unity.com/en-us/engine/6000.0/manual/lighting-overview/lighting/light-limits-in-urp)
+- [Unity · SSR no URP 6.7](https://docs.unity.com/en-us/engine/6000.7/manual/lighting-overview/lighting/reflection-probes/ssr)
+- [Unreal · Mobile Rendering Features Reference](https://dev.epicgames.com/documentation/en-us/unreal-engine/rendering-features-reference)
+- [Unreal · Scalability](https://dev.epicgames.com/documentation/en-us/unreal-engine/scalability-reference-for-unreal-engine)
+
+## 4. O que a descoberta encontrou na máquina
+
+| Item | Estado | Consequência |
+|---|---|---|
+| CPU, GPU, RAM | i5-10400F, Radeon RX 6600, **14 GB** | o Unreal 5 recomenda 32 GB; com 14 GB, a compilação de shaders e do C++ fica lenta |
+| Disco | 141 GB livres depois da limpeza de 13/12 | o Unreal no Linux ocupa de 60 a 100 GB; cabe, mas no limite |
+| Godot | **4.8 stable** em `~/.local/bin/godot` | é a versão padrão (GDScript), e serve como está |
+| .NET | SDK 10.0 | serve ao microteste de C# fora da engine |
+| Unity | **só o Hub** | o mantenedor instala o Unity 6.7 LTS com o módulo Android, pela conta dele |
+| Unreal | não instalado | download pela conta Epic do mantenedor |
+| Android | **sem SDK, NDK, JDK nem adb** | o mantenedor instala; o plano não depende de adb (seção 5.4) |
+| C/C++ | `g++` sim; `clang` e `cmake` não | o teste de C++ fora da engine usa o `g++` |
+
+**Reuso que já existe:**
+- **`fisica_web` (E2 F1):** já expõe o núcleo por ABI C, sem `wasm-bindgen`, com o **quadro de estado
+  v1**.
+- **`crates/determinismo`:** os 10 sorteios de referência com o digest.
+- **Contratos do E2:**
+  - `cena.json` v1 e os glb na versão universal, sem compressão;
+  - `bola.json` mais o `bola.wgsl`, com o oráculo;
+  - o formato das medidas (`web/comum/medidas.js`);
+  - `servir.mjs`, que já recebe medidas por POST na rede local.
+- **O painel do E2 (`web/comum/painel.js`):** as chaves, as opções de antisserrilhado e de escala, a
+  janela de FPS e o estado no endereço. É o desenho que as três engines copiam.
+- **O passo de contato entre bolas** (`crates/nucleo_bolas/src/ball_contact.rs`, Hertz com
+  Hunt–Crossley).
+
+## 5. Contratos comuns do épico
+
+### 5.1 Física (`nucleo_nativo`, ABI C)
+
+- **Funções:** `nn_iniciar(semente, rpm)`, `nn_reiniciar()`, `nn_quadro_em(t_s) -> *const f64`,
+  `nn_quadro_len()`, `nn_estado()`, `nn_metricas()` e `nn_digest_referencia(i)`.
+- **O reprodutor:** roda numa thread dentro da biblioteca. É o papel do Web Worker no E2, e assim o custo
+  da física é igual nas três engines.
+- **Formato:** o quadro de estado v1 do E2, sem mudança.
+- **Alvos:** compila para `x86_64-unknown-linux-gnu` e `aarch64-linux-android`.
+
+### 5.2 Painel e presets (igual nas três engines)
+
+- **Chaves:**
+  - as do `painel.js` do E2, mais o grupo próprio da engine (iluminação global e escalonador);
+  - **Estúdio** vira chave, para a Mínima poder tirá-lo.
+- **Presets, os mesmos nas três engines:**
+
+  | Preset | Liga | Desliga |
+  |---|---|---|
+  | **Mínima** | luzes de área, neon, IBL, material PBR das bolas e do globo, o antisserrilhado mais barato da engine (FXAA) | estúdio, luzes de show, sombras, todo o pós (SSAO, SSR, neblina, bloom, DOF, movimento, vinheta, aberração, saturação, nitidez, deband), iluminação global |
+  | **Média** | tudo o que a engine tem | sombras, sombras de contato, SSR |
+  | **Alta** | tudo o que a engine tem, inclusive a iluminação global e o melhor antisserrilhado (TAA/TSR/FSR2) | nada |
+
+- **Personalizado:** mudar qualquer chave depois do preset mostra **Personalizado**. O preset de origem
+  fica guardado no registro.
+- **Atalhos:**
+  - **P** mostra e esconde o painel;
+  - **1**, **2** e **3** escolhem a Mínima, a Média e a Alta.
+- **No celular:** os mesmos botões ficam na tela.
+- **FPS ao vivo:** FPS, ms e pior quadro na janela de 1 s, como no E2.
+
+### 5.3 Medida manual
+
+- **Espaço** começa a rodada:
+  - o sorteio parte do início (semente 1, rpm padrão);
+  - a câmera segue o roteiro de 70 s do E2, uma troca a cada 10 s, para a carga ser a mesma de rodada a
+    rodada;
+  - a medida grava até o fim do roteiro.
+- **R** reinicia: volta ao estado inicial e descarta a rodada em curso, se houver.
+- **Celular:** botões na tela, **Medir** e **Reiniciar**, já que o M35 não tem teclado.
+- **O registro de cada rodada, no mesmo JSON do `medidas.js` do E2:**
+  - engine, versão e plataforma;
+  - renderizador;
+  - preset de origem e o mapa inteiro das chaves ativas (se ficou Personalizado, aparece);
+  - FPS médio, 1% low, pior quadro e primeiro quadro;
+  - física (r, esperas, custo da chamada FFI);
+  - memória.
+- **Envio:** por POST ao `servir.mjs`. Sem rede, grava em arquivo local.
+- **Rodadas:** sem contagem fixa. O mantenedor roda quantas quiser, e o relatório agrupa as rodadas por
+  engine, plataforma e configuração.
+- **Por engine, uma vez:** tamanho do executável e do APK, e tempo de compilação e de exportação, medidos
+  por mim, não por rodada.
+
+### 5.4 Um link para cada coisa
+
+**Interpretação a confirmar no Portão 1:** cada engine, em cada plataforma e em cada preset, abre com um
+clique, como as páginas do E2 abriam pelos links do relatório.
+- **Página `nativo.html` no `servir.mjs`:** a mesma que o celular abre pela rede local, com:
+  - **Android:** um link de download do APK de cada engine. Instalar APK fora da loja pede permissão no
+    aparelho;
+  - **desktop:** o comando de cada engine em cada preset, pronto para copiar, por exemplo
+    `./e11-godot.x86_64 --preset=alta`;
+  - **web:** a página de cada engine exportada (Godot e Unity), servida pelo mesmo `servir.mjs`;
+  - os links para os relatórios e as medidas.
+- **Atalhos `.desktop`:** um por engine e por preset, numa pasta do laboratório, para abrir com um clique
+  no gerenciador de arquivos.
+- **Estado também por argumento:** `--efeitos=chave:valor,...`, igual ao `#efeitos=` do E2. Um atalho ou
+  um comando repete a mesma imagem.
+
+### 5.6 Mobile first e tela ajustável
+
+**Jogos têm o equivalente ao site responsivo.** As três engines têm âncoras e escala da interface por tela:
+
+| | Escala da interface | Layout | Área segura (entalhe) | Câmera 3D por proporção | Entrada por ação |
+|---|---|---|---|---|---|
+| **Godot** | Stretch mode `canvas_items` com aspecto `expand` | âncoras e contêineres de `Control` | `DisplayServer.get_display_safe_area()` | `Camera3D.keep_aspect` | `InputMap` |
+| **Unity** | `Canvas Scaler` em *Scale With Screen Size* | âncoras e *Layout Groups* | `Screen.safeArea` | campo de visão calculado pela proporção | Input System (*actions*) |
+| **Unreal** | regra de *DPI Scaling* (lado menor) | âncoras do UMG | `SafeZone` | *Aspect Ratio Axis Constraint* | Enhanced Input |
+
+**A estratégia do E11:**
+- **Interface desenhada no celular primeiro:**
+  - o painel, os botões Medir e Reiniciar e o FPS são feitos no tamanho do M35, em retrato e paisagem,
+    com alvos de toque de pelo menos 48 dp;
+  - no desktop e na web, a mesma interface cresce pela escala; não há uma segunda versão.
+- **O painel se recolhe:**
+  - no celular, ele abre como uma gaveta que cobre parte da tela;
+  - no desktop, fica fixo num canto, como no E2.
+- **A câmera segura o enquadramento:** o globo cabe inteiro tanto em retrato quanto em paisagem. A
+  câmera fixa a largura em retrato e a altura em paisagem.
+- **Ações em vez de teclas:**
+  - medir, reiniciar, painel, preset 1, 2 e 3 e próxima câmera são ações;
+  - cada ação é ligada a uma tecla e a um botão na tela;
+  - o código chama a ação e não sabe de onde ela veio.
+- **O preset inicial vem da plataforma:** Mínima no celular, Média na web e Alta no desktop. O
+  mantenedor troca no painel ou por argumento.
+- **A conferência:** cada fatia confere a interface em três tamanhos: o M35 em retrato e em paisagem, e o
+  desktop numa janela redimensionada.
+
+### 5.5 Microteste e pasta
+
+- **Microteste:** a entrada fixa vem de um JSON (60 bolas, posições, velocidades e perfis) e a saída é a
+  soma de verificação mais ns por par. É conferido contra o Rust com tolerância declarada.
+- **Pasta:** `.mentor-saidas/spikes/e11-engines-nativas/`, com `codigo/<engine>/`,
+  `codigo/nucleo_nativo/`, `codigo/microteste/`, `codigo/nativo.html` e `saida/medidas/`.
+
+## 6. Alternativas profissionais consideradas
+
+| Alternativa | Por que não (ou por que sim) |
+|---|---|
+| **Portar a física inteira para C#, GDScript e C++** | Compara as linguagens no caso real, mas são três reescritas do solver, com o determinismo quebrado (ADR-008). **Recusada pelo mantenedor** em favor do microteste |
+| **Usar a física de cada engine (Jolt, PhysX, Chaos)** | Os motores genéricos não reproduzem o contato viscoelástico nem o globo (DIR-ADR-003-01 e 005-01) |
+| **Usar só os níveis de qualidade de cada engine** (Scalability do Unreal, Quality Levels da Unity) | Cada engine tem o próprio corte, e a comparação ficaria desigual. Os presets nossos ligam as mesmas chaves nas três engines. Os níveis da engine servem por baixo, para o que não tem chave |
+| **Escrever à mão o efeito que a engine não tem** | Igualaria o painel, mas mediria o meu código e não a engine. Só a pedido |
+| **Rodadas automáticas, como no E2** | **Recusada pelo mantenedor:** ele roda com Espaço e R e julga cada configuração |
+
+## 7. Fatias (planejamento em ondas)
+
+> **Substituída** pela seção 12, depois a 13 e a 14: a ordem e o conteúdo das fatias abaixo são o histórico de quando foram escritos.
+
+| Fatia | Entrega observável | Depende de | Tamanho H/IA | Complexidade |
+|---|---|---|---|---|
+| **F1 · Base nativa** | `nucleo_nativo` (Linux, e Android se o NDK estiver instalado) com os digests da referência; microteste em Rust, C++ e C# de console; o contrato do painel (chaves, presets, registro) em JSON; o `nativo.html`; relatório | — | M/M | Moderada (incerteza do NDK) |
+| **F2 · Godot 4.8** | a cena, a bola em shader da Godot, a física por GDExtension, o painel com presets, Espaço/R, o registro, a interface responsiva; desktop (Forward+), M35 (Mobile) e web (Compatibility); tudo em GDScript, inclusive o microteste | F1 | G/XG | Alta (incerteza) |
+| **F3 · Unity 6.7** | idem em URP, a bola em HLSL, a física por P/Invoke; desktop, M35 e web; o microteste em C# no Mono e no IL2CPP | F1 | G/XG | Alta (incerteza) |
+| **F4 · Unreal 5** | idem, o material da bola em HLSL próprio, o microteste em C++; desktop primeiro, Android se couber em 14 GB; sem web | F1 | G/XG | Muito alta (incerteza do ambiente) |
+| **F5 · Comparação e decisão** | relatório com a tabela por engine, plataforma e preset, as capturas lado a lado, o veredito do mantenedor, a ADR-011 e o padrão de stack da vencedora | F2, F3, F4 | P/M | Moderada (validação discriminatória) |
+
+- **Ordem:** Godot, Unity, Unreal.
+- **Divisão das fatias XG:** a F2, a F3 e a F4 são XG para a IA. Cada uma se divide quando chegar a vez
+  dela:
+  - (a) o projeto, mobile first, no desktop e no Android;
+  - (b) a exportação web (na F4, a parte (b) é o Android do Unreal).
+
+  A divisão segue a ordem das plataformas, porque o código é o mesmo e a parte (b) só adiciona o alvo.
+- **Medidas:** cada fatia de engine termina com o mantenedor rodando no desktop e no M35. Eu monto o
+  relatório com o que ele gravou.
+
+### F1 · Detalhe (próxima onda)
+
+**O que muda:**
+- `codigo/nucleo_nativo/` (novo): um `Cargo.toml` com dependência do `nucleo_bolas` por caminho e
+  `crate-type = ["cdylib", "staticlib"]`. Em `src/lib.rs`:
+  - a ABI da seção 5.1;
+  - o reprodutor numa `std::thread` (fora do núcleo, DIR-ADR-008-01);
+  - um ring buffer de quadros.
+- `codigo/nucleo_nativo/include/nucleo_nativo.h` (novo): o cabeçalho C das três engines.
+- `codigo/nucleo_nativo/examples/conferir.rs` (novo): roda os 10 sorteios de referência pela ABI.
+- `codigo/microteste/` (novo):
+  - `entrada.json`;
+  - `rust/`, `cpp/` (`g++ -O2`, sem `-ffast-math`) e `csharp/` (console .NET 10);
+  - `comparar.mjs`, que compara as somas e os tempos.
+- `codigo/painel.json` (novo): as chaves, os grupos, os presets e o formato do registro. É a fonte que as
+  três engines leem, para os presets não divergirem.
+- `codigo/nativo.html` (novo) e a rota no `servir.mjs` do E11 (copiado do E2), com os cabeçalhos
+  COOP/COEP para a física em thread na web: a página de links da seção 5.4, já com os espaços de cada
+  engine e as páginas web delas.
+- `codigo/construir.mjs` (novo): compila o `nucleo_nativo` para Linux e, com o NDK instalado, para
+  Android.
+- Relatório da F1 em `docs-mentor/rascunhos/analises/relatorios/`.
+
+**Critérios de aceite:**
+1. Os 10 digests da referência saem iguais pelo `nucleo_nativo` no Linux.
+2. O reprodutor entrega o quadro em qualquer `t` sem travar quem chama, com `nn_metricas()` coerente com
+   o r do E2. `nn_reiniciar()` volta ao início com a mesma semente.
+3. O microteste dá a mesma soma, dentro da tolerância declarada, em Rust, C++ e C#, com o tempo de cada
+   um.
+4. O `painel.json` tem os três presets da seção 5.2 e o formato do registro da seção 5.3.
+5. O `nativo.html` abre no desktop e no M35 pela rede local.
+6. A biblioteca compila para `aarch64-linux-android`. Sem o NDK, este critério vira passo do mantenedor,
+   com o roteiro de instalação.
+
+**Alvo do cargo:** `target/lab-nativo` (ADR-007).
+
+## 8. Avaliação
+
+| | Tamanho H/IA | Complexidade | Dimensão dominante | Perfil | Effort |
+|---|---|---|---|---|---|
+| Planejamento do épico | M/M | Moderada | incerteza (instalações, recursos de cada engine) | geral | médio |
+| F1 | M/M | Moderada | incerteza (NDK) | geral | médio |
+| F2 e F3 | G/XG (divididas em a e b) | Alta | incerteza (engine nova, porte do shader, painel em outra UI, Emscripten na web) | geral de alta capacidade | alto |
+| F4 | G/XG | Muito alta | incerteza (RAM, disco, Android do Unreal) | avançado | alto |
+| F5 | P/M | Moderada | validação discriminatória | geral | médio |
+
+## 9. Decisões aplicáveis
+
+| Diretriz | Como se cumpre |
+|---|---|
+| ADR-007 (`target/` na pasta do projeto) | O alvo do cargo do laboratório é `target/lab-nativo` |
+| DIR-ADR-008-01 e 02 (núcleo sem plataforma, `libm`) | O núcleo não muda. A thread e a ABI ficam no `nucleo_nativo`. Os digests provam o mesmo resultado em cada engine |
+| DIR-ADR-003-01 e 005-01 (solver próprio) | As bolas não usam a física das engines |
+| ADR-009 (documentação) | O plano fica em `rascunhos/planejamentos`, os relatórios em `rascunhos/analises/relatorios`, e a decisão final na ADR-011 |
+| ADR-010 (web = Babylon) | Não muda. O E11 decide só o nativo |
+| Memória `sorteio-oficial-x-sandbox` | Espaço sempre parte da semente 1 e do rpm padrão. O painel mexe só nos gráficos |
+
+## 10. Reuso, habilidades e o que se cria
+
+- **Reuso:** o `fisica_web`, o `crates/determinismo`, os contratos de cena e bola, o roteiro de câmera, o
+  `medidas.js`, o `servir.mjs` e o desenho do `painel.js`.
+- **Habilidades:**
+  - `spike-e-investigacao`;
+  - `pesquisa-tecnica-de-jogos` (documentação oficial de cada engine, na abertura de cada fatia);
+  - `physics-test-validator`;
+  - `bevy-procedural-shaders` (o WGSL da bola como referência do porte);
+  - `ui-design` (o painel na UI de cada engine);
+  - `observabilidade-logs`.
+- **Lacuna:** não há padrão de stack para Godot, Unity nem Unreal. Só a vencedora ganha um, na F5.
+- **Proporcionalidade:** pediram para comparar engines e linguagens em tudo, com painel e presets.
+  Proponho:
+  - uma biblioteca FFI;
+  - um microteste com quatro portes;
+  - um `painel.json` comum;
+  - uma página de links;
+  - três apps com o mesmo painel.
+
+  É do tamanho do pedido: o `painel.json` existe para os presets serem os mesmos nas três engines, e o
+  resto reaproveita o E2.
+
+## 11. Riscos
+
+- **Unreal com 14 GB de RAM e o disco no limite:** desktop primeiro, e registrar o limite.
+- **Instalações pela conta do mantenedor:** Unity 6.7 com Android, Unreal, Android SDK, NDK e JDK. Cada
+  download é pedido antes.
+- **A Média não é igual nas três engines:** "tudo" é o que cada engine tem. A Média da Godot no celular,
+  por exemplo, não tem SSAO nem neblina. O registro grava as chaves ativas de verdade, e a tabela da F5
+  compara a configuração, não só o nome do preset.
+- **A Média liga neblina, profundidade de campo e desfoque de movimento:** são os efeitos que embaçam e
+  que o mantenedor tirou do "normal" da web. Fica como ele definiu; o painel deixa desligar.
+- **A web das engines depende do Emscripten:** a versão dele precisa casar com a da engine e com a do
+  Rust. Esse é o ponto mais frágil das partes web. Se não casar, a física cai para a thread principal e
+  isso fica registrado.
+- **A Godot na web roda no renderizador mais pobre:** a comparação web com o Babylon (WebGPU) já começa
+  desigual, e o relatório diz isso.
+- **O porte do shader da bola para três linguagens:** o oráculo do E2 confere cada um.
+- **Medir o celular sem adb:** o APK é baixado no M35 pelo `nativo.html`, e as medidas voltam por POST.
+- **Licenças:**
+  - Unity Personal e Unreal (royalty acima de US$ 1 mi) servem para um protótipo; isso fica registrado
+    sem conclusão jurídica;
+  - Godot é MIT.
+
+## Destino
+
+**Rascunho em planejamento**, no ramo `plan/2026-12-13-engines-nativas`. Depois do Portão 1:
+- o épico e as fatias são cadastrados na reserva;
+- o roteiro do produto ganha a linha do E11 (a ferramenta para streamers, se confirmada, passa a E12);
+- a F1 entra no ciclo.
+
+## 12. Replanejamento de 13/12/2026 (aprovado pelo mantenedor)
+
+Durante a F2a, o mantenedor notou que a cena do E11 não tinha recursos que o app Bevy de desktop tem.
+Não foi esquecimento de contexto: o E2 definiu cada candidato como um desenhista fino (carrega a cena e
+desenha os quadros) e o E11 copiou "a mesma cena do E2" sem listar o que o app tem a mais nem perguntar.
+Falha de planejamento, corrigida aqui.
+
+**Decisões:**
+1. **Carga do produto entra na comparação**, copiando o desenho do Bevy (`src/sorteio/`) e mudando só o
+   que cada engine obriga (tipo de nó de interface, câmera desenhando numa textura, player de áudio):
+   - globos de 1 a 6 (`multi_globo.rs`: 1,02 m entre globos, enquadramento por quantidade, sementes
+     S, S + 1009, …);
+   - TVs da mesa e monitor CAM 2 com câmera ao vivo (`placar_tv.rs`: 480×300 e 320×200);
+   - placar de TV com as 6 bolas 2D, os cards por globo e as animações deles;
+   - som: trilha e 3 efeitos, os mesmos `.ogg` de `assets/sorteio/audio/` (`audio_sorteio.rs`).
+
+   Os números do desenho (cores, tamanhos, tempos, pivôs) saem uma vez do Bevy para um arquivo neutro,
+   como o `cena.json`. Cada item é uma chave do painel e vai para o registro. A ABI do núcleo passa a
+   aceitar vários globos (um identificador por globo), porque hoje guarda uma sessão por processo.
+2. **Fica fora do E11** o que é regra de produto: clima e local, coleta da semente, registro e
+   reprodução, painel de atalhos. Vai para o épico novo "App nativo completo", depois da ADR-011.
+3. **Babylon entra como engine do E11**, numa fatia própria, depois da Godot inteira: web como no E2 e
+   **Babylon Native** no Android. O empacotado numa WebView foi descartado por redundância (é a web);
+   se o Native ficar ruim, a prática mostra.
+4. **Resultados num formato único e versionado** (feito na F2a, primeira engine a usar):
+   - `benchmark/esquema/registro.schema.json`, o contrato de toda rodada;
+   - `benchmark/resultados/<engine>/<plataforma>/<data-hora>--<preset>[-personalizado][-gN].json`,
+     validado e salvo na pasta certa pelo servidor de medidas; `indice.json` gerado;
+   - `benchmark/resultados/legado-e2/` com as rodadas do E2 como estão;
+   - campos: identificação, aparelho (com estado térmico no Android), configuração e carga, tempos de
+     carregamento e tamanho do pacote, quadros (médio, mediana, 1% e 0,1% baixos, pior, mínimo em 5 s,
+     engasgos, por câmera, série completa), física (passos, subpassos, ms por passo, passos por quadro,
+     custo, r, digest de cada globo), ponte, CPU e GPU por quadro, draw calls, triângulos e memória.
+     O que a engine não dá fica `null` com o motivo. Nenhum dado pessoal;
+   - a ADR-009 ganha a linha da pasta `benchmark/`.
+5. **Plataformas:** Godot e Unity em desktop, Android e web; Unreal no desktop e no Android (confirmado
+   pelo mantenedor; o Unreal não exporta para a web); Babylon na web e no Android (Native).
+
+**Ordem nova das fatias:**
+
+> **Substituída** pela seção 13 e depois pela 14 (ordem vigente em 14.3).
+
+| Ordem | Fatia | Entrega |
+|---|---|---|
+| 0 | RF do tampo (fora do E11) | tampo da mesa em cinza quase preto no script do Blender; modelo do app e da web regerados |
+| 1 | F2a · TASK-SPIKE-012 | Godot base no desktop e no Android, com o esquema e a pasta `benchmark/` |
+| 2 | F2c · nova | Godot com a carga do produto |
+| 3 | F2b · TASK-SPIKE-016 | Godot na web |
+| 4 | Babylon · nova | web e Babylon Native no Android, com a carga do produto |
+| 5 | F3 · TASK-SPIKE-013 | Unity, já com a carga |
+| 6 | F4 · TASK-SPIKE-014 | Unreal, já com a carga |
+| 7 | F5 · TASK-SPIKE-015 | comparação e ADR-011, lendo o `indice.json` |
+
+**Ideia anotada:** o projeto mostra potencial de virar um software de benchmark de engines (cena
+neutra, painel e presets comuns, física única por ABI C, registro único, microteste de linguagens).
+Fica como ideia em `docs-mentor/rascunhos/ideias/`, sem mudar o escopo do E11.
+
+## 13. Segundo replanejamento de 13/12/2026 (aprovado pelo mantenedor)
+
+O mantenedor comparou a Godot da F2a com o app Bevy lado a lado e decidiu que o E11 deixa de ser
+protótipo: com a ideia do software de teste de engines, cada engine tem de chegar ao nível do app Bevy
+antes de qualquer medida oficial. A F2a tinha posto no painel só chaves de liga e desliga, copiando o
+`painel.js` do E2. Foi escolha da fatia, não limite da Godot (conferido na API da Godot 4.8, abaixo).
+
+**Decisões:**
+1. **Nomes do Bevy em todas as engines.** O rótulo e o tipo de cada ajuste (liga e desliga, escolha,
+   valor com − e +) são os do painel `[G]` do Bevy (`src/sorteio/graficos_ui.rs`). Um dicionário único
+   no `painel.json` v2.
+2. **Tudo o que for ajustável entra no painel**, inclusive a intensidade de cada grupo de luzes e a
+   exposição. A tarefa inicial de cada engine é achar, por tentativa e erro com o mantenedor, o valor
+   padrão de cada ajuste em cada preset. Ajustar luz e exposição substitui mexer na cor dos modelos.
+3. **O painel mostra só o que a engine tem.** Some a linha desligada com o motivo. No Personalizado
+   aparece tudo da engine, inclusive o que só ela tem.
+4. **Os presets usam só o conjunto comum das cinco engines** (Bevy, Godot, Unity, Unreal, Babylon, pela
+   seção 3), para as medidas gravadas agora valerem quando as outras chegarem:
+   - **Mínima:** sem estúdio (Cenário "Só Chão"), neon, IBL, FXAA, ACES, sem pós. É o preset do teste
+     de globos: de 1 a 10, até onde passa de 30 FPS;
+   - **Média:** estúdio, TVs e câmera da mesa, SSAO, MSAA 4×, deband e saturação, sem sombras;
+   - **Alta:** a Média mais sombras dos holofotes, SSR e TAA;
+   - **Personalizado:** tudo o que cada engine tem;
+   - VSync desligado nos três presets (ligado, o FPS para na taxa do monitor);
+   - bloom e luz de área fora dos presets (decisão de 13/12), com ajuste no Personalizado;
+   - o preset guarda a intenção (por exemplo, IBL médio); o valor de cada engine sai da calibração.
+5. **Bevy como engine de referência** no desktop: modo de benchmark no app, com os presets comuns, o
+   Medir, o R e o registro no esquema.
+6. **Até 10 globos em todas as engines**, desenhado primeiro no Bevy; o esquema passa a aceitar 10.
+7. **Paridade com o app Bevy em cada engine:** cenário, tema claro e escuro, câmeras F1 a F4 e livre
+   (orbitar, mover, zoom), TVs e CAM 2, globos, barra e painéis animados com as cores do Bevy, painel
+   de Desempenho com os mesmos campos (FPS, 1% low, mín 5 s, Frame, Física, Contatos), música e
+   efeitos. Clima e local e o painel Info técnica continuam fora do E11.
+8. **O código sai do laboratório** para `benchmark/engines/<engine>/`, versionado, com a linha na
+   ADR-009. Feito na fatia do contrato v2.
+
+**O que a Godot 4.8 tem e o que não tem** (conferido em `godot --dump-extension-api`, 13/12/2026):
+- **Tem, e entra no painel dela:** exposição (`tonemap_exposure`, `exposure_multiplier`, exposição
+  automática), tonemapping (Linear, Reinhard, Filmic, ACES, AgX, com branco e contraste do AgX), glow
+  (intensidade, força, bloom, limiar, mistura, modo), brilho, contraste e saturação
+  (`adjustment_*`), SSAO e SSR com os parâmetros, SSIL, SDFGI, neblina comum e volumétrica com
+  densidade, energia, temperatura, tamanho e desfoque de sombra de cada luz, energia da luz na neblina,
+  sombra de contato por luz, DOF com distâncias, filtro anisotrópico, limiar de LOD, FSR com nitidez,
+  rugosidade e cor de cada material.
+- **Não tem embutido** (nenhuma classe na API; só escrevendo um efeito de compositor): vinheta,
+  desfoque de movimento, aberração cromática e nitidez separada (a `fsr_sharpness` só vale com o FSR).
+  Ficam só no Personalizado do Bevy.
+
+**Fatias e ordem:**
+
+> **Substituída** pela seção 14 (ordem vigente em 14.3).
+
+| Ordem | Fatia | Entrega | Tamanho H/IA |
+|---|---|---|---|
+| 0 | F2a · TASK-SPIKE-012 | prova da exportação Android da Godot base, sem medida oficial; Portão 2 | P/M |
+| 1 | Contrato v2 · nova | dicionário de nomes, presets no conjunto comum, exclusivas por engine, painel de Desempenho comum, esquema com até 10 globos e valores numéricos, código movido para `benchmark/engines/` | P/M |
+| 2 | Bevy referência · nova | modo de benchmark no app Bevy: presets comuns, Medir e R, registro, até 10 globos, contraste no painel | M/G |
+| 3 | F2c · TASK-SPIKE-017, parte A | Godot igual ao Bevy no visual e nos controles, com o painel completo e a calibração dos valores padrão | G/G |
+| 4 | F2c, parte B · nova | Godot com a carga: globos de 1 a 10 (ABI com vários globos), TVs e CAM 2, placar animado, som | G/G |
+| — | mantenedor mede | Godot e Bevy no desktop, Godot no Android | — |
+| 5 a 8 | F2b, Babylon, Unity, Unreal, F5 | a mesma paridade em cada uma; cada fatia de engine se divide em paridade e carga | — |
+
+O Bevy vem antes da Godot porque copiar do Bevy pede que ele já tenha o que vai ser copiado: os 10
+globos e a disposição deles se desenham uma vez nele.
+
+## 14. Terceiro replanejamento de 14/12/2026 (aprovado pelo mantenedor)
+
+Fechada a TASK-SPIKE-019 (contrato v2 e o código em `benchmark/`), o planejamento da TASK-SPIKE-020
+mostrou conflitos entre o app Bevy e o contrato, e o mantenedor reorientou a sequência. A execução
+segue em conversas separadas, uma fatia por conversa; esta seção é o ponto de partida de cada uma.
+
+### 14.1 O que o mantenedor decidiu
+
+1. **A régua comum vem dos ajustes do Bevy.** Todo ajuste de intensidade que o Bevy tem (força do
+   bloom, do IBL, exposição, saturação, rugosidade) entra em toda engine que também o tiver, como
+   valor com − e +, não só liga e desliga. A F2a da Godot ficou só com liga e desliga por escolha da
+   fatia, e isso se corrige na TASK-SPIKE-017.
+2. **Contraste entra no Bevy e em todas.** As cinco engines o têm (Bevy pela correção de cor, Godot
+   `adjustment_contrast`, Unity Color Adjustments, Unreal Color Grading, Babylon `imageProcessing`),
+   então ele entra no painel de todas e nos três presets com o valor "padrão".
+3. **Presets:**
+   - **Mínima e Média:** só o conjunto comum das cinco engines, com os mesmos itens ligados. "A
+     justiça é só na base."
+   - **Alta:** os itens comuns da Alta, e o antisserrilhamento é o melhor de cada engine.
+   - **Personalizado:** livre. É onde o mantenedor busca a aparência mais bonita de cada engine.
+   - **Antisserrilhamento:** FXAA na Mínima e na Média; na Alta, cada engine com o seu melhor.
+   - **O que só uma ou duas engines têm** fica desligado nos presets, mas disponível no
+     Personalizado.
+   - **O que a engine não tem não aparece no painel**, nem com aviso de "não tem nesta engine".
+4. **Valor comum, ajuste fino só onde precisa.** Se o mesmo valor dá a mesma aparência em todas, fica
+   um valor só. O ajuste por engine existe porque as luzes com o mesmo valor ficaram normais numa e
+   estouradas noutra; só onde a aparência diverge entra a calibração da engine.
+5. **LOD e otimizações próprias são mérito de cada engine**, em todos os presets. A Godot cria LOD
+   sozinha ao importar, e isso vale. Não se iguala nada além do que os presets fixam.
+6. **Ordem das engines.** Primeiro o Bevy recebe as melhorias desta seção. Depois a Godot se iguala
+   ao Bevy no desktop, depois no Android e na web. A Godot, que tem as três plataformas, passa a ser a
+   referência das engines seguintes (Babylon, Unity, Unreal), que copiam dela.
+7. **Globo enxuto.** Os parafusos e porcas do globo vieram prontos de um addon do Blender e saem do
+   modelo. Fica um `.blend` só como fonte.
+8. **Estúdio maior, com o chão num nível só.** Os degraus do palco podem sair. O limite da câmera
+   livre acompanha o estúdio novo.
+9. **Até 10 globos, em anel acima de um número de globos.** Os globos são transparentes e não
+   tapam os de trás. A câmera gira por fora do anel, com todos os globos no campo de visão. 10 é a
+   sugestão do mantenedor para o máximo.
+10. **Divisão em quantas fatias for preciso**, cada uma executada numa conversa própria, com atenção,
+    para nenhuma conversa ficar extensa.
+
+### 14.2 O que o código mostrou (14/12/2026)
+
+- **MSAA no Bevy:** o Bevy 0.20 não liga MSAA 4× junto com SSAO ou SSR. O
+  `normalizar_compatibilidade` do `src/sorteio/graficos_ui.rs` troca para TAA. A Média do contrato
+  v2 pedia MSAA com SSAO, por isso a Média passa a FXAA (decisão 3).
+- **Teclas do app de sorteio** (`src/sorteio/atalhos.rs`):
+  - globos: Espaço inicia todos, de 1 a 6 inicia cada um, Q/E mais e menos globos;
+  - sorteio e interface: R reinicia, P pausa, C câmera lenta, T tema, G gráficos, F ou F9
+    desempenho, B placar, M música, H oculta a interface;
+  - câmeras: F1 a F4.
+
+  O contrato v2 usa C para trocar de câmera e 1/2/3 para os presets. O contrato passa às teclas do
+  Bevy (F1 a F4 nas câmeras, Q/E nos globos, T no tema). No modo de benchmark, Espaço mede e 1/2/3
+  trocam o preset; no app normal as teclas ficam como estão.
+- **Globos:** `MAX_GLOBOS = 6` em `src/sorteio/multi_globo.rs`, em linha reta, com 1,02 m entre
+  centros. Ele também é o tamanho dos vetores de `placar_tv.rs` e o limite do `registro.rs`. Dez em
+  linha mediriam 9,2 m, com a sala de 6,1 m de raio.
+- **"Só Chão (antes)":** no Bevy, ele apaga tudo (neon, IBL, AA, tonemapping). A Mínima do contrato
+  pede o chão com neon, IBL, FXAA e ACES: o preset tem de aplicar o cenário e depois os efeitos.
+- **Painel [G] do Bevy:**
+  - **ajustes de valor que já tem:** IBL Força, Rugosidade Piso, Bloom Força, Exposição e Saturação;
+  - **o que falta:** Contraste e as forças dos holofotes, da luz de área e do neon, que o contrato
+    v2 já marca como do Bevy.
+- **Modelos:**
+  - **No app, só dois arquivos:** o app carrega só `assets/sorteio/globo_stresa_th.glb` e
+    `assets/sorteio/estudio_tv.glb`, uma vez cada, pelo `AssetServer`, em segundo plano.
+  - **Globos extras não carregam de novo:** as instâncias de globo usam o mesmo asset, então 10
+    globos não carregam 10 vezes.
+  - **Leituras do `.glb` nos testes:** os `std::fs::read` dos `.glb` estão só nos testes.
+  - **Assets sem uso no app:** os `.glb` antigos (`globo_stresa.glb`, `globo_stresa_backup.glb`,
+    `catraca_globo.glb`, `globo_stresa_catraca.glb`) não são carregados; só os scripts antigos
+    `ferramentas/blender/globo_stresa.py` e `globo_stresa_catraca.py` os citam.
+- **Peso do globo:**
+  - **total:** 228.166 triângulos em 80 malhas, 131 primitivas e 26 materiais;
+  - **parafusos e porcas:** perto de 60%. `Bolt_juncao_acrilico_globo` tem 51.792 (22,7%),
+    `nut_juncao_crilico_globo` 21.384, e `Bolt.001` a `Bolt.005` cerca de 11 mil cada;
+  - **estúdio:** 42.044 triângulos em 156 malhas.
+
+  O custo de 10 globos é desenhar, não carregar: carregar por partes não mudaria o FPS.
+- **Geradores:**
+  - o globo sai de `ferramentas/blender/preparar_globo_th.py`, a partir de um `.blend` fora do git
+    (README, "Modelo 3D do globo");
+  - o estúdio sai de `ferramentas/blender/gerar_estudio_tv.py`;
+  - mudança visual se faz no gerador e se regera o `.glb`, nunca à mão.
+- **Flag nova:** `--benchmark` já é a calibração das bolas em `src/main.rs`. O modo de benchmark de
+  engines precisa de outro nome: `--benchmark-engines`.
+- **Sorteio de referência:** `crates/nucleo_bolas/src/referencia.rs` tem os 10 casos (sementes 1 a
+  8 sem clima; 9 La Paz e 10 Manaus com clima) e o `digest`. Com o globo k rodando o caso k, cada
+  globo tem digest esperado, no Bevy e em toda engine.
+- **Campos que o Bevy não informa:** draw calls, triângulos e memória de vídeo vão como null com o
+  motivo. A ponte é "nenhuma": a física é chamada direto em Rust. O tempo de GPU vem do diagnóstico
+  de render do Bevy, que depende de timestamp na GPU (a RX 6600 tem).
+
+### 14.3 Fatias e ordem
+
+| Ordem | Tarefa | Entrega | Depende de | H/IA |
+|---|---|---|---|---|
+| 1 | TASK-SPIKE-020 · Bevy A1 | régua no painel [G] (Contraste, forças de holofotes, área e neon), presets Mínima, Média e Alta do contrato com o Personalizado; contrato: Média em FXAA, Alta com o melhor AA de cada engine, teclas do Bevy, valor comum com ajuste fino por engine; a Godot só o necessário para ler as teclas novas | 019 (feita) | M/M |
+| 2 | TASK-SPIKE-022 · Bevy A2 | modo `--benchmark-engines`: Medir e R, roteiro de câmeras de 70 s, registro no esquema enviado ao `servir.mjs` (sem servidor, arquivo local), globo k = caso de referência k com digest conferido | 020 | M/G |
+| 3 | TASK-REF-008 · globo enxuto | sem parafusos e porcas do addon no gerador, um `.blend` só, `globo_stresa_th.glb` regerado, triângulos e FPS antes e depois, os `.glb` e scripts antigos aposentados com confirmação | — | P/M |
+| 4 | TASK-RF-060 · 1 a 7 globos | até 7 em linha reta (limite do modo de simulação, decisão de 14/12); pose de cada globo só no desenho (ADR-011); anel e arco medidos e guardados como opção de teste `--arranjo` para a RF-061 | REF-008 | M/G |
+| 5 | TASK-RF-059 · chão nivelado | chão num nível só, sem degraus e sem relevo, com os LEDs do palco embutidos no mesmo contorno; o estúdio mantém o tamanho | — | P/M |
+| 6 | TASK-SPIKE-023 · calibração por imagem | mesma câmera, instante e preset capturados no Bevy e na engine; `benchmark/calibracao/` compara o brilho por região e sugere o valor | 022 | P/M |
+| 7 | TASK-SPIKE-017 · Godot A | Godot igual ao Bevy no desktop: painel completo com valores, presets, cenário, tema, câmeras, interface e desempenho, calibração pela 023; globo e estúdio novos; investigação do Android | 023, REF-008, RF-059 | G/G |
+| 8 | TASK-SPIKE-021 · Godot B | a carga: 1 a 7 globos em linha (ABI de vários globos), TVs e CAM 2, placar, música e efeitos | 017, RF-060 | G/G |
+| 9 | TASK-SPIKE-016 · Godot web | a Godot na web; com ela, a Godot fica nas três plataformas e vira a referência | 021 | — |
+| 10 | 018, 013, 014, 015 | Babylon, Unity e Unreal copiam da Godot; F5 compara e decide | — | — |
+
+- **Fatias sem dependência:** a fatia 3 não depende das outras e pode andar em paralelo à 1 e à 2.
+  A 4 (060) só depende da 3 (feita), e a 5 (059) de nenhuma.
+- **Limite de 7 globos e foco (decisão do mantenedor em 14/12/2026, depois das capturas da 060):**
+  o foco passa a ser só o modo de simulação de sorteio inspirado em reais. Até 7 globos em linha reta,
+  com a interface de cada globo (mais que isso, os resultados não cabem na tela), dentro do estúdio
+  de hoje. O estúdio nunca limita as opções: acima de 7, o modo roda sem estúdio, em anel ou arco à
+  escolha do usuário, até existir o estúdio dinâmico (TASK-RF-061, futuro: chão, telão e pilares
+  acompanham a quantidade de globos; limite acima de 10 para o benchmark e o produto final).
+- **Ordem com o mantenedor:** o mantenedor mede o Bevy depois da 2 e da 5, e o Bevy com a Godot no
+  desktop depois da 8.
+
+### 14.4 Decisões em aberto para o Portão 1 de cada fatia
+
+- **020:**
+  - **Presets do app normal:** Show Máx, Equilibrado e Base ficam no app normal, ou o painel [G]
+    passa a ter só Mínima, Média, Alta e Personalizado? Recomendação: uma régua só no painel inteiro,
+    com o Show Máx de hoje como ponto de partida do Personalizado.
+  - **Faixas das forças:** as dos holofotes, da luz de área e do neon como multiplicador de 0 a 3
+    sobre o valor da cena, padrão 1.
+- **022:** com o limite de 7 em linha (060), o roteiro de medida usa as câmeras fixas; o globo k roda
+  o caso de referência k, com k de 1 a 7.
+- **REF-008:**
+  - conferir no `.blend` se algum parafuso é peça de encaixe que a física ou os testes usam;
+  - o `pino_trava` é colisor e fica;
+  - aposentar os `.glb` antigos é ato destrutivo e pede confirmação.
+- **RF-059:** só o chão nivelado (Y = 0), sem degraus e sem relevo, com os LEDs do palco no mesmo
+  contorno, embutidos rente ao chão; HDR e luzes ficam. Estúdio maior e limites da câmera pelo
+  tamanho do estúdio vão para a RF-061.
+- **RF-060:** decidida em 14/12/2026: 7 em linha. Medidas da onda 1 (10 mesas, sem estúdio): mesa de
+  0,82 × 1,10 m e 2,07 m de altura; anel de 10 com 2,29 m de raio e câmera a 6,7 m; arco de 150° com
+  a câmera a ~12 m. Ficam como dado de partida da RF-061.
+- **017:** a interface mobile first (maior no celular, mesma proporção da tela no PC e no celular)
+  e o celular deitado, registrados nos achados da 017.
+
+### 14.5 Como retomar numa conversa nova
+
+1. Ler esta seção e a ficha da fatia (o `.json` em `docs-mentor/tarefas/abertas/`), e trazê-la da
+   reserva com `node mentor.mjs task puxar <ID>`.
+2. Carregar a skill `planejamento` e fazer o planejamento individual da fatia, com o Portão 1 do
+   mantenedor antes de executar.
+3. Trabalhar no ramo `task/<ID>`; só documentação vai direto na main.
+4. Benchmark só pelo botão Medir; o mantenedor mede.
+
+<!-- mentor:plano:fim -->
+
+
+---
+
+## Plano técnico · `TASK-SPIKE-026` (Portão 1 · Unity `6.7` URP Android)
+
+- **Worktree isolada:** `../motor_fisica_bolas-wt/TASK-SPIKE-026` (ramo `task/TASK-SPIKE-026`), operando em paralelo à `task/TASK-SPIKE-028` (Unreal 5.9 Desktop) — arquivos compartilhados (`CAPACIDADES_ENGINES.md`, `README.md`, `indice.json`, `painel.json`, `mentor gerar`) só entram na onda final de integração após `git merge main`.
+- **Ambiente verificado no disco (pronto, sem instalação pendente):**
+  - `~/Unity/Hub/Editor/6000.7.0f1/Editor/Data/PlaybackEngines/AndroidPlayer/` com **SDK**, **NDK** e **OpenJDK** embutidos (além de `~/Android/Sdk/ndk/30.0.16248370`).
+  - Alvo Rust `aarch64-linux-android` já instalado no `rustup`.
+  - Caminho canônico em `benchmark/servidor/web/engines.json`: `benchmark/servidor/web/apk/e11-unity.apk`.
+
+### Escopo das mudanças
+1. **Cross-compilação ARM64 + Build Android (`preparar.mjs --android` + `E11BuildTool.BuildAndroid`):**
+   - Compilar `benchmark/nucleo_nativo` para `aarch64-linux-android` (API 26) via NDK e copiar para `Assets/Plugins/Android/arm64-v8a/libnucleo_nativo.so` (`PluginImporter` ARM64).
+   - Configurar `Mobile_RPAsset` + `Mobile_Renderer` em **Forward+** (`Vulkan` primário + `OpenGLES3` fallback) com `SSR` e `SSAO/GTAO` (`afterOpaque = true`), sem `SurfaceCacheGI`, e exportar APK release IL2CPP ARM64 para `benchmark/servidor/web/apk/e11-unity.apk`.
+2. **Carregamento assíncrono `jar:file://` e Áudio no Android (`PrincipalSorteio.cs`):**
+   - Estender `LerBytesStreamingAsync` via `UnityWebRequest` para `#if (UNITY_WEBGL || UNITY_ANDROID) && !UNITY_EDITOR`.
+   - Carregar os 4 `.ogg` via `UnityWebRequestMultimedia.GetAudioClip(UrlStreaming(...), AudioType.OGGVORBIS)` no Android.
+   - Travar `Screen.sleepTimeout = SleepTimeout.NeverSleep` durante execução/medição.
+3. **UI mobile responsiva + Gestos Touch (`PainelController.cs`, `E11Painel.uss`, `PrincipalSorteio.cs`):**
+   - Aplicar `Screen.safeArea` no container raiz, iniciar com gaveta `[G]` recolhida no Android, aplicar estilo compacto `.e11-mobile` (barra superior, cartão `[N]`, botões rápidos de preset `Mínima`/`Média`/`Alta`, placar 1g/7g) e gestos multi-touch (`EnhancedTouch`: 1 dedo orbita, pinça zoom, 2 dedos pan).
+   - Adicionar `--mobile-ui` no desktop para pré-auditoria visual em resolução de celular antes de enviar o APK.
+4. **Telemetria Android e Térmico (`MedidaBenchmark.cs` + `EfeitosURP.cs`):**
+   - `plataforma = "android"`, `renderizador = "urp_vulkan" | "urp_gles3"`, `tarefa = "TASK-SPIKE-026"`, `pacote_bytes` do tamanho real do APK (`Application.dataPath`), leitura térmica nativa via `AndroidJavaObject` (`PowerManager.getCurrentThermalStatus()` + temperatura da bateria início/fim), fallback local seguro em `Application.persistentDataPath` e `Indisponiveis("android", renderizador)`.
+
+---
+
+## Desfecho · `TASK-SPIKE-026` (Portão 2 aprovado em 19/12/2026)
+
+### Entregas verificadas
+- **Build Android ARM64 (`node benchmark/engines/unity/preparar.mjs --android`):** cross-compila `libnucleo_nativo.so` (`966,2 KiB`, `aarch64-linux-android` API 26 via NDK embutido da Unity `6000.7.0f1`) e gera `benchmark/servidor/web/apk/e11-unity.apk` (`48,3 MiB`, IL2CPP ARM64, Vulkan primário + OpenGLES3 fallback, `android:usesCleartextTraffic="true"` verificado via `aapt2 dump xmltree`).
+- **UI mobile responsiva + toque + áudio:** `Screen.safeArea`, gaveta `[G]` recolhida ao abrir no Android, botões táteis de preset (`Mínima`/`Média`/`Alta`) no cartão `[N]`, gestos multi-touch (`EnhancedTouch`: órbita 1 dedo, pinça zoom e pan 2 dedos), carga assíncrona `jar:file://` via `UnityWebRequest` e áudio `.ogg` nativo via `UnityWebRequestMultimedia`, `Application.targetFrameRate` liberado para a taxa nativa da tela (120 Hz) e `Screen.sleepTimeout = NeverSleep`.
+- **Correções críticas descobertas no aparelho real (`SM-M356B` / Mali-G68 Vulkan):**
+  1. `PlayerSettings.vulkanEnablePreTransform = false` + `AndroidApplicationEntry.Activity` corrigiram o recorte em meia tela (`46%` da largura) no Android Vulkan em paisagem.
+  2. `ssr.mode.Override(ReflectionMode.Disabled)` quando `ssr = false` + caminho mobile na `Alta` (`afterOpaque = true`, `MarchingMethod.Linear`, `UpscalingMethod.Bilinear`, `RoughReflectionsQuality.Disabled`, `clampReflectedColor = 4.0`, `Bloom.clamp = 16`) + `m_RequireDepthTexture = 0` / `m_RequireOpaqueTexture = 0` no `Mobile_RPAsset` eliminaram o estouro branco/`NaN` na Mali-G68 e elevaram `Mínima 1g` de `26,5` para `73,3 FPS`.
+  3. `ausentes["fisica.globos.k.digest"]` adicionado em `MedidaBenchmark.cs` para validar rodadas multi-globo com `r > 1,0` no `registro.mjs`.
+
+### Medições oficiais gravadas no Samsung Galaxy M35 5G (`2340×1080`, Vulkan, 120 Hz)
+
+| Rodada | Arquivo | FPS médio | 1% baixo | Pior quadro | Física (`r` / esperas) | Térmica | Memória | Godot Android (M35) |
+| --- | --- | ---: | ---: | ---: | --- | --- | ---: | ---: |
+| **Mínima · 1g** | `2026-12-19T08-53-50Z--minima.json` | **73,3** | 62,0 | 25,6 ms | `0,469` / 0 (`1/1` digest ok) | 34,4 °C (`nenhum`) | 550 MB | ~41 FPS |
+| **Média · 1g** | `2026-12-19T08-55-17Z--media.json` | **30,4** | 23,6 | 71,5 ms | `0,462` / 0 (`1/1` digest ok) | 34,4 → 35,0 °C (`leve`) | 630 MB | ~24 FPS |
+| **Alta · 1g** | `2026-12-19T08-57-36Z--alta.json` | **17,4** | 8,5 | 141,3 ms | `0,536` / 0 (`1/1` digest ok) | 35,0 → 36,2 °C (`moderado`) | 805 MB | ~1,5 FPS |
+| **Mínima · 7g** | `2026-12-19T12-53-27Z--minima-g7.json` | **44,4** | 21,5 | 68,8 ms | `1,493` / 21.034 (`0/7` em 70 s) | 38,1 °C (`moderado`) | 694 MB | 29,9 FPS |
+
+- Carga até o 1º quadro: **1,13 s** (`1128 ms`), APK **48,3 MiB**.
+- Suíte `node --test benchmark/registro.test.mjs`: **12/12 passando**.
+- Documentação e skill atualizadas: `benchmark/CAPACIDADES_ENGINES.md`, `README.md` e `docs-mentor/skills/unity-6-7-urp-benchmark/SKILL.md`.

@@ -276,7 +276,6 @@ pub(super) const FAIXA_EXPOSICAO: (f32, f32, f32) = (-4.0, 4.0, 0.1);
 pub(super) const FAIXA_SATURACAO: (f32, f32, f32) = (0.0, 2.0, 0.02);
 pub(super) const FAIXA_CONTRASTE: (f32, f32, f32) = (0.5, 1.5, 0.02);
 /// Padrões comuns do contrato v3 (iguais em toda engine; ajuste fino por engine só onde a aparência diverge).
-const EXPOSICAO_PADRAO: f32 = 0.5;
 const SATURACAO_PADRAO: f32 = 1.08;
 const CONTRASTE_PADRAO: f32 = 1.0;
 
@@ -391,7 +390,7 @@ impl Default for ConfigGrafica {
             vignette: true,
             chromatic_aberration: false,
             deband_dither: true,
-            exposicao: EXPOSICAO_PADRAO,
+            exposicao: ConfigGrafica::exposicao_padrao(TemaEstudio::Escuro),
             saturacao: SATURACAO_PADRAO,
             contraste: CONTRASTE_PADRAO,
             sujo: true,
@@ -424,6 +423,14 @@ impl ConfigGrafica {
         match tema {
             TemaEstudio::Escuro => 0.08,
             TemaEstudio::Claro => 0.18,
+        }
+    }
+
+    /// Exposição padrão por tema, em EV (`padrao_por_tema` do contrato): o escuro tem menos luz.
+    pub fn exposicao_padrao(tema: TemaEstudio) -> f32 {
+        match tema {
+            TemaEstudio::Escuro => -1.0,
+            TemaEstudio::Claro => 0.5,
         }
     }
 
@@ -475,7 +482,7 @@ impl ConfigGrafica {
         self.ibl_forca = 1.0;
         self.bloom_forca = 1.0;
         self.rugosidade_piso = Self::rugosidade_padrao(self.tema);
-        self.exposicao = EXPOSICAO_PADRAO;
+        self.exposicao = Self::exposicao_padrao(self.tema);
         self.saturacao = SATURACAO_PADRAO;
         self.contraste = CONTRASTE_PADRAO;
         self.ssr_antes_msaa = None;
@@ -484,6 +491,19 @@ impl ConfigGrafica {
         self.personalizado = false;
         self.normalizar_compatibilidade();
         self.marcar_sujo();
+    }
+
+    /// Configuração de partida da linha de comando: o preset primeiro (ele fixa o tema escuro do contrato) e o
+    /// tema pedido depois, para o `--tema claro` valer também no benchmark, que sempre parte de um preset.
+    pub fn inicial(tema: TemaEstudio, preset: Option<PresetGrafico>) -> Self {
+        let mut c = Self::default();
+        if let Some(p) = preset {
+            c.aplicar_preset(p);
+        }
+        if c.tema != tema {
+            c.alternar_tema();
+        }
+        c
     }
 
     /// Rótulo do preset no painel: o preset, ou Personalizado (e de qual preset veio).
@@ -497,9 +517,9 @@ impl ConfigGrafica {
 
     pub fn alternar_tema(&mut self) {
         self.tema = self.tema.alternar();
-        // IBL e bloom seguem a base do novo tema pelo multiplicador; a rugosidade volta ao padrão do tema.
+        // IBL e bloom seguem a base do novo tema pelo multiplicador; rugosidade e exposição voltam ao padrão do tema.
         self.rugosidade_piso = Self::rugosidade_padrao(self.tema);
-        self.exposicao = EXPOSICAO_PADRAO;
+        self.exposicao = Self::exposicao_padrao(self.tema);
         self.personalizado = true;
         self.marcar_sujo();
     }
@@ -1642,13 +1662,11 @@ pub(super) fn aplicar_config_grafica(
         }
     }
 
-    // 2. Ambiente e cor de fundo da sala
+    // 2. Ambiente e cor de fundo da sala. O tema muda só a luz: o fundo tem a cor do escuro nos dois.
     clear_color.0 = if so_chao {
         Color::srgb(0.22, 0.24, 0.28)
-    } else if escuro {
-        Color::srgb(0.015, 0.022, 0.042)
     } else {
-        Color::srgb(0.46, 0.51, 0.58)
+        Color::srgb(0.015, 0.022, 0.042)
     };
     ambient.color = if so_chao {
         Color::WHITE
@@ -1983,71 +2001,41 @@ pub(super) fn aplicar_config_grafica(
             continue;
         };
         match papel {
+            // O tema muda só a luz: cor, metal e rugosidade dos materiais são as do escuro nos dois temas.
+            // A rugosidade do piso segue a configuração (padrão por tema no contrato).
             PapelMaterialCena::Piso => {
-                mat.base_color = if escuro {
-                    Color::srgb(0.035, 0.045, 0.072)
-                } else {
-                    Color::srgb(0.24, 0.28, 0.35)
-                };
+                mat.base_color = Color::srgb(0.035, 0.045, 0.072);
                 mat.perceptual_roughness = config.rugosidade_piso;
-                mat.metallic = if escuro { 0.22 } else { 0.08 };
+                mat.metallic = 0.22;
                 mat.clearcoat = 0.92;
                 mat.clearcoat_perceptual_roughness = (config.rugosidade_piso * 0.55).clamp(0.03, 0.25);
             }
             PapelMaterialCena::PodioTopo => {
-                mat.base_color = if escuro {
-                    Color::srgb(0.075, 0.095, 0.145)
-                } else {
-                    Color::srgb(0.86, 0.88, 0.91)
-                };
-                mat.perceptual_roughness = if escuro { 0.10 } else { 0.20 };
-                mat.metallic = if escuro { 0.18 } else { 0.05 };
+                mat.base_color = Color::srgb(0.075, 0.095, 0.145);
+                mat.perceptual_roughness = 0.10;
+                mat.metallic = 0.18;
                 mat.clearcoat = 0.88;
             }
             PapelMaterialCena::PodioBase => {
-                mat.base_color = if escuro {
-                    Color::srgb(0.055, 0.072, 0.115)
-                } else {
-                    Color::srgb(0.68, 0.72, 0.78)
-                };
-                mat.perceptual_roughness = if escuro { 0.16 } else { 0.24 };
+                mat.base_color = Color::srgb(0.055, 0.072, 0.115);
+                mat.perceptual_roughness = 0.16;
             }
             PapelMaterialCena::Parede => {
-                mat.base_color = if escuro {
-                    Color::srgb(0.042, 0.056, 0.092)
-                } else {
-                    Color::srgb(0.54, 0.59, 0.67)
-                };
+                mat.base_color = Color::srgb(0.042, 0.056, 0.092);
             }
             PapelMaterialCena::Teto => {
-                mat.base_color = if escuro {
-                    Color::srgb(0.032, 0.042, 0.070)
-                } else {
-                    Color::srgb(0.68, 0.72, 0.78)
-                };
+                mat.base_color = Color::srgb(0.032, 0.042, 0.070);
             }
             PapelMaterialCena::Ripado => {
-                mat.base_color = if escuro {
-                    Color::srgb(0.085, 0.105, 0.155)
-                } else {
-                    Color::srgb(0.78, 0.80, 0.84)
-                };
+                mat.base_color = Color::srgb(0.085, 0.105, 0.155);
             }
             PapelMaterialCena::Arco => {
-                mat.base_color = if escuro {
-                    Color::srgb(0.16, 0.20, 0.28)
-                } else {
-                    Color::srgb(0.88, 0.90, 0.94)
-                };
-                mat.metallic = if escuro { 0.35 } else { 0.08 };
-                mat.perceptual_roughness = if escuro { 0.16 } else { 0.22 };
+                mat.base_color = Color::srgb(0.16, 0.20, 0.28);
+                mat.metallic = 0.35;
+                mat.perceptual_roughness = 0.16;
             }
             PapelMaterialCena::TelaoLed => {
-                mat.emissive = if escuro {
-                    LinearRgba::rgb(0.28, 0.42, 0.68)
-                } else {
-                    LinearRgba::rgb(0.72, 0.72, 0.72)
-                };
+                mat.emissive = LinearRgba::rgb(0.28, 0.42, 0.68);
             }
             PapelMaterialCena::LedPrimario => {
                 let forca = if escuro { 5.2 } else { 2.8 };
@@ -2425,6 +2413,35 @@ mod tests {
         cfg.normalizar_compatibilidade();
         assert_eq!(cfg.aa, ModoAA::Taa);
         assert!(cfg.precisa_deferred());
+    }
+
+    #[test]
+    fn tema_claro_da_linha_de_comando_vale_junto_com_o_preset() {
+        for preset in [PresetGrafico::Minima, PresetGrafico::Media, PresetGrafico::Alta] {
+            let mut so_preset = ConfigGrafica::default();
+            so_preset.aplicar_preset(preset);
+
+            // Escuro + preset: o preset puro do contrato, sem Personalizado.
+            let escuro = ConfigGrafica::inicial(TemaEstudio::Escuro, Some(preset));
+            assert_eq!(escuro.tema, TemaEstudio::Escuro);
+            assert_eq!(escuro.rotulo_preset(), so_preset.rotulo_preset());
+
+            // Claro + preset: o claro vale e o resto do preset fica.
+            let claro = ConfigGrafica::inicial(TemaEstudio::Claro, Some(preset));
+            assert_eq!(claro.tema, TemaEstudio::Claro, "{preset:?}");
+            assert_eq!(claro.preset_origem, Some(preset));
+            assert!(claro.personalizado, "o preset do contrato é escuro: o claro é Personalizado");
+            assert_eq!(claro.rugosidade_piso, ConfigGrafica::rugosidade_padrao(TemaEstudio::Claro));
+            assert_eq!((escuro.exposicao, claro.exposicao), (-1.0, 0.5), "{preset:?}: exposição do tema");
+            assert_eq!(
+                (claro.estudio, claro.ssr, claro.ssao, claro.aa, claro.sombras, claro.bloom, claro.ibl_forca),
+                (so_preset.estudio, so_preset.ssr, so_preset.ssao, so_preset.aa, so_preset.sombras, so_preset.bloom, so_preset.ibl_forca),
+                "{preset:?}"
+            );
+        }
+        // Sem preset (fora do benchmark) o claro também vale.
+        assert_eq!(ConfigGrafica::inicial(TemaEstudio::Claro, None).tema, TemaEstudio::Claro);
+        assert_eq!(ConfigGrafica::inicial(TemaEstudio::Escuro, None).tema, TemaEstudio::Escuro);
     }
 
     #[test]

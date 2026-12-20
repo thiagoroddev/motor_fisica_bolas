@@ -26,7 +26,7 @@ Shader "E11/BolaSDF"
             ZWrite On
 
             HLSLPROGRAM
-            #pragma target 4.5
+            #pragma target 3.0
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile_instancing
@@ -268,7 +268,7 @@ Shader "E11/BolaSDF"
             Cull Back
 
             HLSLPROGRAM
-            #pragma target 4.5
+            #pragma target 3.0
             #pragma vertex ShadowVert
             #pragma fragment ShadowFrag
             #pragma multi_compile_instancing
@@ -330,7 +330,7 @@ Shader "E11/BolaSDF"
             Cull Back
 
             HLSLPROGRAM
-            #pragma target 4.5
+            #pragma target 3.0
             #pragma vertex DepthVert
             #pragma fragment DepthFrag
             #pragma multi_compile_instancing
@@ -359,7 +359,7 @@ Shader "E11/BolaSDF"
             Cull Back
 
             HLSLPROGRAM
-            #pragma target 4.5
+            #pragma target 3.0
             #pragma vertex DNVert
             #pragma fragment DNFrag
             #pragma multi_compile_instancing
