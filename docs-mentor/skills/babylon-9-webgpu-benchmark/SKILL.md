@@ -1,6 +1,6 @@
 ---
 name: babylon-9-webgpu-benchmark
-description: Guia técnico do Babylon.js 9.39 (WebGPU e WebGL2) para o benchmark E11: documentação oficial de luzes, reflexos, materiais PBR metálicos, Frame Graph v1.0, Volumetric Lighting (WebGPU Compute Shaders), PrePassRenderer/GeometryBufferRenderer e catálogo completo de bugs reais do @babylonjs/core@9.39.0 (tela preta em SSR/MotionBlur WebGPU, sumiço de InstancedMesh em WebGL2, metal preto, winding right-handed) com soluções validadas e checklist mínimo sem bug.
+description: Guia técnico do Babylon.js 9.39 (WebGPU e WebGL2) para o benchmark E11: documentação oficial de luzes, reflexos, materiais PBR metálicos, Frame Graph v1.0, Volumetric Lighting (WebGPU Compute Shaders), PrePassRenderer/GeometryBufferRenderer e catálogo completo de bugs reais do @babylonjs/core@9.39.0 (tela preta em SSR/MotionBlur WebGPU e ao ligar SSR com o jogo rodando, sumiço de InstancedMesh em WebGL2, metal preto, winding right-handed) com soluções validadas e checklist mínimo sem bug.
 ---
 
 # Habilidade · Babylon.js 9 (`9.39.0` · WebGPU / WebGL2) no Benchmark `E11`
@@ -112,6 +112,7 @@ Em `PBRMaterial`, a componente difusa é `albedo * (1 - metallic)`. No `globo_st
 | **8** | **Estouro avermelhado no piso/pódio** com `RectAreaLight` | `computeAreaSpecularLighting` do 9.39 subtrai `vLightSpecular` de `1.0` quando `intensity * specular > 1`. | Limitar `l.specular = cor.scale(inten > 0.90 ? 0.90 / inten : 1.0)`. |
 | **9** | **Cena branca chapada no `Mínima`** | `HemisphericLight` ativa interfere no `clearCoat` PBR. | Desabilitar `HemisphericLight` e usar `scene.ambientColor` + `mat.ambientColor = Color3.White()`. |
 | **10** | **`TAA` instável em WebGL2** | `TAARenderingPipeline` exige PrePass + `VELOCITY_LINEAR` estável no WebGPU. | Restringir `aa:taa` a WebGPU (`aa_melhor.babylon.webgl2 = "msaa"`). |
+| **11** | **Tela preta em WebGPU ao ligar `SSR` com o jogo rodando** (trocar `Média` → `Alta` ou ligar só `Reflexos SSR`; abrir já em `?preset=alta` funciona). Console: `GPUValidationError: Color target has no corresponding fragment stage output but writeMask ... targets[3]` no passe `sceneprePassRT` | O globo vem de `AssetContainer.instantiateModelsToScene(..., false)`: as `InstancedMesh` desenham pelas malhas-fonte, que ficam no container, **fora de `scene.meshes`**. O SSR leva o PrePass de 3 para 4 ou 5 alvos, e o `PrePassRenderer._update` marca os materiais, mas `Material._markAllSubMeshesAsDirty` (`Materials/material.pure.js:1590`) percorre só `scene.meshes`. As fontes ficam com o PBR `SCENE_MRT_COUNT 3` num MRT maior, o pipeline fica inválido e o passe inteiro cai. `scene.markAllMaterialsAsDirty(...)` **não** resolve, pelo mesmo motivo. No WebGL2 não há erro, mas os alvos extras ficam indefinidos. | No fim de `montarPos`, chamar **`resetDrawCache()` em cada `ctx.globoContainer.meshes`** (`recompilarFontesDoGlobo`). É seguro entre quadros porque `scene.render` chama `prePassRenderer.update()` antes de desenhar qualquer malha. Vale para toda malha-fonte que fica fora da cena. |
 
 ---
 
@@ -123,10 +124,12 @@ Em `PBRMaterial`, a componente difusa é `albedo * (1 - metallic)`. No `globo_st
 - `CAM 2` (`RenderTargetTexture` `320×200`) removida de `cena.customRenderTargets` quando inativa; meia taxa (`REFRESHRATE_RENDER_ONEVERYTWOFRAMES`) só durante captura ou `[V]`.
 - `freezeWorldMatrix()` e `doNotSyncBoundingInfo = true` apenas em malhas estáticas; `cena.skipPointerMovePicking = true`.
 - Ao trocar efeitos de pós-processamento (`montarPos`), dar `dispose()` na ordem inversa, chamar `cena.disablePrePassRenderer()` e `cena.disableGeometryBufferRenderer()`, e nunca manter `FrameGraph` e `DefaultRenderingPipeline` ativos juntos.
+- Depois de recriar os pipelines, dar `resetDrawCache()` nas malhas-fonte que ficam fora de `scene.meshes` (as do `AssetContainer` do globo). O Babylon não as recompila quando o PrePass muda de alvos (**Bug #11**).
 
 ### Checklist obrigatório de validação (WebGPU real + WebGL2)
 Nunca validar só em WebGL2 headless! Sempre testar em **Chrome com WebGPU real** (`--enable-unsafe-webgpu --enable-features=Vulkan --use-angle=vulkan`) **e** em **`?webgl2`**:
 1. **`Mínima`, `Média`, `Alta`** (1 globo e 7 globos): 0 erros de console, 0 `GPUValidationError` WGSL, aro metálico visível/prateado, todos os globos e bolas presentes.
+   - **Trocar de preset com o jogo rodando**, nos dois sentidos (`Média` → `Alta` → `Mínima` → `Alta` → `Média`), além de abrir direto em cada preset. Abrir já em `?preset=alta` não pega o **Bug #11**.
 2. **`Personalizado` — prova A/B (`OFF` vs `ON`) na mesma câmera para CADA efeito real sobre `Alta`:**
    - `Bloom` + `SSR` (0 tela preta em WebGPU)
    - `Motion Blur` (`SCREEN_BASED`) sobre `Alta` (0 tela preta em WebGPU, 0 sumiço de `InstancedMesh` em WebGL2)

@@ -364,7 +364,20 @@ function montarPos(ctx, ef) {
   }
 
   ctx.posPipeline = { pos, ssr: ssrPipe, desfazer: desfazer.reverse() };
+  recompilarFontesDoGlobo(ctx);
   focarDof(ctx);
+}
+
+/**
+ * Bug #11 (skill babylon-9-webgpu-benchmark): as InstancedMesh do globo desenham pelas malhas-fonte, que ficam
+ * no AssetContainer, fora de `scene.meshes`. Quando o PrePass muda de alvos (o SSR acrescenta a refletividade),
+ * o Babylon 9.39 marca para recompilar só as submalhas de `scene.meshes` (`Material._markAllSubMeshesAsDirty`).
+ * As fontes ficavam com o shader de 3 saídas num MRT de 4 ou 5 alvos: no WebGPU o pipeline do `sceneprePassRT`
+ * é inválido e a cena fica preta; no WebGL2 os alvos extras ficam indefinidos. Resetar o cache de desenho
+ * delas aqui, entre quadros, basta: o `scene.render` atualiza o PrePass antes de desenhar qualquer malha.
+ */
+function recompilarFontesDoGlobo(ctx) {
+  for (const m of ctx.globoContainer?.meshes ?? []) m.resetDrawCache?.();
 }
 
 /** Aplica todo o estado efetivo do contrato v4 e devolve `efeitos_efetivos`. */

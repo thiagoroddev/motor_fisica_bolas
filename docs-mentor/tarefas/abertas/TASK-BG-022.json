@@ -4,7 +4,7 @@
   "tipo": "BG",
   "titulo": "Babylon (E11): ligar o SSR em execução deixa a cena preta no WebGPU, porque as malhas-fonte do globo, que ficam no AssetContainer fora de scene.meshes, não recompilam quando o PrePass ganha alvos; montarPos passa a dar resetDrawCache nelas (Bug #11 da skill babylon-9-webgpu-benchmark)",
   "fatia_de": null,
-  "estado": "aberta",
+  "estado": "em-execucao",
   "cerimonia": "Standard",
   "perfil": "compacto",
   "valor": "importante",
@@ -15,33 +15,162 @@
   },
   "depende_de": [],
   "ordem_motivo": null,
-  "fila": "reserva",
+  "fila": "ciclo",
   "ordem": null,
   "origem": "titulo-autossuficiente",
   "requisitos": [],
   "sem_requisito_motivo": null,
   "criada_em": "20/12/26 07:21",
-  "iniciada_em": null,
-  "commit_base": null,
+  "iniciada_em": "20/12/26 07:58",
+  "commit_base": "8608e7f8e3b61d009bda665916657911c0317074",
   "concluida_em": null,
   "plano": {
-    "muda": [],
-    "criterios_aceite": [],
-    "impacto": null,
-    "riscos": [],
+    "muda": [
+      "[MODIFY] benchmark/engines/babylon/src/efeitos.js - recompilarFontesDoGlobo(ctx) no fim de montarPos: resetDrawCache() nas malhas-fonte do globoContainer (fora de scene.meshes), que o Babylon 9.39 não recompila quando o PrePass muda de alvos",
+      "[MODIFY] docs-mentor/skills/babylon-9-webgpu-benchmark/SKILL.md - Bug #11 no catálogo (§5), linha na §6 e item de checklist (trocar preset em execução); descrição do frontmatter",
+      "[MODIFY] .claude/skills/babylon-9-webgpu-benchmark/SKILL.md - cópia gerada por node mentor.mjs gerar",
+      "[MODIFY] .agents/skills/babylon-9-webgpu-benchmark/SKILL.md - cópia gerada por node mentor.mjs gerar",
+      "[MODIFY] .claude/skills/.mentor-skills.json - manifesto das cópias, gerado por node mentor.mjs gerar",
+      "[MODIFY] .agents/skills/.mentor-skills.json - manifesto das cópias, gerado por node mentor.mjs gerar"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "WebGPU real: trocar Mínima/Média/Alta em execução, nos dois sentidos, nunca deixa a cena preta; 0 GPUValidationError",
+        "teste": "nao se aplica: roteiro manual no Chrome (WebGPU), registrado no Desfecho da narrativa"
+      },
+      {
+        "texto": "WebGPU: SSR, TAA e Motion Blur ligados e desligados em execução, e feixes volumétricos on/off, sem tela preta e sem erros",
+        "teste": "nao se aplica: roteiro manual no Chrome (WebGPU), registrado no Desfecho da narrativa"
+      },
+      {
+        "texto": "?webgl2: as mesmas trocas (sem TAA) sem erros, com as fontes do globo sempre no SCENE_MRT_COUNT do layout do PrePass",
+        "teste": "nao se aplica: roteiro manual no Chrome (WebGL2), registrado no Desfecho da narrativa"
+      },
+      {
+        "texto": "Abrir direto em ?preset=alta continua funcionando",
+        "teste": "nao se aplica: roteiro manual no Chrome (WebGPU)"
+      },
+      {
+        "texto": "Bug #11 registrado no catálogo da skill babylon-9-webgpu-benchmark (fonte e cópias)",
+        "teste": "nao se aplica: documentação conferida no diff"
+      }
+    ],
+    "impacto": "Local: só o Babylon do benchmark E11 (montarPos em efeitos.js) e a skill do Babylon. Roda só ao trocar preset ou efeito, nunca por quadro; Bevy, Godot, Unity e Unreal intocados.",
+    "riscos": [
+      "baixo risco local: resetDrawCache força recompilação ou reaproveitamento em cache dos efeitos das 121 fontes do globo a cada troca de preset (custo só no quadro da troca); depende de comportamento interno do Babylon 9.39, a reconferir se a versão mudar"
+    ],
     "dependencias_novas": [],
-    "proporcionalidade": null
+    "proporcionalidade": "Standard compacto: pediram para acabar com a tela preta ao trocar de preset; proponho ~5 linhas em efeitos.js e o registro do bug na skill, que é o tamanho do problema; causa isolada e correção provada ao vivo antes de codar; sem dependência nova.",
+    "meio_de_validacao": {
+      "tipo": "manual",
+      "porque_nao_automatizado": "O defeito é de pipeline de GPU (WebGPU) no navegador; o projeto não tem teste automatizado de render do Babylon, e o gate de testes (cargo) não exercita o JS do benchmark.",
+      "roteiro": "Chrome com WebGPU real e ?webgl2, pacote de benchmark/servidor/web/babylon (preparar.mjs), ?sem-audio: trocas Mínima/Média/Alta nos dois sentidos com o jogo rodando; SSR, TAA, Motion Blur e AA ligados e desligados em execução; feixes volumétricos on/off; abrir direto em ?preset=alta. Conferência: gancho em getRenderPipeline (WebGPU) e SCENE_MRT_COUNT das fontes x layout do PrePass (WebGL2), mais console.",
+      "artefato": "docs-mentor/tarefas/abertas/TASK-BG-022.md",
+      "casos": null
+    },
+    "composicao": null
   },
-  "gates": {},
+  "gates": {
+    "tipos": {
+      "rotulo": "NÃO EXECUTADO",
+      "vermelho_em": null,
+      "comando": null,
+      "codigo_saida": null,
+      "saida": null,
+      "executado_em": "20/12/26 07:59",
+      "evidencia_url": null,
+      "motivo": "A mudança é só JS do Babylon no benchmark (benchmark/engines/babylon/src/efeitos.js) e documentação de skill; nenhum arquivo Rust nem do núcleo foi tocado, então o comando cargo/determinismo não exercita a mudança. A evidência é a validação manual no Chrome (WebGPU e WebGL2) no Desfecho, mais node --test benchmark/registro.test.mjs 12/12.",
+      "ressalva": null
+    },
+    "lint": {
+      "rotulo": "NÃO EXECUTADO",
+      "vermelho_em": null,
+      "comando": null,
+      "codigo_saida": null,
+      "saida": null,
+      "executado_em": "20/12/26 07:59",
+      "evidencia_url": null,
+      "motivo": "A mudança é só JS do Babylon no benchmark (benchmark/engines/babylon/src/efeitos.js) e documentação de skill; nenhum arquivo Rust nem do núcleo foi tocado, então o comando cargo/determinismo não exercita a mudança. A evidência é a validação manual no Chrome (WebGPU e WebGL2) no Desfecho, mais node --test benchmark/registro.test.mjs 12/12.",
+      "ressalva": null
+    },
+    "testes": {
+      "rotulo": "NÃO EXECUTADO",
+      "vermelho_em": null,
+      "comando": null,
+      "codigo_saida": null,
+      "saida": null,
+      "executado_em": "20/12/26 07:59",
+      "evidencia_url": null,
+      "motivo": "A mudança é só JS do Babylon no benchmark (benchmark/engines/babylon/src/efeitos.js) e documentação de skill; nenhum arquivo Rust nem do núcleo foi tocado, então o comando cargo/determinismo não exercita a mudança. A evidência é a validação manual no Chrome (WebGPU e WebGL2) no Desfecho, mais node --test benchmark/registro.test.mjs 12/12.",
+      "ressalva": null
+    },
+    "build": {
+      "rotulo": "NÃO EXECUTADO",
+      "vermelho_em": null,
+      "comando": null,
+      "codigo_saida": null,
+      "saida": null,
+      "executado_em": "20/12/26 07:59",
+      "evidencia_url": null,
+      "motivo": "A mudança é só JS do Babylon no benchmark (benchmark/engines/babylon/src/efeitos.js) e documentação de skill; nenhum arquivo Rust nem do núcleo foi tocado, então o comando cargo/determinismo não exercita a mudança. A evidência é a validação manual no Chrome (WebGPU e WebGL2) no Desfecho, mais node --test benchmark/registro.test.mjs 12/12.",
+      "ressalva": null
+    },
+    "determinismo": {
+      "rotulo": "NÃO EXECUTADO",
+      "vermelho_em": null,
+      "comando": null,
+      "codigo_saida": null,
+      "saida": null,
+      "executado_em": "20/12/26 07:59",
+      "evidencia_url": null,
+      "motivo": "A mudança é só JS do Babylon no benchmark (benchmark/engines/babylon/src/efeitos.js) e documentação de skill; nenhum arquivo Rust nem do núcleo foi tocado, então o comando cargo/determinismo não exercita a mudança. A evidência é a validação manual no Chrome (WebGPU e WebGL2) no Desfecho, mais node --test benchmark/registro.test.mjs 12/12.",
+      "ressalva": null
+    },
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Mantenedor abriu http://localhost:8118/babylon/index.html (pacote do ramo task/TASK-BG-022, WebGPU, com música) e trocou para Alta com o jogo rodando no tema escuro: cena visível, sem tela preta ('no escuro alta funciona', 20/12/26). Na 8117, com o pacote da main sem a correção, a mesma troca deixava a cena preta.",
+      "executado_em": "20/12/26 07:59",
+      "commit_execucao": "8608e7f8e3b61d009bda665916657911c0317074",
+      "arvore_hash": "c4222a5ef785029d19ab490edb0d233305c28061",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
   "achados": [],
-  "validacao": "nao_requer",
-  "validado_em": null,
-  "validacao_motivo": null,
+  "validacao": "aprovado",
+  "validado_em": "20/12/26 07:59",
+  "validacao_motivo": "Mantenedor abriu http://localhost:8118/babylon/index.html (pacote do ramo task/TASK-BG-022, WebGPU, com música) e trocou para Alta com o jogo rodando no tema escuro: cena visível, sem tela preta ('no escuro alta funciona', 20/12/26). Na 8117, com o pacote da main sem a correção, a mesma troca deixava a cena preta.",
   "tarefas_geradas": [],
   "adrs": [],
   "divida_tecnica": [],
   "riscos_aceitos": [],
   "absorvida_por": null,
   "cancelamento_motivo": null,
-  "narrativa": null
+  "narrativa": null,
+  "revisao_de_task": {
+    "em": "20/12/26 07:59",
+    "commit_base": "8608e7f8e3b61d009bda665916657911c0317074",
+    "digest_do_codigo": "0e6ebcac7af547b34cbf07555f5a80e97d488852a61c301d3e376eb0245be9a9",
+    "duracao_ms": 44,
+    "linhas_adicionadas": 13,
+    "arquivos": [
+      "benchmark/engines/babylon/src/efeitos.js"
+    ],
+    "carregado": [
+      "habilidade:revisao"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "benchmark/engines/babylon/src/efeitos.js (montarPos e a nova recompilarFontesDoGlobo) e o Bug #11 na skill babylon-9-webgpu-benchmark (fonte e cópias geradas). Roteiro: reuso (API pública Mesh.resetDrawCache, sem helper novo além da função nomeada); boas práticas da skill babylon-9-webgpu-benchmark (dispose na ordem inversa, PrePass desligado antes de recriar, sem FrameGraph junto); coesão (uma função, uma responsabilidade, chamada só onde o PrePass muda); bordas (globoContainer ausente ou malha sem resetDrawCache tratados com ?.; FrameGraph ativo não passa por montarPos, mas o retorno passa); custo (só na troca de preset ou efeito, efeitos reaproveitados do cache do engine por defines). Não conferido por lint: o projeto não declara lint de JS para benchmark/engines/babylon.",
+    "achados": []
+  }
 }
