@@ -1462,29 +1462,29 @@ pub fn run() {
         visivel: args.iter().any(|a| a == "--atalhos"),
     };
     let stress_graficos = args.iter().any(|a| a == "--stress-graficos");
-    let mut config_grafica = graficos_ui::ConfigGrafica::default();
-    if sem_painel {
-        config_grafica.painel_visivel = false;
-    }
-    if let Some(i) = args.iter().position(|a| a == "--tema")
-        && let Some(valor) = args.get(i + 1)
-        && valor.eq_ignore_ascii_case("claro")
-    {
-        config_grafica.alternar_tema();
-    }
+    let tema = match args.iter().position(|a| a == "--tema").and_then(|i| args.get(i + 1)) {
+        Some(valor) if valor.eq_ignore_ascii_case("claro") => graficos_ui::TemaEstudio::Claro,
+        _ => graficos_ui::TemaEstudio::Escuro,
+    };
     // Presets do contrato do benchmark: `--preset minima|media|alta` ou `--preset=...`.
     let preset_pedido = args.iter().enumerate().find_map(|(i, a)| {
         a.strip_prefix("--preset=").or_else(|| (a == "--preset").then(|| args.get(i + 1).map(String::as_str)).flatten())
     });
-    if let Some(valor) = preset_pedido {
-        match graficos_ui::PresetGrafico::do_id(valor) {
-            Some(p) => config_grafica.aplicar_preset(p),
-            None => eprintln!("--preset {valor}: use minima, media ou alta"),
+    let mut preset = preset_pedido.and_then(|valor| {
+        let p = graficos_ui::PresetGrafico::do_id(valor);
+        if p.is_none() {
+            eprintln!("--preset {valor}: use minima, media ou alta");
         }
-    }
+        p
+    });
     // O benchmark sempre parte de um preset: o do `--preset`, ou o do desktop no contrato (`preset_inicial`).
-    if modo_benchmark && config_grafica.preset_origem.is_none() {
-        config_grafica.aplicar_preset(graficos_ui::PresetGrafico::Alta);
+    if modo_benchmark && preset.is_none() {
+        preset = Some(graficos_ui::PresetGrafico::Alta);
+    }
+    // O preset fixa o tema escuro do contrato; o `--tema` vem depois dele.
+    let mut config_grafica = graficos_ui::ConfigGrafica::inicial(tema, preset);
+    if sem_painel {
+        config_grafica.painel_visivel = false;
     }
     if let Some(i) = args.iter().position(|a| a == "--led")
         && let Some(valor) = args.get(i + 1)

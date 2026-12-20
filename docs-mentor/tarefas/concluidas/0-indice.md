@@ -8,6 +8,7 @@ As 100 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
+| 20/12/26 00:35 | [`TASK-BG-020`](./2026-12-20--00h35--TASK-BG-020--estudo-humano.md) | BG | Tema claro no benchmark: --tema vale junto com o preset e o claro muda só a luz, com as cores do escuro | - | concluida | aprovado |
 | 19/12/26 10:18 | [`TASK-SPIKE-026`](./2026-12-19--10h18--TASK-SPIKE-026--estudo-humano.md) | SPIKE | E11 F3b · Unity 6.7 URP Android: build arm64, UI mobile e medição no aparelho | 2/3 de TASK-SPIKE-013 | concluida | aprovado |
 | 18/12/26 23:33 | [`TASK-SPIKE-027`](./2026-12-18--23h33--TASK-SPIKE-027--estudo-humano.md) | SPIKE | E11 F3c · Unity 6.7 URP Web: build WebGL/WASM, ponte Rust e medição no navegador | 3/3 de TASK-SPIKE-013 | concluida | aprovado |
 | 18/12/26 12:55 | [`TASK-BG-019`](./2026-12-18--12h55--TASK-BG-019--estudo-humano.md) | BG | O --help lista todas as flags que o app aceita, de um catálogo único conferido por teste | - | concluida | nao_requer |
@@ -107,4 +108,3 @@ As 100 mais recentes, da mais nova para a mais antiga.
 | 05/11/26 19:08 | [`TASK-RF-017`](./2026-11-05--19h08--TASK-RF-017--estudo-humano.md) | RF | Acoplamento do impacto ao solver contínuo de aerodinâmica a 240 Hz | 5/5 de TASK-RF-012 | concluida | nao_requer |
 | 04/11/26 19:35 | [`TASK-RF-016`](./2026-11-04--19h35--TASK-RF-016--estudo-humano.md) | RF | Calçado 3D anatômico sobreposto aos ossos do pé | 4/5 de TASK-RF-012 | concluida | aprovado |
 | 04/11/26 16:25 | [`TASK-RF-015`](./2026-11-04--16h25--TASK-RF-015--estudo-humano.md) | RF | Interface completa mint/dark, preparação de pose e modos assistido e manual | 3/5 de TASK-RF-012 | concluida | aprovado |
-| 02/11/26 20:40 | [`TASK-RF-014`](./2026-11-02--20h40--TASK-RF-014--estudo-humano.md) | RF | Esqueleto MyoSim, cinemática no Bevy e controle dos 7 eixos articulados | 2/5 de TASK-RF-012 | concluida | aprovado |

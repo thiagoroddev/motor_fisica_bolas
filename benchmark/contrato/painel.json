@@ -639,7 +639,10 @@
         "passo": 0.1
       },
       "unidade": "EV, somado à exposição da cena",
-      "padrao": 0.5
+      "padrao_por_tema": {
+        "escuro": -1.0,
+        "claro": 0.5
+      }
     },
     {
       "id": "saturacao",
