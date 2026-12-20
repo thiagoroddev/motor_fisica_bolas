@@ -26,11 +26,11 @@
       "hash": "577644f1825ed981315169d710a8e086cd6ee256af4ddbddd29459f1e54f8c8e"
     },
     "build-e-exportacao-de-jogos": {
-      "fonte": "docs-mentor/skills/build-e-exportacao-de-jogos",
+      "fonte": ".mentor/skills/build-e-exportacao-de-jogos",
       "hash": "ff82bcf10e8993f622d85e9d518ba2e81d8ce882d528f5e28df083a2487ce30a"
     },
     "cameras-secundarias-e-render-to-texture": {
-      "fonte": "docs-mentor/skills/cameras-secundarias-e-render-to-texture",
+      "fonte": ".mentor/skills/cameras-secundarias-e-render-to-texture",
       "hash": "d4d77299d9a16fbc4257342a07360d877a40ff808bc10fd89e3617da6ca17a05"
     },
     "consistencia-do-projeto": {
@@ -46,15 +46,15 @@
       "hash": "551a0cd932f8ff3df0389f4dcb14a17d59df17424dc834008eed49b5024d669b"
     },
     "determinismo-e-replay": {
-      "fonte": "docs-mentor/skills/determinismo-e-replay",
+      "fonte": ".mentor/skills/determinismo-e-replay",
       "hash": "3979a98acbcc7d168697bd75347a688bb046f9d6cc46dff0a6e92ca7f5da55b2"
     },
     "diagnostico-de-bugs-em-jogos": {
-      "fonte": "docs-mentor/skills/diagnostico-de-bugs-em-jogos",
+      "fonte": ".mentor/skills/diagnostico-de-bugs-em-jogos",
       "hash": "f41d4bd0407294a11e021d4ed9f06693e316fbaaaaed27e9b320ccb51b7f0684"
     },
     "fisica-de-contato-na-pratica": {
-      "fonte": "docs-mentor/skills/fisica-de-contato-na-pratica",
+      "fonte": ".mentor/skills/fisica-de-contato-na-pratica",
       "hash": "d0b63d7c649d010e2149bdaeea55dbffc70841993436345cc3642203a222e04d"
     },
     "github-ci": {
@@ -66,15 +66,15 @@
       "hash": "977850e52ad483407dea3178db7b712d33b6a086ac203e344ea2628b9959ac0c"
     },
     "iluminacao-e-pos-pbr": {
-      "fonte": "docs-mentor/skills/iluminacao-e-pos-pbr",
+      "fonte": ".mentor/skills/iluminacao-e-pos-pbr",
       "hash": "f075917a09092c4b5346e2e8cdaaa20390e4e888ba33d07101383d743f222fbc"
     },
     "jogos-na-web-webgpu-webgl": {
-      "fonte": "docs-mentor/skills/jogos-na-web-webgpu-webgl",
+      "fonte": ".mentor/skills/jogos-na-web-webgpu-webgl",
       "hash": "84fc927c6742cf2e22fff9e60678eaf1d0bdfd79dc97fa7cd76c782b9ed06d9b"
     },
     "medicao-de-desempenho-em-jogos": {
-      "fonte": "docs-mentor/skills/medicao-de-desempenho-em-jogos",
+      "fonte": ".mentor/skills/medicao-de-desempenho-em-jogos",
       "hash": "7012451ea0d17146ca19edc5176fe46f0f991c55462c5eb98bb4ee67b76477fc"
     },
     "mermaid": {
@@ -82,7 +82,7 @@
       "hash": "188ba8b1a04034f9bf851bc208188312ddefd7730aa40e4f5bff91028021aad4"
     },
     "nucleo-de-simulacao-compartilhado": {
-      "fonte": "docs-mentor/skills/nucleo-de-simulacao-compartilhado",
+      "fonte": ".mentor/skills/nucleo-de-simulacao-compartilhado",
       "hash": "606225a5bcd0751f6afa6a6deeda976a7fe5155d018e2ba5c4d0fc9ae0f69d6c"
     },
     "observabilidade-logs": {
@@ -102,7 +102,7 @@
       "hash": "f9c3967d8327f3b742812e881935fbe7d1c99109c0f9e6ec222fde7ca5aacece"
     },
     "pipeline-blender-gltf": {
-      "fonte": "docs-mentor/skills/pipeline-blender-gltf",
+      "fonte": ".mentor/skills/pipeline-blender-gltf",
       "hash": "99889a4d955a7304310e5737950eedbb67b148d41052d89ea28792e98c17d9d9"
     },
     "planejamento": {
@@ -114,7 +114,7 @@
       "hash": "3f924a600d26f00ae5bfcfeac6c3ae754749c6ca9d67372cb9552d13afa0c931"
     },
     "portar-cena-entre-engines": {
-      "fonte": "docs-mentor/skills/portar-cena-entre-engines",
+      "fonte": ".mentor/skills/portar-cena-entre-engines",
       "hash": "dac9a7eeb88b94eb5c6569bab560fd39ccdba58698438307c897144880e82b90"
     },
     "revisao": {
@@ -142,7 +142,7 @@
       "hash": "601eb68441b4ec1af6a6d768c91a3b5b744f88ebbccfebcb7c9c7ec65a9336de"
     },
     "ui-input-e-hud-em-jogos": {
-      "fonte": "docs-mentor/skills/ui-input-e-hud-em-jogos",
+      "fonte": ".mentor/skills/ui-input-e-hud-em-jogos",
       "hash": "188d9eaae8bba39396f4002a2843c7d25a32a11d7ba7b9e98276458dd014d200"
     },
     "unity-6-7-urp-benchmark": {
