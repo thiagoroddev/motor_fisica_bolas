@@ -1,0 +1,72 @@
+{
+  "id": "TASK-DOC-012",
+  "revisao_incremental_requerida": false,
+  "tipo": "DOC",
+  "titulo": "Habilidades de desenvolvimento de jogos a partir das armadilhas reais do repositório: 12 genéricas (também em ~/.claude/skills) e bevy-0-20-na-pratica",
+  "fatia_de": null,
+  "estado": "aberta",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "G",
+    "ia": "M"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": null,
+  "criada_em": "20/12/26 17:56",
+  "iniciada_em": null,
+  "commit_base": null,
+  "concluida_em": null,
+  "plano": {
+    "muda": [
+      "docs-mentor/skills/diagnostico-de-bugs-em-jogos/",
+      "docs-mentor/skills/determinismo-e-replay/",
+      "docs-mentor/skills/fisica-de-contato-na-pratica/",
+      "docs-mentor/skills/medicao-de-desempenho-em-jogos/",
+      "docs-mentor/skills/portar-cena-entre-engines/",
+      "docs-mentor/skills/build-e-exportacao-de-jogos/",
+      "docs-mentor/skills/pipeline-blender-gltf/",
+      "docs-mentor/skills/iluminacao-e-pos-pbr/",
+      "docs-mentor/skills/ui-input-e-hud-em-jogos/",
+      "docs-mentor/skills/cameras-secundarias-e-render-to-texture/",
+      "docs-mentor/skills/nucleo-de-simulacao-compartilhado/",
+      "docs-mentor/skills/jogos-na-web-webgpu-webgl/",
+      "docs-mentor/skills/bevy-0-20-na-pratica/",
+      ".agents/skills/",
+      ".claude/skills/",
+      "docs-mentor/skills/LEIA-ME.md"
+    ],
+    "criterios_aceite": [
+      "13 habilidades em docs-mentor/skills/<nome>/SKILL.md com frontmatter name e description, no formato sintoma, causa real, solução e como provar",
+      "Cada armadilha vem de caso real deste repositório (tarefa citada) e nenhuma repete as skills por engine existentes (unreal, unity, godot, babylon), que são referenciadas",
+      "As 12 genéricas instaladas também em ~/.claude/skills/<nome>/ sem referência obrigatória a caminhos deste repositório",
+      "node mentor.mjs gerar copia as 13 para .agents/skills e .claude/skills sem erro"
+    ],
+    "impacto": "Só documentação: habilidades novas carregadas por gatilho; nenhum código, contrato ou gate muda.",
+    "riscos": [
+      "Generalizar demais um caso de uma engine: cada item diz a engine e a versão onde foi visto.",
+      "Descrições com gatilho largo carregando a skill em tarefas que não são de jogo: description diz quando usar."
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram habilidades de criação de jogos com o que só se aprende na prática, quantas houvesse com qualidade; proponho 13 (12 genéricas e 1 do Bevy 0.20), cada uma com pelo menos 6 casos reais, e não criei as que ficariam magras (áudio e captura de tela entraram em outras). Aprovado pelo mantenedor em 20/12/2026, nos dois lugares."
+  },
+  "gates": {},
+  "achados": [],
+  "validacao": "nao_requer",
+  "validado_em": null,
+  "validacao_motivo": null,
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": null
+}
