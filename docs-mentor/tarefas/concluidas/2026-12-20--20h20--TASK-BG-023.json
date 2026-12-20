@@ -4,7 +4,7 @@
   "tipo": "BG",
   "titulo": "Comandos das engines do benchmark: README e ficha conferidos com o código, e o atalhos.mjs aceita engine sem desktop",
   "fatia_de": null,
-  "estado": "em-execucao",
+  "estado": "concluida",
   "cerimonia": "Standard",
   "perfil": null,
   "valor": "importante",
@@ -23,7 +23,7 @@
   "criada_em": "20/12/26 20:07",
   "iniciada_em": "20/12/26 20:07",
   "commit_base": "16991b759ef066de68407808b30fd1c13238309f",
-  "concluida_em": null,
+  "concluida_em": "20/12/26 20:20",
   "plano": {
     "muda": [
       "benchmark/atalhos/atalhos.mjs - pula a engine sem executável de desktop (desktop null no engines.json, o Babylon) em vez de quebrar no join",
@@ -160,7 +160,7 @@
   "riscos_aceitos": [],
   "absorvida_por": null,
   "cancelamento_motivo": null,
-  "narrativa": null,
+  "narrativa": "2026-12-20--20h20--TASK-BG-023--estudo-humano.md",
   "revisao_de_task": {
     "em": "20/12/26 20:09",
     "commit_base": "16991b759ef066de68407808b30fd1c13238309f",
