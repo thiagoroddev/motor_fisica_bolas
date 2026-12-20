@@ -4,9 +4,9 @@
   "tipo": "BG",
   "titulo": "Godot, Unity e Babylon: alternar o tema volta exposição e rugosidade do piso ao padrão do tema (padrao_por_tema do contrato) e marca Personalizado, como o Bevy",
   "fatia_de": null,
-  "estado": "aberta",
+  "estado": "em-execucao",
   "cerimonia": "Standard",
-  "perfil": null,
+  "perfil": "compacto",
   "valor": "importante",
   "urgencia": "normal",
   "esforco": {
@@ -15,33 +15,259 @@
   },
   "depende_de": [],
   "ordem_motivo": null,
-  "fila": "reserva",
+  "fila": "ciclo",
   "ordem": null,
   "origem": "titulo-autossuficiente",
   "requisitos": [],
   "sem_requisito_motivo": null,
   "criada_em": "20/12/26 02:01",
-  "iniciada_em": null,
-  "commit_base": null,
+  "iniciada_em": "20/12/26 02:01",
+  "commit_base": "b9c5f6ea0af5a8b2f826407c04e5234d39585669",
   "concluida_em": null,
   "plano": {
-    "muda": [],
-    "criterios_aceite": [],
-    "impacto": null,
-    "riscos": [],
+    "muda": [
+      "[MODIFY] benchmark/engines/godot/projeto/principal.gd - padrao_no_tema(c, tema) (ajuste da Godot, senão padrao_por_tema, senão padrao), usado por aplicar_preset; mudar_chave('tema') volta ao padrão do tema novo os itens com padrao_por_tema (_voltar_ao_padrao_do_tema)",
+      "[MODIFY] benchmark/engines/unity/projeto/Assets/Scripts/Runtime/PrincipalSorteio.cs - PadraoNoTema(c, tema) usado por AplicarPreset; MudarChave('tema') chama VoltarAoPadraoDoTema",
+      "[MODIFY] benchmark/engines/babylon/src/principal.js - padraoNoTema(c, tema) usado por aplicarPreset; mudarChave('tema') chama voltarAoPadraoDoTema; tema sai da lista apenasLuzes para o pós (exposição) ser refeito",
+      "[MODIFY] benchmark/engines/godot/projeto/efeitos.gd - o claro usa os materiais do escuro (piso, pódio topo/base, parede, teto, ripado, arco, telão) e o fundo do escuro; só luz e emissão de LED/neon/holofote seguem por tema",
+      "[MODIFY] benchmark/engines/babylon/src/efeitos.js - o mesmo recorte de materiais e fundo do escuro no claro",
+      "[MODIFY] benchmark/engines/unity/projeto/Assets/Scripts/Runtime/EfeitosURP.cs - o mesmo recorte de materiais e fundo do escuro no claro (telão com a emissão do escuro)"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "Godot: a partir do preset (escuro), T leva a claro com exposição 0,5 e rugosidade 0,18, T de novo a escuro com -1,0 e 0,08, e o painel fica Personalizado com a origem do preset; aplicar um preset depois volta ao preset puro",
+        "teste": "nao se aplica: script de conferência temporário (SceneTree) que carrega principal.tscn e chama mudar_chave('tema') como a tecla T e o painel; saída registrada no critério"
+      },
+      {
+        "texto": "Babylon: T três vezes e o seletor do painel dão 0,50/0,18 no claro e -1,00/0,08 no escuro, com Personalizado; a imagem após T é a mesma da exposição 0,50 aplicada à mão (o pós foi refeito)",
+        "teste": "nao se aplica: pacote do worktree no navegador do app, leitura do painel e brilho das capturas"
+      },
+      {
+        "texto": "Unity: --tema claro sai com a mesma imagem de --tema claro com exposicao:0.5 e rugosidade_piso:0.18 explícitas, e claro→escuro sai igual ao preset",
+        "teste": "nao se aplica: player Linux exportado do worktree, capturas comparadas pelo benchmark/calibracao/comparar.mjs"
+      },
+      {
+        "texto": "Ampliação pedida pelo mantenedor na validação: nas três engines o claro usa os materiais e o fundo do escuro (piso, pódio, parede, teto, ripado, arco, telão), como o Bevy na TASK-BG-020; o claro muda só a luz",
+        "teste": "nao se aplica: capturas do claro em cada engine (Godot --captura, Babylon no navegador, Unity --captura) com piso e pódio azul-marinho, sem material branco"
+      },
+      {
+        "texto": "Gates tipos, lint, testes, build e determinismo passam",
+        "teste": "nao se aplica: task gates TASK-BG-021"
+      }
+    ],
+    "pedido_original": "Nas engines Godot, Unity e Babylon, ao alternar o tema (claro/escuro, tecla T e botão do painel), voltar exposicao e rugosidade_piso ao padrao_por_tema do tema novo, lido de benchmark/contrato/painel.json (com o calibracao.<engine>.<tema>.ajuste se houver), e marcar o painel como Personalizado, como o Bevy faz em ConfigGrafica::alternar_tema. Ampliação na validação: 'todos eles herdaram o erro de materiais com cores diferentes no modo claro. Precisam ter essa correção, os materiais devem ser os mesmos do modo escuro. O chão está branco no modo claro, e outros materiais também.'",
+    "solucao_sugerida": "Na troca de tema, aplicar o padrao_por_tema do tema novo (com o ajuste da engine) a exposicao e rugosidade_piso e marcar Personalizado, como o Bevy.",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Dirigido pelo contrato: na troca de tema, resetar todo item que tem padrao_por_tema (escolhida)",
+        "pegaria_o_caso": "Sim: hoje são exatamente exposicao e rugosidade_piso; se o contrato ganhar outro item por tema, as engines seguem o contrato",
+        "custo": "Uma busca no contrato por troca de tema; o Bevy nomeia os dois itens e precisaria de uma linha se o contrato crescer"
+      },
+      {
+        "pratica": "Nomear só exposicao e rugosidade_piso (cópia literal do Bevy)",
+        "pegaria_o_caso": "Sim, para os dois itens de hoje",
+        "custo": "Diverge do contrato em silêncio quando ele ganhar outro item por tema"
+      },
+      {
+        "pratica": "Reaplicar o preset de origem com o tema novo",
+        "pegaria_o_caso": "Daria os valores certos",
+        "custo": "Apaga todas as outras escolhas do usuário a cada T; o Bevy não faz isso"
+      }
+    ],
+    "problema_canonico": "sem nome canonico",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar",
+      "o_que_preocupa": "Ordem em --efeitos (Godot e Babylon): exposicao:x antes de tema:claro perde o x, porque a troca de tema reseta depois. Nenhum script ou documento usa tema em --efeitos; o Unity aplica --tema antes de --efeitos.",
+      "o_que_existe_pronto_80_porcento": "Nenhuma conhecida; a busca do padrão já existia em aplicar_preset e foi extraída para reuso"
+    },
+    "impacto": "Painel de gráficos e materiais do estúdio das engines Godot, Unity e Babylon do benchmark E11 (troca de tema pela tecla T, pelo seletor do painel e pela linha de comando; cores do claro). Bevy, contrato e Unreal não mudam.",
+    "riscos": [
+      "Ordem em --efeitos: tema depois de exposicao/rugosidade_piso apaga o valor dado (Godot e Babylon)",
+      "Babylon: trocar o tema passa a refazer o pós, o mesmo custo de um +/- de exposição"
+    ],
     "dependencias_novas": [],
-    "proporcionalidade": null
+    "proporcionalidade": "Pediram o reset na troca de tema em 3 engines e, na validação, os materiais do escuro no claro; proponho 1 helper por engine (a busca que já existia no preset, extraída), o reset no ponto único de mudança de chave e a retirada dos ramos claro dos materiais em cada efeitos. Nenhum arquivo, dependência ou contrato novo.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "manual",
+      "porque_nao_automatizado": "As engines do benchmark não têm suíte de testes; a conferência roda cada engine de verdade (cena, painel e pós) e lê o estado ou compara capturas",
+      "roteiro": "Godot: script SceneTree temporário com T×3 e preset. Babylon: navegador do app, T×3, seletor do painel, −/+ de exposição comparando o brilho. Unity: player Linux, capturas --tema claro × explícitas e claro→escuro × preset no comparar.mjs.",
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null
   },
-  "gates": {},
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check --workspace && cargo check -p nucleo_bolas --target wasm32-unknown-unknown",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 4.70s\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.21s",
+      "executado_em": "20/12/26 02:29",
+      "commit_execucao": "b9c5f6ea0af5a8b2f826407c04e5234d39585669",
+      "arvore_hash": "c43fe77cbf053ae22545ac20546664627d700599",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-021-tipos-1797744598576.log",
+      "chave_cache": "13e04742e1f594506e4ac51d922b015cec9f4910d166d6914bbdd9e3f8557be2",
+      "digest_insumos": "c43fe77cbf053ae22545ac20546664627d700599",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy --workspace -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Finished `dev` profile [optimized + debuginfo] target(s) in 0.30s",
+      "executado_em": "20/12/26 02:30",
+      "commit_execucao": "b9c5f6ea0af5a8b2f826407c04e5234d39585669",
+      "arvore_hash": "c43fe77cbf053ae22545ac20546664627d700599",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-021-lint-1797744600328.log",
+      "chave_cache": "f9cc78ebd6fe22c34482e2fd5d21e6d9b4cea3f0e69c26af24ae5f3893d4d3ef",
+      "digest_insumos": "c43fe77cbf053ae22545ac20546664627d700599",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test --workspace",
+      "codigo_saida": 0,
+      "saida": "running 117 tests\ntest ambiente::tests::fatores_cor_e_atrito_respeitam_limites_seguros ... ok\ntest ambiente::tests::gravidade_e_ar_umido_conferem_com_referencias_geodesicas ... ok\n... [323 linhas omitidas] ...\n     Running unittests src/lib.rs (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/target/debug/deps/nucleo_bolas-501102145f75cb2f)\n     Running unittests src/lib.rs (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/target/debug/deps/nucleo_nativo-832296eb743280ec)\n     Running unittests src/main.rs (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/target/debug/deps/sala_bolas-3c646b36448133b0)",
+      "executado_em": "20/12/26 02:31",
+      "commit_execucao": "b9c5f6ea0af5a8b2f826407c04e5234d39585669",
+      "arvore_hash": "c43fe77cbf053ae22545ac20546664627d700599",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-021-testes-1797744683838.log",
+      "chave_cache": "c12e645971906ff86c1afc2198595d238ab66f5628d7affa8d0c523261058aa2",
+      "digest_insumos": "c43fe77cbf053ae22545ac20546664627d700599",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build --workspace",
+      "codigo_saida": 0,
+      "saida": "Compiling determinismo v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/adoring-almeida-0b1f71/crates/determinismo)\n   Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/adoring-almeida-0b1f71)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 48.76s",
+      "executado_em": "20/12/26 02:32",
+      "commit_execucao": "b9c5f6ea0af5a8b2f826407c04e5234d39585669",
+      "arvore_hash": "c43fe77cbf053ae22545ac20546664627d700599",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-021-build-1797744734800.log",
+      "chave_cache": "a5543d4db9281c341f508fe1ca0b0d4d0ebdb49324ccf5289018c7f5c798b313",
+      "digest_insumos": "c43fe77cbf053ae22545ac20546664627d700599",
+      "vermelho_dispensado": null
+    },
+    "determinismo": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "node ferramentas/determinismo/comparar_alvos.mjs",
+      "codigo_saida": 0,
+      "saida": "determinismo: digests no nativo...\ndeterminismo: compilando para wasm32-unknown-unknown...\ndeterminismo: 10 sorteios no wasm32, 6 por vez (cerca de 30 s cada)...\n... [11 linhas omitidas] ...\n9     Manaus      10       89991b8b6dcff6c6  89991b8b6dcff6c6  89991b8b6dcff6c6  ok\n\ndeterminismo: 10 casos iguais na referência, no nativo e no wasm32 [111 s]",
+      "executado_em": "20/12/26 02:34",
+      "commit_execucao": "b9c5f6ea0af5a8b2f826407c04e5234d39585669",
+      "arvore_hash": "c43fe77cbf053ae22545ac20546664627d700599",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-BG-021-determinismo-1797744848853.log",
+      "chave_cache": "b3c6d8058f8df32080d7559cb32961a9b4fc0c3a453ca6a1ffaa9e541e980c10",
+      "digest_insumos": "c43fe77cbf053ae22545ac20546664627d700599",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "não se aplica",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": null,
+      "executado_em": "20/12/26 07:14",
+      "commit_execucao": "b9c5f6ea0af5a8b2f826407c04e5234d39585669",
+      "arvore_hash": "535166dc9965e5baf970a52c9097a5af45d5ece7",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": "Projeto em maturidade protótipo; a conferência foi feita pelo agente nos seis builds deste ramo (Godot desktop e Web, Unity Linux e Web, Babylon Web em WebGL2 e WebGPU), com claro 0,50/0,18 Personalizado e escuro −1,00/0,08 e materiais do escuro no claro, registrada no Desfecho. O humano abriu os builds, apontou só a tela preta do Babylon ao trocar Média→Alta (defeito anterior, levado para sessão própria) e autorizou fechar e commitar.",
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
   "achados": [],
-  "validacao": "nao_requer",
-  "validado_em": null,
-  "validacao_motivo": null,
+  "validacao": "dispensado",
+  "validado_em": "20/12/26 07:14",
+  "validacao_motivo": "Projeto em maturidade protótipo; a conferência foi feita pelo agente nos seis builds deste ramo (Godot desktop e Web, Unity Linux e Web, Babylon Web em WebGL2 e WebGPU), com claro 0,50/0,18 Personalizado e escuro −1,00/0,08 e materiais do escuro no claro, registrada no Desfecho. O humano abriu os builds, apontou só a tela preta do Babylon ao trocar Média→Alta (defeito anterior, levado para sessão própria) e autorizou fechar e commitar.",
   "tarefas_geradas": [],
   "adrs": [],
   "divida_tecnica": [],
   "riscos_aceitos": [],
   "absorvida_por": null,
   "cancelamento_motivo": null,
-  "narrativa": null
+  "narrativa": null,
+  "revisao_de_task": {
+    "em": "20/12/26 07:14",
+    "commit_base": "b9c5f6ea0af5a8b2f826407c04e5234d39585669",
+    "digest_do_codigo": "b02c6e737e601d8cb1ebd5f3766eae041df0848cbd446a1e9bf6467568ea5355",
+    "duracao_ms": 57,
+    "linhas_adicionadas": 251,
+    "arquivos": [
+      "benchmark/engines/babylon/src/efeitos.js",
+      "benchmark/engines/babylon/src/principal.js",
+      "benchmark/engines/godot/projeto/efeitos.gd",
+      "benchmark/engines/godot/projeto/principal.gd",
+      "benchmark/engines/unity/projeto/Assets/Scenes/Principal.unity",
+      "benchmark/engines/unity/projeto/Assets/Scripts/Runtime/EfeitosURP.cs",
+      "benchmark/engines/unity/projeto/Assets/Scripts/Runtime/PrincipalSorteio.cs",
+      "benchmark/engines/unity/projeto/Assets/Settings/E11VolumeProfile.asset"
+    ],
+    "carregado": [
+      "habilidade:revisao"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Diff desde b9c5f6e em efeitos.js e principal.js (Babylon), efeitos.gd e principal.gd (Godot), EfeitosURP.cs e PrincipalSorteio.cs (Unity). Principal.unity e E11VolumeProfile.asset foram reescritos pela exportação em lote do editor Unity (fileIDs renumerados, FogVolumeComponent serializado), não pela tarefa: ficam fora do commit. Conferido em execução: T em Alta no Babylon WebGPU não remonta o pós em estado inválido (claro e escuro sem erro no console).",
+    "achados": [
+      {
+        "nivel": "observacao",
+        "arquivo": "benchmark/engines/babylon/src/principal.js",
+        "linha": 909,
+        "problema": "A regra 'padrão do tema' (ajuste da engine, senão padrao_por_tema, senão padrao) foi escrita três vezes, uma por engine (padraoNoTema em JS, GDScript e C#).",
+        "sugestao": "Nada a fazer: cada engine tem a sua linguagem e o contrato neutro é o painel.json. A regra é curta e idêntica nas três, e cada aplicarPreset já a usa.",
+        "destino": "descartar",
+        "motivo": "duplicação inerente ao benchmark multiengine (memória portabilidade-multi-engine)"
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "benchmark/engines/unity/projeto/Assets/Scripts/Runtime/EfeitosURP.cs",
+        "linha": 203,
+        "problema": "O fundo do Unity com estúdio ligado usa (0.03, 0.045, 0.08), que não é o escuro do Bevy (0.015, 0.022, 0.042 sRGB) usado no Godot e no Babylon. A tarefa só igualou claro ao escuro do próprio Unity.",
+        "sugestao": "Alinhar a cor de fundo do Unity ao Bevy na calibração visual por engine.",
+        "destino": "divida",
+        "motivo": "calibração pela imagem da TASK-SPIKE-023"
+      },
+      {
+        "nivel": "observacao",
+        "arquivo": "benchmark/engines/babylon/src/principal.js",
+        "linha": 939,
+        "problema": "Tirar 'tema' de apenasLuzes faz cada T remontar o pós (montarPos), com PrePass refeito. Remontar com outro conjunto de alvos deixa a tela preta em WebGPU (defeito anterior, Média→Alta), mas com o mesmo conjunto funciona: T em Alta conferido no Chrome WebGPU.",
+        "sugestao": "Manter. A correção da remontagem do PrePass está na sessão própria aberta para o Babylon (tela preta ao ligar SSR em execução).",
+        "destino": "tarefa",
+        "motivo": "tarefa nova (já proposta e iniciada)"
+      }
+    ]
+  }
 }

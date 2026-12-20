@@ -884,13 +884,12 @@ function aplicarPreset(id) {
   const valores = painelJson.presets[id].valores;
   let tema = String(valores.tema ?? ctx.estado.tema ?? 'escuro');
   if (tema === 'padrao') tema = 'escuro';
-  const ajuste = painelJson.calibracao?.babylon?.[tema]?.ajuste ?? {};
   for (const c of ctx.configuracoesVisiveis()) {
     const cid = c.id;
     const val = valores[cid];
     if (val === 'melhor') ctx.estado[cid] = melhorAA(painelJson, ctx.caminho);
     else if (val === 'padrao') {
-      const pad = ajuste[cid] ?? c.padrao_por_tema?.[tema] ?? c.padrao;
+      const pad = padraoNoTema(c, tema);
       if (pad !== undefined && pad !== null) ctx.estado[cid] = pad;
       else ctx.estado[cid] = c.tipo === 'valor' ? 1.0 : c.tipo === 'escolha' ? Object.keys(ctx.opcoesDaEngine(c))[0] : false;
     } else if (val !== undefined) {
@@ -907,6 +906,23 @@ function aplicarPreset(id) {
   sincronizarTransformCamera();
 }
 
+// O padrão de uma configuração num tema: o ajuste do Babylon (calibracao.babylon.<tema>.ajuste), senão o
+// padrao_por_tema do contrato, senão o padrao. undefined quando o contrato não dá nenhum.
+function padraoNoTema(c, tema) {
+  const ajuste = painelJson.calibracao?.babylon?.[tema]?.ajuste ?? {};
+  return ajuste[c.id] ?? c.padrao_por_tema?.[tema] ?? c.padrao;
+}
+
+// Trocar o tema volta ao padrão do tema novo tudo o que o contrato dá por tema (exposição e rugosidade do
+// piso), como o ConfigGrafica::alternar_tema do Bevy.
+function voltarAoPadraoDoTema(tema) {
+  for (const c of ctx.configuracoesVisiveis()) {
+    if (!c.padrao_por_tema) continue;
+    const pad = padraoNoTema(c, tema);
+    if (pad !== undefined && pad !== null) ctx.estado[c.id] = pad;
+  }
+}
+
 function ativarPersonalizado() {
   if (ctx.personalizado) return;
   ctx.personalizado = true;
@@ -916,9 +932,11 @@ function ativarPersonalizado() {
 function mudarChave(id, valor) {
   if (!(id in ctx.estado) || ctx.estado[id] === valor) return;
   ctx.estado[id] = valor;
+  if (id === 'tema') voltarAoPadraoDoTema(String(valor));
   ctx.personalizado = true;
   ctx.efeitosPedidos = { ...ctx.estado };
-  const apenasLuzes = ['estudio', 'tema', 'tvs_mesa', 'camera_mesa', 'luz_area', 'area_forca', 'holofotes_forca', 'sombras', 'filtro_sombras', 'neon', 'neon_forca', 'cor_led_principal', 'cor_led_secundaria', 'ibl', 'ibl_forca', 'rugosidade_piso', 'escala'].includes(id);
+  // O tema não é só luz: ele volta a exposição ao padrão do tema, que vive no pós (montarPos).
+  const apenasLuzes = ['estudio', 'tvs_mesa', 'camera_mesa', 'luz_area', 'area_forca', 'holofotes_forca', 'sombras', 'filtro_sombras', 'neon', 'neon_forca', 'cor_led_principal', 'cor_led_secundaria', 'ibl', 'ibl_forca', 'rugosidade_piso', 'escala'].includes(id);
   ctx.efeitosEfetivos = aplicarEfeitos(ctx, ctx.estado, apenasLuzes);
   ctx.painel.atualizar();
   if (id === 'estudio') sincronizarTransformCamera();
