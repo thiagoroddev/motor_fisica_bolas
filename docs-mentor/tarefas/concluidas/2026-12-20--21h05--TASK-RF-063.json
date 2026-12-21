@@ -4,7 +4,7 @@
   "tipo": "RF",
   "titulo": "Bevy --benchmark-engines --medir: mede sozinho depois de carregar e aquecer, grava pelo registro.mjs e fecha, como Godot, Unity e Unreal",
   "fatia_de": null,
-  "estado": "em-execucao",
+  "estado": "concluida",
   "cerimonia": "Standard",
   "perfil": null,
   "valor": "importante",
@@ -23,7 +23,7 @@
   "criada_em": "20/12/26 20:41",
   "iniciada_em": "20/12/26 20:41",
   "commit_base": "c0326899c755747bfced55c435a6991666af0f62",
-  "concluida_em": null,
+  "concluida_em": "20/12/26 21:05",
   "plano": {
     "muda": [
       "src/sorteio/benchmark.rs - Benchmark ganha medir_e_sair e quadro_carregado; sistema medir_ao_abrir começa a rodada depois de os modelos carregarem e de 120 quadros de aquecimento (deve_comecar_sozinho, função pura testada) e desiste com erro se os modelos não carregarem em 120 s; gravar_rodada fecha o app (AppExit) quando o registro.mjs responde, código 0 se gravou e 1 se não",
@@ -230,7 +230,7 @@
   "riscos_aceitos": [],
   "absorvida_por": null,
   "cancelamento_motivo": null,
-  "narrativa": null,
+  "narrativa": "2026-12-20--21h05--TASK-RF-063--estudo-humano.md",
   "revisao_de_task": {
     "em": "20/12/26 20:59",
     "commit_base": "c0326899c755747bfced55c435a6991666af0f62",

@@ -8,6 +8,7 @@ As 100 mais recentes, da mais nova para a mais antiga.
 
 | Encerrada em | ID | Tipo | Titulo | Fatia | Desfecho | Validacao |
 |---|---|---|---|---|---|---|
+| 20/12/26 21:05 | [`TASK-RF-063`](./2026-12-20--21h05--TASK-RF-063--estudo-humano.md) | RF | Bevy --benchmark-engines --medir: mede sozinho depois de carregar e aquecer, grava pelo registro.mjs e fecha, como Godot, Unity e Unreal | - | concluida | dispensado |
 | 20/12/26 20:20 | [`TASK-BG-023`](./2026-12-20--20h20--TASK-BG-023--estudo-humano.md) | BG | Comandos das engines do benchmark: README e ficha conferidos com o código, e o atalhos.mjs aceita engine sem desktop | - | concluida | dispensado |
 | 20/12/26 18:13 | [`TASK-DOC-012`](./2026-12-20--18h13--TASK-DOC-012--estudo-humano.md) | DOC | Habilidades de desenvolvimento de jogos a partir das armadilhas reais do repositório: 12 genéricas (também em ~/.claude/skills) e bevy-0-20-na-pratica | - | concluida | nao_requer |
 | 20/12/26 13:46 | [`TASK-SPIKE-003`](./2026-12-20--13h46--TASK-SPIKE-003--estudo-humano.md) | SPIKE | E2 · Teste da plataforma web: física no navegador e escolha entre Bevy web, Babylon.js e Three.js | - | concluida | nao_requer |
@@ -107,4 +108,3 @@ As 100 mais recentes, da mais nova para a mais antiga.
 | 12/11/26 21:24 | [`TASK-RF-022`](./2026-11-12--21h24--TASK-RF-022--estudo-humano.md) | RF | Modo desafio da falta por fora da barreira no ângulo | - | concluida | aprovado |
 | 07/11/26 02:33 | [`TASK-RF-021`](./2026-11-07--02h33--TASK-RF-021--estudo-humano.md) | RF | Contato viscoelastico realista pe-bola com deformacao 3D e mira verde de impacto | - | concluida | aprovado |
 | 06/11/26 22:52 | [`TASK-RF-020`](./2026-11-06--22h52--TASK-RF-020--estudo-humano.md) | RF | Persistência de postura customizada e arsenal de poses de chute pessoais | - | concluida | aprovado |
-| 06/11/26 18:16 | [`TASK-RF-019`](./2026-11-06--18h16--TASK-RF-019--estudo-humano.md) | RF | Descoberta e calibração por IA de poses e configurações biomecânicas de chute para gol realista | - | concluida | aprovado |
