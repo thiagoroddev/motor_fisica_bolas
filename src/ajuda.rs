@@ -83,6 +83,12 @@ pub const CATALOGO_FLAGS: &[GrupoFlags] = &[
                 "Desliga o VSync (FPS sem trava). Para comparar engines, meca com ele; o VSync entra no\n\
                  registro da rodada (configuracao.vsync).",
             ),
+            flag(
+                &["--medir"],
+                "",
+                "So com --benchmark-engines: mede sozinho depois de carregar e aquecer (120 quadros), grava\n\
+                 a rodada como o Medir e fecha o app (codigo 1 se nao gravou).",
+            ),
             flag(&["--sem-volumetric"], "", "Desliga a neblina volumetrica."),
             flag(&["--sem-estudio", "--so-chao"], "", "Sem o estudio: so o chao, com a luz direcional."),
             flag(&["--tema"], "claro", "Abre no tema claro (o padrao e o escuro)."),

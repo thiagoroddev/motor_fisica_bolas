@@ -9,6 +9,7 @@
 cargo run --release -- --benchmark-engines --sem-vsync
 cargo run --release -- --benchmark-engines --sem-vsync --globos 7 --preset minima
 cargo run --release -- --benchmark-engines --sem-vsync --preset alta --tema claro
+cargo run --release -- --benchmark-engines --sem-vsync --preset alta --medir
 ```
 
 Sem `--preset`, o modo abre na Alta (o `preset_inicial.desktop` do contrato). O som começa ligado, como nos
@@ -38,7 +39,12 @@ engines medem:
   `benchmark/resultados/bevy/desktop/`, com o `indice.json` atualizado. Não precisa de servidor;
 - sem o Node, o arquivo fica na pasta de saída, e o cartão mostra o comando.
 
-Só o botão Medir grava.
+Grava o botão Medir (ou o Espaço) e o `--medir`. Com `--medir`, a rodada começa sozinha depois que os
+modelos carregam e mais 120 quadros de aquecimento, grava como o Medir e o app fecha quando o
+`registro.mjs` responde: código 0 se gravou, 1 se não gravou ou se os modelos não carregaram em 120 s
+(o binário de `target/release/` fora da raiz precisa de `BEVY_ASSET_ROOT=<raiz do repositório>`). É o
+mesmo papel do `--medir` de Godot e Unity e do `-medir` do Unreal; serve para a medida rodada pela IA,
+uma engine por vez e com a máquina sem outro uso.
 
 ## Controles
 

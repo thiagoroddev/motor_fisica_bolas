@@ -118,7 +118,7 @@ node benchmark/servidor/servir.mjs
 cargo run --release -- --benchmark-engines --sem-vsync --preset alta --globos 1
 ```
 
-*(Na própria janela, você pode medir `1` globo em `Alta`/`Média`/`Mínima` com `3`/`2`/`1` + `Espaço`, depois apertar `Q` seis vezes até `7/7` e repetir `3`/`2`/`1` + `Espaço` — ou abrir direto com `--globos 7`.)*
+*(Na própria janela, você pode medir `1` globo em `Alta`/`Média`/`Mínima` com `3`/`2`/`1` + `Espaço`, depois apertar `Q` seis vezes até `7/7` e repetir `3`/`2`/`1` + `Espaço` — ou abrir direto com `--globos 7`. Para medir sem apertar nada, acrescente `--medir`: a rodada começa sozinha depois do aquecimento, grava e o app fecha.)*
 
 #### Passo 2 · Godot 4.8 Desktop (`forward_plus` Vulkan, sem trava de FPS)
 

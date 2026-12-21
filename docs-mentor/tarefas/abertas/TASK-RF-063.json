@@ -1,0 +1,270 @@
+{
+  "id": "TASK-RF-063",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Bevy --benchmark-engines --medir: mede sozinho depois de carregar e aquecer, grava pelo registro.mjs e fecha, como Godot, Unity e Unreal",
+  "fatia_de": null,
+  "estado": "em-execucao",
+  "cerimonia": "Standard",
+  "perfil": null,
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "P"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": "Ferramenta do benchmark de engines (E11), sem requisito de produto no catálogo; paridade com o --medir que Godot, Unity, Unreal e Babylon já têm",
+  "criada_em": "20/12/26 20:41",
+  "iniciada_em": "20/12/26 20:41",
+  "commit_base": "c0326899c755747bfced55c435a6991666af0f62",
+  "concluida_em": null,
+  "plano": {
+    "muda": [
+      "src/sorteio/benchmark.rs - Benchmark ganha medir_e_sair e quadro_carregado; sistema medir_ao_abrir começa a rodada depois de os modelos carregarem e de 120 quadros de aquecimento (deve_comecar_sozinho, função pura testada) e desiste com erro se os modelos não carregarem em 120 s; gravar_rodada fecha o app (AppExit) quando o registro.mjs responde, código 0 se gravou e 1 se não",
+      "src/sorteio/mod.rs - lê --medir e passa a benchmark::instalar; avisa se vier sem --benchmark-engines",
+      "src/ajuda.rs - --medir no catálogo da ajuda",
+      "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/10 - Bola de Sorteio/Modos/Benchmark de engines.md - comando e regra do --medir no lugar de 'Só o botão Medir grava'",
+      "README.md - passo 1 do roteiro cita o --medir"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "--medir começa a rodada só com os modelos carregados e depois do aquecimento, uma vez, e nunca sem a flag",
+        "teste": "src/sorteio/benchmark.rs > sorteio::benchmark::tests::medir_ao_abrir_espera_carregar_e_aquecer",
+        "evidencia": {
+          "comando": "cargo test --bin sala_bolas -- sorteio::benchmark::tests::medir_ao_abrir_espera_carregar_e_aquecer",
+          "codigo_saida": 0,
+          "saida": "running 1 test\ntest sorteio::benchmark::tests::medir_ao_abrir_espera_carregar_e_aquecer ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 188 filtered out; finished in 0.00s\n\n   Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/kind-leavitt-355037)\n    Finished `test` profile [optimized + debuginfo] target(s) in 40.88s\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-3c646b36448133b0)",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-063-criterio-0-1797811105863.log",
+          "executado_em": "20/12/26 20:58"
+        }
+      },
+      {
+        "texto": "De ponta a ponta: sala_bolas --benchmark-engines --sem-vsync --medir grava a rodada pelo registro.mjs e fecha com código 0, sem tecla",
+        "teste": "nao se aplica: execução real do binário release com BENCHMARK_RESULTADOS numa pasta de rascunho (não toca benchmark/resultados/)",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "BEVY_ASSET_ROOT=<worktree> BENCHMARK_RESULTADOS=<rascunho> target/release/sala_bolas --benchmark-engines --sem-vsync --medir --preset media --globos 1 --sem-audio -> exit=0 em 73s; 'benchmark: --medir, rodada começando (120 quadros depois de carregar)'; 'benchmark: gravada em .../bevy/desktop/2026-12-20T23-56-25Z--media.json' (arquivo e indice.json na pasta de rascunho, benchmark/resultados/ intocado). Rodada anterior em Mínima: preset minima, personalizado false, vsync false, 301,1 FPS, 21075 quadros.",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-063-criterio-1-1797811106193.log",
+          "executado_em": "20/12/26 20:58"
+        }
+      },
+      {
+        "texto": "Sem os modelos (BEVY_ASSET_ROOT ausente fora da raiz), --medir fecha com código 1 em vez de travar",
+        "teste": "nao se aplica: execução real do binário release fora da raiz",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "Fora da raiz e sem BEVY_ASSET_ROOT: target/release/sala_bolas --benchmark-engines --sem-vsync --medir --preset minima --sem-audio -> exit=1 em 121s; 'benchmark: --medir desistiu: os modelos não carregaram em 120 s (fora da raiz do repositório, defina BEVY_ASSET_ROOT)'. Antes do limite, a mesma execução ficou 300 s parada até o timeout; antes de propagar o AppExit, saía com 0.",
+          "log_ref": null,
+          "executado_em": "20/12/26 20:58"
+        }
+      },
+      {
+        "texto": "--medir está no catálogo da ajuda (o teste do catálogo confere toda flag lida)",
+        "teste": "src/ajuda.rs > ajuda::testes::catalogo_cobre_todas_as_flags_lidas",
+        "evidencia": {
+          "comando": "cargo test --bin sala_bolas -- ajuda::testes::catalogo_cobre_todas_as_flags_lidas",
+          "codigo_saida": 0,
+          "saida": "running 1 test\ntest ajuda::testes::catalogo_cobre_todas_as_flags_lidas ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 188 filtered out; finished in 0.00s\n\n    Finished `test` profile [optimized + debuginfo] target(s) in 2.58s\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-3c646b36448133b0)",
+          "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-063-criterio-3-1797811109527.log",
+          "executado_em": "20/12/26 20:58"
+        }
+      }
+    ],
+    "pedido_original": "é possivel fazer as mediçoes com IA fazendo rodando cada uma com tela? se não o que falta para isso ser possivel? — e, à pergunta 'Libera a IA para medir pela linha de comando, com o Bevy ganhando --medir?': Sim, liberar",
+    "solucao_sugerida": "--medir no Bevy, como Godot, Unity e Unreal já têm (proposta da IA aceita pelo mantenedor)",
+    "alternativas_profissionais": [
+      {
+        "pratica": "Simular a tecla Espaço de fora (xdotool/ydotool) sem mudar o app",
+        "pegaria_o_caso": "Não com segurança: a sessão é Wayland, sem xdotool nem ydotool instalados, e a injeção depende do foco da janela",
+        "custo": "Dependência de sistema e corrida com o foco; nada de código, mas frágil"
+      },
+      {
+        "pratica": "Flag de linha de comando que dispara a mesma ação do botão (o que as outras engines do E11 fazem)",
+        "pegaria_o_caso": "Sim: mesma rodada, mesmo registro, sem depender de foco nem de entrada",
+        "custo": "Um sistema e uma flag no Bevy"
+      }
+    ],
+    "problema_canonico": "benchmark harness / headless-less automation (execução automatizada de benchmark com janela)",
+    "discordancia": {
+      "o_que_faria_diferente": "Nada a objetar",
+      "o_que_preocupa": "A medida rodada pela IA precisa da máquina sem outro uso; isso é regra de operação, não do código",
+      "o_que_existe_pronto_80_porcento": "O --medir/-medir/?medir das outras engines do benchmark"
+    },
+    "impacto": "Só o modo --benchmark-engines do app (src/sorteio/benchmark.rs, leitura da flag em src/sorteio/mod.rs) e a ajuda; sem --medir o comportamento é o de antes",
+    "riscos": [
+      "Aquecimento de 120 quadros pode ser curto num aparelho lento: o primeiro trecho da série ainda pegaria compilação de pipeline (o mesmo critério do Unreal)"
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram liberar a medida pela IA com o Bevy ganhando --medir; proponho a flag, um sistema, a saída no fim e o limite de 120 s de carga (achado no teste: sem ele, o --medir fora da raiz trava para sempre). Sem script de orquestração novo: as engines rodo uma a uma pelos comandos existentes.",
+    "restricoes_reavaliadas": [],
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": null,
+      "roteiro": "Teste unitário da regra de largada e do catálogo da ajuda; execução real do release com BENCHMARK_RESULTADOS em rascunho (caminho feliz) e fora da raiz sem BEVY_ASSET_ROOT (desistência).",
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null
+  },
+  "gates": {
+    "tipos": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo check --workspace && cargo check -p nucleo_bolas --target wasm32-unknown-unknown",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/kind-leavitt-355037)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 11.57s\n    Finished `dev` profile [optimized + debuginfo] target(s) in 0.21s",
+      "executado_em": "20/12/26 20:58",
+      "commit_execucao": "c0326899c755747bfced55c435a6991666af0f62",
+      "arvore_hash": "f708b84b10019903e22875a7a5ac2b1671726a22",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-063-tipos-1797811132526.log",
+      "chave_cache": "399fea1f162a044b3f88bbb567a87857ab4dc57773a9f74ad867d12c2db44bff",
+      "digest_insumos": "f708b84b10019903e22875a7a5ac2b1671726a22",
+      "vermelho_dispensado": null
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo clippy --workspace -- -D warnings",
+      "codigo_saida": 0,
+      "saida": "Checking sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/kind-leavitt-355037)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 2.38s",
+      "executado_em": "20/12/26 20:58",
+      "commit_execucao": "c0326899c755747bfced55c435a6991666af0f62",
+      "arvore_hash": "f708b84b10019903e22875a7a5ac2b1671726a22",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-063-lint-1797811136409.log",
+      "chave_cache": "c2b333ea83a441922d29f38f77d71c0b81605fb43ed1d4c9455dc6cdcd9f89dd",
+      "digest_insumos": "f708b84b10019903e22875a7a5ac2b1671726a22",
+      "vermelho_dispensado": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo test --workspace",
+      "codigo_saida": 0,
+      "saida": "running 117 tests\ntest ambiente::tests::fatores_cor_e_atrito_respeitam_limites_seguros ... ok\ntest ambiente::tests::modo_isa_preserva_padrao_exato_do_motor ... ok\n... [324 linhas omitidas] ...\n     Running unittests src/lib.rs (target/debug/deps/nucleo_bolas-501102145f75cb2f)\n     Running unittests src/lib.rs (target/debug/deps/nucleo_nativo-832296eb743280ec)\n     Running unittests src/main.rs (target/debug/deps/sala_bolas-3c646b36448133b0)",
+      "executado_em": "20/12/26 21:00",
+      "commit_execucao": "c0326899c755747bfced55c435a6991666af0f62",
+      "arvore_hash": "f708b84b10019903e22875a7a5ac2b1671726a22",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-063-testes-1797811229179.log",
+      "chave_cache": "5ef920d66610f79ab7dbe76dad8d2f0d71e22c7dc2c6b0308bf2da6f386c8812",
+      "digest_insumos": "f708b84b10019903e22875a7a5ac2b1671726a22",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "cargo build --workspace",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (/run/media/thiagorod/HD-Ubuntu/repo-meus-ubuntu/motor_fisica_bolas/.claude/worktrees/kind-leavitt-355037)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 42.43s",
+      "executado_em": "20/12/26 21:01",
+      "commit_execucao": "c0326899c755747bfced55c435a6991666af0f62",
+      "arvore_hash": "f708b84b10019903e22875a7a5ac2b1671726a22",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-063-build-1797811273466.log",
+      "chave_cache": "170109b92db716c8a6a7e438877cf8a074a1f7bedf97da86a33b6af470a49f75",
+      "digest_insumos": "f708b84b10019903e22875a7a5ac2b1671726a22",
+      "vermelho_dispensado": null
+    },
+    "determinismo": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "node ferramentas/determinismo/comparar_alvos.mjs",
+      "codigo_saida": 0,
+      "saida": "determinismo: digests no nativo...\ndeterminismo: compilando para wasm32-unknown-unknown...\ndeterminismo: 10 sorteios no wasm32, 6 por vez (cerca de 30 s cada)...\n... [11 linhas omitidas] ...\n9     Manaus      10       89991b8b6dcff6c6  89991b8b6dcff6c6  89991b8b6dcff6c6  ok\n\ndeterminismo: 10 casos iguais na referência, no nativo e no wasm32 [92 s]",
+      "executado_em": "20/12/26 21:02",
+      "commit_execucao": "c0326899c755747bfced55c435a6991666af0f62",
+      "arvore_hash": "f708b84b10019903e22875a7a5ac2b1671726a22",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-063-determinismo-1797811366903.log",
+      "chave_cache": "0a764540730ef78e346cb306de975c90d72dd85f7db0c90b9c502a3628e5d3cf",
+      "digest_insumos": "f708b84b10019903e22875a7a5ac2b1671726a22",
+      "vermelho_dispensado": null
+    },
+    "validacao_manual": {
+      "rotulo": "não se aplica",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": null,
+      "executado_em": "20/12/26 21:02",
+      "commit_execucao": "c0326899c755747bfced55c435a6991666af0f62",
+      "arvore_hash": "f708b84b10019903e22875a7a5ac2b1671726a22",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": "Fluxo do benchmark sem mudança visual nem de física: executado de ponta a ponta pela IA no binário release (exit 0 gravando; exit 1 sem assets), com a janela na tela; roteiro opcional na narrativa.",
+      "ressalva": null,
+      "vermelho_em": null
+    }
+  },
+  "achados": [],
+  "validacao": "dispensado",
+  "validado_em": "20/12/26 21:02",
+  "validacao_motivo": "Fluxo do benchmark sem mudança visual nem de física: executado de ponta a ponta pela IA no binário release (exit 0 gravando; exit 1 sem assets), com a janela na tela; roteiro opcional na narrativa.",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": null,
+  "revisao_de_task": {
+    "em": "20/12/26 20:59",
+    "commit_base": "c0326899c755747bfced55c435a6991666af0f62",
+    "digest_do_codigo": "f337c242236ae303aaa19452c2e51756729d808ae88a9a8b27fea63217c7a477",
+    "duracao_ms": 152,
+    "linhas_adicionadas": 97,
+    "arquivos": [
+      "src/ajuda.rs",
+      "src/sorteio/benchmark.rs",
+      "src/sorteio/mod.rs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:port-oop-to-bevy-ecs",
+      "padrao:rust",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "git diff c032689 -- src/sorteio/benchmark.rs src/sorteio/mod.rs src/ajuda.rs: deve_comecar_sozinho e medir_ao_abrir, campos medir_e_sair e quadro_carregado, saída no gravar_rodada pela resposta (bool, texto) do registro.mjs, limite de carga, leitura de --medir e propagação do AppExit em run(), entrada no catálogo da ajuda. Carregados: skill revisao (modo leve), port-oop-to-bevy-ecs e padrões rust e port-oop-to-bevy-ecs. Roteiro: reuso (a largada usa executar(Acao::Medir), o mesmo caminho do Espaço e do botão; AppExit pelo MessageWriter como capturar_e_sair); ECS (um sistema pequeno, estado no recurso Benchmark, regra numa função pura testada); bordas (sem flag nada muda; modelos que não carregam fecham com 1; registro sem Node fecha com 1; erro de escrita fecha com 1). Não conferido por lint de linha: o projeto não declara lint_json; o clippy do gate cobre o crate.",
+    "achados": [
+      {
+        "nivel": "observacao",
+        "arquivo": "src/sorteio/benchmark.rs",
+        "linha": 270,
+        "problema": "Com --medir, R (Reiniciar) volta a fase para Pronta, e o medir_ao_abrir começa outra rodada no quadro seguinte, sem novo aquecimento.",
+        "sugestao": "Se incomodar, guardar que a largada automática já aconteceu e não repetir.",
+        "destino": "descartar",
+        "motivo": "--medir é para a rodada sem operador; quem aperta R está operando a janela, e a nova rodada continua válida (mesmos casos de referência)"
+      }
+    ]
+  }
+}

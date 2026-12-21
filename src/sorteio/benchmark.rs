@@ -9,7 +9,9 @@
 //!   rodada no esquema comum (`benchmark/esquema/registro.schema.json`) pelo `benchmark/registro.mjs`,
 //!   o mesmo validador, caminho e índice do servidor das medidas, sem servidor.
 //!
-//! Só o botão Medir grava. Os campos que o Bevy não informa vão null com o motivo em `ausentes`.
+//! Grava pelo Medir (Espaço ou o botão) ou pelo `--medir`, que faz a mesma rodada sozinho depois de
+//! carregar e aquecer e fecha o app quando o registro responde (como o `--medir` de Godot e Unity e o
+//! `-medir` do Unreal). Os campos que o Bevy não informa vão null com o motivo em `ausentes`.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -50,6 +52,12 @@ const ESPERA_DA_FISICA_S: f64 = 60.0;
 const SUBPASSOS: u32 = 4;
 const LIMIAR_16_MS: f64 = 1000.0 / 60.0;
 const LIMIAR_33_MS: f64 = 1000.0 / 30.0;
+/// `--medir`: quadros desenhados depois de os modelos carregarem antes de a rodada começar sozinha, para
+/// os pipelines do primeiro uso compilarem fora da série (o Unreal espera os mesmos 120 quadros).
+const AQUECIMENTO_QUADROS: u64 = 120;
+/// `--medir`: se os modelos não carregarem até aqui (por exemplo, sem `BEVY_ASSET_ROOT` fora da raiz), o
+/// app fecha com erro em vez de esperar para sempre.
+const LIMITE_DE_CARGA_S: f64 = 120.0;
 
 static INICIO_DO_PROCESSO: OnceLock<Instant> = OnceLock::new();
 
@@ -87,14 +95,17 @@ pub(super) fn localidade_de_referencia() -> super::localidade::EstadoLocalidadeS
 
 /// Põe o modo no app do sorteio: o diagnóstico de render (tempo de GPU por passo), o estado da rodada,
 /// as teclas do contrato, o roteiro de câmeras, a medida, a gravação e o cartão na tela.
-pub(super) fn instalar(app: &mut App) {
+pub(super) fn instalar(app: &mut App, medir_e_sair: bool) {
+    let mut bench = Benchmark::novo();
+    bench.medir_e_sair = medir_e_sair;
     app.add_plugins(RenderDiagnosticsPlugin)
-        .insert_resource(Benchmark::novo())
+        .insert_resource(bench)
         .add_systems(Startup, (marcar_engine_pronta, montar_cartao))
         .add_systems(
             Update,
             (
                 teclas_benchmark.run_if(super::sem_texto_em_foco).before(super::teclas),
+                medir_ao_abrir.after(marcar_carregamento).before(super::teclas),
                 botoes_do_cartao.before(super::teclas),
                 roteiro_de_cameras.after(teclas_benchmark).before(super::orbitar_camera),
                 marcar_carregamento,
@@ -146,7 +157,12 @@ pub(super) struct Benchmark {
     /// O cartão na tela (tecla N).
     cartao_visivel: bool,
     texto: String,
-    resposta_do_registro: Option<Mutex<mpsc::Receiver<String>>>,
+    /// A resposta do `registro.mjs`: gravou ou não, e o texto para o cartão.
+    resposta_do_registro: Option<Mutex<mpsc::Receiver<(bool, String)>>>,
+    /// `--medir`: começa a rodada sozinho depois do aquecimento e fecha o app quando o registro responde.
+    medir_e_sair: bool,
+    /// Quadro (em `quadros_desenhados`) em que os modelos terminaram de carregar.
+    quadro_carregado: Option<u64>,
 }
 
 impl Benchmark {
@@ -181,6 +197,8 @@ impl Benchmark {
             cartao_visivel: true,
             texto: String::new(),
             resposta_do_registro: None,
+            medir_e_sair: false,
+            quadro_carregado: None,
         }
     }
 
@@ -230,6 +248,32 @@ fn comecar(bench: &mut Benchmark, estado: &mut EstadoSorteio, graficos: &ConfigG
     bench.inicio_iso = iso_utc(SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs()));
     bench.fase = Fase::Medindo;
     bench.texto.clear();
+}
+
+/// `--medir`: a rodada começa sozinha uma vez, com a engine pronta, os modelos carregados e
+/// `AQUECIMENTO_QUADROS` quadros desenhados depois disso.
+fn deve_comecar_sozinho(medir_e_sair: bool, fase: Fase, quadro_carregado: Option<u64>, quadros: u64) -> bool {
+    medir_e_sair && fase == Fase::Pronta && quadro_carregado.is_some_and(|q| quadros >= q + AQUECIMENTO_QUADROS)
+}
+
+fn medir_ao_abrir(
+    time_real: Res<Time<Real>>,
+    mut bench: ResMut<Benchmark>,
+    mut estado: ResMut<EstadoSorteio>,
+    graficos: Res<ConfigGrafica>,
+    mut tempo_virtual: ResMut<Time<Virtual>>,
+    mut saida: MessageWriter<AppExit>,
+) {
+    if bench.medir_e_sair && bench.quadro_carregado.is_none() && time_real.elapsed_secs_f64() > LIMITE_DE_CARGA_S {
+        eprintln!("benchmark: --medir desistiu: os modelos não carregaram em {LIMITE_DE_CARGA_S:.0} s (fora da raiz do repositório, defina BEVY_ASSET_ROOT)");
+        saida.write(AppExit::error());
+        bench.medir_e_sair = false;
+        return;
+    }
+    if deve_comecar_sozinho(bench.medir_e_sair, bench.fase, bench.quadro_carregado, bench.quadros_desenhados) {
+        println!("benchmark: --medir, rodada começando ({} quadros depois de carregar)", AQUECIMENTO_QUADROS);
+        executar(Acao::Medir, &mut bench, &mut estado, &graficos, &mut tempo_virtual, time_real.elapsed_secs_f64());
+    }
 }
 
 fn executar(acao: Acao, bench: &mut Benchmark, estado: &mut EstadoSorteio, graficos: &ConfigGrafica, tempo_virtual: &mut Time<Virtual>, agora_s: f64) {
@@ -345,6 +389,7 @@ fn marcar_carregamento(mut bench: ResMut<Benchmark>, asset_server: Res<AssetServ
     }
     if bench.marcas[1].is_none() && !bench.modelos.is_empty() && bench.modelos.iter().all(|h| asset_server.is_loaded_with_dependencies(h)) {
         bench.marcas[1] = Some(ms_desde_o_inicio());
+        bench.quadro_carregado = Some(bench.quadros_desenhados);
     }
 }
 
@@ -794,13 +839,17 @@ fn gravar_rodada(
     adaptador: Option<Res<RenderAdapterInfo>>,
     monitores: Query<&Monitor, With<PrimaryMonitor>>,
     janelas: Query<&Window, With<PrimaryWindow>>,
+    mut saida: MessageWriter<AppExit>,
 ) {
-    // A resposta do registro.mjs, quando chega.
+    // A resposta do registro.mjs, quando chega; com `--medir`, o app fecha nela.
     let resposta = bench.resposta_do_registro.as_ref().and_then(|rx| rx.lock().ok()?.try_recv().ok());
-    if let Some(texto) = resposta {
+    if let Some((gravou, texto)) = resposta {
         println!("benchmark: {texto}");
         bench.texto = format!("{}\n{texto}", bench.texto);
         bench.resposta_do_registro = None;
+        if bench.medir_e_sair {
+            saida.write(if gravou { AppExit::Success } else { AppExit::error() });
+        }
     }
     if bench.fase != Fase::Gravando {
         return;
@@ -884,19 +933,26 @@ fn gravar_rodada(
         .and_then(|()| std::fs::write(&arquivo, serde_json::to_string_pretty(&registro).unwrap_or_default() + "\n"));
     if let Err(erro) = escrito {
         bench.texto += &format!("\nnão gravei {}: {erro}", arquivo.display());
+        eprintln!("benchmark: não gravei {}: {erro}", arquivo.display());
+        if bench.medir_e_sair {
+            saida.write(AppExit::error());
+        }
         return;
     }
     let (tx, rx) = mpsc::channel();
     bench.resposta_do_registro = Some(Mutex::new(rx));
     std::thread::spawn(move || {
-        let texto = match gravar_pelo_registro(&arquivo) {
-            Ok(caminho) => format!("gravada em {caminho}"),
-            Err(erro) => format!(
-                "não gravada em benchmark/resultados/ ({erro})\nficou em {}; para gravar: node benchmark/registro.mjs gravar <arquivo>",
-                arquivo.display()
+        let resposta = match gravar_pelo_registro(&arquivo) {
+            Ok(caminho) => (true, format!("gravada em {caminho}")),
+            Err(erro) => (
+                false,
+                format!(
+                    "não gravada em benchmark/resultados/ ({erro})\nficou em {}; para gravar: node benchmark/registro.mjs gravar <arquivo>",
+                    arquivo.display()
+                ),
             ),
         };
-        let _ = tx.send(texto);
+        let _ = tx.send(resposta);
     });
 }
 
@@ -1013,6 +1069,19 @@ mod tests {
     use super::*;
     use crate::physics::globe::carregar_config;
     use crate::physics::sorteio::EstadoSorteio as FaseDoSorteio;
+
+    /// `--medir`: só começa com a flag, na fase Pronta, com os modelos carregados e depois do aquecimento.
+    #[test]
+    fn medir_ao_abrir_espera_carregar_e_aquecer() {
+        let pronto = AQUECIMENTO_QUADROS + 10;
+        assert!(!deve_comecar_sozinho(false, Fase::Pronta, Some(10), pronto), "sem --medir nada começa sozinho");
+        assert!(!deve_comecar_sozinho(true, Fase::Pronta, None, pronto), "modelos ainda carregando");
+        assert!(!deve_comecar_sozinho(true, Fase::Pronta, Some(10), pronto - 1), "aquecimento incompleto");
+        assert!(deve_comecar_sozinho(true, Fase::Pronta, Some(10), pronto));
+        for fase in [Fase::Medindo, Fase::EsperandoFisica, Fase::Gravando, Fase::Feita] {
+            assert!(!deve_comecar_sozinho(true, fase, Some(10), pronto), "{fase:?}: a rodada já foi");
+        }
+    }
 
     /// O caminho do app no benchmark (montagem do caso k, Espaço antes do primeiro tick, ticks com os
     /// subpassos do passo fixo, digest no subpasso do fim) dá o digest do núcleo para os casos 1 a 7.

@@ -1442,6 +1442,8 @@ pub fn run() {
         Some(FocoInicial { preset, distancia })
     });
     let iniciar_auto = args.iter().any(|a| a == "--iniciar");
+    // `--medir` (TASK-RF-063): no benchmark, a rodada começa sozinha depois do aquecimento e o app fecha no fim.
+    let medir_e_sair = args.iter().any(|a| a == "--medir");
     let mostrar_colisores = args.iter().any(|a| a == "--colisores");
     let sem_hud = args.iter().any(|a| a == "--sem-hud" || a == "--sem-ui");
     // Som ativo em todos os modos (incluindo --benchmark-engines); --sem-audio ainda desliga na partida.
@@ -1529,6 +1531,9 @@ pub fn run() {
         .iter()
         .position(|a| a == "--semente")
         .and_then(|i| args.get(i + 1)?.parse::<u64>().ok());
+    if medir_e_sair && !modo_benchmark {
+        eprintln!("--medir só vale com --benchmark-engines");
+    }
     if modo_benchmark && (reproduzir.is_some() || semente_fixa_cli.is_some() || iniciar_auto) {
         eprintln!("--benchmark-engines: --reproduzir, --semente e --iniciar não valem aqui; o globo k roda o sorteio de referência k");
     }
@@ -1677,9 +1682,12 @@ pub fn run() {
             ),
         );
     if modo_benchmark {
-        benchmark::instalar(&mut app);
+        benchmark::instalar(&mut app, medir_e_sair);
     }
-    app.run();
+    // O código de saída vai para o processo: o `--medir` fecha com erro quando não grava.
+    if let AppExit::Error(codigo) = app.run() {
+        std::process::exit(i32::from(codigo.get()));
+    }
 }
 
 /// Lê o registro do `--reproduzir` e monta localidade e sorteio com ele. Registro ilegível ou de

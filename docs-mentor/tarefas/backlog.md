@@ -9,4 +9,4 @@
 
 | # | ID | Titulo | Fatia | Valor | Urgencia | Esforco H/IA | Bloqueada por | Origem |
 |--:|---|---|---|---|---|---|---|---|
-| | | Nenhuma tarefa na fila | | | | | | |
+| 1 | `TASK-RF-063` | Bevy --benchmark-engines --medir: mede sozinho depois de carregar e aquecer, grava pelo registro.mjs e fecha, como Godot, Unity e Unreal | - | importante | normal | P/P | - | titulo-autossuficiente |
