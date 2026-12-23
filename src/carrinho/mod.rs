@@ -12,6 +12,9 @@
 //! Fatia 3 (TASK-RF-004): `Tab` troca o implemento à frente do carrinho (placa fixa, pistão de
 //! soco, lâmina e braço de escavadeira, `physics::implements`), com juntas movidas por atuador
 //! cinemático. A entrada dos implementos é capturada no `Update` e consumida no passo fixo.
+//!
+//! A bola começa parada e solta no centro da quadra, à frente do carrinho (TASK-RF-064), e não
+//! armada no ar à espera do Espaço, como no simulador principal.
 
 mod arena;
 mod camera;
@@ -32,7 +35,7 @@ use crate::{
         math::{DQuat, DVec3},
         profile::{ALL_BALL_PROFILES, BallCategory},
         rc_car::{RC_CAR_1_10, RcCarInput, RcCarParams, RcCarState, resolve_round_obstacles, step_rc_car},
-        solver::SurfaceMaterial,
+        solver::{BallKinematics, SurfaceMaterial},
     },
 };
 use arena::{
@@ -42,6 +45,8 @@ use arena::{
 
 const FIXED_HZ: f64 = 240.0;
 const CAR_START: (f64, f64, f64) = (-4.0, 0.0, 0.0);
+/// Mira inicial do lançador: o gol leste, à frente do carrinho.
+const LAUNCH_YAW_DEG: f64 = 90.0;
 const GOAL_BANNER_S: f32 = 2.5;
 /// A trava do placar se solta quando a bola volta a este ponto da quadra.
 const GOAL_RELEASE_MARGIN_M: f64 = 1.0;
@@ -72,7 +77,15 @@ pub fn run() {
         .insert_resource(ImplementControls::default())
         .insert_resource(GoalState::default())
         .insert_resource(ControlMode::Driving)
-        .add_systems(Startup, (arena::spawn_arena, spawn_scene, implementos::spawn_visuals.after(spawn_scene)))
+        .add_systems(
+            Startup,
+            (
+                arena::spawn_arena,
+                spawn_scene,
+                implementos::spawn_visuals.after(spawn_scene),
+                rest_ball_at_start.after(spawn_scene),
+            ),
+        )
         .add_systems(
             FixedUpdate,
             (
@@ -117,19 +130,45 @@ pub fn run() {
 }
 
 /// Estado do simulador principal configurado para a arena: sala 44×8×24 m, sem céu aberto,
-/// bola de futebol de campo e sem autosave em `telemetry/`.
+/// bola de futebol de campo e sem autosave em `telemetry/`. A física já começa solta, e o lançador
+/// parte do chão, no centro da quadra, mirando o gol leste.
 fn arena_simulation_state() -> RoomSimulationState {
     let mut sim = RoomSimulationState {
         room_size: DVec3::new(ARENA_LENGTH_M, ARENA_HEIGHT_M, ARENA_WIDTH_M),
         open_sky_mode: false,
         autosave_enabled: false,
+        paused: false,
         ..default()
     };
     sim.active_ball_index = ALL_BALL_PROFILES
         .iter()
         .position(|p| p.category == BallCategory::FootballField)
         .unwrap_or(0);
+    sim.launch.spawn_pos = ball_start(ALL_BALL_PROFILES[sim.active_ball_index].radius);
+    sim.launch.yaw_deg = LAUNCH_YAW_DEG;
+    sim.launch.sidespin_rpm = 0.0;
     sim
+}
+
+/// Centro da bola encostada no chão, no meio da quadra.
+fn ball_start(radius: f64) -> DVec3 {
+    DVec3::new(0.0, radius, 0.0)
+}
+
+/// Deixa a bola parada no chão, no meio da quadra. Não mexe na mira do lançador.
+fn rest_ball(sim: &mut RoomSimulationState, ball: &mut ActiveBall) {
+    let profile = ball.profile;
+    // O lançador limpa os contatos e a deformação do lance anterior; depois a bola fica em repouso.
+    sim.launch.execute_on_ball(profile, &mut ball.kin, &mut ball.cond, &mut ball.gpu_deform);
+    ball.kin = BallKinematics::new(ball_start(profile.radius), DVec3::ZERO, DVec3::ZERO);
+    ball.kin.is_grounded = true;
+    sim.reset_telemetry(ball.kin.pos.y, profile.radius, profile.name, &ball.cond);
+}
+
+fn rest_ball_at_start(mut sim: ResMut<RoomSimulationState>, mut balls: Query<&mut ActiveBall>) {
+    if let Ok(mut ball) = balls.single_mut() {
+        rest_ball(&mut sim, &mut ball);
+    }
 }
 
 /// Mantém as regras da arena depois das teclas do principal: a sala não troca de tamanho, não
@@ -561,19 +600,24 @@ fn register_goals(balls: Query<&ActiveBall>, mut goals: ResMut<GoalState>) {
     }
 }
 
-/// Teclas do modo dirigir: `R` volta o carrinho ao início, `P` pausa tudo, `C` alterna a câmera
+/// Teclas do modo dirigir: `R` volta o carrinho e a bola ao início, `P` pausa tudo, `C` alterna a câmera
 /// lenta (`-` e `+` vêm de `handle_character_shortcuts`, comum aos dois modos), `M` troca a massa,
 /// `N` o material das faces de impacto, `Tab` o implemento e `G` a velocidade do soco.
 fn handle_driving_keys(
     keys: Res<ButtonInput<KeyCode>>,
     time: Res<Time>,
-    balls: Query<&ActiveBall>,
+    mut balls: Query<&mut ActiveBall>,
     mut mode: ResMut<CartMode>,
     mut sim: ResMut<RoomSimulationState>,
 ) {
     mode.blocked_switch_s = (mode.blocked_switch_s - time.delta_secs()).max(0.0);
     if keys.just_pressed(KeyCode::KeyR) {
         mode.car = RcCarState::at(CAR_START.0, CAR_START.1, CAR_START.2);
+        if let Ok(mut ball) = balls.single_mut() {
+            rest_ball(&mut sim, &mut ball);
+        }
+        // Solta a bola que o lançador tenha deixado armada; a pausa do `P` continua valendo.
+        sim.paused = mode.paused;
     }
     if keys.just_pressed(KeyCode::KeyP) {
         mode.paused = !mode.paused;
@@ -735,19 +779,25 @@ fn update_cart_hud(
     let impact = impact_line(bodies.0.last_impact);
     **text = match *control {
         ControlMode::Launcher => format!(
-            "MODO LANCADOR (comandos do simulador principal) | Enter: volta ao carrinho | FPS {fps:.0}\n{impact}\n{score}"
+            "MODO LANCADOR | Espaco: lanca a bola | R: arma a bola | Enter: volta ao carrinho | FPS {fps:.0}\n{impact}\n{score}"
         ),
         ControlMode::Driving => format!(
-            "MODO CARRINHO - RC 1:10 | Enter: lancador | FPS {fps:.0}{}\n\
+            "MODO CARRINHO - RC 1:10 | Enter: lancador (la o Espaco lanca a bola) | FPS {fps:.0}{}\n\
              Velocidade [C: 1x/0.25x | - / +]: {:.2}x{}\n\
              Carrinho: {:.1} km/h ({:.2} m/s) | Direcao: {:+.0} graus\n\
              Implemento [Tab]: {}{} | Massa [M]: {:.2} kg | Faces [N]: {} (coeficientes hipoteticos, sem medicao)\n\
              {}\n\
              {impact}\n\
              {score}\n\
-             W/S ou setas: acelera, freia e re | A/D: direcao | Espaco: freio de mao | R: reinicia | P: pausa\n\
+             W/S ou setas: acelera, freia e re | A/D: direcao | Espaco: freio de mao | R: reinicia carrinho e bola | P: pausa\n\
              Mouse: botao direito gira a camera, roda ajusta a distancia",
-            if mode.paused { "   [PAUSADO]" } else { "" },
+            if mode.paused {
+                "   [PAUSADO]"
+            } else if sim.paused {
+                "   [BOLA ARMADA E PARADA: R solta no chao]"
+            } else {
+                ""
+            },
             sim.time_scale,
             speed_label,
             car.speed() * 3.6,
@@ -766,8 +816,9 @@ fn update_cart_hud(
 mod tests {
     use super::{
         ARENA_BOUNDS, CART_BODY, CartMode, GoalState, MASS_PRESETS_KG, adopt_contact, arena_bodies,
-        arena_simulation_state, enforce_arena_rules, implement_fits, sync_body_with_car,
+        arena_simulation_state, enforce_arena_rules, implement_fits, rest_ball, sync_body_with_car,
     };
+    use crate::ActiveBall;
     use crate::physics::implements::{Implement, ImplementKind};
     use crate::physics::{
         body_contact::ContactBodies,
@@ -838,6 +889,52 @@ mod tests {
             );
         }
         adopt_contact(&mut modo.car, &corpos.bodies[CART_BODY]);
+    }
+
+    /// A bola do modo, como a janela a cria e com a posição inicial aplicada.
+    fn bola_inicial() -> (crate::RoomSimulationState, ActiveBall) {
+        let mut sim = arena_simulation_state();
+        let profile = ALL_BALL_PROFILES[sim.active_ball_index];
+        let mut bola = ActiveBall {
+            profile,
+            kin: BallKinematics::new(DVec3::new(9.0, 3.0, 4.0), DVec3::new(5.0, 2.0, 1.0), DVec3::ZERO),
+            cond: BallCondition::from_profile(profile, 42),
+            gpu_deform: BallGpuDeformation::default(),
+        };
+        rest_ball(&mut sim, &mut bola);
+        (sim, bola)
+    }
+
+    /// TASK-RF-064: a física começa solta e a bola fica parada no chão, à frente do carrinho; depois
+    /// de um tempo em repouso (já adormecida), o carrinho bate nela e a empurra.
+    #[test]
+    fn bola_comeca_parada_no_chao_e_o_carrinho_a_empurra() {
+        let (sim, mut bola) = bola_inicial();
+        assert!(!sim.paused, "a bola começaria congelada");
+        let r = bola.profile.radius;
+        let planos = sim.build_planes();
+        let mut modo = CartMode::new();
+        let mut corpos = arena_bodies(&modo);
+        for _ in 0..480 {
+            passo_fixo(&mut modo, &mut corpos, &mut bola.kin, &mut bola.cond, &planos);
+        }
+        let p = bola.kin.pos;
+        assert!(p.x.abs() < 1e-6 && (p.y - r).abs() < 1e-3 && p.z.abs() < 1e-6, "a bola saiu do lugar: {p:?}");
+        modo.car.forward_speed = 6.0;
+        for _ in 0..480 {
+            passo_fixo(&mut modo, &mut corpos, &mut bola.kin, &mut bola.cond, &planos);
+        }
+        assert!(corpos.last_impact.is_some(), "o carrinho não bateu na bola");
+        assert!(bola.kin.pos.x > 1.0, "a bola não andou: {:?}", bola.kin.pos);
+    }
+
+    /// O lançador parte do chão e mira o gol leste (+X).
+    #[test]
+    fn lancador_da_arena_parte_do_chao_mirando_o_gol_leste() {
+        let (sim, mut bola) = bola_inicial();
+        sim.launch.execute_on_ball(bola.profile, &mut bola.kin, &mut bola.cond, &mut bola.gpu_deform);
+        assert!((bola.kin.pos.y - bola.profile.radius).abs() < 1e-12);
+        assert!(bola.kin.vel.x > 10.0 && bola.kin.vel.y > 0.0 && bola.kin.vel.z.abs() < 1e-9, "{:?}", bola.kin.vel);
     }
 
     /// O contato dura mais que um passo fixo (~9 ms contra 4,2 ms): o carrinho tem de sentir a

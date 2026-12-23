@@ -1,0 +1,202 @@
+{
+  "id": "TASK-RF-064",
+  "revisao_incremental_requerida": false,
+  "tipo": "RF",
+  "titulo": "Modo carrinho: a bola começa parada e solta no chão, e R devolve o carrinho e a bola ao início",
+  "fatia_de": null,
+  "estado": "concluida",
+  "cerimonia": "Standard",
+  "perfil": "compacto",
+  "valor": "importante",
+  "urgencia": "normal",
+  "esforco": {
+    "humano": "P",
+    "ia": "P"
+  },
+  "depende_de": [],
+  "ordem_motivo": null,
+  "fila": "ciclo",
+  "ordem": null,
+  "origem": "titulo-autossuficiente",
+  "requisitos": [],
+  "sem_requisito_motivo": "Ajuste de uso da bancada do carrinho (TASK-RF-002), sem regra de produto nova",
+  "criada_em": "23/12/26 19:04",
+  "iniciada_em": "23/12/26 19:05",
+  "commit_base": "12eae48aba9120a3ed999814a1911c792ddd48b5",
+  "concluida_em": "23/12/26 20:07",
+  "plano": {
+    "muda": [
+      "src/carrinho/mod.rs - bola parada e solta no centro da quadra, R devolve carrinho e bola, lançador do chão mirando o gol leste, rodapé com os comandos e dois testes",
+      "docs/DOC IMPLEMENTADO - SINTEZE/2 — Sinteze Detalhada por Modalidade/1- Bola de Futebol de Campo/Modos/Bancada do carrinho RC.md - posição inicial da bola, R e como lançar"
+    ],
+    "criterios_aceite": [
+      {
+        "texto": "A bola começa solta e parada no chão, e o carrinho a empurra mesmo depois de ela adormecer",
+        "teste": "src/carrinho/mod.rs > bola_comeca_parada_no_chao_e_o_carrinho_a_empurra",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "test carrinho::tests::bola_comeca_parada_no_chao_e_o_carrinho_a_empurra ... ok",
+          "log_ref": null,
+          "executado_em": "23/12/26 20:07"
+        }
+      },
+      {
+        "texto": "O lançador parte do chão mirando o gol leste",
+        "teste": "src/carrinho/mod.rs > lancador_da_arena_parte_do_chao_mirando_o_gol_leste",
+        "evidencia": {
+          "comando": null,
+          "codigo_saida": 0,
+          "saida": "test carrinho::tests::lancador_da_arena_parte_do_chao_mirando_o_gol_leste ... ok",
+          "log_ref": null,
+          "executado_em": "23/12/26 20:07"
+        }
+      }
+    ],
+    "impacto": "Só o modo --carrinho; física e outros modos sem mudança",
+    "riscos": [
+      "baixo risco local"
+    ],
+    "dependencias_novas": [],
+    "proporcionalidade": "Pediram a bola no chão; proponho também o R devolvendo a bola, o lançador do chão e o rodapé, porque sem eles a bola se perde num canto e o Espaço continua sem explicação. Sem artefato novo além de dois testes.",
+    "meio_de_validacao": {
+      "tipo": "testes_automatizados",
+      "porque_nao_automatizado": null,
+      "roteiro": null,
+      "artefato": null,
+      "casos": null
+    },
+    "composicao": null,
+    "pedido_original": "não está lançando o espaço. deixe a bola no chão então."
+  },
+  "gates": {
+    "validacao_manual": {
+      "rotulo": "APROVADO",
+      "comando": null,
+      "codigo_saida": null,
+      "saida": "Usuario testou na janela: a bola anda ao bater com W, e Enter seguido de Espaco lanca. Resposta dele: \"Funcionou tudo\".",
+      "executado_em": "23/12/26 19:27",
+      "commit_execucao": "12eae48aba9120a3ed999814a1911c792ddd48b5",
+      "arvore_hash": "be3559f8938d184f4b2cd84e8b58326ddcae963d",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "vermelho_em": null
+    },
+    "testes": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "arquivo:target/gates/testes.log",
+      "codigo_saida": 0,
+      "saida": "Blocking waiting for file lock on package cache\n    Blocking waiting for file lock on package cache\n    Blocking waiting for file lock on package cache\n... [728 linhas omitidas] ...\ntest result: ok. 189 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 41.94s\n\ncodigo_saida 0",
+      "executado_em": "23/12/26 20:06",
+      "commit_execucao": "12eae48aba9120a3ed999814a1911c792ddd48b5",
+      "arvore_hash": "be3559f8938d184f4b2cd84e8b58326ddcae963d",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-064-testes-1798067217606.log",
+      "chave_cache": "6668b4cebe1fda4d122b4fdddce209f014e5deadf36062a0841349524da3afbf",
+      "digest_insumos": "be3559f8938d184f4b2cd84e8b58326ddcae963d",
+      "vermelho_dispensado": {
+        "dispensado_em": "23/12/26 20:06",
+        "motivo": "Mutacao executada: com a bola 2 m acima do chao e LAUNCH_YAW_DEG = 0, bola_comeca_parada_no_chao_e_o_carrinho_a_empurra e lancador_da_arena_parte_do_chao_mirando_o_gol_leste falharam (16 passaram, 2 falharam); restaurado o codigo, os 18 passam."
+      }
+    },
+    "lint": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "arquivo:target/gates/lint.log",
+      "codigo_saida": 0,
+      "saida": "Checking nucleo_bolas v0.1.0 (F:\\dev\\repos\\projetos-pessoais\\bolas-rf064\\crates\\nucleo_bolas)\n    Checking determinismo v0.1.0 (F:\\dev\\repos\\projetos-pessoais\\bolas-rf064\\crates\\determinismo)\n    Checking nucleo_nativo v0.1.0 (F:\\dev\\repos\\projetos-pessoais\\bolas-rf064\\benchmark\\nucleo_nativo)\n    Checking sala_bolas v0.1.0 (F:\\dev\\repos\\projetos-pessoais\\bolas-rf064)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 10.66s\ncodigo_saida 0",
+      "executado_em": "23/12/26 20:07",
+      "commit_execucao": "12eae48aba9120a3ed999814a1911c792ddd48b5",
+      "arvore_hash": "be3559f8938d184f4b2cd84e8b58326ddcae963d",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-064-lint-1798067223077.log",
+      "chave_cache": "d97d64f6a85a73f3af7de44e848cfbddcfad1c8fbc86529b17760f12948a3de2",
+      "digest_insumos": "be3559f8938d184f4b2cd84e8b58326ddcae963d",
+      "vermelho_dispensado": null
+    },
+    "build": {
+      "rotulo": "APROVADO",
+      "vermelho_em": null,
+      "comando": "arquivo:target/gates/build.log",
+      "codigo_saida": 0,
+      "saida": "Compiling sala_bolas v0.1.0 (F:\\dev\\repos\\projetos-pessoais\\bolas-rf064)\n   Compiling determinismo v0.1.0 (F:\\dev\\repos\\projetos-pessoais\\bolas-rf064\\crates\\determinismo)\n    Finished `dev` profile [optimized + debuginfo] target(s) in 3m 46s\ncodigo_saida 0",
+      "executado_em": "23/12/26 20:07",
+      "commit_execucao": "12eae48aba9120a3ed999814a1911c792ddd48b5",
+      "arvore_hash": "be3559f8938d184f4b2cd84e8b58326ddcae963d",
+      "arvore_sem_documentos": true,
+      "evidencia_url": null,
+      "motivo": null,
+      "ressalva": null,
+      "log_ref": "docs-mentor/.evidencias/logs/TASK-RF-064-build-1798067228396.log",
+      "chave_cache": "16730c580c935fa8ef14812ec63e9661351e27b32208796c3c32dd5f3c4c7df1",
+      "digest_insumos": "be3559f8938d184f4b2cd84e8b58326ddcae963d",
+      "vermelho_dispensado": null
+    },
+    "tipos": {
+      "rotulo": "NÃO EXECUTADO",
+      "vermelho_em": null,
+      "comando": null,
+      "codigo_saida": null,
+      "saida": null,
+      "executado_em": "23/12/26 20:07",
+      "evidencia_url": null,
+      "motivo": "O alvo wasm32-unknown-unknown nao esta instalado nesta maquina Windows. A primeira metade do comando, cargo check --workspace, saiu com codigo 0; a metade wasm32 cobre so o nucleo_bolas, que a tarefa nao toca.",
+      "ressalva": null
+    },
+    "determinismo": {
+      "rotulo": "NÃO EXECUTADO",
+      "vermelho_em": null,
+      "comando": null,
+      "codigo_saida": null,
+      "saida": null,
+      "executado_em": "23/12/26 20:07",
+      "evidencia_url": null,
+      "motivo": "O alvo wasm32-unknown-unknown nao esta instalado nesta maquina Windows. O gate compara os digests do nucleo_bolas, que a tarefa nao toca.",
+      "ressalva": null
+    }
+  },
+  "achados": [],
+  "validacao": "aprovado",
+  "validado_em": "23/12/26 19:27",
+  "validacao_motivo": "Usuario testou na janela: a bola anda ao bater com W, e Enter seguido de Espaco lanca. Resposta dele: \"Funcionou tudo\".",
+  "tarefas_geradas": [],
+  "adrs": [],
+  "divida_tecnica": [],
+  "riscos_aceitos": [],
+  "absorvida_por": null,
+  "cancelamento_motivo": null,
+  "narrativa": "2026-12-23--20h07--TASK-RF-064--estudo-humano.md",
+  "revisao_de_task": {
+    "em": "23/12/26 20:07",
+    "commit_base": "12eae48aba9120a3ed999814a1911c792ddd48b5",
+    "digest_do_codigo": "3ae62aadbc528d49dddf7b1ca4ed63340abbfa034a8ea087e43c23ec126fd258",
+    "duracao_ms": 326,
+    "linhas_adicionadas": 107,
+    "arquivos": [
+      "src/carrinho/mod.rs"
+    ],
+    "carregado": [
+      "habilidade:revisao",
+      "habilidade:port-oop-to-bevy-ecs",
+      "padrao:rust",
+      "padrao:port-oop-to-bevy-ecs"
+    ],
+    "mecanica": {
+      "declarada": false,
+      "violacoes": 0,
+      "nao_conferidos": [],
+      "erro": null
+    },
+    "escopo_examinado": "Diff de src/carrinho/mod.rs (posicao inicial, R, lancador, rodape, dois testes) e a ficha do modo",
+    "achados": []
+  }
+}
